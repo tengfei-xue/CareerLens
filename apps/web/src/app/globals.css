@@ -1,0 +1,12 @@
+:root { color-scheme: light; background: #f5f4ef; color: #24312e; font-family: system-ui, "Microsoft YaHei", sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 880px; padding: 80px 28px; margin: auto; }
+.brand { font-size: 12px; letter-spacing: .16em; color: #51645d; margin-bottom: 76px; }
+h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.4; font-weight: 600; letter-spacing: -.04em; }
+.intro { max-width: 580px; line-height: 1.9; color: #57645e; }
+section { margin-top: 58px; padding: 28px 0; border-top: 1px solid #cbd4cc; }
+.label { font-size: 12px; color: #52685d; }
+[role=status] { font-size: 22px; }
+.muted { color: #637069; font-size: 14px; line-height: 1.7; }
+@media (max-width: 600px) { main { padding-top: 36px; } .brand { margin-bottom: 48px; } }

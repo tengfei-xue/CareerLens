@@ -1,0 +1,15 @@
+# No MinIO container is started. Configure CR_S3_ENDPOINT_INTERNAL in ignored .env.
+x-storage-env: &storage-env
+  CR_S3_ENDPOINT: ${CR_S3_ENDPOINT_INTERNAL:?configure existing S3 endpoint}
+
+services:
+  api:
+    environment: *storage-env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  worker:
+    environment: *storage-env
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  storage-init:
+    command: ["python", "scripts/runtime_checks.py", "check-storage"]
+    environment: *storage-env
+    extra_hosts: ["host.docker.internal:host-gateway"]

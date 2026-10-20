@@ -1,0 +1,37 @@
+[project]
+name = "cr-workspace"
+version = "0.1.0"
+requires-python = "==3.13.*"
+dependencies = ["cr-core", "cr-api", "cr-worker"]
+
+[tool.uv]
+package = false
+# Retain S0's verified shared transitive versions when resolving the new workspace.
+constraint-dependencies = [
+  "httpcore2==2.14.0", "httpx2==2.14.0", "jsonpatch==1.35",
+  "jsonpointer==3.3", "uuid-utils==0.17.1",
+]
+
+[tool.uv.workspace]
+members = ["packages/core", "apps/api", "apps/worker"]
+
+[tool.uv.sources]
+cr-core = { workspace = true }
+cr-api = { workspace = true }
+cr-worker = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest==9.1.1", "httpx==0.28.1", "ruff==0.17.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["integration: requires the dedicated S1 infrastructure"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+include = ["apps/**/*.py", "packages/**/*.py", "tests/**/*.py", "scripts/**/*.py", "migrations/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

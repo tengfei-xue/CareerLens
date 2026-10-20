@@ -1,0 +1,94 @@
+"""Provision one restricted application login, then apply Alembic as administrator.
+
+Run only against a dedicated CR database/cluster. Never accepts passwords on CLI.
+Existing role credentials are verified, never reset. No database is dropped.
+"""
+
+from alembic import command
+from alembic.config import Config
+from cr_core.config import get_settings
+from cr_core.database import create_migration_engine
+from cr_core.tenancy import require_application_role
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+
+
+def bootstrap(settings):
+    app_url = make_url(settings.database_url.get_secret_value()).set(
+        drivername="postgresql+psycopg"
+    )
+    if app_url.username != "cr_app" or not app_url.password:
+        raise RuntimeError("CR_DATABASE_URL must contain a dedicated cr_app login")
+    if settings.migration_database_url is None:
+        raise RuntimeError("Set CR_MIGRATION_DATABASE_URL to the dedicated CR administrator")
+    admin_url = make_url(settings.migration_database_url.get_secret_value())
+    if admin_url.database in {None, "postgres", "template0", "template1"}:
+        raise RuntimeError("Use a dedicated CR database, not a PostgreSQL maintenance database")
+    if (app_url.host, app_url.port, app_url.database) != (
+        admin_url.host,
+        admin_url.port,
+        admin_url.database,
+    ):
+        raise RuntimeError("Application and migration URLs must target the same database endpoint")
+    engine = create_migration_engine(settings)
+    try:
+        with engine.begin() as conn:
+            if not conn.execute(
+                text("SELECT 1 FROM pg_available_extensions WHERE name='vector'")
+            ).scalar():
+                raise RuntimeError("Install a compatible pgvector extension before provisioning CR")
+            exists = conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname='cr_app'")).scalar()
+            if exists:
+                valid = conn.execute(
+                    text("""
+                    SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
+                        AND NOT rolcreatedb AND NOT rolreplication
+                        AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid)
+                    FROM pg_roles r WHERE rolname='cr_app'
+                """)
+                ).scalar_one()
+                if not valid:
+                    raise RuntimeError(
+                        "Existing cr_app has incompatible privileges; inspect manually"
+                    )
+            else:
+                # PostgreSQL utility DDL has no bind parameters. psycopg SQL composition
+                # quotes the literal; hide_parameters on the engine never logs its value.
+                from psycopg import sql
+
+                raw = conn.connection.driver_connection
+                raw.execute(
+                    sql.SQL(
+                        "CREATE ROLE cr_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                        "NOREPLICATION NOBYPASSRLS PASSWORD {}"
+                    ).format(sql.Literal(app_url.password))
+                )
+        check = create_engine(app_url, hide_parameters=True)
+        try:
+            with check.connect() as conn:
+                require_application_role(conn)
+        finally:
+            check.dispose()
+        with engine.begin() as conn:
+            # Dedicated database only; don't alter other databases or role passwords.
+            conn.exec_driver_sql(
+                'REVOKE CREATE, TEMPORARY ON DATABASE "'
+                + admin_url.database.replace('"', '""')
+                + '" FROM PUBLIC'
+            )
+            config = Config("alembic.ini")
+            config.attributes["connection"] = conn
+            command.upgrade(config, "head")
+    finally:
+        engine.dispose()
+
+
+if __name__ == "__main__":
+    try:
+        bootstrap(get_settings())
+        print("Restricted login verified; migrations at head")
+    except Exception as exc:
+        print(
+            f"Database bootstrap failed: {type(exc).__name__}; inspect configuration/role privileges"
+        )
+        raise SystemExit(1)

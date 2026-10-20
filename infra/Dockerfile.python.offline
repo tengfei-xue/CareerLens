@@ -1,0 +1,22 @@
+# Prepare /wheels and requirements.txt from uv.lock on a connected machine.
+# Local image tags must be verified against infra/images.lock.json before this build.
+FROM python:3.13.2-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy
+WORKDIR /app
+COPY wheels /wheels
+RUN pip install --no-index --find-links=/wheels uv==0.11.14
+COPY pyproject.toml uv.lock .python-version requirements.txt ./
+COPY packages ./packages
+COPY apps/api ./apps/api
+COPY apps/worker ./apps/worker
+RUN uv venv && \
+    uv pip install --no-index --find-links=/wheels --require-hashes -r requirements.txt && \
+    uv pip install --no-index --find-links=/wheels hatchling==1.32.4 && \
+    uv pip install --no-index --find-links=/wheels --no-deps --no-build-isolation ./packages/core ./apps/api ./apps/worker
+COPY alembic.ini ./
+COPY migrations ./migrations
+COPY scripts ./scripts
+RUN groupadd --gid 10001 cr && useradd --uid 10001 --gid cr --no-create-home cr
+ENV PATH="/app/.venv/bin:$PATH"
+USER 10001:10001
+CMD ["uvicorn", "cr_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

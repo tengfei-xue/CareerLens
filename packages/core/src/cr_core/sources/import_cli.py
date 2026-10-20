@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
+from cr_core.sources.embedding import LocalEmbedding
 from cr_core.sources.publication import PublicationError, SnapshotObjects, publish_bundle
 from cr_core.sources.snapshot import SourceError
 from cr_core.storage import storage_client
@@ -27,6 +28,9 @@ from cr_core.tenancy import WorkspaceContext
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="受控本地 Markdown 来源发布（不初始化身份/权限）")
     parser.add_argument("run_dir", type=Path)
+    parser.add_argument(
+        "--embedding-model-dir", type=Path, help="显式本地模型目录；启用新混合索引版本"
+    )
     args = parser.parse_args(argv)
     engine = client = None
     try:
@@ -38,7 +42,13 @@ def main(argv: list[str] | None = None) -> int:
         engine = create_db_engine(settings)
         client = storage_client(settings)
         result = publish_bundle(
-            args.run_dir, engine, identity, SnapshotObjects(client, settings.s3_bucket)
+            args.run_dir,
+            engine,
+            identity,
+            SnapshotObjects(client, settings.s3_bucket),
+            embedding=LocalEmbedding(args.embedding_model_dir)
+            if args.embedding_model_dir
+            else None,
         )
         print(json.dumps({"success": True, **asdict(result)}, default=str))
         return 0

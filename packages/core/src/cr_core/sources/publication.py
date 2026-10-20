@@ -21,9 +21,18 @@ from sqlalchemy.orm import Session
 
 from cr_core.database import BASELINE_REVISION
 from cr_core.models import Chunk, Source, SourceVersion
+from cr_core.sources.embedding import EmbeddingBackend, embed_bundle, model_config_id
 from cr_core.sources.keywords import KEYWORD_VERSION, RETRIEVAL_CONFIG, index_text
 from cr_core.sources.markdown import ChunkBundle, MarkdownChunk, load_bundle, verify_bundle
 from cr_core.sources.snapshot import Snapshot, SnapshotMetadata, SourceError, sha256
+from cr_core.sources.vector_index import (
+    FUSION_CONFIG,
+    HYBRID_VERSION,
+    check_model,
+    check_vectors,
+    register_model,
+    write_vectors,
+)
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 IMPORT_VERSION = "markdown-publication-v1"
@@ -51,10 +60,16 @@ def _json_bytes(value: dict) -> bytes:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-def _index_config(snapshot: Snapshot, bundle: ChunkBundle, *, lexical: bool = True) -> dict:
+def _index_config(
+    snapshot: Snapshot,
+    bundle: ChunkBundle,
+    *,
+    lexical: bool = True,
+    embedding_config: dict | None = None,
+) -> dict:
     # The existing unique constraint lacks commit_sha: include it in the config ID
     # so equal bytes at two real commits never silently reuse the wrong provenance.
-    return {
+    config = {
         "import_version": IMPORT_VERSION,
         "chunking": bundle.config.model_dump(mode="json"),
         "acquisition": snapshot.metadata.acquisition.model_dump(mode="json"),
@@ -62,11 +77,32 @@ def _index_config(snapshot: Snapshot, bundle: ChunkBundle, *, lexical: bool = Tr
         "whitespace_policy": "omit-whitespace-only-rows-preserve-bundle-v1",
         "retrieval_index": RETRIEVAL_CONFIG if lexical else "none",
     }
+    if embedding_config is not None:
+        config.update(embedding=embedding_config, fusion=FUSION_CONFIG)
+    return config
 
 
-def _config_id(snapshot: Snapshot, bundle: ChunkBundle, *, lexical: bool = True) -> str:
-    prefix = KEYWORD_VERSION if lexical else IMPORT_VERSION
-    return prefix + ":" + sha256(_json_bytes(_index_config(snapshot, bundle, lexical=lexical)))
+def _config_id(
+    snapshot: Snapshot,
+    bundle: ChunkBundle,
+    *,
+    lexical: bool = True,
+    embedding_config: dict | None = None,
+) -> str:
+    prefix = (
+        HYBRID_VERSION
+        if embedding_config is not None
+        else (KEYWORD_VERSION if lexical else IMPORT_VERSION)
+    )
+    return (
+        prefix
+        + ":"
+        + sha256(
+            _json_bytes(
+                _index_config(snapshot, bundle, lexical=lexical, embedding_config=embedding_config)
+            )
+        )
+    )
 
 
 def _canonical_uri(snapshot: Snapshot) -> str:
@@ -143,12 +179,17 @@ class SnapshotObjects:
             verify_bundle(snapshot, bundle)
             config = manifest["index_config"]
             lexical = config["retrieval_index"] != "none"
+            embedding_config = config.get("embedding")
             expected = {
                 "schema_version": IMPORT_VERSION,
                 "workspace_id": str(identity.workspace_id),
                 "snapshot": metadata.model_dump(mode="json"),
-                "index_config": _index_config(snapshot, bundle, lexical=lexical),
-                "index_config_version": _config_id(snapshot, bundle, lexical=lexical),
+                "index_config": _index_config(
+                    snapshot, bundle, lexical=lexical, embedding_config=embedding_config
+                ),
+                "index_config_version": _config_id(
+                    snapshot, bundle, lexical=lexical, embedding_config=embedding_config
+                ),
                 "raw_key": prefix + "snapshot.bin",
                 "bundle_key": prefix + "chunks.json",
                 "omitted_whitespace_ordinals": [
@@ -168,15 +209,21 @@ class SnapshotObjects:
         if actual != expected:
             raise PublicationError("object_verification_mismatch")
 
-    def stage(self, identity: WorkspaceContext, snapshot: Snapshot, bundle: ChunkBundle) -> str:
+    def stage(
+        self,
+        identity: WorkspaceContext,
+        snapshot: Snapshot,
+        bundle: ChunkBundle,
+        embedding_config: dict | None = None,
+    ) -> str:
         prefix = f"sources/{identity.workspace_id}/{uuid4()}/"
-        config = _index_config(snapshot, bundle)
+        config = _index_config(snapshot, bundle, embedding_config=embedding_config)
         manifest = {
             "schema_version": IMPORT_VERSION,
             "workspace_id": str(identity.workspace_id),
             "snapshot": snapshot.metadata.model_dump(mode="json"),
             "index_config": config,
-            "index_config_version": _config_id(snapshot, bundle),
+            "index_config_version": _config_id(snapshot, bundle, embedding_config=embedding_config),
             "raw_key": prefix + "snapshot.bin",
             "bundle_key": prefix + "chunks.json",
             "omitted_whitespace_ordinals": [
@@ -209,7 +256,12 @@ class SnapshotObjects:
         return prefix + "manifest.json"
 
     def verify(
-        self, identity: WorkspaceContext, key: str, snapshot: Snapshot, bundle: ChunkBundle
+        self,
+        identity: WorkspaceContext,
+        key: str,
+        snapshot: Snapshot,
+        bundle: ChunkBundle,
+        embedding_config: dict | None = None,
     ) -> None:
         # Keys originate from the DB; still bind to workspace and a strict generated shape.
         prefix = self._prefix(identity, key)
@@ -225,8 +277,10 @@ class SnapshotObjects:
             expected = {
                 "schema_version": IMPORT_VERSION,
                 "workspace_id": str(identity.workspace_id),
-                "index_config": _index_config(snapshot, bundle),
-                "index_config_version": _config_id(snapshot, bundle),
+                "index_config": _index_config(snapshot, bundle, embedding_config=embedding_config),
+                "index_config_version": _config_id(
+                    snapshot, bundle, embedding_config=embedding_config
+                ),
                 "raw_key": prefix + "snapshot.bin",
                 "bundle_key": prefix + "chunks.json",
                 "omitted_whitespace_ordinals": [
@@ -250,7 +304,12 @@ class SnapshotObjects:
 
 
 def _existing(
-    session: Session, workspace_id: UUID, source_id: UUID, snapshot: Snapshot, bundle: ChunkBundle
+    session: Session,
+    workspace_id: UUID,
+    source_id: UUID,
+    snapshot: Snapshot,
+    bundle: ChunkBundle,
+    config_id: str,
 ) -> SourceVersion | None:
     return session.scalars(
         select(SourceVersion).where(
@@ -258,7 +317,7 @@ def _existing(
             SourceVersion.workspace_id == workspace_id,
             SourceVersion.content_hash == snapshot.metadata.content_sha256,
             SourceVersion.parser_version == bundle.config.parser_version,
-            SourceVersion.index_config_version == _config_id(snapshot, bundle),
+            SourceVersion.index_config_version == config_id,
         )
     ).one_or_none()
 
@@ -296,6 +355,8 @@ def _check_published(
     if version.commit_sha != snapshot.metadata.source.commit_sha:
         raise PublicationError("stored_commit_mismatch")
     count = _check_rows(session, version, bundle)
+    if version.embedding_model_id is not None:
+        check_vectors(session, version)
     return PublicationResult(version.source_id, version.id, version.object_key, count, True)
 
 
@@ -314,13 +375,22 @@ def _source(
 
 
 def publish_bundle(
-    run: Path, engine: Engine, identity: WorkspaceContext, objects: SnapshotObjects
+    run: Path,
+    engine: Engine,
+    identity: WorkspaceContext,
+    objects: SnapshotObjects,
+    *,
+    embedding: EmbeddingBackend | None = None,
 ) -> PublicationResult:
     snapshot, bundle = load_bundle(run)
     _validate_import(snapshot, bundle)
     # Tokenization can initialize a dictionary; do that before any DB transaction.
     tokenized = {chunk.ordinal: index_text(chunk.text) for chunk in _stored_chunks(bundle)}
     uri = _canonical_uri(snapshot)
+    embedding_config = embedding.config if embedding is not None else None
+    if embedding_config is not None and embedding_config.get("dimension") != 384:
+        raise PublicationError("embedding_configuration_mismatch")
+    config_id = _config_id(snapshot, bundle, embedding_config=embedding_config)
     # First check role, membership and duplicates in a short read transaction. No S3
     # call occurs before authorization, even if metadata claimed another workspace.
     with workspace_session(engine, identity) as session:
@@ -328,16 +398,23 @@ def publish_bundle(
             raise PublicationError("database_revision_mismatch")
         source = _source(session, identity, uri)
         version = (
-            _existing(session, identity.workspace_id, source.id, snapshot, bundle)
+            _existing(session, identity.workspace_id, source.id, snapshot, bundle, config_id)
             if source
             else None
         )
+        if version is not None and version.embedding_model_id != (
+            model_config_id(embedding_config) if embedding_config is not None else None
+        ):
+            raise PublicationError("embedding_configuration_mismatch")
         existing = _check_published(session, version, snapshot, bundle) if version else None
+        if existing is not None and embedding_config is not None:
+            check_model(session, identity.workspace_id, embedding_config)
     if existing is not None:
-        objects.verify(identity, existing.object_key, snapshot, bundle)
+        objects.verify(identity, existing.object_key, snapshot, bundle, embedding_config)
         return existing
 
-    key = objects.stage(identity, snapshot, bundle)
+    embedded = embed_bundle(snapshot, bundle, embedding) if embedding is not None else None
+    key = objects.stage(identity, snapshot, bundle, embedding_config)
     try:
         with workspace_session(engine, identity) as session:
             # Bound lock waits separately from per-statement runtime limits.
@@ -357,10 +434,23 @@ def publish_bundle(
             source = _source(session, identity, uri, lock=True)
             if source is None:
                 raise PublicationError("source_not_importable")
-            version = _existing(session, identity.workspace_id, source.id, snapshot, bundle)
+            version = _existing(
+                session, identity.workspace_id, source.id, snapshot, bundle, config_id
+            )
             if version is not None:
+                if version.embedding_model_id != (
+                    model_config_id(embedding_config) if embedding_config is not None else None
+                ):
+                    raise PublicationError("embedding_configuration_mismatch")
+                if embedding_config is not None:
+                    check_model(session, identity.workspace_id, embedding_config)
                 result = _check_published(session, version, snapshot, bundle)
             else:
+                model_id = (
+                    register_model(session, identity.workspace_id, embedding_config)
+                    if embedding_config is not None
+                    else None
+                )
                 version = SourceVersion(
                     id=uuid4(),
                     workspace_id=identity.workspace_id,
@@ -370,7 +460,8 @@ def publish_bundle(
                     commit_sha=snapshot.metadata.source.commit_sha,
                     object_key=key,
                     parser_version=bundle.config.parser_version,
-                    index_config_version=_config_id(snapshot, bundle),
+                    index_config_version=config_id,
+                    embedding_model_id=model_id,
                     index_status="indexing",
                 )
                 session.add(version)
@@ -394,6 +485,8 @@ def publish_bundle(
                 )
                 # Validate database roundtrip before the irreversible seal.
                 _check_rows(session, version, bundle)
+                if embedded is not None:
+                    write_vectors(session, version, embedded)
                 version.index_status = "ready"
                 session.flush()
                 session.refresh(version)
@@ -410,7 +503,7 @@ def publish_bundle(
         ) from None
     if result.reused:
         try:
-            objects.verify(identity, result.object_key, snapshot, bundle)
+            objects.verify(identity, result.object_key, snapshot, bundle, embedding_config)
         except PublicationError as exc:
             raise PublicationError(exc.code, key.removesuffix("manifest.json")) from None
         return PublicationResult(

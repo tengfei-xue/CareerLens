@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, func, or_, select
 
 from cr_core.models import Chunk, Source, SourceVersion
 from cr_core.sources.keywords import KEYWORD_VERSION, query_expression
@@ -12,6 +12,7 @@ from cr_core.sources.markdown import MarkdownLocator, restore_quote
 from cr_core.sources.publication import SnapshotObjects, _canonical_uri
 from cr_core.sources.response import MAX_RESULT_BYTES, serialize_response
 from cr_core.sources.snapshot import Contract, SourceError
+from cr_core.sources.vector_index import HYBRID_VERSION
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -84,7 +85,10 @@ def search_keywords(
             .where(
                 *_accessible(identity),
                 Source.active_version_id == SourceVersion.id,
-                SourceVersion.index_config_version.startswith(KEYWORD_VERSION + ":"),
+                or_(
+                    SourceVersion.index_config_version.startswith(KEYWORD_VERSION + ":"),
+                    SourceVersion.index_config_version.startswith(HYBRID_VERSION + ":"),
+                ),
                 Chunk.tsvector.op("@@")(tsquery),
                 func.char_length(Chunk.text) <= 16_000,
             )

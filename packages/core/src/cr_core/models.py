@@ -3,6 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
+from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
     CheckConstraint,
     Computed,
@@ -129,12 +130,24 @@ class SourceVersion(Record, Base):
     object_key: Mapped[str] = mapped_column(Text)
     parser_version: Mapped[str] = mapped_column(Text)
     index_config_version: Mapped[str] = mapped_column(Text)
+    embedding_model_id: Mapped[str | None] = mapped_column(Text)
     index_status: Mapped[str] = mapped_column(String(16), server_default="pending")
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __mapper_args__ = {"version_id_col": version}
     __table_args__ = (
+        UniqueConstraint("workspace_id", "id", "embedding_model_id", name="uq_versions_embedding"),
+        ForeignKeyConstraint(
+            ["workspace_id", "embedding_model_id"],
+            ["embedding_models.workspace_id", "embedding_models.id"],
+            name="fk_versions_embedding",
+        ),
+        CheckConstraint(
+            "(embedding_model_id IS NULL AND index_config_version NOT LIKE 'markdown-hybrid-v1:%') OR "
+            "(embedding_model_id IS NOT NULL AND index_config_version LIKE 'markdown-hybrid-v1:%')",
+            name="ck_versions_embedding_config",
+        ),
         UniqueConstraint("workspace_id", "id", name="uq_source_versions_workspace_id"),
         UniqueConstraint("workspace_id", "source_id", "id", name="uq_source_versions_source_id"),
         UniqueConstraint(
@@ -181,6 +194,7 @@ class Chunk(Record, Base):
     locator_json: Mapped[dict] = mapped_column(JSONB)
     content_hash: Mapped[str] = mapped_column(String(64))
     __table_args__ = (
+        UniqueConstraint("workspace_id", "source_version_id", "id", name="uq_chunks_version_id"),
         UniqueConstraint("workspace_id", "id", name="uq_chunks_workspace_id"),
         UniqueConstraint("workspace_id", "source_version_id", "ordinal", name="uq_chunks_ordinal"),
         ForeignKeyConstraint(
@@ -196,6 +210,53 @@ class Chunk(Record, Base):
             name="ck_chunks_locator",
         ),
         Index("ix_chunks_tsvector", "tsvector", postgresql_using="gin"),
+    )
+
+
+class EmbeddingModel(Base):
+    __tablename__ = "embedding_models"
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    dimension: Mapped[int] = mapped_column(Integer)
+    config_json: Mapped[dict] = mapped_column(JSONB)
+    __table_args__ = (
+        CheckConstraint("id ~ '^embedding-v1:[0-9a-f]{64}$'", name="ck_embedding_model_id"),
+        CheckConstraint(
+            "dimension=384 AND config_json->>'dimension' IS NOT NULL AND config_json->>'dimension'='384'",
+            name="ck_embedding_model_dimension",
+        ),
+        CheckConstraint("jsonb_typeof(config_json)='object'", name="ck_embedding_model_config"),
+    )
+
+
+class ChunkEmbedding(Base):
+    __tablename__ = "chunk_embeddings"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    chunk_id: Mapped[UUID] = mapped_column(primary_key=True)
+    model_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    source_version_id: Mapped[UUID]
+    vector: Mapped[list[float]] = mapped_column(VECTOR(384))
+    windows_json: Mapped[list] = mapped_column(JSONB)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "source_version_id", "chunk_id"],
+            ["chunks.workspace_id", "chunks.source_version_id", "chunks.id"],
+            name="fk_embedding_chunk",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_version_id", "model_id"],
+            [
+                "source_versions.workspace_id",
+                "source_versions.id",
+                "source_versions.embedding_model_id",
+            ],
+            name="fk_embedding_version_model",
+        ),
+        CheckConstraint("vector_norm(vector)>0", name="ck_embedding_nonzero"),
+        CheckConstraint(
+            "jsonb_typeof(windows_json)='array' AND jsonb_array_length(windows_json)>0",
+            name="ck_embedding_windows",
+        ),
     )
 
 

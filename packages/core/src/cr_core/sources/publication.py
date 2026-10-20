@@ -21,7 +21,8 @@ from sqlalchemy.orm import Session
 
 from cr_core.database import BASELINE_REVISION
 from cr_core.models import Chunk, Source, SourceVersion
-from cr_core.sources.markdown import ChunkBundle, MarkdownChunk, load_bundle
+from cr_core.sources.keywords import KEYWORD_VERSION, RETRIEVAL_CONFIG, index_text
+from cr_core.sources.markdown import ChunkBundle, MarkdownChunk, load_bundle, verify_bundle
 from cr_core.sources.snapshot import Snapshot, SnapshotMetadata, SourceError, sha256
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -50,7 +51,7 @@ def _json_bytes(value: dict) -> bytes:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-def _index_config(snapshot: Snapshot, bundle: ChunkBundle) -> dict:
+def _index_config(snapshot: Snapshot, bundle: ChunkBundle, *, lexical: bool = True) -> dict:
     # The existing unique constraint lacks commit_sha: include it in the config ID
     # so equal bytes at two real commits never silently reuse the wrong provenance.
     return {
@@ -59,12 +60,13 @@ def _index_config(snapshot: Snapshot, bundle: ChunkBundle) -> dict:
         "acquisition": snapshot.metadata.acquisition.model_dump(mode="json"),
         "commit_sha": snapshot.metadata.source.commit_sha,
         "whitespace_policy": "omit-whitespace-only-rows-preserve-bundle-v1",
-        "retrieval_index": "none",
+        "retrieval_index": RETRIEVAL_CONFIG if lexical else "none",
     }
 
 
-def _config_id(snapshot: Snapshot, bundle: ChunkBundle) -> str:
-    return IMPORT_VERSION + ":" + sha256(_json_bytes(_index_config(snapshot, bundle)))
+def _config_id(snapshot: Snapshot, bundle: ChunkBundle, *, lexical: bool = True) -> str:
+    prefix = KEYWORD_VERSION if lexical else IMPORT_VERSION
+    return prefix + ":" + sha256(_json_bytes(_index_config(snapshot, bundle, lexical=lexical)))
 
 
 def _canonical_uri(snapshot: Snapshot) -> str:
@@ -95,6 +97,69 @@ class SnapshotObjects:
     def __init__(self, client, bucket: str):
         self.client = client
         self.bucket = bucket
+
+    @staticmethod
+    def _prefix(identity: WorkspaceContext, key: str) -> str:
+        prefix = key.removesuffix("manifest.json")
+        parts = prefix.split("/")
+        try:
+            valid = (
+                len(parts) == 4
+                and parts[0] == "sources"
+                and parts[1] == str(identity.workspace_id)
+                and str(UUID(parts[2])) == parts[2]
+                and parts[3] == ""
+                and key == prefix + "manifest.json"
+            )
+        except ValueError:
+            valid = False
+        if not valid:
+            raise PublicationError("object_key_mismatch")
+        return prefix
+
+    def _read(self, key: str, limit: int) -> bytes:
+        response = self.client.get_object(Bucket=self.bucket, Key=key)
+        with response["Body"] as body:
+            data = body.read(limit + 1)
+        if len(data) > limit:
+            raise PublicationError("object_too_large")
+        return data
+
+    def load(self, identity: WorkspaceContext, key: str) -> tuple[Snapshot, ChunkBundle, str]:
+        """Caller must authorize the DB reference first. No DB/network overlap here.
+
+        Supports historical unindexed manifests for fixed-version evidence only.
+        All keys are derived locally; an object cannot redirect reads elsewhere.
+        """
+        prefix = self._prefix(identity, key)
+        try:
+            manifest = json.loads(self._read(key, MAX_MANIFEST_BYTES))
+            metadata = SnapshotMetadata.model_validate_json(json.dumps(manifest["snapshot"]))
+            snapshot = Snapshot(
+                metadata=metadata,
+                raw=self._read(prefix + "snapshot.bin", metadata.acquisition.max_bytes),
+            )
+            bundle = ChunkBundle.model_validate_json(self._read(prefix + "chunks.json", 67_108_864))
+            verify_bundle(snapshot, bundle)
+            config = manifest["index_config"]
+            lexical = config["retrieval_index"] != "none"
+            expected = {
+                "schema_version": IMPORT_VERSION,
+                "workspace_id": str(identity.workspace_id),
+                "snapshot": metadata.model_dump(mode="json"),
+                "index_config": _index_config(snapshot, bundle, lexical=lexical),
+                "index_config_version": _config_id(snapshot, bundle, lexical=lexical),
+                "raw_key": prefix + "snapshot.bin",
+                "bundle_key": prefix + "chunks.json",
+                "omitted_whitespace_ordinals": [
+                    c.ordinal for c in bundle.chunks if not c.text or c.text.isspace()
+                ],
+            }
+            if manifest != expected:
+                raise PublicationError("object_manifest_mismatch")
+            return snapshot, bundle, expected["index_config_version"]
+        except (BotoCoreError, ClientError, OSError, ValueError, KeyError, TypeError, SourceError):
+            raise PublicationError("object_verification_failed") from None
 
     def _read_equal(self, key: str, expected: bytes) -> None:
         response = self.client.get_object(Bucket=self.bucket, Key=key)
@@ -147,21 +212,7 @@ class SnapshotObjects:
         self, identity: WorkspaceContext, key: str, snapshot: Snapshot, bundle: ChunkBundle
     ) -> None:
         # Keys originate from the DB; still bind to workspace and a strict generated shape.
-        prefix = key.removesuffix("manifest.json")
-        parts = prefix.split("/")
-        try:
-            valid = (
-                len(parts) == 4
-                and parts[0] == "sources"
-                and parts[1] == str(identity.workspace_id)
-                and str(UUID(parts[2])) == parts[2]
-                and parts[3] == ""
-                and key == prefix + "manifest.json"
-            )
-        except ValueError:
-            valid = False
-        if not valid:
-            raise PublicationError("object_key_mismatch")
+        prefix = self._prefix(identity, key)
         try:
             response = self.client.get_object(Bucket=self.bucket, Key=key)
             with response["Body"] as body:
@@ -223,12 +274,13 @@ def _check_rows(session: Session, version: SourceVersion, bundle: ChunkBundle) -
     ).all()
     wanted = _stored_chunks(bundle)
     if len(rows) != len(wanted) or any(
-        (row.ordinal, row.text, row.content_hash, row.locator_json)
+        (row.ordinal, row.text, row.content_hash, row.locator_json, row.tokenized_text)
         != (
             chunk.ordinal,
             chunk.text,
             chunk.locator.chunk_sha256,
             chunk.locator.model_dump(mode="json"),
+            index_text(chunk.text),
         )
         for row, chunk in zip(rows, wanted, strict=True)
     ):
@@ -266,6 +318,8 @@ def publish_bundle(
 ) -> PublicationResult:
     snapshot, bundle = load_bundle(run)
     _validate_import(snapshot, bundle)
+    # Tokenization can initialize a dictionary; do that before any DB transaction.
+    tokenized = {chunk.ordinal: index_text(chunk.text) for chunk in _stored_chunks(bundle)}
     uri = _canonical_uri(snapshot)
     # First check role, membership and duplicates in a short read transaction. No S3
     # call occurs before authorization, even if metadata claimed another workspace.
@@ -331,6 +385,7 @@ def publish_bundle(
                             source_version_id=version.id,
                             ordinal=chunk.ordinal,
                             text=chunk.text,
+                            tokenized_text=tokenized[chunk.ordinal],
                             content_hash=chunk.locator.chunk_sha256,
                             locator_json=chunk.locator.model_dump(mode="json"),
                         )

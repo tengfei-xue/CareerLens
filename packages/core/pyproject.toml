@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Shared CR configuration, persistence and infrastructure contracts"
 requires-python = "==3.13.*"
 dependencies = [
+  "jieba==0.42.1",
   "pydantic==2.14.1",
   "pydantic-settings==2.16.0",
   "sqlalchemy==2.1.5",

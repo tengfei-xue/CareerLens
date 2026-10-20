@@ -120,6 +120,11 @@ def _read_once(url: str, address: str, config: AcquisitionConfig) -> bytes:
             raise SourceError("redirect_denied")
         if response.status != 200:
             raise SourceError(f"http_status_{response.status}")
+        # read1's one-underlying-read guarantee does not cover chunk framing:
+        # stdlib may readline() extensions/trailers indefinitely on trickling input.
+        # Reject every TE value (and TE+CL ambiguity) before parsing any body bytes.
+        if response.getheader("Transfer-Encoding") is not None:
+            raise SourceError("unsupported_transfer_encoding")
         if response.getheader("Content-Encoding", "identity").lower() != "identity":
             raise SourceError("unsupported_content_encoding")
         content_type = response.getheader("Content-Type", "").lower()
@@ -143,7 +148,12 @@ def _read_once(url: str, address: str, config: AcquisitionConfig) -> bytes:
             # read1 makes at most one underlying read so trickling bodies cannot keep
             # read(n) alive indefinitely by sending less than n bytes each interval.
             tls_socket.settimeout(min(config.read_timeout, remaining))
-            block = response.read1(min(65_536, config.max_bytes + 1 - len(raw)))
+            try:
+                block = response.read1(min(65_536, config.max_bytes + 1 - len(raw)))
+            except TimeoutError:
+                if time.monotonic() >= deadline:
+                    raise SourceError("body_timeout") from None
+                raise
             if time.monotonic() > deadline:
                 raise SourceError("body_timeout")
             raw.extend(block)
@@ -162,6 +172,8 @@ def _read_once(url: str, address: str, config: AcquisitionConfig) -> bytes:
 
 def acquire_markdown(url: str, config: AcquisitionConfig | None = None) -> Snapshot:
     config = config or AcquisitionConfig()
+    if config.version != "github-raw-markdown-v2":
+        raise SourceError("unsupported_acquisition_config")
     source = validate_url(url)
     for attempt in range(config.max_attempts):
         addresses = resolve_public_addresses(HOST)

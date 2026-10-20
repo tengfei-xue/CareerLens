@@ -25,7 +25,8 @@ class Contract(BaseModel):
 
 
 class AcquisitionConfig(Contract):
-    version: Literal["github-raw-markdown-v1"] = "github-raw-markdown-v1"
+    # v1 remains readable for saved snapshots; new network acquisitions require v2.
+    version: Literal["github-raw-markdown-v1", "github-raw-markdown-v2"] = "github-raw-markdown-v2"
     connect_timeout: float = Field(default=5.0, gt=0, le=30)
     read_timeout: float = Field(default=5.0, gt=0, le=30)
     body_timeout: float = Field(default=30.0, gt=0, le=120)

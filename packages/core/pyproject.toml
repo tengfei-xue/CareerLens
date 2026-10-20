@@ -4,6 +4,9 @@ version = "0.1.0"
 description = "Shared CR configuration, persistence and infrastructure contracts"
 requires-python = "==3.13.*"
 dependencies = [
+  "onnxruntime==1.31.0",
+  "tokenizers==0.23.3",
+  "numpy==2.5.4",
   "jieba==0.42.1",
   "pydantic==2.14.1",
   "pydantic-settings==2.16.0",

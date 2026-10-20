@@ -26,7 +26,7 @@ dev = ["pytest==9.1.1", "httpx==0.28.1", "ruff==0.17.1"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
-markers = ["integration: requires the dedicated S1 infrastructure"]
+markers = ["integration: requires the dedicated S1 infrastructure", "local_model: requires explicitly configured verified local model files; never downloads"]
 
 [tool.ruff]
 target-version = "py313"

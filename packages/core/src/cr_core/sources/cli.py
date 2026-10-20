@@ -10,8 +10,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from cr_core.sources.acquire import acquire_markdown
-from cr_core.sources.markdown import ChunkBundle, MarkdownConfig, chunk_markdown, verify_bundle
-from cr_core.sources.snapshot import SourceError, load_snapshot, save_snapshot
+from cr_core.sources.markdown import MarkdownConfig, chunk_markdown, load_bundle
+from cr_core.sources.snapshot import SourceError, save_snapshot
 
 
 def _write_new(path: Path, value: dict) -> None:
@@ -20,14 +20,8 @@ def _write_new(path: Path, value: dict) -> None:
 
 
 def verify_run(run: Path) -> dict:
-    snapshot = load_snapshot(run)
-    # Chunk JSON repeats text and metadata; bound its size before allocating/parsing.
-    with (run / "chunks.json").open("rb") as stream:
-        document = stream.read(67_108_865)
-    if len(document) > 67_108_864:
-        raise SourceError("chunk_artifact_too_large")
-    bundle = ChunkBundle.model_validate_json(document)
-    count = verify_bundle(snapshot, bundle)
+    snapshot, bundle = load_bundle(run)
+    count = len(bundle.chunks)
     return {
         "success": True,
         "verified_chunks": count,

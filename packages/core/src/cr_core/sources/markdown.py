@@ -60,6 +60,18 @@ class ChunkBundle(Contract):
     chunks: tuple[MarkdownChunk, ...]
 
 
+def load_bundle(run: Path) -> tuple[Snapshot, ChunkBundle]:
+    """Read bounded artifacts and verify independently of verification.json."""
+    snapshot = load_snapshot(run)
+    with (run / "chunks.json").open("rb") as stream:
+        document = stream.read(67_108_865)
+    if len(document) > 67_108_864:
+        raise SourceError("chunk_artifact_too_large")
+    bundle = ChunkBundle.model_validate_json(document)
+    verify_bundle(snapshot, bundle)
+    return snapshot, bundle
+
+
 class _SnapshotIndex:
     """Validate once per operation and index in linear time with compact integer arrays."""
 

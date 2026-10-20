@@ -1,0 +1,369 @@
+"""Controlled local publication: validated bundle -> private S3 -> atomic DB seal.
+
+There are no object operations inside a database transaction. Failed/ambiguous DB
+commits deliberately retain candidate objects: deleting them could break a commit
+that succeeded remotely. Object keys are unique per attempt and never overwritten.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import quote
+from uuid import UUID, uuid4
+
+from botocore.exceptions import BotoCoreError, ClientError
+from sqlalchemy import Engine, select, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from cr_core.database import BASELINE_REVISION
+from cr_core.models import Chunk, Source, SourceVersion
+from cr_core.sources.markdown import ChunkBundle, MarkdownChunk, load_bundle
+from cr_core.sources.snapshot import Snapshot, SnapshotMetadata, SourceError, sha256
+from cr_core.tenancy import WorkspaceContext, workspace_session
+
+IMPORT_VERSION = "markdown-publication-v1"
+MAX_MANIFEST_BYTES = 1_048_576
+
+
+class PublicationError(SourceError):
+    def __init__(self, code: str, retained_prefix: str | None = None):
+        super().__init__(code)
+        self.retained_prefix = retained_prefix
+
+
+@dataclass(frozen=True)
+class PublicationResult:
+    source_id: UUID
+    source_version_id: UUID
+    object_key: str
+    chunk_count: int
+    reused: bool
+    # Only populated when another publisher won after this attempt uploaded objects.
+    retained_prefix: str | None = None
+
+
+def _json_bytes(value: dict) -> bytes:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _index_config(snapshot: Snapshot, bundle: ChunkBundle) -> dict:
+    # The existing unique constraint lacks commit_sha: include it in the config ID
+    # so equal bytes at two real commits never silently reuse the wrong provenance.
+    return {
+        "import_version": IMPORT_VERSION,
+        "chunking": bundle.config.model_dump(mode="json"),
+        "acquisition": snapshot.metadata.acquisition.model_dump(mode="json"),
+        "commit_sha": snapshot.metadata.source.commit_sha,
+        "whitespace_policy": "omit-whitespace-only-rows-preserve-bundle-v1",
+        "retrieval_index": "none",
+    }
+
+
+def _config_id(snapshot: Snapshot, bundle: ChunkBundle) -> str:
+    return IMPORT_VERSION + ":" + sha256(_json_bytes(_index_config(snapshot, bundle)))
+
+
+def _canonical_uri(snapshot: Snapshot) -> str:
+    # Logical file identity across commits; not a branch URL and never fetched.
+    source = snapshot.metadata.source
+    return source.repository_uri + "#" + quote(source.path, safe="/-._~")
+
+
+def _stored_chunks(bundle: ChunkBundle) -> tuple[MarkdownChunk, ...]:
+    return tuple(chunk for chunk in bundle.chunks if chunk.text and not chunk.text.isspace())
+
+
+def _validate_import(snapshot: Snapshot, bundle: ChunkBundle) -> None:
+    if not _stored_chunks(bundle):
+        raise PublicationError("empty_or_whitespace_document")
+    # PostgreSQL text/JSONB cannot represent NUL; reject, never strip/replace it.
+    if b"\x00" in snapshot.raw:
+        raise PublicationError("postgres_text_nul_not_supported")
+
+
+class SnapshotObjects:
+    """Uses the existing configured boto3 S3 client, never creates buckets/policies.
+
+    Requires GetObject/PutObject for sources/<workspace>/* only. The historical
+    infrastructure-checks/* credentials are insufficient and fail closed.
+    """
+
+    def __init__(self, client, bucket: str):
+        self.client = client
+        self.bucket = bucket
+
+    def _read_equal(self, key: str, expected: bytes) -> None:
+        response = self.client.get_object(Bucket=self.bucket, Key=key)
+        with response["Body"] as body:
+            actual = body.read(len(expected) + 1)
+        if actual != expected:
+            raise PublicationError("object_verification_mismatch")
+
+    def stage(self, identity: WorkspaceContext, snapshot: Snapshot, bundle: ChunkBundle) -> str:
+        prefix = f"sources/{identity.workspace_id}/{uuid4()}/"
+        config = _index_config(snapshot, bundle)
+        manifest = {
+            "schema_version": IMPORT_VERSION,
+            "workspace_id": str(identity.workspace_id),
+            "snapshot": snapshot.metadata.model_dump(mode="json"),
+            "index_config": config,
+            "index_config_version": _config_id(snapshot, bundle),
+            "raw_key": prefix + "snapshot.bin",
+            "bundle_key": prefix + "chunks.json",
+            "omitted_whitespace_ordinals": [
+                c.ordinal for c in bundle.chunks if not c.text or c.text.isspace()
+            ],
+        }
+        objects = {
+            prefix + "snapshot.bin": snapshot.raw,
+            prefix + "chunks.json": _json_bytes(bundle.model_dump(mode="json")),
+            prefix + "manifest.json": _json_bytes(manifest),
+        }
+        if len(objects[prefix + "manifest.json"]) > MAX_MANIFEST_BYTES:
+            raise PublicationError("object_manifest_too_large")
+        try:
+            for key, data in objects.items():
+                self.client.put_object(
+                    Bucket=self.bucket,
+                    Key=key,
+                    Body=data,
+                    ContentType="application/octet-stream"
+                    if key.endswith(".bin")
+                    else "application/json",
+                    IfNoneMatch="*",
+                )
+            for key, data in objects.items():
+                self._read_equal(key, data)
+        except (BotoCoreError, ClientError, OSError, SourceError):
+            # Includes ambiguous PUT results. Do not overwrite or auto-delete on retry.
+            raise PublicationError("object_stage_failed", prefix) from None
+        return prefix + "manifest.json"
+
+    def verify(
+        self, identity: WorkspaceContext, key: str, snapshot: Snapshot, bundle: ChunkBundle
+    ) -> None:
+        # Keys originate from the DB; still bind to workspace and a strict generated shape.
+        prefix = key.removesuffix("manifest.json")
+        parts = prefix.split("/")
+        try:
+            valid = (
+                len(parts) == 4
+                and parts[0] == "sources"
+                and parts[1] == str(identity.workspace_id)
+                and str(UUID(parts[2])) == parts[2]
+                and parts[3] == ""
+                and key == prefix + "manifest.json"
+            )
+        except ValueError:
+            valid = False
+        if not valid:
+            raise PublicationError("object_key_mismatch")
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=key)
+            with response["Body"] as body:
+                document = body.read(MAX_MANIFEST_BYTES + 1)
+            if len(document) > MAX_MANIFEST_BYTES:
+                raise PublicationError("object_manifest_invalid")
+            manifest = json.loads(document)
+            if not isinstance(manifest, dict):
+                raise PublicationError("object_manifest_invalid")
+            expected = {
+                "schema_version": IMPORT_VERSION,
+                "workspace_id": str(identity.workspace_id),
+                "index_config": _index_config(snapshot, bundle),
+                "index_config_version": _config_id(snapshot, bundle),
+                "raw_key": prefix + "snapshot.bin",
+                "bundle_key": prefix + "chunks.json",
+                "omitted_whitespace_ordinals": [
+                    c.ordinal for c in bundle.chunks if not c.text or c.text.isspace()
+                ],
+            }
+            # fetched_at may differ on a repeated capture; retain the first metadata.
+            metadata = SnapshotMetadata.model_validate_json(json.dumps(manifest.pop("snapshot")))
+            saved = Snapshot(metadata=metadata, raw=snapshot.raw)
+            saved.verify()
+            if (
+                metadata.model_dump(exclude={"fetched_at"})
+                != snapshot.metadata.model_dump(exclude={"fetched_at"})
+                or manifest != expected
+            ):
+                raise PublicationError("object_manifest_mismatch")
+            self._read_equal(prefix + "snapshot.bin", snapshot.raw)
+            self._read_equal(prefix + "chunks.json", _json_bytes(bundle.model_dump(mode="json")))
+        except (BotoCoreError, ClientError, OSError, ValueError, KeyError, TypeError, SourceError):
+            raise PublicationError("object_verification_failed") from None
+
+
+def _existing(
+    session: Session, workspace_id: UUID, source_id: UUID, snapshot: Snapshot, bundle: ChunkBundle
+) -> SourceVersion | None:
+    return session.scalars(
+        select(SourceVersion).where(
+            SourceVersion.source_id == source_id,
+            SourceVersion.workspace_id == workspace_id,
+            SourceVersion.content_hash == snapshot.metadata.content_sha256,
+            SourceVersion.parser_version == bundle.config.parser_version,
+            SourceVersion.index_config_version == _config_id(snapshot, bundle),
+        )
+    ).one_or_none()
+
+
+def _check_rows(session: Session, version: SourceVersion, bundle: ChunkBundle) -> int:
+    rows = session.scalars(
+        select(Chunk)
+        .where(
+            Chunk.workspace_id == version.workspace_id,
+            Chunk.source_version_id == version.id,
+        )
+        .order_by(Chunk.ordinal)
+    ).all()
+    wanted = _stored_chunks(bundle)
+    if len(rows) != len(wanted) or any(
+        (row.ordinal, row.text, row.content_hash, row.locator_json)
+        != (
+            chunk.ordinal,
+            chunk.text,
+            chunk.locator.chunk_sha256,
+            chunk.locator.model_dump(mode="json"),
+        )
+        for row, chunk in zip(rows, wanted, strict=True)
+    ):
+        raise PublicationError("stored_chunks_mismatch")
+    return len(rows)
+
+
+def _check_published(
+    session: Session, version: SourceVersion, snapshot: Snapshot, bundle: ChunkBundle
+) -> PublicationResult:
+    if version.index_status != "ready" or version.published_at is None:
+        raise PublicationError("existing_version_not_ready")
+    if version.commit_sha != snapshot.metadata.source.commit_sha:
+        raise PublicationError("stored_commit_mismatch")
+    count = _check_rows(session, version, bundle)
+    return PublicationResult(version.source_id, version.id, version.object_key, count, True)
+
+
+def _source(
+    session: Session, identity: WorkspaceContext, uri: str, *, lock: bool = False
+) -> Source | None:
+    query = select(Source).where(
+        Source.workspace_id == identity.workspace_id, Source.canonical_uri == uri
+    )
+    source = session.scalars(query.with_for_update() if lock else query).one_or_none()
+    if source is not None and (
+        source.status not in {"pending", "active"} or source.kind != "repository"
+    ):
+        raise PublicationError("source_not_importable")
+    return source
+
+
+def publish_bundle(
+    run: Path, engine: Engine, identity: WorkspaceContext, objects: SnapshotObjects
+) -> PublicationResult:
+    snapshot, bundle = load_bundle(run)
+    _validate_import(snapshot, bundle)
+    uri = _canonical_uri(snapshot)
+    # First check role, membership and duplicates in a short read transaction. No S3
+    # call occurs before authorization, even if metadata claimed another workspace.
+    with workspace_session(engine, identity) as session:
+        if session.scalar(text("SELECT version_num FROM alembic_version")) != BASELINE_REVISION:
+            raise PublicationError("database_revision_mismatch")
+        source = _source(session, identity, uri)
+        version = (
+            _existing(session, identity.workspace_id, source.id, snapshot, bundle)
+            if source
+            else None
+        )
+        existing = _check_published(session, version, snapshot, bundle) if version else None
+    if existing is not None:
+        objects.verify(identity, existing.object_key, snapshot, bundle)
+        return existing
+
+    key = objects.stage(identity, snapshot, bundle)
+    try:
+        with workspace_session(engine, identity) as session:
+            # Bound lock waits separately from per-statement runtime limits.
+            session.execute(text("SET LOCAL lock_timeout = '3s'"))
+            session.execute(
+                insert(Source)
+                .values(
+                    id=uuid4(),
+                    workspace_id=identity.workspace_id,
+                    kind="repository",
+                    canonical_uri=uri,
+                    access_scope="workspace",
+                )
+                .on_conflict_do_nothing(index_elements=[Source.workspace_id, Source.canonical_uri])
+            )
+            # Same source lock order as activation; concurrent imports serialize here.
+            source = _source(session, identity, uri, lock=True)
+            if source is None:
+                raise PublicationError("source_not_importable")
+            version = _existing(session, identity.workspace_id, source.id, snapshot, bundle)
+            if version is not None:
+                result = _check_published(session, version, snapshot, bundle)
+            else:
+                version = SourceVersion(
+                    id=uuid4(),
+                    workspace_id=identity.workspace_id,
+                    source_id=source.id,
+                    content_hash=snapshot.metadata.content_sha256,
+                    fetched_at=snapshot.metadata.fetched_at,
+                    commit_sha=snapshot.metadata.source.commit_sha,
+                    object_key=key,
+                    parser_version=bundle.config.parser_version,
+                    index_config_version=_config_id(snapshot, bundle),
+                    index_status="indexing",
+                )
+                session.add(version)
+                session.flush()
+                chunks = _stored_chunks(bundle)
+                session.execute(
+                    insert(Chunk),
+                    [
+                        dict(
+                            id=uuid4(),
+                            workspace_id=identity.workspace_id,
+                            source_version_id=version.id,
+                            ordinal=chunk.ordinal,
+                            text=chunk.text,
+                            content_hash=chunk.locator.chunk_sha256,
+                            locator_json=chunk.locator.model_dump(mode="json"),
+                        )
+                        for chunk in chunks
+                    ],
+                )
+                # Validate database roundtrip before the irreversible seal.
+                _check_rows(session, version, bundle)
+                version.index_status = "ready"
+                session.flush()
+                session.refresh(version)
+                result = _check_published(session, version, snapshot, bundle)
+                source.active_version_id = version.id
+                source.status = "active"
+                session.flush()
+                result = PublicationResult(source.id, version.id, key, len(chunks), False)
+    except (SQLAlchemyError, PermissionError, RuntimeError, SourceError) as exc:
+        # Entire DB transaction rolls back (or commit outcome is unknown). No delete.
+        raise PublicationError(
+            exc.code if isinstance(exc, SourceError) else "database_publication_failed",
+            key.removesuffix("manifest.json"),
+        ) from None
+    if result.reused:
+        try:
+            objects.verify(identity, result.object_key, snapshot, bundle)
+        except PublicationError as exc:
+            raise PublicationError(exc.code, key.removesuffix("manifest.json")) from None
+        return PublicationResult(
+            result.source_id,
+            result.source_version_id,
+            result.object_key,
+            result.chunk_count,
+            True,
+            key.removesuffix("manifest.json"),
+        )
+    return result

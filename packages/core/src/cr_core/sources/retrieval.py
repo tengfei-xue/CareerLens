@@ -10,10 +10,9 @@ from cr_core.models import Chunk, Source, SourceVersion
 from cr_core.sources.keywords import KEYWORD_VERSION, query_expression
 from cr_core.sources.markdown import MarkdownLocator, restore_quote
 from cr_core.sources.publication import SnapshotObjects, _canonical_uri
+from cr_core.sources.response import MAX_RESULT_BYTES, serialize_response
 from cr_core.sources.snapshot import Contract, SourceError
 from cr_core.tenancy import WorkspaceContext, workspace_session
-
-MAX_RESULT_BYTES = 2_097_152
 
 
 class EvidenceReference(Contract):
@@ -103,8 +102,7 @@ def search_keywords(
             )
             for chunk, version, source, rank in session.execute(statement)
         )
-    if sum(len(hit.model_dump_json().encode()) for hit in hits) > MAX_RESULT_BYTES:
-        raise SourceError("keyword_result_too_large")
+    serialize_response({"success": True, "hits": [hit.model_dump(mode="json") for hit in hits]})
     return hits
 
 

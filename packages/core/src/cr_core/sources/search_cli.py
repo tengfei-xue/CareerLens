@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
 from cr_core.sources.publication import SnapshotObjects
+from cr_core.sources.response import serialize_response
 from cr_core.sources.retrieval import (
     MAX_RESULT_BYTES,
     EvidenceReference,
@@ -61,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
                 "reference": reference.model_dump(mode="json"),
                 "restored_text": quote,
             }
-        print(json.dumps({"success": True, **result}, ensure_ascii=True))
+        sys.stdout.write(serialize_response({"success": True, **result}))
         return 0
     except (
         SourceError,
@@ -79,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
             if isinstance(exc, SourceError)
             else ("permission_denied" if isinstance(exc, PermissionError) else "retrieval_failed")
         )
-        print(json.dumps({"success": False, "error": code}), file=sys.stderr)
+        sys.stderr.write(serialize_response({"success": False, "error": code}))
         return 1
     finally:
         if client is not None:

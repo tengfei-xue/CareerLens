@@ -117,6 +117,8 @@ class Source(Record, Base):
 
 
 class SourceVersion(Record, Base):
+    """Publication is sealed; tombstoning locks the owning source via DB triggers."""
+
     __tablename__ = "source_versions"
     workspace_id: Mapped[UUID]
     source_id: Mapped[UUID]

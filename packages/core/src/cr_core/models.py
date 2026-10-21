@@ -260,6 +260,297 @@ class ChunkEmbedding(Base):
     )
 
 
+class ResearchTask(Base):
+    __tablename__ = "research_tasks"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    owner_id: Mapped[UUID]
+    task_type: Mapped[str] = mapped_column(String(32), server_default="source_research")
+    goal: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(24), server_default="queued")
+    current_run_id: Mapped[UUID | None]
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
+    cancel_requested: Mapped[bool] = mapped_column(server_default="false")
+    pause_requested: Mapped[bool] = mapped_column(server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_research_tasks_workspace_id"),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_research_tasks_owner",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "id", "current_run_id"],
+            ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
+            name="fk_research_tasks_current_run",
+            use_alter=True,
+            deferrable=True,
+        ),
+        CheckConstraint("task_type='source_research'", name="ck_research_tasks_type"),
+        CheckConstraint(
+            "btrim(goal) <> '' AND char_length(goal) <= 4000", name="ck_research_tasks_goal"
+        ),
+        CheckConstraint(
+            "status IN ('queued','running','waiting_user','paused','retry_wait','reconciling',"
+            "'succeeded','partial','failed','cancelled')",
+            name="ck_research_tasks_status",
+        ),
+        CheckConstraint("version > 0", name="ck_research_tasks_version"),
+        Index("ix_research_tasks_workspace_status", "workspace_id", "status", "created_at"),
+    )
+
+
+class ResearchRun(Base):
+    __tablename__ = "research_runs"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    task_id: Mapped[UUID]
+    parent_run_id: Mapped[UUID | None]
+    generation: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(24), server_default="queued")
+    graph_version: Mapped[str] = mapped_column(Text)
+    input_snapshot: Mapped[dict] = mapped_column(JSONB)
+    budget: Mapped[dict] = mapped_column(JSONB)
+    lease_owner: Mapped[str | None] = mapped_column(Text)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fencing_token: Mapped[int] = mapped_column(Integer, server_default="0")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_research_runs_workspace_id"),
+        UniqueConstraint("workspace_id", "task_id", "id", name="uq_research_runs_task_id"),
+        UniqueConstraint(
+            "workspace_id", "task_id", "generation", name="uq_research_runs_generation"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id"],
+            ["research_tasks.workspace_id", "research_tasks.id"],
+            name="fk_research_runs_task",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id", "parent_run_id"],
+            ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
+            name="fk_research_runs_parent",
+        ),
+        CheckConstraint(
+            "generation > 0 AND fencing_token >= 0", name="ck_research_runs_generation"
+        ),
+        CheckConstraint(
+            "status IN ('queued','running','waiting_user','paused','retry_wait','reconciling',"
+            "'succeeded','partial','failed','cancelled')",
+            name="ck_research_runs_status",
+        ),
+        CheckConstraint("jsonb_typeof(input_snapshot)='object'", name="ck_research_runs_input"),
+        CheckConstraint("jsonb_typeof(budget)='object'", name="ck_research_runs_budget"),
+        CheckConstraint("btrim(graph_version) <> ''", name="ck_research_runs_graph_version"),
+        CheckConstraint(
+            "(status='running' AND lease_owner IS NOT NULL AND lease_until IS NOT NULL) OR "
+            "(status<>'running')",
+            name="ck_research_runs_lease",
+        ),
+    )
+
+
+class ResearchTaskEvent(Base):
+    __tablename__ = "research_task_events"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    task_id: Mapped[UUID] = mapped_column(primary_key=True)
+    seq: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[UUID | None]
+    event_type: Mapped[str] = mapped_column(Text)
+    payload: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id"],
+            ["research_tasks.workspace_id", "research_tasks.id"],
+            name="fk_research_events_task",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id", "run_id"],
+            ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
+            name="fk_research_events_run",
+        ),
+        CheckConstraint("seq > 0 AND btrim(event_type) <> ''", name="ck_research_events_values"),
+        CheckConstraint("jsonb_typeof(payload)='object'", name="ck_research_events_payload"),
+    )
+
+
+class ResearchOutboxEvent(Base):
+    __tablename__ = "research_outbox_events"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID]
+    task_id: Mapped[UUID]
+    run_id: Mapped[UUID]
+    event_type: Mapped[str] = mapped_column(Text, server_default="research.run")
+    payload: Mapped[dict] = mapped_column(JSONB)
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "run_id", "event_type", name="uq_research_outbox_run"),
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id", "run_id"],
+            ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
+            name="fk_research_outbox_run",
+        ),
+        CheckConstraint("attempts >= 0 AND btrim(event_type) <> ''", name="ck_research_outbox"),
+        CheckConstraint("jsonb_typeof(payload)='object'", name="ck_research_outbox_payload"),
+        Index("ix_research_outbox_pending", "published_at", "next_attempt_at"),
+    )
+
+
+class ResearchReport(Base):
+    __tablename__ = "research_reports"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    task_id: Mapped[UUID]
+    run_id: Mapped[UUID]
+    revision: Mapped[int] = mapped_column(Integer)
+    schema_version: Mapped[str] = mapped_column(Text)
+    body_json: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_research_reports_workspace_id"),
+        UniqueConstraint("workspace_id", "task_id", "revision", name="uq_research_report_revision"),
+        UniqueConstraint("workspace_id", "run_id", name="uq_research_report_run"),
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id", "run_id"],
+            ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
+            name="fk_research_reports_run",
+        ),
+        CheckConstraint(
+            "revision > 0 AND btrim(schema_version) <> ''", name="ck_research_reports_revision"
+        ),
+        CheckConstraint("jsonb_typeof(body_json)='object'", name="ck_research_reports_body"),
+    )
+
+
+class ResearchClaim(Base):
+    __tablename__ = "research_claims"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    report_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    claim_type: Mapped[str] = mapped_column(String(16))
+    text: Mapped[str] = mapped_column(Text)
+    review_status: Mapped[str] = mapped_column(String(16))
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "report_id"],
+            ["research_reports.workspace_id", "research_reports.id"],
+            name="fk_research_claims_report",
+        ),
+        CheckConstraint(
+            "claim_type IN ('fact','inference','unknown')", name="ck_research_claim_type"
+        ),
+        CheckConstraint(
+            "review_status IN ('verified','unverified','unknown')", name="ck_research_claim_review"
+        ),
+        CheckConstraint("btrim(text) <> ''", name="ck_research_claim_text"),
+    )
+
+
+class ResearchCitation(Base):
+    __tablename__ = "research_citations"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    report_id: Mapped[UUID] = mapped_column(primary_key=True)
+    claim_id: Mapped[UUID] = mapped_column(primary_key=True)
+    ordinal: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[UUID] = mapped_column(primary_key=True)
+    source_version_id: Mapped[UUID] = mapped_column(primary_key=True)
+    chunk_id: Mapped[UUID] = mapped_column(primary_key=True)
+    quote: Mapped[str] = mapped_column(Text)
+    locator_json: Mapped[dict] = mapped_column(JSONB)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "report_id", "claim_id"],
+            ["research_claims.workspace_id", "research_claims.report_id", "research_claims.id"],
+            name="fk_research_citations_claim",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id"],
+            ["source_versions.workspace_id", "source_versions.source_id", "source_versions.id"],
+            name="fk_research_citations_version",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_version_id", "chunk_id"],
+            ["chunks.workspace_id", "chunks.source_version_id", "chunks.id"],
+            name="fk_research_citations_chunk",
+        ),
+        CheckConstraint("ordinal >= 0 AND btrim(quote) <> ''", name="ck_research_citations_quote"),
+        CheckConstraint(
+            "jsonb_typeof(locator_json)='object'", name="ck_research_citations_locator"
+        ),
+    )
+
+
+# Schema-compatible tables for langgraph-checkpoint-postgres==3.2.0. Alembic owns
+# their lifecycle; the restricted runtime role never calls PostgresSaver.setup().
+class CheckpointMigration(Base):
+    __tablename__ = "checkpoint_migrations"
+    v: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+
+class Checkpoint(Base):
+    __tablename__ = "checkpoints"
+    workspace_id: Mapped[UUID] = mapped_column(server_default=func.cr_workspace_id())
+    thread_id: Mapped[str] = mapped_column(primary_key=True)
+    checkpoint_ns: Mapped[str] = mapped_column(primary_key=True, server_default="")
+    checkpoint_id: Mapped[str] = mapped_column(primary_key=True)
+    parent_checkpoint_id: Mapped[str | None] = mapped_column(Text)
+    type: Mapped[str | None] = mapped_column(Text)
+    checkpoint: Mapped[dict] = mapped_column(JSONB)
+    metadata_json: Mapped[dict] = mapped_column("metadata", JSONB, server_default="{}")
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id"], ["workspaces.id"], name="fk_checkpoints_workspace"),
+        Index("checkpoints_thread_id_idx", "thread_id"),
+    )
+
+
+class CheckpointBlob(Base):
+    __tablename__ = "checkpoint_blobs"
+    workspace_id: Mapped[UUID] = mapped_column(server_default=func.cr_workspace_id())
+    thread_id: Mapped[str] = mapped_column(primary_key=True)
+    checkpoint_ns: Mapped[str] = mapped_column(primary_key=True, server_default="")
+    channel: Mapped[str] = mapped_column(primary_key=True)
+    version: Mapped[str] = mapped_column(primary_key=True)
+    type: Mapped[str] = mapped_column(Text)
+    blob: Mapped[bytes | None] = mapped_column()
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id"], ["workspaces.id"], name="fk_checkpoint_blobs_workspace"
+        ),
+        Index("checkpoint_blobs_thread_id_idx", "thread_id"),
+    )
+
+
+class CheckpointWrite(Base):
+    __tablename__ = "checkpoint_writes"
+    workspace_id: Mapped[UUID] = mapped_column(server_default=func.cr_workspace_id())
+    thread_id: Mapped[str] = mapped_column(primary_key=True)
+    checkpoint_ns: Mapped[str] = mapped_column(primary_key=True, server_default="")
+    checkpoint_id: Mapped[str] = mapped_column(primary_key=True)
+    task_id: Mapped[str] = mapped_column(primary_key=True)
+    idx: Mapped[int] = mapped_column(Integer, primary_key=True)
+    channel: Mapped[str] = mapped_column(Text)
+    type: Mapped[str | None] = mapped_column(Text)
+    blob: Mapped[bytes] = mapped_column()
+    task_path: Mapped[str] = mapped_column(Text, server_default="")
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id"], ["workspaces.id"], name="fk_checkpoint_writes_workspace"
+        ),
+        Index("checkpoint_writes_thread_id_idx", "thread_id"),
+    )
+
+
 # Diagnostic table is deliberately global and contains synthetic infrastructure outcomes only.
 # It is in metadata so Alembic drift checks cover the complete formal schema.
 class InfrastructureCheck(Base):

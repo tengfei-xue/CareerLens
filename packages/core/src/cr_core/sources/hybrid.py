@@ -32,7 +32,10 @@ WITH eligible AS MATERIALIZED (
     JOIN chunk_embeddings e ON e.workspace_id=c.workspace_id AND e.chunk_id=c.id
          AND e.source_version_id=v.id AND e.model_id=v.embedding_model_id
     WHERE c.workspace_id=:workspace AND v.workspace_id=:workspace AND s.workspace_id=:workspace
-      AND e.workspace_id=:workspace AND s.status='active' AND s.active_version_id=v.id
+      AND e.workspace_id=:workspace AND s.status='active'
+      AND (CAST(:source_version_ids AS uuid[]) IS NOT NULL OR s.active_version_id=v.id)
+      AND (CAST(:source_version_ids AS uuid[]) IS NULL
+           OR v.id = ANY(CAST(:source_version_ids AS uuid[])))
       AND v.index_status='ready' AND v.published_at IS NOT NULL
       AND v.embedding_model_id=:model_id AND v.index_config_version LIKE :config_prefix
       AND char_length(c.text)<=16000
@@ -70,9 +73,14 @@ def search_hybrid(
     backend: EmbeddingBackend,
     *,
     top_k: int = 10,
+    source_version_ids: tuple | None = None,
 ) -> tuple[HybridHit, ...]:
     if type(top_k) is not int or not 1 <= top_k <= 20:
         raise SourceError("invalid_top_k")
+    if source_version_ids is not None and (
+        not source_version_ids or len(set(source_version_ids)) != len(source_version_ids)
+    ):
+        raise SourceError("invalid_source_filter")
     expression = query_expression(query)
     config = backend.config
     # Check actor and exact registered model config before any model inference.
@@ -92,6 +100,9 @@ def search_hybrid(
                         "model_id": model_config_id(config),
                         "config_prefix": HYBRID_VERSION + ":%",
                         "top_k": top_k,
+                        "source_version_ids": (
+                            list(source_version_ids) if source_version_ids is not None else None
+                        ),
                     },
                 )
                 .mappings()

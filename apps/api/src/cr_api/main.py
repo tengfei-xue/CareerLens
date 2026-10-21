@@ -1,15 +1,22 @@
 import logging
 from contextlib import asynccontextmanager
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
-from fastapi import FastAPI, Request
+from cr_core.research.report import ReportError, load_report
+from cr_core.research.tasks import ResearchTaskError, create_task, get_task
+from cr_core.sources.acquire import normalize_public_markdown_urls
+from cr_core.sources.snapshot import SourceError
+from cr_core.tenancy import WorkspaceContext
+from fastapi import FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
+from starlette.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger("cr.api")
 
@@ -30,6 +37,45 @@ class ErrorResponse(BaseModel):
     request_id: str
 
 
+class ResearchBudget(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    max_rounds: StrictInt = Field(default=1, ge=1, le=1)
+    max_results: StrictInt = Field(default=10, ge=1, le=10)
+    timeout_seconds: StrictInt = Field(default=1200, ge=1, le=1200)
+
+
+class CreateResearchTask(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task_id: UUID
+    goal: str = Field(min_length=1, max_length=4000)
+    source_urls: list[StrictStr] = Field(min_length=1, max_length=3)
+    budget: ResearchBudget = Field(default_factory=ResearchBudget)
+
+    @field_validator("goal")
+    @classmethod
+    def goal_must_contain_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("goal must contain non-whitespace characters")
+        return value
+
+    @field_validator("source_urls")
+    @classmethod
+    def source_urls_must_be_allowed(cls, value: list[str]) -> list[str]:
+        try:
+            return list(normalize_public_markdown_urls(value))
+        except SourceError:
+            raise ValueError("source URLs are not allowed") from None
+
+
+class ResearchTaskCreated(BaseModel):
+    task_id: UUID
+    run_id: UUID
+    generation: int
+
+
+LOCAL_WEB_ORIGIN = "http://127.0.0.1:3000"
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     engine = create_db_engine(settings)
@@ -40,6 +86,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
+
+    def controlled_identity() -> WorkspaceContext:
+        if not settings.local_research_api_enabled:
+            raise HTTPException(status_code=404, detail="Not found")
+        try:
+            return WorkspaceContext(
+                UUID(settings.research_workspace_id or ""),
+                UUID(settings.research_actor_id or ""),
+            )
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=503, detail="Controlled research unavailable") from None
+
+    try:
+        identity_ready = bool(
+            UUID(settings.research_workspace_id or "") and UUID(settings.research_actor_id or "")
+        )
+    except (ValueError, TypeError):
+        identity_ready = False
+    if settings.local_research_api_enabled and identity_ready:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=[LOCAL_WEB_ORIGIN],
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type"],
+            allow_credentials=False,
+        )
+
+    def require_local_host(request: Request) -> None:
+        if request.url.hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise HTTPException(status_code=404, detail="Not found")
+
+    def require_local_write_origin(request: Request, origin: str | None) -> None:
+        require_local_host(request)
+        if origin != LOCAL_WEB_ORIGIN or request.headers.get("sec-fetch-site") not in {
+            "same-site",
+            "same-origin",
+        }:
+            raise HTTPException(status_code=403, detail="Request origin rejected")
 
     def error(request: Request, status: int, code: str, message: str):
         return JSONResponse(
@@ -84,5 +168,64 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.warning("database_not_ready request_id=%s", request.state.request_id)
             return error(request, 503, "DATABASE_NOT_READY", "Database or migration unavailable")
         return Health(status="ready")
+
+    @app.post(
+        "/v1/research-tasks",
+        response_model=ResearchTaskCreated,
+        status_code=201,
+        responses={409: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+    )
+    async def submit_research_task(
+        payload: CreateResearchTask,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        try:
+            handle = await run_in_threadpool(
+                create_task,
+                engine,
+                identity,
+                payload.goal,
+                task_id=payload.task_id,
+                input_snapshot={"goal": payload.goal, "source_urls": payload.source_urls},
+                budget=payload.budget.model_dump(),
+            )
+        except ResearchTaskError as exc:
+            if exc.code == "task_id_conflict":
+                return error(
+                    request, 409, "TASK_ID_CONFLICT", "Task id conflicts with an existing request"
+                )
+            if exc.code == "invalid_goal":
+                return error(request, 422, "INVALID_GOAL", "Invalid goal")
+            if exc.code == "invalid_budget":
+                return error(request, 422, "INVALID_BUDGET", "Invalid budget")
+            raise
+        return ResearchTaskCreated(
+            task_id=handle.task_id, run_id=handle.run_id, generation=handle.generation
+        )
+
+    @app.get("/v1/research-tasks/{task_id}")
+    async def research_task_status(task_id: UUID, request: Request):
+        require_local_host(request)
+        identity = controlled_identity()
+        try:
+            return await run_in_threadpool(get_task, engine, identity, task_id)
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Research task not found")
+            raise
+
+    @app.get("/v1/research-tasks/{task_id}/report")
+    async def research_task_report(task_id: UUID, request: Request):
+        require_local_host(request)
+        identity = controlled_identity()
+        try:
+            return await run_in_threadpool(load_report, engine, identity, task_id)
+        except ReportError as exc:
+            if exc.code == "report_not_found":
+                return error(request, 404, "REPORT_NOT_FOUND", "Research report not found")
+            raise
 
     return app

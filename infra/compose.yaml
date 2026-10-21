@@ -70,6 +70,11 @@ services:
 
   api:
     <<: *python
+    environment:
+      <<: *app-env
+      CR_LOCAL_RESEARCH_API_ENABLED: ${CR_LOCAL_RESEARCH_API_ENABLED:-false}
+      CR_RESEARCH_WORKSPACE_ID: ${CR_RESEARCH_WORKSPACE_ID:-}
+      CR_RESEARCH_ACTOR_ID: ${CR_RESEARCH_ACTOR_ID:-}
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -91,6 +96,17 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
+
+  dispatcher:
+    <<: *python
+    environment:
+      <<: *app-env
+      CR_DISPATCHER_WORKSPACE_ID: ${CR_DISPATCHER_WORKSPACE_ID:-}
+      CR_DISPATCHER_ACTOR_ID: ${CR_DISPATCHER_ACTOR_ID:-}
+    command: ["python", "-m", "cr_worker.dispatcher"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
 
   web:
     image: cr-s1-web:local

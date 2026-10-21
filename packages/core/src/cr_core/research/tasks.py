@@ -129,7 +129,7 @@ def create_task(
             session.execute(
                 text("""
                 INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-                VALUES (:workspace,:task,1,:run,'queued',jsonb_build_object('goal',:goal))
+                VALUES (:workspace,:task,1,:run,'queued',jsonb_build_object('goal',CAST(:goal AS text)))
                 """),
                 {"workspace": identity.workspace_id, "task": task_id, "run": run_id, "goal": goal},
             )
@@ -137,7 +137,9 @@ def create_task(
                 text("""
                 INSERT INTO research_outbox_events(id,workspace_id,task_id,run_id,event_type,payload)
                 VALUES (:event,:workspace,:task,:run,'research.run',jsonb_build_object(
-                    'workspace_id',:workspace,'actor_id',:actor,'task_id',:task,'run_id',:run,'generation',1))
+                    'workspace_id',CAST(:workspace AS uuid),'actor_id',CAST(:actor AS uuid),
+                    'task_id',CAST(:task AS uuid),'run_id',CAST(:run AS uuid),
+                    'generation',CAST(1 AS integer)))
                 """),
                 {
                     "event": uuid4(),
@@ -370,7 +372,8 @@ def claim_run(
         session.execute(
             text("""
             INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'running',jsonb_build_object('owner',:owner)
+            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'running',
+                   jsonb_build_object('owner',CAST(:owner AS text))
             FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
             """),
             {
@@ -465,7 +468,7 @@ def mark_run_finished(
             text("""
             INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
             SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:status,
-                   jsonb_build_object('error_code',:error)
+                   jsonb_build_object('error_code',CAST(:error AS text))
             FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
             """),
             {

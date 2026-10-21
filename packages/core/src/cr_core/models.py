@@ -263,7 +263,7 @@ class ChunkEmbedding(Base):
 
 class ResearchTask(Base):
     __tablename__ = "research_tasks"
-    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     owner_id: Mapped[UUID]
     task_type: Mapped[str] = mapped_column(String(32), server_default="source_research")
@@ -276,7 +276,6 @@ class ResearchTask(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (
-        UniqueConstraint("workspace_id", "id", name="uq_research_tasks_workspace_id"),
         ForeignKeyConstraint(
             ["workspace_id", "owner_id"],
             ["memberships.workspace_id", "memberships.user_id"],
@@ -286,8 +285,8 @@ class ResearchTask(Base):
             ["workspace_id", "id", "current_run_id"],
             ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
             name="fk_research_tasks_current_run",
-            use_alter=True,
             deferrable=True,
+            initially="DEFERRED",
         ),
         CheckConstraint("task_type='source_research'", name="ck_research_tasks_type"),
         CheckConstraint(
@@ -322,7 +321,6 @@ class ResearchRun(Base):
     error_code: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (
-        UniqueConstraint("workspace_id", "id", name="uq_research_runs_workspace_id"),
         UniqueConstraint("workspace_id", "task_id", "id", name="uq_research_runs_task_id"),
         UniqueConstraint(
             "workspace_id", "task_id", "generation", name="uq_research_runs_generation"
@@ -353,6 +351,7 @@ class ResearchRun(Base):
             "(status<>'running')",
             name="ck_research_runs_lease",
         ),
+        Index("ix_research_runs_lease", "status", "lease_until"),
     )
 
 
@@ -417,7 +416,7 @@ class ResearchOutboxEvent(Base):
 
 class ResearchReport(Base):
     __tablename__ = "research_reports"
-    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     task_id: Mapped[UUID]
     run_id: Mapped[UUID]
@@ -426,7 +425,6 @@ class ResearchReport(Base):
     body_json: Mapped[dict] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (
-        UniqueConstraint("workspace_id", "id", name="uq_research_reports_workspace_id"),
         UniqueConstraint("workspace_id", "task_id", "revision", name="uq_research_report_revision"),
         UniqueConstraint("workspace_id", "run_id", name="uq_research_report_run"),
         ForeignKeyConstraint(
@@ -509,9 +507,9 @@ class CheckpointMigration(Base):
 class Checkpoint(Base):
     __tablename__ = "checkpoints"
     workspace_id: Mapped[UUID] = mapped_column(server_default=func.cr_workspace_id())
-    thread_id: Mapped[str] = mapped_column(primary_key=True)
-    checkpoint_ns: Mapped[str] = mapped_column(primary_key=True, server_default="")
-    checkpoint_id: Mapped[str] = mapped_column(primary_key=True)
+    thread_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    checkpoint_ns: Mapped[str] = mapped_column(Text, primary_key=True, server_default="")
+    checkpoint_id: Mapped[str] = mapped_column(Text, primary_key=True)
     parent_checkpoint_id: Mapped[str | None] = mapped_column(Text)
     type: Mapped[str | None] = mapped_column(Text)
     checkpoint: Mapped[dict] = mapped_column(JSONB)
@@ -525,10 +523,10 @@ class Checkpoint(Base):
 class CheckpointBlob(Base):
     __tablename__ = "checkpoint_blobs"
     workspace_id: Mapped[UUID] = mapped_column(server_default=func.cr_workspace_id())
-    thread_id: Mapped[str] = mapped_column(primary_key=True)
-    checkpoint_ns: Mapped[str] = mapped_column(primary_key=True, server_default="")
-    channel: Mapped[str] = mapped_column(primary_key=True)
-    version: Mapped[str] = mapped_column(primary_key=True)
+    thread_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    checkpoint_ns: Mapped[str] = mapped_column(Text, primary_key=True, server_default="")
+    channel: Mapped[str] = mapped_column(Text, primary_key=True)
+    version: Mapped[str] = mapped_column(Text, primary_key=True)
     type: Mapped[str] = mapped_column(Text)
     blob: Mapped[bytes | None] = mapped_column()
     __table_args__ = (
@@ -542,10 +540,10 @@ class CheckpointBlob(Base):
 class CheckpointWrite(Base):
     __tablename__ = "checkpoint_writes"
     workspace_id: Mapped[UUID] = mapped_column(server_default=func.cr_workspace_id())
-    thread_id: Mapped[str] = mapped_column(primary_key=True)
-    checkpoint_ns: Mapped[str] = mapped_column(primary_key=True, server_default="")
-    checkpoint_id: Mapped[str] = mapped_column(primary_key=True)
-    task_id: Mapped[str] = mapped_column(primary_key=True)
+    thread_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    checkpoint_ns: Mapped[str] = mapped_column(Text, primary_key=True, server_default="")
+    checkpoint_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    task_id: Mapped[str] = mapped_column(Text, primary_key=True)
     idx: Mapped[int] = mapped_column(Integer, primary_key=True)
     channel: Mapped[str] = mapped_column(Text)
     type: Mapped[str | None] = mapped_column(Text)

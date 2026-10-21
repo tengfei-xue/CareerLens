@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -25,11 +26,13 @@ from cr_core.research.tasks import (
     assert_run_continues,
     mark_run_finished,
 )
+from cr_core.sources.acquire import acquire_markdown, normalize_public_markdown_urls
 from cr_core.sources.embedding import LocalEmbedding
 from cr_core.sources.hybrid import search_hybrid
-from cr_core.sources.publication import SnapshotObjects
+from cr_core.sources.markdown import chunk_markdown, load_bundle
+from cr_core.sources.publication import SnapshotObjects, publish_bundle
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
-from cr_core.sources.snapshot import SourceError
+from cr_core.sources.snapshot import SourceError, save_snapshot
 from cr_core.storage import storage_client
 from cr_core.tenancy import WorkspaceContext
 
@@ -97,11 +100,35 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         backend = LocalEmbedding(Path(model_dir))
         client = storage_client(settings)
         objects = SnapshotObjects(client, settings.s3_bucket)
+        source_version_ids = []
+        source_urls = lease.input_snapshot.get("source_urls")
+        if source_urls is None:
+            raise ResearchTaskError("sources_required")
+        try:
+            source_urls = normalize_public_markdown_urls(source_urls)
+        except SourceError:
+            raise ResearchTaskError("invalid_sources") from None
+        for url in source_urls:
+            assert_run_continues(engine, identity, lease, started)
+            snapshot = acquire_markdown(url)
+            with tempfile.TemporaryDirectory(prefix="cr-research-source-") as temp_dir:
+                run_dir = save_snapshot(snapshot, Path(temp_dir))
+                bundle = chunk_markdown(snapshot)
+                with (run_dir / "chunks.json").open("x", encoding="utf-8", newline="\n") as stream:
+                    stream.write(bundle.model_dump_json(indent=2))
+                load_bundle(run_dir)
+                published = publish_bundle(run_dir, engine, identity, objects, embedding=backend)
+            source_version_ids.append(published.source_version_id)
 
         def retrieve(goal: str):
             assert_run_continues(engine, identity, lease, started)
             hits = search_hybrid(
-                engine, identity, goal, backend, top_k=lease.budget.get("max_results", 10)
+                engine,
+                identity,
+                goal,
+                backend,
+                top_k=lease.budget.get("max_results", 10),
+                source_version_ids=tuple(source_version_ids),
             )
             return tuple(
                 EvidenceReference(

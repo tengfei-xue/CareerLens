@@ -41,6 +41,12 @@ def main(argv: list[str] | None = None) -> int:
     submit = commands.add_parser("submit")
     submit.add_argument("goal")
     submit.add_argument("--task-id", type=UUID, help="请求重试时复用同一 UUID")
+    submit.add_argument(
+        "--source-url",
+        action="append",
+        required=True,
+        help="固定 commit 的白名单 Markdown URL；可重复 1–3 次",
+    )
     status = commands.add_parser("status")
     status.add_argument("task_id", type=UUID)
     report = commands.add_parser("report")
@@ -61,7 +67,13 @@ def main(argv: list[str] | None = None) -> int:
         engine = create_db_engine(settings)
         if args.command == "submit":
             task_id = args.task_id or uuid4()
-            handle = create_task(engine, identity, args.goal, task_id=task_id)
+            handle = create_task(
+                engine,
+                identity,
+                args.goal,
+                task_id=task_id,
+                input_snapshot={"goal": args.goal, "source_urls": args.source_url},
+            )
             result = {"success": True, "task_id": str(handle.task_id), "run_id": str(handle.run_id)}
         elif args.command == "status":
             result = {"success": True, "task": get_task(engine, identity, args.task_id)}

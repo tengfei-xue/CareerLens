@@ -13,6 +13,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
+from cr_core.sources.acquire import normalize_public_markdown_urls
+from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -67,7 +69,17 @@ def create_task(
         raise ResearchTaskError("invalid_goal")
     task_id = task_id or uuid4()
     run_id = uuid4()
-    input_snapshot = input_snapshot or {"goal": goal}
+    input_snapshot = {"goal": goal} if input_snapshot is None else input_snapshot
+    if not isinstance(input_snapshot, dict) or input_snapshot.get("goal") != goal:
+        raise ResearchTaskError("invalid_input_snapshot")
+    if "source_urls" in input_snapshot:
+        try:
+            source_urls = normalize_public_markdown_urls(input_snapshot["source_urls"])
+        except SourceError:
+            raise ResearchTaskError("invalid_sources") from None
+        input_snapshot = {"goal": goal, "source_urls": list(source_urls)}
+    elif set(input_snapshot) != {"goal"}:
+        raise ResearchTaskError("invalid_input_snapshot")
     budget = budget or {"max_rounds": 1, "max_results": 10}
     if (
         set(budget) - {"max_rounds", "max_results", "timeout_seconds"}
@@ -83,14 +95,19 @@ def create_task(
         with workspace_session(engine, identity) as session:
             existing = session.execute(
                 text("""
-                SELECT t.goal,t.owner_id,t.current_run_id,r.generation FROM research_tasks t
+                SELECT t.goal,t.owner_id,t.current_run_id,r.generation,r.budget,r.input_snapshot FROM research_tasks t
                 JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
                 WHERE t.workspace_id=:workspace AND t.id=:task
                 """),
                 {"workspace": identity.workspace_id, "task": task_id},
             ).one_or_none()
             if existing is not None:
-                if existing.goal != goal or existing.owner_id != identity.actor_id:
+                if (
+                    existing.goal != goal
+                    or existing.owner_id != identity.actor_id
+                    or existing.budget != budget
+                    or existing.input_snapshot != input_snapshot
+                ):
                     raise ResearchTaskError("task_id_conflict")
                 return TaskHandle(task_id, existing.current_run_id, existing.generation)
             session.execute(
@@ -150,7 +167,24 @@ def create_task(
                 },
             )
     except IntegrityError as exc:
-        raise ResearchTaskError("task_id_conflict") from exc
+        with workspace_session(engine, identity) as session:
+            existing = session.execute(
+                text("""
+                SELECT t.goal,t.owner_id,t.current_run_id,r.generation,r.budget,r.input_snapshot FROM research_tasks t
+                JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                WHERE t.workspace_id=:workspace AND t.id=:task
+                """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            ).one_or_none()
+        if (
+            existing is None
+            or existing.goal != goal
+            or existing.owner_id != identity.actor_id
+            or existing.budget != budget
+            or existing.input_snapshot != input_snapshot
+        ):
+            raise ResearchTaskError("task_id_conflict") from exc
+        return TaskHandle(task_id, existing.current_run_id, existing.generation)
     return TaskHandle(task_id, run_id, 1)
 
 

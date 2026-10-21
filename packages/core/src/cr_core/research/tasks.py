@@ -346,10 +346,10 @@ def claim_run(
             session.execute(
                 text("""
             UPDATE research_runs r SET status='running',lease_owner=:owner,
-                lease_until=now()+(:seconds * interval '1 second'),fencing_token=r.fencing_token+1,
+                lease_until=now()+(CAST(:seconds AS integer) * interval '1 second'),fencing_token=r.fencing_token+1,
                 started_at=coalesce(r.started_at,now())
             WHERE r.workspace_id=:workspace AND r.id=:run
-              AND (:generation IS NULL OR r.generation=:generation)
+              AND (CAST(:generation AS integer) IS NULL OR r.generation=CAST(:generation AS integer))
               AND (r.status='queued' OR (r.status='running' AND r.lease_until < now()))
               AND NOT EXISTS (SELECT 1 FROM research_tasks t WHERE t.workspace_id=r.workspace_id
                               AND t.id=r.task_id AND (t.cancel_requested OR t.pause_requested))
@@ -408,7 +408,7 @@ def renew_lease(
     with workspace_session(engine, identity) as session:
         count = session.execute(
             text("""
-            UPDATE research_runs SET lease_until=now()+(:seconds * interval '1 second')
+            UPDATE research_runs SET lease_until=now()+(CAST(:seconds AS integer) * interval '1 second')
             WHERE workspace_id=:workspace AND id=:run AND status='running'
               AND lease_owner=:owner AND fencing_token=:token AND lease_until > now()
             """),

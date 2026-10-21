@@ -6,10 +6,12 @@ import json
 import os
 import time
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Iterator
 from uuid import UUID
 
 from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg.conninfo import make_conninfo
 from sqlalchemy import Engine
 from sqlalchemy.engine import make_url
 
@@ -35,8 +37,7 @@ from cr_core.tenancy import WorkspaceContext
 def _checkpoint_url(settings: Settings, identity: WorkspaceContext) -> str:
     url = make_url(settings.database_url.get_secret_value()).set(drivername="postgresql")
     options = f"-c cr.workspace_id={identity.workspace_id} -c cr.actor_id={identity.actor_id}"
-    url = url.update_query_dict({"options": options})
-    return url.render_as_string(hide_password=False)
+    return make_conninfo(url.render_as_string(hide_password=False), options=options)
 
 
 @contextmanager
@@ -55,7 +56,11 @@ def _draft_from_state(state: dict) -> ReportDraft:
         )
         claims.append(
             VerifiedClaim(
-                UUID(raw["claim_id"]), raw["text"], raw["claim_type"], raw["review_status"], refs
+                UUID(raw["claim_id"] if "claim_id" in raw else raw["id"]),
+                raw["text"],
+                raw["claim_type"],
+                raw["review_status"],
+                refs,
             )
         )
     return ReportDraft(state["report"]["body"], tuple(claims))
@@ -73,14 +78,24 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         assert_run_continues(engine, identity, lease, started)
         if not model_dir:
             raise SourceError("model_unavailable")
-        backend = LocalEmbedding(model_dir)
+        backend = LocalEmbedding(Path(model_dir))
         client = storage_client(settings)
         objects = SnapshotObjects(client, settings.s3_bucket)
 
         def retrieve(goal: str):
             assert_run_continues(engine, identity, lease, started)
-            return search_hybrid(
+            hits = search_hybrid(
                 engine, identity, goal, backend, top_k=lease.budget.get("max_results", 10)
+            )
+            return tuple(
+                EvidenceReference(
+                    source_id=hit.source_id,
+                    source_version_id=hit.source_version_id,
+                    chunk_id=hit.chunk_id,
+                    text=hit.text,
+                    locator=hit.locator,
+                )
+                for hit in hits
             )
 
         def read(ref: EvidenceReference):

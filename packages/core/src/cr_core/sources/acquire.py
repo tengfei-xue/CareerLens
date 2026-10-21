@@ -68,6 +68,23 @@ def validate_url(url: str) -> SourceIdentity:
     )
 
 
+def normalize_public_markdown_urls(urls: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+    if not isinstance(urls, (list, tuple)) or not 1 <= len(urls) <= 3:
+        raise SourceError("source_count_not_allowed")
+    normalized = []
+    for url in urls:
+        if not isinstance(url, str) or len(url) > 2048:
+            raise SourceError("source_not_allowed")
+        source = validate_url(url)
+        repository = source.repository_uri.removeprefix("https://github.com/")
+        normalized.append(
+            f"https://{HOST}/{repository}/{source.commit_sha}/{quote(source.path, safe='/-._~')}"
+        )
+    if len(set(normalized)) != len(normalized):
+        raise SourceError("duplicate_source")
+    return tuple(normalized)
+
+
 def resolve_public_addresses(host: str) -> tuple[str, ...]:
     try:
         answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)

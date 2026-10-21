@@ -19,6 +19,8 @@ from cr_core.research.tasks import (
     dispatch_one,
     get_task,
     request_cancel,
+    request_pause,
+    resume_task,
 )
 from cr_core.tenancy import WorkspaceContext
 
@@ -45,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
     report.add_argument("task_id", type=UUID)
     cancel = commands.add_parser("cancel")
     cancel.add_argument("task_id", type=UUID)
+    pause = commands.add_parser("pause")
+    pause.add_argument("task_id", type=UUID)
+    resume = commands.add_parser("resume")
+    resume.add_argument("task_id", type=UUID)
     dispatch = commands.add_parser("dispatch")
     dispatch.add_argument("--once", action="store_true")
     args = parser.parse_args(argv)
@@ -64,6 +70,12 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "cancel":
             request_cancel(engine, identity, args.task_id)
             result = {"success": True, "cancel_requested": True}
+        elif args.command == "pause":
+            request_pause(engine, identity, args.task_id)
+            result = {"success": True, "pause_requested": True}
+        elif args.command == "resume":
+            resume_task(engine, identity, args.task_id)
+            result = {"success": True, "resumed": True}
         else:
             from cr_worker.app import app
 

@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
-from cr_core.research.tasks import ResearchTaskError, claim_run
+from cr_core.research.tasks import ResearchTaskError, claim_run, fail_expired_run
 from cr_core.tenancy import WorkspaceContext, require_application_role
 from sqlalchemy import text
 
@@ -68,7 +68,9 @@ def research_run(self, payload: dict) -> dict:
         )
     except ResearchTaskError as exc:
         if exc.code == "run_fenced" and self.request.retries < self.max_retries:
-            raise self.retry(exc=exc, countdown=15)
+            raise self.retry(exc=exc, countdown=30)
+        if exc.code == "run_fenced":
+            fail_expired_run(engine(), identity, run_id)
         raise
     if lease.task_id != UUID(payload["task_id"]):
         raise ResearchTaskError("message_run_mismatch")

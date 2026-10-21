@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 from pydantic import Field
 from sqlalchemy import Engine, text
 
-from cr_core.research.tasks import FencedRunError, RunLease
+from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
 from cr_core.sources.retrieval import EvidenceReference
 from cr_core.sources.snapshot import Contract
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -111,6 +111,19 @@ def persist_report(
 ) -> UUID:
     report_id = uuid4()
     with workspace_session(engine, identity) as session:
+        task = session.execute(
+            text("""
+            SELECT current_run_id,cancel_requested,pause_requested FROM research_tasks
+            WHERE workspace_id=:workspace AND id=:task FOR UPDATE
+            """),
+            {"workspace": identity.workspace_id, "task": lease.task_id},
+        ).one_or_none()
+        if task is None or task.current_run_id != lease.run_id:
+            raise FencedRunError()
+        if task.cancel_requested:
+            raise ResearchTaskError("task_cancelled")
+        if task.pause_requested:
+            raise ResearchTaskError("task_paused")
         existing = session.execute(
             text("SELECT id FROM research_reports WHERE workspace_id=:workspace AND run_id=:run"),
             {"workspace": identity.workspace_id, "run": lease.run_id},
@@ -132,6 +145,7 @@ def persist_report(
         if valid is None:
             raise FencedRunError()
         if existing is not None:
+            _publish_success(session, identity, lease)
             return existing
         revision = session.execute(
             text("""
@@ -190,7 +204,43 @@ def persist_report(
                         ),
                     },
                 )
+        _publish_success(session, identity, lease)
     return report_id
+
+
+def _publish_success(session, identity: WorkspaceContext, lease: RunLease) -> None:
+    updated = session.execute(
+        text("""
+        UPDATE research_runs SET status='succeeded',lease_owner=NULL,lease_until=NULL,
+            finished_at=now(),error_code=NULL
+        WHERE workspace_id=:workspace AND id=:run AND task_id=:task AND status='running'
+          AND lease_owner=:owner AND fencing_token=:token AND lease_until>now()
+        """),
+        {
+            "workspace": identity.workspace_id,
+            "run": lease.run_id,
+            "task": lease.task_id,
+            "owner": lease.owner,
+            "token": lease.fencing_token,
+        },
+    ).rowcount
+    if updated != 1:
+        raise FencedRunError()
+    session.execute(
+        text("""
+        UPDATE research_tasks SET status='succeeded',updated_at=now(),version=version+1
+        WHERE workspace_id=:workspace AND id=:task AND current_run_id=:run
+        """),
+        {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
+    )
+    session.execute(
+        text("""
+        INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+        SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'succeeded','{}'::jsonb
+        FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
+        """),
+        {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
+    )
 
 
 def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:

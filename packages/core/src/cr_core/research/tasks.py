@@ -190,6 +190,13 @@ def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) ->
         if count == 1:
             session.execute(
                 text("""
+                UPDATE research_runs SET status='cancelled',finished_at=now(),error_code='task_cancelled'
+                WHERE workspace_id=:workspace AND task_id=:task AND status='queued'
+                """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            )
+            session.execute(
+                text("""
                 INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
                 SELECT :workspace,:task,coalesce(max(seq),0)+1,current_run_id,'cancel_requested','{}'::jsonb
                 FROM research_task_events e JOIN research_tasks t
@@ -201,6 +208,140 @@ def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) ->
             )
     if count != 1:
         raise ResearchTaskError("task_not_cancellable")
+
+
+def request_pause(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
+    with workspace_session(engine, identity) as session:
+        row = session.execute(
+            text("""
+            UPDATE research_tasks SET pause_requested=true,
+                status=CASE WHEN status='queued' THEN 'paused' ELSE status END,
+                updated_at=now(),version=version+1
+            WHERE workspace_id=:workspace AND id=:task
+              AND status IN ('queued','running') AND NOT cancel_requested
+            RETURNING current_run_id,status
+            """),
+            {"workspace": identity.workspace_id, "task": task_id},
+        ).one_or_none()
+        if row is not None:
+            if row.status == "paused":
+                session.execute(
+                    text("""
+                    UPDATE research_runs SET status='paused',finished_at=now(),error_code='task_paused'
+                    WHERE workspace_id=:workspace AND id=:run AND status='queued'
+                    """),
+                    {"workspace": identity.workspace_id, "run": row.current_run_id},
+                )
+            session.execute(
+                text("""
+                INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+                SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'pause_requested','{}'::jsonb
+                FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
+                """),
+                {"workspace": identity.workspace_id, "task": task_id, "run": row.current_run_id},
+            )
+    if row is None:
+        raise ResearchTaskError("task_not_pausable")
+
+
+def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
+    with workspace_session(engine, identity) as session:
+        row = session.execute(
+            text("""
+            SELECT current_run_id FROM research_tasks WHERE workspace_id=:workspace AND id=:task
+              AND status IN ('paused','waiting_user','retry_wait') FOR UPDATE
+            """),
+            {"workspace": identity.workspace_id, "task": task_id},
+        ).one_or_none()
+        if row is None:
+            raise ResearchTaskError("task_not_resumable")
+        session.execute(
+            text("""
+            UPDATE research_runs SET status='queued',lease_owner=NULL,lease_until=NULL,
+                finished_at=NULL,error_code=NULL
+            WHERE workspace_id=:workspace AND id=:run AND status IN ('paused','waiting_user','retry_wait')
+            """),
+            {"workspace": identity.workspace_id, "run": row.current_run_id},
+        )
+        session.execute(
+            text("""
+            UPDATE research_tasks SET status='queued',pause_requested=false,cancel_requested=false,
+                updated_at=now(),version=version+1
+            WHERE workspace_id=:workspace AND id=:task
+            """),
+            {"workspace": identity.workspace_id, "task": task_id},
+        )
+        session.execute(
+            text("""
+            UPDATE research_outbox_events SET published_at=NULL,claim_owner=NULL,claim_until=NULL,
+                next_attempt_at=now()
+            WHERE workspace_id=:workspace AND run_id=:run AND event_type='research.run'
+            """),
+            {"workspace": identity.workspace_id, "run": row.current_run_id},
+        )
+        session.execute(
+            text("""
+            INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'resumed','{}'::jsonb
+            FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
+            """),
+            {"workspace": identity.workspace_id, "task": task_id, "run": row.current_run_id},
+        )
+
+
+def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> bool:
+    """Close a lost worker's run after bounded Celery redelivery is exhausted."""
+    with workspace_session(engine, identity) as session:
+        row = session.execute(
+            text("""
+            SELECT t.id,t.cancel_requested,t.pause_requested FROM research_runs r
+            JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
+            WHERE r.workspace_id=:workspace AND r.id=:run AND t.current_run_id=r.id
+              AND r.status='running' AND r.lease_until<=now() FOR UPDATE OF t,r
+            """),
+            {"workspace": identity.workspace_id, "run": run_id},
+        ).one_or_none()
+        if row is None:
+            return False
+        status = (
+            "cancelled" if row.cancel_requested else ("paused" if row.pause_requested else "failed")
+        )
+        code = (
+            "task_cancelled"
+            if row.cancel_requested
+            else ("task_paused" if row.pause_requested else "worker_lost")
+        )
+        session.execute(
+            text("""
+            UPDATE research_runs SET status=:status,lease_owner=NULL,lease_until=NULL,
+                finished_at=now(),error_code=:error
+            WHERE workspace_id=:workspace AND id=:run AND status='running' AND lease_until<=now()
+            """),
+            {"workspace": identity.workspace_id, "run": run_id, "status": status, "error": code},
+        )
+        session.execute(
+            text("""
+            UPDATE research_tasks SET status=:status,updated_at=now(),version=version+1
+            WHERE workspace_id=:workspace AND id=:task AND current_run_id=:run
+            """),
+            {"workspace": identity.workspace_id, "task": row.id, "run": run_id, "status": status},
+        )
+        session.execute(
+            text("""
+            INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:status,
+                   jsonb_build_object('error_code',CAST(:error AS text))
+            FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "task": row.id,
+                "run": run_id,
+                "status": status,
+                "error": code,
+            },
+        )
+    return True
 
 
 def assert_run_continues(
@@ -342,6 +483,15 @@ def claim_run(
     if not owner or len(owner) > 128:
         raise ResearchTaskError("invalid_worker")
     with workspace_session(engine, identity) as session:
+        task = session.execute(
+            text("""
+            SELECT current_run_id,cancel_requested,pause_requested FROM research_tasks
+            WHERE workspace_id=:workspace AND current_run_id=:run FOR UPDATE
+            """),
+            {"workspace": identity.workspace_id, "run": run_id},
+        ).one_or_none()
+        if task is None or task.cancel_requested or task.pause_requested:
+            raise FencedRunError()
         row = (
             session.execute(
                 text("""
@@ -351,8 +501,6 @@ def claim_run(
             WHERE r.workspace_id=:workspace AND r.id=:run
               AND (CAST(:generation AS integer) IS NULL OR r.generation=CAST(:generation AS integer))
               AND (r.status='queued' OR (r.status='running' AND r.lease_until < now()))
-              AND NOT EXISTS (SELECT 1 FROM research_tasks t WHERE t.workspace_id=r.workspace_id
-                              AND t.id=r.task_id AND (t.cancel_requested OR t.pause_requested))
             RETURNING r.task_id,r.id,r.generation,r.fencing_token,r.input_snapshot,r.budget,
                       (SELECT goal FROM research_tasks WHERE workspace_id=r.workspace_id AND id=r.task_id) AS goal
             """),
@@ -431,9 +579,22 @@ def mark_run_finished(
     status: str,
     error_code: str | None = None,
 ) -> None:
-    if status not in {"succeeded", "partial", "failed", "cancelled", "waiting_user"}:
+    if status not in {"succeeded", "partial", "failed", "cancelled", "waiting_user", "paused"}:
         raise ResearchTaskError("invalid_terminal_status")
     with workspace_session(engine, identity) as session:
+        task_flags = session.execute(
+            text("""
+            SELECT cancel_requested,pause_requested,current_run_id FROM research_tasks
+            WHERE workspace_id=:workspace AND id=:task FOR UPDATE
+            """),
+            {"workspace": identity.workspace_id, "task": lease.task_id},
+        ).one_or_none()
+        if task_flags is None or task_flags.current_run_id != lease.run_id:
+            raise FencedRunError()
+        if task_flags.cancel_requested:
+            status, error_code = "cancelled", "task_cancelled"
+        elif task_flags.pause_requested and status not in {"cancelled", "failed"}:
+            status, error_code = "paused", "task_paused"
         count = session.execute(
             text("""
             UPDATE research_runs SET status=:status,lease_owner=NULL,lease_until=NULL,

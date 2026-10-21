@@ -34,16 +34,21 @@ from cr_core.storage import storage_client
 from cr_core.tenancy import WorkspaceContext
 
 
-def _checkpoint_url(settings: Settings, identity: WorkspaceContext) -> str:
+def _checkpoint_url(settings: Settings, identity: WorkspaceContext, lease: RunLease) -> str:
     url = make_url(settings.database_url.get_secret_value()).set(drivername="postgresql")
-    options = f"-c cr.workspace_id={identity.workspace_id} -c cr.actor_id={identity.actor_id}"
+    options = (
+        f"-c cr.workspace_id={identity.workspace_id} -c cr.actor_id={identity.actor_id} "
+        f"-c cr.run_owner={lease.owner} -c cr.fencing_token={lease.fencing_token}"
+    )
     return make_conninfo(url.render_as_string(hide_password=False), options=options)
 
 
 @contextmanager
-def checkpoint_for(settings: Settings, identity: WorkspaceContext) -> Iterator[PostgresSaver]:
+def checkpoint_for(
+    settings: Settings, identity: WorkspaceContext, lease: RunLease
+) -> Iterator[PostgresSaver]:
     # setup() is intentionally never called here: migration 0007 owns the schema.
-    with PostgresSaver.from_conn_string(_checkpoint_url(settings, identity)) as saver:
+    with PostgresSaver.from_conn_string(_checkpoint_url(settings, identity, lease)) as saver:
         yield saver
 
 
@@ -64,6 +69,17 @@ def _draft_from_state(state: dict) -> ReportDraft:
             )
         )
     return ReportDraft(state["report"]["body"], tuple(claims))
+
+
+def _invoke_from_checkpoint(graph, initial_input: dict, config: dict) -> dict:
+    checkpoint = graph.get_state(config)
+    if checkpoint.values:
+        if not checkpoint.next and "report" in checkpoint.values:
+            return checkpoint.values
+        if checkpoint.next:
+            return graph.invoke(None, config, durability="sync")
+        raise ResearchTaskError("checkpoint_state_invalid")
+    return graph.invoke(initial_input, config, durability="sync")
 
 
 def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
@@ -103,22 +119,20 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             assert_run_continues(engine, identity, lease, started)
             return quote
 
-        with checkpoint_for(settings, identity) as saver:
+        with checkpoint_for(settings, identity, lease) as saver:
             assert_run_continues(engine, identity, lease, started)
             graph = build_research_graph(retrieve, read).compile(checkpointer=saver)
-            state = graph.invoke(
+            config = {"configurable": {"thread_id": str(lease.run_id), "checkpoint_ns": ""}}
+            state = _invoke_from_checkpoint(
+                graph,
                 {
                     "task_id": str(lease.task_id),
                     "run_id": str(lease.run_id),
                     "goal": lease.goal,
                 },
-                {
-                    "configurable": {"thread_id": str(lease.run_id), "checkpoint_ns": ""},
-                },
-                durability="sync",
+                config,
             )
         report_id = persist_report(engine, identity, lease, _draft_from_state(state))
-        mark_run_finished(engine, identity, lease, "succeeded")
         return {
             "task_id": str(lease.task_id),
             "run_id": str(lease.run_id),
@@ -131,7 +145,7 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         status = (
             "cancelled"
             if code == "task_cancelled"
-            else ("waiting_user" if code == "task_paused" else "failed")
+            else ("paused" if code == "task_paused" else "failed")
         )
         try:
             mark_run_finished(engine, identity, lease, status, code)

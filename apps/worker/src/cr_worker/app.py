@@ -20,7 +20,7 @@ app.conf.update(
     redis_socket_connect_timeout=3,
     redis_socket_timeout=5,
     result_expires=3600,
-    task_time_limit=30,
-    task_soft_time_limit=25,
+    task_time_limit=1200,
+    task_soft_time_limit=1170,
     worker_hijack_root_logger=False,
 )

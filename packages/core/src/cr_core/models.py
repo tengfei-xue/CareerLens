@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Computed,
     DateTime,
@@ -359,7 +360,7 @@ class ResearchTaskEvent(Base):
     __tablename__ = "research_task_events"
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
     task_id: Mapped[UUID] = mapped_column(primary_key=True)
-    seq: Mapped[int] = mapped_column(primary_key=True)
+    seq: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     run_id: Mapped[UUID | None]
     event_type: Mapped[str] = mapped_column(Text)
     payload: Mapped[dict] = mapped_column(JSONB)
@@ -389,6 +390,8 @@ class ResearchOutboxEvent(Base):
     event_type: Mapped[str] = mapped_column(Text, server_default="research.run")
     payload: Mapped[dict] = mapped_column(JSONB)
     attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    claim_owner: Mapped[str | None] = mapped_column(Text)
+    claim_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     next_attempt_at: Mapped[datetime] = mapped_column(
@@ -402,6 +405,11 @@ class ResearchOutboxEvent(Base):
             name="fk_research_outbox_run",
         ),
         CheckConstraint("attempts >= 0 AND btrim(event_type) <> ''", name="ck_research_outbox"),
+        CheckConstraint(
+            "(claim_owner IS NULL AND claim_until IS NULL) OR "
+            "(claim_owner IS NOT NULL AND claim_until IS NOT NULL)",
+            name="ck_research_outbox_claim",
+        ),
         CheckConstraint("jsonb_typeof(payload)='object'", name="ck_research_outbox_payload"),
         Index("ix_research_outbox_pending", "published_at", "next_attempt_at"),
     )

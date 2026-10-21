@@ -1,0 +1,226 @@
+"""Deterministic report contract and evidence-gated persistence."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from uuid import UUID, uuid4
+
+from pydantic import Field
+from sqlalchemy import Engine, text
+
+from cr_core.research.tasks import FencedRunError, RunLease
+from cr_core.sources.retrieval import EvidenceReference
+from cr_core.sources.snapshot import Contract
+from cr_core.tenancy import WorkspaceContext, workspace_session
+
+
+class ReportError(Exception):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+class ReportClaimPayload(Contract):
+    id: UUID
+    type: str = Field(pattern=r"^(fact|inference|unknown)$")
+    review_status: str = Field(pattern=r"^(verified|unverified|unknown)$")
+    text: str = Field(min_length=1, max_length=16_000)
+    citation_ids: list[UUID]
+
+
+class ReportPayload(Contract):
+    schema_version: str = "research-report-v1"
+    adapter: str = "deterministic-copy-v1"
+    goal: str = Field(min_length=1, max_length=4000)
+    claims: list[ReportClaimPayload]
+    unknowns: list[str]
+
+
+@dataclass(frozen=True)
+class VerifiedClaim:
+    claim_id: UUID
+    text: str
+    claim_type: str
+    review_status: str
+    citations: tuple[EvidenceReference, ...]
+
+
+@dataclass(frozen=True)
+class ReportDraft:
+    body: dict
+    claims: tuple[VerifiedClaim, ...]
+
+
+def build_deterministic_report(
+    goal: str,
+    references: tuple[EvidenceReference, ...],
+    restore_quote,
+) -> ReportDraft:
+    """Synthetic local adapter: every fact is copied from verified source text.
+
+    This is deliberately not a model capability claim. A future provider adapter
+    may propose claims, but this gate still requires IDs from the retrieved set and
+    a successful read_evidence call for every factual citation.
+    """
+    claims: list[VerifiedClaim] = []
+    for reference in references:
+        quote = restore_quote(reference)
+        if quote != reference.text:
+            raise ReportError("citation_quote_mismatch")
+        claims.append(VerifiedClaim(uuid4(), reference.text, "fact", "verified", (reference,)))
+    if not claims:
+        body = {
+            "schema_version": "research-report-v1",
+            "adapter": "deterministic-copy-v1",
+            "goal": goal,
+            "claims": [],
+            "unknowns": ["没有可核验的空间内资料命中"],
+        }
+    else:
+        body = {
+            "schema_version": "research-report-v1",
+            "adapter": "deterministic-copy-v1",
+            "goal": goal,
+            "claims": [
+                {
+                    "id": str(claim.claim_id),
+                    "type": claim.claim_type,
+                    "review_status": claim.review_status,
+                    "text": claim.text,
+                    "citation_ids": [str(ref.chunk_id) for ref in claim.citations],
+                }
+                for claim in claims
+            ],
+            "unknowns": [],
+        }
+    try:
+        body = ReportPayload.model_validate_json(json.dumps(body, ensure_ascii=False)).model_dump(
+            mode="json"
+        )
+    except ValueError:
+        raise ReportError("invalid_report_schema") from None
+    return ReportDraft(body, tuple(claims))
+
+
+def persist_report(
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    draft: ReportDraft,
+) -> UUID:
+    report_id = uuid4()
+    with workspace_session(engine, identity) as session:
+        existing = session.execute(
+            text("SELECT id FROM research_reports WHERE workspace_id=:workspace AND run_id=:run"),
+            {"workspace": identity.workspace_id, "run": lease.run_id},
+        ).scalar_one_or_none()
+        valid = session.execute(
+            text("""
+            SELECT 1 FROM research_runs WHERE workspace_id=:workspace AND id=:run
+              AND task_id=:task AND status='running' AND lease_owner=:owner
+              AND fencing_token=:token AND lease_until>now() FOR UPDATE
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "run": lease.run_id,
+                "task": lease.task_id,
+                "owner": lease.owner,
+                "token": lease.fencing_token,
+            },
+        ).scalar_one_or_none()
+        if valid is None:
+            raise FencedRunError()
+        if existing is not None:
+            return existing
+        revision = session.execute(
+            text("""
+            SELECT coalesce(max(revision),0)+1 FROM research_reports
+            WHERE workspace_id=:workspace AND task_id=:task
+            """),
+            {"workspace": identity.workspace_id, "task": lease.task_id},
+        ).scalar_one()
+        session.execute(
+            text("""
+            INSERT INTO research_reports(workspace_id,id,task_id,run_id,revision,schema_version,body_json)
+            VALUES (:workspace,:id,:task,:run,:revision,'research-report-v1',CAST(:body AS jsonb))
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "id": report_id,
+                "task": lease.task_id,
+                "run": lease.run_id,
+                "revision": revision,
+                "body": json.dumps(draft.body, ensure_ascii=False),
+            },
+        )
+        for claim in draft.claims:
+            session.execute(
+                text("""
+                INSERT INTO research_claims(workspace_id,report_id,id,claim_type,text,review_status)
+                VALUES (:workspace,:report,:claim,:type,:text,:review)
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "report": report_id,
+                    "claim": claim.claim_id,
+                    "type": claim.claim_type,
+                    "text": claim.text,
+                    "review": claim.review_status,
+                },
+            )
+            for ordinal, ref in enumerate(claim.citations):
+                session.execute(
+                    text("""
+                    INSERT INTO research_citations(workspace_id,report_id,claim_id,ordinal,source_id,
+                        source_version_id,chunk_id,quote,locator_json)
+                    VALUES (:workspace,:report,:claim,:ordinal,:source,:version,:chunk,:quote,CAST(:locator AS jsonb))
+                    """),
+                    {
+                        "workspace": identity.workspace_id,
+                        "report": report_id,
+                        "claim": claim.claim_id,
+                        "ordinal": ordinal,
+                        "source": ref.source_id,
+                        "version": ref.source_version_id,
+                        "chunk": ref.chunk_id,
+                        "quote": ref.text,
+                        "locator": json.dumps(
+                            ref.locator.model_dump(mode="json"), ensure_ascii=False
+                        ),
+                    },
+                )
+    return report_id
+
+
+def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text("""
+            SELECT r.id,r.task_id,r.run_id,r.revision,r.schema_version,r.body_json,r.created_at
+            FROM research_reports r WHERE r.workspace_id=:workspace AND r.task_id=:task
+            ORDER BY r.revision DESC LIMIT 1
+            """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            raise ReportError("report_not_found")
+        citations = (
+            session.execute(
+                text("""
+            SELECT claim_id,ordinal,source_id,source_version_id,chunk_id,quote,locator_json
+            FROM research_citations WHERE workspace_id=:workspace AND report_id=:report
+            ORDER BY claim_id,ordinal
+            """),
+                {"workspace": identity.workspace_id, "report": row["id"]},
+            )
+            .mappings()
+            .all()
+        )
+    result = dict(row)
+    result["citations"] = [dict(item) for item in citations]
+    return result

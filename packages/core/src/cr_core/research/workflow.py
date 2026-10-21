@@ -1,0 +1,128 @@
+"""Worker-side graph execution and fixed-version evidence publication."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from contextlib import contextmanager
+from typing import Iterator
+from uuid import UUID
+
+from langgraph.checkpoint.postgres import PostgresSaver
+from sqlalchemy import Engine
+from sqlalchemy.engine import make_url
+
+from cr_core.config import Settings
+from cr_core.research.graph import build_research_graph
+from cr_core.research.report import ReportDraft, VerifiedClaim, persist_report
+from cr_core.research.tasks import (
+    FencedRunError,
+    ResearchTaskError,
+    RunLease,
+    assert_run_continues,
+    mark_run_finished,
+)
+from cr_core.sources.embedding import LocalEmbedding
+from cr_core.sources.hybrid import search_hybrid
+from cr_core.sources.publication import SnapshotObjects
+from cr_core.sources.retrieval import EvidenceReference, read_evidence
+from cr_core.sources.snapshot import SourceError
+from cr_core.storage import storage_client
+from cr_core.tenancy import WorkspaceContext
+
+
+def _checkpoint_url(settings: Settings, identity: WorkspaceContext) -> str:
+    url = make_url(settings.database_url.get_secret_value()).set(drivername="postgresql")
+    options = f"-c cr.workspace_id={identity.workspace_id} -c cr.actor_id={identity.actor_id}"
+    url = url.update_query_dict({"options": options})
+    return url.render_as_string(hide_password=False)
+
+
+@contextmanager
+def checkpoint_for(settings: Settings, identity: WorkspaceContext) -> Iterator[PostgresSaver]:
+    # setup() is intentionally never called here: migration 0007 owns the schema.
+    with PostgresSaver.from_conn_string(_checkpoint_url(settings, identity)) as saver:
+        yield saver
+
+
+def _draft_from_state(state: dict) -> ReportDraft:
+    claims = []
+    for raw in state.get("report", {}).get("claims", []):
+        refs = tuple(
+            EvidenceReference.model_validate_json(json.dumps(item))
+            for item in raw.get("citations", [])
+        )
+        claims.append(
+            VerifiedClaim(
+                UUID(raw["claim_id"]), raw["text"], raw["claim_type"], raw["review_status"], refs
+            )
+        )
+    return ReportDraft(state["report"]["body"], tuple(claims))
+
+
+def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
+    from cr_core.config import get_settings
+
+    settings = get_settings()
+    model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
+    objects = None
+    client = None
+    started = time.monotonic()
+    try:
+        assert_run_continues(engine, identity, lease, started)
+        if not model_dir:
+            raise SourceError("model_unavailable")
+        backend = LocalEmbedding(model_dir)
+        client = storage_client(settings)
+        objects = SnapshotObjects(client, settings.s3_bucket)
+
+        def retrieve(goal: str):
+            assert_run_continues(engine, identity, lease, started)
+            return search_hybrid(
+                engine, identity, goal, backend, top_k=lease.budget.get("max_results", 10)
+            )
+
+        def read(ref: EvidenceReference):
+            quote = read_evidence(engine, identity, objects, ref)
+            assert_run_continues(engine, identity, lease, started)
+            return quote
+
+        with checkpoint_for(settings, identity) as saver:
+            assert_run_continues(engine, identity, lease, started)
+            graph = build_research_graph(retrieve, read).compile(checkpointer=saver)
+            state = graph.invoke(
+                {
+                    "task_id": str(lease.task_id),
+                    "run_id": str(lease.run_id),
+                    "goal": lease.goal,
+                },
+                {
+                    "configurable": {"thread_id": str(lease.run_id), "checkpoint_ns": ""},
+                },
+                durability="sync",
+            )
+        report_id = persist_report(engine, identity, lease, _draft_from_state(state))
+        mark_run_finished(engine, identity, lease, "succeeded")
+        return {
+            "task_id": str(lease.task_id),
+            "run_id": str(lease.run_id),
+            "report_id": str(report_id),
+        }
+    except FencedRunError:
+        raise
+    except (SourceError, ResearchTaskError, OSError, RuntimeError, ValueError) as exc:
+        code = exc.code if isinstance(exc, (SourceError, ResearchTaskError)) else "research_failed"
+        status = (
+            "cancelled"
+            if code == "task_cancelled"
+            else ("waiting_user" if code == "task_paused" else "failed")
+        )
+        try:
+            mark_run_finished(engine, identity, lease, status, code)
+        except FencedRunError:
+            raise
+        return {"task_id": str(lease.task_id), "run_id": str(lease.run_id), "error": code}
+    finally:
+        if client is not None:
+            client.close()

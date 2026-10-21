@@ -1,0 +1,478 @@
+"""Task ledger, outbox delivery and run fencing.
+
+All database work uses the normal workspace transaction boundary. Celery and
+other network calls happen only after these transactions have closed.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from uuid import UUID, uuid4
+
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import IntegrityError
+
+from cr_core.tenancy import WorkspaceContext, workspace_session
+
+
+class ResearchTaskError(Exception):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+class FencedRunError(ResearchTaskError):
+    def __init__(self):
+        super().__init__("run_fenced")
+
+
+@dataclass(frozen=True)
+class TaskHandle:
+    task_id: UUID
+    run_id: UUID
+    generation: int
+
+
+@dataclass(frozen=True)
+class RunLease:
+    task_id: UUID
+    run_id: UUID
+    generation: int
+    fencing_token: int
+    goal: str
+    input_snapshot: dict
+    budget: dict
+    owner: str
+
+
+@dataclass(frozen=True)
+class OutboxClaim:
+    event_id: UUID
+    run_id: UUID
+    task_id: UUID
+    payload: dict
+
+
+def create_task(
+    engine: Engine,
+    identity: WorkspaceContext,
+    goal: str,
+    *,
+    task_id: UUID | None = None,
+    input_snapshot: dict | None = None,
+    budget: dict | None = None,
+) -> TaskHandle:
+    if not isinstance(goal, str) or not goal.strip() or len(goal) > 4000:
+        raise ResearchTaskError("invalid_goal")
+    task_id = task_id or uuid4()
+    run_id = uuid4()
+    input_snapshot = input_snapshot or {"goal": goal}
+    budget = budget or {"max_rounds": 1, "max_results": 10}
+    if (
+        set(budget) - {"max_rounds", "max_results", "timeout_seconds"}
+        or type(budget.get("max_rounds", 1)) is not int
+        or not 1 <= budget.get("max_rounds", 1) <= 1
+        or type(budget.get("max_results", 10)) is not int
+        or not 1 <= budget.get("max_results", 10) <= 10
+        or type(budget.get("timeout_seconds", 1200)) is not int
+        or not 1 <= budget.get("timeout_seconds", 1200) <= 1200
+    ):
+        raise ResearchTaskError("invalid_budget")
+    try:
+        with workspace_session(engine, identity) as session:
+            existing = session.execute(
+                text("""
+                SELECT t.goal,t.owner_id,t.current_run_id,r.generation FROM research_tasks t
+                JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                WHERE t.workspace_id=:workspace AND t.id=:task
+                """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            ).one_or_none()
+            if existing is not None:
+                if existing.goal != goal or existing.owner_id != identity.actor_id:
+                    raise ResearchTaskError("task_id_conflict")
+                return TaskHandle(task_id, existing.current_run_id, existing.generation)
+            session.execute(
+                text("""
+                INSERT INTO research_tasks(workspace_id,id,owner_id,goal,status)
+                VALUES (:workspace,:task,:actor,:goal,'queued')
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "task": task_id,
+                    "actor": identity.actor_id,
+                    "goal": goal,
+                },
+            )
+            session.execute(
+                text("""
+                INSERT INTO research_runs(workspace_id,id,task_id,generation,status,graph_version,
+                    input_snapshot,budget)
+                VALUES (:workspace,:run,:task,1,'queued','research-v1',CAST(:input AS jsonb),CAST(:budget AS jsonb))
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "run": run_id,
+                    "task": task_id,
+                    "input": json.dumps(input_snapshot, ensure_ascii=False),
+                    "budget": json.dumps(budget, ensure_ascii=False),
+                },
+            )
+            session.execute(
+                text("""
+                UPDATE research_tasks SET current_run_id=:run, updated_at=now()
+                WHERE workspace_id=:workspace AND id=:task
+                """),
+                {"workspace": identity.workspace_id, "task": task_id, "run": run_id},
+            )
+            session.execute(
+                text("""
+                INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+                VALUES (:workspace,:task,1,:run,'queued',jsonb_build_object('goal',:goal))
+                """),
+                {"workspace": identity.workspace_id, "task": task_id, "run": run_id, "goal": goal},
+            )
+            session.execute(
+                text("""
+                INSERT INTO research_outbox_events(id,workspace_id,task_id,run_id,event_type,payload)
+                VALUES (:event,:workspace,:task,:run,'research.run',jsonb_build_object(
+                    'workspace_id',:workspace,'actor_id',:actor,'task_id',:task,'run_id',:run,'generation',1))
+                """),
+                {
+                    "event": uuid4(),
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "task": task_id,
+                    "run": run_id,
+                },
+            )
+    except IntegrityError as exc:
+        raise ResearchTaskError("task_id_conflict") from exc
+    return TaskHandle(task_id, run_id, 1)
+
+
+def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text("""
+            SELECT t.id,t.goal,t.status,t.current_run_id,t.version,t.cancel_requested,t.pause_requested,
+                   r.generation,r.status AS run_status,r.error_code
+            FROM research_tasks t LEFT JOIN research_runs r
+              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+            WHERE t.workspace_id=:workspace AND t.id=:task
+            """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+    if row is None:
+        raise ResearchTaskError("task_not_found")
+    return dict(row)
+
+
+def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
+    with workspace_session(engine, identity) as session:
+        count = session.execute(
+            text("""
+            UPDATE research_tasks SET cancel_requested=true,
+                status=CASE WHEN status='queued' THEN 'cancelled' ELSE status END,
+                updated_at=now(),version=version+1
+            WHERE workspace_id=:workspace AND id=:task
+              AND status NOT IN ('succeeded','partial','failed','cancelled')
+            """),
+            {"workspace": identity.workspace_id, "task": task_id},
+        ).rowcount
+        if count == 1:
+            session.execute(
+                text("""
+                INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+                SELECT :workspace,:task,coalesce(max(seq),0)+1,current_run_id,'cancel_requested','{}'::jsonb
+                FROM research_task_events e JOIN research_tasks t
+                  ON t.workspace_id=e.workspace_id AND t.id=e.task_id
+                WHERE e.workspace_id=:workspace AND e.task_id=:task
+                GROUP BY current_run_id
+                """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            )
+    if count != 1:
+        raise ResearchTaskError("task_not_cancellable")
+
+
+def assert_run_continues(
+    engine: Engine, identity: WorkspaceContext, lease: RunLease, started_at: float
+) -> None:
+    import time
+
+    if time.monotonic() - started_at > lease.budget.get("timeout_seconds", 1200):
+        raise ResearchTaskError("task_timeout")
+    with workspace_session(engine, identity) as session:
+        row = session.execute(
+            text("""
+            SELECT t.cancel_requested,t.pause_requested,r.lease_owner,r.fencing_token,r.lease_until
+            FROM research_tasks t JOIN research_runs r
+              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+            WHERE t.workspace_id=:workspace AND t.id=:task AND r.id=:run
+            """),
+            {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
+        ).one_or_none()
+        renewed = None
+        if (
+            row is not None
+            and row.lease_owner == lease.owner
+            and row.fencing_token == lease.fencing_token
+        ):
+            renewed = session.execute(
+                text("""
+                UPDATE research_runs SET lease_until=now()+interval '2 minutes'
+                WHERE workspace_id=:workspace AND id=:run AND status='running'
+                  AND lease_owner=:owner AND fencing_token=:token AND lease_until>now()
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "run": lease.run_id,
+                    "owner": lease.owner,
+                    "token": lease.fencing_token,
+                },
+            ).rowcount
+    if row is None or row.lease_owner != lease.owner or row.fencing_token != lease.fencing_token:
+        raise FencedRunError()
+    if row.cancel_requested:
+        raise ResearchTaskError("task_cancelled")
+    if row.pause_requested:
+        raise ResearchTaskError("task_paused")
+    if renewed != 1:
+        raise FencedRunError()
+
+
+def claim_outbox(
+    engine: Engine, identity: WorkspaceContext, owner: str, *, lease_seconds: int = 30
+) -> OutboxClaim | None:
+    if not owner or len(owner) > 128:
+        raise ResearchTaskError("invalid_dispatcher")
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text("""
+            SELECT id,task_id,run_id,payload FROM research_outbox_events
+            WHERE workspace_id=:workspace AND published_at IS NULL
+              AND (claim_until IS NULL OR claim_until < now())
+              AND next_attempt_at <= now()
+            ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
+            """),
+                {"workspace": identity.workspace_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            return None
+        updated = (
+            session.execute(
+                text("""
+            UPDATE research_outbox_events
+            SET claim_owner=:owner,claim_until=now()+(:seconds * interval '1 second'),attempts=attempts+1
+            WHERE workspace_id=:workspace AND id=:event AND published_at IS NULL
+            RETURNING id,task_id,run_id,payload
+            """),
+                {
+                    "workspace": identity.workspace_id,
+                    "event": row["id"],
+                    "owner": owner,
+                    "seconds": lease_seconds,
+                },
+            )
+            .mappings()
+            .one()
+        )
+    return OutboxClaim(updated["id"], updated["run_id"], updated["task_id"], updated["payload"])
+
+
+def submit_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, owner: str) -> None:
+    with workspace_session(engine, identity) as session:
+        count = session.execute(
+            text("""
+            UPDATE research_outbox_events SET published_at=now(),claim_owner=NULL,claim_until=NULL
+            WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner AND published_at IS NULL
+            """),
+            {"workspace": identity.workspace_id, "event": event_id, "owner": owner},
+        ).rowcount
+    if count != 1:
+        raise ResearchTaskError("outbox_claim_lost")
+
+
+def release_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, owner: str) -> None:
+    with workspace_session(engine, identity) as session:
+        session.execute(
+            text("""
+            UPDATE research_outbox_events
+            SET claim_owner=NULL,claim_until=NULL,next_attempt_at=now()+interval '5 seconds'
+            WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner AND published_at IS NULL
+            """),
+            {"workspace": identity.workspace_id, "event": event_id, "owner": owner},
+        )
+
+
+def dispatch_one(engine: Engine, identity: WorkspaceContext, send, *, owner: str) -> bool:
+    claim = claim_outbox(engine, identity, owner)
+    if claim is None:
+        return False
+    try:
+        send(claim.payload)
+    except Exception:
+        release_outbox(engine, identity, claim.event_id, owner)
+        raise
+    submit_outbox(engine, identity, claim.event_id, owner)
+    return True
+
+
+def claim_run(
+    engine: Engine,
+    identity: WorkspaceContext,
+    run_id: UUID,
+    owner: str,
+    *,
+    lease_seconds: int = 60,
+    expected_generation: int | None = None,
+) -> RunLease:
+    if not owner or len(owner) > 128:
+        raise ResearchTaskError("invalid_worker")
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text("""
+            UPDATE research_runs r SET status='running',lease_owner=:owner,
+                lease_until=now()+(:seconds * interval '1 second'),fencing_token=r.fencing_token+1,
+                started_at=coalesce(r.started_at,now())
+            WHERE r.workspace_id=:workspace AND r.id=:run
+              AND (:generation IS NULL OR r.generation=:generation)
+              AND (r.status='queued' OR (r.status='running' AND r.lease_until < now()))
+              AND NOT EXISTS (SELECT 1 FROM research_tasks t WHERE t.workspace_id=r.workspace_id
+                              AND t.id=r.task_id AND (t.cancel_requested OR t.pause_requested))
+            RETURNING r.task_id,r.id,r.generation,r.fencing_token,r.input_snapshot,r.budget,
+                      (SELECT goal FROM research_tasks WHERE workspace_id=r.workspace_id AND id=r.task_id) AS goal
+            """),
+                {
+                    "workspace": identity.workspace_id,
+                    "run": run_id,
+                    "owner": owner,
+                    "seconds": lease_seconds,
+                    "generation": expected_generation,
+                },
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            raise FencedRunError()
+        session.execute(
+            text("""
+            INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'running',jsonb_build_object('owner',:owner)
+            FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "task": row["task_id"],
+                "run": run_id,
+                "owner": owner,
+            },
+        )
+        session.execute(
+            text("""
+            UPDATE research_tasks SET status='running',updated_at=now(),version=version+1
+            WHERE workspace_id=:workspace AND id=:task AND current_run_id=:run
+            """),
+            {"workspace": identity.workspace_id, "task": row["task_id"], "run": run_id},
+        )
+    return RunLease(
+        row["task_id"],
+        row["id"],
+        row["generation"],
+        row["fencing_token"],
+        row["goal"],
+        row["input_snapshot"],
+        row["budget"],
+        owner,
+    )
+
+
+def renew_lease(
+    engine: Engine, identity: WorkspaceContext, lease: RunLease, *, lease_seconds: int = 60
+) -> None:
+    with workspace_session(engine, identity) as session:
+        count = session.execute(
+            text("""
+            UPDATE research_runs SET lease_until=now()+(:seconds * interval '1 second')
+            WHERE workspace_id=:workspace AND id=:run AND status='running'
+              AND lease_owner=:owner AND fencing_token=:token AND lease_until > now()
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "run": lease.run_id,
+                "owner": lease.owner,
+                "token": lease.fencing_token,
+                "seconds": lease_seconds,
+            },
+        ).rowcount
+    if count != 1:
+        raise FencedRunError()
+
+
+def mark_run_finished(
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    status: str,
+    error_code: str | None = None,
+) -> None:
+    if status not in {"succeeded", "partial", "failed", "cancelled", "waiting_user"}:
+        raise ResearchTaskError("invalid_terminal_status")
+    with workspace_session(engine, identity) as session:
+        count = session.execute(
+            text("""
+            UPDATE research_runs SET status=:status,lease_owner=NULL,lease_until=NULL,
+                finished_at=now(),error_code=:error
+            WHERE workspace_id=:workspace AND id=:run AND status='running'
+              AND lease_owner=:owner AND fencing_token=:token AND lease_until>now()
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "run": lease.run_id,
+                "status": status,
+                "error": error_code,
+                "owner": lease.owner,
+                "token": lease.fencing_token,
+            },
+        ).rowcount
+        if count != 1:
+            raise FencedRunError()
+        session.execute(
+            text("""
+            UPDATE research_tasks SET status=:status,updated_at=now(),version=version+1
+            WHERE workspace_id=:workspace AND id=:task AND current_run_id=:run
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "task": lease.task_id,
+                "run": lease.run_id,
+                "status": status,
+            },
+        )
+        session.execute(
+            text("""
+            INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:status,
+                   jsonb_build_object('error_code',:error)
+            FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "task": lease.task_id,
+                "run": lease.run_id,
+                "status": status,
+                "error": error_code,
+            },
+        )

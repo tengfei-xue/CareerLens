@@ -1,9 +1,10 @@
 from functools import lru_cache
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
-from cr_core.tenancy import require_application_role
+from cr_core.research.tasks import ResearchTaskError, claim_run
+from cr_core.tenancy import WorkspaceContext, require_application_role
 from sqlalchemy import text
 
 from cr_worker.app import app
@@ -41,3 +42,34 @@ def infrastructure_check(self, check_id: str, mode: str = "success") -> dict:
     if status == "failed":
         raise ValueError("Synthetic terminal diagnostic failure")
     return {"check_id": check_id, "status": status}
+
+
+@app.task(
+    bind=True,
+    name="cr.research.run",
+    acks_late=True,
+    reject_on_worker_lost=True,
+    max_retries=5,
+)
+def research_run(self, payload: dict) -> dict:
+    """Claim one durable run; the ledger, not Celery results, is authoritative."""
+    from cr_core.research.workflow import execute_claimed_run
+
+    if set(payload) != {"workspace_id", "actor_id", "task_id", "run_id", "generation"}:
+        raise ResearchTaskError("invalid_message")
+    identity = WorkspaceContext(UUID(payload["workspace_id"]), UUID(payload["actor_id"]))
+    run_id = UUID(payload["run_id"])
+    if int(payload["generation"]) < 1:
+        raise ResearchTaskError("invalid_message")
+    owner = f"{self.request.hostname or 'worker'}:{uuid4()}"
+    try:
+        lease = claim_run(
+            engine(), identity, run_id, owner, expected_generation=int(payload["generation"])
+        )
+    except ResearchTaskError as exc:
+        if exc.code == "run_fenced" and self.request.retries < self.max_retries:
+            raise self.retry(exc=exc, countdown=15)
+        raise
+    if lease.task_id != UUID(payload["task_id"]):
+        raise ResearchTaskError("message_run_mismatch")
+    return execute_claimed_run(engine(), identity, lease)

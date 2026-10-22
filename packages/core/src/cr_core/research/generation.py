@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Callable, Literal, Protocol
+from typing import Annotated, Callable, Literal, Protocol
 from uuid import uuid4
 
 from pydantic import Field, SecretStr, ValidationError
@@ -68,7 +68,7 @@ class ModelClaim(Contract):
 
 class ModelReport(Contract):
     claims: list[ModelClaim] = Field(max_length=20)
-    unknowns: list[str] = Field(max_length=20)
+    unknowns: list[Annotated[str, Field(min_length=1, max_length=4000)]] = Field(max_length=20)
 
 
 @dataclass(frozen=True)
@@ -242,7 +242,12 @@ def decode_report(response: bytes, config: GenerationConfig) -> ModelReport:
         raise GenerationError("model_output_rejected", outcome="rejected") from None
 
 
-def _restore(reference, restore_quote, *, outcome):
+def _restore(
+    reference: EvidenceReference,
+    restore_quote: Callable[[EvidenceReference], str],
+    *,
+    outcome: Literal["not_sent", "rejected"],
+) -> None:
     try:
         actual = restore_quote(reference)
     except Exception:
@@ -329,7 +334,12 @@ class DeepSeekReportGenerator:
         self.transport, self.config, self.budget = transport, config, budget
         self._used = False
 
-    async def generate(self, goal, references, restore_quote) -> ReportDraft:
+    async def generate(
+        self,
+        goal: str,
+        references: tuple[EvidenceReference, ...],
+        restore_quote: Callable[[EvidenceReference], str],
+    ) -> ReportDraft:
         if self._used:
             raise GenerationError("model_call_consumed", outcome="not_sent")
         prepared = prepare_report(goal, references, self.config, self.budget)

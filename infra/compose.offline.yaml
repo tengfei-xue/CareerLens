@@ -7,8 +7,6 @@ services:
   redis:
     image: redis:7.4.2-alpine
     pull_policy: never
-  minio:
-    pull_policy: never
   api:
     pull_policy: never
   worker:

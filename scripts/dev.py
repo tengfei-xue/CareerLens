@@ -35,8 +35,7 @@ def initialize():
     if target.exists():
         print("Existing .env preserved.")
         return
-    db, app_db, redis, key = (secrets.token_hex(24) for _ in range(4))
-    access = "cr" + secrets.token_hex(10)
+    db, app_db, redis = (secrets.token_hex(24) for _ in range(3))
     values = {
         "CR_POSTGRES_PASSWORD": db,
         "CR_APP_DATABASE_PASSWORD": app_db,
@@ -44,16 +43,19 @@ def initialize():
         "CR_DATABASE_URL": f"postgresql://cr_app:{app_db}@127.0.0.1:55433/cr_local",
         "CR_MIGRATION_DATABASE_URL": f"postgresql://cr_local:{db}@127.0.0.1:55433/cr_local",
         "CR_REDIS_URL": f"redis://:{redis}@127.0.0.1:56379/0",
-        "CR_S3_ENDPOINT": "http://127.0.0.1:59000",
-        "CR_S3_ACCESS_KEY": access,
-        "CR_S3_SECRET_KEY": key,
-        "CR_S3_BUCKET": "cr-local",
+        "CR_S3_ENDPOINT": "",
+        "CR_S3_ENDPOINT_INTERNAL": "",
+        "CR_S3_ACCESS_KEY": "",
+        "CR_S3_SECRET_KEY": "",
+        "CR_S3_BUCKET": "cr-local-example",
         "CR_S3_REGION": "us-east-1",
     }
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
         out.write("".join(f"{key}={value}\n" for key, value in values.items()))
-    print("Created ignored .env with random local credentials; no values printed.")
+    print(
+        "Created ignored .env; configure existing server MinIO endpoints and restricted credentials."
+    )
 
 
 def main():
@@ -81,7 +83,9 @@ def main():
         "--offline", action="store_true", help="Use verified, prebuilt local images"
     )
     parser.add_argument(
-        "--external-storage", action="store_true", help="Reuse configured S3 service"
+        "--external-storage",
+        action="store_true",
+        help="Compatibility flag; existing server MinIO is always used",
     )
     args = parser.parse_args()
     compose = list(COMPOSE)
@@ -100,15 +104,13 @@ def main():
         initialize()
         if args.offline:
             run([sys.executable, "scripts/verify_images.py"])
-        if not args.external_storage:
-            compose += ["--profile", "local-storage"]
         build_flags = ["--no-build", "--pull", "never"] if args.offline else ["--build"]
         run([*compose, "up", *build_flags, "--detach", "--wait", "--wait-timeout", "180"])
         run([*compose, "exec", "-T", "api", "python", "scripts/runtime_checks.py", "verify"])
     elif args.action == "down":
-        run([*compose, "--profile", "local-storage", "down", "--remove-orphans"])
+        run([*compose, "down"])
     elif args.action == "status":
-        run([*compose, "--profile", "local-storage", "ps", "--all"])
+        run([*compose, "ps", "--all"])
     elif args.action == "migrate":
         run([*compose, "run", "--rm", "migrate"])
     elif args.action in {"health", "verify"}:

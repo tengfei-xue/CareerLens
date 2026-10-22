@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from time import monotonic, sleep
 from uuid import uuid4
 
 from botocore.exceptions import ClientError
@@ -16,30 +15,8 @@ from sqlalchemy import text
 
 
 def initialize_storage(settings):
-    client = storage_client(settings)
-    deadline = monotonic() + 60
-    while True:
-        try:
-            try:
-                client.head_bucket(Bucket=settings.s3_bucket)
-            except ClientError as exc:
-                if exc.response["Error"]["Code"] not in {"404", "NoSuchBucket"}:
-                    raise
-                client.create_bucket(Bucket=settings.s3_bucket)
-            # MinIO buckets are private by default. Reject an unexpected public policy.
-            try:
-                client.get_bucket_policy(Bucket=settings.s3_bucket)
-            except ClientError as exc:
-                if exc.response["Error"]["Code"] != "NoSuchBucketPolicy":
-                    raise
-            else:
-                raise RuntimeError("Diagnostic bucket unexpectedly has a policy")
-            print(json.dumps({"storage_init": "private_bucket_ready"}))
-            return
-        except Exception:
-            if monotonic() >= deadline:
-                raise
-            sleep(2)
+    """Compatibility entry point: validate the existing bucket without creating it."""
+    check_storage(settings)
 
 
 def check_storage(settings):

@@ -3,7 +3,7 @@ from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
 
-BASELINE_REVISION = "0010_checkpoint_delete_fence"
+BASELINE_REVISION = "0011_source_integrity"
 
 
 def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: int = 5) -> Engine:

@@ -129,6 +129,8 @@ class SourceVersion(Record, Base):
     etag: Mapped[str | None] = mapped_column(Text)
     commit_sha: Mapped[str | None] = mapped_column(Text)
     object_key: Mapped[str] = mapped_column(Text)
+    storage_format: Mapped[str] = mapped_column(Text, server_default="legacy-v1")
+    manifest_sha256: Mapped[str | None] = mapped_column(String(64))
     parser_version: Mapped[str] = mapped_column(Text)
     index_config_version: Mapped[str] = mapped_column(Text)
     embedding_model_id: Mapped[str | None] = mapped_column(Text)
@@ -165,6 +167,12 @@ class SourceVersion(Record, Base):
             name="fk_source_versions_source",
         ),
         CheckConstraint("content_hash ~ '^[0-9a-f]{64}$'", name="ck_source_versions_hash"),
+        CheckConstraint(
+            "(storage_format = 'legacy-v1' AND manifest_sha256 IS NULL) OR "
+            "(storage_format = 'sha256-v1' AND manifest_sha256 IS NOT NULL "
+            "AND manifest_sha256 ~ '^[0-9a-f]{64}$')",
+            name="ck_source_versions_storage",
+        ),
         CheckConstraint(
             "btrim(object_key) <> '' AND btrim(parser_version) <> '' AND btrim(index_config_version) <> ''",
             name="ck_source_versions_config",

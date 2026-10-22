@@ -2,17 +2,21 @@
 
 There are no object operations inside a database transaction. Failed/ambiguous DB
 commits deliberately retain candidate objects: deleting them could break a commit
-that succeeded remotely. Object keys are unique per attempt and never overwritten.
+that succeeded remotely. New UUID keys isolate attempts; sealed hashes detect
+replacement but do not prevent storage-side overwrites or recover lost objects.
 """
 
 from __future__ import annotations
 
 import json
+import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
+from botocore.client import BaseClient
 from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy import Engine, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -36,13 +40,35 @@ from cr_core.sources.vector_index import (
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 IMPORT_VERSION = "markdown-publication-v1"
+LEGACY_FORMAT = "legacy-v1"
+INTEGRITY_FORMAT = "sha256-v1"
+INTEGRITY_SCHEMA = "markdown-publication-sha256-v1"
 MAX_MANIFEST_BYTES = 1_048_576
+MAX_BUNDLE_BYTES = 67_108_864
 
 
 class PublicationError(SourceError):
     def __init__(self, code: str, retained_prefix: str | None = None):
         super().__init__(code)
         self.retained_prefix = retained_prefix
+
+
+@dataclass(frozen=True)
+class ObjectReference:
+    """Internal trusted DB/staging reference, never selected by a public client."""
+
+    object_key: str
+    storage_format: str
+    manifest_sha256: str | None
+
+    def __post_init__(self):
+        valid = (self.storage_format == LEGACY_FORMAT and self.manifest_sha256 is None) or (
+            self.storage_format == INTEGRITY_FORMAT
+            and isinstance(self.manifest_sha256, str)
+            and re.fullmatch(r"[0-9a-f]{64}", self.manifest_sha256) is not None
+        )
+        if not valid or not isinstance(self.object_key, str) or not self.object_key:
+            raise PublicationError("object_reference_invalid")
 
 
 @dataclass(frozen=True)
@@ -54,6 +80,12 @@ class PublicationResult:
     reused: bool
     # Only populated when another publisher won after this attempt uploaded objects.
     retained_prefix: str | None = None
+    storage_format: str = LEGACY_FORMAT
+    manifest_sha256: str | None = None
+
+    @property
+    def object_reference(self) -> ObjectReference:
+        return ObjectReference(self.object_key, self.storage_format, self.manifest_sha256)
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -66,6 +98,7 @@ def _index_config(
     *,
     lexical: bool = True,
     embedding_config: dict | None = None,
+    storage_format: str = LEGACY_FORMAT,
 ) -> dict:
     # The existing unique constraint lacks commit_sha: include it in the config ID
     # so equal bytes at two real commits never silently reuse the wrong provenance.
@@ -79,6 +112,10 @@ def _index_config(
     }
     if embedding_config is not None:
         config.update(embedding=embedding_config, fusion=FUSION_CONFIG)
+    if storage_format == INTEGRITY_FORMAT:
+        config["storage_format"] = storage_format
+    elif storage_format != LEGACY_FORMAT:
+        raise PublicationError("object_reference_invalid")
     return config
 
 
@@ -88,6 +125,7 @@ def _config_id(
     *,
     lexical: bool = True,
     embedding_config: dict | None = None,
+    storage_format: str = LEGACY_FORMAT,
 ) -> str:
     prefix = (
         HYBRID_VERSION
@@ -99,7 +137,13 @@ def _config_id(
         + ":"
         + sha256(
             _json_bytes(
-                _index_config(snapshot, bundle, lexical=lexical, embedding_config=embedding_config)
+                _index_config(
+                    snapshot,
+                    bundle,
+                    lexical=lexical,
+                    embedding_config=embedding_config,
+                    storage_format=storage_format,
+                )
             )
         )
     )
@@ -161,41 +205,104 @@ class SnapshotObjects:
             raise PublicationError("object_too_large")
         return data
 
-    def load(self, identity: WorkspaceContext, key: str) -> tuple[Snapshot, ChunkBundle, str]:
-        """Caller must authorize the DB reference first. No DB/network overlap here.
+    @staticmethod
+    def _manifest(
+        identity: WorkspaceContext,
+        prefix: str,
+        snapshot: Snapshot,
+        bundle: ChunkBundle,
+        embedding_config: dict | None,
+        storage_format: str,
+        *,
+        lexical: bool = True,
+    ) -> dict:
+        config = _index_config(
+            snapshot,
+            bundle,
+            lexical=lexical,
+            embedding_config=embedding_config,
+            storage_format=storage_format,
+        )
+        result = {
+            "schema_version": INTEGRITY_SCHEMA
+            if storage_format == INTEGRITY_FORMAT
+            else IMPORT_VERSION,
+            "workspace_id": str(identity.workspace_id),
+            "snapshot": snapshot.metadata.model_dump(mode="json"),
+            "index_config": config,
+            "index_config_version": _config_id(
+                snapshot,
+                bundle,
+                lexical=lexical,
+                embedding_config=embedding_config,
+                storage_format=storage_format,
+            ),
+            "raw_key": prefix + "snapshot.bin",
+            "bundle_key": prefix + "chunks.json",
+            "omitted_whitespace_ordinals": [
+                c.ordinal for c in bundle.chunks if not c.text or c.text.isspace()
+            ],
+        }
+        if storage_format == INTEGRITY_FORMAT:
+            result["blobs"] = {
+                "snapshot.bin": {"sha256": sha256(snapshot.raw), "size": len(snapshot.raw)},
+                "chunks.json": {
+                    "sha256": sha256(_json_bytes(bundle.model_dump(mode="json"))),
+                    "size": len(_json_bytes(bundle.model_dump(mode="json"))),
+                },
+            }
+        return result
 
-        Supports historical unindexed manifests for fixed-version evidence only.
-        All keys are derived locally; an object cannot redirect reads elsewhere.
-        """
-        prefix = self._prefix(identity, key)
+    def load(
+        self, identity: WorkspaceContext, reference: ObjectReference
+    ) -> tuple[Snapshot, ChunkBundle, str]:
+        """Authorize the DB reference first; hash exact bytes before parsing them."""
+        if not isinstance(reference, ObjectReference):
+            raise PublicationError("object_reference_invalid")
+        prefix = self._prefix(identity, reference.object_key)
         try:
-            manifest = json.loads(self._read(key, MAX_MANIFEST_BYTES))
-            metadata = SnapshotMetadata.model_validate_json(json.dumps(manifest["snapshot"]))
-            snapshot = Snapshot(
-                metadata=metadata,
-                raw=self._read(prefix + "snapshot.bin", metadata.acquisition.max_bytes),
+            document = self._read(reference.object_key, MAX_MANIFEST_BYTES)
+            if (
+                reference.storage_format == INTEGRITY_FORMAT
+                and sha256(document) != reference.manifest_sha256
+            ):
+                raise PublicationError("object_manifest_mismatch")
+            manifest = json.loads(document)
+            if not isinstance(manifest, dict):
+                raise PublicationError("object_manifest_invalid")
+            schema = (
+                INTEGRITY_SCHEMA if reference.storage_format == INTEGRITY_FORMAT else IMPORT_VERSION
             )
-            bundle = ChunkBundle.model_validate_json(self._read(prefix + "chunks.json", 67_108_864))
+            if manifest.get("schema_version") != schema:
+                raise PublicationError("object_manifest_mismatch")
+            metadata = SnapshotMetadata.model_validate_json(json.dumps(manifest["snapshot"]))
+            raw = self._read(prefix + "snapshot.bin", metadata.acquisition.max_bytes)
+            bundle_bytes = self._read(prefix + "chunks.json", MAX_BUNDLE_BYTES)
+            if reference.storage_format == INTEGRITY_FORMAT:
+                for name, data in (("snapshot.bin", raw), ("chunks.json", bundle_bytes)):
+                    blob = manifest["blobs"][name]
+                    if type(blob["size"]) is not int or blob != {
+                        "sha256": sha256(data),
+                        "size": len(data),
+                    }:
+                        raise PublicationError("object_blob_mismatch")
+                if manifest["blobs"]["snapshot.bin"]["sha256"] != metadata.content_sha256:
+                    raise PublicationError("object_blob_mismatch")
+            snapshot = Snapshot(metadata=metadata, raw=raw)
+            bundle = ChunkBundle.model_validate_json(bundle_bytes)
             verify_bundle(snapshot, bundle)
             config = manifest["index_config"]
-            lexical = config["retrieval_index"] != "none"
-            embedding_config = config.get("embedding")
-            expected = {
-                "schema_version": IMPORT_VERSION,
-                "workspace_id": str(identity.workspace_id),
-                "snapshot": metadata.model_dump(mode="json"),
-                "index_config": _index_config(
-                    snapshot, bundle, lexical=lexical, embedding_config=embedding_config
-                ),
-                "index_config_version": _config_id(
-                    snapshot, bundle, lexical=lexical, embedding_config=embedding_config
-                ),
-                "raw_key": prefix + "snapshot.bin",
-                "bundle_key": prefix + "chunks.json",
-                "omitted_whitespace_ordinals": [
-                    c.ordinal for c in bundle.chunks if not c.text or c.text.isspace()
-                ],
-            }
+            if not isinstance(config, dict):
+                raise PublicationError("object_manifest_invalid")
+            expected = self._manifest(
+                identity,
+                prefix,
+                snapshot,
+                bundle,
+                config.get("embedding"),
+                reference.storage_format,
+                lexical=config["retrieval_index"] != "none",
+            )
             if manifest != expected:
                 raise PublicationError("object_manifest_mismatch")
             return snapshot, bundle, expected["index_config_version"]
@@ -203,11 +310,39 @@ class SnapshotObjects:
             raise PublicationError("object_verification_failed") from None
 
     def _read_equal(self, key: str, expected: bytes) -> None:
-        response = self.client.get_object(Bucket=self.bucket, Key=key)
-        with response["Body"] as body:
-            actual = body.read(len(expected) + 1)
-        if actual != expected:
+        if self._read(key, len(expected)) != expected:
             raise PublicationError("object_verification_mismatch")
+
+    def _put_once(self, key: str, data: bytes) -> None:
+        # S3 region redirect handlers can request another send despite a retry
+        # budget of one. Guard every wire send for this call/thread on this client.
+        # Other threads and clients are unaffected; registration is always removed.
+        thread_id = threading.get_ident()
+        sends = 0
+        handler_id = f"cr-source-put-{uuid4()}"
+
+        def before_send(**kwargs):
+            nonlocal sends
+            if threading.get_ident() == thread_id:
+                sends += 1
+                if sends > 1:
+                    raise PublicationError("object_write_replay_forbidden")
+
+        events = self.client.meta.events if isinstance(self.client, BaseClient) else None
+        if events is not None:
+            events.register_first("before-send.s3.PutObject", before_send, unique_id=handler_id)
+        try:
+            self.client.put_object(
+                Bucket=self.bucket,
+                Key=key,
+                Body=data,
+                ContentType="application/octet-stream"
+                if key.endswith(".bin")
+                else "application/json",
+            )
+        finally:
+            if events is not None:
+                events.unregister("before-send.s3.PutObject", unique_id=handler_id)
 
     def stage(
         self,
@@ -215,21 +350,20 @@ class SnapshotObjects:
         snapshot: Snapshot,
         bundle: ChunkBundle,
         embedding_config: dict | None = None,
-    ) -> str:
+    ) -> ObjectReference:
+        # Enforce the effective, constructed SDK config, not a post-hoc dictionary edit.
+        # Explicit test doubles are not botocore clients. Real injected clients must
+        # use the same single-attempt policy as storage_client().
+        if (
+            isinstance(self.client, BaseClient)
+            and self.client.meta.config.retries.get("total_max_attempts") != 1
+        ):
+            raise PublicationError("object_write_retries_forbidden")
+        verify_bundle(snapshot, bundle)
         prefix = f"sources/{identity.workspace_id}/{uuid4()}/"
-        config = _index_config(snapshot, bundle, embedding_config=embedding_config)
-        manifest = {
-            "schema_version": IMPORT_VERSION,
-            "workspace_id": str(identity.workspace_id),
-            "snapshot": snapshot.metadata.model_dump(mode="json"),
-            "index_config": config,
-            "index_config_version": _config_id(snapshot, bundle, embedding_config=embedding_config),
-            "raw_key": prefix + "snapshot.bin",
-            "bundle_key": prefix + "chunks.json",
-            "omitted_whitespace_ordinals": [
-                c.ordinal for c in bundle.chunks if not c.text or c.text.isspace()
-            ],
-        }
+        manifest = self._manifest(
+            identity, prefix, snapshot, bundle, embedding_config, INTEGRITY_FORMAT
+        )
         objects = {
             prefix + "snapshot.bin": snapshot.raw,
             prefix + "chunks.json": _json_bytes(bundle.model_dump(mode="json")),
@@ -237,70 +371,44 @@ class SnapshotObjects:
         }
         if len(objects[prefix + "manifest.json"]) > MAX_MANIFEST_BYTES:
             raise PublicationError("object_manifest_too_large")
+        if len(objects[prefix + "chunks.json"]) > MAX_BUNDLE_BYTES:
+            raise PublicationError("object_too_large")
+        reference = ObjectReference(
+            prefix + "manifest.json", INTEGRITY_FORMAT, sha256(objects[prefix + "manifest.json"])
+        )
         try:
             for key, data in objects.items():
-                self.client.put_object(
-                    Bucket=self.bucket,
-                    Key=key,
-                    Body=data,
-                    ContentType="application/octet-stream"
-                    if key.endswith(".bin")
-                    else "application/json",
-                    IfNoneMatch="*",
-                )
+                self._put_once(key, data)
             for key, data in objects.items():
                 self._read_equal(key, data)
         except (BotoCoreError, ClientError, OSError, SourceError):
-            # Includes ambiguous PUT results. Do not overwrite or auto-delete on retry.
+            # Unknown PUT outcomes retain candidates; never replay or auto-delete.
             raise PublicationError("object_stage_failed", prefix) from None
-        return prefix + "manifest.json"
+        return reference
 
     def verify(
         self,
         identity: WorkspaceContext,
-        key: str,
+        reference: ObjectReference,
         snapshot: Snapshot,
         bundle: ChunkBundle,
         embedding_config: dict | None = None,
     ) -> None:
-        # Keys originate from the DB; still bind to workspace and a strict generated shape.
-        prefix = self._prefix(identity, key)
-        try:
-            response = self.client.get_object(Bucket=self.bucket, Key=key)
-            with response["Body"] as body:
-                document = body.read(MAX_MANIFEST_BYTES + 1)
-            if len(document) > MAX_MANIFEST_BYTES:
-                raise PublicationError("object_manifest_invalid")
-            manifest = json.loads(document)
-            if not isinstance(manifest, dict):
-                raise PublicationError("object_manifest_invalid")
-            expected = {
-                "schema_version": IMPORT_VERSION,
-                "workspace_id": str(identity.workspace_id),
-                "index_config": _index_config(snapshot, bundle, embedding_config=embedding_config),
-                "index_config_version": _config_id(
-                    snapshot, bundle, embedding_config=embedding_config
-                ),
-                "raw_key": prefix + "snapshot.bin",
-                "bundle_key": prefix + "chunks.json",
-                "omitted_whitespace_ordinals": [
-                    c.ordinal for c in bundle.chunks if not c.text or c.text.isspace()
-                ],
-            }
-            # fetched_at may differ on a repeated capture; retain the first metadata.
-            metadata = SnapshotMetadata.model_validate_json(json.dumps(manifest.pop("snapshot")))
-            saved = Snapshot(metadata=metadata, raw=snapshot.raw)
-            saved.verify()
-            if (
-                metadata.model_dump(exclude={"fetched_at"})
-                != snapshot.metadata.model_dump(exclude={"fetched_at"})
-                or manifest != expected
-            ):
-                raise PublicationError("object_manifest_mismatch")
-            self._read_equal(prefix + "snapshot.bin", snapshot.raw)
-            self._read_equal(prefix + "chunks.json", _json_bytes(bundle.model_dump(mode="json")))
-        except (BotoCoreError, ClientError, OSError, ValueError, KeyError, TypeError, SourceError):
-            raise PublicationError("object_verification_failed") from None
+        saved, stored_bundle, config_id = self.load(identity, reference)
+        if (
+            saved.raw != snapshot.raw
+            or saved.metadata.model_dump(exclude={"fetched_at"})
+            != snapshot.metadata.model_dump(exclude={"fetched_at"})
+            or stored_bundle != bundle
+            or config_id
+            != _config_id(
+                snapshot,
+                bundle,
+                embedding_config=embedding_config,
+                storage_format=reference.storage_format,
+            )
+        ):
+            raise PublicationError("object_verification_failed")
 
 
 def _existing(
@@ -352,12 +460,24 @@ def _check_published(
 ) -> PublicationResult:
     if version.index_status != "ready" or version.published_at is None:
         raise PublicationError("existing_version_not_ready")
+    # Publishers only look up the new storage fingerprint. Never reinterpret a
+    # malformed new publication as a historical record without an anchor.
+    if version.storage_format != INTEGRITY_FORMAT or version.manifest_sha256 is None:
+        raise PublicationError("object_reference_invalid")
     if version.commit_sha != snapshot.metadata.source.commit_sha:
         raise PublicationError("stored_commit_mismatch")
     count = _check_rows(session, version, bundle)
     if version.embedding_model_id is not None:
         check_vectors(session, version)
-    return PublicationResult(version.source_id, version.id, version.object_key, count, True)
+    return PublicationResult(
+        version.source_id,
+        version.id,
+        version.object_key,
+        count,
+        True,
+        storage_format=version.storage_format,
+        manifest_sha256=version.manifest_sha256,
+    )
 
 
 def _source(
@@ -390,7 +510,12 @@ def publish_bundle(
     embedding_config = embedding.config if embedding is not None else None
     if embedding_config is not None and embedding_config.get("dimension") != 384:
         raise PublicationError("embedding_configuration_mismatch")
-    config_id = _config_id(snapshot, bundle, embedding_config=embedding_config)
+    config_id = _config_id(
+        snapshot,
+        bundle,
+        embedding_config=embedding_config,
+        storage_format=INTEGRITY_FORMAT,
+    )
     # First check role, membership and duplicates in a short read transaction. No S3
     # call occurs before authorization, even if metadata claimed another workspace.
     with workspace_session(engine, identity) as session:
@@ -410,11 +535,12 @@ def publish_bundle(
         if existing is not None and embedding_config is not None:
             check_model(session, identity.workspace_id, embedding_config)
     if existing is not None:
-        objects.verify(identity, existing.object_key, snapshot, bundle, embedding_config)
+        objects.verify(identity, existing.object_reference, snapshot, bundle, embedding_config)
         return existing
 
     embedded = embed_bundle(snapshot, bundle, embedding) if embedding is not None else None
-    key = objects.stage(identity, snapshot, bundle, embedding_config)
+    staged = objects.stage(identity, snapshot, bundle, embedding_config)
+    key = staged.object_key
     try:
         with workspace_session(engine, identity) as session:
             # Bound lock waits separately from per-statement runtime limits.
@@ -459,6 +585,8 @@ def publish_bundle(
                     fetched_at=snapshot.metadata.fetched_at,
                     commit_sha=snapshot.metadata.source.commit_sha,
                     object_key=key,
+                    storage_format=staged.storage_format,
+                    manifest_sha256=staged.manifest_sha256,
                     parser_version=bundle.config.parser_version,
                     index_config_version=config_id,
                     embedding_model_id=model_id,
@@ -494,7 +622,15 @@ def publish_bundle(
                 source.active_version_id = version.id
                 source.status = "active"
                 session.flush()
-                result = PublicationResult(source.id, version.id, key, len(chunks), False)
+                result = PublicationResult(
+                    source.id,
+                    version.id,
+                    key,
+                    len(chunks),
+                    False,
+                    storage_format=version.storage_format,
+                    manifest_sha256=version.manifest_sha256,
+                )
     except (SQLAlchemyError, PermissionError, RuntimeError, SourceError) as exc:
         # Entire DB transaction rolls back (or commit outcome is unknown). No delete.
         raise PublicationError(
@@ -503,7 +639,7 @@ def publish_bundle(
         ) from None
     if result.reused:
         try:
-            objects.verify(identity, result.object_key, snapshot, bundle, embedding_config)
+            objects.verify(identity, result.object_reference, snapshot, bundle, embedding_config)
         except PublicationError as exc:
             raise PublicationError(exc.code, key.removesuffix("manifest.json")) from None
         return PublicationResult(
@@ -513,5 +649,7 @@ def publish_bundle(
             result.chunk_count,
             True,
             key.removesuffix("manifest.json"),
+            result.storage_format,
+            result.manifest_sha256,
         )
     return result

@@ -9,7 +9,7 @@ from sqlalchemy import Engine, func, or_, select
 from cr_core.models import Chunk, Source, SourceVersion
 from cr_core.sources.keywords import KEYWORD_VERSION, query_expression
 from cr_core.sources.markdown import MarkdownLocator, restore_quote
-from cr_core.sources.publication import SnapshotObjects, _canonical_uri
+from cr_core.sources.publication import ObjectReference, SnapshotObjects, _canonical_uri
 from cr_core.sources.response import MAX_RESULT_BYTES, serialize_response
 from cr_core.sources.snapshot import Contract, SourceError
 from cr_core.sources.vector_index import HYBRID_VERSION
@@ -31,6 +31,8 @@ class KeywordHit(EvidenceReference):
 @dataclass(frozen=True)
 class _SavedEvidence:
     object_key: str
+    storage_format: str
+    manifest_sha256: str | None
     content_hash: str
     commit_sha: str | None
     parser_version: str
@@ -134,6 +136,8 @@ def _authorized_reference(
         # Copy only scalar data; no ORM instances escape the tenancy boundary.
         return _SavedEvidence(
             version.object_key,
+            version.storage_format,
+            version.manifest_sha256,
             version.content_hash,
             version.commit_sha,
             version.parser_version,
@@ -156,7 +160,9 @@ def read_evidence(
         raise SourceError("evidence_reference_too_large")
     saved = _authorized_reference(engine, identity, reference)
     # This network read begins only after the authorization transaction has closed.
-    snapshot, bundle, stored_config = objects.load(identity, saved.object_key)
+    snapshot, bundle, stored_config = objects.load(
+        identity, ObjectReference(saved.object_key, saved.storage_format, saved.manifest_sha256)
+    )
     if (
         snapshot.metadata.content_sha256 != saved.content_hash
         or snapshot.metadata.source.commit_sha != saved.commit_sha

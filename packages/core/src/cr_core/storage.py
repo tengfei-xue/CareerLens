@@ -14,7 +14,9 @@ def storage_client(settings: Settings):
         config=Config(
             connect_timeout=3,
             read_timeout=5,
-            retries={"max_attempts": 1},
+            # One total attempt, including the initial request. A lost PUT response
+            # must not cause an SDK replay against a service allowing overwrites.
+            retries={"mode": "standard", "total_max_attempts": 1},
             s3={"addressing_style": "path"},
         ),
     )

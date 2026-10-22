@@ -1,0 +1,43 @@
+import { createElement } from "react";
+import type { ResearchStatus } from "./research-api.ts";
+
+type TaskState = Pick<ResearchStatus, "status" | "error_code">;
+type Explanation = readonly [reason: string, nextStep: string];
+
+// Trusted display constants only. Exact Map lookup also rejects inherited property names.
+const explanations = new Map<string, Explanation>([
+  ["read_failure", ["未能完整读取公开来源。", "请保留任务 ID，确认来源可访问，并请维护者检查读取失败记录后再决定是否重试。"]],
+  ["network_timeout", ["连接或读取公开来源超时。", "请保留任务 ID，确认网络与来源可用后再决定是否重试。"]],
+  ["body_timeout", ["公开来源正文未在允许时间内读完。", "请检查来源文件大小与可用性，保留任务 ID 供维护者核查。"]],
+  ["dns_failure", ["无法解析公开来源的网络地址。", "请联系维护者检查网络解析，恢复后再决定是否重试。"]],
+  ["tls_failure", ["公开来源的安全连接校验失败。", "请联系维护者检查证书与连接环境，保持安全校验开启。"]],
+  ["source_not_allowed", ["来源地址不在允许范围内。", "请检查是否为工作台支持的仓库、完整固定 commit 和 Markdown HTTPS 地址。"]],
+  ["address_not_allowed", ["来源解析出的地址未通过公网安全检查。", "请保留任务 ID，联系维护者核查来源与解析记录，不要绕过安全限制。"]],
+  ["redirect_denied", ["来源要求跳转，当前读取策略不允许跟随跳转。", "请核对原始地址是否为支持的固定 commit Markdown 直达链接。"]],
+  ["invalid_sources", ["研究来源列表未通过校验。", "请检查 1–3 个互不重复、符合工作台要求的固定 commit Markdown 地址。"]],
+  ["sources_required", ["研究任务缺少公开来源。", "请检查资料或研究计划中的公开来源列表。"]],
+  ["object_stage_failed", ["来源对象保存或回读验证失败，可能留有部分对象。", "请保留任务 ID，由维护者核对存储状态与已有对象后再决定后续操作。"]],
+  ["database_publication_failed", ["来源发布未能确认完成，数据库提交结果可能未知。", "请先检查当前任务与发布记录，由维护者核对已有数据，避免直接重复写入。"]],
+  ["model_unavailable", ["本地检索模型尚未配置，研究无法继续。", "请联系维护者配置并验证本地检索模型后，再决定是否重新研究。"]],
+  ["task_timeout", ["研究已达到本次设置的时间预算。", "请检查任务记录与现有结果，缩小研究范围或审阅时间预算后再决定后续操作。"]],
+  ["worker_lost", ["执行进程失去有效租约，本次运行被标记为失败；这不代表后台进程已完全停止。", "请保留任务 ID，由维护者核对运行状态及已有写入后再决定是否重新执行。"]],
+]);
+const unknown: Explanation = [
+  "研究遇到暂时无法解释的错误。",
+  "请保留上方任务 ID，联系维护者检查当前任务与运行记录后再决定后续操作。",
+];
+
+// A pure component, written without JSX so the existing Node strip-types runner can render it.
+export default function TaskNotice({ status }: { status: TaskState | null }) {
+  if (!status) return null;
+  if (status.status === "paused" || status.status === "cancelled") {
+    return createElement("p", { className: "notice", role: "status" }, status.status === "paused"
+      ? "任务已暂停，尚未完成研究。请保留任务 ID，核对当前状态后再决定后续操作。"
+      : "任务已取消，不代表研究成功。请保留任务 ID，核对已有记录后再决定后续操作。");
+  }
+  if (status.status !== "failed" || !status.error_code) return null;
+  const [reason, nextStep] = explanations.get(status.error_code) ?? unknown;
+  return createElement("div", { className: "notice", role: "alert" },
+    createElement("p", null, `研究未完成：${reason}`),
+    createElement("p", null, `下一步：${nextStep}`));
+}

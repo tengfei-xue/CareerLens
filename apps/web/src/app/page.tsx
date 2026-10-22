@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import ProfilePlanForm from "./profile-plan-form";
+import TaskNotice from "../lib/task-notice";
 import {
   ApiError,
   createResearchTask,
@@ -165,7 +166,7 @@ export default function Home() {
           {status?.current_run_id && <div><dt>运行 ID</dt><dd>{status.current_run_id}</dd></div>}
           {status?.generation != null && <div><dt>代次</dt><dd>{status.generation}</dd></div>}
         </dl>
-        {status?.error_code && <p className="notice">任务结束：{status.error_code}</p>}
+        <TaskNotice status={status} />
         {error && <p className="notice" role="alert">{error}</p>}
         {!terminal && <p className="muted" role="status">{pollingPaused ? "页面重新显示后继续查询。" : busy ? "正在查询任务状态…" : "轮询已暂停。"}</p>}
         {!busy && !terminal && <button className="secondary" type="button" onClick={() => startPolling(taskId)}>继续查询</button>}

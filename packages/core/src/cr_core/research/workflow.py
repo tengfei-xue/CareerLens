@@ -18,6 +18,7 @@ from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
 from cr_core.research.graph import build_research_graph
+from cr_core.research.planning import execution_plan
 from cr_core.research.report import ReportDraft, VerifiedClaim, persist_report
 from cr_core.research.tasks import (
     FencedRunError,
@@ -94,6 +95,10 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
     client = None
     started = time.monotonic()
     try:
+        try:
+            plan = execution_plan(lease.input_snapshot)
+        except ValueError:
+            raise ResearchTaskError("plan_not_confirmed") from None
         assert_run_continues(engine, identity, lease, started)
         if not model_dir:
             raise SourceError("model_unavailable")
@@ -101,7 +106,9 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         client = storage_client(settings)
         objects = SnapshotObjects(client, settings.s3_bucket)
         source_version_ids = []
-        source_urls = lease.input_snapshot.get("source_urls")
+        source_urls = (
+            plan.plan.content.source_urls if plan else lease.input_snapshot.get("source_urls")
+        )
         if source_urls is None:
             raise ResearchTaskError("sources_required")
         try:
@@ -125,7 +132,13 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             hits = search_hybrid(
                 engine,
                 identity,
-                goal,
+                (
+                    "\n".join(
+                        plan.plan.content.research_questions + plan.plan.content.gap_questions
+                    )
+                    if plan
+                    else goal
+                ),
                 backend,
                 top_k=lease.budget.get("max_results", 10),
                 source_version_ids=tuple(source_version_ids),

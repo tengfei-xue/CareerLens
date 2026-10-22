@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 
+from cr_core.research.planning import execution_plan
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -71,6 +72,8 @@ def create_task(
     run_id = uuid4()
     input_snapshot = {"goal": goal} if input_snapshot is None else input_snapshot
     if not isinstance(input_snapshot, dict) or input_snapshot.get("goal") != goal:
+        raise ResearchTaskError("invalid_input_snapshot")
+    if set(input_snapshot) - {"goal", "source_urls"}:
         raise ResearchTaskError("invalid_input_snapshot")
     if "source_urls" in input_snapshot:
         try:
@@ -194,7 +197,8 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
             session.execute(
                 text("""
             SELECT t.id,t.goal,t.status,t.current_run_id,t.version,t.cancel_requested,t.pause_requested,
-                   r.generation,r.status AS run_status,r.error_code
+                   r.generation,r.status AS run_status,r.error_code,t.owner_id,
+                   r.input_snapshot->>'schema_version' AS input_schema
             FROM research_tasks t LEFT JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task
@@ -204,13 +208,38 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
             .mappings()
             .one_or_none()
         )
-    if row is None:
+    if row is None or (
+        row["input_schema"] == "profile-plan-v1" and row["owner_id"] != identity.actor_id
+    ):
         raise ResearchTaskError("task_not_found")
-    return dict(row)
+    return {k: v for k, v in row.items() if k not in {"owner_id", "input_schema"}}
+
+
+def _guard_profile_owner(session, identity, task_id):
+    row = session.execute(
+        text("""SELECT t.owner_id,t.status,r.input_snapshot FROM research_tasks t
+            JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+            WHERE t.workspace_id=:w AND t.id=:t FOR UPDATE OF t,r"""),
+        {"w": identity.workspace_id, "t": task_id},
+    ).one_or_none()
+    if (
+        row
+        and row.input_snapshot.get("schema_version") == "profile-plan-v1"
+        and row.owner_id != identity.actor_id
+    ):
+        raise ResearchTaskError("task_not_found")
+    return row
 
 
 def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
     with workspace_session(engine, identity) as session:
+        pending = _guard_profile_owner(session, identity, task_id)
+        if (
+            pending
+            and pending.status == "waiting_user"
+            and pending.input_snapshot.get("schema_version") == "profile-plan-v1"
+        ):
+            raise ResearchTaskError("plan_decision_required")
         count = session.execute(
             text("""
             UPDATE research_tasks SET cancel_requested=true,
@@ -246,6 +275,7 @@ def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) ->
 
 def request_pause(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
     with workspace_session(engine, identity) as session:
+        _guard_profile_owner(session, identity, task_id)
         row = session.execute(
             text("""
             UPDATE research_tasks SET pause_requested=true,
@@ -280,15 +310,22 @@ def request_pause(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> 
 
 def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
     with workspace_session(engine, identity) as session:
+        _guard_profile_owner(session, identity, task_id)
         row = session.execute(
             text("""
-            SELECT current_run_id FROM research_tasks WHERE workspace_id=:workspace AND id=:task
-              AND status IN ('paused','waiting_user','retry_wait') FOR UPDATE
+            SELECT t.current_run_id,r.input_snapshot FROM research_tasks t JOIN research_runs r
+              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+            WHERE t.workspace_id=:workspace AND t.id=:task
+              AND t.status IN ('paused','waiting_user','retry_wait') FOR UPDATE OF t,r
             """),
             {"workspace": identity.workspace_id, "task": task_id},
         ).one_or_none()
         if row is None:
             raise ResearchTaskError("task_not_resumable")
+        try:
+            execution_plan(row.input_snapshot)
+        except ValueError:
+            raise ResearchTaskError("plan_not_confirmed") from None
         session.execute(
             text("""
             UPDATE research_runs SET status='queued',lease_owner=NULL,lease_until=NULL,
@@ -519,7 +556,7 @@ def claim_run(
     with workspace_session(engine, identity) as session:
         task = session.execute(
             text("""
-            SELECT current_run_id,cancel_requested,pause_requested FROM research_tasks
+            SELECT current_run_id,owner_id,cancel_requested,pause_requested FROM research_tasks
             WHERE workspace_id=:workspace AND current_run_id=:run FOR UPDATE
             """),
             {"workspace": identity.workspace_id, "run": run_id},
@@ -551,6 +588,12 @@ def claim_run(
         )
         if row is None:
             raise FencedRunError()
+        try:
+            plan = execution_plan(row["input_snapshot"])
+        except ValueError:
+            raise ResearchTaskError("plan_not_confirmed") from None
+        if plan is not None and task.owner_id != identity.actor_id:
+            raise ResearchTaskError("plan_not_found")
         session.execute(
             text("""
             INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)

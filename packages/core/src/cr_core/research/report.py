@@ -249,10 +249,14 @@ def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> di
             session.execute(
                 text("""
             SELECT r.id,r.task_id,r.run_id,r.revision,r.schema_version,r.body_json,r.created_at
-            FROM research_reports r WHERE r.workspace_id=:workspace AND r.task_id=:task
+            FROM research_reports r JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
+            JOIN research_runs run ON run.workspace_id=r.workspace_id AND run.id=r.run_id
+            WHERE r.workspace_id=:workspace AND r.task_id=:task
+              AND (run.input_snapshot->>'schema_version' IS DISTINCT FROM 'profile-plan-v1'
+                   OR t.owner_id=:actor)
             ORDER BY r.revision DESC LIMIT 1
             """),
-                {"workspace": identity.workspace_id, "task": task_id},
+                {"workspace": identity.workspace_id, "task": task_id, "actor": identity.actor_id},
             )
             .mappings()
             .one_or_none()

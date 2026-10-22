@@ -1,10 +1,12 @@
 import logging
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
+from cr_core.research.planning import PlanContent, ProfileInput
+from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
 from cr_core.research.report import ReportError, load_report
 from cr_core.research.tasks import ResearchTaskError, create_task, get_task
 from cr_core.sources.acquire import normalize_public_markdown_urls
@@ -71,6 +73,25 @@ class ResearchTaskCreated(BaseModel):
     task_id: UUID
     run_id: UUID
     generation: int
+
+
+class CreateProfilePlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task_id: UUID
+    input: ProfileInput
+
+
+class EditProfilePlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: StrictInt = Field(ge=1, le=20)
+    content: PlanContent
+
+
+class DecideProfilePlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: StrictInt = Field(ge=1, le=20)
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    decision: Literal["confirmed", "rejected"]
 
 
 LOCAL_WEB_ORIGIN = "http://127.0.0.1:3000"
@@ -155,6 +176,68 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
         return error(request, exc.status_code, "HTTP_ERROR", "Request could not be completed")
+
+    @app.exception_handler(PermissionError)
+    async def denied(request: Request, exc: PermissionError):
+        return error(request, 403, "ACCESS_DENIED", "No active membership for this operation")
+
+    @app.exception_handler(ResearchTaskError)
+    async def plan_error(request: Request, exc: ResearchTaskError):
+        messages = {
+            "plan_not_found": (404, "Research plan not found"),
+            "task_not_found": (404, "Research task not found"),
+            "task_id_conflict": (409, "Task id conflicts with an existing request"),
+            "plan_not_confirmed": (409, "Confirm the current research plan before execution"),
+            "plan_not_editable": (409, "Only a pending plan can be edited or decided"),
+            "plan_version_conflict": (409, "Plan changed; reload and review the current version"),
+            "plan_revision_limit": (409, "Plan revision limit reached; create a new task"),
+        }
+        status, message = messages.get(exc.code, (422, "Research plan request is invalid"))
+        return error(request, status, exc.code.upper(), message)
+
+    @app.post("/v1/research-plans", status_code=201)
+    async def submit_profile_plan(
+        payload: CreateProfilePlan, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            create_plan, engine, controlled_identity(), payload.task_id, payload.input
+        )
+
+    @app.get("/v1/research-tasks/{task_id}/plan")
+    async def read_profile_plan(task_id: UUID, request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(get_plan, engine, controlled_identity(), task_id)
+
+    @app.post("/v1/research-tasks/{task_id}/plan")
+    async def edit_profile_plan(
+        task_id: UUID,
+        payload: EditProfilePlan,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            revise_plan, engine, controlled_identity(), task_id, payload.revision, payload.content
+        )
+
+    @app.post("/v1/research-tasks/{task_id}/plan/decision")
+    async def decide_profile_plan(
+        task_id: UUID,
+        payload: DecideProfilePlan,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            decide_plan,
+            engine,
+            controlled_identity(),
+            task_id,
+            payload.revision,
+            payload.digest,
+            payload.decision,
+        )
 
     @app.get("/health/live", response_model=Health)
     def live():

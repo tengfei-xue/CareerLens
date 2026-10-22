@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from cr_core.sources.acquire import normalize_public_markdown_urls
+from cr_core.sources.snapshot import SourceError
 
 
 def bounded_text(limit):
@@ -66,7 +67,7 @@ class JobInput(PlanningModel):
 def source_urls(value):
     try:
         return list(normalize_public_markdown_urls(value))
-    except Exception:
+    except SourceError:
         raise ValueError("Use 1–3 allowed fixed-commit public Markdown sources") from None
 
 

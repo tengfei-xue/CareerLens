@@ -415,6 +415,25 @@ def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -
     return True
 
 
+def require_deterministic_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> None:
+    """Reject unsupported/model-marked runs before constructing external clients."""
+    with workspace_session(engine, identity) as session:
+        row = session.execute(
+            text("""
+            SELECT t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
+                r.graph_version
+            FROM research_tasks t JOIN research_runs r
+              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+            WHERE t.workspace_id=:workspace AND t.id=:task AND r.id=:run
+            """),
+            {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
+        ).one_or_none()
+    if row is None:
+        raise FencedRunError()
+    if row.task_model or row.run_model or row.graph_version != "research-v1":
+        raise ResearchTaskError("model_workflow_not_enabled")
+
+
 def assert_run_continues(
     engine: Engine, identity: WorkspaceContext, lease: RunLease, started_at: float
 ) -> None:
@@ -425,13 +444,19 @@ def assert_run_continues(
     with workspace_session(engine, identity) as session:
         row = session.execute(
             text("""
-            SELECT t.cancel_requested,t.pause_requested,r.lease_owner,r.fencing_token,r.lease_until
+            SELECT t.cancel_requested,t.pause_requested,r.lease_owner,r.fencing_token,r.lease_until,
+                t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
+                r.graph_version
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task AND r.id=:run
             """),
             {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
         ).one_or_none()
+        if row is not None and (
+            row.task_model or row.run_model or row.graph_version != "research-v1"
+        ):
+            raise ResearchTaskError("model_workflow_not_enabled")
         renewed = None
         if (
             row is not None

@@ -27,6 +27,7 @@ from cr_core.research.tasks import (
     RunLease,
     assert_run_continues,
     mark_run_finished,
+    require_deterministic_run,
 )
 from cr_core.sources.acquire import acquire_markdown, normalize_public_markdown_urls
 from cr_core.sources.embedding import LocalEmbedding
@@ -93,6 +94,7 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
     # Refuse mismatched deployments before model, source fetch, object operations
     # or checkpoint/report writes. The caller retains normal lease recovery.
     database_health(engine)
+    require_deterministic_run(engine, identity, lease)
     settings = get_settings()
     model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
     objects = None

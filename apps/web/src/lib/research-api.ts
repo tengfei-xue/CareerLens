@@ -23,7 +23,7 @@ export type ResearchStatus = {
 };
 
 export type RequestIdentity = { taskId: string; goal: string; sourceUrls: string[] };
-const TASK_STATUSES = new Set(["queued", "running", "paused", "succeeded", "partial", "failed", "cancelled"]);
+const TASK_STATUSES = new Set(["waiting_user", "queued", "running", "paused", "succeeded", "partial", "failed", "cancelled"]);
 
 export function resolveRequestIdentity(
   previous: RequestIdentity | null,
@@ -114,4 +114,97 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
   });
   if (!body.unknowns.every(string)) throw new Error("Invalid response");
   return { body_json: { adapter: body.adapter, goal: body.goal, claims, unknowns: body.unknowns }, citations };
+}
+
+export type PlanBudget = { max_rounds: number; max_results: number; timeout_seconds: number };
+export type ProfileFact = { statement: string; evidence_status: "self_reported" | "insufficient"; excerpt: string | null };
+export type ProfileInput = {
+  goal: string; profile: ProfileFact[];
+  job: { title: string; text: string; origin: "user_pasted_text" };
+  source_urls: string[]; budget: PlanBudget;
+};
+export type PlanContent = {
+  research_questions: string[]; gap_questions: string[]; source_urls: string[]; budget: PlanBudget;
+};
+export type PlanRevision = {
+  revision: number; status: "pending_confirmation" | "confirmed" | "rejected"; content: PlanContent;
+};
+export type ProfilePlan = {
+  task_id: string; run_id: string; generation: number; task_status: string;
+  snapshot: { schema_version: "profile-plan-v1"; request: ProfileInput; plan: PlanRevision };
+  digest: string; history?: PlanRevision[];
+};
+export type PlanRequestIdentity = { taskId: string; payloadKey: string };
+
+export function resolvePlanIdentity(previous: PlanRequestIdentity | null, input: ProfileInput,
+  createId: () => string = () => crypto.randomUUID()): PlanRequestIdentity {
+  const payloadKey = JSON.stringify(input);
+  return previous?.payloadKey === payloadKey ? previous : { taskId: createId(), payloadKey };
+}
+
+function integer(value: unknown, min: number, max: number): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) throw new Error("Invalid response");
+  return value;
+}
+function strings(value: unknown, min: number, max: number, length: number): string[] {
+  if (!Array.isArray(value) || value.length < min || value.length > max ||
+      !value.every((v) => string(v) && v.trim().length > 0 && v.length <= length)) throw new Error("Invalid response");
+  return value;
+}
+function budget(value: unknown): PlanBudget {
+  const b = record(value);
+  return { max_rounds: integer(b.max_rounds, 1, 1), max_results: integer(b.max_results, 1, 10),
+    timeout_seconds: integer(b.timeout_seconds, 1, 1200) };
+}
+function planContent(value: unknown): PlanContent {
+  const c = record(value);
+  return { research_questions: strings(c.research_questions, 1, 8, 500), gap_questions: strings(c.gap_questions, 1, 8, 500),
+    source_urls: strings(c.source_urls, 1, 3, 2048), budget: budget(c.budget) };
+}
+function planRevision(value: unknown): PlanRevision {
+  const p = record(value);
+  if (p.status !== "pending_confirmation" && p.status !== "confirmed" && p.status !== "rejected") throw new Error("Invalid response");
+  return { revision: integer(p.revision, 1, 20), status: p.status, content: planContent(p.content) };
+}
+function profileInput(value: unknown): ProfileInput {
+  const r = record(value);
+  const j = record(r.job);
+  if (!string(r.goal) || !r.goal.trim() || r.goal.length > 4000 || !string(j.title) || !j.title.trim() || j.title.length > 120 ||
+      !string(j.text) || !j.text.trim() || j.text.length > 12000 || j.origin !== "user_pasted_text" ||
+      !Array.isArray(r.profile) || r.profile.length < 1 || r.profile.length > 12) throw new Error("Invalid response");
+  const profile = r.profile.map((value): ProfileFact => {
+    const f = record(value);
+    if (!string(f.statement) || !f.statement.trim() || f.statement.length > 500 ||
+        (f.evidence_status !== "self_reported" && f.evidence_status !== "insufficient") ||
+        (f.excerpt !== null && (!string(f.excerpt) || !f.excerpt.includes(f.statement) || f.excerpt.length > 1000))) throw new Error("Invalid response");
+    return { statement: f.statement, evidence_status: f.evidence_status, excerpt: f.excerpt as string | null };
+  });
+  return { goal: r.goal, profile, job: { title: j.title, text: j.text, origin: j.origin },
+    source_urls: strings(r.source_urls, 1, 3, 2048), budget: budget(r.budget) };
+}
+function profilePlan(value: unknown): ProfilePlan {
+  const d = record(value);
+  const s = record(d.snapshot);
+  if (!string(d.task_id) || !string(d.run_id) || !string(d.task_status) || !TASK_STATUSES.has(d.task_status) ||
+      !string(d.digest) || !/^[a-f0-9]{64}$/.test(d.digest) || s.schema_version !== "profile-plan-v1") throw new Error("Invalid response");
+  if (d.history !== undefined && !Array.isArray(d.history)) throw new Error("Invalid response");
+  return { task_id: d.task_id, run_id: d.run_id, generation: integer(d.generation, 1, Number.MAX_SAFE_INTEGER),
+    task_status: d.task_status, digest: d.digest,
+    snapshot: { schema_version: s.schema_version, request: profileInput(s.request), plan: planRevision(s.plan) },
+    ...(Array.isArray(d.history) ? { history: d.history.map(planRevision) } : {}) };
+}
+function jsonPost(body: unknown): RequestInit {
+  return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
+export async function createProfilePlan(taskId: string, input: ProfileInput): Promise<ProfilePlan> {
+  return profilePlan(await request("/v1/research-plans", jsonPost({ task_id: taskId, input })));
+}
+export async function fetchProfilePlan(taskId: string): Promise<ProfilePlan> {
+  return profilePlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`));
+}
+export async function reviseProfilePlan(taskId: string, revision: number, content: PlanContent): Promise<ProfilePlan> {
+  return profilePlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`, jsonPost({ revision, content })));
+}
+export async function decideProfilePlan(taskId: string, revision: number, digest: string, decision: "confirmed" | "rejected"): Promise<ProfilePlan> {
+  return profilePlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan/decision`, jsonPost({ revision, digest, decision })));
 }

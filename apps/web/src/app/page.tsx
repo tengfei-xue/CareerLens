@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import ProfilePlanForm from "./profile-plan-form";
 import {
   ApiError,
   createResearchTask,
@@ -132,6 +133,7 @@ export default function Home() {
   return (
     <main>
       <header className="topbar"><span className="brand">CR <i>/</i> PERSONAL AGENT</span><span className="local-mark">本地研究</span></header>
+      <ProfilePlanForm onTrack={(id) => { setTaskId(id); setSubmittedGoal(null); setSubmittedSources(null); setReport(null); setStatus(null); setError(null); startPolling(id); }} />
       <section className="workspace" aria-labelledby="page-title">
         <div className="section-heading"><div><p className="eyebrow">研究工作台</p><h1 id="page-title">新的研究任务</h1></div></div>
         <form onSubmit={submit} className="task-form">
@@ -180,7 +182,7 @@ export default function Home() {
 }
 
 function statusLabel(value: string) {
-  const labels: Record<string, string> = { queued: "排队中", running: "运行中", paused: "已暂停", succeeded: "已完成", partial: "部分完成", failed: "失败", cancelled: "已取消" };
+  const labels: Record<string, string> = { waiting_user: "待用户确认", queued: "排队中", running: "运行中", paused: "已暂停", succeeded: "已完成", partial: "部分完成", failed: "失败", cancelled: "已取消" };
   return labels[value] ?? "状态不可识别";
 }
 

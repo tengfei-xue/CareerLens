@@ -67,6 +67,20 @@ blockquote dd { font-family: inherit; font-size: 11px; line-height: 1.5; }
 .unknowns { margin-top: 12px; padding-top: 16px; border-top: 1px solid #e0e5e1; }
 .unknowns ul { padding-left: 20px; color: #586760; font-size: 13px; line-height: 1.7; }
 .footnote { padding-top: 20px; color: #6b7872; font-size: 11px; line-height: 1.6; }
+.plan-fields { border: 0; min-width: 0; padding: 0; margin: 18px 0; }
+.plan-fields > label { margin-top: 18px; }
+.plan-fields input, .plan-lookup input, .plan-fields select { width: 100%; padding: 10px; border: 1px solid #b8c5be; border-radius: 4px; background: white; color: inherit; font: inherit; }
+.plan-fields textarea { min-height: 84px; }
+.fact-fields { margin: 18px 0; padding: 16px; border: 1px solid #d8dfda; min-width: 0; }
+.fact-fields label { margin-top: 12px; }
+.plan-lookup { margin: 24px 0; }
+.plan-lookup button { margin-top: 10px; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.plan-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.7; }
+.plan-workspace details { margin: 20px 0; }
+.plan-workspace summary { cursor: pointer; font-size: 14px; color: #28614f; }
+.budget-fields { margin: 18px 0; }
+.budget-fields input { max-width: 160px; margin-bottom: 12px; }
 @media (max-width: 640px) {
   main { padding: 14px 18px 32px; }
   .workspace, .task-section, .report-section { padding: 26px 0; }

@@ -26,6 +26,40 @@ class Base(DeclarativeBase):
     pass
 
 
+# Tables use explicit SQLAlchemy types and constraints; migrations keep a frozen DDL copy.
+from cr_core.ledger_tables import ledger_tables  # noqa: E402
+
+_ledger = ledger_tables(Base.metadata)
+
+
+class ModelBudgetAccount(Base):
+    __table__ = _ledger[0]
+
+
+class ModelRunBudget(Base):
+    __table__ = _ledger[1]
+
+
+class ToolOperation(Base):
+    __table__ = _ledger[2]
+
+
+class ToolOperationEvidence(Base):
+    __table__ = _ledger[3]
+
+
+class ToolAttempt(Base):
+    __table__ = _ledger[4]
+
+
+class ModelApproval(Base):
+    __table__ = _ledger[5]
+
+
+class UsageLedger(Base):
+    __table__ = _ledger[6]
+
+
 class Record:
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -281,6 +315,7 @@ class ResearchTask(Base):
     version: Mapped[int] = mapped_column(Integer, server_default="1")
     cancel_requested: Mapped[bool] = mapped_column(server_default="false")
     pause_requested: Mapped[bool] = mapped_column(server_default="false")
+    model_ledger_required: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (
@@ -319,6 +354,7 @@ class ResearchRun(Base):
     generation: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(24), server_default="queued")
     graph_version: Mapped[str] = mapped_column(Text)
+    model_ledger_required: Mapped[bool] = mapped_column(server_default="false")
     input_snapshot: Mapped[dict] = mapped_column(JSONB)
     budget: Mapped[dict] = mapped_column(JSONB)
     lease_owner: Mapped[str | None] = mapped_column(Text)

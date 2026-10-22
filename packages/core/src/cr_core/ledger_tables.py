@@ -1,4 +1,4 @@
-"""Mapped ledger schema. R1a has no runtime mutation or HTTP entry point."""
+"""Mapped durable model ledger schema and R1b operation configuration."""
 
 from sqlalchemy import (
     BigInteger,
@@ -197,6 +197,7 @@ def ledger_tables(metadata):
         col("adapter_version", String(128)),
         col("report_schema", String(128)),
         digest("config_sha256"),
+        col("operation_config_json", JSONB, nullable=True),
         col("result_json", JSONB, nullable=True),
         col("result_sha256", String(64), nullable=True),
         col("error_code", String(64), nullable=True),

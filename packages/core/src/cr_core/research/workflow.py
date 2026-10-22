@@ -17,6 +17,7 @@ from sqlalchemy import Engine
 from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
+from cr_core.database import database_health
 from cr_core.research.graph import build_research_graph
 from cr_core.research.planning import execution_plan
 from cr_core.research.report import ReportDraft, VerifiedClaim, persist_report
@@ -89,6 +90,9 @@ def _invoke_from_checkpoint(graph, initial_input: dict, config: dict) -> dict:
 def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
     from cr_core.config import get_settings
 
+    # Refuse mismatched deployments before model, source fetch, object operations
+    # or checkpoint/report writes. The caller retains normal lease recovery.
+    database_health(engine)
     settings = get_settings()
     model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
     objects = None

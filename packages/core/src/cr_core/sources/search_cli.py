@@ -11,7 +11,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy.exc import SQLAlchemyError
 
 from cr_core.config import get_settings
-from cr_core.database import create_db_engine
+from cr_core.database import create_db_engine, database_health
 from cr_core.sources.embedding import LocalEmbedding
 from cr_core.sources.hybrid import search_hybrid
 from cr_core.sources.publication import SnapshotObjects
@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         settings = get_settings()
         engine = create_db_engine(settings)
+        database_health(engine)
         if args.command in {"query", "hybrid"}:
             hits = (
                 search_keywords(engine, identity, args.query, top_k=args.top_k)

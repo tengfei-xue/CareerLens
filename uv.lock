@@ -271,6 +271,7 @@ source = { editable = "packages/core" }
 dependencies = [
     { name = "alembic" },
     { name = "boto3" },
+    { name = "httpx" },
     { name = "jieba" },
     { name = "langgraph" },
     { name = "langgraph-checkpoint" },
@@ -291,6 +292,7 @@ dependencies = [
 requires-dist = [
     { name = "alembic", specifier = "==1.20.0" },
     { name = "boto3", specifier = "==1.43.115" },
+    { name = "httpx", specifier = "==0.28.1" },
     { name = "jieba", specifier = "==0.42.1" },
     { name = "langgraph", specifier = "==1.2.16" },
     { name = "langgraph-checkpoint", specifier = "==4.3.0" },

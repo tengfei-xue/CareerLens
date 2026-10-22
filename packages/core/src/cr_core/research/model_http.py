@@ -1,0 +1,101 @@
+"""Single explicit DeepSeek HTTP request; imports never access keys or network."""
+
+from __future__ import annotations
+
+import asyncio
+import ssl
+
+import httpx
+
+from cr_core.research.generation import DEEPSEEK_ENDPOINT, GenerationConfig, GenerationError
+
+
+class DeepSeekHTTPTransport:
+    """Fixed provider endpoint, no caller/model-selected URL or automatic replay.
+
+    Async cancellation bounds the whole network operation, including DNS/connect,
+    writes, headers and slow-drip body. The caller owns the event loop. Cancellation
+    after entering the request may leave the provider outcome/cost unknown.
+    """
+
+    def __init__(self):
+        # Explicit construction loads platform CA roots once; it performs no
+        # networking or credential read. Avoid blocking TLS setup inside the
+        # event loop's short, cancellable per-request deadline.
+        self._tls = ssl.create_default_context()
+
+    async def send(self, payload: bytes, config: GenerationConfig) -> bytes:
+        if not config.allow_network:
+            raise GenerationError("model_network_disabled", outcome="not_sent")
+        if config.api_key is None:
+            raise GenerationError("model_key_required", outcome="not_sent")
+        key = config.api_key.get_secret_value()
+        if not key or len(key) > 4096 or any(not 33 <= ord(char) <= 126 for char in key):
+            raise GenerationError("model_key_invalid", outcome="not_sent")
+        if not isinstance(payload, bytes) or len(payload) > config.max_request_bytes:
+            raise GenerationError("model_input_too_large", outcome="not_sent")
+        # Configurable limits are capped by the outer, absolute async deadline.
+        timeout = httpx.Timeout(
+            connect=min(config.connect_timeout, config.total_timeout),
+            read=min(config.io_timeout, config.total_timeout),
+            write=min(config.io_timeout, config.total_timeout),
+            pool=min(config.connect_timeout, config.total_timeout),
+        )
+        try:
+            async with asyncio.timeout(config.total_timeout):
+                async with httpx.AsyncClient(
+                    transport=httpx.AsyncHTTPTransport(
+                        retries=0, trust_env=False, verify=self._tls
+                    ),
+                    timeout=timeout,
+                    follow_redirects=False,
+                    trust_env=False,
+                ) as client:
+                    async with client.stream(
+                        "POST",
+                        DEEPSEEK_ENDPOINT,
+                        content=payload,
+                        headers={
+                            "Authorization": "Bearer " + key,
+                            "Content-Type": "application/json",
+                            "Accept": "application/json",
+                            "Accept-Encoding": "identity",
+                        },
+                    ) as response:
+                        if response.status_code != 200:
+                            # Do not read/echo an error body or follow Location.
+                            raise GenerationError(
+                                "model_http_error",
+                                outcome="unknown" if response.status_code >= 500 else "rejected",
+                            )
+                        if (
+                            response.headers.get("Content-Encoding", "identity").lower()
+                            != "identity"
+                        ):
+                            raise GenerationError("model_response_encoding", outcome="rejected")
+                        content_type = response.headers.get("Content-Type", "").split(";", 1)[0]
+                        if content_type.strip().lower() != "application/json":
+                            raise GenerationError("model_response_type", outcome="rejected")
+                        length = response.headers.get("Content-Length")
+                        if length is not None:
+                            if not length.isascii() or not length.isdecimal():
+                                raise GenerationError("model_response_framing", outcome="rejected")
+                            if len(length) > 10 or int(length) > config.max_response_bytes:
+                                raise GenerationError(
+                                    "model_response_too_large", outcome="rejected"
+                                )
+                        data = bytearray()
+                        async for chunk in response.aiter_raw(chunk_size=4096):
+                            if len(data) + len(chunk) > config.max_response_bytes:
+                                raise GenerationError(
+                                    "model_response_too_large", outcome="rejected"
+                                )
+                            data.extend(chunk)
+                        return bytes(data)
+        except GenerationError:
+            raise
+        except (TimeoutError, httpx.TimeoutException):
+            # Even a connect timeout is conservatively unknown; no auto replay.
+            raise GenerationError("model_timeout_unknown", outcome="unknown") from None
+        except (httpx.HTTPError, OSError):
+            raise GenerationError("model_result_unknown", outcome="unknown") from None

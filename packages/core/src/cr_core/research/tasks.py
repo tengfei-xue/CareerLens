@@ -198,7 +198,9 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                 text("""
             SELECT t.id,t.goal,t.status,t.current_run_id,t.version,t.cancel_requested,t.pause_requested,
                    r.generation,r.status AS run_status,r.error_code,t.owner_id,
-                   r.input_snapshot->>'schema_version' AS input_schema
+                   r.input_snapshot->>'schema_version' AS input_schema,
+                   t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
+                   r.graph_version
             FROM research_tasks t LEFT JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task
@@ -208,23 +210,39 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
             .mappings()
             .one_or_none()
         )
-    if row is None or (
-        row["input_schema"] == "profile-plan-v1" and row["owner_id"] != identity.actor_id
-    ):
+    if row is None:
         raise ResearchTaskError("task_not_found")
-    return {k: v for k, v in row.items() if k not in {"owner_id", "input_schema"}}
+    owner_bound = (
+        row["input_schema"] in {"profile-plan-v1", "profile-plan-v2"}
+        or row["task_model"]
+        or row["run_model"]
+        or row["graph_version"] not in {None, "research-v1"}
+    )
+    if owner_bound and row["owner_id"] != identity.actor_id:
+        raise ResearchTaskError("task_not_found")
+    return {
+        k: v
+        for k, v in row.items()
+        if k not in {"owner_id", "input_schema", "task_model", "run_model", "graph_version"}
+    }
 
 
 def _guard_profile_owner(session, identity, task_id):
     row = session.execute(
-        text("""SELECT t.owner_id,t.status,r.input_snapshot FROM research_tasks t
+        text("""SELECT t.owner_id,t.status,r.input_snapshot,t.model_ledger_required task_model,
+            r.model_ledger_required run_model,r.graph_version FROM research_tasks t
             JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:w AND t.id=:t FOR UPDATE OF t,r"""),
         {"w": identity.workspace_id, "t": task_id},
     ).one_or_none()
     if (
         row
-        and row.input_snapshot.get("schema_version") == "profile-plan-v1"
+        and (
+            row.input_snapshot.get("schema_version") in {"profile-plan-v1", "profile-plan-v2"}
+            or row.task_model
+            or row.run_model
+            or row.graph_version != "research-v1"
+        )
         and row.owner_id != identity.actor_id
     ):
         raise ResearchTaskError("task_not_found")
@@ -237,7 +255,8 @@ def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) ->
         if (
             pending
             and pending.status == "waiting_user"
-            and pending.input_snapshot.get("schema_version") == "profile-plan-v1"
+            and pending.input_snapshot.get("schema_version")
+            in {"profile-plan-v1", "profile-plan-v2"}
         ):
             raise ResearchTaskError("plan_decision_required")
         count = session.execute(
@@ -313,7 +332,9 @@ def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> No
         _guard_profile_owner(session, identity, task_id)
         row = session.execute(
             text("""
-            SELECT t.current_run_id,r.input_snapshot FROM research_tasks t JOIN research_runs r
+            SELECT t.current_run_id,r.input_snapshot,t.model_ledger_required task_model,
+                r.model_ledger_required run_model,r.graph_version
+            FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task
               AND t.status IN ('paused','waiting_user','retry_wait') FOR UPDATE OF t,r
@@ -322,6 +343,8 @@ def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> No
         ).one_or_none()
         if row is None:
             raise ResearchTaskError("task_not_resumable")
+        if row.input_snapshot.get("schema_version") == "profile-plan-v2":
+            raise ResearchTaskError("model_workflow_not_enabled")
         try:
             execution_plan(row.input_snapshot)
         except ValueError:
@@ -365,7 +388,9 @@ def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -
     with workspace_session(engine, identity) as session:
         row = session.execute(
             text("""
-            SELECT t.id,t.cancel_requested,t.pause_requested FROM research_runs r
+            SELECT t.id,t.cancel_requested,t.pause_requested,t.model_ledger_required task_model,
+                r.model_ledger_required run_model,r.graph_version,r.input_snapshot
+            FROM research_runs r
             JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
             WHERE r.workspace_id=:workspace AND r.id=:run AND t.current_run_id=r.id
               AND r.status='running' AND r.lease_until<=now() FOR UPDATE OF t,r
@@ -373,6 +398,8 @@ def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -
             {"workspace": identity.workspace_id, "run": run_id},
         ).one_or_none()
         if row is None:
+            return False
+        if row.input_snapshot.get("schema_version") == "profile-plan-v2":
             return False
         status = (
             "cancelled" if row.cancel_requested else ("paused" if row.pause_requested else "failed")
@@ -421,7 +448,7 @@ def require_deterministic_run(engine: Engine, identity: WorkspaceContext, lease:
         row = session.execute(
             text("""
             SELECT t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
-                r.graph_version
+                r.graph_version,r.input_snapshot
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task AND r.id=:run
@@ -430,7 +457,12 @@ def require_deterministic_run(engine: Engine, identity: WorkspaceContext, lease:
         ).one_or_none()
     if row is None:
         raise FencedRunError()
-    if row.task_model or row.run_model or row.graph_version != "research-v1":
+    if (
+        row.input_snapshot.get("schema_version") == "profile-plan-v2"
+        or row.task_model
+        or row.run_model
+        or row.graph_version != "research-v1"
+    ):
         raise ResearchTaskError("model_workflow_not_enabled")
 
 
@@ -446,7 +478,7 @@ def assert_run_continues(
             text("""
             SELECT t.cancel_requested,t.pause_requested,r.lease_owner,r.fencing_token,r.lease_until,
                 t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
-                r.graph_version
+                r.graph_version,r.input_snapshot
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task AND r.id=:run
@@ -454,7 +486,10 @@ def assert_run_continues(
             {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
         ).one_or_none()
         if row is not None and (
-            row.task_model or row.run_model or row.graph_version != "research-v1"
+            row.input_snapshot.get("schema_version") == "profile-plan-v2"
+            or row.task_model
+            or row.run_model
+            or row.graph_version != "research-v1"
         ):
             raise ResearchTaskError("model_workflow_not_enabled")
         renewed = None
@@ -581,12 +616,29 @@ def claim_run(
     with workspace_session(engine, identity) as session:
         task = session.execute(
             text("""
-            SELECT current_run_id,owner_id,cancel_requested,pause_requested FROM research_tasks
-            WHERE workspace_id=:workspace AND current_run_id=:run FOR UPDATE
+            SELECT t.current_run_id,t.owner_id,t.cancel_requested,t.pause_requested,
+                t.model_ledger_required task_model,r.model_ledger_required run_model,
+                r.graph_version,r.input_snapshot
+            FROM research_tasks t JOIN research_runs r
+              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+            WHERE t.workspace_id=:workspace AND t.current_run_id=:run FOR UPDATE OF t,r
             """),
             {"workspace": identity.workspace_id, "run": run_id},
         ).one_or_none()
-        if task is None or task.cancel_requested or task.pause_requested:
+        if task is None:
+            raise FencedRunError()
+        if (
+            task.input_snapshot.get("schema_version")
+            in {
+                "profile-plan-v1",
+                "profile-plan-v2",
+            }
+            and task.owner_id != identity.actor_id
+        ):
+            raise ResearchTaskError("plan_not_found")
+        if task.input_snapshot.get("schema_version") == "profile-plan-v2":
+            raise ResearchTaskError("model_workflow_not_enabled")
+        if task.cancel_requested or task.pause_requested:
             raise FencedRunError()
         row = (
             session.execute(

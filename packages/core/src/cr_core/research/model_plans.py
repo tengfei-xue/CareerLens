@@ -1,0 +1,432 @@
+"""Internal profile-plan-v2 draft and restricted consent operations.
+
+No API/CLI/Web entry point is exposed here. Model execution remains disabled.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from typing import Never
+from uuid import UUID, uuid4
+
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
+
+from cr_core.research.model_planning import (
+    ConsentConfig,
+    ModelPlanRevision,
+    ModelPlanSnapshot,
+    ModelQuota,
+    assemble_consent,
+    model_plan_digest,
+)
+from cr_core.research.planning import PlanContent, ProfileInput, generate_plan
+from cr_core.research.tasks import ResearchTaskError
+from cr_core.tenancy import WorkspaceContext, workspace_session
+
+
+class ModelPlanError(ResearchTaskError):
+    """Stable internal error without provider, payload or credential details."""
+
+
+def _fail(code: str) -> Never:
+    raise ModelPlanError(code)
+
+
+def _uuid(value: object) -> UUID:
+    if not isinstance(value, UUID):
+        _fail("model_plan_invalid")
+    return value
+
+
+def _revision(value: object) -> int:
+    if type(value) is not int or not 1 <= value <= 20:
+        _fail("model_plan_invalid")
+    return value
+
+
+def _account(session, identity: WorkspaceContext, account_id: UUID) -> Mapping[str, object]:
+    row = (
+        session.execute(
+            text("""
+            SELECT id,owner_actor_id,authorized_by,authorization_version,
+                authorization_evidence_sha256,provider,model,currency,pricing_version,
+                pricing_json,pricing_sha256,enabled,blocked,breached,valid_from,expires_at,
+                authorized_at,request_limit,input_token_limit,output_token_limit,cost_limit_micro
+            FROM model_budget_accounts
+            WHERE workspace_id=:workspace AND id=:account AND owner_actor_id=:actor
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "account": account_id,
+                "actor": identity.actor_id,
+            },
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        _fail("model_authorization_not_found")
+    return dict(row)
+
+
+def _snapshot(
+    request: ProfileInput,
+    content: PlanContent,
+    revision: int,
+    account: Mapping[str, object],
+    config: ConsentConfig,
+    quota: ModelQuota,
+) -> ModelPlanSnapshot:
+    try:
+        consent = assemble_consent(account, config, quota)
+        return ModelPlanSnapshot(
+            schema_version="profile-plan-v2",
+            request=ProfileInput.model_validate(request.model_dump()),
+            plan=ModelPlanRevision(
+                revision=revision,
+                status="pending_confirmation",
+                content=PlanContent.model_validate(content.model_dump()),
+                model_consent=consent,
+            ),
+        )
+    except ValueError:
+        _fail("model_plan_invalid")
+
+
+def _row(session, identity: WorkspaceContext, task_id: UUID, *, lock: bool = False):
+    suffix = " FOR UPDATE OF t,r" if lock else ""
+    row = (
+        session.execute(
+            text(
+                """
+                SELECT t.owner_id,t.status task_status,t.current_run_id,r.id run_id,
+                    r.generation,r.status run_status,r.input_snapshot
+                FROM research_tasks t JOIN research_runs r
+                  ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                WHERE t.workspace_id=:workspace AND t.id=:task
+                """
+                + suffix
+            ),
+            {"workspace": identity.workspace_id, "task": task_id},
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if (
+        row is None
+        or row["owner_id"] != identity.actor_id
+        or row["input_snapshot"].get("schema_version") != "profile-plan-v2"
+    ):
+        _fail("plan_not_found")
+    return row
+
+
+def _view(row, snapshot: ModelPlanSnapshot) -> dict:
+    digest = model_plan_digest(snapshot)
+    return {
+        "task_id": str(row["task_id"]),
+        "run_id": str(row["run_id"]),
+        "generation": row["generation"],
+        "task_status": row["task_status"],
+        "run_status": row["run_status"],
+        "revision": snapshot.plan.revision,
+        "plan_status": snapshot.plan.status,
+        "snapshot": snapshot.model_dump(mode="json"),
+        "digest": digest,
+    }
+
+
+def _event(session, identity, task_id, run_id, revision, digest, status) -> None:
+    session.execute(
+        text("""
+        INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+        SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:event,CAST(:payload AS jsonb)
+        FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
+        """),
+        {
+            "workspace": identity.workspace_id,
+            "task": task_id,
+            "run": run_id,
+            "event": "plan_" + status,
+            "payload": json.dumps(
+                {
+                    "task_id": str(task_id),
+                    "run_id": str(run_id),
+                    "plan_revision": revision,
+                    "plan_digest": digest,
+                    "status": status,
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ),
+        },
+    )
+
+
+def create_model_plan(
+    engine: Engine,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    request: ProfileInput,
+    account_id: UUID,
+    config: ConsentConfig,
+    quota: ModelQuota,
+) -> dict:
+    """Create a waiting_user v2 draft; this creates no consent, budget or outbox."""
+    task_id = _uuid(task_id)
+    account_id = _uuid(account_id)
+    try:
+        request = ProfileInput.model_validate(request.model_dump())
+        config = ConsentConfig.model_validate(config.model_dump())
+        quota = ModelQuota.model_validate(quota.model_dump())
+    except ValueError:
+        _fail("model_plan_invalid")
+    run_id = uuid4()
+    try:
+        with workspace_session(engine, identity) as session:
+            existing = (
+                session.execute(
+                    text("""
+                    SELECT t.owner_id,t.status task_status,r.id run_id,r.generation,
+                        r.status run_status,r.input_snapshot
+                    FROM research_tasks t LEFT JOIN research_runs r
+                      ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                    WHERE t.workspace_id=:workspace AND t.id=:task
+                    """),
+                    {"workspace": identity.workspace_id, "task": task_id},
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if existing is not None:
+                if (
+                    existing["owner_id"] != identity.actor_id
+                    or existing["run_id"] is None
+                    or existing["input_snapshot"].get("schema_version") != "profile-plan-v2"
+                    or existing["input_snapshot"].get("request") != request.model_dump(mode="json")
+                ):
+                    _fail("task_id_conflict")
+                snapshot = ModelPlanSnapshot.model_validate(existing["input_snapshot"])
+                return _view({**existing, "task_id": task_id}, snapshot)
+            account = _account(session, identity, account_id)
+            content = generate_plan(request)
+            snapshot = _snapshot(request, content, 1, account, config, quota)
+            digest = model_plan_digest(snapshot)
+            session.execute(
+                text("""
+                INSERT INTO research_tasks(workspace_id,id,owner_id,goal,status)
+                VALUES (:workspace,:task,:actor,:goal,'waiting_user')
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "task": task_id,
+                    "actor": identity.actor_id,
+                    "goal": request.goal,
+                },
+            )
+            session.execute(
+                text("""
+                INSERT INTO research_runs(workspace_id,id,task_id,generation,status,
+                    graph_version,input_snapshot,budget)
+                VALUES (:workspace,:run,:task,1,'waiting_user','research-v1',
+                    CAST(:snapshot AS jsonb),CAST(:budget AS jsonb))
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "run": run_id,
+                    "task": task_id,
+                    "snapshot": snapshot.model_dump_json(),
+                    "budget": snapshot.plan.content.budget.model_dump_json(),
+                },
+            )
+            session.execute(
+                text("""
+                UPDATE research_tasks SET current_run_id=:run,updated_at=now()
+                WHERE workspace_id=:workspace AND id=:task
+                """),
+                {"workspace": identity.workspace_id, "task": task_id, "run": run_id},
+            )
+            _event(session, identity, task_id, run_id, 1, digest, "pending_confirmation")
+            return _view(
+                {
+                    "task_id": task_id,
+                    "run_id": run_id,
+                    "generation": 1,
+                    "task_status": "waiting_user",
+                    "run_status": "waiting_user",
+                },
+                snapshot,
+            )
+    except IntegrityError as exc:
+        sqlstate = getattr(exc.orig, "sqlstate", None)
+        if sqlstate != "23505":
+            if sqlstate == "23514":
+                _fail("model_plan_invalid")
+            if sqlstate == "42501":
+                _fail("plan_authorization_denied")
+            raise
+        with workspace_session(engine, identity) as session:
+            row = _row(session, identity, task_id)
+            snapshot = ModelPlanSnapshot.model_validate(row["input_snapshot"])
+            if snapshot.request != request:
+                _fail("task_id_conflict")
+            return _view({**row, "task_id": task_id}, snapshot)
+
+
+def get_model_plan(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
+    task_id = _uuid(task_id)
+    with workspace_session(engine, identity) as session:
+        row = _row(session, identity, task_id)
+        snapshot = ModelPlanSnapshot.model_validate(row["input_snapshot"])
+        history = (
+            session.execute(
+                text("""
+                SELECT seq,event_type,payload,created_at
+                FROM research_task_events
+                WHERE workspace_id=:workspace AND task_id=:task
+                  AND event_type LIKE 'plan_%'
+                ORDER BY seq
+                """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            )
+            .mappings()
+            .all()
+        )
+        result = _view({**row, "task_id": task_id}, snapshot)
+        result["history"] = [dict(item) for item in history]
+        return result
+
+
+def revise_model_plan(
+    engine: Engine,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    revision: int,
+    content: PlanContent,
+    account_id: UUID,
+    config: ConsentConfig,
+    quota: ModelQuota,
+) -> dict:
+    task_id = _uuid(task_id)
+    account_id = _uuid(account_id)
+    revision = _revision(revision)
+    try:
+        content = PlanContent.model_validate(content.model_dump())
+        config = ConsentConfig.model_validate(config.model_dump())
+        quota = ModelQuota.model_validate(quota.model_dump())
+    except ValueError:
+        _fail("model_plan_invalid")
+    with workspace_session(engine, identity) as session:
+        row = _row(session, identity, task_id, lock=True)
+        current = ModelPlanSnapshot.model_validate(row["input_snapshot"])
+        if current.plan.status != "pending_confirmation" or row["task_status"] != "waiting_user":
+            _fail("plan_not_editable")
+        if current.plan.revision != revision:
+            _fail("plan_version_conflict")
+        account = _account(session, identity, account_id)
+        candidate = _snapshot(current.request, content, revision, account, config, quota)
+        if (
+            current.plan.content == content
+            and current.plan.model_consent == candidate.plan.model_consent
+        ):
+            return _view({**row, "task_id": task_id}, current)
+        if revision >= 20:
+            _fail("plan_revision_limit")
+        revised = _snapshot(current.request, content, revision + 1, account, config, quota)
+        digest = model_plan_digest(revised)
+        session.execute(
+            text("""
+            UPDATE research_runs SET input_snapshot=CAST(:snapshot AS jsonb),
+                budget=CAST(:budget AS jsonb),status='waiting_user'
+            WHERE workspace_id=:workspace AND id=:run
+            """),
+            {
+                "snapshot": revised.model_dump_json(),
+                "budget": revised.plan.content.budget.model_dump_json(),
+                "workspace": identity.workspace_id,
+                "run": row["run_id"],
+            },
+        )
+        session.execute(
+            text("""
+            UPDATE research_tasks SET status='waiting_user',version=version+1,updated_at=now()
+            WHERE workspace_id=:workspace AND id=:task
+            """),
+            {"workspace": identity.workspace_id, "task": task_id},
+        )
+        _event(
+            session,
+            identity,
+            task_id,
+            row["run_id"],
+            revised.plan.revision,
+            digest,
+            "pending_confirmation",
+        )
+        return _view(
+            {
+                **row,
+                "task_id": task_id,
+                "task_status": "waiting_user",
+                "run_status": "waiting_user",
+            },
+            revised,
+        )
+
+
+def decide_model_plan(
+    engine: Engine,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    revision: int,
+    digest: str,
+    decision: str,
+    config: ConsentConfig | None,
+) -> dict:
+    task_id = _uuid(task_id)
+    revision = _revision(revision)
+    if decision not in {"confirmed", "rejected"}:
+        _fail("invalid_plan_decision")
+    if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        _fail("model_plan_invalid")
+    config_value = None
+    if decision == "confirmed":
+        if config is None:
+            _fail("model_plan_invalid")
+        try:
+            config = ConsentConfig.model_validate(config.model_dump())
+            config_value = json.dumps(config.model_dump(mode="json"), ensure_ascii=False)
+        except ValueError:
+            _fail("model_plan_invalid")
+    try:
+        with workspace_session(engine, identity) as session:
+            session.execute(
+                text("""
+                SELECT cr_model_confirm_plan(
+                    :task,:revision,:digest,:decision,CAST(:config AS jsonb))
+                """),
+                {
+                    "task": task_id,
+                    "revision": revision,
+                    "digest": digest,
+                    "decision": decision,
+                    "config": config_value,
+                },
+            ).scalar_one()
+    except DBAPIError as exc:
+        sqlstate = getattr(exc.orig, "sqlstate", None)
+        if sqlstate == "P0409":
+            _fail("plan_decision_conflict")
+        if sqlstate == "P0404":
+            _fail("plan_not_found")
+        if sqlstate == "42501":
+            _fail("plan_authorization_denied")
+        if sqlstate == "54000":
+            _fail("model_quota_exceeded")
+        if sqlstate == "23514":
+            _fail("model_consent_invalid")
+        raise
+    return get_model_plan(engine, identity, task_id)

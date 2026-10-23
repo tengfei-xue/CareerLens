@@ -113,13 +113,19 @@ def persist_report(
     with workspace_session(engine, identity) as session:
         task = session.execute(
             text("""
-            SELECT current_run_id,cancel_requested,pause_requested FROM research_tasks
-            WHERE workspace_id=:workspace AND id=:task FOR UPDATE
+            SELECT t.current_run_id,t.cancel_requested,t.pause_requested,t.owner_id,
+                t.model_ledger_required task_model,r.model_ledger_required run_model,
+                r.graph_version,r.input_snapshot
+            FROM research_tasks t JOIN research_runs r
+              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+            WHERE t.workspace_id=:workspace AND t.id=:task FOR UPDATE OF t,r
             """),
             {"workspace": identity.workspace_id, "task": lease.task_id},
         ).one_or_none()
         if task is None or task.current_run_id != lease.run_id:
             raise FencedRunError()
+        if task.input_snapshot.get("schema_version") == "profile-plan-v2":
+            raise ResearchTaskError("model_workflow_not_enabled")
         if task.cancel_requested:
             raise ResearchTaskError("task_cancelled")
         if task.pause_requested:
@@ -248,12 +254,20 @@ def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> di
         row = (
             session.execute(
                 text("""
-            SELECT r.id,r.task_id,r.run_id,r.revision,r.schema_version,r.body_json,r.created_at
+            SELECT r.id,r.task_id,r.run_id,r.revision,r.schema_version,r.body_json,r.created_at,
+                t.owner_id,t.model_ledger_required task_model,
+                run.model_ledger_required run_model,run.graph_version,
+                run.input_snapshot->>'schema_version' input_schema
             FROM research_reports r JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
             JOIN research_runs run ON run.workspace_id=r.workspace_id AND run.id=r.run_id
             WHERE r.workspace_id=:workspace AND r.task_id=:task
-              AND (run.input_snapshot->>'schema_version' IS DISTINCT FROM 'profile-plan-v1'
-                   OR t.owner_id=:actor)
+              AND (
+                (coalesce(run.input_snapshot->>'schema_version','legacy')
+                 NOT IN ('profile-plan-v1','profile-plan-v2')
+                 AND NOT t.model_ledger_required AND NOT run.model_ledger_required
+                 AND run.graph_version='research-v1')
+                OR t.owner_id=:actor
+              )
             ORDER BY r.revision DESC LIMIT 1
             """),
                 {"workspace": identity.workspace_id, "task": task_id, "actor": identity.actor_id},
@@ -262,6 +276,13 @@ def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> di
             .one_or_none()
         )
         if row is None:
+            raise ReportError("report_not_found")
+        if (
+            row["input_schema"] in {"profile-plan-v1", "profile-plan-v2"}
+            or row["task_model"]
+            or row["run_model"]
+            or row["graph_version"] != "research-v1"
+        ) and row["owner_id"] != identity.actor_id:
             raise ReportError("report_not_found")
         citations = (
             session.execute(
@@ -275,6 +296,10 @@ def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> di
             .mappings()
             .all()
         )
-    result = dict(row)
+    result = {
+        key: value
+        for key, value in row.items()
+        if key not in {"owner_id", "task_model", "run_model", "graph_version", "input_schema"}
+    }
     result["citations"] = [dict(item) for item in citations]
     return result

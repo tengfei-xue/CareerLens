@@ -418,4 +418,44 @@ def ledger_tables(metadata):
             "ck_model_usage",
         ),
     )
-    return accounts, budgets, operations, evidence, attempts, approvals, usage
+    consents = common(
+        "model_run_consents",
+        col("run_id", UUID, pk=True),
+        col("task_id", UUID),
+        col("account_id", UUID),
+        col("plan_revision", Integer),
+        digest("plan_digest"),
+        col("consent_version", String(64)),
+        col("consent_json", JSONB),
+        digest("consent_sha256"),
+        col("config_json", JSONB),
+        digest("config_sha256"),
+        digest("pricing_sha256"),
+        digest("authorization_digest"),
+        col("valid_from", DateTime(timezone=True)),
+        col("expires_at", DateTime(timezone=True)),
+        col("confirmed_by", UUID),
+        col("confirmed_at", DateTime(timezone=True)),
+        fk(
+            ["workspace_id", "task_id", "run_id"],
+            "research_runs",
+            ["workspace_id", "task_id", "id"],
+        ),
+        fk(
+            ["workspace_id", "run_id", "account_id"],
+            "model_run_budgets",
+            ["workspace_id", "run_id", "account_id"],
+        ),
+        fk(["workspace_id", "confirmed_by"], "memberships", ["workspace_id", "user_id"]),
+        UniqueConstraint("workspace_id", "task_id", "run_id"),
+        check(
+            "plan_revision BETWEEN 1 AND 20 AND consent_version='model-consent-v1' "
+            "AND consent_sha256=public.cr_model_json_sha(consent_json) "
+            "AND public.cr_model_consent_valid(consent_json) "
+            "AND config_sha256=public.cr_model_json_sha(config_json) "
+            "AND public.cr_model_config_v3_valid(config_json) "
+            "AND expires_at>valid_from AND confirmed_at>=valid_from AND confirmed_at<expires_at",
+            "ck_model_consent",
+        ),
+    )
+    return accounts, budgets, operations, evidence, attempts, approvals, usage, consents

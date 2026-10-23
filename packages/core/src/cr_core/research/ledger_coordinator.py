@@ -99,6 +99,23 @@ def prepare_operation(
     return PreparedOperation(row.operation_id, row.reused, payload, binding, config)
 
 
+def _check_operation_lease(session, lease: RunLease, operation_id: UUID, *, binding=None, outcome):
+    # These columns and the stored binding are immutable. Read before acquiring locks
+    # so validation does not introduce an operation -> task lock inversion.
+    row = session.execute(
+        text("SELECT task_id,run_id,binding_json FROM tool_operations WHERE id=:op"),
+        {"op": operation_id},
+    ).one_or_none()
+    if (
+        row is None
+        or (row.task_id, row.run_id) != (lease.task_id, lease.run_id)
+        or row.binding_json.get("task_id") != str(lease.task_id)
+        or row.binding_json.get("run_id") != str(lease.run_id)
+        or (binding is not None and binding != row.binding_json)
+    ):
+        raise GenerationError("model_lease_binding_mismatch", outcome=outcome)
+
+
 def start_operation(
     engine: Engine,
     identity: WorkspaceContext,
@@ -108,6 +125,7 @@ def start_operation(
     prepared: PreparedOperation | None = None,
 ) -> DurablePermit:
     with workspace_session(engine, identity) as session:
+        _check_operation_lease(session, lease, operation_id, outcome="not_sent")
         if prepared is not None:
             session.execute(
                 text(
@@ -154,6 +172,7 @@ def finish_operation(
 ) -> None:
     response_hash = hashlib.sha256(response).hexdigest() if response is not None else None
     with workspace_session(engine, identity) as session:
+        _check_operation_lease(session, lease, permit.operation_id, outcome="unknown")
         session.execute(
             text(
                 "SELECT cr_model_finish_operation(:operation,:owner,:fence,CAST(:result AS jsonb),CAST(:usage AS jsonb),:status,:request,:response)"
@@ -181,6 +200,7 @@ def fail_operation(
     http_status: int | None = None,
 ) -> None:
     with workspace_session(engine, identity) as session:
+        _check_operation_lease(session, lease, permit.operation_id, outcome="unknown")
         session.execute(
             text("SELECT cr_model_fail_operation(:operation,:owner,:fence,:error,:status)"),
             {
@@ -370,6 +390,8 @@ def reuse_result(
     report: PreparedReport,
     objects: SnapshotObjects | None,
 ) -> ReportDraft | None:
+    with workspace_session(engine, identity) as session:
+        _check_operation_lease(session, lease, operation_id, binding=binding, outcome="not_sent")
     if payload != report.payload or payload_sha256(payload) != binding.get("payload_sha256"):
         raise GenerationError("model_payload_mismatch", outcome="not_sent")
     _restore_all(engine, identity, report, objects, outcome="not_sent")

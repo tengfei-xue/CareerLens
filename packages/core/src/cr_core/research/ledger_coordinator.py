@@ -10,24 +10,32 @@ import asyncio
 import hashlib
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Any, Awaitable, Callable, Protocol
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from sqlalchemy import Engine, text
 
-from cr_core.research.generation import GenerationConfig, GenerationError, ReportTransport
+from cr_core.research.generation import (
+    SYSTEM_PROMPT,
+    GenerationBudget,
+    GenerationConfig,
+    GenerationError,
+    ModelReport,
+    PreparedReport,
+    ReportTransport,
+    _strict_json,
+    decode_report,
+    prepare_report,
+    report_draft,
+    report_tool_schema,
+)
+from cr_core.research.ledger_json import canonical_sha256
+from cr_core.research.report import ReportDraft
 from cr_core.research.tasks import RunLease
+from cr_core.sources.publication import SnapshotObjects
+from cr_core.sources.retrieval import EvidenceReference, read_evidence
 from cr_core.tenancy import WorkspaceContext, workspace_session
-
-
-class EvidenceReader(Protocol):
-    def __call__(self, evidence_id: str) -> Any: ...
-
-
-class ResultDecoder(Protocol):
-    def __call__(self, body: bytes) -> tuple[dict, dict, int | None, str | None, str | None]: ...
 
 
 @dataclass(frozen=True)
@@ -37,6 +45,7 @@ class PreparedOperation:
     payload: bytes
     binding: dict
     config: dict
+    report: PreparedReport | None = None
 
 
 @dataclass
@@ -70,12 +79,13 @@ def prepare_operation(
     config: dict,
     binding: dict,
     payload: bytes,
+    evidence: tuple[dict, ...] = (),
 ) -> PreparedOperation:
     digest = payload_sha256(payload)
     with workspace_session(engine, identity) as session:
         row = session.execute(
             text(
-                "SELECT * FROM cr_model_prepare_operation(:run,CAST(:config AS jsonb),CAST(:binding AS jsonb),:payload,:size)"
+                "SELECT * FROM cr_model_prepare_operation(:run,CAST(:config AS jsonb),CAST(:binding AS jsonb),:payload,:size,CAST(:evidence AS jsonb))"
             ),
             {
                 "run": run_id,
@@ -83,15 +93,35 @@ def prepare_operation(
                 "binding": json.dumps(binding, ensure_ascii=False, separators=(",", ":")),
                 "payload": digest,
                 "size": len(payload),
+                "evidence": json.dumps(evidence, ensure_ascii=False, default=str),
             },
         ).one()
     return PreparedOperation(row.operation_id, row.reused, payload, binding, config)
 
 
 def start_operation(
-    engine: Engine, identity: WorkspaceContext, lease: RunLease, operation_id: UUID
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    operation_id: UUID,
+    *,
+    prepared: PreparedOperation | None = None,
 ) -> DurablePermit:
     with workspace_session(engine, identity) as session:
+        if prepared is not None:
+            session.execute(
+                text(
+                    "SELECT cr_model_validate_start_binding(:operation,:run,CAST(:binding AS jsonb),CAST(:config AS jsonb),:hash,:size)"
+                ),
+                {
+                    "operation": operation_id,
+                    "run": lease.run_id,
+                    "binding": json.dumps(prepared.binding),
+                    "config": json.dumps(prepared.config),
+                    "hash": payload_sha256(prepared.payload),
+                    "size": len(prepared.payload),
+                },
+            )
         row = session.execute(
             text("SELECT * FROM cr_model_start_operation(:run,:operation,:owner,:fence)"),
             {
@@ -116,7 +146,7 @@ def finish_operation(
     lease: RunLease,
     permit: DurablePermit,
     result: dict,
-    usage: dict,
+    usage: dict | None,
     *,
     http_status: int | None = 200,
     provider_request_id: str | None = None,
@@ -182,6 +212,152 @@ def unknown_operation(
         )
 
 
+def generation_binding(config: GenerationConfig, budget: GenerationBudget) -> dict:
+    from decimal import Decimal
+
+    def milliseconds(value: float) -> int:
+        number = Decimal(str(value)) * 1000
+        if number != number.to_integral_value():
+            raise GenerationError("model_timeout_precision", outcome="not_sent")
+        return int(number)
+
+    return {
+        "config_version": "model-config-v2",
+        "provider": "deepseek",
+        "model": config.model,
+        "adapter_version": "deepseek-strict-report-v1",
+        "report_schema": "research-report-v1",
+        "prompt_version": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
+        "schema_sha256": canonical_sha256(report_tool_schema()),
+        "thinking": "disabled",
+        "max_tokens": config.max_tokens,
+        "max_request_bytes": config.max_request_bytes,
+        "max_response_bytes": config.max_response_bytes,
+        "total_timeout_ms": milliseconds(config.total_timeout),
+        "connect_timeout_ms": milliseconds(config.connect_timeout),
+        "io_timeout_ms": milliseconds(config.io_timeout),
+        "max_evidence": config.max_evidence,
+        "max_evidence_bytes": config.max_evidence_bytes,
+        "max_total_evidence_bytes": config.max_total_evidence_bytes,
+        "allow_network": config.allow_network,
+        "max_requests": budget.max_requests,
+        "max_input_bytes": budget.max_input_bytes,
+        "max_output_tokens": budget.max_output_tokens,
+    }
+
+
+def _restore_all(engine, identity, report, objects, *, outcome):
+    for ref in report.references:
+        try:
+            quote = read_evidence(engine, identity, objects, ref)
+        except Exception:
+            raise GenerationError("model_evidence_unavailable", outcome=outcome) from None
+        if quote != ref.text:
+            raise GenerationError("model_quote_mismatch", outcome=outcome)
+
+
+def prepare_generation(
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    config: GenerationConfig,
+    budget: GenerationBudget,
+    references: tuple[EvidenceReference, ...],
+    objects: SnapshotObjects | None,
+) -> PreparedOperation:
+    report = prepare_report(lease.goal, references, config, budget)
+    _restore_all(engine, identity, report, objects, outcome="not_sent")
+    cfg = generation_binding(config, budget)
+    evidence = []
+    with workspace_session(engine, identity) as session:
+        account = session.execute(
+            text(
+                "SELECT account_id,plan_revision,plan_digest FROM model_run_budgets WHERE run_id=:r"
+            ),
+            {"r": lease.run_id},
+        ).one()
+        for ordinal, ref in enumerate(references, 1):
+            row = session.execute(
+                text("""SELECT v.content_hash source_sha256,v.manifest_sha256,c.content_hash chunk_sha256
+                FROM source_versions v JOIN chunks c ON c.workspace_id=v.workspace_id AND c.source_version_id=v.id
+                WHERE v.id=:v AND v.source_id=:s AND c.id=:c"""),
+                {"v": ref.source_version_id, "s": ref.source_id, "c": ref.chunk_id},
+            ).one()
+            locator = ref.locator.model_dump(mode="json")
+            evidence.append(
+                {
+                    "ordinal": ordinal,
+                    "evidence_id": f"e{ordinal}",
+                    "source_id": str(ref.source_id),
+                    "source_version_id": str(ref.source_version_id),
+                    "chunk_id": str(ref.chunk_id),
+                    **dict(row._mapping),
+                    "locator_json": locator,
+                    "locator_sha256": canonical_sha256(locator),
+                }
+            )
+    binding = {
+        "version": "model-binding-v1",
+        "workspace_id": str(identity.workspace_id),
+        "task_id": str(lease.task_id),
+        "run_id": str(lease.run_id),
+        "account_id": str(account.account_id),
+        "goal_sha256": hashlib.sha256(lease.goal.encode()).hexdigest(),
+        "plan_revision": account.plan_revision,
+        "plan_digest": account.plan_digest,
+        "config_sha256": canonical_sha256(cfg),
+        "payload_sha256": payload_sha256(report.payload),
+        "evidence_sha256": canonical_sha256(evidence),
+        "provider": "deepseek",
+        "model": config.model,
+        "endpoint": "deepseek-beta-chat-completions",
+        "graph_version": "research-model-v2",
+    }
+    prepared = prepare_operation(
+        engine,
+        identity,
+        lease.run_id,
+        config=cfg,
+        binding=binding,
+        payload=report.payload,
+        evidence=tuple(evidence),
+    )
+    return replace(prepared, report=report)
+
+
+def _check_report_binding(engine, identity, operation_id, report):
+    # Request text alone cannot distinguish two sources with identical content.
+    with workspace_session(engine, identity) as session:
+        rows = session.execute(
+            text(
+                "SELECT source_id,source_version_id,chunk_id,locator_json FROM tool_operation_evidence WHERE operation_id=:op ORDER BY ordinal"
+            ),
+            {"op": operation_id},
+        ).all()
+    expected = [
+        (r.source_id, r.source_version_id, r.chunk_id, r.locator.model_dump(mode="json"))
+        for r in report.references
+    ]
+    if [tuple(row) for row in rows] != expected:
+        raise GenerationError("model_evidence_binding_mismatch", outcome="not_sent")
+
+
+def _stable_draft(operation_id: UUID, report: PreparedReport, result: ModelReport) -> ReportDraft:
+    # The caller restores ALL inputs. This mapping still applies the formal strict contract.
+    draft = report_draft(report, result, lambda ref: ref.text)
+    claims = tuple(
+        replace(c, claim_id=uuid5(operation_id, str(i))) for i, c in enumerate(draft.claims, 1)
+    )
+    body = {
+        **draft.body,
+        "claims": [
+            {**item, "id": str(c.claim_id)}
+            for item, c in zip(draft.body["claims"], claims, strict=True)
+        ],
+    }
+    return ReportDraft(body, claims)
+
+
 def reuse_result(
     engine: Engine,
     identity: WorkspaceContext,
@@ -190,19 +366,59 @@ def reuse_result(
     binding: dict,
     config: dict,
     payload: bytes,
-) -> dict | None:
+    lease: RunLease,
+    report: PreparedReport,
+    objects: SnapshotObjects | None,
+) -> ReportDraft | None:
+    if payload != report.payload or payload_sha256(payload) != binding.get("payload_sha256"):
+        raise GenerationError("model_payload_mismatch", outcome="not_sent")
+    _restore_all(engine, identity, report, objects, outcome="not_sent")
+    _check_report_binding(engine, identity, operation_id, report)
     with workspace_session(engine, identity) as session:
-        return session.scalar(
+        value = session.scalar(
             text(
-                "SELECT cr_model_reuse_operation(:operation,CAST(:binding AS jsonb),:payload,CAST(:config AS jsonb))"
+                "SELECT cr_model_reuse_operation(:operation,CAST(:binding AS jsonb),:payload,CAST(:config AS jsonb),:owner,:fence)"
             ),
             {
                 "operation": operation_id,
-                "binding": json.dumps(binding, ensure_ascii=False, separators=(",", ":")),
+                "binding": json.dumps(binding),
                 "payload": payload_sha256(payload),
-                "config": json.dumps(config, ensure_ascii=False, separators=(",", ":")),
+                "config": json.dumps(config),
+                "owner": lease.owner,
+                "fence": lease.fencing_token,
             },
         )
+    if value is None:
+        return None
+    try:
+        draft = _stable_draft(
+            operation_id, report, ModelReport.model_validate(value["model_report"])
+        )
+        if draft.body != value["draft"]:
+            raise ValueError()
+    except (KeyError, TypeError, ValueError):
+        raise GenerationError("model_result_invalid", outcome="not_sent") from None
+    _restore_all(engine, identity, report, objects, outcome="not_sent")
+    return draft
+
+
+def _validate_send(prepared, config, budget):
+    if prepared.config != generation_binding(config, budget) or not config.allow_network:
+        raise GenerationError("model_config_mismatch", outcome="not_sent")
+    key = config.api_key.get_secret_value() if config.api_key is not None else ""
+    if not key or len(key) > 4096 or any(not 33 <= ord(c) <= 126 for c in key):
+        raise GenerationError("model_key_invalid", outcome="not_sent")
+    if prepared.report is None or prepared.payload != prepared.report.payload:
+        raise GenerationError("model_payload_mismatch", outcome="not_sent")
+    if (
+        prepared.payload
+        != prepare_report(prepared.report.goal, prepared.report.references, config, budget).payload
+    ):
+        raise GenerationError("model_payload_mismatch", outcome="not_sent")
+    if payload_sha256(prepared.payload) != prepared.binding.get(
+        "payload_sha256"
+    ) or canonical_sha256(prepared.config) != prepared.binding.get("config_sha256"):
+        raise GenerationError("model_binding_mismatch", outcome="not_sent")
 
 
 async def execute_once(
@@ -212,40 +428,79 @@ async def execute_once(
     prepared: PreparedOperation,
     transport: ReportTransport,
     generation_config: GenerationConfig,
-    decode: ResultDecoder,
+    budget: GenerationBudget,
     *,
-    read_evidence: Callable[[], Awaitable[None]] | None = None,
-) -> dict:
-    """Run one durable call. The HTTP operation is outside every DB transaction."""
-    permit = start_operation(engine, identity, lease, prepared.operation_id)
+    objects: SnapshotObjects | None = None,
+) -> ReportDraft:
+    """Formal opt-in strict report call. HTTP is outside all DB transactions."""
+    _validate_send(prepared, generation_config, budget)
+    _restore_all(engine, identity, prepared.report, objects, outcome="not_sent")
+    _check_report_binding(engine, identity, prepared.operation_id, prepared.report)
+    # No permit escapes until the OUTER COMMIT is confirmed. Unknown COMMIT never sends.
+    permit = start_operation(engine, identity, lease, prepared.operation_id, prepared=prepared)
     try:
-        permit.consume()
+        if permit.payload_sha256 != payload_sha256(prepared.payload) or permit.payload_bytes != len(
+            prepared.payload
+        ):
+            raise GenerationError("model_payload_mismatch", outcome="unknown")
         remaining = permit.network_deadline.timestamp() - time.time()
-        if remaining <= 0:
-            raise GenerationError("model_permit_expired", outcome="unknown")
-        async with asyncio.timeout(remaining):
+        async with asyncio.timeout(max(0, remaining)):
+            with workspace_session(engine, identity) as session:
+                session.execute(
+                    text(
+                        "SELECT cr_model_before_send(:op,:owner,:fence,:hash,:size,CAST(:cfg AS jsonb))"
+                    ),
+                    {
+                        "op": permit.operation_id,
+                        "owner": lease.owner,
+                        "fence": lease.fencing_token,
+                        "hash": payload_sha256(prepared.payload),
+                        "size": len(prepared.payload),
+                        "cfg": json.dumps(prepared.config),
+                    },
+                )
+            permit.consume()
             body = await transport.send(prepared.payload, generation_config)
-        if read_evidence is not None:
-            await read_evidence()
-        result, usage, status, request_id, _ = decode(body)
-        finish_operation(
-            engine,
-            identity,
-            lease,
-            permit,
-            result,
-            usage,
-            http_status=status,
-            provider_request_id=request_id,
-            response=body,
-        )
-        return result
-    except GenerationError as exc:
-        if exc.outcome == "rejected":
-            fail_operation(engine, identity, lease, permit, exc.code)
-        else:
-            unknown_operation(engine, identity, lease, permit, exc.code)
-        raise
-    except Exception:
-        unknown_operation(engine, identity, lease, permit, "model_result_unknown")
+            result = decode_report(body, generation_config)
+            _restore_all(engine, identity, prepared.report, objects, outcome="rejected")
+            draft = _stable_draft(prepared.operation_id, prepared.report, result)
+            envelope = _strict_json(body)
+            raw_usage = envelope.get("usage")
+            usage = {}
+            if (
+                isinstance(raw_usage, dict)
+                and all(
+                    type(raw_usage.get(k)) is int and raw_usage[k] >= 0
+                    for k in ("prompt_tokens", "completion_tokens", "total_tokens")
+                )
+                and raw_usage["total_tokens"]
+                == raw_usage["prompt_tokens"] + raw_usage["completion_tokens"]
+            ):
+                usage = {
+                    "input_tokens": raw_usage["prompt_tokens"],
+                    "output_tokens": raw_usage["completion_tokens"],
+                }
+            finish_operation(
+                engine,
+                identity,
+                lease,
+                permit,
+                {"draft": draft.body, "model_report": result.model_dump(mode="json")},
+                usage,
+                response=body,
+            )
+            return draft
+    except BaseException as exc:
+        # Failed diagnostic persistence leaves STARTED blocking further calls.
+        try:
+            if isinstance(exc, GenerationError) and exc.outcome == "rejected":
+                fail_operation(engine, identity, lease, permit, exc.code)
+            else:
+                unknown_operation(engine, identity, lease, permit, "model_result_unknown")
+        except Exception:
+            if isinstance(exc, asyncio.CancelledError):
+                raise exc
+            raise GenerationError("model_state_write_failed", outcome="unknown") from None
+        if isinstance(exc, (GenerationError, asyncio.CancelledError)):
+            raise
         raise GenerationError("model_result_unknown", outcome="unknown") from None

@@ -1,0 +1,381 @@
+"""Internal v2 consent contracts. No environment, credentials, HTTP or public entry point."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import AfterValidator, BeforeValidator, Field, model_validator
+
+from cr_core.research.ledger_json import canonical_bytes, canonical_sha256
+from cr_core.research.planning import PlanContent, PlanningModel, ProfileInput
+
+MAX_INT = 2**63 - 1
+UInt = Annotated[int, Field(ge=0, le=MAX_INT)]
+Positive = Annotated[int, Field(ge=1, le=MAX_INT)]
+One = Annotated[int, Field(ge=1, le=1)]
+Sha = Annotated[str, Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
+UuidText = Annotated[
+    str,
+    Field(
+        min_length=36,
+        max_length=36,
+        pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    ),
+]
+CATEGORIES = ["profile_facts", "job_description", "research_questions", "sealed_source_evidence"]
+
+
+def _version(value: str) -> str:
+    if not value.strip() or value != value.strip() or "\x00" in value:
+        raise ValueError("model_version_invalid")
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        raise ValueError("model_version_invalid") from None
+    return value
+
+
+def _timestamp(value: str) -> str:
+    try:
+        datetime.fromisoformat(value)
+    except ValueError:
+        raise ValueError("model_time_invalid") from None
+    return value
+
+
+Version = Annotated[str, Field(min_length=1, max_length=128), AfterValidator(_version)]
+Timestamp = Annotated[
+    str,
+    Field(
+        min_length=20,
+        max_length=20,
+        pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+    ),
+    AfterValidator(_timestamp),
+]
+
+
+class ModelProcessing(PlanningModel):
+    provider: Literal["deepseek"]
+    model: Literal["deepseek-flash"]
+    endpoint_id: Literal["deepseek-beta-chat-completions"]
+    graph_version: Literal["research-model-v2"]
+    payload_version: Literal["profile-report-payload-v2"]
+    adapter_version: Literal["deepseek-strict-profile-report-v2"]
+    prompt_sha256: Sha
+    tool_schema_sha256: Sha
+    report_schema: Literal["research-report-v1"]
+
+
+class ModelLimits(PlanningModel):
+    request_limit: One
+    input_ceiling: Positive
+    output_ceiling: Annotated[int, Field(ge=1, le=4096)]
+    payload_bytes: Annotated[int, Field(ge=1024, le=131072)]
+    response_bytes: Annotated[int, Field(ge=1024, le=262144)]
+    network_deadline_seconds: Annotated[int, Field(ge=1, le=60)]
+
+
+class ModelPrice(PlanningModel):
+    pricing_version: Version
+    pricing_sha256: Sha
+    currency: Literal["CNY"]
+    input_micro_per_million: Positive
+    output_micro_per_million: Positive
+    fixed_micro: UInt
+    rounding_rule: Literal["ceil_total_v1"]
+    upper_bound_evidence_sha256: Sha
+    billing_output_ceiling: Annotated[int, Field(ge=1, le=4096)]
+
+    def ledger_price(self, limits: ModelLimits) -> dict[str, object]:
+        """Rebuild the complete original price, preserving its supplier output ceiling."""
+        return {
+            "input_ceiling": limits.input_ceiling,
+            "output_ceiling": self.billing_output_ceiling,
+            "input_rate_micro": self.input_micro_per_million,
+            "output_rate_micro": self.output_micro_per_million,
+            "fixed_micro": self.fixed_micro,
+            "rounding": self.rounding_rule,
+            "bounds_evidence_sha256": self.upper_bound_evidence_sha256,
+        }
+
+
+class ModelAuthorization(PlanningModel):
+    account_id: UuidText
+    authorization_version: Version
+    authorization_digest: Sha
+
+
+class ModelQuota(PlanningModel):
+    request_limit: One
+    input_token_limit: Positive
+    output_token_limit: Positive
+    cost_limit_micro: Positive
+
+
+def _closed_network(value: object) -> bool:
+    if type(value) is not bool or value:
+        raise ValueError("model_execution_disabled")
+    return value
+
+
+class ConsentConfig(PlanningModel):
+    """Metadata only. Operation SQL still rejects this new adapter in G1-A."""
+
+    config_version: Literal["model-config-v3"]
+    provider: Literal["deepseek"]
+    model: Literal["deepseek-flash"]
+    adapter_version: Literal["deepseek-strict-profile-report-v2"]
+    report_schema: Literal["research-report-v1"]
+    prompt_version: Sha
+    schema_sha256: Sha
+    thinking: Literal["disabled"]
+    max_tokens: Annotated[int, Field(ge=1, le=4096)]
+    max_request_bytes: Annotated[int, Field(ge=1024, le=131072)]
+    max_response_bytes: Annotated[int, Field(ge=1024, le=262144)]
+    total_timeout_ms: Annotated[int, Field(ge=1000, le=60000, multiple_of=1000)]
+    connect_timeout_ms: Annotated[int, Field(ge=1, le=10000)]
+    io_timeout_ms: Annotated[int, Field(ge=1, le=30000)]
+    max_evidence: Annotated[int, Field(ge=1, le=20)]
+    max_evidence_bytes: Annotated[int, Field(ge=1, le=16000)]
+    max_total_evidence_bytes: Annotated[int, Field(ge=1, le=64000)]
+    allow_network: Annotated[bool, BeforeValidator(_closed_network)]
+    max_requests: One
+    max_input_bytes: Annotated[int, Field(ge=1, le=131072)]
+    max_output_tokens: Annotated[int, Field(ge=1, le=4096)]
+    payload_version: Literal["profile-report-payload-v2"]
+    payload_builder_sha256: Sha
+    consent_version: Literal["model-consent-v1"]
+    data_categories: list[str]
+
+    @model_validator(mode="after")
+    def check_limits(self):
+        if (
+            self.data_categories != CATEGORIES
+            or self.max_output_tokens != self.max_tokens
+            or self.max_input_bytes != self.max_request_bytes
+            or self.connect_timeout_ms > self.total_timeout_ms
+            or self.io_timeout_ms > self.total_timeout_ms
+        ):
+            raise ValueError("model_config_invalid")
+        return self
+
+
+def reserved_cost(input_tokens: int, output_tokens: int, price: ModelPrice) -> int:
+    if type(input_tokens) is not int or type(output_tokens) is not int:
+        raise ValueError("model_limits_invalid")
+    if not 0 <= input_tokens <= MAX_INT or not 0 <= output_tokens <= MAX_INT:
+        raise ValueError("model_limits_invalid")
+    price = ModelPrice.model_validate(price.model_dump())
+    amount = (
+        input_tokens * price.input_micro_per_million
+        + output_tokens * price.output_micro_per_million
+        + 999_999
+    ) // 1_000_000 + price.fixed_micro
+    if amount > MAX_INT:
+        raise ValueError("model_cost_overflow")
+    return amount
+
+
+class ModelConsent(PlanningModel):
+    consent_version: Literal["model-consent-v1"]
+    purpose: Literal["bounded_job_report"]
+    data_categories: list[str]
+    processing: ModelProcessing
+    limits: ModelLimits
+    pricing: ModelPrice
+    authorization: ModelAuthorization
+    quota: ModelQuota
+    valid_from: Timestamp
+    expires_at: Timestamp
+    config_digest: Sha
+
+    @model_validator(mode="after")
+    def check_binding(self):
+        if (
+            self.data_categories != CATEGORIES
+            or datetime.fromisoformat(self.valid_from) >= datetime.fromisoformat(self.expires_at)
+            or canonical_sha256(self.pricing.ledger_price(self.limits))
+            != self.pricing.pricing_sha256
+            or self.quota.input_token_limit < self.limits.input_ceiling
+            or self.quota.output_token_limit < self.limits.output_ceiling
+            or self.limits.output_ceiling > self.pricing.billing_output_ceiling
+            or self.quota.cost_limit_micro
+            < reserved_cost(self.limits.input_ceiling, self.limits.output_ceiling, self.pricing)
+        ):
+            raise ValueError("model_consent_invalid")
+        return self
+
+
+class ModelPlanRevision(PlanningModel):
+    revision: Annotated[int, Field(ge=1, le=20)]
+    status: Literal["pending_confirmation", "confirmed", "rejected"]
+    content: PlanContent
+    model_consent: ModelConsent
+
+
+class ModelPlanSnapshot(PlanningModel):
+    schema_version: Literal["profile-plan-v2"]
+    request: ProfileInput
+    plan: ModelPlanRevision
+
+    @model_validator(mode="after")
+    def check_json(self):
+        try:
+            canonical_bytes(self.model_dump(mode="json"))
+        except (ValueError, UnicodeError):
+            raise ValueError("model_plan_invalid") from None
+        return self
+
+
+def model_plan_payload(snapshot: ModelPlanSnapshot) -> dict[str, object]:
+    snapshot = ModelPlanSnapshot.model_validate(snapshot.model_dump())
+    return {
+        "schema_version": snapshot.schema_version,
+        "request": snapshot.request.model_dump(mode="json"),
+        "revision": snapshot.plan.revision,
+        "content": snapshot.plan.content.model_dump(mode="json"),
+        "model_consent": snapshot.plan.model_consent.model_dump(mode="json"),
+    }
+
+
+def model_plan_digest(snapshot: ModelPlanSnapshot) -> str:
+    return canonical_sha256(model_plan_payload(snapshot))
+
+
+def _aware_datetime(value: object) -> datetime:
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("model_time_invalid")
+    try:
+        return value.astimezone(UTC)
+    except (ValueError, OverflowError):
+        raise ValueError("model_time_invalid") from None
+
+
+def _time(value: datetime) -> str:
+    return _aware_datetime(value).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+class _AuthorizationIdentity(PlanningModel):
+    id: UuidText
+    owner_actor_id: UuidText
+    authorized_by: UuidText
+    authorization_version: Version
+    authorization_evidence_sha256: Sha
+    provider: Literal["deepseek"]
+    model: Literal["deepseek-flash"]
+    currency: Literal["CNY"]
+    pricing_version: Version
+    pricing_sha256: Sha
+    request_limit: UInt
+    input_token_limit: UInt
+    output_token_limit: UInt
+    cost_limit_micro: UInt
+    valid_from: Annotated[datetime, BeforeValidator(_aware_datetime)]
+    expires_at: Annotated[datetime, BeforeValidator(_aware_datetime)]
+    authorized_at: Annotated[datetime, BeforeValidator(_aware_datetime)]
+
+    @model_validator(mode="after")
+    def check_window(self):
+        if self.valid_from >= self.expires_at:
+            raise ValueError("model_time_invalid")
+        return self
+
+
+def _identity(account: Mapping[str, object]) -> _AuthorizationIdentity:
+    try:
+        values = {key: account[key] for key in _AuthorizationIdentity.model_fields}
+    except KeyError:
+        raise ValueError("model_authorization_invalid") from None
+    for key in ("id", "owner_actor_id", "authorized_by"):
+        if isinstance(values[key], UUID):
+            values[key] = str(values[key])
+    return _AuthorizationIdentity.model_validate(values)
+
+
+def authorization_digest(account: Mapping[str, object]) -> str:
+    """Identity only; callers must recheck revocation/counters in authoritative SQL."""
+    identity = _identity(account)
+    value = identity.model_dump()
+    for key in ("valid_from", "expires_at", "authorized_at"):
+        value[key] = _time(value[key])
+    return canonical_sha256(value)
+
+
+def assemble_consent(
+    account: Mapping[str, object], config: ConsentConfig, quota: ModelQuota
+) -> ModelConsent:
+    """Build trusted maintenance metadata; this is not a live authorization check."""
+    config = ConsentConfig.model_validate(config.model_dump())
+    quota = ModelQuota.model_validate(quota.model_dump())
+    identity = _identity(account)
+    if any(getattr(quota, key) > getattr(identity, key) for key in ModelQuota.model_fields):
+        raise ValueError("model_quota_invalid")
+    price = account.get("pricing_json")
+    price_keys = {
+        "input_ceiling",
+        "output_ceiling",
+        "input_rate_micro",
+        "output_rate_micro",
+        "fixed_micro",
+        "rounding",
+        "bounds_evidence_sha256",
+    }
+    if not isinstance(price, dict) or set(price) != price_keys:
+        raise ValueError("model_price_invalid")
+    start = identity.valid_from
+    if start.microsecond:
+        try:
+            start = start.replace(microsecond=0) + timedelta(seconds=1)
+        except OverflowError:
+            raise ValueError("model_time_invalid") from None
+    end = identity.expires_at.replace(microsecond=0)
+    return ModelConsent.model_validate(
+        {
+            "consent_version": "model-consent-v1",
+            "purpose": "bounded_job_report",
+            "data_categories": CATEGORIES,
+            "processing": {
+                "provider": account["provider"],
+                "model": account["model"],
+                "endpoint_id": "deepseek-beta-chat-completions",
+                "graph_version": "research-model-v2",
+                "payload_version": config.payload_version,
+                "adapter_version": config.adapter_version,
+                "prompt_sha256": config.prompt_version,
+                "tool_schema_sha256": config.schema_sha256,
+                "report_schema": config.report_schema,
+            },
+            "limits": {
+                "request_limit": 1,
+                "input_ceiling": price["input_ceiling"],
+                "output_ceiling": config.max_tokens,
+                "payload_bytes": config.max_request_bytes,
+                "response_bytes": config.max_response_bytes,
+                "network_deadline_seconds": config.total_timeout_ms // 1000,
+            },
+            "pricing": {
+                "pricing_version": account["pricing_version"],
+                "pricing_sha256": account["pricing_sha256"],
+                "currency": account["currency"],
+                "input_micro_per_million": price["input_rate_micro"],
+                "output_micro_per_million": price["output_rate_micro"],
+                "fixed_micro": price["fixed_micro"],
+                "rounding_rule": price["rounding"],
+                "upper_bound_evidence_sha256": price["bounds_evidence_sha256"],
+                "billing_output_ceiling": price["output_ceiling"],
+            },
+            "authorization": {
+                "account_id": str(account["id"]),
+                "authorization_version": account["authorization_version"],
+                "authorization_digest": authorization_digest(account),
+            },
+            "quota": quota.model_dump(),
+            "valid_from": start.isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "expires_at": end.isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "config_digest": canonical_sha256(config.model_dump()),
+        }
+    )

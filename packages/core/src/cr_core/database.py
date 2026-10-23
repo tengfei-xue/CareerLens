@@ -3,7 +3,7 @@ from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
 
-BASELINE_REVISION = "0016_model_plan_consent"
+BASELINE_REVISION = "0017_model_consent_hardening"
 
 
 def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: int = 5) -> Engine:
@@ -41,4 +41,13 @@ def database_health(engine: Engine) -> dict[str, str]:
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
     if revision != BASELINE_REVISION:
         raise RuntimeError("Database migration revision does not match this application")
-    return {"postgres": "ok", "pgvector": extension, "migration": revision}
+    with engine.connect() as conn:
+        ready = conn.scalar(text("SELECT public.cr_model_consent_ready()"))
+    if ready is not True:
+        raise RuntimeError("Model consent schema or role is not ready")
+    return {
+        "postgres": "ok",
+        "pgvector": extension,
+        "migration": revision,
+        "model_consent": "ok",
+    }

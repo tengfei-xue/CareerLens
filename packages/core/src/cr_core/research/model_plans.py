@@ -47,6 +47,15 @@ def _revision(value: object) -> int:
     return value
 
 
+def _require_ready(session) -> None:
+    try:
+        ready = session.scalar(text("SELECT public.cr_model_consent_ready()"))
+    except DBAPIError:
+        _fail("database_not_ready")
+    if ready is not True:
+        _fail("database_not_ready")
+
+
 def _account(session, identity: WorkspaceContext, account_id: UUID) -> Mapping[str, object]:
     row = (
         session.execute(
@@ -187,6 +196,7 @@ def create_model_plan(
     run_id = uuid4()
     try:
         with workspace_session(engine, identity) as session:
+            _require_ready(session)
             existing = (
                 session.execute(
                     text("""
@@ -320,6 +330,7 @@ def revise_model_plan(
     except ValueError:
         _fail("model_plan_invalid")
     with workspace_session(engine, identity) as session:
+        _require_ready(session)
         row = _row(session, identity, task_id, lock=True)
         current = ModelPlanSnapshot.model_validate(row["input_snapshot"])
         if current.plan.status != "pending_confirmation" or row["task_status"] != "waiting_user":
@@ -403,6 +414,7 @@ def decide_model_plan(
             _fail("model_plan_invalid")
     try:
         with workspace_session(engine, identity) as session:
+            _require_ready(session)
             session.execute(
                 text("""
                 SELECT cr_model_confirm_plan(
@@ -426,6 +438,8 @@ def decide_model_plan(
             _fail("plan_authorization_denied")
         if sqlstate == "54000":
             _fail("model_quota_exceeded")
+        if sqlstate == "55000":
+            _fail("database_not_ready")
         if sqlstate == "23514":
             _fail("model_consent_invalid")
         raise

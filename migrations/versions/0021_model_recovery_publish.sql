@@ -752,6 +752,15 @@ BEGIN
        AND NEW.graph_version='research-model-v2' THEN
         RETURN NEW;
     END IF;
+    IF current_user='cr_model_ledger_executor'
+       AND TG_OP='UPDATE' AND old_v2 AND new_v2
+       AND new_snapshot IS NOT DISTINCT FROM old_snapshot
+       AND OLD.status='running' AND NEW.status='reconciling'
+       AND OLD.model_ledger_required AND NEW.model_ledger_required
+       AND OLD.graph_version='research-model-v2'
+       AND NEW.graph_version='research-model-v2' THEN
+        RETURN NEW;
+    END IF;
     IF current_user<>'cr_app' THEN
         RAISE EXCEPTION 'profile plan maintenance prohibited' USING ERRCODE='42501';
     END IF;

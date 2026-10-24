@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    PrimaryKeyConstraint,
     String,
     Table,
     Text,
@@ -220,10 +221,14 @@ def ledger_tables(metadata):
         check(
             "operation_slot='report.generate.v1' AND classification='paid_model' "
             "AND provider='deepseek' AND model='deepseek-flash' "
-            "AND adapter_version='deepseek-strict-report-v1' AND report_schema='research-report-v1' "
+            "AND report_schema='research-report-v1' "
             "AND payload_bytes BETWEEN 1 AND 131072 AND plan_revision>0 AND version>0 "
             "AND payload_sha256 ~ '^[0-9a-f]{64}$' AND config_sha256 ~ '^[0-9a-f]{64}$' "
-            "AND plan_digest ~ '^[0-9a-f]{64}$'",
+            "AND plan_digest ~ '^[0-9a-f]{64}$' AND ((adapter_version='deepseek-strict-report-v1' "
+            "AND operation_config_json->>'config_version' IN ('model-config-v1','model-config-v2')) "
+            "OR (adapter_version='deepseek-strict-profile-report-v2' "
+            "AND operation_config_json->>'config_version'='model-config-v3' "
+            "AND operation_config_json->>'payload_version'='profile-report-payload-v2'))",
             "ck_model_operation_identity",
         ),
         check(
@@ -458,4 +463,86 @@ def ledger_tables(metadata):
             "ck_model_consent",
         ),
     )
-    return accounts, budgets, operations, evidence, attempts, approvals, usage, consents
+    evidence_seals = Table(
+        "model_run_evidence_seals",
+        metadata,
+        col("workspace_id", UUID),
+        col("id", UUID),
+        col("task_id", UUID),
+        col("run_id", UUID),
+        col("plan_revision", Integer),
+        digest("plan_digest"),
+        col("source_scope_json", JSONB),
+        digest("source_scope_sha256"),
+        digest("manifest_sha256"),
+        col("created_at", DateTime(timezone=True), default=func.now()),
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id", "run_id"],
+            ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
+            name="fk_model_run_evidence_seals_run",
+        ),
+        PrimaryKeyConstraint("workspace_id", "id", name="pk_model_run_evidence_seals"),
+        UniqueConstraint("workspace_id", "run_id", name="uq_model_run_evidence_seals_run"),
+        check(
+            "jsonb_typeof(source_scope_json)='array' AND jsonb_array_length(source_scope_json) BETWEEN 1 AND 3 "
+            "AND source_scope_sha256 ~ '^[0-9a-f]{64}$' AND manifest_sha256 ~ '^[0-9a-f]{64}$' "
+            "AND source_scope_sha256=public.cr_model_json_sha(source_scope_json)",
+            "ck_model_run_evidence_seals_json",
+        ),
+    )
+    evidence_seal_items = Table(
+        "model_run_evidence_seal_items",
+        metadata,
+        col("workspace_id", UUID),
+        col("seal_id", UUID),
+        col("ordinal", Integer),
+        col("evidence_id", String(8)),
+        col("source_id", UUID),
+        col("source_version_id", UUID),
+        col("chunk_id", UUID),
+        *[digest(k) for k in ("source_sha256", "manifest_sha256", "chunk_sha256", "locator_sha256")],
+        col("locator_json", JSONB),
+        ForeignKeyConstraint(
+            ["workspace_id", "seal_id"],
+            ["model_run_evidence_seals.workspace_id", "model_run_evidence_seals.id"],
+            name="fk_model_run_evidence_seal_items_seal",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id"],
+            ["source_versions.workspace_id", "source_versions.source_id", "source_versions.id"],
+            name="fk_model_run_evidence_seal_items_version",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_version_id", "chunk_id"],
+            ["chunks.workspace_id", "chunks.source_version_id", "chunks.id"],
+            name="fk_model_run_evidence_seal_items_chunk",
+        ),
+        PrimaryKeyConstraint(
+            "workspace_id", "seal_id", "ordinal", name="pk_model_run_evidence_seal_items"
+        ),
+        UniqueConstraint(
+            "workspace_id", "seal_id", "chunk_id", name="uq_model_run_evidence_seal_items_chunk"
+        ),
+        UniqueConstraint(
+            "workspace_id", "seal_id", "evidence_id", name="uq_model_run_evidence_seal_items_id"
+        ),
+        check(
+            "ordinal BETWEEN 1 AND 20 AND evidence_id='e'||ordinal::text "
+            "AND source_sha256 ~ '^[0-9a-f]{64}$' AND manifest_sha256 ~ '^[0-9a-f]{64}$' "
+            "AND chunk_sha256 ~ '^[0-9a-f]{64}$' AND locator_sha256=public.cr_model_json_sha(locator_json) "
+            "AND jsonb_typeof(locator_json)='object'",
+            "ck_model_run_evidence_seal_items_shape",
+        ),
+    )
+    return (
+        accounts,
+        budgets,
+        operations,
+        evidence,
+        attempts,
+        approvals,
+        usage,
+        consents,
+        evidence_seals,
+        evidence_seal_items,
+    )

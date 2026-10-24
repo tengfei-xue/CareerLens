@@ -64,6 +64,14 @@ class ModelRunConsent(Base):
     __table__ = _ledger[7]
 
 
+class ModelRunEvidenceSeal(Base):
+    __table__ = _ledger[8]
+
+
+class ModelRunEvidenceSealItem(Base):
+    __table__ = _ledger[9]
+
+
 class Record:
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

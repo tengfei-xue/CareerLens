@@ -11,6 +11,7 @@ from typing import Any, Callable, Protocol
 from uuid import UUID
 
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import DBAPIError
 
 from cr_core.research.generation import GenerationBudget, GenerationConfig, GenerationError
 from cr_core.research.ledger_coordinator import (
@@ -35,7 +36,7 @@ from cr_core.research.model_v2 import (
     seal_evidence,
 )
 from cr_core.research.report import ReportDraft, load_published_report
-from cr_core.research.tasks import RunLease, assert_run_continues
+from cr_core.research.tasks import ResearchTaskError, RunLease, assert_run_continues
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -335,6 +336,49 @@ async def execute_v2_once(
         raise
 
 
+def _control_denial(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> str | None:
+    """Translate a publish authorization denial caused by task control only."""
+
+    with workspace_session(engine, identity) as session:
+        row = session.execute(
+            text(
+                """
+                SELECT t.cancel_requested,t.pause_requested
+                FROM research_tasks t JOIN research_runs r
+                  ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                WHERE t.workspace_id=:workspace AND t.id=:task AND r.id=:run
+                """
+            ),
+            {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
+        ).one_or_none()
+    if row is None:
+        return None
+    if row.cancel_requested:
+        return "task_cancelled"
+    if row.pause_requested:
+        return "task_paused"
+    return None
+
+
+def _publish(
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    operation_id: UUID,
+    evidence_set_id: UUID,
+) -> dict[str, Any]:
+    result_hash = operation_result_hash(engine, identity, operation_id)
+    try:
+        return publish_v2(engine, identity, lease, operation_id, result_hash, evidence_set_id)
+    except DBAPIError:
+        # A pause/cancel that wins the race is a control outcome, not a model
+        # failure: keep the SUCCEEDED operation and let the caller close the run.
+        code = _control_denial(engine, identity, lease)
+        if code is not None:
+            raise ResearchTaskError(code) from None
+        raise
+
+
 def publish_v2(
     engine: Engine,
     identity: WorkspaceContext,
@@ -479,7 +523,6 @@ async def run_v2_once(
             )
             return V2ExecutionResult(None, operation_id, "reconciling", "model_result_unknown")
         if operation["status"] == "SUCCEEDED":
-            result_hash = operation_result_hash(engine, identity, operation_id)
             _checkpoint(
                 checkpoint,
                 identity,
@@ -490,7 +533,7 @@ async def run_v2_once(
                 evidence_set_id=seal_id,
                 operation_id=operation_id,
             )
-            published = publish_v2(engine, identity, lease, operation_id, result_hash, seal_id)
+            published = _publish(engine, identity, lease, operation_id, seal_id)
             report_id = UUID(published["report_id"])
             try:
                 _checkpoint(
@@ -582,8 +625,7 @@ async def run_v2_once(
         evidence_set_id=seal_id,
         operation_id=operation_id,
     )
-    result_hash = operation_result_hash(engine, identity, operation_id)
-    published = publish_v2(engine, identity, lease, operation_id, result_hash, seal_id)
+    published = _publish(engine, identity, lease, operation_id, seal_id)
     report_id = UUID(published["report_id"])
     try:
         _checkpoint(

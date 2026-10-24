@@ -353,16 +353,17 @@ def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> No
         if row is None:
             raise ResearchTaskError("task_not_resumable")
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
-            with workspace_session(engine, identity) as check_session:
-                operation = check_session.execute(
-                    text(
-                        """
+            # Read inside the current transaction: a nested session would need a
+            # second pooled connection while this transaction holds row locks.
+            operation = session.execute(
+                text(
+                    """
                     SELECT status FROM tool_operations
                     WHERE workspace_id=:workspace AND run_id=:run
                     """
-                    ),
-                    {"workspace": identity.workspace_id, "run": row.current_run_id},
-                ).scalar_one_or_none()
+                ),
+                {"workspace": identity.workspace_id, "run": row.current_run_id},
+            ).scalar_one_or_none()
             if operation in {"STARTED", "UNKNOWN"}:
                 raise ResearchTaskError("model_result_unknown")
         if row.input_snapshot.get("schema_version") != "profile-plan-v2":
@@ -730,10 +731,15 @@ def claim_run(
         )
         if row is None:
             raise FencedRunError()
-        try:
-            plan = execution_plan(row["input_snapshot"])
-        except ValueError:
-            raise ResearchTaskError("plan_not_confirmed") from None
+        # v2 snapshots are validated above; execution_plan only understands the
+        # legacy profile-plan-v1 schema and must not reject a confirmed v2 run.
+        if row["input_snapshot"].get("schema_version") == "profile-plan-v2":
+            plan = None
+        else:
+            try:
+                plan = execution_plan(row["input_snapshot"])
+            except ValueError:
+                raise ResearchTaskError("plan_not_confirmed") from None
         if plan is not None and task.owner_id != identity.actor_id:
             raise ResearchTaskError("plan_not_found")
         session.execute(

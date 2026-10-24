@@ -130,7 +130,10 @@ def _execute_model_v2_claimed_run(
                     raise SourceError("model_unavailable")
                 backend = LocalEmbedding(Path(model_dir))
                 source_version_ids: list[UUID] = []
-                source_urls = normalize_public_markdown_urls(snapshot.plan.content.source_urls)
+                try:
+                    source_urls = normalize_public_markdown_urls(snapshot.plan.content.source_urls)
+                except SourceError:
+                    raise ResearchTaskError("invalid_sources") from None
                 for url in source_urls:
                     assert_run_continues(engine, identity, lease, started)
                     source = acquire_markdown(url)

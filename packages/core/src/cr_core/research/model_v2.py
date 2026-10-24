@@ -59,14 +59,52 @@ _STEPS = {
     "classify_unknown",
     "checkpoint_finalize",
 }
-_ERRORS = {
-    "model_plan_required",
-    "model_schema_unsupported",
-    "model_evidence_missing",
-    "model_evidence_seal_conflict",
-    "model_checkpoint_incompatible",
-    "model_publication_conflict",
-}
+_ERRORS = frozenset(
+    {
+        # generation.py
+        "model_input_invalid",
+        "model_input_too_large",
+        "model_budget_exceeded",
+        "model_response_too_large",
+        "model_output_rejected",
+        "model_evidence_unavailable",
+        "model_quote_mismatch",
+        "model_claim_invalid",
+        "model_reference_rejected",
+        "model_extract_mismatch",
+        "model_call_consumed",
+        "model_result_unknown",
+        # model_http.py
+        "model_network_disabled",
+        "model_key_required",
+        "model_key_invalid",
+        "model_http_error",
+        "model_response_encoding",
+        "model_response_type",
+        "model_response_framing",
+        "model_timeout_unknown",
+        # ledger_coordinator.py
+        "model_permit_consumed",
+        "model_permit_expired",
+        "model_lease_binding_mismatch",
+        "model_timeout_precision",
+        "model_evidence_binding_mismatch",
+        "model_payload_mismatch",
+        "model_result_invalid",
+        "model_config_mismatch",
+        "model_binding_mismatch",
+        "model_state_write_failed",
+        # v2 / ADR-0015
+        "model_plan_required",
+        "model_schema_unsupported",
+        "model_evidence_missing",
+        "model_evidence_seal_conflict",
+        "model_checkpoint_incompatible",
+        "model_publication_conflict",
+        # existing workflow gate
+        "model_workflow_not_enabled",
+    }
+)
 
 
 class ModelCheckpointState(TypedDict, total=False):
@@ -92,7 +130,9 @@ class _Checkpoint(BaseModel):
 
     state_schema: Literal["model-checkpoint-v2"]
     graph_version: Literal["research-model-v2"]
-    workspace_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+    workspace_id: str = Field(
+        pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    )
     task_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
     run_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
     plan_revision: int = Field(ge=1, le=20)
@@ -130,11 +170,7 @@ def validate_checkpoint_state(value: Mapping[str, Any]) -> dict[str, Any]:
                 output[key] = _uuid_text(output[key])
         if output["step_id"] not in _STEPS:
             raise ValueError("model_checkpoint_incompatible")
-        if output["error_code"] is not None and output["error_code"] in _ERRORS:
-            pass
-        elif output["error_code"] is not None and (
-            not isinstance(output["error_code"], str) or not output["error_code"].strip()
-        ):
+        if output["error_code"] is not None and output["error_code"] not in _ERRORS:
             raise ValueError("model_checkpoint_incompatible")
         if output["result_operation_id"] != output["model_operation_id"]:
             raise ValueError("model_checkpoint_incompatible")
@@ -193,7 +229,9 @@ PROFILE_SYSTEM_PROMPT = (
 
 
 def _snapshot(value: ModelPlanSnapshot | Mapping[str, Any]) -> ModelPlanSnapshot:
-    return value if isinstance(value, ModelPlanSnapshot) else ModelPlanSnapshot.model_validate(value)
+    return (
+        value if isinstance(value, ModelPlanSnapshot) else ModelPlanSnapshot.model_validate(value)
+    )
 
 
 def build_profile_report_payload(
@@ -368,7 +406,11 @@ def evidence_items(
                     "chunk": ref.chunk_id,
                 },
             ).one_or_none()
-            if row is None or row.text != ref.text or row.locator_json != ref.locator.model_dump(mode="json"):
+            if (
+                row is None
+                or row.text != ref.text
+                or row.locator_json != ref.locator.model_dump(mode="json")
+            ):
                 raise GenerationError("model_evidence_missing", outcome="not_sent")
             if ref.source_version_id not in seen_versions:
                 seen_versions.add(ref.source_version_id)

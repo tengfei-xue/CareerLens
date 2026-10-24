@@ -66,6 +66,15 @@ def _is_model_v2(row) -> bool:
     )
 
 
+def _supports_model_v2(row) -> bool:
+    return (
+        row.input_snapshot.get("schema_version") == "profile-plan-v2"
+        and row.graph_version == "research-model-v2"
+        and bool(row.task_model)
+        and bool(row.run_model)
+    )
+
+
 def create_task(
     engine: Engine,
     identity: WorkspaceContext,
@@ -531,7 +540,7 @@ def is_model_v2_run(engine: Engine, identity: WorkspaceContext, lease: RunLease)
         ).one_or_none()
     if row is None:
         raise FencedRunError()
-    return _is_model_v2(row)
+    return _supports_model_v2(row)
 
 
 def assert_run_continues(
@@ -555,7 +564,9 @@ def assert_run_continues(
         ).one_or_none()
         if row is None:
             raise FencedRunError()
-        if not _is_model_v2(row) and row.graph_version != "research-v1":
+        if not _supports_model_v2(row) and (
+            _is_model_v2(row) or row.graph_version != "research-v1"
+        ):
             raise ResearchTaskError("model_workflow_not_enabled")
         renewed = None
         if (

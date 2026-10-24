@@ -747,6 +747,8 @@ BEGIN
        AND TG_OP='UPDATE' AND old_v2 AND new_v2
        AND new_snapshot IS NOT DISTINCT FROM old_snapshot
        AND OLD.status='running' AND NEW.status='succeeded'
+       AND NEW.lease_owner IS NULL AND NEW.lease_until IS NULL
+       AND NEW.error_code IS NULL
        AND OLD.model_ledger_required AND NEW.model_ledger_required
        AND OLD.graph_version='research-model-v2'
        AND NEW.graph_version='research-model-v2' THEN
@@ -756,6 +758,8 @@ BEGIN
        AND TG_OP='UPDATE' AND old_v2 AND new_v2
        AND new_snapshot IS NOT DISTINCT FROM old_snapshot
        AND OLD.status='running' AND NEW.status='reconciling'
+       AND NEW.lease_owner IS NULL AND NEW.lease_until IS NULL
+       AND NEW.error_code='model_result_unknown'
        AND OLD.model_ledger_required AND NEW.model_ledger_required
        AND OLD.graph_version='research-model-v2'
        AND NEW.graph_version='research-model-v2' THEN

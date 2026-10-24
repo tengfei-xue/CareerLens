@@ -95,8 +95,17 @@ GRANT EXECUTE ON FUNCTION public.cr_actor_id(),public.cr_workspace_id()
     TO cr_model_publish_executor;
 GRANT EXECUTE ON FUNCTION public.cr_model_canonical(jsonb),public.cr_model_json_sha(jsonb),
     public.cr_model_keys(jsonb,text[]),public.cr_model_uint(jsonb,numeric,numeric),
-    public.cr_model_plan_digest(jsonb)
+    public.cr_model_plan_digest(jsonb),public.cr_model_plan_valid(jsonb)
     TO cr_model_publish_executor;
+GRANT EXECUTE ON FUNCTION public.cr_model_timestamp_json(jsonb),
+    public.cr_model_plan_budget_json(jsonb),public.cr_model_profile_input_json(jsonb),
+    public.cr_model_plan_content_json(jsonb),public.cr_model_config_v3_valid(jsonb),
+    public.cr_model_consent_valid(jsonb),public.cr_model_sha_json(jsonb),
+    public.cr_model_uuid_json(jsonb),public.cr_model_version_json(jsonb),
+    public.cr_model_url_json(jsonb),public.cr_model_urls_json(jsonb),
+    public.cr_model_question_list(jsonb),public.cr_model_price_valid(jsonb)
+    TO cr_model_publish_executor;
+GRANT EXECUTE ON FUNCTION public.cr_model_consent_ready() TO cr_model_publish_executor;
 GRANT SELECT ON public.users,public.memberships,public.workspaces,public.research_tasks,
     public.research_runs,public.model_budget_accounts,public.model_run_budgets,
     public.model_run_consents,public.model_run_evidence_seals,
@@ -111,6 +120,11 @@ GRANT UPDATE(status,lease_owner,lease_until,finished_at,error_code)
     ON public.research_runs TO cr_model_publish_executor;
 GRANT UPDATE(status,version,updated_at) ON public.research_tasks
     TO cr_model_publish_executor;
+GRANT UPDATE(run_id) ON public.model_run_budgets TO cr_model_publish_executor;
+GRANT UPDATE(id) ON public.model_budget_accounts TO cr_model_publish_executor;
+GRANT UPDATE(id) ON public.tool_operations TO cr_model_publish_executor;
+GRANT UPDATE(operation_id) ON public.tool_attempts TO cr_model_publish_executor;
+GRANT UPDATE(operation_id) ON public.usage_ledger TO cr_model_publish_executor;
 GRANT UPDATE(id) ON public.users,public.memberships,public.workspaces,
     public.sources,public.source_versions,public.chunks
     TO cr_model_publish_executor;
@@ -187,9 +201,17 @@ CREATE POLICY model_publish_operation_lock ON public.tool_operations FOR UPDATE
 CREATE POLICY model_publish_attempt ON public.tool_attempts FOR SELECT
     TO cr_model_publish_executor
     USING (workspace_id=public.cr_workspace_id());
+CREATE POLICY model_publish_attempt_lock ON public.tool_attempts FOR UPDATE
+    TO cr_model_publish_executor
+    USING (workspace_id=public.cr_workspace_id())
+    WITH CHECK (workspace_id=public.cr_workspace_id());
 CREATE POLICY model_publish_usage ON public.usage_ledger FOR SELECT
     TO cr_model_publish_executor
     USING (workspace_id=public.cr_workspace_id());
+CREATE POLICY model_publish_usage_lock ON public.usage_ledger FOR UPDATE
+    TO cr_model_publish_executor
+    USING (workspace_id=public.cr_workspace_id())
+    WITH CHECK (workspace_id=public.cr_workspace_id());
 CREATE POLICY model_publish_seal ON public.model_run_evidence_seals FOR SELECT
     TO cr_model_publish_executor
     USING (workspace_id=public.cr_workspace_id());
@@ -415,7 +437,8 @@ BEGIN
         CROSS JOIN LATERAL jsonb_array_elements_text(claim->'citation_ids')
             WITH ORDINALITY citation(evidence_id,ordinality)
         JOIN public.model_run_evidence_seal_items i
-          ON i.workspace_id=w AND i.seal_id=seal.id AND i.evidence_id=citation.evidence_id
+          ON i.workspace_id=w AND i.seal_id=seal.id
+         AND i.chunk_id=(citation.evidence_id)::uuid
         JOIN public.chunks ch
           ON ch.workspace_id=w AND ch.id=i.chunk_id;
     IF claims IS DISTINCT FROM expected_claims
@@ -676,6 +699,101 @@ BEGIN
     RETURN NULL;
 END $$;
 
+-- The publish executor may perform only the terminal running -> succeeded
+-- transition after the input snapshot has already been sealed.  All other
+-- profile-plan maintenance remains restricted by the original guard.
+CREATE OR REPLACE FUNCTION public.cr_model_plan_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE old_v2 boolean:=false; new_v2 boolean:=false; old_snapshot jsonb;
+    new_snapshot jsonb; owner_id uuid; run_key uuid; run_snapshot jsonb;
+BEGIN
+    IF TG_TABLE_NAME='research_tasks' THEN
+        IF TG_OP='INSERT' THEN RETURN NEW; END IF;
+        SELECT t.owner_id,t.current_run_id INTO owner_id,run_key
+            FROM public.research_tasks t
+            WHERE t.workspace_id=NEW.workspace_id AND t.id=NEW.id;
+        SELECT r.input_snapshot INTO run_snapshot FROM public.research_runs r
+            WHERE r.workspace_id=NEW.workspace_id
+              AND r.id=coalesce(OLD.current_run_id,NEW.current_run_id);
+        IF coalesce(run_snapshot->>'schema_version','')='profile-plan-v2'
+           OR NEW.model_ledger_required OR OLD.model_ledger_required THEN
+            IF current_user='cr_app' AND NEW.owner_id<>public.cr_actor_id() THEN
+                RAISE EXCEPTION 'profile plan owner required' USING ERRCODE='42501';
+            END IF;
+            IF current_user='cr_app' AND OLD.current_run_id IS NOT NULL
+               AND NEW.current_run_id IS DISTINCT FROM OLD.current_run_id THEN
+                RAISE EXCEPTION 'profile plan run immutable' USING ERRCODE='23514';
+            END IF;
+            IF current_user='cr_app'
+               AND (NEW.goal<>OLD.goal OR NEW.owner_id<>OLD.owner_id)
+               AND coalesce(OLD.current_run_id,NEW.current_run_id) IS NOT NULL THEN
+                RAISE EXCEPTION 'profile plan binding immutable' USING ERRCODE='23514';
+            END IF;
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF TG_TABLE_NAME<>'research_runs' THEN RETURN NEW; END IF;
+    IF TG_OP='UPDATE' THEN
+        old_snapshot:=OLD.input_snapshot; old_v2:=coalesce(old_snapshot->>'schema_version','')='profile-plan-v2';
+    END IF;
+    new_snapshot:=NEW.input_snapshot;
+    new_v2:=coalesce(new_snapshot->>'schema_version','')='profile-plan-v2';
+    IF NOT old_v2 AND NOT new_v2 THEN RETURN NEW; END IF;
+    IF new_v2 AND NOT public.cr_model_plan_valid(new_snapshot) THEN
+        RAISE EXCEPTION 'profile plan v2 invalid' USING ERRCODE='23514';
+    END IF;
+    IF current_user='cr_model_consent_executor' THEN RETURN NEW; END IF;
+    IF current_user='cr_model_publish_executor'
+       AND TG_OP='UPDATE' AND old_v2 AND new_v2
+       AND new_snapshot IS NOT DISTINCT FROM old_snapshot
+       AND OLD.status='running' AND NEW.status='succeeded'
+       AND OLD.model_ledger_required AND NEW.model_ledger_required
+       AND OLD.graph_version='research-model-v2'
+       AND NEW.graph_version='research-model-v2' THEN
+        RETURN NEW;
+    END IF;
+    IF current_user<>'cr_app' THEN
+        RAISE EXCEPTION 'profile plan maintenance prohibited' USING ERRCODE='42501';
+    END IF;
+    SELECT t.owner_id INTO owner_id FROM public.research_tasks t
+        WHERE t.workspace_id=NEW.workspace_id AND t.id=NEW.task_id;
+    IF owner_id IS DISTINCT FROM public.cr_actor_id() THEN
+        RAISE EXCEPTION 'profile plan owner required' USING ERRCODE='42501';
+    END IF;
+    IF TG_OP='INSERT' THEN
+        IF NOT new_v2 OR NEW.status<>'waiting_user' OR NEW.model_ledger_required
+           OR NEW.graph_version<>'research-v1'
+           OR new_snapshot->'plan'->>'status'<>'pending_confirmation' THEN
+            RAISE EXCEPTION 'pending profile run invalid' USING ERRCODE='23514';
+        END IF;
+        RETURN NEW;
+    END IF;
+    IF NOT old_v2 THEN
+        RAISE EXCEPTION 'profile plan upgrade prohibited' USING ERRCODE='23514';
+    END IF;
+    IF NEW.model_ledger_required IS DISTINCT FROM OLD.model_ledger_required
+       OR NEW.graph_version IS DISTINCT FROM OLD.graph_version THEN
+        RAISE EXCEPTION 'profile plan activation prohibited' USING ERRCODE='23514';
+    END IF;
+    IF new_snapshot IS NOT DISTINCT FROM old_snapshot THEN RETURN NEW; END IF;
+    IF new_snapshot->>'schema_version'<>'profile-plan-v2'
+       OR new_snapshot->'plan'->>'status'<>'pending_confirmation'
+       OR NEW.status<>'waiting_user' OR NEW.graph_version<>'research-v1'
+       OR new_snapshot->'request' IS DISTINCT FROM old_snapshot->'request'
+       OR (new_snapshot->'plan'->>'revision')::integer NOT IN
+          ((old_snapshot->'plan'->>'revision')::integer,
+           (old_snapshot->'plan'->>'revision')::integer+1)
+       OR (new_snapshot->'plan'->'content',
+           new_snapshot->'plan'->'model_consent')
+          IS DISTINCT FROM (old_snapshot->'plan'->'content',
+                            old_snapshot->'plan'->'model_consent')
+          AND (new_snapshot->'plan'->>'revision')::integer=
+              (old_snapshot->'plan'->>'revision')::integer THEN
+        RAISE EXCEPTION 'profile revision invalid' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END $$;
+
 -- SECURITY DEFINER: load the sealed operation result, rebuild/validate every
 -- claim and citation, then atomically create publication/report/terminal state.
 CREATE FUNCTION public.cr_model_publish_report(
@@ -904,35 +1022,35 @@ BEGIN
         RAISE EXCEPTION 'model publish claim ids invalid' USING ERRCODE='23514';
     END IF;
     IF EXISTS (
-        SELECT 1 FROM jsonb_array_elements(result_draft->'claims') c
-        WHERE NOT public.cr_model_keys(c,ARRAY['id','type','review_status','text','citation_ids'])
-           OR (c->>'id') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-           OR c->>'type' NOT IN ('fact','inference','unknown')
-           OR c->>'review_status' NOT IN ('verified','unverified','unknown')
-           OR length(c->>'text') NOT BETWEEN 1 AND 16000
-           OR jsonb_typeof(c->'citation_ids')<>'array'
-           OR jsonb_array_length(c->'citation_ids')>20
-           OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(c->'citation_ids') x
+        SELECT 1 FROM jsonb_array_elements(result_draft->'claims') claim_item
+        WHERE NOT public.cr_model_keys(claim_item,ARRAY['id','type','review_status','text','citation_ids'])
+           OR (claim_item->>'id') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           OR claim_item->>'type' NOT IN ('fact','inference','unknown')
+           OR claim_item->>'review_status' NOT IN ('verified','unverified','unknown')
+           OR length(claim_item->>'text') NOT BETWEEN 1 AND 16000
+           OR jsonb_typeof(claim_item->'citation_ids')<>'array'
+           OR jsonb_array_length(claim_item->'citation_ids')>20
+           OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(claim_item->'citation_ids') x
                       WHERE x !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
-           OR jsonb_array_length(c->'citation_ids')<>(
-               SELECT count(DISTINCT x) FROM jsonb_array_elements_text(c->'citation_ids') x)
+           OR jsonb_array_length(claim_item->'citation_ids')<>(
+               SELECT count(DISTINCT x) FROM jsonb_array_elements_text(claim_item->'citation_ids') x)
     ) THEN
         RAISE EXCEPTION 'model publish claim shape invalid' USING ERRCODE='23514';
     END IF;
     IF EXISTS (
-        SELECT 1 FROM jsonb_array_elements(result_draft->'claims') c
-        WHERE (c->>'type'='unknown' AND (c->>'review_status'<>'unknown'
-                OR jsonb_array_length(c->'citation_ids')<>0))
-           OR (c->>'type'='fact' AND c->>'review_status' NOT IN ('verified','unverified'))
-           OR (c->>'type'='inference' AND c->>'review_status'<>'unverified')
-           OR (c->>'type' IN ('fact','inference')
-               AND jsonb_array_length(c->'citation_ids')=0)
+        SELECT 1 FROM jsonb_array_elements(result_draft->'claims') claim_item
+        WHERE (claim_item->>'type'='unknown' AND (claim_item->>'review_status'<>'unknown'
+                OR jsonb_array_length(claim_item->'citation_ids')<>0))
+           OR (claim_item->>'type'='fact' AND claim_item->>'review_status' NOT IN ('verified','unverified'))
+           OR (claim_item->>'type'='inference' AND claim_item->>'review_status'<>'unverified')
+           OR (claim_item->>'type' IN ('fact','inference')
+               AND jsonb_array_length(claim_item->'citation_ids')=0)
     ) THEN
         RAISE EXCEPTION 'model publish claim review invalid' USING ERRCODE='23514';
     END IF;
     IF EXISTS (
-        SELECT 1 FROM jsonb_array_elements_text(result_draft->'unknowns') u
-        WHERE length(u) NOT BETWEEN 1 AND 4000
+        SELECT 1 FROM jsonb_array_elements_text(result_draft->'unknowns') unknown_item
+        WHERE length(unknown_item) NOT BETWEEN 1 AND 4000
     ) THEN
         RAISE EXCEPTION 'model publish unknown invalid' USING ERRCODE='23514';
     END IF;
@@ -948,7 +1066,7 @@ BEGIN
     FOR claim IN SELECT value FROM jsonb_array_elements(result_draft->'claims') LOOP
         claim_id:=(claim->>'id')::uuid;
         ordinal_n:=0;
-        FOR citation IN SELECT value FROM jsonb_array_elements_text(claim->'citation_ids') LOOP
+        FOR citation IN SELECT value FROM jsonb_array_elements(claim->'citation_ids') LOOP
             SELECT i.source_id,i.source_version_id,i.chunk_id,ch.text chunk_text,
                    i.locator_json INTO source_row
                 FROM public.model_run_evidence_seal_items i
@@ -968,8 +1086,8 @@ BEGIN
         END LOOP;
     END LOOP;
     IF citation_count<>(
-        SELECT count(*) FROM jsonb_array_elements(result_draft->'claims') c,
-            jsonb_array_elements_text(c->'citation_ids') cit) THEN
+        SELECT count(*) FROM jsonb_array_elements(result_draft->'claims') claim_item,
+            jsonb_array_elements_text(claim_item->'citation_ids') cit) THEN
         RAISE EXCEPTION 'model publish citation count mismatch' USING ERRCODE='23514';
     END IF;
 
@@ -977,10 +1095,10 @@ BEGIN
         RAISE EXCEPTION 'model publish lease expired' USING ERRCODE='42501';
     END IF;
 
-    SELECT coalesce(max(revision),0)+1 INTO revision FROM public.research_reports
-        WHERE workspace_id=w AND task_id=t.id;
-    SELECT coalesce(max(seq),0)+1 INTO event_seq FROM public.research_task_events
-        WHERE workspace_id=w AND task_id=t.id;
+    SELECT coalesce(max(rr.revision),0)+1 INTO revision FROM public.research_reports rr
+        WHERE rr.workspace_id=w AND rr.task_id=t.id;
+    SELECT coalesce(max(ev.seq),0)+1 INTO event_seq FROM public.research_task_events ev
+        WHERE ev.workspace_id=w AND ev.task_id=t.id;
     report_id:=gen_random_uuid();
     INSERT INTO public.research_reports(workspace_id,id,task_id,run_id,revision,
         schema_version,body_json)
@@ -990,7 +1108,7 @@ BEGIN
         INSERT INTO public.research_claims(workspace_id,report_id,id,claim_type,text,review_status)
         VALUES (w,report_id,claim_id,claim->>'type',claim->>'text',claim->>'review_status');
         ordinal_n:=0;
-        FOR citation IN SELECT value FROM jsonb_array_elements_text(claim->'citation_ids') LOOP
+        FOR citation IN SELECT value FROM jsonb_array_elements(claim->'citation_ids') LOOP
             SELECT i.source_id,i.source_version_id,i.chunk_id,ch.text chunk_text,
                    i.locator_json INTO source_row
                 FROM public.model_run_evidence_seal_items i

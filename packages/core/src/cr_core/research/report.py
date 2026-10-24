@@ -303,3 +303,67 @@ def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> di
     }
     result["citations"] = [dict(item) for item in citations]
     return result
+
+
+def load_published_report(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> dict:
+    """Load a model-v2 publication through the owner-bound publication row."""
+
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text(
+                    """
+                SELECT p.report_id,p.run_id,p.task_id,p.operation_id,p.result_sha256,
+                       p.readback_sha256,p.created_at,r.revision,r.schema_version,
+                       r.body_json,t.owner_id
+                FROM model_report_publications p
+                JOIN research_reports r
+                  ON r.workspace_id=p.workspace_id AND r.id=p.report_id
+                JOIN research_tasks t
+                  ON t.workspace_id=p.workspace_id AND t.id=p.task_id
+                WHERE p.workspace_id=:workspace AND p.run_id=:run
+                  AND t.owner_id=:actor
+                """
+                ),
+                {"workspace": identity.workspace_id, "run": run_id, "actor": identity.actor_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            raise ReportError("report_not_found")
+        claims = (
+            session.execute(
+                text(
+                    """
+                SELECT id AS claim_id,claim_type,text,review_status
+                FROM research_claims
+                WHERE workspace_id=:workspace AND report_id=:report
+                ORDER BY id
+                """
+                ),
+                {"workspace": identity.workspace_id, "report": row["report_id"]},
+            )
+            .mappings()
+            .all()
+        )
+        citations = (
+            session.execute(
+                text(
+                    """
+                SELECT claim_id,ordinal,source_id,source_version_id,chunk_id,quote,locator_json
+                FROM research_citations
+                WHERE workspace_id=:workspace AND report_id=:report
+                ORDER BY claim_id,ordinal
+                """
+                ),
+                {"workspace": identity.workspace_id, "report": row["report_id"]},
+            )
+            .mappings()
+            .all()
+        )
+
+    result = {key: value for key, value in row.items() if key not in {"owner_id"}}
+    result["claims"] = [dict(item) for item in claims]
+    result["citations"] = [dict(item) for item in citations]
+    return result

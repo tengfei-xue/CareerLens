@@ -57,6 +57,15 @@ class OutboxClaim:
     payload: dict
 
 
+def _is_model_v2(row) -> bool:
+    return (
+        row.input_snapshot.get("schema_version") == "profile-plan-v2"
+        or bool(getattr(row, "task_model", False))
+        or bool(getattr(row, "run_model", False))
+        or row.graph_version == "research-model-v2"
+    )
+
+
 def create_task(
     engine: Engine,
     identity: WorkspaceContext,
@@ -344,7 +353,18 @@ def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> No
         if row is None:
             raise ResearchTaskError("task_not_resumable")
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
-            raise ResearchTaskError("model_workflow_not_enabled")
+            with workspace_session(engine, identity) as check_session:
+                operation = check_session.execute(
+                    text(
+                        """
+                    SELECT status FROM tool_operations
+                    WHERE workspace_id=:workspace AND run_id=:run
+                    """
+                    ),
+                    {"workspace": identity.workspace_id, "run": row.current_run_id},
+                ).scalar_one_or_none()
+            if operation in {"STARTED", "UNKNOWN"}:
+                raise ResearchTaskError("model_result_unknown")
         try:
             execution_plan(row.input_snapshot)
         except ValueError:
@@ -365,14 +385,15 @@ def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> No
             """),
             {"workspace": identity.workspace_id, "task": task_id},
         )
-        session.execute(
-            text("""
-            UPDATE research_outbox_events SET published_at=NULL,claim_owner=NULL,claim_until=NULL,
-                next_attempt_at=now()
-            WHERE workspace_id=:workspace AND run_id=:run AND event_type='research.run'
-            """),
-            {"workspace": identity.workspace_id, "run": row.current_run_id},
-        )
+        if row.input_snapshot.get("schema_version") != "profile-plan-v2":
+            session.execute(
+                text("""
+                UPDATE research_outbox_events SET published_at=NULL,claim_owner=NULL,claim_until=NULL,
+                    next_attempt_at=now()
+                WHERE workspace_id=:workspace AND run_id=:run AND event_type='research.run'
+                """),
+                {"workspace": identity.workspace_id, "run": row.current_run_id},
+            )
         session.execute(
             text("""
             INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
@@ -389,9 +410,14 @@ def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -
         row = session.execute(
             text("""
             SELECT t.id,t.cancel_requested,t.pause_requested,t.model_ledger_required task_model,
-                r.model_ledger_required run_model,r.graph_version,r.input_snapshot
+                r.model_ledger_required run_model,r.graph_version,r.input_snapshot,
+                o.id operation_id,o.status operation_status,a.owner attempt_owner,
+                a.fencing_token attempt_fence,a.network_deadline
             FROM research_runs r
             JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
+            LEFT JOIN tool_operations o ON o.workspace_id=r.workspace_id AND o.run_id=r.id
+            LEFT JOIN tool_attempts a ON a.workspace_id=o.workspace_id
+                AND a.operation_id=o.id AND a.attempt_no=1
             WHERE r.workspace_id=:workspace AND r.id=:run AND t.current_run_id=r.id
               AND r.status='running' AND r.lease_until<=now() FOR UPDATE OF t,r
             """),
@@ -400,7 +426,30 @@ def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -
         if row is None:
             return False
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
-            return False
+            if row.operation_status == "STARTED":
+                if (
+                    row.network_deadline is None
+                    or row.network_deadline
+                    > session.execute(text("SELECT clock_timestamp()")).scalar_one()
+                ):
+                    return False
+                session.execute(
+                    text(
+                        """
+                    SELECT cr_model_unknown_operation(:operation,:owner,:fence,'model_result_unknown')
+                    """
+                    ),
+                    {
+                        "operation": row.operation_id,
+                        "owner": row.attempt_owner,
+                        "fence": row.attempt_fence,
+                    },
+                )
+                return True
+            # A completed operation is recoverable by the v2 executor. Keep its
+            # result and hold untouched; the next worker may publish it.
+            if row.operation_status in {"SUCCEEDED", "UNKNOWN", "FAILED"}:
+                return False
         status = (
             "cancelled" if row.cancel_requested else ("paused" if row.pause_requested else "failed")
         )
@@ -457,12 +506,7 @@ def require_deterministic_run(engine: Engine, identity: WorkspaceContext, lease:
         ).one_or_none()
     if row is None:
         raise FencedRunError()
-    if (
-        row.input_snapshot.get("schema_version") == "profile-plan-v2"
-        or row.task_model
-        or row.run_model
-        or row.graph_version != "research-v1"
-    ):
+    if _is_model_v2(row) or row.graph_version != "research-v1":
         raise ResearchTaskError("model_workflow_not_enabled")
 
 
@@ -637,7 +681,8 @@ def claim_run(
         ):
             raise ResearchTaskError("plan_not_found")
         if task.input_snapshot.get("schema_version") == "profile-plan-v2":
-            raise ResearchTaskError("model_workflow_not_enabled")
+            if task.input_snapshot.get("plan", {}).get("status") != "confirmed":
+                raise ResearchTaskError("plan_not_confirmed")
         if task.cancel_requested or task.pause_requested:
             raise FencedRunError()
         row = (
@@ -648,7 +693,7 @@ def claim_run(
                 started_at=coalesce(r.started_at,now())
             WHERE r.workspace_id=:workspace AND r.id=:run
               AND (CAST(:generation AS integer) IS NULL OR r.generation=CAST(:generation AS integer))
-              AND (r.status='queued' OR (r.status='running' AND r.lease_until < now()))
+              AND (r.status IN ('queued','reconciling') OR (r.status='running' AND r.lease_until < now()))
             RETURNING r.task_id,r.id,r.generation,r.fencing_token,r.input_snapshot,r.budget,
                       (SELECT goal FROM research_tasks WHERE workspace_id=r.workspace_id AND id=r.task_id) AS goal
             """),

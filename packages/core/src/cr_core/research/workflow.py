@@ -28,7 +28,11 @@ from cr_core.research.model_v2 import (
     checkpoint_state,
     validate_checkpoint_state,
 )
-from cr_core.research.model_v2_runtime import run_v2_once
+from cr_core.research.model_v2_runtime import (
+    restore_from_seal,
+    run_v2_once,
+    sealed_evidence_id,
+)
 from cr_core.research.planning import execution_plan
 from cr_core.research.report import ReportDraft, VerifiedClaim, persist_report
 from cr_core.research.tasks import (
@@ -124,7 +128,12 @@ def _execute_model_v2_claimed_run(
                     raise ResearchTaskError("model_checkpoint_incompatible")
 
             references: tuple[EvidenceReference, ...] = ()
-            if prior is None or prior["evidence_set_id"] is None:
+            existing_seal_id = sealed_evidence_id(engine, identity, lease.run_id)
+            if existing_seal_id is not None:
+                references = restore_from_seal(engine, identity, existing_seal_id, objects)
+            elif prior is not None and prior["evidence_set_id"] is not None:
+                raise ResearchTaskError("model_checkpoint_incompatible")
+            else:
                 model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
                 if not model_dir:
                     raise SourceError("model_unavailable")

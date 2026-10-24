@@ -155,6 +155,31 @@ def _operation(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> dict
     return dict(row) if row is not None else None
 
 
+def validate_recovery_bindings(
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    state: dict[str, Any],
+    seal_id: UUID | None,
+) -> None:
+    if state["evidence_set_id"] is not None:
+        if seal_id is None or state["evidence_set_id"] != str(seal_id):
+            raise ResearchTaskError("model_checkpoint_incompatible")
+        items = read_evidence_seal(engine, identity, seal_id)
+        sources = list(dict.fromkeys(str(item["source_version_id"]) for item in items))
+        chunks = [str(item["chunk_id"]) for item in items]
+        if state["source_version_ids"] != sources or state["evidence_chunk_ids"] != chunks:
+            raise ResearchTaskError("model_checkpoint_incompatible")
+    if state["model_operation_id"] is not None:
+        operation = _operation(engine, identity, lease.run_id)
+        if operation is None or state["model_operation_id"] != str(operation["id"]):
+            raise ResearchTaskError("model_checkpoint_incompatible")
+    if state["report_id"] is not None:
+        published = published_v2_result(engine, identity, lease.run_id)
+        if published is None or state["report_id"] != str(published.report_id):
+            raise ResearchTaskError("model_checkpoint_incompatible")
+
+
 def _checkpoint(
     callback: CheckpointCallback | None,
     identity: WorkspaceContext,

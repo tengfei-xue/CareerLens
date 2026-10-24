@@ -35,7 +35,7 @@ from cr_core.research.model_v2 import (
     seal_evidence,
 )
 from cr_core.research.report import ReportDraft, load_published_report
-from cr_core.research.tasks import RunLease
+from cr_core.research.tasks import RunLease, assert_run_continues
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -418,6 +418,10 @@ async def run_v2_once(
     _checkpoint(checkpoint, identity, lease, snapshot, "prepare_run", references=references or ())
     seal_id = sealed_evidence_id(engine, identity, lease.run_id)
     if seal_id is None:
+        # A control request must win before a new seal is created.  Recovery
+        # with an existing seal remains read-only and may proceed to classify
+        # UNKNOWN or reuse a publication after the old lease was released.
+        assert_run_continues(engine, identity, lease, time.monotonic())
         if not references:
             _checkpoint(
                 checkpoint,
@@ -441,6 +445,10 @@ async def run_v2_once(
     )
     operation = _operation(engine, identity, lease.run_id)
     if operation is None:
+        # The first paid operation still requires an active control lease.  The
+        # SQL coordinator remains the final race guard for a request arriving
+        # after this check.
+        assert_run_continues(engine, identity, lease, time.monotonic())
         prepared, prepared_report, generation_config, _ = _prepare(
             engine, identity, lease, snapshot, sealed_refs
         )
@@ -519,6 +527,7 @@ async def run_v2_once(
             )
         if operation["status"] != "PREPARED":
             return V2ExecutionResult(None, operation_id, operation["status"].lower())
+        assert_run_continues(engine, identity, lease, time.monotonic())
         prepared, prepared_report, generation_config, _ = _prepare(
             engine, identity, lease, snapshot, sealed_refs
         )

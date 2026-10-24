@@ -72,6 +72,10 @@ class ModelRunEvidenceSealItem(Base):
     __table__ = _ledger[9]
 
 
+class ModelReportPublication(Base):
+    __table__ = _ledger[10]
+
+
 class Record:
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

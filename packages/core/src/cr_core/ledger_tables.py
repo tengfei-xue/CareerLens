@@ -500,7 +500,10 @@ def ledger_tables(metadata):
         col("source_id", UUID),
         col("source_version_id", UUID),
         col("chunk_id", UUID),
-        *[digest(k) for k in ("source_sha256", "manifest_sha256", "chunk_sha256", "locator_sha256")],
+        *[
+            digest(k)
+            for k in ("source_sha256", "manifest_sha256", "chunk_sha256", "locator_sha256")
+        ],
         col("locator_json", JSONB),
         ForeignKeyConstraint(
             ["workspace_id", "seal_id"],
@@ -534,6 +537,50 @@ def ledger_tables(metadata):
             "ck_model_run_evidence_seal_items_shape",
         ),
     )
+    report_publications = Table(
+        "model_report_publications",
+        metadata,
+        col("workspace_id", UUID),
+        col("run_id", UUID),
+        col("task_id", UUID),
+        col("operation_id", UUID),
+        col("report_id", UUID),
+        col("evidence_set_id", UUID),
+        digest("plan_digest"),
+        digest("result_sha256"),
+        digest("readback_sha256"),
+        col("created_at", DateTime(timezone=True), default=func.now()),
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id", "run_id"],
+            ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
+            name="fk_model_report_publications_run",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "report_id"],
+            ["research_reports.workspace_id", "research_reports.id"],
+            name="fk_model_report_publications_report",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "operation_id"],
+            ["tool_operations.workspace_id", "tool_operations.id"],
+            name="fk_model_report_publications_operation",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "evidence_set_id"],
+            ["model_run_evidence_seals.workspace_id", "model_run_evidence_seals.id"],
+            name="fk_model_report_publications_seal",
+        ),
+        PrimaryKeyConstraint("workspace_id", "run_id", name="pk_model_report_publications"),
+        UniqueConstraint("workspace_id", "report_id", name="uq_model_report_publications_report"),
+        UniqueConstraint(
+            "workspace_id", "operation_id", name="uq_model_report_publications_operation"
+        ),
+        check(
+            "plan_digest ~ '^[0-9a-f]{64} AND result_sha256 ~ '^[0-9a-f]{64} "
+            "AND readback_sha256 ~ '^[0-9a-f]{64}",
+            "ck_model_report_publications_digests",
+        ),
+    )
     return (
         accounts,
         budgets,
@@ -545,4 +592,5 @@ def ledger_tables(metadata):
         consents,
         evidence_seals,
         evidence_seal_items,
+        report_publications,
     )

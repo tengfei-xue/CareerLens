@@ -130,6 +130,12 @@ def _execute_model_v2_claimed_run(
             references: tuple[EvidenceReference, ...] = ()
             existing_seal_id = sealed_evidence_id(engine, identity, lease.run_id)
             if existing_seal_id is not None:
+                if (
+                    prior is not None
+                    and prior["evidence_set_id"] is not None
+                    and prior["evidence_set_id"] != str(existing_seal_id)
+                ):
+                    raise ResearchTaskError("model_checkpoint_incompatible")
                 references = restore_from_seal(engine, identity, existing_seal_id, objects)
             elif prior is not None and prior["evidence_set_id"] is not None:
                 raise ResearchTaskError("model_checkpoint_incompatible")

@@ -29,6 +29,7 @@ from cr_core.research.model_v2 import (
     validate_checkpoint_state,
 )
 from cr_core.research.model_v2_runtime import (
+    published_v2_result,
     restore_from_seal,
     run_v2_once,
     sealed_evidence_id,
@@ -107,6 +108,14 @@ def _execute_model_v2_claimed_run(
     engine: Engine, identity: WorkspaceContext, lease: RunLease, settings: Settings
 ) -> dict:
     snapshot = ModelPlanSnapshot.model_validate(lease.input_snapshot)
+    published = published_v2_result(engine, identity, lease.run_id)
+    if published is not None:
+        return {
+            "task_id": str(lease.task_id),
+            "run_id": str(lease.run_id),
+            "report_id": str(published.report_id),
+            "operation_id": str(published.operation_id),
+        }
     client = storage_client(settings)
     objects = SnapshotObjects(client, settings.s3_bucket)
     started = time.monotonic()

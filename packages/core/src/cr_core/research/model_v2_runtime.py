@@ -35,7 +35,7 @@ from cr_core.research.model_v2 import (
     read_evidence_seal,
     seal_evidence,
 )
-from cr_core.research.report import ReportDraft, load_published_report
+from cr_core.research.report import ReportDraft, ReportError, load_published_report
 from cr_core.research.tasks import ResearchTaskError, RunLease, assert_run_continues
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
@@ -55,6 +55,18 @@ class V2ExecutionResult:
     operation_id: UUID | None
     status: str
     error_code: str | None = None
+
+
+def published_v2_result(
+    engine: Engine, identity: WorkspaceContext, run_id: UUID
+) -> V2ExecutionResult | None:
+    try:
+        published = load_published_report(engine, identity, run_id)
+    except ReportError as exc:
+        if exc.code != "report_not_found":
+            raise
+        return None
+    return V2ExecutionResult(published["report_id"], published["operation_id"], "succeeded")
 
 
 def _snapshot(lease: RunLease) -> ModelPlanSnapshot:
@@ -459,6 +471,9 @@ async def run_v2_once(
     checkpoint: CheckpointCallback | None = None,
 ) -> V2ExecutionResult:
     snapshot = _snapshot(lease)
+    published = published_v2_result(engine, identity, lease.run_id)
+    if published is not None:
+        return published
     _checkpoint(checkpoint, identity, lease, snapshot, "prepare_run", references=references or ())
     seal_id = sealed_evidence_id(engine, identity, lease.run_id)
     if seal_id is None:

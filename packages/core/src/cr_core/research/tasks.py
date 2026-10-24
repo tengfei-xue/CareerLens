@@ -365,10 +365,13 @@ def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> No
                 ).scalar_one_or_none()
             if operation in {"STARTED", "UNKNOWN"}:
                 raise ResearchTaskError("model_result_unknown")
-        try:
-            execution_plan(row.input_snapshot)
-        except ValueError:
-            raise ResearchTaskError("plan_not_confirmed") from None
+        if row.input_snapshot.get("schema_version") != "profile-plan-v2":
+            try:
+                execution_plan(row.input_snapshot)
+            except ValueError:
+                raise ResearchTaskError("plan_not_confirmed") from None
+        elif row.input_snapshot.get("plan", {}).get("status") != "confirmed":
+            raise ResearchTaskError("plan_not_confirmed")
         session.execute(
             text("""
             UPDATE research_runs SET status='queued',lease_owner=NULL,lease_until=NULL,
@@ -510,6 +513,26 @@ def require_deterministic_run(engine: Engine, identity: WorkspaceContext, lease:
         raise ResearchTaskError("model_workflow_not_enabled")
 
 
+def is_model_v2_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> bool:
+    """Return whether the claimed run is the explicitly supported v2 workflow."""
+    with workspace_session(engine, identity) as session:
+        row = session.execute(
+            text(
+                """
+            SELECT t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
+                r.graph_version,r.input_snapshot
+            FROM research_tasks t JOIN research_runs r
+              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+            WHERE t.workspace_id=:workspace AND t.id=:task AND r.id=:run
+            """
+            ),
+            {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
+        ).one_or_none()
+    if row is None:
+        raise FencedRunError()
+    return _is_model_v2(row)
+
+
 def assert_run_continues(
     engine: Engine, identity: WorkspaceContext, lease: RunLease, started_at: float
 ) -> None:
@@ -529,12 +552,9 @@ def assert_run_continues(
             """),
             {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
         ).one_or_none()
-        if row is not None and (
-            row.input_snapshot.get("schema_version") == "profile-plan-v2"
-            or row.task_model
-            or row.run_model
-            or row.graph_version != "research-v1"
-        ):
+        if row is None:
+            raise FencedRunError()
+        if not _is_model_v2(row) and row.graph_version != "research-v1":
             raise ResearchTaskError("model_workflow_not_enabled")
         renewed = None
         if (

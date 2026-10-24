@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import tempfile
@@ -18,7 +19,16 @@ from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
 from cr_core.database import database_health
+from cr_core.research.generation import GenerationError
 from cr_core.research.graph import build_research_graph
+from cr_core.research.model_http import DeepSeekHTTPTransport
+from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
+from cr_core.research.model_v2 import (
+    build_model_v2_graph,
+    checkpoint_state,
+    validate_checkpoint_state,
+)
+from cr_core.research.model_v2_runtime import run_v2_once
 from cr_core.research.planning import execution_plan
 from cr_core.research.report import ReportDraft, VerifiedClaim, persist_report
 from cr_core.research.tasks import (
@@ -26,6 +36,7 @@ from cr_core.research.tasks import (
     ResearchTaskError,
     RunLease,
     assert_run_continues,
+    is_model_v2_run,
     mark_run_finished,
     require_deterministic_run,
 )
@@ -88,19 +99,126 @@ def _invoke_from_checkpoint(graph, initial_input: dict, config: dict) -> dict:
     return graph.invoke(initial_input, config, durability="sync")
 
 
+def _execute_model_v2_claimed_run(
+    engine: Engine, identity: WorkspaceContext, lease: RunLease, settings: Settings
+) -> dict:
+    snapshot = ModelPlanSnapshot.model_validate(lease.input_snapshot)
+    model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
+    if not model_dir:
+        raise SourceError("model_unavailable")
+    backend = LocalEmbedding(Path(model_dir))
+    client = storage_client(settings)
+    objects = SnapshotObjects(client, settings.s3_bucket)
+    started = time.monotonic()
+    source_version_ids: list[UUID] = []
+    try:
+        source_urls = normalize_public_markdown_urls(snapshot.plan.content.source_urls)
+        for url in source_urls:
+            assert_run_continues(engine, identity, lease, started)
+            source = acquire_markdown(url)
+            with tempfile.TemporaryDirectory(prefix="cr-research-source-") as temp_dir:
+                run_dir = save_snapshot(source, Path(temp_dir))
+                bundle = chunk_markdown(source)
+                with (run_dir / "chunks.json").open("x", encoding="utf-8", newline="\n") as stream:
+                    stream.write(bundle.model_dump_json(indent=2))
+                load_bundle(run_dir)
+                published = publish_bundle(run_dir, engine, identity, objects, embedding=backend)
+            source_version_ids.append(published.source_version_id)
+
+        def retrieve(goal: str) -> tuple[EvidenceReference, ...]:
+            assert_run_continues(engine, identity, lease, started)
+            hits = search_hybrid(
+                engine,
+                identity,
+                "\n".join(
+                    snapshot.plan.content.research_questions + snapshot.plan.content.gap_questions
+                ),
+                backend,
+                top_k=lease.budget.get("max_results", 10),
+                source_version_ids=tuple(source_version_ids),
+            )
+            return tuple(
+                EvidenceReference(
+                    source_id=hit.source_id,
+                    source_version_id=hit.source_version_id,
+                    chunk_id=hit.chunk_id,
+                    text=hit.text,
+                    locator=hit.locator,
+                )
+                for hit in hits
+            )
+
+        references = retrieve(lease.goal)
+        with checkpoint_for(settings, identity, lease) as saver:
+            graph = build_model_v2_graph().compile(checkpointer=saver)
+            config = {"configurable": {"thread_id": str(lease.run_id), "checkpoint_ns": ""}}
+            existing = graph.get_state(config)
+            if existing.values:
+                prior = validate_checkpoint_state(existing.values)
+                if (
+                    prior["workspace_id"] != str(identity.workspace_id)
+                    or prior["task_id"] != str(lease.task_id)
+                    or prior["run_id"] != str(lease.run_id)
+                    or prior["plan_revision"] != snapshot.plan.revision
+                    or prior["plan_digest"] != model_plan_digest(snapshot)
+                ):
+                    raise ResearchTaskError("model_checkpoint_incompatible")
+
+            def checkpoint(step: str, state: dict) -> None:
+                validated = checkpoint_state(**state)
+                if graph.get_state(config).values:
+                    graph.update_state(config, validated, as_node="validate_checkpoint")
+                else:
+                    graph.invoke(validated, config, durability="sync")
+
+            result = asyncio.run(
+                run_v2_once(
+                    engine,
+                    identity,
+                    lease,
+                    DeepSeekHTTPTransport(),
+                    references=references,
+                    objects=objects,
+                    checkpoint=checkpoint,
+                )
+            )
+        if result.status == "failed":
+            raise ResearchTaskError(result.error_code or "model_result_invalid")
+        if result.status != "succeeded":
+            return {
+                "task_id": str(lease.task_id),
+                "run_id": str(lease.run_id),
+                "status": result.status,
+                "operation_id": str(result.operation_id) if result.operation_id else None,
+                "error": result.error_code,
+            }
+        return {
+            "task_id": str(lease.task_id),
+            "run_id": str(lease.run_id),
+            "report_id": str(result.report_id),
+            "operation_id": str(result.operation_id),
+        }
+    finally:
+        client.close()
+
+
 def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
     from cr_core.config import get_settings
 
     # Refuse mismatched deployments before model, source fetch, object operations
     # or checkpoint/report writes. The caller retains normal lease recovery.
     database_health(engine)
-    require_deterministic_run(engine, identity, lease)
+    v2 = is_model_v2_run(engine, identity, lease)
+    if not v2:
+        require_deterministic_run(engine, identity, lease)
     settings = get_settings()
     model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
     objects = None
     client = None
     started = time.monotonic()
     try:
+        if v2:
+            return _execute_model_v2_claimed_run(engine, identity, lease, settings)
         try:
             plan = execution_plan(lease.input_snapshot)
         except ValueError:
@@ -186,8 +304,19 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         }
     except FencedRunError:
         raise
-    except (SourceError, ResearchTaskError, OSError, RuntimeError, ValueError) as exc:
-        code = exc.code if isinstance(exc, (SourceError, ResearchTaskError)) else "research_failed"
+    except (
+        GenerationError,
+        SourceError,
+        ResearchTaskError,
+        OSError,
+        RuntimeError,
+        ValueError,
+    ) as exc:
+        code = (
+            exc.code
+            if isinstance(exc, (GenerationError, SourceError, ResearchTaskError))
+            else "research_failed"
+        )
         status = (
             "cancelled"
             if code == "task_cancelled"

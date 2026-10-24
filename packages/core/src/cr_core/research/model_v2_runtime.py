@@ -7,7 +7,7 @@ import hashlib
 import json
 import time
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 from uuid import UUID
 
 from sqlalchemy import Engine, text
@@ -23,9 +23,10 @@ from cr_core.research.ledger_coordinator import (
     unknown_operation,
 )
 from cr_core.research.ledger_json import canonical_sha256
-from cr_core.research.model_planning import ModelPlanSnapshot
+from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
 from cr_core.research.model_v2 import (
     PreparedProfileReport,
+    checkpoint_state,
     decode_profile_report,
     evidence_items,
     prepare_profile_report,
@@ -33,7 +34,7 @@ from cr_core.research.model_v2 import (
     read_evidence_seal,
     seal_evidence,
 )
-from cr_core.research.report import ReportDraft
+from cr_core.research.report import ReportDraft, load_published_report
 from cr_core.research.tasks import RunLease
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
@@ -42,6 +43,9 @@ from cr_core.tenancy import WorkspaceContext, workspace_session
 
 class ModelTransport(Protocol):
     async def send(self, payload: bytes, config: GenerationConfig) -> bytes: ...
+
+
+CheckpointCallback = Callable[[str, dict[str, Any]], None]
 
 
 @dataclass(frozen=True)
@@ -136,6 +140,43 @@ def _operation(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> dict
             .one_or_none()
         )
     return dict(row) if row is not None else None
+
+
+def _checkpoint(
+    callback: CheckpointCallback | None,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    snapshot: ModelPlanSnapshot,
+    step: str,
+    *,
+    references: tuple[EvidenceReference, ...] = (),
+    evidence_set_id: UUID | None = None,
+    operation_id: UUID | None = None,
+    report_id: UUID | None = None,
+    error_code: str | None = None,
+) -> None:
+    if callback is None:
+        return
+    source_version_ids = list(dict.fromkeys(str(ref.source_version_id) for ref in references))
+    evidence_chunk_ids = list(dict.fromkeys(str(ref.chunk_id) for ref in references))
+    callback(
+        step,
+        checkpoint_state(
+            workspace_id=str(identity.workspace_id),
+            task_id=str(lease.task_id),
+            run_id=str(lease.run_id),
+            plan_revision=snapshot.plan.revision,
+            plan_digest=model_plan_digest(snapshot),
+            source_version_ids=source_version_ids,
+            evidence_set_id=str(evidence_set_id) if evidence_set_id else None,
+            evidence_chunk_ids=evidence_chunk_ids,
+            model_operation_id=str(operation_id) if operation_id else None,
+            result_operation_id=str(operation_id) if operation_id else None,
+            report_id=str(report_id) if report_id else None,
+            step_id=step,
+            error_code=error_code,
+        ),
+    )
 
 
 def _account_binding(
@@ -371,48 +412,185 @@ async def run_v2_once(
     *,
     references: tuple[EvidenceReference, ...] | None = None,
     objects: SnapshotObjects | None = None,
+    checkpoint: CheckpointCallback | None = None,
 ) -> V2ExecutionResult:
     snapshot = _snapshot(lease)
+    _checkpoint(checkpoint, identity, lease, snapshot, "prepare_run", references=references or ())
     seal_id = sealed_evidence_id(engine, identity, lease.run_id)
     if seal_id is None:
         if not references:
+            _checkpoint(
+                checkpoint,
+                identity,
+                lease,
+                snapshot,
+                "checkpoint_finalize",
+                error_code="model_evidence_missing",
+            )
             raise GenerationError("model_evidence_missing", outcome="not_sent")
         seal_id = seal_evidence(engine, identity, lease, references)
     sealed_refs = restore_from_seal(engine, identity, seal_id, objects)
+    _checkpoint(
+        checkpoint,
+        identity,
+        lease,
+        snapshot,
+        "seal_evidence",
+        references=sealed_refs,
+        evidence_set_id=seal_id,
+    )
     operation = _operation(engine, identity, lease.run_id)
     if operation is None:
         prepared, prepared_report, generation_config, _ = _prepare(
             engine, identity, lease, snapshot, sealed_refs
         )
         operation_id = prepared.operation_id
+        _checkpoint(
+            checkpoint,
+            identity,
+            lease,
+            snapshot,
+            "prepare_operation",
+            references=sealed_refs,
+            evidence_set_id=seal_id,
+            operation_id=operation_id,
+        )
     else:
         operation_id = operation["id"]
         if operation["status"] == "UNKNOWN":
+            _checkpoint(
+                checkpoint,
+                identity,
+                lease,
+                snapshot,
+                "classify_unknown",
+                references=sealed_refs,
+                evidence_set_id=seal_id,
+                operation_id=operation_id,
+                error_code="model_result_unknown",
+            )
             return V2ExecutionResult(None, operation_id, "reconciling", "model_result_unknown")
         if operation["status"] == "SUCCEEDED":
             result_hash = operation_result_hash(engine, identity, operation_id)
+            _checkpoint(
+                checkpoint,
+                identity,
+                lease,
+                snapshot,
+                "reuse",
+                references=sealed_refs,
+                evidence_set_id=seal_id,
+                operation_id=operation_id,
+            )
             published = publish_v2(engine, identity, lease, operation_id, result_hash, seal_id)
-            return V2ExecutionResult(UUID(published["report_id"]), operation_id, "succeeded")
+            report_id = UUID(published["report_id"])
+            try:
+                _checkpoint(
+                    checkpoint,
+                    identity,
+                    lease,
+                    snapshot,
+                    "return_published",
+                    references=sealed_refs,
+                    evidence_set_id=seal_id,
+                    operation_id=operation_id,
+                    report_id=report_id,
+                )
+            except Exception:
+                try:
+                    load_published_report(engine, identity, lease.run_id)
+                except Exception:
+                    raise
+            return V2ExecutionResult(report_id, operation_id, "succeeded")
+        if operation["status"] == "FAILED":
+            _checkpoint(
+                checkpoint,
+                identity,
+                lease,
+                snapshot,
+                "checkpoint_finalize",
+                references=sealed_refs,
+                evidence_set_id=seal_id,
+                operation_id=operation_id,
+                error_code=operation.get("error_code") or "model_result_invalid",
+            )
+            return V2ExecutionResult(
+                None, operation_id, "failed", operation.get("error_code") or "model_result_invalid"
+            )
         if operation["status"] != "PREPARED":
             return V2ExecutionResult(None, operation_id, operation["status"].lower())
         prepared, prepared_report, generation_config, _ = _prepare(
             engine, identity, lease, snapshot, sealed_refs
         )
-    draft = await execute_v2_once(
-        engine,
+    _checkpoint(
+        checkpoint,
         identity,
         lease,
-        prepared,
-        prepared_report,
-        generation_config,
-        transport,
-        restore_quote=(
-            lambda ref: (
-                read_evidence(engine, identity, objects, ref) if objects is not None else ref.text
-            )
-        ),
+        snapshot,
+        "invoke_model",
+        references=sealed_refs,
+        evidence_set_id=seal_id,
+        operation_id=operation_id,
     )
+    try:
+        draft = await execute_v2_once(
+            engine,
+            identity,
+            lease,
+            prepared,
+            prepared_report,
+            generation_config,
+            transport,
+            restore_quote=(
+                lambda ref: (
+                    read_evidence(engine, identity, objects, ref)
+                    if objects is not None
+                    else ref.text
+                )
+            ),
+        )
+    except GenerationError as exc:
+        _checkpoint(
+            checkpoint,
+            identity,
+            lease,
+            snapshot,
+            "classify_unknown" if exc.outcome == "unknown" else "checkpoint_finalize",
+            references=sealed_refs,
+            evidence_set_id=seal_id,
+            operation_id=operation_id,
+            error_code=exc.code,
+        )
+        raise
     del draft
+    _checkpoint(
+        checkpoint,
+        identity,
+        lease,
+        snapshot,
+        "finalize",
+        references=sealed_refs,
+        evidence_set_id=seal_id,
+        operation_id=operation_id,
+    )
     result_hash = operation_result_hash(engine, identity, operation_id)
     published = publish_v2(engine, identity, lease, operation_id, result_hash, seal_id)
-    return V2ExecutionResult(UUID(published["report_id"]), operation_id, "succeeded")
+    report_id = UUID(published["report_id"])
+    try:
+        _checkpoint(
+            checkpoint,
+            identity,
+            lease,
+            snapshot,
+            "return_published",
+            references=sealed_refs,
+            evidence_set_id=seal_id,
+            operation_id=operation_id,
+            report_id=report_id,
+        )
+    except Exception:
+        try:
+            load_published_report(engine, identity, lease.run_id)
+        except Exception:
+            raise
+    return V2ExecutionResult(report_id, operation_id, "succeeded")

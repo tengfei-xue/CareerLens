@@ -103,56 +103,15 @@ def _execute_model_v2_claimed_run(
     engine: Engine, identity: WorkspaceContext, lease: RunLease, settings: Settings
 ) -> dict:
     snapshot = ModelPlanSnapshot.model_validate(lease.input_snapshot)
-    model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
-    if not model_dir:
-        raise SourceError("model_unavailable")
-    backend = LocalEmbedding(Path(model_dir))
     client = storage_client(settings)
     objects = SnapshotObjects(client, settings.s3_bucket)
     started = time.monotonic()
-    source_version_ids: list[UUID] = []
     try:
-        source_urls = normalize_public_markdown_urls(snapshot.plan.content.source_urls)
-        for url in source_urls:
-            assert_run_continues(engine, identity, lease, started)
-            source = acquire_markdown(url)
-            with tempfile.TemporaryDirectory(prefix="cr-research-source-") as temp_dir:
-                run_dir = save_snapshot(source, Path(temp_dir))
-                bundle = chunk_markdown(source)
-                with (run_dir / "chunks.json").open("x", encoding="utf-8", newline="\n") as stream:
-                    stream.write(bundle.model_dump_json(indent=2))
-                load_bundle(run_dir)
-                published = publish_bundle(run_dir, engine, identity, objects, embedding=backend)
-            source_version_ids.append(published.source_version_id)
-
-        def retrieve(goal: str) -> tuple[EvidenceReference, ...]:
-            assert_run_continues(engine, identity, lease, started)
-            hits = search_hybrid(
-                engine,
-                identity,
-                "\n".join(
-                    snapshot.plan.content.research_questions + snapshot.plan.content.gap_questions
-                ),
-                backend,
-                top_k=lease.budget.get("max_results", 10),
-                source_version_ids=tuple(source_version_ids),
-            )
-            return tuple(
-                EvidenceReference(
-                    source_id=hit.source_id,
-                    source_version_id=hit.source_version_id,
-                    chunk_id=hit.chunk_id,
-                    text=hit.text,
-                    locator=hit.locator,
-                )
-                for hit in hits
-            )
-
-        references = retrieve(lease.goal)
         with checkpoint_for(settings, identity, lease) as saver:
             graph = build_model_v2_graph().compile(checkpointer=saver)
             config = {"configurable": {"thread_id": str(lease.run_id), "checkpoint_ns": ""}}
             existing = graph.get_state(config)
+            prior = None
             if existing.values:
                 prior = validate_checkpoint_state(existing.values)
                 if (
@@ -163,6 +122,53 @@ def _execute_model_v2_claimed_run(
                     or prior["plan_digest"] != model_plan_digest(snapshot)
                 ):
                     raise ResearchTaskError("model_checkpoint_incompatible")
+
+            references: tuple[EvidenceReference, ...] = ()
+            if prior is None or prior["evidence_set_id"] is None:
+                model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
+                if not model_dir:
+                    raise SourceError("model_unavailable")
+                backend = LocalEmbedding(Path(model_dir))
+                source_version_ids: list[UUID] = []
+                source_urls = normalize_public_markdown_urls(snapshot.plan.content.source_urls)
+                for url in source_urls:
+                    assert_run_continues(engine, identity, lease, started)
+                    source = acquire_markdown(url)
+                    with tempfile.TemporaryDirectory(prefix="cr-research-source-") as temp_dir:
+                        run_dir = save_snapshot(source, Path(temp_dir))
+                        bundle = chunk_markdown(source)
+                        with (run_dir / "chunks.json").open(
+                            "x", encoding="utf-8", newline="\n"
+                        ) as stream:
+                            stream.write(bundle.model_dump_json(indent=2))
+                        load_bundle(run_dir)
+                        published = publish_bundle(
+                            run_dir, engine, identity, objects, embedding=backend
+                        )
+                    source_version_ids.append(published.source_version_id)
+
+                assert_run_continues(engine, identity, lease, started)
+                hits = search_hybrid(
+                    engine,
+                    identity,
+                    "\n".join(
+                        snapshot.plan.content.research_questions
+                        + snapshot.plan.content.gap_questions
+                    ),
+                    backend,
+                    top_k=lease.budget.get("max_results", 10),
+                    source_version_ids=tuple(source_version_ids),
+                )
+                references = tuple(
+                    EvidenceReference(
+                        source_id=hit.source_id,
+                        source_version_id=hit.source_version_id,
+                        chunk_id=hit.chunk_id,
+                        text=hit.text,
+                        locator=hit.locator,
+                    )
+                    for hit in hits
+                )
 
             def checkpoint(step: str, state: dict) -> None:
                 validated = checkpoint_state(**state)

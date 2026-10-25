@@ -14,7 +14,7 @@ from uuid import UUID
 
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.conninfo import make_conninfo
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
@@ -54,7 +54,7 @@ from cr_core.sources.publication import SnapshotObjects, publish_bundle
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
 from cr_core.sources.snapshot import SourceError, save_snapshot
 from cr_core.storage import storage_client
-from cr_core.tenancy import WorkspaceContext
+from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
 def _checkpoint_url(settings: Settings, identity: WorkspaceContext, lease: RunLease) -> str:
@@ -233,6 +233,39 @@ def _execute_model_v2_claimed_run(
         client.close()
 
 
+def _has_succeeded_model_result(
+    engine: Engine, identity: WorkspaceContext, lease: RunLease
+) -> bool:
+    """Whether this run owns a SUCCEEDED report.generate.v1 model operation for its actor.
+
+    A single short read: no lock upgrade, no write, no checkpoint inference. The
+    ledger is authoritative, so the answer must come from the database. SUCCEEDED
+    describes the model result only; usage/hold may still be UNKNOWN.
+    """
+    with workspace_session(engine, identity) as session:
+        return bool(
+            session.scalar(
+                text(
+                    """
+                    SELECT 1
+                    FROM tool_operations o
+                    JOIN research_tasks t
+                      ON t.workspace_id=o.workspace_id AND t.id=o.task_id
+                    WHERE o.workspace_id=:workspace AND o.task_id=:task AND o.run_id=:run
+                      AND o.operation_slot='report.generate.v1' AND o.status='SUCCEEDED'
+                      AND t.owner_id=:actor AND t.current_run_id=:run
+                    """
+                ),
+                {
+                    "workspace": identity.workspace_id,
+                    "task": lease.task_id,
+                    "run": lease.run_id,
+                    "actor": identity.actor_id,
+                },
+            )
+        )
+
+
 def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
     from cr_core.config import get_settings
 
@@ -343,6 +376,18 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         RuntimeError,
         ValueError,
     ) as exc:
+        # A revoked source discovered while re-reading the seal must not destroy an
+        # existing, unpublished SUCCEEDED model result. Only the v2 route with that
+        # exact code and a database-confirmed SUCCEEDED operation is preserved; the
+        # original SourceError is re-raised so the run stays claimable and the
+        # caller still sees a failure. Every other branch keeps the old handling.
+        if (
+            v2
+            and isinstance(exc, SourceError)
+            and exc.code == "evidence_unavailable"
+            and _has_succeeded_model_result(engine, identity, lease)
+        ):
+            raise
         code = (
             exc.code
             if isinstance(exc, (GenerationError, SourceError, ResearchTaskError))

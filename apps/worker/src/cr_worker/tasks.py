@@ -55,7 +55,14 @@ def research_run(self, payload: dict) -> dict:
     """Claim one durable run; the ledger, not Celery results, is authoritative."""
     from cr_core.research.workflow import execute_claimed_run
 
-    if set(payload) != {"workspace_id", "actor_id", "task_id", "run_id", "generation"}:
+    initial_keys = {"workspace_id", "actor_id", "task_id", "run_id", "generation"}
+    if not isinstance(payload, dict) or set(payload) not in (
+        initial_keys,
+        initial_keys | {"resume_no"},
+    ):
+        raise ResearchTaskError("invalid_message")
+    resume_no = payload.get("resume_no", 0)
+    if type(resume_no) is not int or resume_no < 0 or ("resume_no" in payload and resume_no == 0):
         raise ResearchTaskError("invalid_message")
     identity = WorkspaceContext(UUID(payload["workspace_id"]), UUID(payload["actor_id"]))
     run_id = UUID(payload["run_id"])
@@ -64,7 +71,12 @@ def research_run(self, payload: dict) -> dict:
     owner = f"{self.request.hostname or 'worker'}:{uuid4()}"
     try:
         lease = claim_run(
-            engine(), identity, run_id, owner, expected_generation=int(payload["generation"])
+            engine(),
+            identity,
+            run_id,
+            owner,
+            expected_generation=int(payload["generation"]),
+            expected_resume_no=resume_no,
         )
     except ResearchTaskError as exc:
         if exc.code == "run_fenced" and self.request.retries < self.max_retries:

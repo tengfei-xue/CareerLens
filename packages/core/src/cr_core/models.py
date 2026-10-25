@@ -376,6 +376,7 @@ class ResearchRun(Base):
     lease_owner: Mapped[str | None] = mapped_column(Text)
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     fencing_token: Mapped[int] = mapped_column(Integer, server_default="0")
+    resume_no: Mapped[int] = mapped_column(Integer, server_default="0")
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_code: Mapped[str | None] = mapped_column(Text)
@@ -411,6 +412,7 @@ class ResearchRun(Base):
             "(status<>'running')",
             name="ck_research_runs_lease",
         ),
+        CheckConstraint("resume_no >= 0", name="ck_research_runs_resume_no"),
         Index("ix_research_runs_lease", "status", "lease_until"),
     )
 
@@ -448,6 +450,9 @@ class ResearchOutboxEvent(Base):
     run_id: Mapped[UUID]
     event_type: Mapped[str] = mapped_column(Text, server_default="research.run")
     payload: Mapped[dict] = mapped_column(JSONB)
+    resume_no: Mapped[int] = mapped_column(Integer, server_default="0")
+    resume_key: Mapped[str | None] = mapped_column(Text)
+    resume_actor_id: Mapped[UUID | None]
     attempts: Mapped[int] = mapped_column(Integer, server_default="0")
     claim_owner: Mapped[str | None] = mapped_column(Text)
     claim_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -457,7 +462,23 @@ class ResearchOutboxEvent(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     __table_args__ = (
-        UniqueConstraint("workspace_id", "run_id", "event_type", name="uq_research_outbox_run"),
+        UniqueConstraint(
+            "workspace_id", "run_id", "event_type", "resume_no", name="uq_research_outbox_run"
+        ),
+        UniqueConstraint(
+            "workspace_id", "resume_actor_id", "resume_key", name="uq_research_outbox_resume_key"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "resume_actor_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_research_outbox_resume_actor",
+        ),
+        CheckConstraint(
+            "(event_type <> 'research.run.resume' AND resume_no=0 AND resume_key IS NULL AND resume_actor_id IS NULL) OR "
+            "(event_type='research.run.resume' AND resume_no>0 AND resume_key IS NOT NULL AND "
+            "btrim(resume_key)<>'' AND char_length(resume_key)<=128 AND resume_actor_id IS NOT NULL)",
+            name="ck_research_outbox_resume",
+        ),
         ForeignKeyConstraint(
             ["workspace_id", "task_id", "run_id"],
             ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],

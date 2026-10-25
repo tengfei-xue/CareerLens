@@ -55,6 +55,7 @@ class OutboxClaim:
     run_id: UUID
     task_id: UUID
     payload: dict
+    resume_no: int = 0
 
 
 def _is_model_v2(row) -> bool:
@@ -345,7 +346,31 @@ def request_pause(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> 
         raise ResearchTaskError("task_not_pausable")
 
 
-def resume_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
+def resume_task(
+    engine: Engine, identity: WorkspaceContext, task_id: UUID, *, resume_key: str | None = None
+) -> None:
+    with workspace_session(engine, identity) as session:
+        recovery = session.execute(
+            text(
+                "SELECT t.current_run_id,t.owner_id,t.status,r.input_snapshot FROM research_tasks t "
+                "JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id "
+                "WHERE t.workspace_id=:w AND t.id=:t"
+            ),
+            {"w": identity.workspace_id, "t": task_id},
+        ).one_or_none()
+    if (
+        recovery
+        and (recovery.status == "retry_wait" or resume_key is not None)
+        and recovery.input_snapshot.get("schema_version") == "profile-plan-v2"
+    ):
+        if recovery.owner_id != identity.actor_id:
+            raise ResearchTaskError("task_not_found")
+        if resume_key is None:
+            raise ResearchTaskError("resume_key_required")
+        from cr_core.research.model_resume import resume_model_publish
+
+        resume_model_publish(engine, identity, task_id, recovery.current_run_id, resume_key)
+        return
     with workspace_session(engine, identity) as session:
         _guard_profile_owner(session, identity, task_id)
         row = session.execute(
@@ -606,7 +631,7 @@ def claim_outbox(
         row = (
             session.execute(
                 text("""
-            SELECT id,task_id,run_id,payload FROM research_outbox_events
+            SELECT id,task_id,run_id,payload,resume_no FROM research_outbox_events
             WHERE workspace_id=:workspace AND published_at IS NULL
               AND (claim_until IS NULL OR claim_until < now())
               AND next_attempt_at <= now()
@@ -625,7 +650,7 @@ def claim_outbox(
             UPDATE research_outbox_events
             SET claim_owner=:owner,claim_until=now()+(:seconds * interval '1 second'),attempts=attempts+1
             WHERE workspace_id=:workspace AND id=:event AND published_at IS NULL
-            RETURNING id,task_id,run_id,payload
+            RETURNING id,task_id,run_id,payload,resume_no
             """),
                 {
                     "workspace": identity.workspace_id,
@@ -637,7 +662,13 @@ def claim_outbox(
             .mappings()
             .one()
         )
-    return OutboxClaim(updated["id"], updated["run_id"], updated["task_id"], updated["payload"])
+    return OutboxClaim(
+        updated["id"],
+        updated["run_id"],
+        updated["task_id"],
+        updated["payload"],
+        updated["resume_no"],
+    )
 
 
 def submit_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, owner: str) -> None:
@@ -686,22 +717,25 @@ def claim_run(
     *,
     lease_seconds: int = 60,
     expected_generation: int | None = None,
+    expected_resume_no: int = 0,
 ) -> RunLease:
     if not owner or len(owner) > 128:
         raise ResearchTaskError("invalid_worker")
+    if type(expected_resume_no) is not int or expected_resume_no < 0:
+        raise FencedRunError()
     with workspace_session(engine, identity) as session:
         task = session.execute(
             text("""
             SELECT t.current_run_id,t.owner_id,t.cancel_requested,t.pause_requested,
                 t.model_ledger_required task_model,r.model_ledger_required run_model,
-                r.graph_version,r.input_snapshot,r.status run_status
+                r.graph_version,r.input_snapshot,r.status run_status,r.resume_no
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.current_run_id=:run FOR UPDATE OF t,r
             """),
             {"workspace": identity.workspace_id, "run": run_id},
         ).one_or_none()
-        if task is None:
+        if task is None or task.resume_no != expected_resume_no:
             raise FencedRunError()
         if (
             task.input_snapshot.get("schema_version")
@@ -734,6 +768,7 @@ def claim_run(
                 started_at=coalesce(r.started_at,now())
             WHERE r.workspace_id=:workspace AND r.id=:run
               AND (CAST(:generation AS integer) IS NULL OR r.generation=CAST(:generation AS integer))
+              AND r.resume_no=:resume_no
               AND (r.status IN ('queued','reconciling') OR (r.status='running' AND r.lease_until < now()))
             RETURNING r.task_id,r.id,r.generation,r.fencing_token,r.input_snapshot,r.budget,
                       (SELECT goal FROM research_tasks WHERE workspace_id=r.workspace_id AND id=r.task_id) AS goal
@@ -744,6 +779,7 @@ def claim_run(
                     "owner": owner,
                     "seconds": lease_seconds,
                     "generation": expected_generation,
+                    "resume_no": expected_resume_no,
                 },
             )
             .mappings()

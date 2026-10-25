@@ -259,14 +259,18 @@ BEGIN
            AND current_user<>'cr_model_resume_executor' THEN
             RAISE EXCEPTION 'resume generation requires executor' USING ERRCODE='42501';
         END IF;
-        IF TG_OP='UPDATE' AND OLD.status='retry_wait' AND NEW.status='queued'
+        -- retry_wait is a durable gate, not a label that cr_app may clear or
+        -- route through paused/failed/running. Freeze the stopped run, including
+        -- its error/lease metadata, until the dedicated executor resumes it.
+        IF TG_OP='UPDATE' AND OLD.status='retry_wait' AND NEW IS DISTINCT FROM OLD
            AND OLD.input_snapshot->>'schema_version'='profile-plan-v2'
            AND current_user<>'cr_model_resume_executor' THEN
             RAISE EXCEPTION 'model resume requires executor' USING ERRCODE='42501';
         END IF;
     ELSIF TG_TABLE_NAME='research_tasks' THEN
         SELECT * INTO r FROM public.research_runs WHERE workspace_id=OLD.workspace_id AND id=OLD.current_run_id;
-        IF OLD.status='retry_wait' AND NEW.status='queued'
+        -- Request flags/version updates remain legal while the task stays put.
+        IF OLD.status='retry_wait' AND NEW.status IS DISTINCT FROM OLD.status
            AND r.input_snapshot->>'schema_version'='profile-plan-v2'
            AND current_user<>'cr_model_resume_executor' THEN
             RAISE EXCEPTION 'model resume requires executor' USING ERRCODE='42501';

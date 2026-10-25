@@ -313,17 +313,24 @@ def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) ->
 
 def request_pause(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
     with workspace_session(engine, identity) as session:
-        _guard_profile_owner(session, identity, task_id)
+        pending = _guard_profile_owner(session, identity, task_id)
         row = session.execute(
             text("""
             UPDATE research_tasks SET pause_requested=true,
                 status=CASE WHEN status='queued' THEN 'paused' ELSE status END,
                 updated_at=now(),version=version+1
             WHERE workspace_id=:workspace AND id=:task
-              AND status IN ('queued','running') AND NOT cancel_requested
+              AND (status IN ('queued','running') OR (status='retry_wait' AND :model_retry_wait))
+              AND NOT cancel_requested
             RETURNING current_run_id,status
             """),
-            {"workspace": identity.workspace_id, "task": task_id},
+            {
+                "workspace": identity.workspace_id,
+                "task": task_id,
+                "model_retry_wait": bool(
+                    pending and pending.input_snapshot.get("schema_version") == "profile-plan-v2"
+                ),
+            },
         ).one_or_none()
         if row is not None:
             if row.status == "paused":

@@ -407,12 +407,20 @@ def _publish(
     result_hash = operation_result_hash(engine, identity, operation_id)
     try:
         return publish_v2(engine, identity, lease, operation_id, result_hash, evidence_set_id)
-    except DBAPIError:
+    except DBAPIError as exc:
         # A pause/cancel that wins the race is a control outcome, not a model
         # failure: keep the SUCCEEDED operation and let the caller close the run.
-        code = _control_denial(engine, identity, lease)
-        if code is not None:
-            raise ResearchTaskError(code) from None
+        # Only the frozen 0021 publish authorization denial may be reclassified;
+        # any other database error is surfaced unchanged.
+        orig = exc.orig
+        if (
+            getattr(orig, "sqlstate", None) == "42501"
+            and getattr(getattr(orig, "diag", None), "message_primary", None)
+            == "model publish authorization denied"
+        ):
+            code = _control_denial(engine, identity, lease)
+            if code is not None:
+                raise ResearchTaskError(code) from None
         raise
 
 

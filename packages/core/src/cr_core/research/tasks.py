@@ -866,7 +866,7 @@ def mark_run_finished(
     lease: RunLease,
     status: str,
     error_code: str | None = None,
-) -> None:
+) -> str | None:
     if status not in {"succeeded", "partial", "failed", "cancelled", "waiting_user", "paused"}:
         raise ResearchTaskError("invalid_terminal_status")
     with workspace_session(engine, identity) as session:
@@ -928,3 +928,5 @@ def mark_run_finished(
                 "error": error_code,
             },
         )
+    # Return the outcome chosen under the same task lock as the committed state.
+    return error_code

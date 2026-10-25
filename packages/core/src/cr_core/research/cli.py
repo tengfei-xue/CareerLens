@@ -57,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     pause.add_argument("task_id", type=UUID)
     resume = commands.add_parser("resume")
     resume.add_argument("task_id", type=UUID)
+    resume.add_argument("--resume-key", help="重试同一次恢复时必须复用的稳定 key")
     dispatch = commands.add_parser("dispatch")
     dispatch.add_argument("--once", action="store_true")
     args = parser.parse_args(argv)
@@ -86,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
             request_pause(engine, identity, args.task_id)
             result = {"success": True, "pause_requested": True}
         elif args.command == "resume":
-            resume_task(engine, identity, args.task_id)
+            resume_task(engine, identity, args.task_id, resume_key=args.resume_key)
             result = {"success": True, "resumed": True}
         else:
             from cr_worker.app import app

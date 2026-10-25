@@ -1,6 +1,6 @@
 """Explicit, recoverable stop for a successful model result awaiting evidence.
 
-This primitive is deliberately not wired into workflow recovery yet.
+The workflow uses this only for exact evidence or publish authorization denials.
 """
 
 from sqlalchemy import Engine, text

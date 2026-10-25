@@ -16,6 +16,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.conninfo import make_conninfo
 from sqlalchemy import Engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 
 from cr_core.config import Settings
 from cr_core.database import database_health
@@ -23,6 +24,7 @@ from cr_core.research.generation import GenerationError
 from cr_core.research.graph import build_research_graph
 from cr_core.research.model_http import DeepSeekHTTPTransport
 from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
+from cr_core.research.model_recovery import stop_model_publish_for_evidence
 from cr_core.research.model_v2 import (
     build_model_v2_graph,
     checkpoint_state,
@@ -233,10 +235,10 @@ def _execute_model_v2_claimed_run(
         client.close()
 
 
-def _has_succeeded_model_result(
+def _has_unpublished_succeeded_model_result(
     engine: Engine, identity: WorkspaceContext, lease: RunLease
 ) -> bool:
-    """Whether this run owns a SUCCEEDED report.generate.v1 model operation for its actor.
+    """Whether this run owns an unpublished SUCCEEDED model result for its actor.
 
     A single short read: no lock upgrade, no write, no checkpoint inference. The
     ledger is authoritative, so the answer must come from the database. SUCCEEDED
@@ -254,6 +256,8 @@ def _has_succeeded_model_result(
                     WHERE o.workspace_id=:workspace AND o.task_id=:task AND o.run_id=:run
                       AND o.operation_slot='report.generate.v1' AND o.status='SUCCEEDED'
                       AND t.owner_id=:actor AND t.current_run_id=:run
+                      AND NOT EXISTS (SELECT 1 FROM model_report_publications p
+                          WHERE p.workspace_id=o.workspace_id AND p.run_id=o.run_id)
                     """
                 ),
                 {
@@ -264,6 +268,21 @@ def _has_succeeded_model_result(
                 },
             )
         )
+
+
+def _stop_model_publish_or_finish_control(
+    engine: Engine, identity: WorkspaceContext, lease: RunLease
+) -> dict | None:
+    """Stop under the primitive's locks; a concurrent cancel takes precedence over pause."""
+    try:
+        stop_model_publish_for_evidence(engine, identity, lease)
+    except ResearchTaskError as exc:
+        if exc.code not in {"task_cancelled", "task_paused"}:
+            raise
+        status = "cancelled" if exc.code == "task_cancelled" else "paused"
+        code = mark_run_finished(engine, identity, lease, status, exc.code)
+        return {"task_id": str(lease.task_id), "run_id": str(lease.run_id), "error": code}
+    return None
 
 
 def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
@@ -368,6 +387,24 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         }
     except FencedRunError:
         raise
+    except DBAPIError as exc:
+        original = exc.orig
+        primary = getattr(getattr(original, "diag", None), "message_primary", None)
+        sqlstate = getattr(original, "sqlstate", None)
+        if (
+            v2
+            and sqlstate == "42501"
+            and primary
+            in {
+                "model publish evidence unavailable",
+                "model publish authorization denied",
+            }
+            and _has_unpublished_succeeded_model_result(engine, identity, lease)
+        ):
+            control = _stop_model_publish_or_finish_control(engine, identity, lease)
+            if control is not None:
+                return control
+        raise
     except (
         GenerationError,
         SourceError,
@@ -379,14 +416,17 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         # A revoked source discovered while re-reading the seal must not destroy an
         # existing, unpublished SUCCEEDED model result. Only the v2 route with that
         # exact code and a database-confirmed SUCCEEDED operation is preserved; the
-        # original SourceError is re-raised so the run stays claimable and the
-        # caller still sees a failure. Every other branch keeps the old handling.
+        # original SourceError is re-raised after stopping for explicit keyed
+        # recovery, so the caller still sees a failure. Other errors keep their handling.
         if (
             v2
             and isinstance(exc, SourceError)
             and exc.code == "evidence_unavailable"
-            and _has_succeeded_model_result(engine, identity, lease)
+            and _has_unpublished_succeeded_model_result(engine, identity, lease)
         ):
+            control = _stop_model_publish_or_finish_control(engine, identity, lease)
+            if control is not None:
+                return control
             raise
         code = (
             exc.code

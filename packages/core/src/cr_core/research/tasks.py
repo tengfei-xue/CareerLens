@@ -694,7 +694,7 @@ def claim_run(
             text("""
             SELECT t.current_run_id,t.owner_id,t.cancel_requested,t.pause_requested,
                 t.model_ledger_required task_model,r.model_ledger_required run_model,
-                r.graph_version,r.input_snapshot
+                r.graph_version,r.input_snapshot,r.status run_status
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.current_run_id=:run FOR UPDATE OF t,r
@@ -717,6 +717,15 @@ def claim_run(
                 raise ResearchTaskError("plan_not_confirmed")
         if task.cancel_requested or task.pause_requested:
             raise FencedRunError()
+        if (
+            task.input_snapshot.get("schema_version") == "profile-plan-v2"
+            and task.run_status == "reconciling"
+        ):
+            # UNKNOWN/reconciling is the authoritative terminal outcome of a v2
+            # operation whose result can no longer be established. Reopening it
+            # would create a lease without any valid send path and mislead
+            # schedulers/observers; resume_task already rejects this state.
+            raise ResearchTaskError("model_result_unknown")
         row = (
             session.execute(
                 text("""

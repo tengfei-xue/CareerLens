@@ -41,7 +41,9 @@ def require_application_role(connection) -> None:
 
 
 @contextmanager
-def workspace_session(engine: Engine, identity: WorkspaceContext) -> Iterator[Session]:
+def workspace_session(
+    engine: Engine, identity: WorkspaceContext, *, read_only: bool = False
+) -> Iterator[Session]:
     """SET LOCAL via bound set_config(..., true); automatic commit/rollback and close.
 
     The outer connection owns the transaction. Session.commit() cannot persist or
@@ -52,6 +54,8 @@ def workspace_session(engine: Engine, identity: WorkspaceContext) -> Iterator[Se
     if not isinstance(identity, WorkspaceContext):
         raise ValueError("An explicit validated WorkspaceContext is required")
     with engine.begin() as connection:
+        if read_only:
+            connection.exec_driver_sql("SET TRANSACTION READ ONLY")
         require_application_role(connection)
         connection.execute(
             text(

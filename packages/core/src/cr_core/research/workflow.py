@@ -23,6 +23,7 @@ from cr_core.database import database_health
 from cr_core.research.generation import GenerationError
 from cr_core.research.graph import build_research_graph
 from cr_core.research.model_http import DeepSeekHTTPTransport
+from cr_core.research.model_inspection import existing_unknown_operation
 from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
 from cr_core.research.model_recovery import stop_model_publish_for_evidence
 from cr_core.research.model_v2 import (
@@ -118,6 +119,15 @@ def _execute_model_v2_claimed_run(
             "run_id": str(lease.run_id),
             "report_id": str(published.report_id),
             "operation_id": str(published.operation_id),
+        }
+    unknown = existing_unknown_operation(engine, identity, lease)
+    if unknown is not None:
+        return {
+            "task_id": str(lease.task_id),
+            "run_id": str(lease.run_id),
+            "operation_id": str(unknown),
+            "status": "reconciling",
+            "error": "model_result_unknown",
         }
     client = storage_client(settings)
     objects = SnapshotObjects(client, settings.s3_bucket)

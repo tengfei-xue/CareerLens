@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
+from cr_core.research.model_inspection import inspect_model_run
 from cr_core.research.report import ReportError, load_report
 from cr_core.research.tasks import (
     ResearchTaskError,
@@ -49,6 +50,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     status = commands.add_parser("status")
     status.add_argument("task_id", type=UUID)
+    inspect_model = commands.add_parser(
+        "inspect-model", help="只读查看模型结果和费用状态，不结算或恢复"
+    )
+    inspect_model.add_argument("task_id", type=UUID)
     report = commands.add_parser("report")
     report.add_argument("task_id", type=UUID)
     cancel = commands.add_parser("cancel")
@@ -78,6 +83,11 @@ def main(argv: list[str] | None = None) -> int:
             result = {"success": True, "task_id": str(handle.task_id), "run_id": str(handle.run_id)}
         elif args.command == "status":
             result = {"success": True, "task": get_task(engine, identity, args.task_id)}
+        elif args.command == "inspect-model":
+            result = {
+                "success": True,
+                "inspection": inspect_model_run(engine, identity, args.task_id),
+            }
         elif args.command == "report":
             result = {"success": True, "report": load_report(engine, identity, args.task_id)}
         elif args.command == "cancel":

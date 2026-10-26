@@ -24,6 +24,7 @@ from cr_core.research.ledger_coordinator import (
     unknown_operation,
 )
 from cr_core.research.ledger_json import canonical_sha256
+from cr_core.research.model_inspection import existing_unknown_operation
 from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
 from cr_core.research.model_v2 import (
     PreparedProfileReport,
@@ -507,6 +508,9 @@ async def run_v2_once(
     published = published_v2_result(engine, identity, lease.run_id)
     if published is not None:
         return published
+    unknown = existing_unknown_operation(engine, identity, lease)
+    if unknown is not None:
+        return V2ExecutionResult(None, unknown, "reconciling", "model_result_unknown")
     _checkpoint(checkpoint, identity, lease, snapshot, "prepare_run", references=references or ())
     seal_id = sealed_evidence_id(engine, identity, lease.run_id)
     if seal_id is None:

@@ -15,15 +15,26 @@ def existing_unknown_operation(
     """Read only IDs; UNKNOWN is viewable without reviving a released lease.
 
     Reconciling run/task status is what the UNKNOWN commit writes when it is the
-    first commit, so it alone identifies the authoritative outcome. A control
-    request recorded afterwards is deliberately not part of the predicate: it
-    may only record itself and must not hide the committed result. A control
-    committed first leaves the run ``running`` and therefore does not match.
+    first commit, so together with the operation status it identifies the
+    authoritative outcome. A control request recorded afterwards is deliberately
+    not part of the predicate: it may only record itself and must not hide the
+    committed result.
+
+    The same normal transaction writes both facts, so an UNKNOWN operation under
+    a task or run that is not reconciling is never a state this projection may
+    explain away. Every such state raises ``model_ledger_inconsistent``,
+    including when a control flag is recorded: a recorded control is not a
+    known-legitimate UNKNOWN path, and no caller may fall through to a
+    checkpoint or a finish on a run whose outcome is unknown.
     """
     with workspace_session(engine, identity, read_only=True) as session:
-        return session.scalar(
-            text("""
-                SELECT o.id FROM research_tasks t
+        row = (
+            session.execute(
+                text("""
+                SELECT o.id AS operation_id,t.status AS task_status,r.status AS run_status,
+                  EXISTS (SELECT 1 FROM model_report_publications p
+                    WHERE p.workspace_id=r.workspace_id AND p.run_id=r.id) AS published
+                FROM research_tasks t
                 JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.task_id=t.id
                   AND r.id=t.current_run_id
                 JOIN tool_operations o ON o.workspace_id=r.workspace_id
@@ -33,18 +44,25 @@ def existing_unknown_operation(
                   AND t.model_ledger_required AND r.model_ledger_required
                   AND r.graph_version='research-model-v2'
                   AND r.input_snapshot->>'schema_version'='profile-plan-v2'
-                  AND t.status='reconciling' AND r.status='reconciling'
                   AND o.operation_slot='report.generate.v1' AND o.status='UNKNOWN'
-                  AND NOT EXISTS (SELECT 1 FROM model_report_publications p
-                    WHERE p.workspace_id=r.workspace_id AND p.run_id=r.id)
             """),
-            {
-                "workspace": identity.workspace_id,
-                "actor": identity.actor_id,
-                "task": lease.task_id,
-                "run": lease.run_id,
-            },
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "task": lease.task_id,
+                    "run": lease.run_id,
+                },
+            )
+            .mappings()
+            .one_or_none()
         )
+    if row is None:
+        return None
+    if row["task_status"] != "reconciling" or row["run_status"] != "reconciling":
+        raise ResearchTaskError("model_ledger_inconsistent")
+    if row["published"]:
+        return None
+    return row["operation_id"]
 
 
 def inspect_model_run(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:

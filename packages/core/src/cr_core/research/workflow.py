@@ -136,9 +136,17 @@ def _project_committed_unknown(
     the UNKNOWN commit already released the lease, says nothing about the ledger.
     The ledger decides, so it is read once; if that read fails too, the original
     exception is the one the caller sees.
+
+    An inconsistent ledger is deliberately not translated: it is raised as its
+    own error so a run whose outcome cannot be established is neither reported as
+    a committed UNKNOWN nor finished under the original failure.
     """
     try:
         return _unknown_projection(engine, identity, lease)
+    except ResearchTaskError as exc:
+        if exc.code == "model_ledger_inconsistent":
+            raise
+        raise original from None
     except DBAPIError:
         raise original from None
 

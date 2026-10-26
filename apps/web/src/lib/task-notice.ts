@@ -35,6 +35,12 @@ export default function TaskNotice({ status }: { status: TaskState | null }) {
       ? "任务已暂停，尚未完成研究。请保留任务 ID，核对当前状态后再决定后续操作。"
       : "任务已取消，不代表研究成功。请保留任务 ID，核对已有记录后再决定后续操作。");
   }
+  if (status.status === "reconciling") {
+    // UNKNOWN is authoritative: the model result cannot be established, the
+    // reservation is kept and nothing may be re-sent from this view.
+    return createElement("p", { className: "notice", role: "status" },
+      "模型结果不确定，系统不会自动重新生成。请保留任务 ID，由维护者核对操作与费用记录；核对不代表已结算。");
+  }
   if (status.status !== "failed" || !status.error_code) return null;
   const [reason, nextStep] = explanations.get(status.error_code) ?? unknown;
   return createElement("div", { className: "notice", role: "alert" },

@@ -108,6 +108,25 @@ def _invoke_from_checkpoint(graph, initial_input: dict, config: dict) -> dict:
     return graph.invoke(initial_input, config, durability="sync")
 
 
+def _unknown_projection(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict | None:
+    """The authoritative UNKNOWN/reconciling outcome, whichever entry observed it.
+
+    A send classified UNKNOWN in this run writes reconciling and releases the
+    lease, so the generic failure path must report that outcome instead of
+    failing to finish a run that is no longer running.
+    """
+    operation_id = existing_unknown_operation(engine, identity, lease)
+    if operation_id is None:
+        return None
+    return {
+        "task_id": str(lease.task_id),
+        "run_id": str(lease.run_id),
+        "operation_id": str(operation_id),
+        "status": "reconciling",
+        "error": "model_result_unknown",
+    }
+
+
 def _execute_model_v2_claimed_run(
     engine: Engine, identity: WorkspaceContext, lease: RunLease, settings: Settings
 ) -> dict:
@@ -120,15 +139,9 @@ def _execute_model_v2_claimed_run(
             "report_id": str(published.report_id),
             "operation_id": str(published.operation_id),
         }
-    unknown = existing_unknown_operation(engine, identity, lease)
-    if unknown is not None:
-        return {
-            "task_id": str(lease.task_id),
-            "run_id": str(lease.run_id),
-            "operation_id": str(unknown),
-            "status": "reconciling",
-            "error": "model_result_unknown",
-        }
+    projection = _unknown_projection(engine, identity, lease)
+    if projection is not None:
+        return projection
     client = storage_client(settings)
     objects = SnapshotObjects(client, settings.s3_bucket)
     started = time.monotonic()
@@ -438,6 +451,13 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             if control is not None:
                 return control
             raise
+        if v2:
+            # A send classified UNKNOWN here already wrote the authoritative
+            # reconciling outcome and released the lease; report it instead of
+            # trying to finish a run that is no longer running.
+            projection = _unknown_projection(engine, identity, lease)
+            if projection is not None:
+                return projection
         code = (
             exc.code
             if isinstance(exc, (GenerationError, SourceError, ResearchTaskError))

@@ -47,6 +47,7 @@ button:hover:not(:disabled) { background: #1e4e3f; }
 .muted { color: #687771; font-size: 13px; line-height: 1.6; }
 .status { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 3px; background: #e4ece7; color: #315446; font-size: 12px; font-weight: 700; }
 .status-failed, .status-cancelled { background: #f6e8e2; color: #8c3f2c; }
+.status-reconciling { background: #eee9f3; color: #55406b; }
 .status-partial, .status-paused { background: #f5efdd; color: #755b1f; }
 .task-meta { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0 0 16px; }
 .task-meta div { min-width: 180px; }

@@ -23,7 +23,7 @@ export type ResearchStatus = {
 };
 
 export type RequestIdentity = { taskId: string; goal: string; sourceUrls: string[] };
-const TASK_STATUSES = new Set(["waiting_user", "queued", "running", "paused", "succeeded", "partial", "failed", "cancelled"]);
+const TASK_STATUSES = new Set(["waiting_user", "queued", "running", "reconciling", "paused", "succeeded", "partial", "failed", "cancelled"]);
 
 export function resolveRequestIdentity(
   previous: RequestIdentity | null,

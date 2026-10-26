@@ -49,7 +49,7 @@ export default function Home() {
         if (generation.current !== current) return;
         setStatus(next);
         setError(null);
-        if (["succeeded", "partial", "failed", "cancelled", "paused"].includes(next.status)) {
+        if (["succeeded", "partial", "failed", "cancelled", "paused", "reconciling"].includes(next.status)) {
           if (next.status === "succeeded" || next.status === "partial") {
             try {
               setReport(await fetchResearchReport(id));
@@ -86,7 +86,7 @@ export default function Home() {
         generation.current += 1;
         setBusy(false);
         setPollingPaused(true);
-      } else if (pollingPaused && !status?.status.match(/^(succeeded|partial|failed|cancelled|paused)$/)) {
+      } else if (pollingPaused && !status?.status.match(/^(succeeded|partial|failed|cancelled|paused|reconciling)$/)) {
         startPolling(taskId);
       }
     };
@@ -127,7 +127,7 @@ export default function Home() {
     }
   }
 
-  const terminal = status && ["succeeded", "partial", "failed", "cancelled", "paused"].includes(status.status);
+  const terminal = status && ["succeeded", "partial", "failed", "cancelled", "paused", "reconciling"].includes(status.status);
   const selectedSources = sourceUrls.map((url) => url.trim()).filter(Boolean);
   const sourcesChanged = !!submittedSources && JSON.stringify(selectedSources) !== JSON.stringify(submittedSources);
 
@@ -183,7 +183,7 @@ export default function Home() {
 }
 
 function statusLabel(value: string) {
-  const labels: Record<string, string> = { waiting_user: "待用户确认", queued: "排队中", running: "运行中", paused: "已暂停", succeeded: "已完成", partial: "部分完成", failed: "失败", cancelled: "已取消" };
+  const labels: Record<string, string> = { waiting_user: "待用户确认", queued: "排队中", running: "运行中", reconciling: "结果待核对", paused: "已暂停", succeeded: "已完成", partial: "部分完成", failed: "失败", cancelled: "已取消" };
   return labels[value] ?? "状态不可识别";
 }
 

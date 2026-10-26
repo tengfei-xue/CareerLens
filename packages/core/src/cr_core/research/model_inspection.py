@@ -12,7 +12,14 @@ from cr_core.tenancy import WorkspaceContext, workspace_session
 def existing_unknown_operation(
     engine: Engine, identity: WorkspaceContext, lease: RunLease
 ) -> UUID | None:
-    """Read only IDs; UNKNOWN is viewable without reviving a released lease."""
+    """Read only IDs; UNKNOWN is viewable without reviving a released lease.
+
+    Reconciling run/task status is what the UNKNOWN commit writes when it is the
+    first commit, so it alone identifies the authoritative outcome. A control
+    request recorded afterwards is deliberately not part of the predicate: it
+    may only record itself and must not hide the committed result. A control
+    committed first leaves the run ``running`` and therefore does not match.
+    """
     with workspace_session(engine, identity, read_only=True) as session:
         return session.scalar(
             text("""
@@ -27,7 +34,6 @@ def existing_unknown_operation(
                   AND r.graph_version='research-model-v2'
                   AND r.input_snapshot->>'schema_version'='profile-plan-v2'
                   AND t.status='reconciling' AND r.status='reconciling'
-                  AND NOT t.cancel_requested AND NOT t.pause_requested
                   AND o.operation_slot='report.generate.v1' AND o.status='UNKNOWN'
                   AND NOT EXISTS (SELECT 1 FROM model_report_publications p
                     WHERE p.workspace_id=r.workspace_id AND p.run_id=r.id)

@@ -127,6 +127,22 @@ def _unknown_projection(engine: Engine, identity: WorkspaceContext, lease: RunLe
     }
 
 
+def _project_committed_unknown(
+    engine: Engine, identity: WorkspaceContext, lease: RunLease, original: BaseException
+) -> dict | None:
+    """Answer a failure with a committed UNKNOWN without replacing that failure.
+
+    A checkpoint write rejected by the lease trigger, or a finish refused because
+    the UNKNOWN commit already released the lease, says nothing about the ledger.
+    The ledger decides, so it is read once; if that read fails too, the original
+    exception is the one the caller sees.
+    """
+    try:
+        return _unknown_projection(engine, identity, lease)
+    except DBAPIError:
+        raise original from None
+
+
 def _execute_model_v2_claimed_run(
     engine: Engine, identity: WorkspaceContext, lease: RunLease, settings: Settings
 ) -> dict:
@@ -408,7 +424,11 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             "run_id": str(lease.run_id),
             "report_id": str(report_id),
         }
-    except FencedRunError:
+    except FencedRunError as exc:
+        if v2:
+            projection = _project_committed_unknown(engine, identity, lease, exc)
+            if projection is not None:
+                return projection
         raise
     except DBAPIError as exc:
         original = exc.orig
@@ -427,6 +447,12 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             control = _stop_model_publish_or_finish_control(engine, identity, lease)
             if control is not None:
                 return control
+        if v2:
+            # A checkpoint rejected by the lease trigger can follow an UNKNOWN
+            # commit; the ledger, not the rejected write, states the outcome.
+            projection = _project_committed_unknown(engine, identity, lease, exc)
+            if projection is not None:
+                return projection
         raise
     except (
         GenerationError,
@@ -455,7 +481,7 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             # A send classified UNKNOWN here already wrote the authoritative
             # reconciling outcome and released the lease; report it instead of
             # trying to finish a run that is no longer running.
-            projection = _unknown_projection(engine, identity, lease)
+            projection = _project_committed_unknown(engine, identity, lease, exc)
             if projection is not None:
                 return projection
         code = (
@@ -470,7 +496,13 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         )
         try:
             mark_run_finished(engine, identity, lease, status, code)
-        except FencedRunError:
+        except FencedRunError as fenced:
+            # A refused finish is also just a lost race: if this run's UNKNOWN
+            # already committed, that is the outcome, not the fencing refusal.
+            if v2:
+                projection = _project_committed_unknown(engine, identity, lease, fenced)
+                if projection is not None:
+                    return projection
             raise
         return {"task_id": str(lease.task_id), "run_id": str(lease.run_id), "error": code}
     finally:

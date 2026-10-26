@@ -562,17 +562,10 @@ async def run_v2_once(
     else:
         operation_id = operation["id"]
         if operation["status"] == "UNKNOWN":
-            _checkpoint(
-                checkpoint,
-                identity,
-                lease,
-                snapshot,
-                "classify_unknown",
-                references=sealed_refs,
-                evidence_set_id=seal_id,
-                operation_id=operation_id,
-                error_code="model_result_unknown",
-            )
+            # The UNKNOWN commit already classified this operation, and when it was
+            # the first commit it also released the lease and made reconciling
+            # authoritative. Re-checkpointing the classification would need that
+            # released lease, so the write could only fail and mask the outcome.
             return V2ExecutionResult(None, operation_id, "reconciling", "model_result_unknown")
         if operation["status"] == "SUCCEEDED":
             _checkpoint(
@@ -654,17 +647,21 @@ async def run_v2_once(
             ),
         )
     except GenerationError as exc:
-        _checkpoint(
-            checkpoint,
-            identity,
-            lease,
-            snapshot,
-            "classify_unknown" if exc.outcome == "unknown" else "checkpoint_finalize",
-            references=sealed_refs,
-            evidence_set_id=seal_id,
-            operation_id=operation_id,
-            error_code=exc.code,
-        )
+        if exc.outcome != "unknown":
+            _checkpoint(
+                checkpoint,
+                identity,
+                lease,
+                snapshot,
+                "checkpoint_finalize",
+                references=sealed_refs,
+                evidence_set_id=seal_id,
+                operation_id=operation_id,
+                error_code=exc.code,
+            )
+        # An unknown outcome is already committed to the ledger as UNKNOWN by the
+        # send that lost its response. Checkpointing it would need the lease that
+        # commit released, so the write could only fail and hide the result.
         raise
     del draft
     _checkpoint(

@@ -39,8 +39,10 @@ export function resolveRequestIdentity(
 
 type CreatedTask = { task_id: string; run_id: string; generation: number };
 type Claim = { id: string; type: string; review_status: string; text: string; citation_ids: string[] };
+export const REPORT_SCHEMA_VERSION = "research-report-v1";
+
 export type ResearchReport = {
-  body_json: { adapter: string; goal: string; claims: Claim[]; unknowns: string[] };
+  body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[] };
   citations: Array<{
     ordinal: number;
     source_id: string;
@@ -96,7 +98,8 @@ export async function fetchResearchStatus(taskId: string): Promise<ResearchStatu
 export async function fetchResearchReport(taskId: string): Promise<ResearchReport> {
   const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/report`));
   const body = record(data.body_json);
-  if (!string(body.adapter) || !string(body.goal) || !Array.isArray(body.claims) || !Array.isArray(body.unknowns) || !Array.isArray(data.citations)) {
+  if (body.schema_version !== REPORT_SCHEMA_VERSION || !string(body.adapter) || !string(body.goal) ||
+      !Array.isArray(body.claims) || !Array.isArray(body.unknowns) || !Array.isArray(data.citations)) {
     throw new Error("Invalid response");
   }
   const claims = body.claims.map((raw): Claim => {
@@ -113,7 +116,8 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
       chunk_id: citation.chunk_id, quote: citation.quote, locator_json: record(citation.locator_json) };
   });
   if (!body.unknowns.every(string)) throw new Error("Invalid response");
-  return { body_json: { adapter: body.adapter, goal: body.goal, claims, unknowns: body.unknowns }, citations };
+  return { body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
+    claims, unknowns: body.unknowns }, citations };
 }
 
 export type PlanBudget = { max_rounds: number; max_results: number; timeout_seconds: number };

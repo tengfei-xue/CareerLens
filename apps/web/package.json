@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "node scripts/start.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/research-api.test.ts src/lib/task-notice.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/research-api.test.ts src/lib/research-api-real-report.test.ts src/lib/task-notice.test.ts"
   },
   "dependencies": {"next": "16.4.2", "react": "19.3.1", "react-dom": "19.3.1"},
   "devDependencies": {

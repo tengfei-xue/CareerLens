@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import ProfilePlanForm from "./profile-plan-form";
+import ReportView from "../lib/report-view";
 import TaskNotice from "../lib/task-notice";
 import {
   ApiError,
@@ -185,32 +186,4 @@ export default function Home() {
 function statusLabel(value: string) {
   const labels: Record<string, string> = { waiting_user: "待用户确认", queued: "排队中", running: "运行中", reconciling: "结果待核对", paused: "已暂停", succeeded: "已完成", partial: "部分完成", failed: "失败", cancelled: "已取消" };
   return labels[value] ?? "状态不可识别";
-}
-
-function ReportView({ report }: { report: ResearchReport }) {
-  return <section className="report-section" aria-labelledby="report-heading">
-    <div className="section-heading"><div><p className="eyebrow">研究结果</p><h2 id="report-heading">报告与引用</h2></div>
-      <span className="muted">{report.body_json.adapter === "deterministic-copy-v1" ? "原文整理" : "研究报告"}</span></div>
-    <p className="report-goal">{report.body_json.goal}</p>
-    {report.body_json.claims.length === 0 && <p className="notice">没有可核验的资料命中，当前结论未知。</p>}
-    <div className="claims">{report.body_json.claims.map((claim) => <article className="claim" key={claim.id}>
-      <div className="claim-heading"><span>{claim.type === "unknown" ? "未知" : claim.type === "inference" ? "推断" : "资料事实"}</span><span className={`review review-${claim.review_status}`}>{reviewLabel(claim.review_status)}</span></div>
-      <p>{claim.text}</p>
-      {report.citations.filter((citation) => claim.citation_ids.includes(citation.chunk_id)).map((citation) => <blockquote key={`${citation.chunk_id}-${citation.ordinal}`}>
-        <p>{citation.quote}</p><dl><div><dt>来源</dt><dd>{citation.source_id}</dd></div><div><dt>版本</dt><dd>{citation.source_version_id}</dd></div>
-          <div><dt>定位</dt><dd>{formatLocator(citation.locator_json)}</dd></div></dl>
-      </blockquote>)}
-    </article>)}</div>
-    {report.body_json.unknowns.length > 0 && <div className="unknowns"><h3>尚未确认</h3><ul>{report.body_json.unknowns.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>}
-  </section>;
-}
-
-function reviewLabel(value: string) { return value === "verified" ? "已核验" : value === "unverified" ? "未核验" : "未知"; }
-function formatLocator(value: Record<string, unknown>) {
-  const start = value.line_start;
-  const end = value.line_end;
-  const lines = typeof start === "number" && typeof end === "number" ? `行 ${start}-${end}` : null;
-  const snapshot = typeof value.snapshot_sha256 === "string" ? `快照 ${value.snapshot_sha256.slice(0, 12)}` : null;
-  const source = value.source && typeof value.source === "object" ? `来源定位 ${JSON.stringify(value.source)}` : null;
-  return [lines, snapshot, source].filter(Boolean).join(" · ") || JSON.stringify(value) || "未提供";
 }

@@ -8,9 +8,11 @@ responses remain local variables of the adapter call.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 from dataclasses import dataclass
-from typing import Any, Literal, Mapping, TypedDict
+from functools import partial
+from typing import Any, Awaitable, Callable, Literal, Mapping, TypedDict
 from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
@@ -191,14 +193,14 @@ def checkpoint_state(**values: Any) -> dict[str, Any]:
     return validate_checkpoint_state(values)
 
 
-def build_model_v2_graph():
-    """Build a minimal ID-only graph boundary used by the execution unit.
+ModelV2NodeRunner = Callable[
+    [str, ModelCheckpointState],
+    dict[str, Any] | Awaitable[dict[str, Any]],
+]
+ModelV2RouteRunner = Callable[[str, ModelCheckpointState], str]
 
-    Execution stages are supplied by G1-C.  Keeping this graph small prevents
-    LangGraph from serializing request bodies or provider responses while still
-    making checkpoint compatibility an explicit graph contract.
-    """
 
+def _checkpoint_only_graph():
     def validate_node(state: ModelCheckpointState) -> dict[str, Any]:
         return validate_checkpoint_state(state)
 
@@ -206,6 +208,55 @@ def build_model_v2_graph():
     graph.add_node("validate_checkpoint", validate_node)
     graph.add_edge(START, "validate_checkpoint")
     graph.add_edge("validate_checkpoint", END)
+    return graph
+
+
+def build_model_v2_graph(
+    node_runner: ModelV2NodeRunner | None = None,
+    route_runner: ModelV2RouteRunner | None = None,
+):
+    """Build the ID-only model-v2 graph.
+
+    With no runner this preserves the checkpoint-only compatibility graph used by
+    the saver tests.  Production execution supplies one handler per ADR-0015
+    node plus the conditional router; node outputs are validated again before
+    LangGraph can persist them.
+    """
+
+    if node_runner is None:
+        return _checkpoint_only_graph()
+    if route_runner is None:
+        raise ValueError("model_v2_route_runner_required")
+
+    def validate_node(state: ModelCheckpointState) -> dict[str, Any]:
+        return validate_checkpoint_state(state)
+
+    async def run_node(node: str, state: ModelCheckpointState) -> dict[str, Any]:
+        output = node_runner(node, state)
+        if inspect.isawaitable(output):
+            output = await output
+        return validate_checkpoint_state({**state, **output})
+
+    def route(source: str, state: ModelCheckpointState) -> str:
+        return route_runner(source, state)
+
+    graph = StateGraph(ModelCheckpointState)
+    graph.add_node("validate_checkpoint", validate_node)
+    for name in sorted(_STEPS):
+        graph.add_node(name, partial(run_node, name))
+    graph.add_edge(START, "validate_checkpoint")
+    graph.add_edge("validate_checkpoint", "prepare_run")
+    graph.add_conditional_edges("prepare_run", partial(route, "prepare_run"))
+    graph.add_edge("read_authorization", "collect_retrieve")
+    graph.add_conditional_edges("collect_retrieve", partial(route, "collect_retrieve"))
+    graph.add_conditional_edges("seal_evidence", partial(route, "seal_evidence"))
+    graph.add_edge("prepare_operation", "invoke_model")
+    graph.add_conditional_edges("invoke_model", partial(route, "invoke_model"))
+    graph.add_edge("reuse", "finalize")
+    graph.add_edge("finalize", "return_published")
+    graph.add_edge("return_published", END)
+    graph.add_edge("classify_unknown", END)
+    graph.add_edge("checkpoint_finalize", END)
     return graph
 
 

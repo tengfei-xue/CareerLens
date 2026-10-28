@@ -33,7 +33,6 @@ from cr_core.research.model_v2 import (
 )
 from cr_core.research.model_v2_runtime import (
     published_v2_result,
-    restore_from_seal,
     run_v2_once,
     sealed_evidence_id,
     validate_recovery_bindings,
@@ -189,13 +188,11 @@ def _execute_model_v2_claimed_run(
                 ):
                     raise ResearchTaskError("model_checkpoint_incompatible")
 
-            references: tuple[EvidenceReference, ...] = ()
             existing_seal_id = sealed_evidence_id(engine, identity, lease.run_id)
             if prior is not None:
                 validate_recovery_bindings(engine, identity, lease, prior, existing_seal_id)
-            if existing_seal_id is not None:
-                references = restore_from_seal(engine, identity, existing_seal_id, objects)
-            else:
+
+            def collect() -> tuple[EvidenceReference, ...]:
                 model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
                 if not model_dir:
                     raise SourceError("model_unavailable")
@@ -233,7 +230,7 @@ def _execute_model_v2_claimed_run(
                     top_k=lease.budget.get("max_results", 10),
                     source_version_ids=tuple(source_version_ids),
                 )
-                references = tuple(
+                return tuple(
                     EvidenceReference(
                         source_id=hit.source_id,
                         source_version_id=hit.source_version_id,
@@ -257,7 +254,7 @@ def _execute_model_v2_claimed_run(
                     identity,
                     lease,
                     DeepSeekHTTPTransport(),
-                    references=references,
+                    collect=collect,
                     objects=objects,
                     checkpoint=checkpoint,
                 )

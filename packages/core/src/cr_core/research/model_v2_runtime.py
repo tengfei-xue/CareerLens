@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Protocol
 from uuid import UUID
 
+from langgraph.graph import END
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
@@ -28,6 +29,7 @@ from cr_core.research.model_inspection import existing_unknown_operation
 from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
 from cr_core.research.model_v2 import (
     PreparedProfileReport,
+    build_model_v2_graph,
     checkpoint_state,
     decode_profile_report,
     evidence_items,
@@ -181,6 +183,37 @@ def validate_recovery_bindings(
             raise ResearchTaskError("model_checkpoint_incompatible")
 
 
+def _checkpoint_value(
+    identity: WorkspaceContext,
+    lease: RunLease,
+    snapshot: ModelPlanSnapshot,
+    step: str,
+    *,
+    references: tuple[EvidenceReference, ...] = (),
+    evidence_set_id: UUID | None = None,
+    operation_id: UUID | None = None,
+    report_id: UUID | None = None,
+    error_code: str | None = None,
+) -> dict[str, Any]:
+    source_version_ids = list(dict.fromkeys(str(ref.source_version_id) for ref in references))
+    evidence_chunk_ids = list(dict.fromkeys(str(ref.chunk_id) for ref in references))
+    return checkpoint_state(
+        workspace_id=str(identity.workspace_id),
+        task_id=str(lease.task_id),
+        run_id=str(lease.run_id),
+        plan_revision=snapshot.plan.revision,
+        plan_digest=model_plan_digest(snapshot),
+        source_version_ids=source_version_ids,
+        evidence_set_id=str(evidence_set_id) if evidence_set_id else None,
+        evidence_chunk_ids=evidence_chunk_ids,
+        model_operation_id=str(operation_id) if operation_id else None,
+        result_operation_id=str(operation_id) if operation_id else None,
+        report_id=str(report_id) if report_id else None,
+        step_id=step,
+        error_code=error_code,
+    )
+
+
 def _checkpoint(
     callback: CheckpointCallback | None,
     identity: WorkspaceContext,
@@ -193,29 +226,21 @@ def _checkpoint(
     operation_id: UUID | None = None,
     report_id: UUID | None = None,
     error_code: str | None = None,
-) -> None:
-    if callback is None:
-        return
-    source_version_ids = list(dict.fromkeys(str(ref.source_version_id) for ref in references))
-    evidence_chunk_ids = list(dict.fromkeys(str(ref.chunk_id) for ref in references))
-    callback(
+) -> dict[str, Any]:
+    value = _checkpoint_value(
+        identity,
+        lease,
+        snapshot,
         step,
-        checkpoint_state(
-            workspace_id=str(identity.workspace_id),
-            task_id=str(lease.task_id),
-            run_id=str(lease.run_id),
-            plan_revision=snapshot.plan.revision,
-            plan_digest=model_plan_digest(snapshot),
-            source_version_ids=source_version_ids,
-            evidence_set_id=str(evidence_set_id) if evidence_set_id else None,
-            evidence_chunk_ids=evidence_chunk_ids,
-            model_operation_id=str(operation_id) if operation_id else None,
-            result_operation_id=str(operation_id) if operation_id else None,
-            report_id=str(report_id) if report_id else None,
-            step_id=step,
-            error_code=error_code,
-        ),
+        references=references,
+        evidence_set_id=evidence_set_id,
+        operation_id=operation_id,
+        report_id=report_id,
+        error_code=error_code,
     )
+    if callback is not None:
+        callback(step, value)
+    return value
 
 
 def _account_binding(
@@ -256,15 +281,11 @@ def _account_binding(
     }
 
 
-def _prepare(
-    engine: Engine,
-    identity: WorkspaceContext,
-    lease: RunLease,
-    snapshot: ModelPlanSnapshot,
-    references: tuple[EvidenceReference, ...],
-) -> tuple[PreparedOperation, PreparedProfileReport, GenerationConfig, GenerationBudget]:
+def _authorization_config(
+    engine: Engine, identity: WorkspaceContext, lease: RunLease
+) -> dict[str, Any]:
     with workspace_session(engine, identity) as session:
-        config = dict(
+        return dict(
             session.execute(
                 text(
                     """
@@ -276,6 +297,18 @@ def _prepare(
                 {"workspace": identity.workspace_id, "run": lease.run_id},
             ).scalar_one()
         )
+
+
+def _prepare(
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    snapshot: ModelPlanSnapshot,
+    references: tuple[EvidenceReference, ...],
+    *,
+    config: dict[str, Any] | None = None,
+) -> tuple[PreparedOperation, PreparedProfileReport, GenerationConfig, GenerationBudget]:
+    config = dict(config) if config is not None else _authorization_config(engine, identity, lease)
     generation_config = _generation_config(config)
     budget = _generation_budget(snapshot)
     prepared_report = prepare_profile_report(snapshot, references, generation_config, budget)
@@ -494,6 +527,367 @@ def restore_from_seal(
     return references
 
 
+class _V2GraphStop(Exception):
+    pass
+
+
+class _V2GraphRuntime:
+    def __init__(
+        self,
+        engine: Engine,
+        identity: WorkspaceContext,
+        lease: RunLease,
+        snapshot: ModelPlanSnapshot,
+        transport: ModelTransport,
+        *,
+        references: tuple[EvidenceReference, ...] | None,
+        objects: SnapshotObjects | None,
+        collect: Callable[[], tuple[EvidenceReference, ...]] | None,
+        checkpoint: CheckpointCallback | None,
+    ) -> None:
+        self.engine = engine
+        self.identity = identity
+        self.lease = lease
+        self.snapshot = snapshot
+        self.transport = transport
+        self.references = tuple(references or ())
+        self.objects = objects
+        self.collect = collect
+        self.checkpoint = checkpoint
+        self.route_action: str | None = None
+        self.result: V2ExecutionResult | None = None
+        self.exception: BaseException | None = None
+        self.authorization_config: dict[str, Any] | None = None
+        self.seal_id: UUID | None = None
+        self.sealed_refs: tuple[EvidenceReference, ...] = ()
+        self.operation: dict[str, Any] | None = None
+        self.prepared: PreparedOperation | None = None
+        self.prepared_report: PreparedProfileReport | None = None
+        self.generation_config: GenerationConfig | None = None
+        self.failure_code: str | None = None
+
+    def _step(
+        self,
+        step: str,
+        *,
+        references: tuple[EvidenceReference, ...] = (),
+        evidence_set_id: UUID | None = None,
+        operation_id: UUID | None = None,
+        report_id: UUID | None = None,
+        error_code: str | None = None,
+    ) -> dict[str, Any]:
+        return _checkpoint(
+            self.checkpoint,
+            self.identity,
+            self.lease,
+            self.snapshot,
+            step,
+            references=references,
+            evidence_set_id=evidence_set_id,
+            operation_id=operation_id,
+            report_id=report_id,
+            error_code=error_code,
+        )
+
+    def route(self, source: str, state: dict[str, Any]) -> str:
+        del state
+        action = self.route_action
+        self.route_action = None
+        if action is None:
+            raise RuntimeError(f"model-v2 route missing after {source}")
+        return action
+
+    def _operation_id(self, state: dict[str, Any]) -> UUID:
+        if state["model_operation_id"] is not None:
+            return UUID(state["model_operation_id"])
+        if self.operation is None:
+            raise ResearchTaskError("model_checkpoint_incompatible")
+        return UUID(str(self.operation["id"]))
+
+    def _seal_id(self, state: dict[str, Any]) -> UUID:
+        if state["evidence_set_id"] is not None:
+            return UUID(state["evidence_set_id"])
+        if self.seal_id is None:
+            raise ResearchTaskError("model_checkpoint_incompatible")
+        return self.seal_id
+
+    def _route_operation(self) -> None:
+        if self.operation is None:
+            self.route_action = "prepare_operation"
+            return
+        status = self.operation["status"]
+        if status == "PREPARED":
+            self.route_action = "invoke_model"
+            return
+        if status == "SUCCEEDED":
+            self.route_action = "reuse"
+            return
+        if status == "FAILED":
+            self.failure_code = self.operation.get("error_code") or "model_result_invalid"
+            self.route_action = "checkpoint_finalize"
+            return
+        if status == "UNKNOWN":
+            self.result = V2ExecutionResult(
+                None, UUID(str(self.operation["id"])), "reconciling", "model_result_unknown"
+            )
+            self.route_action = "classify_unknown"
+            return
+        self.result = V2ExecutionResult(None, UUID(str(self.operation["id"])), str(status).lower())
+        self.route_action = END
+
+    def _prepare_run(self, state: dict[str, Any]) -> dict[str, Any]:
+        self.seal_id = sealed_evidence_id(self.engine, self.identity, self.lease.run_id)
+        self.operation = _operation(self.engine, self.identity, self.lease.run_id)
+        self.route_action = "seal_evidence" if self.seal_id is not None else "read_authorization"
+        return self._step("prepare_run", references=self.references)
+
+    def _read_authorization(self, state: dict[str, Any]) -> dict[str, Any]:
+        del state
+        assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+        self.authorization_config = _authorization_config(self.engine, self.identity, self.lease)
+        return self._step("read_authorization", references=self.references)
+
+    def _collect_retrieve(self, state: dict[str, Any]) -> dict[str, Any]:
+        del state
+        assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+        if not self.references and self.collect is not None:
+            self.references = tuple(self.collect())
+        if not self.references:
+            self.failure_code = "model_evidence_missing"
+            self.exception = GenerationError("model_evidence_missing", outcome="not_sent")
+            self.route_action = "checkpoint_finalize"
+        else:
+            self.route_action = "seal_evidence"
+        return self._step("collect_retrieve", references=self.references)
+
+    def _seal_evidence(self, state: dict[str, Any]) -> dict[str, Any]:
+        del state
+        if self.seal_id is None:
+            assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+            if not self.references:
+                self.failure_code = "model_evidence_missing"
+                self.exception = GenerationError("model_evidence_missing", outcome="not_sent")
+                self.route_action = "checkpoint_finalize"
+                return self._step("seal_evidence")
+            self.seal_id = seal_evidence(self.engine, self.identity, self.lease, self.references)
+        self.sealed_refs = restore_from_seal(self.engine, self.identity, self.seal_id, self.objects)
+        self.operation = _operation(self.engine, self.identity, self.lease.run_id)
+        value = self._step(
+            "seal_evidence",
+            references=self.sealed_refs,
+            evidence_set_id=self.seal_id,
+        )
+        self._route_operation()
+        return value
+
+    def _prepare_operation(self, state: dict[str, Any]) -> dict[str, Any]:
+        del state
+        assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+        (
+            self.prepared,
+            self.prepared_report,
+            self.generation_config,
+            _,
+        ) = _prepare(
+            self.engine,
+            self.identity,
+            self.lease,
+            self.snapshot,
+            self.sealed_refs,
+            config=self.authorization_config,
+        )
+        self.operation = _operation(self.engine, self.identity, self.lease.run_id)
+        return self._step(
+            "prepare_operation",
+            references=self.sealed_refs,
+            evidence_set_id=self.seal_id,
+            operation_id=self.prepared.operation_id,
+        )
+
+    async def _invoke_model(self, state: dict[str, Any]) -> dict[str, Any]:
+        self.operation = _operation(self.engine, self.identity, self.lease.run_id)
+        if self.operation is None:
+            self.route_action = "prepare_operation"
+            return {}
+        status = self.operation["status"]
+        operation_id = UUID(str(self.operation["id"]))
+        if status == "SUCCEEDED":
+            self.route_action = "reuse"
+            return {}
+        if status == "FAILED":
+            self.failure_code = self.operation.get("error_code") or "model_result_invalid"
+            self.route_action = "checkpoint_finalize"
+            return {}
+        if status == "UNKNOWN":
+            self.result = V2ExecutionResult(
+                None, operation_id, "reconciling", "model_result_unknown"
+            )
+            self.route_action = "classify_unknown"
+            return {}
+        if status != "PREPARED":
+            # STARTED is already checkpointed as seal_evidence.  Preserve the
+            # existing ledger-first behavior: do not write a new checkpoint for
+            # a wait/expired classification that may have released its lease.
+            self.result = V2ExecutionResult(None, operation_id, str(status).lower())
+            self.route_action = END
+            return {}
+
+        assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+        if self.prepared is None or self.prepared.operation_id != operation_id:
+            (
+                self.prepared,
+                self.prepared_report,
+                self.generation_config,
+                _,
+            ) = _prepare(
+                self.engine,
+                self.identity,
+                self.lease,
+                self.snapshot,
+                self.sealed_refs,
+                config=self.authorization_config,
+            )
+        if self.prepared.operation_id != operation_id:
+            raise ResearchTaskError("model_checkpoint_incompatible")
+        value = self._step(
+            "invoke_model",
+            references=self.sealed_refs,
+            evidence_set_id=self.seal_id,
+            operation_id=operation_id,
+        )
+        try:
+            await execute_v2_once(
+                self.engine,
+                self.identity,
+                self.lease,
+                self.prepared,
+                self.prepared_report,
+                self.generation_config,
+                self.transport,
+                restore_quote=(
+                    lambda ref: (
+                        read_evidence(self.engine, self.identity, self.objects, ref)
+                        if self.objects is not None
+                        else ref.text
+                    )
+                ),
+            )
+        except GenerationError as exc:
+            if exc.outcome == "unknown":
+                self.exception = exc
+                self.route_action = "classify_unknown"
+                return value
+            self.failure_code = exc.code
+            self.exception = exc
+            self.route_action = "checkpoint_finalize"
+            return value
+        self.route_action = "finalize"
+        return value
+
+    def _reuse(self, state: dict[str, Any]) -> dict[str, Any]:
+        del state
+        self.operation = _operation(self.engine, self.identity, self.lease.run_id)
+        if self.operation is None or self.operation["status"] != "SUCCEEDED":
+            raise ResearchTaskError("model_checkpoint_incompatible")
+        return self._step(
+            "reuse",
+            references=self.sealed_refs,
+            evidence_set_id=self.seal_id,
+            operation_id=UUID(str(self.operation["id"])),
+        )
+
+    def _finalize(self, state: dict[str, Any]) -> dict[str, Any]:
+        operation_id = self._operation_id(state)
+        return self._step(
+            "finalize",
+            references=self.sealed_refs,
+            evidence_set_id=self._seal_id(state),
+            operation_id=operation_id,
+        )
+
+    def _return_published(self, state: dict[str, Any]) -> dict[str, Any]:
+        operation_id = self._operation_id(state)
+        seal_id = self._seal_id(state)
+        published = _publish(self.engine, self.identity, self.lease, operation_id, seal_id)
+        report_id = UUID(published["report_id"])
+        try:
+            value = self._step(
+                "return_published",
+                references=self.sealed_refs,
+                evidence_set_id=seal_id,
+                operation_id=operation_id,
+                report_id=report_id,
+            )
+        except Exception:
+            try:
+                load_published_report(self.engine, self.identity, self.lease.run_id)
+            except Exception:
+                raise
+            value = _checkpoint_value(
+                self.identity,
+                self.lease,
+                self.snapshot,
+                "return_published",
+                references=self.sealed_refs,
+                evidence_set_id=seal_id,
+                operation_id=operation_id,
+                report_id=report_id,
+            )
+        self.result = V2ExecutionResult(report_id, operation_id, "succeeded")
+        return value
+
+    def _checkpoint_finalize(self, state: dict[str, Any]) -> dict[str, Any]:
+        operation_id = (
+            self._operation_id(state)
+            if state["model_operation_id"] is not None or self.operation is not None
+            else None
+        )
+        error_code = self.failure_code or "model_result_invalid"
+        value = self._step(
+            "checkpoint_finalize",
+            references=self.sealed_refs,
+            evidence_set_id=self.seal_id,
+            operation_id=operation_id,
+            error_code=error_code,
+        )
+        if self.result is None and self.exception is None:
+            self.result = V2ExecutionResult(None, operation_id, "failed", error_code)
+        return value
+
+    def _classify_unknown(self, state: dict[str, Any]) -> dict[str, Any]:
+        if self.result is None:
+            operation_id = self._operation_id(state) if state["model_operation_id"] else None
+            self.result = V2ExecutionResult(
+                None, operation_id, "reconciling", "model_result_unknown"
+            )
+        raise _V2GraphStop
+
+    async def node(self, name: str, state: dict[str, Any]) -> dict[str, Any]:
+        if name == "prepare_run":
+            return self._prepare_run(state)
+        if name == "read_authorization":
+            return self._read_authorization(state)
+        if name == "collect_retrieve":
+            return self._collect_retrieve(state)
+        if name == "seal_evidence":
+            return self._seal_evidence(state)
+        if name == "prepare_operation":
+            return self._prepare_operation(state)
+        if name == "invoke_model":
+            return await self._invoke_model(state)
+        if name == "reuse":
+            return self._reuse(state)
+        if name == "finalize":
+            return self._finalize(state)
+        if name == "return_published":
+            return self._return_published(state)
+        if name == "classify_unknown":
+            return self._classify_unknown(state)
+        if name == "checkpoint_finalize":
+            return self._checkpoint_finalize(state)
+        raise RuntimeError(f"unknown model-v2 node {name}")
+
+
 async def run_v2_once(
     engine: Engine,
     identity: WorkspaceContext,
@@ -502,6 +896,7 @@ async def run_v2_once(
     *,
     references: tuple[EvidenceReference, ...] | None = None,
     objects: SnapshotObjects | None = None,
+    collect: Callable[[], tuple[EvidenceReference, ...]] | None = None,
     checkpoint: CheckpointCallback | None = None,
 ) -> V2ExecutionResult:
     snapshot = _snapshot(lease)
@@ -511,186 +906,51 @@ async def run_v2_once(
     unknown = existing_unknown_operation(engine, identity, lease)
     if unknown is not None:
         return V2ExecutionResult(None, unknown, "reconciling", "model_result_unknown")
-    _checkpoint(checkpoint, identity, lease, snapshot, "prepare_run", references=references or ())
-    seal_id = sealed_evidence_id(engine, identity, lease.run_id)
-    if seal_id is None:
-        # A control request must win before a new seal is created.  Recovery
-        # with an existing seal remains read-only and may proceed to classify
-        # UNKNOWN or reuse a publication after the old lease was released.
-        assert_run_continues(engine, identity, lease, time.monotonic())
-        if not references:
-            _checkpoint(
-                checkpoint,
-                identity,
-                lease,
-                snapshot,
-                "checkpoint_finalize",
-                error_code="model_evidence_missing",
-            )
-            raise GenerationError("model_evidence_missing", outcome="not_sent")
-        seal_id = seal_evidence(engine, identity, lease, references)
-    sealed_refs = restore_from_seal(engine, identity, seal_id, objects)
-    _checkpoint(
-        checkpoint,
+
+    runtime = _V2GraphRuntime(
+        engine,
         identity,
         lease,
         snapshot,
-        "seal_evidence",
-        references=sealed_refs,
-        evidence_set_id=seal_id,
+        transport,
+        references=references,
+        objects=objects,
+        collect=collect,
+        checkpoint=checkpoint,
     )
+    initial = _checkpoint_value(
+        identity,
+        lease,
+        snapshot,
+        "prepare_run",
+        references=tuple(references or ()),
+    )
+    graph = build_model_v2_graph(runtime.node, runtime.route).compile()
+    try:
+        await graph.ainvoke(initial)
+    except _V2GraphStop:
+        pass
+    if runtime.exception is not None:
+        raise runtime.exception
+    if runtime.result is not None:
+        return runtime.result
+
+    published = published_v2_result(engine, identity, lease.run_id)
+    if published is not None:
+        return published
+    unknown = existing_unknown_operation(engine, identity, lease)
+    if unknown is not None:
+        return V2ExecutionResult(None, unknown, "reconciling", "model_result_unknown")
     operation = _operation(engine, identity, lease.run_id)
-    if operation is None:
-        # The first paid operation still requires an active control lease.  The
-        # SQL coordinator remains the final race guard for a request arriving
-        # after this check.
-        assert_run_continues(engine, identity, lease, time.monotonic())
-        prepared, prepared_report, generation_config, _ = _prepare(
-            engine, identity, lease, snapshot, sealed_refs
-        )
-        operation_id = prepared.operation_id
-        _checkpoint(
-            checkpoint,
-            identity,
-            lease,
-            snapshot,
-            "prepare_operation",
-            references=sealed_refs,
-            evidence_set_id=seal_id,
-            operation_id=operation_id,
-        )
-    else:
-        operation_id = operation["id"]
-        if operation["status"] == "UNKNOWN":
-            # The UNKNOWN commit already classified this operation, and when it was
-            # the first commit it also released the lease and made reconciling
-            # authoritative. Re-checkpointing the classification would need that
-            # released lease, so the write could only fail and mask the outcome.
-            return V2ExecutionResult(None, operation_id, "reconciling", "model_result_unknown")
-        if operation["status"] == "SUCCEEDED":
-            _checkpoint(
-                checkpoint,
-                identity,
-                lease,
-                snapshot,
-                "reuse",
-                references=sealed_refs,
-                evidence_set_id=seal_id,
-                operation_id=operation_id,
-            )
-            published = _publish(engine, identity, lease, operation_id, seal_id)
-            report_id = UUID(published["report_id"])
-            try:
-                _checkpoint(
-                    checkpoint,
-                    identity,
-                    lease,
-                    snapshot,
-                    "return_published",
-                    references=sealed_refs,
-                    evidence_set_id=seal_id,
-                    operation_id=operation_id,
-                    report_id=report_id,
-                )
-            except Exception:
-                try:
-                    load_published_report(engine, identity, lease.run_id)
-                except Exception:
-                    raise
-            return V2ExecutionResult(report_id, operation_id, "succeeded")
-        if operation["status"] == "FAILED":
-            _checkpoint(
-                checkpoint,
-                identity,
-                lease,
-                snapshot,
-                "checkpoint_finalize",
-                references=sealed_refs,
-                evidence_set_id=seal_id,
-                operation_id=operation_id,
-                error_code=operation.get("error_code") or "model_result_invalid",
-            )
+    if operation is not None:
+        status = operation["status"]
+        operation_id = UUID(str(operation["id"]))
+        if status == "FAILED":
             return V2ExecutionResult(
-                None, operation_id, "failed", operation.get("error_code") or "model_result_invalid"
+                None,
+                operation_id,
+                "failed",
+                operation.get("error_code") or "model_result_invalid",
             )
-        if operation["status"] != "PREPARED":
-            return V2ExecutionResult(None, operation_id, operation["status"].lower())
-        assert_run_continues(engine, identity, lease, time.monotonic())
-        prepared, prepared_report, generation_config, _ = _prepare(
-            engine, identity, lease, snapshot, sealed_refs
-        )
-    _checkpoint(
-        checkpoint,
-        identity,
-        lease,
-        snapshot,
-        "invoke_model",
-        references=sealed_refs,
-        evidence_set_id=seal_id,
-        operation_id=operation_id,
-    )
-    try:
-        draft = await execute_v2_once(
-            engine,
-            identity,
-            lease,
-            prepared,
-            prepared_report,
-            generation_config,
-            transport,
-            restore_quote=(
-                lambda ref: (
-                    read_evidence(engine, identity, objects, ref)
-                    if objects is not None
-                    else ref.text
-                )
-            ),
-        )
-    except GenerationError as exc:
-        if exc.outcome != "unknown":
-            _checkpoint(
-                checkpoint,
-                identity,
-                lease,
-                snapshot,
-                "checkpoint_finalize",
-                references=sealed_refs,
-                evidence_set_id=seal_id,
-                operation_id=operation_id,
-                error_code=exc.code,
-            )
-        # An unknown outcome is already committed to the ledger as UNKNOWN by the
-        # send that lost its response. Checkpointing it would need the lease that
-        # commit released, so the write could only fail and hide the result.
-        raise
-    del draft
-    _checkpoint(
-        checkpoint,
-        identity,
-        lease,
-        snapshot,
-        "finalize",
-        references=sealed_refs,
-        evidence_set_id=seal_id,
-        operation_id=operation_id,
-    )
-    published = _publish(engine, identity, lease, operation_id, seal_id)
-    report_id = UUID(published["report_id"])
-    try:
-        _checkpoint(
-            checkpoint,
-            identity,
-            lease,
-            snapshot,
-            "return_published",
-            references=sealed_refs,
-            evidence_set_id=seal_id,
-            operation_id=operation_id,
-            report_id=report_id,
-        )
-    except Exception:
-        try:
-            load_published_report(engine, identity, lease.run_id)
-        except Exception:
-            raise
-    return V2ExecutionResult(report_id, operation_id, "succeeded")
+        return V2ExecutionResult(None, operation_id, str(status).lower())
+    raise ResearchTaskError("model_checkpoint_incompatible")

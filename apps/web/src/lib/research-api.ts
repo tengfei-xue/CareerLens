@@ -144,6 +144,235 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
     claims, unknowns: body.unknowns }, ...(publication ? { publication } : {}), citations };
 }
 
+export type ModelPlanLookupStatus = "pending_confirmation" | "confirmed" | "rejected";
+export type ModelPlanConsent = {
+  consent_version: "model-consent-v1";
+  purpose: "bounded_job_report";
+  data_categories: readonly string[];
+  processing: {
+    provider: "deepseek";
+    model: "deepseek-flash";
+    endpoint_id: "deepseek-beta-chat-completions";
+    graph_version: "research-model-v2";
+    payload_version: "profile-report-payload-v2";
+    adapter_version: "deepseek-strict-profile-report-v2";
+    report_schema: "research-report-v1";
+  };
+  limits: {
+    request_limit: number;
+    input_ceiling: number;
+    output_ceiling: number;
+    payload_bytes: number;
+    response_bytes: number;
+    network_deadline_seconds: number;
+  };
+  pricing: {
+    pricing_version: string;
+    pricing_sha256: string;
+    currency: "CNY";
+    input_micro_per_million: number;
+    output_micro_per_million: number;
+    fixed_micro: number;
+    rounding_rule: "ceil_total_v1";
+    upper_bound_evidence_sha256: string;
+    billing_output_ceiling: number;
+  };
+  authorization: {
+    account_id: string;
+    authorization_version: string;
+    authorization_digest: string;
+  };
+  quota: {
+    request_limit: number;
+    input_token_limit: number;
+    output_token_limit: number;
+    cost_limit_micro: number;
+  };
+  valid_from: string;
+  expires_at: string;
+  config_digest: string;
+};
+export type ModelPlanRevision = {
+  revision: number;
+  status: ModelPlanLookupStatus;
+  content: PlanContent;
+  model_consent: ModelPlanConsent;
+};
+export type ModelPlan = {
+  task_id: string;
+  run_id: string;
+  generation: number;
+  task_status: string;
+  run_status: string;
+  revision: number;
+  plan_status: ModelPlanLookupStatus;
+  snapshot: {
+    schema_version: "profile-plan-v2";
+    request: ProfileInput;
+    plan: ModelPlanRevision;
+  };
+  digest: string;
+  history: Array<{
+    seq: number;
+    event_type: string;
+    payload: { plan_revision: number; plan_digest: string; status: ModelPlanLookupStatus };
+    created_at: string;
+  }>;
+};
+
+const MODEL_PLAN_CATEGORIES = ["profile_facts", "job_description", "research_questions", "sealed_source_evidence"] as const;
+const SHA256 = /^[0-9a-f]{64}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const TIMESTAMP = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z$/;
+
+function safeInteger(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max) throw new Error("Invalid response");
+  return value;
+}
+function sha256(value: unknown): string {
+  if (!string(value) || !SHA256.test(value)) throw new Error("Invalid response");
+  return value;
+}
+function timestamp(value: unknown): string {
+  if (!string(value) || !TIMESTAMP.test(value) || !Number.isFinite(Date.parse(value))) throw new Error("Invalid response");
+  return value;
+}
+function modelPlanStatus(value: unknown): ModelPlanLookupStatus {
+  if (value !== "pending_confirmation" && value !== "confirmed" && value !== "rejected") throw new Error("Invalid response");
+  return value;
+}
+function modelPlan(value: unknown): ModelPlan {
+  const d = record(value);
+  const snapshot = record(d.snapshot);
+  const plan = record(snapshot.plan);
+  const consent = record(plan.model_consent);
+  const processing = record(consent.processing);
+  const limits = record(consent.limits);
+  const pricing = record(consent.pricing);
+  const authorization = record(consent.authorization);
+  const quota = record(consent.quota);
+  if (!string(d.task_id) || !UUID.test(d.task_id) || !string(d.run_id) || !UUID.test(d.run_id) ||
+      !string(d.task_status) || !TASK_STATUSES.has(d.task_status) || !string(d.run_status) ||
+      !TASK_STATUSES.has(d.run_status) || snapshot.schema_version !== "profile-plan-v2" ||
+      d.revision !== plan.revision || d.plan_status !== plan.status || !Array.isArray(d.history)) {
+    throw new Error("Invalid response");
+  }
+  const revision = safeInteger(d.revision, 1, 20);
+  const planStatus = modelPlanStatus(d.plan_status);
+  if (certificateString(consent.consent_version) !== "model-consent-v1" ||
+      certificateString(consent.purpose) !== "bounded_job_report" ||
+      !Array.isArray(consent.data_categories) || consent.data_categories.length !== MODEL_PLAN_CATEGORIES.length ||
+      !consent.data_categories.every((value, index) => value === MODEL_PLAN_CATEGORIES[index]) ||
+      processing.provider !== "deepseek" || processing.model !== "deepseek-flash" ||
+      processing.endpoint_id !== "deepseek-beta-chat-completions" ||
+      processing.graph_version !== "research-model-v2" ||
+      processing.payload_version !== "profile-report-payload-v2" ||
+      processing.adapter_version !== "deepseek-strict-profile-report-v2" ||
+      processing.report_schema !== "research-report-v1" || pricing.currency !== "CNY" ||
+      pricing.rounding_rule !== "ceil_total_v1") {
+    throw new Error("Invalid response");
+  }
+  const parsedLimits = {
+    request_limit: safeInteger(limits.request_limit, 1, 1),
+    input_ceiling: safeInteger(limits.input_ceiling, 1),
+    output_ceiling: safeInteger(limits.output_ceiling, 1, 4096),
+    payload_bytes: safeInteger(limits.payload_bytes, 1024, 131072),
+    response_bytes: safeInteger(limits.response_bytes, 1024, 262144),
+    network_deadline_seconds: safeInteger(limits.network_deadline_seconds, 1, 60),
+  };
+  const parsedPricing = {
+    pricing_version: certificateString(pricing.pricing_version),
+    pricing_sha256: sha256(pricing.pricing_sha256),
+    currency: "CNY" as const,
+    input_micro_per_million: safeInteger(pricing.input_micro_per_million, 1),
+    output_micro_per_million: safeInteger(pricing.output_micro_per_million, 1),
+    fixed_micro: safeInteger(pricing.fixed_micro, 0),
+    rounding_rule: "ceil_total_v1" as const,
+    upper_bound_evidence_sha256: sha256(pricing.upper_bound_evidence_sha256),
+    billing_output_ceiling: safeInteger(pricing.billing_output_ceiling, 1, 4096),
+  };
+  const parsedQuota = {
+    request_limit: safeInteger(quota.request_limit, 1, 1),
+    input_token_limit: safeInteger(quota.input_token_limit, 1),
+    output_token_limit: safeInteger(quota.output_token_limit, 1),
+    cost_limit_micro: safeInteger(quota.cost_limit_micro, 1),
+  };
+  const validFrom = timestamp(consent.valid_from);
+  const expiresAt = timestamp(consent.expires_at);
+  if (Date.parse(validFrom) >= Date.parse(expiresAt) ||
+      parsedQuota.input_token_limit < parsedLimits.input_ceiling ||
+      parsedQuota.output_token_limit < parsedLimits.output_ceiling ||
+      parsedLimits.output_ceiling > parsedPricing.billing_output_ceiling) {
+    throw new Error("Invalid response");
+  }
+  const parsedConsent: ModelPlanConsent = {
+    consent_version: "model-consent-v1",
+    purpose: "bounded_job_report",
+    data_categories: [...MODEL_PLAN_CATEGORIES],
+    processing: {
+      provider: "deepseek",
+      model: "deepseek-flash",
+      endpoint_id: "deepseek-beta-chat-completions",
+      graph_version: "research-model-v2",
+      payload_version: "profile-report-payload-v2",
+      adapter_version: "deepseek-strict-profile-report-v2",
+      report_schema: "research-report-v1",
+    },
+    limits: parsedLimits,
+    pricing: parsedPricing,
+    authorization: {
+      account_id: certificateString(authorization.account_id),
+      authorization_version: certificateString(authorization.authorization_version),
+      authorization_digest: sha256(authorization.authorization_digest),
+    },
+    quota: parsedQuota,
+    valid_from: validFrom,
+    expires_at: expiresAt,
+    config_digest: sha256(consent.config_digest),
+  };
+  if (!UUID.test(parsedConsent.authorization.account_id)) throw new Error("Invalid response");
+  const content = planContent(plan.content);
+  const parsedPlan: ModelPlanRevision = { revision, status: planStatus, content, model_consent: parsedConsent };
+  const request = profileInput(snapshot.request);
+  const history = d.history.map((raw) => {
+    const event = record(raw);
+    const payload = record(event.payload);
+    if (!string(event.event_type) || !event.event_type.startsWith("plan_") || !string(event.created_at)) {
+      throw new Error("Invalid response");
+    }
+    return {
+      seq: safeInteger(event.seq, 1),
+      event_type: event.event_type,
+      payload: {
+        plan_revision: safeInteger(payload.plan_revision, 1, 20),
+        plan_digest: sha256(payload.plan_digest),
+        status: modelPlanStatus(payload.status),
+      },
+      created_at: event.created_at,
+    };
+  });
+  return {
+    task_id: d.task_id,
+    run_id: d.run_id,
+    generation: safeInteger(d.generation, 1),
+    task_status: d.task_status,
+    run_status: d.run_status,
+    revision,
+    plan_status: planStatus,
+    snapshot: { schema_version: "profile-plan-v2", request, plan: parsedPlan },
+    digest: sha256(d.digest),
+    history,
+  };
+}
+function certificateString(value: unknown): string {
+  if (!string(value) || !value.trim() || value.length > 128 || value.includes("\0")) throw new Error("Invalid response");
+  return value;
+}
+
+export async function fetchModelPlan(taskId: string): Promise<ModelPlan> {
+  return modelPlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/model-plan`));
+}
+
 export type PlanBudget = { max_rounds: number; max_results: number; timeout_seconds: number };
 export type ProfileFact = { statement: string; evidence_status: "self_reported" | "insufficient"; excerpt: string | null };
 export type ProfileInput = {

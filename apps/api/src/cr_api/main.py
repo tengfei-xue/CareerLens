@@ -8,7 +8,7 @@ from cr_core.database import create_db_engine, database_health
 from cr_core.research.model_plans import get_model_plan
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
-from cr_core.research.report import ReportError, load_report
+from cr_core.research.report import ReportError, load_task_report
 from cr_core.research.tasks import ResearchTaskError, create_task, get_task
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
@@ -311,7 +311,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_host(request)
         identity = controlled_identity()
         try:
-            return await run_in_threadpool(load_report, engine, identity, task_id)
+            return await run_in_threadpool(load_task_report, engine, identity, task_id)
         except ReportError as exc:
             if exc.code == "report_not_found":
                 return error(request, 404, "REPORT_NOT_FOUND", "Research report not found")

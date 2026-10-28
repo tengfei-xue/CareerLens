@@ -305,6 +305,40 @@ def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> di
     return result
 
 
+def load_task_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
+    """Load the current task report through its version-appropriate read path."""
+    with workspace_session(engine, identity) as session:
+        task = (
+            session.execute(
+                text("""
+                SELECT t.current_run_id,t.model_ledger_required task_model,
+                       r.model_ledger_required run_model,r.graph_version,
+                       r.input_snapshot->>'schema_version' input_schema
+                FROM research_tasks t LEFT JOIN research_runs r
+                  ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                WHERE t.workspace_id=:workspace AND t.id=:task
+                """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+    if task is None:
+        raise ReportError("report_not_found")
+
+    model_report = (
+        task["input_schema"] == "profile-plan-v2"
+        or task["task_model"]
+        or task["run_model"]
+        or task["graph_version"] == "research-model-v2"
+    )
+    if model_report:
+        if task["current_run_id"] is None:
+            raise ReportError("report_not_found")
+        return load_published_report(engine, identity, task["current_run_id"])
+    return load_report(engine, identity, task_id)
+
+
 def load_published_report(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> dict:
     """Load a model-v2 publication through the owner-bound publication row."""
 

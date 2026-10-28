@@ -5,6 +5,8 @@ import ProfilePlanForm from "./profile-plan-form";
 import ModelPlanView from "../lib/model-plan-view";
 import ReportView from "../lib/report-view";
 import TaskNotice from "../lib/task-notice";
+import { fetchTaskProgress, isTerminalStatus, shouldResumePolling } from "../lib/task-polling";
+import { clearSessionTaskId, normalizeTaskId, readSessionTaskId, saveSessionTaskId } from "../lib/task-session";
 import {
   ApiError,
   createResearchTask,
@@ -19,6 +21,9 @@ import {
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
+function taskIdError(value: string) {
+  return normalizeTaskId(value) ? null : "请输入有效的任务 ID。";
+}
 
 function messageFor(error: unknown) {
   if (error instanceof ApiError) {
@@ -48,43 +53,40 @@ export default function Home() {
   const generation = useRef(0);
   const polls = useRef(0);
   const planAttempted = useRef<string | null>(null);
+  const [recoveryId, setRecoveryId] = useState("");
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
 
   const poll = useCallback(async (id: string, current: number) => {
     while (generation.current === current && !document.hidden && polls.current < MAX_POLLS) {
       polls.current += 1;
       try {
-        const next = await fetchResearchStatus(id);
+        const includePlan = planAttempted.current !== id;
+        if (includePlan) setPlanState("loading");
+        const progress = await fetchTaskProgress(id, {
+          loadStatus: fetchResearchStatus,
+          loadPlan: fetchModelPlan,
+          loadReport: fetchResearchReport,
+          includePlan,
+        });
         if (generation.current !== current) return;
-        setStatus(next);
-        setError(null);
-        if (planAttempted.current !== id) {
-          planAttempted.current = id;
-          setPlanState("loading");
-          void fetchModelPlan(id).then((value) => {
-            if (generation.current !== current) return;
-            setModelPlan(value);
-            setPlanState("available");
-            setPlanError(null);
-          }).catch((reason: unknown) => {
-            if (generation.current !== current) return;
-            setModelPlan(null);
-            if (reason instanceof ApiError && reason.status === 404) {
-              setPlanState("unavailable");
-              setPlanError(null);
-            } else {
-              setPlanState("error");
-              setPlanError("v2 计划暂不可用；任务状态与报告读取仍保持独立。");
-            }
-          });
+        if (includePlan) planAttempted.current = id;
+        setStatus(progress.status);
+        setError(progress.error ? messageFor(progress.error) : null);
+        if (progress.plan?.kind === "available") {
+          setModelPlan(progress.plan.plan);
+          setPlanState("available");
+          setPlanError(null);
+        } else if (progress.plan?.kind === "unavailable") {
+          setModelPlan(null);
+          setPlanState("unavailable");
+          setPlanError(null);
+        } else if (progress.plan?.kind === "failed") {
+          setModelPlan(null);
+          setPlanState("error");
+          setPlanError("v2 计划暂不可用；任务状态与报告读取仍保持独立。");
         }
-        if (["succeeded", "partial", "failed", "cancelled", "paused", "reconciling"].includes(next.status)) {
-          if (next.status === "succeeded" || next.status === "partial") {
-            try {
-              setReport(await fetchResearchReport(id));
-            } catch (reason) {
-              if (generation.current === current) setError(messageFor(reason));
-            }
-          }
+        if (progress.report) setReport(progress.report);
+        if (progress.terminal) {
           setBusy(false);
           return;
         }
@@ -114,6 +116,26 @@ export default function Home() {
     setPlanError(null);
   }, []);
 
+  const restoreTask = useCallback((id: string) => {
+    setRecoveryError(null);
+    setRecoveryId(id);
+    setTaskId(id);
+    setSubmittedGoal(null);
+    setSubmittedSources(null);
+    setStatus(null);
+    setReport(null);
+    setError(null);
+    resetModelPlan();
+    saveSessionTaskId(id);
+    startPolling(id);
+  }, [resetModelPlan, startPolling]);
+
+  useEffect(() => {
+    const stored = readSessionTaskId();
+    if (stored) restoreTask(stored);
+    return () => { generation.current += 1; };
+  }, [restoreTask]);
+
   useEffect(() => {
     if (!taskId) return;
     const onVisibility = () => {
@@ -121,7 +143,7 @@ export default function Home() {
         generation.current += 1;
         setBusy(false);
         setPollingPaused(true);
-      } else if (pollingPaused && !status?.status.match(/^(succeeded|partial|failed|cancelled|paused|reconciling)$/)) {
+      } else if (shouldResumePolling(pollingPaused, status)) {
         startPolling(taskId);
       }
     };
@@ -129,7 +151,16 @@ export default function Home() {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [pollingPaused, startPolling, status?.status, taskId]);
 
-  useEffect(() => () => { generation.current += 1; }, []);
+  function recover(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const id = normalizeTaskId(recoveryId);
+    if (!id) {
+      setRecoveryError(taskIdError(recoveryId));
+      return;
+    }
+    restoreTask(id);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -139,9 +170,12 @@ export default function Home() {
     const identity = resolveRequestIdentity(previous, goal.trim(), selectedSources, () => crypto.randomUUID(),
       terminal ? "new" : "retry");
     const id = identity.taskId;
+    setRecoveryId("");
+    setRecoveryError(null);
     setSubmittedGoal(identity.goal);
     setSubmittedSources(identity.sourceUrls);
     setTaskId(id);
+    saveSessionTaskId(id);
     setStatus(null);
     setReport(null);
     setError(null);
@@ -163,16 +197,28 @@ export default function Home() {
     }
   }
 
-  const terminal = status && ["succeeded", "partial", "failed", "cancelled", "paused", "reconciling"].includes(status.status);
+  const terminal = status ? isTerminalStatus(status.status) : null;
   const selectedSources = sourceUrls.map((url) => url.trim()).filter(Boolean);
   const sourcesChanged = !!submittedSources && JSON.stringify(selectedSources) !== JSON.stringify(submittedSources);
 
   return (
     <main>
       <header className="topbar"><span className="brand">CR <i>/</i> PERSONAL AGENT</span><span className="local-mark">本地研究</span></header>
-      <ProfilePlanForm onTrack={(id) => { resetModelPlan(); setTaskId(id); setSubmittedGoal(null); setSubmittedSources(null); setReport(null); setStatus(null); setError(null); startPolling(id); }} />
+      <ProfilePlanForm onTrack={(id) => { saveSessionTaskId(id); setRecoveryId(""); setRecoveryError(null); resetModelPlan(); setTaskId(id); setSubmittedGoal(null); setSubmittedSources(null); setReport(null); setStatus(null); setError(null); startPolling(id); }} />
       <section className="workspace" aria-labelledby="page-title">
         <div className="section-heading"><div><p className="eyebrow">研究工作台</p><h1 id="page-title">新的研究任务</h1></div></div>
+        <form onSubmit={recover} className="task-form" aria-label="恢复已有任务">
+          <div className="source-row">
+            <label htmlFor="recovery-task-id">任务 ID</label>
+            <input id="recovery-task-id" type="text" value={recoveryId} maxLength={36}
+              onChange={(event) => { setRecoveryId(event.target.value); setRecoveryError(null); }}
+              placeholder="粘贴已创建任务的任务 ID" autoComplete="off" disabled={busy} />
+          </div>
+          {recoveryError && <p className="notice" role="alert">{recoveryError}</p>}
+          <div className="form-footer"><span className="muted">仅读取已有任务，不会创建或改写任务。</span>
+            <button className="secondary" type="submit" disabled={busy || !recoveryId.trim()}>恢复任务</button>
+          </div>
+        </form>
         <form onSubmit={submit} className="task-form">
           <label htmlFor="goal">研究目标</label>
           <textarea id="goal" value={goal} onChange={(event) => setGoal(event.target.value)} maxLength={4000}
@@ -212,8 +258,8 @@ export default function Home() {
         {!busy && !terminal && <button className="secondary" type="button" onClick={() => startPolling(taskId)}>继续查询</button>}
         {!busy && terminal && status && ["succeeded", "partial"].includes(status.status) && !report &&
           <button className="secondary" type="button" onClick={() => void fetchResearchReport(taskId).then(setReport).catch((reason) => setError(messageFor(reason)))}>重试读取报告</button>}
-        {error && taskId && <button className="text-button" type="button" onClick={() => { setTaskId(null); setSubmittedGoal(null); setSubmittedSources(null); setStatus(null); setReport(null); setError(null); }}>创建新任务</button>}
-        {terminal && <button className="text-button" type="button" onClick={() => { setTaskId(null); setSubmittedGoal(null); setSubmittedSources(null); setStatus(null); setReport(null); setError(null); setGoal(""); setSourceUrls([""]); }}>清除当前结果</button>}
+        {error && taskId && <button className="text-button" type="button" onClick={() => { clearSessionTaskId(); setTaskId(null); setRecoveryId(""); setSubmittedGoal(null); setSubmittedSources(null); setStatus(null); setReport(null); setError(null); setRecoveryError(null); resetModelPlan(); }}>创建新任务</button>}
+        {terminal && <button className="text-button" type="button" onClick={() => { clearSessionTaskId(); setTaskId(null); setRecoveryId(""); setSubmittedGoal(null); setSubmittedSources(null); setStatus(null); setReport(null); setError(null); setRecoveryError(null); resetModelPlan(); setGoal(""); setSourceUrls([""]); }}>清除当前结果</button>}
       </section>}
 
       {report && <ReportView report={report} />}

@@ -2,14 +2,17 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import ProfilePlanForm from "./profile-plan-form";
+import ModelPlanView from "../lib/model-plan-view";
 import ReportView from "../lib/report-view";
 import TaskNotice from "../lib/task-notice";
 import {
   ApiError,
   createResearchTask,
+  fetchModelPlan,
   fetchResearchReport,
   fetchResearchStatus,
   resolveRequestIdentity,
+  type ModelPlan,
   type ResearchReport,
   type ResearchStatus,
 } from "../lib/research-api";
@@ -39,8 +42,12 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pollingPaused, setPollingPaused] = useState(false);
+  const [modelPlan, setModelPlan] = useState<ModelPlan | null>(null);
+  const [planState, setPlanState] = useState<"idle" | "loading" | "available" | "unavailable" | "error">("idle");
+  const [planError, setPlanError] = useState<string | null>(null);
   const generation = useRef(0);
   const polls = useRef(0);
+  const planAttempted = useRef<string | null>(null);
 
   const poll = useCallback(async (id: string, current: number) => {
     while (generation.current === current && !document.hidden && polls.current < MAX_POLLS) {
@@ -50,6 +57,26 @@ export default function Home() {
         if (generation.current !== current) return;
         setStatus(next);
         setError(null);
+        if (planAttempted.current !== id) {
+          planAttempted.current = id;
+          setPlanState("loading");
+          void fetchModelPlan(id).then((value) => {
+            if (generation.current !== current) return;
+            setModelPlan(value);
+            setPlanState("available");
+            setPlanError(null);
+          }).catch((reason: unknown) => {
+            if (generation.current !== current) return;
+            setModelPlan(null);
+            if (reason instanceof ApiError && reason.status === 404) {
+              setPlanState("unavailable");
+              setPlanError(null);
+            } else {
+              setPlanState("error");
+              setPlanError("v2 计划暂不可用；任务状态与报告读取仍保持独立。");
+            }
+          });
+        }
         if (["succeeded", "partial", "failed", "cancelled", "paused", "reconciling"].includes(next.status)) {
           if (next.status === "succeeded" || next.status === "partial") {
             try {
@@ -79,6 +106,13 @@ export default function Home() {
     setPollingPaused(false);
     void poll(id, current);
   }, [poll]);
+
+  const resetModelPlan = useCallback(() => {
+    planAttempted.current = null;
+    setModelPlan(null);
+    setPlanState("idle");
+    setPlanError(null);
+  }, []);
 
   useEffect(() => {
     if (!taskId) return;
@@ -111,6 +145,7 @@ export default function Home() {
     setStatus(null);
     setReport(null);
     setError(null);
+    resetModelPlan();
     setBusy(true);
     const current = ++generation.current;
     try {
@@ -135,7 +170,7 @@ export default function Home() {
   return (
     <main>
       <header className="topbar"><span className="brand">CR <i>/</i> PERSONAL AGENT</span><span className="local-mark">本地研究</span></header>
-      <ProfilePlanForm onTrack={(id) => { setTaskId(id); setSubmittedGoal(null); setSubmittedSources(null); setReport(null); setStatus(null); setError(null); startPolling(id); }} />
+      <ProfilePlanForm onTrack={(id) => { resetModelPlan(); setTaskId(id); setSubmittedGoal(null); setSubmittedSources(null); setReport(null); setStatus(null); setError(null); startPolling(id); }} />
       <section className="workspace" aria-labelledby="page-title">
         <div className="section-heading"><div><p className="eyebrow">研究工作台</p><h1 id="page-title">新的研究任务</h1></div></div>
         <form onSubmit={submit} className="task-form">
@@ -169,6 +204,10 @@ export default function Home() {
         </dl>
         <TaskNotice status={status} />
         {error && <p className="notice" role="alert">{error}</p>}
+        {planState === "loading" && <p className="muted" role="status">正在读取 v2 计划…</p>}
+        {planState === "unavailable" && <p className="muted">此任务没有可读的 v2 模型计划；任务状态与报告读取仍按原流程工作。</p>}
+        {planState === "error" && <p className="notice" role="alert">{planError}</p>}
+        {modelPlan && <ModelPlanView plan={modelPlan} />}
         {!terminal && <p className="muted" role="status">{pollingPaused ? "页面重新显示后继续查询。" : busy ? "正在查询任务状态…" : "轮询已暂停。"}</p>}
         {!busy && !terminal && <button className="secondary" type="button" onClick={() => startPolling(taskId)}>继续查询</button>}
         {!busy && terminal && status && ["succeeded", "partial"].includes(status.status) && !report &&

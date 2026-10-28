@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
+from cr_core.research.model_plans import get_model_plan
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
 from cr_core.research.report import ReportError, load_report
@@ -208,6 +209,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_profile_plan(task_id: UUID, request: Request):
         require_local_host(request)
         return await run_in_threadpool(get_plan, engine, controlled_identity(), task_id)
+
+    @app.get("/v1/research-tasks/{task_id}/model-plan")
+    async def read_model_plan(task_id: UUID, request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(get_model_plan, engine, controlled_identity(), task_id)
 
     @app.post("/v1/research-tasks/{task_id}/plan")
     async def edit_profile_plan(

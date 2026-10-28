@@ -6,7 +6,7 @@ type Explanation = readonly [reason: string, nextStep: string];
 
 // Trusted display constants only. Exact Map lookup also rejects inherited property names.
 const explanations = new Map<string, Explanation>([
-  ["read_failure", ["未能完整读取公开来源。", "请保留任务 ID，确认来源可访问，并请维护者检查读取失败记录后再决定是否重试。"]],
+  ["read_failure", ["来源文档无法读取，因此研究报告未生成，也不会显示。", "请核对固定 commit 的 Markdown URL，然后新建任务或重试任务。"]],
   ["network_timeout", ["连接或读取公开来源超时。", "请保留任务 ID，确认网络与来源可用后再决定是否重试。"]],
   ["body_timeout", ["公开来源正文未在允许时间内读完。", "请检查来源文件大小与可用性，保留任务 ID 供维护者核查。"]],
   ["dns_failure", ["无法解析公开来源的网络地址。", "请联系维护者检查网络解析，恢复后再决定是否重试。"]],

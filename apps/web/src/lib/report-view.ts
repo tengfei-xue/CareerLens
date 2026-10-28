@@ -31,8 +31,81 @@ export default function ReportView({ report }: { report: ResearchReport }) {
       metaRow("结果摘要", report.publication.result_sha256),
       metaRow("回读摘要", report.publication.readback_sha256))
     : null;
+  const exportButton = createElement("button", {
+    className: "secondary report-export",
+    type: "button",
+    onClick: () => downloadMarkdown(report),
+  }, "下载 Markdown");
   return createElement("section", { className: "report-section", "aria-labelledby": "report-heading" },
-    header, createElement("p", { className: "report-goal" }, goal), publication, empty, body, unresolved);
+    header, createElement("p", { className: "report-goal" }, goal), exportButton, publication, empty, body, unresolved);
+}
+
+export function exportReportMarkdown(report: ResearchReport): string {
+  const sections = ["# 研究报告", "", "## 研究目标", "", markdownInline(report.body_json.goal), "", "## 研究结论", ""];
+  if (report.publication) {
+    sections.push(
+      "## Publication provenance", "",
+      `- 发布操作：${markdownInline(report.publication.operation_id)}`,
+      `- 结果摘要：${markdownInline(report.publication.result_sha256)}`,
+      `- 回读摘要：${markdownInline(report.publication.readback_sha256)}`, "",
+    );
+  }
+  if (report.body_json.claims.length === 0) {
+    sections.push("当前没有可核验的结论。", "");
+  }
+  for (const [index, claim] of report.body_json.claims.entries()) {
+    sections.push(`### 结论 ${index + 1}（${markdownInline(claim.type)} · ${markdownInline(claim.review_status)}）`, "", markdownInline(claim.text), "");
+    const citations = citedBy(claim, report.citations);
+    for (const [citationIndex, citation] of citations.entries()) {
+      sections.push(`**证据 ${citationIndex + 1}**`, "",
+        `- 来源 ID：${markdownInline(citation.source_id)}`,
+        `- 来源版本：${markdownInline(citation.source_version_id)}`);
+      for (const entry of locatorEntries(citation.locator_json)) {
+        if (entry.href) sections.push(`- ${markdownInline(entry.label)}：[${markdownInline(entry.value)}](${entry.href})`);
+        else sections.push(`- ${markdownInline(entry.label)}：${markdownInline(entry.value)}`);
+      }
+      sections.push("", ...markdownText(citation.quote).split("\n").map((line) => `> ${line}`), "");
+    }
+  }
+  if (report.body_json.unknowns.length > 0) {
+    sections.push("## 尚未确认", "", ...report.body_json.unknowns.map((item) => `- ${markdownInline(item)}`), "");
+  }
+  return `${sections.join("\n").trimEnd()}\n`;
+}
+
+function downloadMarkdown(report: ResearchReport): void {
+  downloadReportMarkdown(report);
+}
+
+export function downloadReportMarkdown(
+  report: ResearchReport,
+  platform: {
+    createObjectURL: (blob: Blob) => string;
+    clickDownload: (url: string, filename: string) => void;
+    revokeObjectURL: (url: string) => void;
+  } = {
+    createObjectURL: (blob) => URL.createObjectURL(blob),
+    clickDownload: (url, filename) => {
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+    },
+    revokeObjectURL: (url) => URL.revokeObjectURL(url),
+  },
+): void {
+  const blob = new Blob([exportReportMarkdown(report)], { type: "text/markdown;charset=utf-8" });
+  const url = platform.createObjectURL(blob);
+  try { platform.clickDownload(url, "research-report.md"); }
+  finally { platform.revokeObjectURL(url); }
+}
+
+function markdownText(value: string): string {
+  return value.replace(/[\\`*_{}\[\]()#+!|<>]/g, "\\$&").replace(/\r\n?/g, "\n");
+}
+
+function markdownInline(value: string): string {
+  return markdownText(value).replace(/[ \t]*(?:\n[ \t]*)+/g, " ");
 }
 
 function claimArticle(claim: Claim, citations: readonly Citation[]) {

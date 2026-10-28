@@ -105,7 +105,7 @@ export default function Home() {
     const current = ++generation.current;
     polls.current = 0;
     setBusy(true);
-    setPollingPaused(false);
+    setPollingPaused(document.hidden);
     void poll(id, current);
   }, [poll]);
 

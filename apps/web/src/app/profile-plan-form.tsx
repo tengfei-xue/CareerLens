@@ -1,6 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  clearSessionProfilePlanId, readSessionProfilePlanId, saveSessionProfilePlanId, saveSessionTaskId,
+} from "../lib/task-session";
 import {
   ApiError, createProfilePlan, decideProfilePlan, fetchProfilePlan, resolvePlanIdentity, reviseProfilePlan,
   type PlanContent, type PlanBudget, type ProfileFact, type ProfileInput, type ProfilePlan, type PlanRequestIdentity,
@@ -35,10 +38,11 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const identity = useRef<PlanRequestIdentity | null>(null);
+  const initialRecovery = useRef(false);
   const pending = plan?.snapshot.plan.status === "pending_confirmation";
   const dirty = !!plan && JSON.stringify(content) !== JSON.stringify(plan.snapshot.plan.content);
 
-  function adopt(value: ProfilePlan) {
+  const adopt = useCallback((value: ProfilePlan) => {
     const original = value.snapshot.request;
     setGoal(original.goal); setFacts(original.profile); setTitle(original.job.title);
     setJd(original.job.text); setSources(original.source_urls.join("\n")); setLimits(original.budget);
@@ -46,8 +50,16 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
     setContent(value.snapshot.plan.content);
     setLookup(value.task_id);
     setStale(false);
-    if (value.snapshot.plan.status === "confirmed") onTrack(value.task_id);
-  }
+    if (value.snapshot.plan.status === "confirmed") {
+      clearSessionProfilePlanId();
+      saveSessionTaskId(value.task_id);
+      onTrack(value.task_id);
+    } else if (value.snapshot.plan.status === "pending_confirmation") {
+      saveSessionProfilePlanId(value.task_id);
+    } else {
+      clearSessionProfilePlanId();
+    }
+  }, [onTrack]);
   async function perform(action: () => Promise<ProfilePlan>) {
     if (busy) return;
     setBusy(true); setError(null);
@@ -64,6 +76,7 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
     identity.current = resolvePlanIdentity(identity.current, input);
     const id = identity.current.taskId;
     setLookup(id);
+    saveSessionProfilePlanId(id);
     await perform(() => createProfilePlan(id, input));
   }
   async function save() {
@@ -77,6 +90,19 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
   function updateFact(index: number, patch: Partial<ProfileFact>) {
     setFacts((values) => values.map((item, i) => i === index ? { ...item, ...patch } : item));
   }
+
+  useEffect(() => {
+    if (initialRecovery.current) return;
+    initialRecovery.current = true;
+    const id = readSessionProfilePlanId();
+    if (!id) return;
+    setLookup(id);
+    setBusy(true);
+    void fetchProfilePlan(id).then(adopt).catch((reason: unknown) => {
+      setError(errorMessage(reason));
+      if (reason instanceof ApiError && reason.status === 404) clearSessionProfilePlanId();
+    }).finally(() => setBusy(false));
+  }, [adopt]);
 
   return <section className="workspace plan-workspace" aria-labelledby="profile-heading">
     <div className="section-heading"><div><p className="eyebrow">资料与岗位</p><h1 id="profile-heading">先审阅研究计划</h1></div></div>
@@ -115,13 +141,15 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
       <button className="secondary" disabled={busy || !lookup.trim()}>{dirty ? "重新加载并放弃未保存修改" : "加载最新计划"}</button>
     </form>
     {error && <p className="notice" role="alert">{error}</p>}
-    {!plan && error && <button className="secondary" type="button" disabled={busy} onClick={() => { identity.current = null; setLookup(""); setError(null); setStale(false); }}>用新任务 ID 重新提交</button>}
+    {!plan && error && <button className="secondary" type="button" disabled={busy} onClick={() => { identity.current = null; clearSessionProfilePlanId(); setLookup(""); setError(null); setStale(false); }}>用新任务 ID 重新提交</button>}
     {plan && content && <div className="task-form">
       <h2>计划 v{plan.snapshot.plan.revision} · {label(plan.snapshot.plan.status)}</h2>
       <dl className="task-meta"><div><dt>任务 ID</dt><dd>{plan.task_id}</dd></div><div><dt>本次审阅摘要</dt><dd>{plan.digest}</dd></div></dl>
       <details><summary>原始资料与岗位（只读）</summary><p className="plan-text">目标：{plan.snapshot.request.goal}</p>
         {plan.snapshot.request.profile.map((f, i) => <blockquote key={i}><p>profile[{i}]：{f.statement} · {f.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</p>{f.excerpt && <p>原文片段：{f.excerpt}</p>}</blockquote>)}
         <p>岗位：{plan.snapshot.request.job.title} · 用户粘贴原文</p><pre className="plan-text">{plan.snapshot.request.job.text}</pre>
+        <p>原始公开来源（只读）：</p>{plan.snapshot.request.source_urls.map((url) => <p className="plan-text" key={url}>{url}</p>)}
+        <p>原始研究预算：{plan.snapshot.request.budget.max_rounds} 轮 / {plan.snapshot.request.budget.max_results} 条 / {plan.snapshot.request.budget.timeout_seconds} 秒</p>
       </details>
       <fieldset className="plan-fields" disabled={busy || !pending || stale}>
         <QuestionInput id="research-questions" title="研究问题（每行一项，1–8 项，每项最多 500 字）" values={content.research_questions}
@@ -146,7 +174,7 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
         </article>)}
         {!plan.history && <p className="muted">加载最新计划以读取持久化版本记录。</p>}
       </details>
-      <button type="button" className="secondary" disabled={busy} onClick={() => { identity.current = null; setPlan(null); setContent(null); setLookup(""); setStale(false); setError(null); }}>以当前资料创建新任务</button>
+      <button type="button" className="secondary" disabled={busy} onClick={() => { identity.current = null; clearSessionProfilePlanId(); setPlan(null); setContent(null); setLookup(""); setStale(false); setError(null); }}>以当前资料创建新任务</button>
     </div>}
   </section>;
 }

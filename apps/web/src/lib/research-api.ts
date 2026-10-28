@@ -41,8 +41,15 @@ type CreatedTask = { task_id: string; run_id: string; generation: number };
 type Claim = { id: string; type: string; review_status: string; text: string; citation_ids: string[] };
 export const REPORT_SCHEMA_VERSION = "research-report-v1";
 
+export type ReportPublication = {
+  operation_id: string;
+  result_sha256: string;
+  readback_sha256: string;
+};
+
 export type ResearchReport = {
   body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[] };
+  publication?: ReportPublication;
   citations: Array<{
     ordinal: number;
     source_id: string;
@@ -116,8 +123,25 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
       chunk_id: citation.chunk_id, quote: citation.quote, locator_json: record(citation.locator_json) };
   });
   if (!body.unknowns.every(string)) throw new Error("Invalid response");
+  const publicationKeys = ["operation_id", "result_sha256", "readback_sha256"] as const;
+  const presentPublicationKeys = publicationKeys.filter((key) => key in data);
+  let publication: ReportPublication | undefined;
+  if (presentPublicationKeys.length > 0) {
+    if (presentPublicationKeys.length !== publicationKeys.length ||
+        !string(data.operation_id) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(data.operation_id) ||
+        !string(data.result_sha256) || !/^[0-9a-f]{64}$/.test(data.result_sha256) ||
+        !string(data.readback_sha256) || !/^[0-9a-f]{64}$/.test(data.readback_sha256)) {
+      throw new Error("Invalid response");
+    }
+    publication = {
+      operation_id: data.operation_id,
+      result_sha256: data.result_sha256,
+      readback_sha256: data.readback_sha256,
+    };
+  }
   return { body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
-    claims, unknowns: body.unknowns }, citations };
+    claims, unknowns: body.unknowns }, ...(publication ? { publication } : {}), citations };
 }
 
 export type PlanBudget = { max_rounds: number; max_results: number; timeout_seconds: number };

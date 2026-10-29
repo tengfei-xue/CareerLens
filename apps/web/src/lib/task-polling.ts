@@ -9,6 +9,10 @@ export function isTerminalStatus(value: string): boolean {
   return TERMINAL_STATUSES.has(value);
 }
 
+export function isCurrentGeneration(current: number, expected: number): boolean {
+  return current === expected;
+}
+
 export type ModelPlanLookup =
   | { kind: "available"; plan: ModelPlan }
   | { kind: "unavailable" }

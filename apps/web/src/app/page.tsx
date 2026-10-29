@@ -5,7 +5,7 @@ import ProfilePlanForm from "./profile-plan-form";
 import ModelPlanView from "../lib/model-plan-view";
 import ReportView from "../lib/report-view";
 import TaskNotice from "../lib/task-notice";
-import { fetchTaskProgress, isTerminalStatus, shouldResumePolling } from "../lib/task-polling";
+import { fetchTaskProgress, isCurrentGeneration, isTerminalStatus, shouldResumePolling } from "../lib/task-polling";
 import { clearSessionTaskId, normalizeTaskId, readSessionTaskId, saveSessionTaskId } from "../lib/task-session";
 import {
   ApiError,
@@ -114,6 +114,22 @@ export default function Home() {
     setModelPlan(null);
     setPlanState("idle");
     setPlanError(null);
+  }, []);
+
+  // The manual retry is the only report read outside the poll loop, so it needs
+  // the same generation fence: a response that lands after a restore, a new task
+  // or a clear must not overwrite the report/error of the current task.
+  const retryReport = useCallback((id: string) => {
+    const current = ++generation.current;
+    void fetchResearchReport(id)
+      .then((value) => {
+        if (!isCurrentGeneration(generation.current, current)) return;
+        setReport(value);
+      })
+      .catch((reason) => {
+        if (!isCurrentGeneration(generation.current, current)) return;
+        setError(messageFor(reason));
+      });
   }, []);
 
   const restoreTask = useCallback((id: string) => {
@@ -257,9 +273,9 @@ export default function Home() {
         {!terminal && <p className="muted" role="status">{pollingPaused ? "页面重新显示后继续查询。" : busy ? "正在查询任务状态…" : "轮询已暂停。"}</p>}
         {!busy && !terminal && <button className="secondary" type="button" onClick={() => startPolling(taskId)}>继续查询</button>}
         {!busy && terminal && status && ["succeeded", "partial"].includes(status.status) && !report &&
-          <button className="secondary" type="button" onClick={() => void fetchResearchReport(taskId).then(setReport).catch((reason) => setError(messageFor(reason)))}>重试读取报告</button>}
-        {error && taskId && <button className="text-button" type="button" onClick={() => { clearSessionTaskId(); setTaskId(null); setRecoveryId(""); setSubmittedGoal(null); setSubmittedSources(null); setStatus(null); setReport(null); setError(null); setRecoveryError(null); resetModelPlan(); }}>创建新任务</button>}
-        {terminal && <button className="text-button" type="button" onClick={() => { clearSessionTaskId(); setTaskId(null); setRecoveryId(""); setSubmittedGoal(null); setSubmittedSources(null); setStatus(null); setReport(null); setError(null); setRecoveryError(null); resetModelPlan(); setGoal(""); setSourceUrls([""]); }}>清除当前结果</button>}
+          <button className="secondary" type="button" onClick={() => retryReport(taskId)}>重试读取报告</button>}
+        {error && taskId && <button className="text-button" type="button" onClick={() => { generation.current += 1; clearSessionTaskId(); setTaskId(null); setRecoveryId(""); setSubmittedGoal(null); setSubmittedSources(null); setStatus(null); setReport(null); setError(null); setRecoveryError(null); resetModelPlan(); }}>创建新任务</button>}
+        {terminal && <button className="text-button" type="button" onClick={() => { generation.current += 1; clearSessionTaskId(); setTaskId(null); setRecoveryId(""); setSubmittedGoal(null); setSubmittedSources(null); setStatus(null); setReport(null); setError(null); setRecoveryError(null); resetModelPlan(); setGoal(""); setSourceUrls([""]); }}>清除当前结果</button>}
       </section>}
 
       {report && <ReportView report={report} />}

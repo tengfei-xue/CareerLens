@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Annotated, Callable, Literal, Protocol
 from uuid import uuid4
 
-from pydantic import Field, SecretStr, ValidationError
+from pydantic import Field, SecretStr, ValidationError, model_validator
 
 from cr_core.research.report import ReportDraft, ReportError, ReportPayload, VerifiedClaim
 from cr_core.sources.retrieval import EvidenceReference
@@ -78,6 +78,24 @@ class ModelClaim(Contract):
     kind: Literal["extract", "synthesis", "inference", "unknown"]
     text: str = Field(min_length=1, max_length=16_000)
     citations: list[ModelCitation] = Field(max_length=20)
+
+    @model_validator(mode="after")
+    def _grounded_or_unknown(self) -> "ModelClaim":
+        """Every grounded claim needs a citation; only `unknown` may carry none.
+
+        A provider strict tool schema has no conditionals, so this kind-dependent
+        rule cannot be expressed as JSON Schema and is enforced here instead. It
+        rejects an ungrounded claim at the decode boundary rather than letting it
+        reach the server-side mapping, and it never invents or downgrades a claim.
+        """
+
+        if self.kind == "unknown":
+            if self.citations:
+                raise ValueError("unknown claim must not cite evidence")
+            return self
+        if not self.citations:
+            raise ValueError("grounded claim requires at least one evidence_id")
+        return self
 
 
 class ModelReport(Contract):
@@ -188,11 +206,13 @@ SYSTEM_PROMPT = (
     "Cite only with evidence_id values from that list; never output evidence text, quotes, "
     "source IDs, URLs, workspace, verified flags or additional fields. The server assembles "
     "the canonical citation from the sealed evidence. Never invent sources or personal "
-    "abilities. extract means one citation and the server replaces its text with that sealed "
-    "evidence text verbatim, so do not try to retype evidence. synthesis and inference need "
-    "citations but remain unverified: a citation does not establish semantic support. unknown "
-    "needs no citations. State missing or conflicting evidence in unknowns; with no evidence "
-    "return no claims and explain uncertainty."
+    "abilities. Every claim must carry at least one evidence_id from the list: a claim with no "
+    "evidence_id is invalid. extract needs exactly one evidence_id and the server replaces its "
+    "text with that sealed evidence text verbatim, so do not try to retype evidence. synthesis "
+    "and inference need evidence_id values but remain unverified: a citation does not establish "
+    "semantic support. Only kind unknown may have no evidence_id, and it must have none. State "
+    "missing or conflicting evidence in unknowns; with no evidence return no claims and explain "
+    "uncertainty."
 )
 
 
@@ -309,15 +329,20 @@ def decode_report(response: bytes, config: GenerationConfig) -> ModelReport:
         failure_stage = "tool_arguments_json"
         parsed_arguments = _strict_json(arguments)
         failure_stage = "report_schema"
+        schema_failure = None
         try:
             result = ModelReport.model_validate(parsed_arguments)
         except ValidationError as schema_error:
             # Keep only the structural digest; the strict contract is unchanged
-            # and the rejection still fails closed. The ValidationError itself is
-            # dropped so its input can never reach a traceback local.
-            safe_failure_value = _schema_fingerprint(schema_error)
+            # and the rejection still fails closed.
+            schema_failure = _schema_fingerprint(schema_error)
             schema_error = None
-            raise ValueError() from None
+        if schema_failure is not None:
+            # Raised OUTSIDE the except block on purpose: raising inside would
+            # chain the ValidationError through __context__, where its `input`
+            # (provider text) stays reachable even with `from None`.
+            safe_failure_value = schema_failure
+            raise ValueError()
         failure_stage = "report_content"
         if not result.claims and not result.unknowns:
             raise ValueError()

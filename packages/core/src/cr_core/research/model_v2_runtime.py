@@ -411,13 +411,18 @@ async def execute_v2_once(
         )
         return draft
     except BaseException as exc:
+        # The raw provider body must not survive in this frame's locals.
         try:
             if isinstance(exc, GenerationError) and exc.outcome in {"not_sent", "rejected"}:
                 fail_operation(engine, identity, lease, permit, exc.code)
             else:
                 unknown_operation(engine, identity, lease, permit, "model_result_unknown")
         except Exception:
+            body = prepared = prepared_report = generation_config = transport = None
+            result = draft = exc = None
             raise GenerationError("model_state_write_failed", outcome="unknown") from None
+        body = prepared = prepared_report = generation_config = transport = None
+        result = draft = exc = None
         raise
 
 

@@ -522,7 +522,19 @@ async def execute_once(
         except Exception:
             if isinstance(exc, asyncio.CancelledError):
                 raise exc
+            body = prepared = generation_config = transport = result = draft = envelope = (
+                raw_usage
+            ) = None
+            exc = None
             raise GenerationError("model_state_write_failed", outcome="unknown") from None
         if isinstance(exc, (GenerationError, asyncio.CancelledError)):
+            body = prepared = generation_config = transport = result = draft = envelope = (
+                raw_usage
+            ) = None
+            exc = None
             raise
+        body = prepared = generation_config = transport = result = draft = envelope = raw_usage = (
+            None
+        )
+        exc = None
         raise GenerationError("model_result_unknown", outcome="unknown") from None

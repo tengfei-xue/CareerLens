@@ -147,10 +147,11 @@ SYSTEM_PROMPT = (
     "Cite only with evidence_id values from that list; never output evidence text, quotes, "
     "source IDs, URLs, workspace, verified flags or additional fields. The server assembles "
     "the canonical citation from the sealed evidence. Never invent sources or personal "
-    "abilities. extract means one citation and the claim text must equal that evidence text "
-    "verbatim. synthesis and inference need citations but remain unverified: a citation does "
-    "not establish semantic support. unknown needs no citations. State missing or conflicting "
-    "evidence in unknowns; with no evidence return no claims and explain uncertainty."
+    "abilities. extract means one citation and the server replaces its text with that sealed "
+    "evidence text verbatim, so do not try to retype evidence. synthesis and inference need "
+    "citations but remain unverified: a citation does not establish semantic support. unknown "
+    "needs no citations. State missing or conflicting evidence in unknowns; with no evidence "
+    "return no claims and explain uncertainty."
 )
 
 
@@ -330,8 +331,14 @@ def report_draft(
         elif not citations:
             raise GenerationError("model_reference_rejected", outcome="rejected")
         elif item.kind == "extract":
-            if len(citations) != 1 or item.text != citations[0].text:
-                raise GenerationError("model_extract_mismatch", outcome="rejected")
+            if len(citations) != 1:
+                raise GenerationError("model_reference_rejected", outcome="rejected")
+            # An extract is by definition a verbatim copy of one sealed evidence
+            # reference, and only the server holds that exact text. The provider's
+            # own wording is discarded instead of being compared character by
+            # character: a model cannot reliably reproduce long evidence verbatim,
+            # and demanding it made every real extract fail closed.
+            item = item.model_copy(update={"text": citations[0].text})
             claim_type, review = "fact", "verified"
         else:
             claim_type = "inference" if item.kind == "inference" else "fact"

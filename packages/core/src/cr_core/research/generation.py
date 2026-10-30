@@ -7,6 +7,7 @@ The existing deterministic graph is deliberately not wired to this adapter.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Annotated, Callable, Literal, Protocol
 from uuid import uuid4
@@ -121,6 +122,46 @@ def _strict_json(document: bytes | str):
         raise ValueError("nonfinite number")
 
     return json.loads(document, object_pairs_hook=pairs, parse_constant=constant)
+
+
+# Only names this module itself declares may appear in an observation. Every
+# other location segment is provider-chosen text (an unknown JSON key, or a
+# value used as a mapping key) and is replaced wholesale, because even a purely
+# alphanumeric token can be a credential or a copy of the evidence.
+_SCHEMA_FIELDS = frozenset({"claims", "unknowns", "kind", "text", "citations", "evidence_id"})
+_EXTRA_FIELD = "<extra>"
+_SAFE_TYPE = re.compile(r"[^a-z_]")
+
+
+def _schema_location(loc: tuple[object, ...]) -> str:
+    """Render a schema path from declared field names and list indexes only."""
+
+    parts = [
+        str(part)
+        if type(part) is int
+        else part
+        if isinstance(part, str) and part in _SCHEMA_FIELDS
+        else _EXTRA_FIELD
+        for part in loc
+    ]
+    return ".".join(parts) or "<root>"
+
+
+def _schema_fingerprint(error: ValidationError) -> str:
+    """Stable structural digest of a rejected report: error count plus loc/type.
+
+    Nothing else is kept. ``include_input``/``include_context``/``include_url``
+    are disabled so no provider text can reach this string, unlisted location
+    segments collapse to a fixed placeholder, and the pydantic error type is
+    restricted to its own identifier alphabet.
+    """
+
+    details = error.errors(include_url=False, include_input=False, include_context=False)
+    parts = [
+        f"{_schema_location(detail['loc'])}:{_SAFE_TYPE.sub('?', str(detail['type']))[:40]}"
+        for detail in details
+    ]
+    return f"{len(details)}|" + "|".join(parts)[:512]
 
 
 def report_tool_schema() -> dict:
@@ -268,7 +309,15 @@ def decode_report(response: bytes, config: GenerationConfig) -> ModelReport:
         failure_stage = "tool_arguments_json"
         parsed_arguments = _strict_json(arguments)
         failure_stage = "report_schema"
-        result = ModelReport.model_validate(parsed_arguments)
+        try:
+            result = ModelReport.model_validate(parsed_arguments)
+        except ValidationError as schema_error:
+            # Keep only the structural digest; the strict contract is unchanged
+            # and the rejection still fails closed. The ValidationError itself is
+            # dropped so its input can never reach a traceback local.
+            safe_failure_value = _schema_fingerprint(schema_error)
+            schema_error = None
+            raise ValueError() from None
         failure_stage = "report_content"
         if not result.claims and not result.unknowns:
             raise ValueError()

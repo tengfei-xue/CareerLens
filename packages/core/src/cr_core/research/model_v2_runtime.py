@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass
 from typing import Any, Callable, Protocol
 from uuid import UUID
 
 from langgraph.graph import END
+from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
@@ -76,11 +78,23 @@ def _snapshot(lease: RunLease) -> ModelPlanSnapshot:
     return ModelPlanSnapshot.model_validate(lease.input_snapshot)
 
 
+def _model_api_key() -> SecretStr | None:
+    # Read only from the process environment. Never logged, never echoed, never
+    # persisted. A missing key is fail-closed: the transport refuses to send.
+    value = os.environ.get("DEEPSEEK_API_KEY")
+    if not value:
+        return None
+    return SecretStr(value)
+
+
 def _generation_config(config: dict[str, Any]) -> GenerationConfig:
-    # The consent record controls the durable binding. Network access is supplied
-    # by the explicit transport boundary and is never enabled by the snapshot.
+    # Network access is granted only by an explicit, user-confirmed consent that
+    # the durable binding already validated. Consent stays False unless the user
+    # opted in; the transport independently re-checks allow_network and the key.
+    allow_network = config["allow_network"] is True
     return GenerationConfig(
-        allow_network=False,
+        allow_network=allow_network,
+        api_key=_model_api_key() if allow_network else None,
         model=config["model"],
         max_tokens=config["max_tokens"],
         max_request_bytes=config["max_request_bytes"],

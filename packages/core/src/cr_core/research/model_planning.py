@@ -116,8 +116,10 @@ class ModelQuota(PlanningModel):
     cost_limit_micro: Positive
 
 
-def _closed_network(value: object) -> bool:
-    if type(value) is not bool or value:
+def _explicit_network_consent(value: object) -> bool:
+    # Consent may declare network use only through an explicit boolean. Anything
+    # else (missing, non-bool, truthy strings) stays rejected; the default is False.
+    if type(value) is not bool:
         raise ValueError("model_execution_disabled")
     return value
 
@@ -142,7 +144,7 @@ class ConsentConfig(PlanningModel):
     max_evidence: Annotated[int, Field(ge=1, le=20)]
     max_evidence_bytes: Annotated[int, Field(ge=1, le=16000)]
     max_total_evidence_bytes: Annotated[int, Field(ge=1, le=64000)]
-    allow_network: Annotated[bool, BeforeValidator(_closed_network)]
+    allow_network: Annotated[bool, BeforeValidator(_explicit_network_consent)]
     max_requests: One
     max_input_bytes: Annotated[int, Field(ge=1, le=131072)]
     max_output_tokens: Annotated[int, Field(ge=1, le=4096)]

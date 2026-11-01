@@ -276,10 +276,12 @@ PROFILE_SYSTEM_PROMPT = (
     "Cite only with evidence_id values from that list; never output evidence text, quotes, source "
     "IDs, URLs, locators, workspace, verified flags or additional fields. The server assembles the "
     "canonical citation from the sealed evidence; for an extract claim the server also replaces "
-    "the claim text with that sealed evidence text, so do not retype evidence. Every claim must "
-    "carry at least one evidence_id from the list, and a claim with none is invalid; only kind "
-    "unknown may have no evidence_id, and it must have none. Unknown or unsupported ability "
-    "claims must stay unknown instead of being asserted without evidence."
+    "the claim text with that sealed evidence text, so do not retype evidence. Every grounded "
+    "claim must carry evidence_id values from the list: a claim of kind extract must carry "
+    "exactly one evidence_id and no more, while synthesis and inference may carry one or more; "
+    "a grounded claim with none is invalid. Only kind unknown may omit evidence_id, and it must "
+    "omit all of them. Unknown or unsupported ability claims must stay unknown instead of being "
+    "asserted without evidence."
 )
 
 

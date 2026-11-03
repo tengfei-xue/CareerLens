@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import tempfile
 import time
 from contextlib import contextmanager
@@ -57,6 +58,46 @@ from cr_core.sources.retrieval import EvidenceReference, read_evidence
 from cr_core.sources.snapshot import SourceError, save_snapshot
 from cr_core.storage import storage_client
 from cr_core.tenancy import WorkspaceContext, workspace_session
+
+
+# Fixed enums only. Provider text, exception messages and any other dynamic
+# value are dropped, so a surfaced failure detail can never carry prompts or
+# credentials.
+_FAILURE_STAGES = frozenset(
+    {
+        "response_json",
+        "response_envelope",
+        "choice_cardinality",
+        "message_refusal",
+        "message_content",
+        "finish_reason",
+        "assistant_role",
+        "tool_call",
+        "tool_arguments",
+        "tool_arguments_json",
+        "report_schema",
+        "report_content",
+        "report_payload",
+    }
+)
+_FAILURE_VALUES = frozenset({"length", "stop", "content_filter", "other"})
+
+
+def _safe_failure_detail(
+    stage: str | None, value: str | None
+) -> tuple[str | None, str | None]:
+    # Stage and value are bound as a pair: an unknown stage drops both, and each
+    # known stage accepts only the value kind it can legitimately produce.
+    if stage not in _FAILURE_STAGES:
+        return None, None
+    if stage == "finish_reason":
+        return stage, (value if value in _FAILURE_VALUES else None)
+    if stage == "report_schema":
+        if isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value):
+            return stage, value
+        return stage, None
+    # No other stage in generation.py ever sets safe_failure_value.
+    return stage, None
 
 
 def _checkpoint_url(settings: Settings, identity: WorkspaceContext, lease: RunLease) -> str:
@@ -509,7 +550,20 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 if projection is not None:
                     return projection
             raise
-        return {"task_id": str(lease.task_id), "run_id": str(lease.run_id), "error": code}
+        failure = {
+            "task_id": str(lease.task_id),
+            "run_id": str(lease.run_id),
+            "error": code,
+        }
+        if isinstance(exc, GenerationError):
+            safe_stage, safe_value = _safe_failure_detail(
+                exc.safe_failure_stage, exc.safe_failure_value
+            )
+            if safe_stage is not None:
+                failure["failure_stage"] = safe_stage
+            if safe_value is not None:
+                failure["failure_value"] = safe_value
+        return failure
     finally:
         if client is not None:
             client.close()

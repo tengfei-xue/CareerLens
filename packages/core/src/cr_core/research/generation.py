@@ -444,7 +444,12 @@ def report_draft(
     try:
         body = ReportPayload.model_validate_json(_json(body)).model_dump(mode="json")
     except (ValidationError, ValueError):
-        raise GenerationError("model_output_rejected", outcome="rejected") from None
+        # Fixed enum only: the validation input is never surfaced.
+        raise GenerationError(
+            "model_output_rejected",
+            outcome="rejected",
+            safe_failure_stage="report_payload",
+        ) from None
     return ReportDraft(body, tuple(claims))
 
 

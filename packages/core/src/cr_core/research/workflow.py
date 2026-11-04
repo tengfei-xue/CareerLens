@@ -78,6 +78,10 @@ _FAILURE_STAGES = frozenset(
         "report_schema",
         "report_content",
         "report_payload",
+        "unknown_evidence_id",
+        "duplicate_evidence_id",
+        "missing_citation",
+        "extract_cardinality",
     }
 )
 _FAILURE_VALUES = frozenset({"length", "stop", "content_filter", "other"})

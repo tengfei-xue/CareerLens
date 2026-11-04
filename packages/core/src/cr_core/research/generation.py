@@ -391,8 +391,18 @@ def report_draft(
             raise GenerationError("model_claim_invalid", outcome="rejected")
         for citation in item.citations:
             ref = allowed.get(citation.evidence_id)
-            if ref is None or citation.evidence_id in seen:
-                raise GenerationError("model_reference_rejected", outcome="rejected")
+            if ref is None:
+                raise GenerationError(
+                    "model_reference_rejected",
+                    outcome="rejected",
+                    safe_failure_stage="unknown_evidence_id",
+                )
+            if citation.evidence_id in seen:
+                raise GenerationError(
+                    "model_reference_rejected",
+                    outcome="rejected",
+                    safe_failure_stage="duplicate_evidence_id",
+                )
             seen.add(citation.evidence_id)
             # The model supplied only an id. The canonical quote is resolved from
             # the sealed server-side reference, which is re-read and checked below
@@ -403,10 +413,18 @@ def report_draft(
                 raise GenerationError("model_claim_invalid", outcome="rejected")
             claim_type, review = "unknown", "unknown"
         elif not citations:
-            raise GenerationError("model_reference_rejected", outcome="rejected")
+                raise GenerationError(
+                    "model_reference_rejected",
+                    outcome="rejected",
+                    safe_failure_stage="missing_citation",
+                )
         elif item.kind == "extract":
             if len(citations) != 1:
-                raise GenerationError("model_reference_rejected", outcome="rejected")
+                    raise GenerationError(
+                        "model_reference_rejected",
+                        outcome="rejected",
+                        safe_failure_stage="extract_cardinality",
+                    )
             # An extract is by definition a verbatim copy of one sealed evidence
             # reference, and only the server holds that exact text. The provider's
             # own wording is discarded instead of being compared character by

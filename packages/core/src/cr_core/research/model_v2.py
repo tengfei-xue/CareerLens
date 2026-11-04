@@ -278,10 +278,11 @@ PROFILE_SYSTEM_PROMPT = (
     "canonical citation from the sealed evidence; for an extract claim the server also replaces "
     "the claim text with that sealed evidence text, so do not retype evidence. Every grounded "
     "claim must carry evidence_id values from the list: a claim of kind extract must carry "
-    "exactly one evidence_id and no more, while synthesis and inference may carry one or more; "
-    "a grounded claim with none is invalid. Only kind unknown may omit evidence_id, and it must "
-    "omit all of them. Unknown or unsupported ability claims must stay unknown instead of being "
-    "asserted without evidence."
+    "exactly one evidence_id and no more, while synthesis and inference may carry one or more. "
+    "Within one claim every evidence_id must be unique, so never list the same evidence_id "
+    "twice in the same claim. A grounded claim with none is invalid. Only kind unknown may omit "
+    "evidence_id, and it must omit all of them. Unknown or unsupported ability claims must stay "
+    "unknown instead of being asserted without evidence."
 )
 
 

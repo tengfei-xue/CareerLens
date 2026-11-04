@@ -6,7 +6,7 @@ import ModelPlanView from "../lib/model-plan-view";
 import ReportView from "../lib/report-view";
 import TaskNotice from "../lib/task-notice";
 import { fetchTaskProgress, isCurrentGeneration, isTerminalStatus, shouldResumePolling } from "../lib/task-polling";
-import { clearSessionTaskId, normalizeTaskId, readSessionTaskId, saveSessionTaskId } from "../lib/task-session";
+import { canSubmitRecoveryTask, clearSessionTaskId, normalizeTaskId, readSessionTaskId, saveSessionTaskId } from "../lib/task-session";
 import {
   ApiError,
   createResearchTask,
@@ -55,6 +55,7 @@ export default function Home() {
   const planAttempted = useRef<string | null>(null);
   const [recoveryId, setRecoveryId] = useState("");
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   const poll = useCallback(async (id: string, current: number) => {
     while (generation.current === current && !document.hidden && polls.current < MAX_POLLS) {
@@ -147,6 +148,7 @@ export default function Home() {
   }, [resetModelPlan, startPolling]);
 
   useEffect(() => {
+    setHydrated(true);
     const stored = readSessionTaskId();
     if (stored) restoreTask(stored);
     return () => { generation.current += 1; };
@@ -169,7 +171,7 @@ export default function Home() {
 
   function recover(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (!hydrated || busy) return;
     const id = normalizeTaskId(recoveryId);
     if (!id) {
       setRecoveryError(taskIdError(recoveryId));
@@ -223,16 +225,18 @@ export default function Home() {
       <ProfilePlanForm onTrack={(id) => { saveSessionTaskId(id); setRecoveryId(""); setRecoveryError(null); resetModelPlan(); setTaskId(id); setSubmittedGoal(null); setSubmittedSources(null); setReport(null); setStatus(null); setError(null); startPolling(id); }} />
       <section className="workspace" aria-labelledby="page-title">
         <div className="section-heading"><div><p className="eyebrow">研究工作台</p><h1 id="page-title">新的研究任务</h1></div></div>
-        <form onSubmit={recover} className="task-form" aria-label="恢复已有任务">
+        <form onSubmit={recover} className="task-form" aria-label="恢复已有任务"
+          aria-busy={!hydrated} data-hydrated={hydrated ? "true" : "false"}>
           <div className="source-row">
             <label htmlFor="recovery-task-id">任务 ID</label>
             <input id="recovery-task-id" type="text" value={recoveryId} maxLength={36}
               onChange={(event) => { setRecoveryId(event.target.value); setRecoveryError(null); }}
-              placeholder="粘贴已创建任务的任务 ID" autoComplete="off" disabled={busy} />
+              placeholder="粘贴已创建任务的任务 ID" autoComplete="off" disabled={!hydrated || busy} />
           </div>
           {recoveryError && <p className="notice" role="alert">{recoveryError}</p>}
           <div className="form-footer"><span className="muted">仅读取已有任务，不会创建或改写任务。</span>
-            <button className="secondary" type="submit" disabled={busy || !recoveryId.trim()}>恢复任务</button>
+            <button className="secondary" type="submit"
+              disabled={!canSubmitRecoveryTask(hydrated, busy, recoveryId)}>恢复任务</button>
           </div>
         </form>
         <form onSubmit={submit} className="task-form">

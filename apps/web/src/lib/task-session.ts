@@ -22,6 +22,10 @@ export function normalizeTaskId(value: string): string | null {
   return TASK_ID_PATTERN.test(id) ? id : null;
 }
 
+export function canSubmitRecoveryTask(hydrated: boolean, busy: boolean, taskId: string): boolean {
+  return hydrated && !busy && taskId.trim().length > 0;
+}
+
 export function readSessionTaskId(storage: StorageLike | null = browserSessionStorage()): string | null {
   if (!storage) return null;
   try {

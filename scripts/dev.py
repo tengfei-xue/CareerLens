@@ -149,7 +149,19 @@ def main():
             "CR_DB_TEST_APP_PASSWORD"
         ):
             raise RuntimeError("Set CR_DB_TEST_ADMIN_URL and CR_DB_TEST_APP_PASSWORD explicitly")
-        run(["uv", "run", "--locked", "pytest", "tests/test_database.py", "-q", "--tb=no"])
+        run(
+            [
+                "uv",
+                "run",
+                "--locked",
+                "python",
+                "-m",
+                "pytest",
+                "tests/test_database.py",
+                "-q",
+                "--tb=no",
+            ]
+        )
 
 
 if __name__ == "__main__":

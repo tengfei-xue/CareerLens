@@ -4,6 +4,15 @@ import type { ResearchStatus } from "./research-api.ts";
 type TaskState = Pick<ResearchStatus, "status" | "error_code">;
 type Explanation = readonly [reason: string, nextStep: string];
 
+export function statusLabel(value: string): string {
+  const labels = new Map([
+    ["waiting_user", "待用户确认"], ["queued", "排队中"], ["running", "运行中"],
+    ["retry_wait", "等待重试"], ["reconciling", "结果待核对"], ["paused", "已暂停"],
+    ["succeeded", "已完成"], ["partial", "部分完成"], ["failed", "失败"], ["cancelled", "已取消"],
+  ]);
+  return labels.get(value) ?? "状态不可识别";
+}
+
 // Trusted display constants only. Exact Map lookup also rejects inherited property names.
 const explanations = new Map<string, Explanation>([
   ["read_failure", ["来源文档无法读取，因此研究报告未生成，也不会显示。", "请核对固定 commit 的 Markdown URL，然后新建任务或重试任务。"]],

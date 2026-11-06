@@ -23,7 +23,7 @@ export type ResearchStatus = {
 };
 
 export type RequestIdentity = { taskId: string; goal: string; sourceUrls: string[] };
-const TASK_STATUSES = new Set(["waiting_user", "queued", "running", "reconciling", "paused", "succeeded", "partial", "failed", "cancelled"]);
+const TASK_STATUSES = new Set(["waiting_user", "queued", "running", "retry_wait", "reconciling", "paused", "succeeded", "partial", "failed", "cancelled"]);
 
 export function resolveRequestIdentity(
   previous: RequestIdentity | null,
@@ -51,6 +51,7 @@ export type ResearchReport = {
   body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[] };
   publication?: ReportPublication;
   citations: Array<{
+    claim_id: string;
     ordinal: number;
     source_id: string;
     source_version_id: string;
@@ -85,7 +86,11 @@ export async function createResearchTask(taskId: string, goal: string, sourceUrl
 
 export async function fetchResearchStatus(taskId: string): Promise<ResearchStatus> {
   const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}`));
-  if (!string(data.id) || !string(data.goal) || !string(data.status) || !TASK_STATUSES.has(data.status)) {
+  if (!string(data.id) || !string(data.goal) || !string(data.status) || !TASK_STATUSES.has(data.status) ||
+      !(data.current_run_id === null || string(data.current_run_id)) ||
+      typeof data.cancel_requested !== "boolean" || typeof data.pause_requested !== "boolean" ||
+      !(data.run_status === null || (string(data.run_status) && TASK_STATUSES.has(data.run_status))) ||
+      !(data.error_code === null || string(data.error_code))) {
     throw new Error("Invalid response");
   }
   return {
@@ -93,10 +98,10 @@ export async function fetchResearchStatus(taskId: string): Promise<ResearchStatu
     goal: data.goal,
     status: data.status,
     current_run_id: string(data.current_run_id) ? data.current_run_id : null,
-    version: typeof data.version === "number" ? data.version : 0,
+    version: safeInteger(data.version, 1),
     cancel_requested: data.cancel_requested === true,
     pause_requested: data.pause_requested === true,
-    generation: typeof data.generation === "number" ? data.generation : null,
+    generation: data.generation === null ? null : safeInteger(data.generation, 1),
     run_status: string(data.run_status) ? data.run_status : null,
     error_code: string(data.error_code) ? data.error_code : null,
   };
@@ -117,9 +122,9 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
   });
   const citations = data.citations.map((raw) => {
     const citation = record(raw);
-    if (typeof citation.ordinal !== "number" || !string(citation.source_id) || !string(citation.source_version_id) ||
+    if (!string(citation.claim_id) || !string(citation.source_id) || !string(citation.source_version_id) ||
         !string(citation.chunk_id) || !string(citation.quote)) throw new Error("Invalid response");
-    return { ordinal: citation.ordinal, source_id: citation.source_id, source_version_id: citation.source_version_id,
+    return { claim_id: citation.claim_id, ordinal: safeInteger(citation.ordinal, 0), source_id: citation.source_id, source_version_id: citation.source_version_id,
       chunk_id: citation.chunk_id, quote: citation.quote, locator_json: record(citation.locator_json) };
   });
   if (!body.unknowns.every(string)) throw new Error("Invalid response");

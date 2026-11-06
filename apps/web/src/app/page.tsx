@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import ProfilePlanForm from "./profile-plan-form";
 import ModelPlanView from "../lib/model-plan-view";
 import ReportView from "../lib/report-view";
-import TaskNotice from "../lib/task-notice";
+import TaskNotice, { statusLabel } from "../lib/task-notice";
 import { fetchTaskProgress, isCurrentGeneration, isTerminalStatus, shouldResumePolling } from "../lib/task-polling";
 import { canSubmitRecoveryTask, clearSessionTaskId, normalizeTaskId, readSessionTaskId, saveSessionTaskId } from "../lib/task-session";
 import {
@@ -286,9 +286,4 @@ export default function Home() {
       <footer className="footnote">本地受控研究 · 报告当前由已核验原文确定性整理，不代表模型综合结论</footer>
     </main>
   );
-}
-
-function statusLabel(value: string) {
-  const labels: Record<string, string> = { waiting_user: "待用户确认", queued: "排队中", running: "运行中", reconciling: "结果待核对", paused: "已暂停", succeeded: "已完成", partial: "部分完成", failed: "失败", cancelled: "已取消" };
-  return labels[value] ?? "状态不可识别";
 }

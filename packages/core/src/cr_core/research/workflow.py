@@ -59,7 +59,6 @@ from cr_core.sources.snapshot import SourceError, save_snapshot
 from cr_core.storage import storage_client
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
-
 # Fixed enums only. Provider text, exception messages and any other dynamic
 # value are dropped, so a surfaced failure detail can never carry prompts or
 # credentials.

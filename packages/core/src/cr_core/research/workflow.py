@@ -86,9 +86,7 @@ _FAILURE_STAGES = frozenset(
 _FAILURE_VALUES = frozenset({"length", "stop", "content_filter", "other"})
 
 
-def _safe_failure_detail(
-    stage: str | None, value: str | None
-) -> tuple[str | None, str | None]:
+def _safe_failure_detail(stage: str | None, value: str | None) -> tuple[str | None, str | None]:
     # Stage and value are bound as a pair: an unknown stage drops both, and each
     # known stage accepts only the value kind it can legitimately produce.
     if stage not in _FAILURE_STAGES:

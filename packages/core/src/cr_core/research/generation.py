@@ -413,18 +413,18 @@ def report_draft(
                 raise GenerationError("model_claim_invalid", outcome="rejected")
             claim_type, review = "unknown", "unknown"
         elif not citations:
+            raise GenerationError(
+                "model_reference_rejected",
+                outcome="rejected",
+                safe_failure_stage="missing_citation",
+            )
+        elif item.kind == "extract":
+            if len(citations) != 1:
                 raise GenerationError(
                     "model_reference_rejected",
                     outcome="rejected",
-                    safe_failure_stage="missing_citation",
+                    safe_failure_stage="extract_cardinality",
                 )
-        elif item.kind == "extract":
-            if len(citations) != 1:
-                    raise GenerationError(
-                        "model_reference_rejected",
-                        outcome="rejected",
-                        safe_failure_stage="extract_cardinality",
-                    )
             # An extract is by definition a verbatim copy of one sealed evidence
             # reference, and only the server holds that exact text. The provider's
             # own wording is discarded instead of being compared character by

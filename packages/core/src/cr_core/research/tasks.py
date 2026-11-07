@@ -680,6 +680,101 @@ def claim_outbox(
     )
 
 
+def schedule_expired_research_deliveries(
+    engine: Engine, identity: WorkspaceContext, *, limit: int = 50
+) -> int:
+    """Append recovery messages for expired, non-model research-v1 runs."""
+    if type(limit) is not int or not 1 <= limit <= 500:
+        raise ResearchTaskError("invalid_delivery_scan_limit")
+    scheduled = 0
+    with workspace_session(engine, identity) as session:
+        candidates = session.execute(
+            text(
+                """
+                SELECT t.id task_id,t.current_run_id run_id,t.owner_id,r.generation
+                FROM research_tasks t JOIN research_runs r
+                  ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+                  AND ((t.status='running' AND r.status='running' AND r.lease_until<=now())
+                    OR (t.status='queued' AND r.status='queued'))
+                  AND NOT t.pause_requested AND NOT t.cancel_requested
+                  AND NOT t.model_ledger_required AND NOT r.model_ledger_required
+                  AND r.graph_version='research-v1'
+                  AND r.input_snapshot->>'schema_version' IS DISTINCT FROM 'profile-plan-v2'
+                  AND NOT EXISTS (SELECT 1 FROM public.tool_operations o
+                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id)
+                  AND EXISTS (SELECT 1 FROM public.research_outbox_events o
+                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
+                        AND o.event_type IN ('research.run','research.run.delivery')
+                        AND o.published_at<=now()-interval '5 minutes')
+                  AND NOT EXISTS (SELECT 1 FROM public.research_outbox_events o
+                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
+                        AND o.event_type='research.run.delivery' AND o.published_at IS NULL)
+                  AND NOT EXISTS (SELECT 1 FROM public.research_task_events e
+                      WHERE e.workspace_id=t.workspace_id AND e.task_id=t.id
+                        AND e.run_id=r.id AND e.event_type='research_delivery_scheduled'
+                        AND e.created_at>now()-interval '5 minutes')
+                ORDER BY r.lease_until,t.id LIMIT :limit
+                FOR UPDATE OF t,r SKIP LOCKED
+                """
+            ),
+            {"workspace": identity.workspace_id, "actor": identity.actor_id, "limit": limit},
+        ).mappings()
+        for row in candidates:
+            delivery_no = session.execute(
+                text(
+                    "SELECT coalesce(max(delivery_no),0)+1 FROM research_outbox_events "
+                    "WHERE workspace_id=:workspace AND run_id=:run "
+                    "AND event_type='research.run.delivery'"
+                ),
+                {"workspace": identity.workspace_id, "run": row["run_id"]},
+            ).scalar_one()
+            event_id = uuid4()
+            session.execute(
+                text(
+                    """
+                    INSERT INTO research_task_events
+                        (workspace_id,task_id,seq,run_id,event_type,payload)
+                    SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,
+                        'research_delivery_scheduled',
+                        jsonb_build_object('event_id',:event,'delivery_no',:delivery)
+                    FROM research_task_events
+                    WHERE workspace_id=:workspace AND task_id=:task
+                    """
+                ),
+                {
+                    "workspace": identity.workspace_id,
+                    "task": row["task_id"],
+                    "run": row["run_id"],
+                    "event": event_id,
+                    "delivery": delivery_no,
+                },
+            )
+            session.execute(
+                text(
+                    """
+                    INSERT INTO research_outbox_events
+                        (id,workspace_id,task_id,run_id,event_type,payload,delivery_no)
+                    VALUES (:event,:workspace,:task,:run,'research.run.delivery',
+                        jsonb_build_object('workspace_id',:workspace,'actor_id',:actor,
+                            'task_id',:task,'run_id',:run,'generation',:generation,
+                            'delivery_no',:delivery),:delivery)
+                    """
+                ),
+                {
+                    "event": event_id,
+                    "workspace": identity.workspace_id,
+                    "actor": row["owner_id"],
+                    "task": row["task_id"],
+                    "run": row["run_id"],
+                    "generation": row["generation"],
+                    "delivery": delivery_no,
+                },
+            )
+            scheduled += 1
+    return scheduled
+
+
 def submit_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, owner: str) -> None:
     with workspace_session(engine, identity) as session:
         count = session.execute(

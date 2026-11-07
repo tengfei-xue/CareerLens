@@ -741,10 +741,10 @@ def schedule_expired_research_deliveries(
                   AND r.input_snapshot->>'schema_version' IS DISTINCT FROM 'profile-plan-v2'
                   AND NOT EXISTS (SELECT 1 FROM public.tool_operations o
                       WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id)
-                  AND EXISTS (SELECT 1 FROM public.research_outbox_events o
+                  AND (SELECT o.published_at FROM public.research_outbox_events o
                       WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
                         AND o.event_type IN ('research.run','research.run.delivery')
-                        AND o.published_at<=now()-interval '5 minutes')
+                      ORDER BY o.delivery_no DESC LIMIT 1)<=now()-interval '5 minutes'
                   AND NOT EXISTS (SELECT 1 FROM public.research_outbox_events o
                       WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
                         AND o.event_type='research.run.delivery' AND o.published_at IS NULL)

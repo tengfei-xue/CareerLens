@@ -92,7 +92,14 @@ def research_run(self, payload: dict) -> dict:
         if exc.code == "run_fenced" and self.request.retries < self.max_retries:
             raise self.retry(exc=exc, countdown=30)
         if exc.code == "run_fenced":
-            fail_expired_run(engine(), identity, run_id)
+            fail_expired_run(
+                engine(),
+                identity,
+                run_id,
+                expected_generation=int(payload["generation"]),
+                expected_resume_no=resume_no,
+                expected_delivery_no=delivery_no,
+            )
         raise
     if lease.task_id != UUID(payload["task_id"]):
         raise ResearchTaskError("message_run_mismatch")

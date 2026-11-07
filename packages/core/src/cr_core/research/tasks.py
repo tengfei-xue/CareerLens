@@ -453,13 +453,21 @@ def resume_task(
         )
 
 
-def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> bool:
+def fail_expired_run(
+    engine: Engine,
+    identity: WorkspaceContext,
+    run_id: UUID,
+    *,
+    expected_generation: int | None = None,
+    expected_resume_no: int | None = None,
+    expected_delivery_no: int | None = None,
+) -> bool:
     """Close a lost worker's run after bounded Celery redelivery is exhausted."""
     with workspace_session(engine, identity) as session:
         row = session.execute(
             text("""
             SELECT t.id,t.cancel_requested,t.pause_requested,t.model_ledger_required task_model,
-                r.model_ledger_required run_model,r.graph_version,r.input_snapshot,
+                r.model_ledger_required run_model,r.graph_version,r.input_snapshot,r.generation,r.resume_no,
                 o.id operation_id,o.status operation_status,a.owner attempt_owner,
                 a.fencing_token attempt_fence,a.network_deadline
             FROM research_runs r
@@ -474,6 +482,21 @@ def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -
         ).one_or_none()
         if row is None:
             return False
+        if (expected_generation is not None and row.generation != expected_generation) or (
+            expected_resume_no is not None and row.resume_no != expected_resume_no
+        ):
+            return False
+        if expected_delivery_no is not None:
+            latest_delivery_no = session.execute(
+                text(
+                    "SELECT coalesce(max(delivery_no),0) FROM research_outbox_events "
+                    "WHERE workspace_id=:workspace AND run_id=:run "
+                    "AND event_type='research.run.delivery'"
+                ),
+                {"workspace": identity.workspace_id, "run": run_id},
+            ).scalar_one()
+            if latest_delivery_no != expected_delivery_no:
+                return False
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
             if row.operation_status == "STARTED":
                 if (

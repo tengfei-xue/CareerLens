@@ -387,7 +387,7 @@ def resume_task(
         _guard_profile_owner(session, identity, task_id)
         row = session.execute(
             text("""
-            SELECT t.current_run_id,r.input_snapshot,t.model_ledger_required task_model,
+            SELECT t.current_run_id,t.owner_id,r.input_snapshot,t.model_ledger_required task_model,
                 r.model_ledger_required run_model,r.graph_version,r.generation
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
@@ -398,6 +398,10 @@ def resume_task(
         ).one_or_none()
         if row is None:
             raise ResearchTaskError("task_not_resumable")
+        if row.owner_id != identity.actor_id:
+            # New deliveries are owner-bound by the database. Reject before
+            # state writes rather than leaking an integrity error for legacy runs.
+            raise ResearchTaskError("task_not_found")
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
             # Read inside the current transaction: a nested session would need a
             # second pooled connection while this transaction holds row locks.

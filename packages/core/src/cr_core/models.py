@@ -451,6 +451,7 @@ class ResearchOutboxEvent(Base):
     event_type: Mapped[str] = mapped_column(Text, server_default="research.run")
     payload: Mapped[dict] = mapped_column(JSONB)
     resume_no: Mapped[int] = mapped_column(Integer, server_default="0")
+    delivery_no: Mapped[int] = mapped_column(Integer, server_default="0")
     resume_key: Mapped[str | None] = mapped_column(Text)
     resume_actor_id: Mapped[UUID | None]
     attempts: Mapped[int] = mapped_column(Integer, server_default="0")
@@ -463,7 +464,18 @@ class ResearchOutboxEvent(Base):
     )
     __table_args__ = (
         UniqueConstraint(
-            "workspace_id", "run_id", "event_type", "resume_no", name="uq_research_outbox_run"
+            "workspace_id",
+            "run_id",
+            "event_type",
+            "resume_no",
+            "delivery_no",
+            name="uq_research_outbox_run",
+        ),
+        CheckConstraint("delivery_no >= 0", name="ck_research_outbox_delivery_no"),
+        CheckConstraint(
+            "(event_type = 'research.run.delivery' AND delivery_no > 0 AND resume_no = 0) OR "
+            "(event_type <> 'research.run.delivery' AND delivery_no = 0)",
+            name="ck_research_outbox_delivery_event",
         ),
         UniqueConstraint(
             "workspace_id", "resume_actor_id", "resume_key", name="uq_research_outbox_resume_key"

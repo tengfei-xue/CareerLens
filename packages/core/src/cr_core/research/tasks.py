@@ -30,6 +30,9 @@ class FencedRunError(ResearchTaskError):
         super().__init__("run_fenced")
 
 
+MAX_RECOVERY_DELIVERIES = 5
+
+
 @dataclass(frozen=True)
 class TaskHandle:
     task_id: UUID
@@ -691,7 +694,11 @@ def schedule_expired_research_deliveries(
         candidates = session.execute(
             text(
                 """
-                SELECT t.id task_id,t.current_run_id run_id,t.owner_id,r.generation
+                SELECT t.id task_id,t.current_run_id run_id,t.owner_id,r.generation,r.status run_status,
+                    (SELECT coalesce(max(o.delivery_no),0)
+                     FROM research_outbox_events o
+                     WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
+                       AND o.event_type='research.run.delivery') latest_delivery_no
                 FROM research_tasks t JOIN research_runs r
                   ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
                 WHERE t.workspace_id=:workspace AND t.owner_id=:actor
@@ -721,6 +728,49 @@ def schedule_expired_research_deliveries(
             {"workspace": identity.workspace_id, "actor": identity.actor_id, "limit": limit},
         ).mappings()
         for row in candidates:
+            if row["latest_delivery_no"] >= MAX_RECOVERY_DELIVERIES:
+                closed = session.execute(
+                    text(
+                        "UPDATE research_runs SET status='failed',lease_owner=NULL,lease_until=NULL,"
+                        "finished_at=now(),error_code='worker_lost' WHERE workspace_id=:workspace "
+                        "AND id=:run AND status=:status "
+                        "AND (:status='queued' OR lease_until<=now())"
+                    ),
+                    {
+                        "workspace": identity.workspace_id,
+                        "run": row["run_id"],
+                        "status": row["run_status"],
+                    },
+                ).rowcount
+                if closed != 1:
+                    continue
+                session.execute(
+                    text(
+                        "UPDATE research_tasks SET status='failed',updated_at=now(),version=version+1 "
+                        "WHERE workspace_id=:workspace AND id=:task AND current_run_id=:run"
+                    ),
+                    {
+                        "workspace": identity.workspace_id,
+                        "task": row["task_id"],
+                        "run": row["run_id"],
+                    },
+                )
+                session.execute(
+                    text(
+                        "INSERT INTO research_task_events"
+                        "(workspace_id,task_id,seq,run_id,event_type,payload) "
+                        "SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'failed',"
+                        "jsonb_build_object('error_code','worker_lost') "
+                        "FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task"
+                    ),
+                    {
+                        "workspace": identity.workspace_id,
+                        "task": row["task_id"],
+                        "run": row["run_id"],
+                    },
+                )
+                scheduled += 1
+                continue
             delivery_no = session.execute(
                 text(
                     "SELECT coalesce(max(delivery_no),0)+1 FROM research_outbox_events "

@@ -56,6 +56,7 @@ class OutboxClaim:
     task_id: UUID
     payload: dict
     resume_no: int = 0
+    delivery_no: int = 0
 
 
 def _is_model_v2(row) -> bool:
@@ -638,7 +639,7 @@ def claim_outbox(
         row = (
             session.execute(
                 text("""
-            SELECT id,task_id,run_id,payload,resume_no FROM research_outbox_events
+            SELECT id,task_id,run_id,payload,resume_no,delivery_no FROM research_outbox_events
             WHERE workspace_id=:workspace AND published_at IS NULL
               AND (claim_until IS NULL OR claim_until < now())
               AND next_attempt_at <= now()
@@ -657,7 +658,7 @@ def claim_outbox(
             UPDATE research_outbox_events
             SET claim_owner=:owner,claim_until=now()+(:seconds * interval '1 second'),attempts=attempts+1
             WHERE workspace_id=:workspace AND id=:event AND published_at IS NULL
-            RETURNING id,task_id,run_id,payload,resume_no
+            RETURNING id,task_id,run_id,payload,resume_no,delivery_no
             """),
                 {
                     "workspace": identity.workspace_id,
@@ -675,6 +676,7 @@ def claim_outbox(
         updated["task_id"],
         updated["payload"],
         updated["resume_no"],
+        updated["delivery_no"],
     )
 
 
@@ -725,10 +727,13 @@ def claim_run(
     lease_seconds: int = 60,
     expected_generation: int | None = None,
     expected_resume_no: int = 0,
+    expected_delivery_no: int = 0,
 ) -> RunLease:
     if not owner or len(owner) > 128:
         raise ResearchTaskError("invalid_worker")
     if type(expected_resume_no) is not int or expected_resume_no < 0:
+        raise FencedRunError()
+    if type(expected_delivery_no) is not int or expected_delivery_no < 0:
         raise FencedRunError()
     with workspace_session(engine, identity) as session:
         task = session.execute(
@@ -743,6 +748,16 @@ def claim_run(
             {"workspace": identity.workspace_id, "run": run_id},
         ).one_or_none()
         if task is None or task.resume_no != expected_resume_no:
+            raise FencedRunError()
+        latest_delivery_no = session.execute(
+            text(
+                "SELECT coalesce(max(delivery_no),0) FROM research_outbox_events "
+                "WHERE workspace_id=:workspace AND run_id=:run "
+                "AND event_type='research.run.delivery'"
+            ),
+            {"workspace": identity.workspace_id, "run": run_id},
+        ).scalar_one()
+        if latest_delivery_no != expected_delivery_no:
             raise FencedRunError()
         if (
             task.input_snapshot.get("schema_version")

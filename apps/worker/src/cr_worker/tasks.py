@@ -59,10 +59,19 @@ def research_run(self, payload: dict) -> dict:
     if not isinstance(payload, dict) or set(payload) not in (
         initial_keys,
         initial_keys | {"resume_no"},
+        initial_keys | {"delivery_no"},
+        initial_keys | {"resume_no", "delivery_no"},
     ):
         raise ResearchTaskError("invalid_message")
     resume_no = payload.get("resume_no", 0)
     if type(resume_no) is not int or resume_no < 0 or ("resume_no" in payload and resume_no == 0):
+        raise ResearchTaskError("invalid_message")
+    delivery_no = payload.get("delivery_no", 0)
+    if (
+        type(delivery_no) is not int
+        or delivery_no < 0
+        or ("delivery_no" in payload and delivery_no == 0)
+    ):
         raise ResearchTaskError("invalid_message")
     identity = WorkspaceContext(UUID(payload["workspace_id"]), UUID(payload["actor_id"]))
     run_id = UUID(payload["run_id"])
@@ -77,6 +86,7 @@ def research_run(self, payload: dict) -> dict:
             owner,
             expected_generation=int(payload["generation"]),
             expected_resume_no=resume_no,
+            expected_delivery_no=delivery_no,
         )
     except ResearchTaskError as exc:
         if exc.code == "run_fenced" and self.request.retries < self.max_retries:

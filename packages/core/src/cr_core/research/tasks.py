@@ -224,7 +224,24 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                    r.generation,r.status AS run_status,r.error_code,t.owner_id,
                    r.input_snapshot->>'schema_version' AS input_schema,
                    t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
-                   r.graph_version
+                   r.graph_version,
+                   (SELECT count(*) FROM research_outbox_events o
+                    WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
+                      AND o.event_type='research.run.delivery'
+                      AND NOT EXISTS (SELECT 1 FROM research_task_events e
+                        WHERE e.workspace_id=o.workspace_id AND e.task_id=o.task_id
+                          AND e.run_id=o.run_id AND e.event_type='resumed'
+                          AND e.payload=jsonb_build_object('event_id',o.id,'delivery_no',o.delivery_no))) AS recovery_attempts,
+                   (SELECT max(o.created_at) FROM research_outbox_events o
+                    WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
+                      AND o.event_type='research.run.delivery'
+                      AND NOT EXISTS (SELECT 1 FROM research_task_events e
+                        WHERE e.workspace_id=o.workspace_id AND e.task_id=o.task_id
+                          AND e.run_id=o.run_id AND e.event_type='resumed'
+                          AND e.payload=jsonb_build_object('event_id',o.id,'delivery_no',o.delivery_no))) AS recovery_last_attempt_at,
+                   EXISTS (SELECT 1 FROM research_outbox_events o
+                          WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
+                            AND o.event_type='research.run.delivery' AND o.published_at IS NULL) AS recovery_pending
             FROM research_tasks t LEFT JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task
@@ -244,11 +261,44 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
     )
     if owner_bound and row["owner_id"] != identity.actor_id:
         raise ResearchTaskError("task_not_found")
-    return {
+    result = {
         k: v
         for k, v in row.items()
-        if k not in {"owner_id", "input_schema", "task_model", "run_model", "graph_version"}
+        if k
+        not in {
+            "owner_id",
+            "input_schema",
+            "task_model",
+            "run_model",
+            "graph_version",
+            "recovery_attempts",
+            "recovery_last_attempt_at",
+            "recovery_pending",
+        }
     }
+    attempts = row["recovery_attempts"]
+    if row["graph_version"] == "research-v1" and row["owner_id"] is not None and not owner_bound:
+        if (
+            row["run_status"] == "failed"
+            and row["error_code"] == "worker_lost"
+            and attempts >= MAX_RECOVERY_DELIVERIES
+        ):
+            recovery_status = "exhausted"
+        elif row["status"] not in {"queued", "running"} or attempts == 0:
+            recovery_status = "none"
+        elif row["recovery_pending"]:
+            recovery_status = "scheduled"
+        else:
+            recovery_status = "waiting"
+        result["delivery_recovery"] = {
+            "status": recovery_status,
+            "attempts": attempts,
+            "limit": MAX_RECOVERY_DELIVERIES,
+            "last_attempt_at": row["recovery_last_attempt_at"],
+        }
+    else:
+        result["delivery_recovery"] = None
+    return result
 
 
 def _guard_profile_owner(session, identity, task_id):

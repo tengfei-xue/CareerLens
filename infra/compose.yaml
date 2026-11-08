@@ -94,6 +94,7 @@ services:
       <<: *app-env
       CR_DISPATCHER_WORKSPACE_ID: ${CR_DISPATCHER_WORKSPACE_ID:-}
       CR_DISPATCHER_ACTOR_ID: ${CR_DISPATCHER_ACTOR_ID:-}
+      CR_RESEARCH_DELIVERY_RECOVERY_ENABLED: ${CR_RESEARCH_DELIVERY_RECOVERY_ENABLED:-false}
     command: ["python", "-m", "cr_worker.dispatcher"]
     depends_on:
       migrate: {condition: service_completed_successfully}

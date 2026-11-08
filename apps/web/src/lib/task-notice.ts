@@ -39,7 +39,8 @@ const unknown: Explanation = [
 // A pure component, written without JSX so the existing Node strip-types runner can render it.
 export default function TaskNotice({ status }: { status: TaskState | null }) {
   if (!status) return null;
-  if (status.delivery_recovery && status.delivery_recovery.status !== "none") {
+  if (status.status !== "paused" && status.status !== "cancelled" &&
+      status.delivery_recovery && status.delivery_recovery.status !== "none") {
     const detail = status.delivery_recovery.status === "scheduled"
       ? "恢复投递已记录，等待 dispatcher 发送。"
       : status.delivery_recovery.status === "waiting"

@@ -17,6 +17,14 @@ from cr_core.tenancy import WorkspaceContext
 logger = logging.getLogger("cr.worker.dispatcher")
 POLL_INTERVAL_SECONDS = 1
 ERROR_RETRY_SECONDS = 5
+RECOVERY_ENABLED_ENV = "CR_RESEARCH_DELIVERY_RECOVERY_ENABLED"
+
+
+def recovery_enabled() -> bool:
+    value = os.getenv(RECOVERY_ENABLED_ENV, "false").strip().lower()
+    if value not in {"true", "false"}:
+        raise RuntimeError(f"{RECOVERY_ENABLED_ENV} must be true or false")
+    return value == "true"
 
 
 def dispatcher_identity() -> WorkspaceContext:
@@ -29,10 +37,13 @@ def dispatcher_identity() -> WorkspaceContext:
         raise RuntimeError("Dispatcher workspace and actor configuration is required") from None
 
 
-def run_dispatch_loop(engine, identity, owner, send, stop_event, *, poll_interval=1):
+def run_dispatch_loop(
+    engine, identity, owner, send, stop_event, *, poll_interval=1, enable_recovery=False
+):
     while not stop_event.is_set():
         try:
-            schedule_expired_research_deliveries(engine, identity)
+            if enable_recovery:
+                schedule_expired_research_deliveries(engine, identity)
             dispatched = dispatch_one(engine, identity, send, owner=owner)
         except Exception as exc:
             logger.warning("outbox_dispatch_failed error_type=%s", type(exc).__name__)
@@ -73,6 +84,7 @@ def main() -> None:
             send,
             stop_event,
             poll_interval=POLL_INTERVAL_SECONDS,
+            enable_recovery=recovery_enabled(),
         )
     finally:
         engine.dispose()

@@ -205,7 +205,7 @@ export default function Home() {
       if (generation.current !== current) return;
       setStatus({ id: created.task_id, goal: goal.trim(), status: "queued", current_run_id: created.run_id,
         version: 1, cancel_requested: false, pause_requested: false, generation: created.generation,
-        run_status: "queued", error_code: null });
+        run_status: "queued", error_code: null, delivery_recovery: null });
       polls.current = 0;
       void poll(id, current);
     } catch (reason) {

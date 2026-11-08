@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import type { ResearchStatus } from "./research-api.ts";
 
-type TaskState = Pick<ResearchStatus, "status" | "error_code">;
+type TaskState = Pick<ResearchStatus, "status" | "error_code" | "delivery_recovery">;
 type Explanation = readonly [reason: string, nextStep: string];
 
 export function statusLabel(value: string): string {
@@ -39,6 +39,14 @@ const unknown: Explanation = [
 // A pure component, written without JSX so the existing Node strip-types runner can render it.
 export default function TaskNotice({ status }: { status: TaskState | null }) {
   if (!status) return null;
+  if (status.delivery_recovery && status.delivery_recovery.status !== "none") {
+    const detail = status.delivery_recovery.status === "scheduled"
+      ? "恢复投递已记录，等待 dispatcher 发送。"
+      : status.delivery_recovery.status === "waiting"
+        ? "任务恢复投递尚未确认，系统正在等待下一次检查。"
+        : `自动恢复次数已耗尽（${status.delivery_recovery.attempts}/${status.delivery_recovery.limit}）。`;
+    return createElement("p", { className: "notice", role: "status" }, detail);
+  }
   if (status.status === "paused" || status.status === "cancelled") {
     return createElement("p", { className: "notice", role: "status" }, status.status === "paused"
       ? "任务已暂停，尚未完成研究。请保留任务 ID，核对当前状态后再决定后续操作。"

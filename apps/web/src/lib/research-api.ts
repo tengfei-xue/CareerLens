@@ -10,6 +10,7 @@ export class ApiError extends Error {
 }
 
 export type ResearchStatus = {
+  delivery_recovery: { status: "none" | "scheduled" | "waiting" | "exhausted"; attempts: number; limit: number; last_attempt_at: string | null } | null;
   id: string;
   goal: string;
   status: string;
@@ -74,6 +75,18 @@ function record(value: unknown): Record<string, unknown> {
 
 function string(value: unknown): value is string { return typeof value === "string"; }
 
+function deliveryRecovery(value: unknown): ResearchStatus["delivery_recovery"] | undefined {
+  if (value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return undefined;
+  const data = value as Record<string, unknown>;
+  if (!["none", "scheduled", "waiting", "exhausted"].includes(String(data.status)) ||
+      !Number.isSafeInteger(data.attempts) || (data.attempts as number) < 0 ||
+      !Number.isSafeInteger(data.limit) || (data.limit as number) < 1 ||
+      !(data.last_attempt_at === null || string(data.last_attempt_at))) return undefined;
+  return { status: data.status as NonNullable<ResearchStatus["delivery_recovery"]>["status"],
+    attempts: data.attempts as number, limit: data.limit as number, last_attempt_at: data.last_attempt_at as string | null };
+}
+
 export async function createResearchTask(taskId: string, goal: string, sourceUrls: string[]): Promise<CreatedTask> {
   const data = record(await request("/v1/research-tasks", {
     method: "POST",
@@ -86,11 +99,13 @@ export async function createResearchTask(taskId: string, goal: string, sourceUrl
 
 export async function fetchResearchStatus(taskId: string): Promise<ResearchStatus> {
   const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}`));
+  const recovery = deliveryRecovery(data.delivery_recovery);
   if (!string(data.id) || !string(data.goal) || !string(data.status) || !TASK_STATUSES.has(data.status) ||
       !(data.current_run_id === null || string(data.current_run_id)) ||
       typeof data.cancel_requested !== "boolean" || typeof data.pause_requested !== "boolean" ||
       !(data.run_status === null || (string(data.run_status) && TASK_STATUSES.has(data.run_status))) ||
-      !(data.error_code === null || string(data.error_code))) {
+      !(data.error_code === null || string(data.error_code)) ||
+      recovery === undefined) {
     throw new Error("Invalid response");
   }
   return {
@@ -104,6 +119,7 @@ export async function fetchResearchStatus(taskId: string): Promise<ResearchStatu
     generation: data.generation === null ? null : safeInteger(data.generation, 1),
     run_status: string(data.run_status) ? data.run_status : null,
     error_code: string(data.error_code) ? data.error_code : null,
+    delivery_recovery: recovery,
   };
 }
 

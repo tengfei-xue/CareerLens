@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { fetchMemory, selectMemory, type MemoryFact } from "../lib/memory-api";
 import type { ProfileFact } from "../lib/research-api";
 
-export default function MemorySelector({ onCopy }: { onCopy: (facts: ProfileFact[]) => void }) {
+export default function MemorySelector({ onCopy, onBusyChange }: { onCopy: (facts: ProfileFact[]) => void; onBusyChange: (busy: boolean) => void }) {
   const [facts, setFacts] = useState<MemoryFact[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [page, setPage] = useState(0);
@@ -17,10 +17,10 @@ export default function MemorySelector({ onCopy }: { onCopy: (facts: ProfileFact
   copy.current = onCopy; // Use latest manual inputs after an asynchronous request.
   async function perform(action: () => Promise<void>) {
     if (lock.current) return;
-    lock.current = true; setBusy(true); setNotice(null);
+    lock.current = true; onBusyChange(true); setBusy(true); setNotice(null);
     try { await action(); }
     catch (error) { setNotice((error instanceof Error ? error.message : "背景资料不可用。") + " 手工输入仍然保留，可以直接生成计划。"); }
-    finally { lock.current = false; setBusy(false); }
+    finally { lock.current = false; onBusyChange(false); setBusy(false); }
   }
   async function load(next: number) {
     await perform(async () => {

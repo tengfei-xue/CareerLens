@@ -7,6 +7,7 @@ import os
 import signal
 import socket
 import threading
+import time
 from uuid import UUID, uuid4
 
 from cr_core.config import get_settings
@@ -17,6 +18,8 @@ from cr_core.tenancy import WorkspaceContext
 logger = logging.getLogger("cr.worker.dispatcher")
 POLL_INTERVAL_SECONDS = 1
 ERROR_RETRY_SECONDS = 5
+RECOVERY_SCAN_INTERVAL_SECONDS = 15
+RECOVERY_SCAN_LIMIT = 20
 RECOVERY_ENABLED_ENV = "CR_RESEARCH_DELIVERY_RECOVERY_ENABLED"
 
 
@@ -40,10 +43,13 @@ def dispatcher_identity() -> WorkspaceContext:
 def run_dispatch_loop(
     engine, identity, owner, send, stop_event, *, poll_interval=1, enable_recovery=False
 ):
+    next_recovery_scan = 0.0
     while not stop_event.is_set():
         try:
-            if enable_recovery:
-                schedule_expired_research_deliveries(engine, identity)
+            now = time.monotonic()
+            if enable_recovery and now >= next_recovery_scan:
+                next_recovery_scan = now + RECOVERY_SCAN_INTERVAL_SECONDS
+                schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
             dispatched = dispatch_one(engine, identity, send, owner=owner)
         except Exception as exc:
             logger.warning("outbox_dispatch_failed error_type=%s", type(exc).__name__)

@@ -21,7 +21,7 @@ class MemoryError(ValueError):
 
 class FactContent(ProfileFact):
     confirmed: Literal[True]
-    expires_at: datetime | None = None
+    expires_at: Annotated[datetime, Field(strict=False)] | None = None
 
     @field_validator("expires_at")
     @classmethod

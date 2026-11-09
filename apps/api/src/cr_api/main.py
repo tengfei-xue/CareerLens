@@ -25,7 +25,7 @@ from cr_core.research.tasks import ResearchTaskError, create_task, get_task
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext
-from fastapi import FastAPI, Header, Request
+from fastapi import FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
@@ -105,11 +105,6 @@ class DecideProfilePlan(BaseModel):
     revision: StrictInt = Field(ge=1, le=20)
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     decision: Literal["confirmed", "rejected"]
-
-
-class FactPage(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    page: StrictInt = Field(default=0, ge=0, le=100000)
 
 
 LOCAL_WEB_ORIGIN = "http://127.0.0.1:3000"
@@ -240,13 +235,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found")
 
     @app.get("/v1/memory/facts")
-    async def read_memory_facts(request: Request, page: int = 0):
+    async def read_memory_facts(request: Request, page: Annotated[int, Query(ge=0, le=100000)] = 0):
         require_memory(request)
         try:
             return await run_in_threadpool(
                 list_facts, memory_engine, controlled_identity(), page=page
             )
-        except HTTPException:
+        except (HTTPException, MemoryError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -268,7 +263,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 create_fact, memory_engine, controlled_identity(), payload
             )
-        except MemoryError:
+        except (HTTPException, MemoryError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -290,7 +285,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 correct_fact, memory_engine, controlled_identity(), fact_id, payload
             )
-        except MemoryError:
+        except (HTTPException, MemoryError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -315,7 +310,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 decide_fact, memory_engine, controlled_identity(), fact_id, payload
             )
-        except MemoryError:
+        except (HTTPException, MemoryError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -337,7 +332,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 decide_fact, memory_engine, controlled_identity(), fact_id, payload, delete=True
             )
-        except MemoryError:
+        except (HTTPException, MemoryError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -356,7 +351,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 select_facts, memory_engine, controlled_identity(), payload
             )
-        except MemoryError:
+        except (HTTPException, MemoryError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)

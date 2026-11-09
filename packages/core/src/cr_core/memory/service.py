@@ -32,7 +32,7 @@ class FactContent(ProfileFact):
 
 
 class CreateFact(FactContent):
-    id: UUID
+    id: UUID = Field(strict=False)
 
 
 class CorrectFact(FactContent):
@@ -46,7 +46,7 @@ class FactDecision(BaseModel):
 
 class FactReference(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    id: UUID
+    id: UUID = Field(strict=False)
     revision: StrictInt = Field(ge=1)
 
 

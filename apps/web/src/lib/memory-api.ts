@@ -1,0 +1,95 @@
+import type { ProfileFact } from "./research-api.ts";
+
+const ORIGIN = "http://127.0.0.1:8000";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type MemoryFact = ProfileFact & {
+  id: string;
+  revision: number;
+  status: "active" | "invalidated";
+  provenance_kind: "user_entered";
+  confirmed_at: string;
+  created_at: string;
+  updated_at: string;
+  expires_at: string | null;
+};
+export type MemoryContent = ProfileFact & { confirmed: true; expires_at: string | null };
+export type MemoryReference = { id: string; revision: number };
+
+export class MemoryApiError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(status === 409 ? "资料已变化，请刷新后重新操作。" :
+      status === 422 ? "请检查事实、原文片段和确认选项。" :
+        "背景资料暂不可用。你仍可返回研究页手工填写事实。");
+    this.status = status;
+  }
+}
+
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid Memory response");
+  return value as Record<string, unknown>;
+}
+function timestamp(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
+}
+function revision(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 1;
+}
+function profile(value: unknown): ProfileFact {
+  const row = object(value);
+  if (typeof row.statement !== "string" || !row.statement.trim() || row.statement.length > 500 ||
+      !(row.excerpt === null || (typeof row.excerpt === "string" && row.excerpt.length <= 1000 && row.excerpt.includes(row.statement))) ||
+      !(row.evidence_status === "self_reported" || row.evidence_status === "insufficient")) {
+    throw new Error("Invalid Memory response");
+  }
+  return { statement: row.statement, excerpt: row.excerpt, evidence_status: row.evidence_status };
+}
+function fact(value: unknown): MemoryFact {
+  const row = object(value);
+  const content = profile(row);
+  if (typeof row.id !== "string" || !UUID.test(row.id) || !revision(row.revision) ||
+      !(row.status === "active" || row.status === "invalidated") || row.provenance_kind !== "user_entered" ||
+      !timestamp(row.confirmed_at) || !timestamp(row.created_at) || !timestamp(row.updated_at) ||
+      !(row.expires_at === null || timestamp(row.expires_at))) throw new Error("Invalid Memory response");
+  return { ...content, id: row.id, revision: row.revision, status: row.status, provenance_kind: row.provenance_kind,
+    confirmed_at: row.confirmed_at, created_at: row.created_at, updated_at: row.updated_at, expires_at: row.expires_at };
+}
+async function request(path: string, body?: unknown): Promise<unknown> {
+  const response = await fetch(ORIGIN + "/v1/memory/facts" + path, {
+    cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(8000),
+    ...(body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  if (!response.ok) throw new MemoryApiError(response.status);
+  return response.json();
+}
+export async function fetchMemory(page = 0): Promise<{ facts: MemoryFact[]; page: number }> {
+  const row = object(await request("?page=" + page));
+  if (!Array.isArray(row.facts) || row.facts.length > 20 || row.page !== page) throw new Error("Invalid Memory response");
+  return { facts: row.facts.map(fact), page };
+}
+export async function saveMemory(id: string, content: MemoryContent): Promise<MemoryFact> {
+  return fact(await request("", { id, ...content }));
+}
+export async function correctMemory(reference: MemoryReference, content: MemoryContent): Promise<MemoryFact> {
+  return fact(await request("/" + encodeURIComponent(reference.id) + "/correction", { expected_revision: reference.revision, ...content }));
+}
+export async function invalidateMemory(reference: MemoryReference): Promise<MemoryFact> {
+  return fact(await request("/" + encodeURIComponent(reference.id) + "/invalidation", { expected_revision: reference.revision }));
+}
+export async function deleteMemory(reference: MemoryReference): Promise<void> {
+  const row = object(await request("/" + encodeURIComponent(reference.id) + "/deletion", { expected_revision: reference.revision }));
+  if (row.id !== reference.id || row.revision !== reference.revision + 1 || row.status !== "deleted" ||
+      Object.keys(row).some((key) => !["id", "revision", "status"].includes(key))) throw new Error("Invalid Memory response");
+}
+export async function selectMemory(references: MemoryReference[]): Promise<ProfileFact[]> {
+  if (references.length < 1 || references.length > 5 || new Set(references.map((ref) => ref.id)).size !== references.length) {
+    throw new Error("请选择 1–5 条不同的背景事实。");
+  }
+  const row = object(await request("/selection", { facts: references }));
+  if (!Array.isArray(row.profile) || row.profile.length !== references.length) throw new Error("Invalid Memory response");
+  const copied = row.profile.map(profile);
+  if (copied.reduce((sum, item) => sum + item.statement.length, 0) > 2000 ||
+      copied.reduce((sum, item) => sum + item.statement.length + (item.excerpt?.length ?? 0), 0) > 6000) throw new Error("Invalid Memory response");
+  return copied;
+}

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import MemorySelector from "./memory-selector";
+import { appendMemoryProfile } from "../lib/memory-profile";
 import {
   clearSessionProfilePlanId, readSessionProfilePlanId, saveSessionProfilePlanId, saveSessionTaskId,
 } from "../lib/task-session";
@@ -112,6 +114,7 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
         <label htmlFor="profile-goal">研究目标</label>
         <textarea id="profile-goal" maxLength={4000} value={goal} onChange={(e) => setGoal(e.target.value)} required />
         <h3>个人事实（1–12 条）</h3>
+        <MemorySelector onCopy={(copied) => setFacts(appendMemoryProfile(facts, copied))} />
         {facts.map((f, i) => <fieldset className="fact-fields" key={i}>
           <legend>事实 {i + 1}</legend>
           <label htmlFor={`fact-${i}`}>经历或材料陈述</label>

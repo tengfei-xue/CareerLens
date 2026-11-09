@@ -1,0 +1,36 @@
+"""Optional Memory migrations; never advance the core database version."""
+
+from alembic import context
+from cr_core.config import get_settings
+from cr_core.database import create_migration_engine
+from sqlalchemy import text
+
+
+def run(connection):
+    if connection.scalar(text("SELECT version_num FROM public.alembic_version")) != (
+        "0026_research_delivery"
+    ):
+        raise RuntimeError("Memory requires the accepted core database revision")
+    if connection.scalar(text("SELECT public.cr_model_consent_ready()")) is not True:
+        raise RuntimeError("Core database must be ready before Memory migration")
+    connection.execute(text("CREATE SCHEMA IF NOT EXISTS cr_memory"))
+    context.configure(
+        connection=connection,
+        version_table_schema="cr_memory",
+        version_table="alembic_version",
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+if context.is_offline_mode():
+    raise RuntimeError("Memory migration requires an explicit isolated PostgreSQL connection")
+elif context.config.attributes.get("connection") is not None:
+    run(context.config.attributes["connection"])
+else:
+    engine = create_migration_engine(get_settings())
+    try:
+        with engine.begin() as connection:
+            run(connection)
+    finally:
+        engine.dispose()

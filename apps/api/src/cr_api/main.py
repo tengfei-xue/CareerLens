@@ -25,7 +25,7 @@ from cr_core.research.tasks import ResearchTaskError, create_task, get_task
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext
-from fastapi import FastAPI, Header, Query, Request
+from fastapi import APIRouter, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
@@ -234,14 +234,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not settings.memory_api_enabled or memory_engine is None:
             raise HTTPException(status_code=404, detail="Not found")
 
-    @app.get("/v1/memory/facts")
+    memory_routes = APIRouter()
+
+    @memory_routes.get("/v1/memory/facts")
     async def read_memory_facts(request: Request, page: Annotated[int, Query(ge=0, le=100000)] = 0):
         require_memory(request)
         try:
             return await run_in_threadpool(
                 list_facts, memory_engine, controlled_identity(), page=page
             )
-        except (HTTPException, MemoryError):
+        except (HTTPException, MemoryError, PermissionError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -252,7 +254,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "Memory is unavailable; enter profile facts manually",
             )
 
-    @app.post("/v1/memory/facts", status_code=201)
+    @memory_routes.post("/v1/memory/facts", status_code=201)
     async def save_memory_fact(
         payload: CreateFact, request: Request, origin: Annotated[str | None, Header()] = None
     ):
@@ -263,7 +265,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 create_fact, memory_engine, controlled_identity(), payload
             )
-        except (HTTPException, MemoryError):
+        except (HTTPException, MemoryError, PermissionError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -271,7 +273,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 request, 503, "MEMORY_UNAVAILABLE", "Memory is unavailable; fact was not saved"
             )
 
-    @app.post("/v1/memory/facts/{fact_id}/correction")
+    @memory_routes.post("/v1/memory/facts/{fact_id}/correction")
     async def correct_memory_fact(
         fact_id: UUID,
         payload: CorrectFact,
@@ -285,7 +287,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 correct_fact, memory_engine, controlled_identity(), fact_id, payload
             )
-        except (HTTPException, MemoryError):
+        except (HTTPException, MemoryError, PermissionError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -296,7 +298,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "Memory is unavailable; correction was not saved",
             )
 
-    @app.post("/v1/memory/facts/{fact_id}/invalidation")
+    @memory_routes.post("/v1/memory/facts/{fact_id}/invalidation")
     async def invalidate_memory_fact(
         fact_id: UUID,
         payload: FactDecision,
@@ -310,7 +312,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 decide_fact, memory_engine, controlled_identity(), fact_id, payload
             )
-        except (HTTPException, MemoryError):
+        except (HTTPException, MemoryError, PermissionError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -318,7 +320,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 request, 503, "MEMORY_UNAVAILABLE", "Memory is unavailable; fact was not changed"
             )
 
-    @app.post("/v1/memory/facts/{fact_id}/deletion")
+    @memory_routes.post("/v1/memory/facts/{fact_id}/deletion")
     async def delete_memory_fact(
         fact_id: UUID,
         payload: FactDecision,
@@ -332,7 +334,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 decide_fact, memory_engine, controlled_identity(), fact_id, payload, delete=True
             )
-        except (HTTPException, MemoryError):
+        except (HTTPException, MemoryError, PermissionError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -340,7 +342,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 request, 503, "MEMORY_UNAVAILABLE", "Memory is unavailable; fact was not deleted"
             )
 
-    @app.post("/v1/memory/facts/selection")
+    @memory_routes.post("/v1/memory/facts/selection")
     async def choose_memory_facts(
         payload: Selection, request: Request, origin: Annotated[str | None, Header()] = None
     ):
@@ -351,7 +353,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 select_facts, memory_engine, controlled_identity(), payload
             )
-        except (HTTPException, MemoryError):
+        except (HTTPException, MemoryError, PermissionError):
             raise
         except Exception:
             logger.warning("memory_unavailable request_id=%s", request.state.request_id)
@@ -361,6 +363,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "MEMORY_UNAVAILABLE",
                 "Memory is unavailable; enter profile facts manually",
             )
+
+    if settings.memory_api_enabled:
+        app.include_router(memory_routes)
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

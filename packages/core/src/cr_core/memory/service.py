@@ -1,0 +1,235 @@
+"""Explicitly confirmed owner-scoped facts, never called by research execution."""
+
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
+
+from cr_core.memory.tables import facts
+from cr_core.research.planning import ProfileFact
+from cr_core.tenancy import workspace_session
+
+
+class MemoryError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+class FactContent(ProfileFact):
+    confirmed: Literal[True]
+    expires_at: datetime | None = None
+
+    @field_validator("expires_at")
+    @classmethod
+    def future_expiry(cls, value):
+        if value is not None and (value.tzinfo is None or value <= datetime.now(UTC)):
+            raise ValueError("Expiry must be an aware future timestamp")
+        return value
+
+
+class CreateFact(FactContent):
+    id: UUID
+
+
+class CorrectFact(FactContent):
+    expected_revision: StrictInt = Field(ge=1)
+
+
+class FactDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    expected_revision: StrictInt = Field(ge=1)
+
+
+class FactReference(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    id: UUID
+    revision: StrictInt = Field(ge=1)
+
+
+class Selection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    facts: Annotated[list[FactReference], Field(min_length=1, max_length=5)]
+
+
+def _one(session, identifier, *, lock=False):
+    statement = select(facts).where(facts.c.id == identifier)
+    if lock:
+        statement = statement.with_for_update()
+    row = session.execute(statement).mappings().one_or_none()
+    if row is None:
+        raise MemoryError("memory_not_found")
+    return dict(row)
+
+
+def _view(row):
+    if row["status"] == "deleted":
+        return {"id": row["id"], "revision": row["revision"], "status": "deleted"}
+    return {
+        key: row[key]
+        for key in (
+            "id",
+            "statement",
+            "excerpt",
+            "provenance_kind",
+            "evidence_status",
+            "confirmed_at",
+            "revision",
+            "status",
+            "expires_at",
+            "created_at",
+            "updated_at",
+        )
+    }
+
+
+def _content(request):
+    return {
+        "statement": request.statement,
+        "excerpt": request.excerpt,
+        "evidence_status": request.evidence_status,
+        "expires_at": request.expires_at,
+    }
+
+
+def create_fact(engine, identity, request: CreateFact):
+    values = _content(request)
+    try:
+        with workspace_session(engine, identity) as session:
+            existing = (
+                session.execute(select(facts).where(facts.c.id == request.id))
+                .mappings()
+                .one_or_none()
+            )
+            if existing is not None:
+                if (
+                    existing["revision"] != 1
+                    or existing["status"] != "active"
+                    or any(existing[key] != value for key, value in values.items())
+                ):
+                    raise MemoryError("memory_id_conflict")
+                return _view(existing)
+            session.execute(
+                facts.insert().values(
+                    id=request.id,
+                    workspace_id=identity.workspace_id,
+                    owner_id=identity.actor_id,
+                    provenance_kind="user_entered",
+                    confirmed_by=identity.actor_id,
+                    confirmed_at=text("now()"),
+                    **values,
+                )
+            )
+            return _view(_one(session, request.id))
+    except IntegrityError as exc:
+        if exc.orig.sqlstate == "23505":
+            raise MemoryError("memory_duplicate_or_conflict") from None
+        raise
+
+
+def list_facts(engine, identity, *, page=0):
+    with workspace_session(engine, identity, read_only=True) as session:
+        rows = session.execute(
+            select(facts)
+            .where(facts.c.status != "deleted")
+            .order_by(facts.c.updated_at.desc(), facts.c.id)
+            .limit(20)
+            .offset(page * 20)
+        ).mappings()
+        return {"facts": [_view(row) for row in rows], "page": page}
+
+
+def correct_fact(engine, identity, identifier, request: CorrectFact):
+    values = _content(request)
+    try:
+        with workspace_session(engine, identity) as session:
+            row = _one(session, identifier, lock=True)
+            if row["status"] == "deleted":
+                raise MemoryError("memory_not_found")
+            if row["revision"] != request.expected_revision:
+                if (
+                    row["revision"] == request.expected_revision + 1
+                    and row["status"] == "active"
+                    and all(row[key] == value for key, value in values.items())
+                ):
+                    return _view(row)
+                raise MemoryError("memory_revision_conflict")
+            session.execute(
+                facts.update()
+                .where(facts.c.id == identifier)
+                .values(
+                    **values,
+                    status="active",
+                    revision=row["revision"] + 1,
+                    confirmed_by=identity.actor_id,
+                    confirmed_at=text("now()"),
+                )
+            )
+            return _view(_one(session, identifier))
+    except IntegrityError as exc:
+        if exc.orig.sqlstate == "23505":
+            raise MemoryError("memory_duplicate_or_conflict") from None
+        raise
+
+
+def decide_fact(engine, identity, identifier, request: FactDecision, *, delete=False):
+    status = "deleted" if delete else "invalidated"
+    with workspace_session(engine, identity) as session:
+        row = _one(session, identifier, lock=True)
+        if row["status"] == status and row["revision"] == request.expected_revision + 1:
+            return _view(row)
+        if row["status"] == "deleted":
+            raise MemoryError("memory_not_found")
+        if row["revision"] != request.expected_revision:
+            raise MemoryError("memory_revision_conflict")
+        values = {"status": status, "revision": row["revision"] + 1}
+        if delete:
+            values.update(
+                {
+                    key: None
+                    for key in (
+                        "statement",
+                        "excerpt",
+                        "provenance_kind",
+                        "evidence_status",
+                        "confirmed_by",
+                        "confirmed_at",
+                        "expires_at",
+                    )
+                }
+            )
+            values["deleted_at"] = text("now()")
+        session.execute(facts.update().where(facts.c.id == identifier).values(**values))
+        return _view(_one(session, identifier))
+
+
+def select_facts(engine, identity, request: Selection):
+    identifiers = [reference.id for reference in request.facts]
+    if len(set(identifiers)) != len(identifiers):
+        raise MemoryError("memory_invalid_selection")
+    with workspace_session(engine, identity, read_only=True) as session:
+        # A single statement gives one database snapshot for all selected facts.
+        rows = {
+            row["id"]: row
+            for row in session.execute(select(facts).where(facts.c.id.in_(identifiers))).mappings()
+        }
+        selected = []
+        for reference in request.facts:
+            row = rows.get(reference.id)
+            if (
+                row is None
+                or row["status"] != "active"
+                or row["revision"] != reference.revision
+                or (row["expires_at"] is not None and row["expires_at"] <= datetime.now(UTC))
+            ):
+                raise MemoryError("memory_selection_stale")
+            selected.append({key: row[key] for key in ("statement", "excerpt", "evidence_status")})
+        if (
+            sum(len(item["statement"]) for item in selected) > 2000
+            or sum(len(item["statement"]) + len(item["excerpt"] or "") for item in selected) > 6000
+        ):
+            raise MemoryError("memory_selection_budget")
+        return {"profile": selected}

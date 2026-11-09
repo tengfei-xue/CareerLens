@@ -125,6 +125,23 @@ def create_fact(engine, identity, request: CreateFact):
             return _view(existing)
     except IntegrityError as exc:
         if exc.orig.sqlstate == "23505":
+            # A concurrent identical insert can race on either the primary key
+            # or the active-content unique index. The failed transaction is now
+            # rolled back; resolve only an identical owner-visible ID in a new one.
+            with workspace_session(engine, identity, read_only=True) as session:
+                row = (
+                    session.execute(select(facts).where(facts.c.id == request.id))
+                    .mappings()
+                    .one_or_none()
+                )
+                if row is not None:
+                    if (
+                        row["revision"] == 1
+                        and row["status"] == "active"
+                        and all(row[key] == value for key, value in values.items())
+                    ):
+                        return _view(row)
+                    raise MemoryError("memory_id_conflict") from None
             raise MemoryError("memory_duplicate_or_conflict") from None
         raise
 

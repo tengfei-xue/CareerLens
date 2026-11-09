@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
 from cr_core.memory.tables import facts
@@ -99,21 +100,9 @@ def create_fact(engine, identity, request: CreateFact):
     values = _content(request)
     try:
         with workspace_session(engine, identity) as session:
-            existing = (
-                session.execute(select(facts).where(facts.c.id == request.id))
-                .mappings()
-                .one_or_none()
-            )
-            if existing is not None:
-                if (
-                    existing["revision"] != 1
-                    or existing["status"] != "active"
-                    or any(existing[key] != value for key, value in values.items())
-                ):
-                    raise MemoryError("memory_id_conflict")
-                return _view(existing)
             session.execute(
-                facts.insert().values(
+                insert(facts)
+                .values(
                     id=request.id,
                     workspace_id=identity.workspace_id,
                     owner_id=identity.actor_id,
@@ -122,8 +111,18 @@ def create_fact(engine, identity, request: CreateFact):
                     confirmed_at=text("now()"),
                     **values,
                 )
+                .on_conflict_do_nothing(index_elements=[facts.c.id])
             )
-            return _view(_one(session, request.id))
+            # ON CONFLICT waits for a concurrent creator; this fresh READ COMMITTED
+            # statement sees its committed result. Never overwrite it on retry.
+            existing = _one(session, request.id)
+            if (
+                existing["revision"] != 1
+                or existing["status"] != "active"
+                or any(existing[key] != value for key, value in values.items())
+            ):
+                raise MemoryError("memory_id_conflict")
+            return _view(existing)
     except IntegrityError as exc:
         if exc.orig.sqlstate == "23505":
             raise MemoryError("memory_duplicate_or_conflict") from None

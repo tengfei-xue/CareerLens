@@ -14,6 +14,16 @@ def run(connection):
     if connection.scalar(text("SELECT public.cr_model_consent_ready()")) is not True:
         raise RuntimeError("Core database must be ready before Memory migration")
     connection.execute(text("CREATE SCHEMA IF NOT EXISTS cr_memory"))
+    if connection.scalar(
+        text("""
+        SELECT nspowner=(SELECT oid FROM pg_roles WHERE rolname='cr_app')
+            OR has_schema_privilege('cr_app',oid,'CREATE')
+        FROM pg_namespace WHERE nspname='cr_memory'
+    """)
+    ):
+        raise RuntimeError(
+            "Memory schema must be owned by migration role without application CREATE"
+        )
     context.configure(
         connection=connection,
         version_table_schema="cr_memory",

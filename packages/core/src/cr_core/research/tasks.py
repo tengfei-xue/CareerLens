@@ -726,9 +726,21 @@ def claim_outbox(
             WHERE workspace_id=:workspace AND published_at IS NULL
               AND (claim_until IS NULL OR claim_until < now())
               AND next_attempt_at <= now()
+              AND (event_type<>'research.run.delivery' OR EXISTS (
+                  SELECT 1 FROM research_tasks t JOIN research_runs r
+                    ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                  WHERE t.workspace_id=research_outbox_events.workspace_id
+                    AND t.id=research_outbox_events.task_id AND r.id=research_outbox_events.run_id
+                    AND t.owner_id=:actor AND NOT t.pause_requested AND NOT t.cancel_requested
+                    AND t.status=r.status
+                    AND (r.status='queued' OR (r.status='running'
+                        AND r.lease_until<=now()-interval '30 seconds'))
+                    AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
+                        WHERE newer.workspace_id=r.workspace_id AND newer.run_id=r.id
+                          AND newer.delivery_no>research_outbox_events.delivery_no)))
             ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
             """),
-                {"workspace": identity.workspace_id},
+                {"workspace": identity.workspace_id, "actor": identity.actor_id},
             )
             .mappings()
             .one_or_none()
@@ -1078,7 +1090,7 @@ def _research_delivery_send_allowed(
                 "WHERE workspace_id=:workspace AND run_id=:run) "
                 "AND EXISTS (SELECT 1 FROM research_task_events "
                 "WHERE workspace_id=:workspace AND task_id=:task AND run_id=:run "
-                "AND event_type='research_delivery_scheduled' "
+                "AND event_type IN ('research_delivery_scheduled','resumed') "
                 "AND payload=jsonb_build_object('event_id',:event,'delivery_no',:delivery))"
             ),
             {**params, "delivery": outbox.delivery_no},

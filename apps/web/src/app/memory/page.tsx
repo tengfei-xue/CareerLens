@@ -92,8 +92,6 @@ export default function MemoryPage() {
   }
 
   return <main className="memory-page">
-    <header className="topbar"><span className="brand">CR / 背景资料</span><Link href="/">返回研究</Link></header>
-
     <section className="memory-hero" aria-labelledby="memory-heading">
       <p className="eyebrow">背景资料 / 本地</p>
       <div className="memory-hero-row">
@@ -123,7 +121,7 @@ export default function MemoryPage() {
         </div>
         {!facts.length && !busy && <div className="memory-empty">
           <p>这一页还没有背景事实。你可以在编辑区确认保存，或返回研究页直接填写。</p>
-          <Link href="/">返回研究页手工填写</Link>
+          <Link href="/research/new">返回研究页手工填写</Link>
         </div>}
         <div className="memory-list">
           {facts.map((item, index) => <article className="memory-fact" key={item.id} aria-label={item.statement}>
@@ -189,7 +187,7 @@ export default function MemoryPage() {
             </div>
           </fieldset>
         </form>
-        <p className="memory-editor-foot">研究前仍需主动选择并复制；复制后可编辑，后续资料变化不会回写。 <Link href="/">返回研究页</Link></p>
+        <p className="memory-editor-foot">研究前仍需主动选择并复制；复制后可编辑，后续资料变化不会回写。 <Link href="/research/new">返回研究页</Link></p>
       </aside>
     </div>
   </main>;

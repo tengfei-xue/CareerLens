@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ModelPlanView from "../../../lib/model-plan-view";
 import TaskNotice, { statusLabel } from "../../../lib/task-notice";
 import { fetchTaskProgress, isCurrentGeneration, isTerminalStatus, shouldResumePolling } from "../../../lib/task-polling";
-import { normalizeTaskId, saveSessionTaskId, clearSessionTaskId } from "../../../lib/task-session";
+import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
 import {
   ApiError,
   fetchModelPlan,
@@ -121,11 +121,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const terminal = status ? isTerminalStatus(status.status) : false;
   const reportAvailable = terminal && !!status && (status.status === "succeeded" || status.status === "partial");
   return <main className="run-page">
-    <header className="topbar">
-      <span className="brand">CR / 运行工作区</span>
-      <Link href="/" onClick={() => clearSessionTaskId()}>新建研究</Link>
-    </header>
-
     <section className="run-masthead" aria-labelledby="run-title">
       <p className="eyebrow">运行 / 已持久化状态</p>
       <div className="run-masthead-row">

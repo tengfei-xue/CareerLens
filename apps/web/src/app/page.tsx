@@ -1,136 +1,44 @@
-"use client";
+import Link from "next/link";
 
-import { FormEvent, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import ProfilePlanForm from "./profile-plan-form";
-import { canSubmitRecoveryTask, clearSessionTaskId, normalizeTaskId, readSessionTaskId, saveSessionTaskId } from "../lib/task-session";
-import {
-  ApiError,
-  createResearchTask,
-  resolveRequestIdentity,
-} from "../lib/research-api";
+export default function DeskPage() {
+  return <main className="desk-page">
+    <section className="desk-hero" aria-labelledby="desk-title">
+      <p className="eyebrow">Career Intelligence / 本地工作区</p>
+      <h1 id="desk-title">把求职研究做成<br />可复核的证据工作。</h1>
+      <p className="desk-lead">不是生成一段看起来合理的建议，而是把岗位原文、个人事实、公开来源、结论与引用放在同一条可追溯的路径上。</p>
+      <div className="desk-actions">
+        <Link className="desk-primary" href="/research/new">开始新的研究</Link>
+        <Link className="desk-secondary" href="/memory">管理背景资料</Link>
+      </div>
+    </section>
 
-function taskIdError(value: string) {
-  return normalizeTaskId(value) ? null : "请输入有效的任务 ID。";
-}
+    <section className="desk-system" aria-labelledby="desk-paths-title">
+      <div className="section-heading"><div><p className="eyebrow">入口</p><h2 id="desk-paths-title">两种创建路径，同一套证据链</h2></div></div>
+      <div className="desk-paths">
+        <article>
+          <p className="desk-path-index">路径 A</p>
+          <h3>先审阅计划，再确认执行</h3>
+          <p>填写个人事实、岗位原文和固定来源，生成待确认计划。你可以修订当前版本，查看版本记录，最后明确确认当前 revision 与 digest。拒绝不会派发研究。</p>
+          <Link href="/research/new">从资料与岗位开始</Link>
+        </article>
+        <article>
+          <p className="desk-path-index">路径 B</p>
+          <h3>目标与来源，直接进入队列</h3>
+          <p>只填写研究目标和 1–3 个固定 commit 的公开 Markdown 来源。任务立即排队，不生成计划、不进入计划审阅，也不要求额外确认。</p>
+          <Link href="/research/new#goal">直接创建研究目标</Link>
+        </article>
+      </div>
+    </section>
 
-function messageFor(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.status === 404) return "任务或报告暂不可用，请稍后重试。";
-    if (error.status === 409) return "任务标识冲突，请重新提交目标。";
-    if (error.status === 422) return "研究目标无效，请检查后重试。";
-    if (error.status === 403) return "请求未通过本地来源保护，请确认从受控本地工作台访问。";
-    if (error.status >= 500) return "研究服务暂时不可用，请稍后重试。";
-  }
-  return "网络连接暂时不可用，请重试。";
-}
+    <section className="desk-recover" aria-labelledby="desk-recover-title">
+      <div>
+        <p className="eyebrow">已有任务</p>
+        <h2 id="desk-recover-title">用任务 ID 回到运行页</h2>
+        <p>本工作区不提供任务历史列表、报告中心、搜索或指标看板；这些能力尚未实现。已有任务通过任务 ID 读取，不会创建或改写任务。</p>
+      </div>
+      <Link className="desk-secondary" href="/research/new#recover">按任务 ID 恢复</Link>
+    </section>
 
-export default function Home() {
-  const router = useRouter();
-  const [goal, setGoal] = useState("");
-  const [sourceUrls, setSourceUrls] = useState([""]);
-  const [taskId, setTaskId] = useState<string | null>(null);
-  const [submittedGoal, setSubmittedGoal] = useState<string | null>(null);
-  const [submittedSources, setSubmittedSources] = useState<string[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [recoveryId, setRecoveryId] = useState("");
-  const [recoveryError, setRecoveryError] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    setHydrated(true);
-    const stored = readSessionTaskId();
-    if (stored) router.push(`/research/${stored}`);
-  }, [router]);
-
-  function recover(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!hydrated || busy) return;
-    const id = normalizeTaskId(recoveryId);
-    if (!id) {
-      setRecoveryError(taskIdError(recoveryId));
-      return;
-    }
-    saveSessionTaskId(id);
-    router.push(`/research/${id}`);
-  }
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const selectedSources = sourceUrls.map((url) => url.trim()).filter(Boolean);
-    if (!goal.trim() || busy) return;
-    const previous = taskId && submittedGoal && submittedSources ? { taskId, goal: submittedGoal, sourceUrls: submittedSources } : null;
-    const identity = resolveRequestIdentity(previous, goal.trim(), selectedSources, () => crypto.randomUUID(),
-      error ? "retry" : "new");
-    setRecoveryId("");
-    setRecoveryError(null);
-    setSubmittedGoal(identity.goal);
-    setSubmittedSources(identity.sourceUrls);
-    setTaskId(identity.taskId);
-    saveSessionTaskId(identity.taskId);
-    setError(null);
-    setBusy(true);
-    try {
-      const created = await createResearchTask(identity.taskId, goal.trim(), selectedSources);
-      saveSessionTaskId(created.task_id);
-      router.push(`/research/${created.task_id}`);
-    } catch (reason) {
-      setError(messageFor(reason));
-      setBusy(false);
-    }
-  }
-
-  const selectedSources = sourceUrls.map((url) => url.trim()).filter(Boolean);
-  const sourcesChanged = !!submittedSources && JSON.stringify(selectedSources) !== JSON.stringify(submittedSources);
-  const goalChanged = !!submittedGoal && submittedGoal !== goal.trim();
-  return (
-    <main>
-      <header className="topbar"><span className="brand">CR <i>/</i> PERSONAL AGENT</span><span className="local-mark">本地研究</span></header>
-      <ProfilePlanForm
-        onTrack={(id) => { saveSessionTaskId(id); setRecoveryId(""); setRecoveryError(null); router.push(`/research/${id}`); }}
-        onCreated={(id) => router.push(`/research/${id}/plan`)}
-        resume={false}
-      />
-      <section className="workspace" aria-labelledby="page-title">
-        <div className="section-heading"><div><p className="eyebrow">研究工作台</p><h1 id="page-title">新的研究任务</h1></div></div>
-        <form onSubmit={recover} className="task-form" aria-label="恢复已有任务"
-          aria-busy={!hydrated} data-hydrated={hydrated ? "true" : "false"}>
-          <div className="source-row">
-            <label htmlFor="recovery-task-id">任务 ID</label>
-            <input id="recovery-task-id" type="text" value={recoveryId} maxLength={36}
-              onChange={(event) => { setRecoveryId(event.target.value); setRecoveryError(null); }}
-              placeholder="粘贴已创建任务的任务 ID" autoComplete="off" disabled={!hydrated || busy} />
-          </div>
-          {recoveryError && <p className="notice" role="alert">{recoveryError}</p>}
-          <div className="form-footer"><span className="muted">仅读取已有任务，不会创建或改写任务。</span>
-            <button className="secondary" type="submit"
-              disabled={!canSubmitRecoveryTask(hydrated, busy, recoveryId)}>恢复任务</button>
-          </div>
-        </form>
-        <form onSubmit={submit} className="task-form">
-          <label htmlFor="goal">研究目标</label>
-          <textarea id="goal" value={goal} onChange={(event) => setGoal(event.target.value)} maxLength={4000}
-            placeholder="描述你想研究的岗位、技术或问题" required disabled={busy || (!!taskId && !!error)} />
-          <fieldset className="source-fields" disabled={busy || (!!taskId && !!error)}>
-            <legend>公开 Markdown 来源（必填 1–3 个）</legend>
-            <p className="muted">仅接受 langchain-ai/langgraph 仓库的固定 commit `.md` HTTPS 地址；不接受分支、任意网址或私有地址。</p>
-            {sourceUrls.map((url, index) => <div className="source-row" key={index}>
-              <label htmlFor={`source-${index}`}>来源 {index + 1}</label>
-              <input id={`source-${index}`} type="url" value={url} onChange={(event) => setSourceUrls((values) => values.map((item, i) => i === index ? event.target.value : item))}
-                maxLength={2048} placeholder="https://raw.githubusercontent.com/langchain-ai/langgraph/{commit}/{path}.md" />
-              {sourceUrls.length > 1 && <button className="icon-button" type="button" aria-label={`移除来源 ${index + 1}`} onClick={() => setSourceUrls((values) => values.filter((_, i) => i !== index))}>×</button>}
-            </div>)}
-            {sourceUrls.length < 3 && <button className="secondary" type="button" onClick={() => setSourceUrls((values) => [...values, ""])}>添加来源</button>}
-          </fieldset>
-          <div className="form-footer"><span className="muted">{goal.length} / 4000</span>
-            <button type="submit" disabled={busy || !goal.trim() || !sourceUrls.some((url) => url.trim())}>{busy ? "处理中…" : sourcesChanged || goalChanged ? "创建新任务" : error && taskId ? "重试同一任务" : "开始研究"}</button>
-          </div>
-          {error && <p className="notice" role="alert">{error}</p>}
-          {error && taskId && <button className="text-button" type="button" onClick={() => { clearSessionTaskId(); setTaskId(null); setSubmittedGoal(null); setSubmittedSources(null); setError(null); }}>清除失败任务</button>}
-        </form>
-      </section>
-      <footer className="footnote">本地受控研究 · 创建后进入独立运行页；不在此页轮询或展示报告</footer>
-    </main>
-  );
+    <footer className="footnote">本地受控研究 · 不模拟历史、进度或成功；状态与报告只读取已持久化记录。</footer>
+  </main>;
 }

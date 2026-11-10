@@ -26,12 +26,13 @@ function errorMessage(error: unknown) {
   return "服务或网络暂不可用；可重试同一请求或按任务 ID 重新加载。";
 }
 
-export default function ProfilePlanForm({ onTrack, onCreated, initialTaskId, reviewOnly = false, resume = true }: {
+export default function ProfilePlanForm({ onTrack, onCreated, initialTaskId, reviewOnly = false, resume = true, embedded = false }: {
   onTrack: (taskId: string) => void;
   onCreated?: (taskId: string) => void;
   initialTaskId?: string;
   reviewOnly?: boolean;
   resume?: boolean;
+  embedded?: boolean;
 }) {
   const [goal, setGoal] = useState("");
   const [facts, setFacts] = useState<ProfileFact[]>([fact()]);
@@ -123,7 +124,9 @@ export default function ProfilePlanForm({ onTrack, onCreated, initialTaskId, rev
   }, [adopt, initialTaskId, resume]);
 
   return <section className="workspace plan-workspace" aria-labelledby="profile-heading">
-    <div className="section-heading"><div><p className="eyebrow">资料与岗位</p><h1 id="profile-heading">先审阅研究计划</h1></div></div>
+    {embedded
+      ? <div className="section-heading"><div><p className="eyebrow">路径 A / 计划审阅</p><h2 id="profile-heading">资料、计划与确认</h2></div></div>
+      : <div className="section-heading"><div><p className="eyebrow">资料与岗位</p><h1 id="profile-heading">先审阅研究计划</h1></div></div>}
     <p className="notice">本地合成资料验收入口：仅填写虚构经历和虚构岗位，不填写真实简历、联系方式或密钥。个人自述和原文片段不代表能力已核验，缺失材料一律未知。</p>
     {!reviewOnly && !plan && <form className="task-form" onSubmit={submit}>
       <fieldset className="plan-fields" disabled={busy || memoryBusy}>

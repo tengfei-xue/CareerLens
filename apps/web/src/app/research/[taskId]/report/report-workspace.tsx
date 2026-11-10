@@ -51,10 +51,9 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const citations = report?.citations.length ?? 0;
   const unknowns = report?.body_json.unknowns.length ?? 0;
   return <main className="report-page">
-    <header className="topbar report-topbar">
-      <span className="brand">CR / 研究报告</span>
+    <nav className="page-back" aria-label="页面返回">
       <Link href={`/research/${validId ?? taskId}`}>返回任务</Link>
-    </header>
+    </nav>
 
     <section className="report-masthead" aria-labelledby="report-page-title">
       <p className="eyebrow">研究报告 / 已持久化</p>

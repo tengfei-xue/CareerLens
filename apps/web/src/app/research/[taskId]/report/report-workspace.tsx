@@ -53,7 +53,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   return <main className="report-page">
     <header className="topbar report-topbar">
       <span className="brand">CR / 研究报告</span>
-      <Link href="/">返回研究工作台</Link>
+      <Link href={`/research/${validId ?? taskId}`}>返回任务</Link>
     </header>
 
     <section className="report-masthead" aria-labelledby="report-page-title">
@@ -81,7 +81,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
       <p role="alert">{error}</p>
       <div className="plan-actions">
         {validId && <button type="button" onClick={() => setAttempt((value) => value + 1)}>重试读取</button>}
-        <Link className="text-button" href="/">返回研究工作台</Link>
+        <Link className="text-button" href="/">返回创建工作台</Link>
       </div>
     </section>}
     {report && <>

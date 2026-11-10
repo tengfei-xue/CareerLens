@@ -31,6 +31,7 @@ export type TaskProgressLoaders = {
   loadPlan?: (id: string) => Promise<ModelPlan>;
   loadReport?: (id: string) => Promise<ResearchReport>;
   includePlan?: boolean;
+  includeReport?: boolean;
 };
 
 export async function loadModelPlanLookup(
@@ -57,6 +58,7 @@ export async function fetchTaskProgress(
     ? undefined
     : await loadModelPlanLookup(taskId, loadPlan);
   if (!isTerminalStatus(status.status)) return { status, terminal: false, plan };
+  if (loaders.includeReport === false) return { status, terminal: true, plan };
   try {
     const report = await loadReportForStatus(status.status, taskId, loadReport);
     return { status, terminal: true, plan, report };

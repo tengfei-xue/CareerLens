@@ -836,6 +836,34 @@ blockquote dd {
 .run-state-error { border-left: 2px solid var(--danger); }
 .run-state h2 { margin-bottom: var(--space-3); }
 
+.plan-context {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--line);
+}
+.plan-context .eyebrow { margin: 0; }
+.plan-context .muted { max-width: 560px; text-align: right; font-size: var(--text-12); }
+.plan-page .plan-workspace { padding-top: var(--space-6); max-width: 900px; }
+.plan-binding {
+  margin: var(--space-2) 0 var(--space-5);
+  color: var(--muted);
+  font-size: var(--text-12);
+  line-height: 1.6;
+}
+.plan-binding span {
+  font-family: var(--font-mono);
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+.plan-page button:disabled {
+  background: var(--sunken);
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+
 @media print {
   .topbar,
   .report-toolbar,
@@ -901,6 +929,12 @@ blockquote dd {
     border-left: 0;
     border-top: 1px solid var(--line);
   }
+  .plan-context {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+  .plan-context .muted { text-align: left; }
 }
 
 @media (max-width: 640px) {

@@ -26,7 +26,13 @@ function errorMessage(error: unknown) {
   return "服务或网络暂不可用；可重试同一请求或按任务 ID 重新加载。";
 }
 
-export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string) => void }) {
+export default function ProfilePlanForm({ onTrack, onCreated, initialTaskId, reviewOnly = false, resume = true }: {
+  onTrack: (taskId: string) => void;
+  onCreated?: (taskId: string) => void;
+  initialTaskId?: string;
+  reviewOnly?: boolean;
+  resume?: boolean;
+}) {
   const [goal, setGoal] = useState("");
   const [facts, setFacts] = useState<ProfileFact[]>([fact()]);
   const [title, setTitle] = useState("");
@@ -35,7 +41,7 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
   const [limits, setLimits] = useState(initialBudget);
   const [plan, setPlan] = useState<ProfilePlan | null>(null);
   const [content, setContent] = useState<PlanContent | null>(null);
-  const [lookup, setLookup] = useState("");
+  const [lookup, setLookup] = useState(initialTaskId ?? "");
   const [busy, setBusy] = useState(false);
   const [memoryBusy, setMemoryBusy] = useState(false);
   const memoryBusyRef = useRef(false);
@@ -64,13 +70,18 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
       clearSessionProfilePlanId();
     }
   }, [onTrack]);
-  async function perform(action: () => Promise<ProfilePlan>) {
-    if (busy) return;
+  async function perform(action: () => Promise<ProfilePlan>): Promise<ProfilePlan | null> {
+    if (busy) return null;
     setBusy(true); setError(null);
-    try { adopt(await action()); }
+    try {
+      const value = await action();
+      adopt(value);
+      return value;
+    }
     catch (reason) {
       setError(errorMessage(reason));
       if (reason instanceof ApiError && reason.status === 409) setStale(true);
+      return null;
     } finally { setBusy(false); }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -82,7 +93,8 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
     const id = identity.current.taskId;
     setLookup(id);
     saveSessionProfilePlanId(id);
-    await perform(() => createProfilePlan(id, input));
+    const created = await perform(() => createProfilePlan(id, input));
+    if (created?.snapshot.plan.status === "pending_confirmation" && onCreated) onCreated(created.task_id);
   }
   async function save() {
     if (!plan || !content) return;
@@ -99,7 +111,8 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
   useEffect(() => {
     if (initialRecovery.current) return;
     initialRecovery.current = true;
-    const id = readSessionProfilePlanId();
+    if (!initialTaskId && !resume) return;
+    const id = initialTaskId ?? readSessionProfilePlanId();
     if (!id) return;
     setLookup(id);
     setBusy(true);
@@ -107,12 +120,12 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
       setError(errorMessage(reason));
       if (reason instanceof ApiError && reason.status === 404) clearSessionProfilePlanId();
     }).finally(() => setBusy(false));
-  }, [adopt]);
+  }, [adopt, initialTaskId, resume]);
 
   return <section className="workspace plan-workspace" aria-labelledby="profile-heading">
     <div className="section-heading"><div><p className="eyebrow">资料与岗位</p><h1 id="profile-heading">先审阅研究计划</h1></div></div>
     <p className="notice">本地合成资料验收入口：仅填写虚构经历和虚构岗位，不填写真实简历、联系方式或密钥。个人自述和原文片段不代表能力已核验，缺失材料一律未知。</p>
-    {!plan && <form className="task-form" onSubmit={submit}>
+    {!reviewOnly && !plan && <form className="task-form" onSubmit={submit}>
       <fieldset className="plan-fields" disabled={busy || memoryBusy}>
         <label htmlFor="profile-goal">研究目标</label>
         <textarea id="profile-goal" maxLength={4000} value={goal} onChange={(e) => setGoal(e.target.value)} required />
@@ -141,6 +154,7 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
         <button type="submit">{busy ? "保存中…" : identity.current ? "提交资料（相同输入重试原任务）" : "生成并保存待确认计划"}</button>
       </fieldset>
     </form>}
+    {reviewOnly && !plan && busy && <p className="muted" role="status">正在读取计划与版本记录…</p>}
     <form className="task-form plan-lookup" onSubmit={(e) => { e.preventDefault(); if (!memoryBusyRef.current) void perform(() => fetchProfilePlan(lookup.trim())); }}>
       <label htmlFor="plan-task-id">按任务 ID 加载计划与版本记录（刷新后可恢复）</label>
       <input id="plan-task-id" value={lookup} onChange={(e) => setLookup(e.target.value)} required disabled={busy || memoryBusy}
@@ -151,7 +165,7 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
     {!plan && error && <button className="secondary" type="button" disabled={busy} onClick={() => { identity.current = null; clearSessionProfilePlanId(); setLookup(""); setError(null); setStale(false); }}>用新任务 ID 重新提交</button>}
     {plan && content && <div className="task-form">
       <h2>计划 v{plan.snapshot.plan.revision} · {label(plan.snapshot.plan.status)}</h2>
-      <dl className="task-meta"><div><dt>任务 ID</dt><dd>{plan.task_id}</dd></div><div><dt>本次审阅摘要</dt><dd>{plan.digest}</dd></div></dl>
+      <p className="plan-binding">审阅摘要（确认时绑定）：<span>{plan.digest}</span></p>
       <details><summary>原始资料与岗位（只读）</summary><p className="plan-text">目标：{plan.snapshot.request.goal}</p>
         {plan.snapshot.request.profile.map((f, i) => <blockquote key={i}><p>profile[{i}]：{f.statement} · {f.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</p>{f.excerpt && <p>原文片段：{f.excerpt}</p>}</blockquote>)}
         <p>岗位：{plan.snapshot.request.job.title} · 用户粘贴原文</p><pre className="plan-text">{plan.snapshot.request.job.text}</pre>
@@ -181,7 +195,7 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
         </article>)}
         {!plan.history && <p className="muted">加载最新计划以读取持久化版本记录。</p>}
       </details>
-      <button type="button" className="secondary" disabled={busy} onClick={() => { identity.current = null; clearSessionProfilePlanId(); setPlan(null); setContent(null); setLookup(""); setStale(false); setError(null); }}>以当前资料创建新任务</button>
+      {!reviewOnly && <button type="button" className="secondary" disabled={busy} onClick={() => { identity.current = null; clearSessionProfilePlanId(); setPlan(null); setContent(null); setLookup(""); setStale(false); setError(null); }}>以当前资料创建新任务</button>}
     </div>}
   </section>;
 }

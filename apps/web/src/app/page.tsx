@@ -87,7 +87,11 @@ export default function Home() {
   return (
     <main>
       <header className="topbar"><span className="brand">CR <i>/</i> PERSONAL AGENT</span><span className="local-mark">本地研究</span></header>
-      <ProfilePlanForm onTrack={(id) => { saveSessionTaskId(id); setRecoveryId(""); setRecoveryError(null); router.push(`/research/${id}`); }} />
+      <ProfilePlanForm
+        onTrack={(id) => { saveSessionTaskId(id); setRecoveryId(""); setRecoveryError(null); router.push(`/research/${id}`); }}
+        onCreated={(id) => router.push(`/research/${id}/plan`)}
+        resume={false}
+      />
       <section className="workspace" aria-labelledby="page-title">
         <div className="section-heading"><div><p className="eyebrow">研究工作台</p><h1 id="page-title">新的研究任务</h1></div></div>
         <form onSubmit={recover} className="task-form" aria-label="恢复已有任务"

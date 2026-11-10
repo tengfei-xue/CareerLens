@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import ProfilePlanForm from "./profile-plan-form";
 import ModelPlanView from "../lib/model-plan-view";
 import ReportView from "../lib/report-view";
@@ -283,6 +284,7 @@ export default function Home() {
       </section>}
 
       {report && <ReportView report={report} />}
+      {report && taskId && <p className="report-link"><Link href={`/research/${taskId}/report`}>在独立阅读页打开报告</Link></p>}
       <footer className="footnote">本地受控研究 · 报告当前由已核验原文确定性整理，不代表模型综合结论</footer>
     </main>
   );

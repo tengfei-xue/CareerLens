@@ -687,6 +687,113 @@ blockquote dd {
 
 .memory-editor-foot a { color: var(--accent); }
 
+.report-masthead {
+  padding: var(--space-10) 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+.report-masthead-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+.report-lead {
+  max-width: 620px;
+  margin-top: var(--space-3);
+  color: var(--body);
+  font-size: var(--text-15);
+  line-height: 1.7;
+}
+.report-counts {
+  display: flex;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0 0 var(--space-1);
+}
+.report-counts div {
+  min-width: 56px;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--line);
+}
+.report-counts dt {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.report-counts dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-22);
+  line-height: 1.2;
+}
+.report-technical {
+  margin-top: var(--space-5);
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+.report-technical summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.report-technical .task-meta {
+  margin-top: var(--space-2);
+}
+.report-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-4);
+}
+.report-canvas {
+  max-width: 860px;
+}
+.report-canvas .report-section {
+  padding-top: var(--space-5);
+}
+.report-state {
+  max-width: 720px;
+  margin: var(--space-8) 0;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--body);
+}
+.report-state h2 {
+  margin-bottom: var(--space-3);
+}
+.report-state-error {
+  border-left: 2px solid var(--danger);
+}
+.report-link {
+  margin-top: var(--space-4);
+  font-size: var(--text-13);
+}
+.report-link a { color: var(--accent); }
+
+@media print {
+  .topbar,
+  .report-toolbar,
+  .report-technical,
+  .footnote,
+  .citation-copy {
+    display: none;
+  }
+  main,
+  .report-canvas {
+    max-width: none;
+    padding: 0;
+  }
+  .report-masthead,
+  .report-section {
+    padding: 0 0 12pt;
+    border: 0;
+  }
+  .claim,
+  blockquote {
+    break-inside: avoid;
+  }
+}
+
 @media (max-width: 900px) {
   main { padding: var(--space-5) var(--space-6) var(--space-12); }
   h1 { font-size: 1.75rem; }
@@ -708,6 +815,11 @@ blockquote dd {
   .memory-editor {
     position: static;
     order: -1;
+  }
+  .report-masthead-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-5);
   }
 }
 
@@ -756,6 +868,9 @@ blockquote dd {
   }
   .memory-editor { padding: 18px; }
   .memory-fields #memory-statement { min-height: 120px; }
+  .report-masthead { padding-top: var(--space-6); }
+  .report-counts { gap: var(--space-4); }
+  .report-state { padding: var(--space-5); }
 }
 
 @media (pointer: coarse) {

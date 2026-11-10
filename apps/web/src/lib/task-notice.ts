@@ -1,8 +1,17 @@
 import { createElement } from "react";
 import type { ResearchStatus } from "./research-api.ts";
 
-type TaskState = Pick<ResearchStatus, "status" | "error_code">;
+type TaskState = Pick<ResearchStatus, "status" | "error_code" | "delivery_recovery">;
 type Explanation = readonly [reason: string, nextStep: string];
+
+export function statusLabel(value: string): string {
+  const labels = new Map([
+    ["waiting_user", "待用户确认"], ["queued", "排队中"], ["running", "运行中"],
+    ["retry_wait", "等待重试"], ["reconciling", "结果待核对"], ["paused", "已暂停"],
+    ["succeeded", "已完成"], ["partial", "部分完成"], ["failed", "失败"], ["cancelled", "已取消"],
+  ]);
+  return labels.get(value) ?? "状态不可识别";
+}
 
 // Trusted display constants only. Exact Map lookup also rejects inherited property names.
 const explanations = new Map<string, Explanation>([
@@ -30,6 +39,15 @@ const unknown: Explanation = [
 // A pure component, written without JSX so the existing Node strip-types runner can render it.
 export default function TaskNotice({ status }: { status: TaskState | null }) {
   if (!status) return null;
+  if (status.status !== "paused" && status.status !== "cancelled" &&
+      status.delivery_recovery && status.delivery_recovery.status !== "none") {
+    const detail = status.delivery_recovery.status === "scheduled"
+      ? "恢复投递已记录，等待 dispatcher 发送。"
+      : status.delivery_recovery.status === "waiting"
+        ? "任务恢复投递尚未确认，系统正在等待下一次检查。"
+        : `自动恢复次数已耗尽（${status.delivery_recovery.attempts}/${status.delivery_recovery.limit}）。`;
+    return createElement("p", { className: "notice", role: "status" }, detail);
+  }
   if (status.status === "paused" || status.status === "cancelled") {
     return createElement("p", { className: "notice", role: "status" }, status.status === "paused"
       ? "任务已暂停，尚未完成研究。请保留任务 ID，核对当前状态后再决定后续操作。"

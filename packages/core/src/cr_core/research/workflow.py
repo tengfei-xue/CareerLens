@@ -50,15 +50,15 @@ from cr_core.research.tasks import (
     require_deterministic_run,
 )
 from cr_core.sources.acquire import acquire_markdown, normalize_public_markdown_urls
-from cr_core.sources.embedding import LocalEmbedding
+from cr_core.sources.embedding import MAX_TOKENS, EmbeddingBackend, LocalEmbedding
 from cr_core.sources.hybrid import search_hybrid
+from cr_core.sources.keywords import query_expression
 from cr_core.sources.markdown import chunk_markdown, load_bundle
 from cr_core.sources.publication import SnapshotObjects, publish_bundle
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
 from cr_core.sources.snapshot import SourceError, save_snapshot
 from cr_core.storage import storage_client
 from cr_core.tenancy import WorkspaceContext, workspace_session
-
 
 # Fixed enums only. Provider text, exception messages and any other dynamic
 # value are dropped, so a surfaced failure detail can never carry prompts or
@@ -87,9 +87,7 @@ _FAILURE_STAGES = frozenset(
 _FAILURE_VALUES = frozenset({"length", "stop", "content_filter", "other"})
 
 
-def _safe_failure_detail(
-    stage: str | None, value: str | None
-) -> tuple[str | None, str | None]:
+def _safe_failure_detail(stage: str | None, value: str | None) -> tuple[str | None, str | None]:
     # Stage and value are bound as a pair: an unknown stage drops both, and each
     # known stage accepts only the value kind it can legitimately produce.
     if stage not in _FAILURE_STAGES:
@@ -374,6 +372,66 @@ def _stop_model_publish_or_finish_control(
     return None
 
 
+def _bounded_research_queries(
+    questions: tuple[str, ...], backend: EmbeddingBackend
+) -> tuple[str, ...]:
+    """Keep short queries unchanged; split oversized reviewed text without truncation."""
+
+    def fits(query: str) -> bool:
+        query = query.strip()
+        if not query:
+            return True  # Whitespace is retained in pieces, never sent to embedding.
+        try:
+            query_expression(query)
+        except SourceError as exc:
+            if exc.code not in {"invalid_keyword_query", "keyword_query_too_large"}:
+                raise
+            return False
+        return backend.token_count(query) <= MAX_TOKENS
+
+    joined = "\n".join(questions)
+    if fits(joined):
+        return (joined,)
+
+    def split(question: str) -> tuple[str, ...]:
+        if fits(question):
+            return (question,)
+        middle = len(question) // 2
+        # Strictly smaller pieces guarantee termination without losing characters.
+        if not 0 < middle < len(question):
+            raise SourceError("research_query_unsplittable")
+        return split(question[:middle]) + split(question[middle:])
+
+    return tuple(piece for question in questions for piece in split(question))
+
+
+def _retrieve_research_evidence(
+    engine, identity, questions, backend, *, top_k, source_version_ids, before_query
+) -> tuple[EvidenceReference, ...]:
+    """Search every bounded piece, fuse ranks, deduplicate, then apply one result cap."""
+    scores, references = {}, {}
+    for query in _bounded_research_queries(tuple(questions), backend):
+        query = query.strip()
+        if not query:
+            continue
+        before_query()
+        hits = search_hybrid(
+            engine, identity, query, backend, top_k=top_k, source_version_ids=source_version_ids
+        )
+        for rank, hit in enumerate(hits, 1):
+            key = (str(hit.source_id), str(hit.source_version_id), str(hit.chunk_id))
+            scores[key] = scores.get(key, 0.0) + 1.0 / (60 + rank)
+            references[key] = EvidenceReference(
+                source_id=hit.source_id,
+                source_version_id=hit.source_version_id,
+                chunk_id=hit.chunk_id,
+                text=hit.text,
+                locator=hit.locator,
+            )
+    ranked = sorted(scores, key=lambda key: (-scores[key], key))
+    return tuple(references[key] for key in ranked[:top_k])
+
+
 def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
     from cr_core.config import get_settings
 
@@ -424,30 +482,18 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             source_version_ids.append(published.source_version_id)
 
         def retrieve(goal: str):
-            assert_run_continues(engine, identity, lease, started)
-            hits = search_hybrid(
+            return _retrieve_research_evidence(
                 engine,
                 identity,
                 (
-                    "\n".join(
-                        plan.plan.content.research_questions + plan.plan.content.gap_questions
-                    )
+                    plan.plan.content.research_questions + plan.plan.content.gap_questions
                     if plan
-                    else goal
+                    else [goal]
                 ),
                 backend,
                 top_k=lease.budget.get("max_results", 10),
                 source_version_ids=tuple(source_version_ids),
-            )
-            return tuple(
-                EvidenceReference(
-                    source_id=hit.source_id,
-                    source_version_id=hit.source_version_id,
-                    chunk_id=hit.chunk_id,
-                    text=hit.text,
-                    locator=hit.locator,
-                )
-                for hit in hits
+                before_query=lambda: assert_run_continues(engine, identity, lease, started),
             )
 
         def read(ref: EvidenceReference):

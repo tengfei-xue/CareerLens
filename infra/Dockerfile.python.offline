@@ -13,7 +13,7 @@ RUN uv venv && \
     uv pip install --no-index --find-links=/wheels --require-hashes -r requirements.txt && \
     uv pip install --no-index --find-links=/wheels hatchling==1.32.4 && \
     uv pip install --no-index --find-links=/wheels --no-deps --no-build-isolation ./packages/core ./apps/api ./apps/worker
-COPY alembic.ini ./
+COPY alembic.ini memory-alembic.ini ./
 COPY migrations ./migrations
 COPY scripts ./scripts
 RUN groupadd --gid 10001 cr && useradd --uid 10001 --gid cr --no-create-home cr

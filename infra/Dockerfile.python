@@ -7,7 +7,7 @@ COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
 RUN uv sync --locked --no-dev --no-editable
-COPY alembic.ini ./
+COPY alembic.ini memory-alembic.ini ./
 COPY migrations ./migrations
 COPY scripts ./scripts
 RUN groupadd --gid 10001 cr && useradd --uid 10001 --gid cr --no-create-home cr

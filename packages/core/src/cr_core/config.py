@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     s3_bucket: str = Field(default="cr-local-example", pattern=r"^[a-z0-9][a-z0-9-]{2,62}$")
     s3_region: str = "us-east-1"
     local_research_api_enabled: bool = False
+    memory_api_enabled: bool = False
     research_workspace_id: str | None = None
     research_actor_id: str | None = None
 

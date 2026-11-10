@@ -1,0 +1,4 @@
+services:
+  dispatcher:
+    environment:
+      CR_RESEARCH_DELIVERY_RECOVERY_ENABLED: "true"

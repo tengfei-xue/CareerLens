@@ -5,6 +5,18 @@ from uuid import UUID, uuid4
 
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
+from cr_core.memory.service import (
+    CorrectFact,
+    CreateFact,
+    FactDecision,
+    MemoryError,
+    Selection,
+    correct_fact,
+    create_fact,
+    decide_fact,
+    list_facts,
+    select_facts,
+)
 from cr_core.research.model_plans import get_model_plan
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
@@ -13,7 +25,7 @@ from cr_core.research.tasks import ResearchTaskError, create_task, get_task
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext
-from fastapi import FastAPI, Header, Request
+from fastapi import APIRouter, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
@@ -101,11 +113,18 @@ LOCAL_WEB_ORIGIN = "http://127.0.0.1:3000"
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     engine = create_db_engine(settings)
+    memory_engine = (
+        create_db_engine(settings, pool_size=1, max_overflow=0)
+        if settings.memory_api_enabled
+        else None
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         yield
         engine.dispose()
+        if memory_engine is not None:
+            memory_engine.dispose()
 
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
 
@@ -195,6 +214,158 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
         status, message = messages.get(exc.code, (422, "Research plan request is invalid"))
         return error(request, status, exc.code.upper(), message)
+
+    @app.exception_handler(MemoryError)
+    async def memory_error(request: Request, exc: MemoryError):
+        statuses = {
+            "memory_not_found": (404, "Memory fact not found"),
+            "memory_id_conflict": (409, "Memory request id conflicts with saved content"),
+            "memory_revision_conflict": (409, "Memory fact changed; reload before editing"),
+            "memory_duplicate_or_conflict": (409, "An equivalent Memory fact already exists"),
+            "memory_invalid_selection": (422, "Memory selection is invalid"),
+            "memory_selection_stale": (409, "Selected Memory changed or is unavailable"),
+            "memory_selection_budget": (422, "Selected Memory exceeds the input budget"),
+        }
+        status, message = statuses.get(exc.code, (422, "Memory request is invalid"))
+        return error(request, status, exc.code.upper(), message)
+
+    def require_memory(request: Request) -> None:
+        require_local_host(request)
+        if not settings.memory_api_enabled or memory_engine is None:
+            raise HTTPException(status_code=404, detail="Not found")
+
+    memory_routes = APIRouter()
+
+    @memory_routes.get("/v1/memory/facts")
+    async def read_memory_facts(request: Request, page: Annotated[int, Query(ge=0, le=100000)] = 0):
+        require_memory(request)
+        try:
+            return await run_in_threadpool(
+                list_facts, memory_engine, controlled_identity(), page=page
+            )
+        except (HTTPException, MemoryError, PermissionError):
+            raise
+        except Exception:
+            logger.warning("memory_unavailable request_id=%s", request.state.request_id)
+            return error(
+                request,
+                503,
+                "MEMORY_UNAVAILABLE",
+                "Memory is unavailable; enter profile facts manually",
+            )
+
+    @memory_routes.post("/v1/memory/facts", status_code=201)
+    async def save_memory_fact(
+        payload: CreateFact, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        if not settings.memory_api_enabled or memory_engine is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        try:
+            return await run_in_threadpool(
+                create_fact, memory_engine, controlled_identity(), payload
+            )
+        except (HTTPException, MemoryError, PermissionError):
+            raise
+        except Exception:
+            logger.warning("memory_unavailable request_id=%s", request.state.request_id)
+            return error(
+                request, 503, "MEMORY_UNAVAILABLE", "Memory is unavailable; fact was not saved"
+            )
+
+    @memory_routes.post("/v1/memory/facts/{fact_id}/correction")
+    async def correct_memory_fact(
+        fact_id: UUID,
+        payload: CorrectFact,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        if not settings.memory_api_enabled or memory_engine is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        try:
+            return await run_in_threadpool(
+                correct_fact, memory_engine, controlled_identity(), fact_id, payload
+            )
+        except (HTTPException, MemoryError, PermissionError):
+            raise
+        except Exception:
+            logger.warning("memory_unavailable request_id=%s", request.state.request_id)
+            return error(
+                request,
+                503,
+                "MEMORY_UNAVAILABLE",
+                "Memory is unavailable; correction was not saved",
+            )
+
+    @memory_routes.post("/v1/memory/facts/{fact_id}/invalidation")
+    async def invalidate_memory_fact(
+        fact_id: UUID,
+        payload: FactDecision,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        if not settings.memory_api_enabled or memory_engine is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        try:
+            return await run_in_threadpool(
+                decide_fact, memory_engine, controlled_identity(), fact_id, payload
+            )
+        except (HTTPException, MemoryError, PermissionError):
+            raise
+        except Exception:
+            logger.warning("memory_unavailable request_id=%s", request.state.request_id)
+            return error(
+                request, 503, "MEMORY_UNAVAILABLE", "Memory is unavailable; fact was not changed"
+            )
+
+    @memory_routes.post("/v1/memory/facts/{fact_id}/deletion")
+    async def delete_memory_fact(
+        fact_id: UUID,
+        payload: FactDecision,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        if not settings.memory_api_enabled or memory_engine is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        try:
+            return await run_in_threadpool(
+                decide_fact, memory_engine, controlled_identity(), fact_id, payload, delete=True
+            )
+        except (HTTPException, MemoryError, PermissionError):
+            raise
+        except Exception:
+            logger.warning("memory_unavailable request_id=%s", request.state.request_id)
+            return error(
+                request, 503, "MEMORY_UNAVAILABLE", "Memory is unavailable; fact was not deleted"
+            )
+
+    @memory_routes.post("/v1/memory/facts/selection")
+    async def choose_memory_facts(
+        payload: Selection, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        if not settings.memory_api_enabled or memory_engine is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        try:
+            return await run_in_threadpool(
+                select_facts, memory_engine, controlled_identity(), payload
+            )
+        except (HTTPException, MemoryError, PermissionError):
+            raise
+        except Exception:
+            logger.warning("memory_unavailable request_id=%s", request.state.request_id)
+            return error(
+                request,
+                503,
+                "MEMORY_UNAVAILABLE",
+                "Memory is unavailable; enter profile facts manually",
+            )
+
+    if settings.memory_api_enabled:
+        app.include_router(memory_routes)
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

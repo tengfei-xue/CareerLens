@@ -168,9 +168,9 @@ function metaRow(label: string, value: string, href?: string) {
       : value));
 }
 
-// A claim keeps only the citations it names by chunk id; other citations stay hidden.
+// Both the claim binding and its named chunk must match.
 function citedBy(claim: Claim, citations: readonly Citation[]): Citation[] {
-  return citations.filter((citation) => claim.citation_ids.includes(citation.chunk_id));
+  return citations.filter((citation) => citation.claim_id === claim.id && claim.citation_ids.includes(citation.chunk_id));
 }
 
 function claimTypeLabel(value: string) {

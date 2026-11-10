@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import MemorySelector from "./memory-selector";
+import { appendMemoryProfile } from "../lib/memory-profile";
 import {
   clearSessionProfilePlanId, readSessionProfilePlanId, saveSessionProfilePlanId, saveSessionTaskId,
 } from "../lib/task-session";
@@ -35,6 +37,8 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
   const [content, setContent] = useState<PlanContent | null>(null);
   const [lookup, setLookup] = useState("");
   const [busy, setBusy] = useState(false);
+  const [memoryBusy, setMemoryBusy] = useState(false);
+  const memoryBusyRef = useRef(false);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const identity = useRef<PlanRequestIdentity | null>(null);
@@ -71,6 +75,7 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (memoryBusyRef.current) return;
     const input: ProfileInput = { goal: goal.trim(), profile: facts.map((f) => ({ ...f, statement: f.statement.trim(), excerpt: f.excerpt?.trim() || null })),
       job: { title: title.trim(), text: jd.trim(), origin: "user_pasted_text" }, source_urls: lines(sources), budget: limits };
     identity.current = resolvePlanIdentity(identity.current, input);
@@ -108,10 +113,12 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
     <div className="section-heading"><div><p className="eyebrow">资料与岗位</p><h1 id="profile-heading">先审阅研究计划</h1></div></div>
     <p className="notice">本地合成资料验收入口：仅填写虚构经历和虚构岗位，不填写真实简历、联系方式或密钥。个人自述和原文片段不代表能力已核验，缺失材料一律未知。</p>
     {!plan && <form className="task-form" onSubmit={submit}>
-      <fieldset className="plan-fields" disabled={busy}>
+      <fieldset className="plan-fields" disabled={busy || memoryBusy}>
         <label htmlFor="profile-goal">研究目标</label>
         <textarea id="profile-goal" maxLength={4000} value={goal} onChange={(e) => setGoal(e.target.value)} required />
         <h3>个人事实（1–12 条）</h3>
+        <MemorySelector onCopy={(copied) => setFacts(appendMemoryProfile(facts, copied))}
+          onBusyChange={(value) => { memoryBusyRef.current = value; setMemoryBusy(value); }} />
         {facts.map((f, i) => <fieldset className="fact-fields" key={i}>
           <legend>事实 {i + 1}</legend>
           <label htmlFor={`fact-${i}`}>经历或材料陈述</label>
@@ -134,11 +141,11 @@ export default function ProfilePlanForm({ onTrack }: { onTrack: (taskId: string)
         <button type="submit">{busy ? "保存中…" : identity.current ? "提交资料（相同输入重试原任务）" : "生成并保存待确认计划"}</button>
       </fieldset>
     </form>}
-    <form className="task-form plan-lookup" onSubmit={(e) => { e.preventDefault(); void perform(() => fetchProfilePlan(lookup.trim())); }}>
+    <form className="task-form plan-lookup" onSubmit={(e) => { e.preventDefault(); if (!memoryBusyRef.current) void perform(() => fetchProfilePlan(lookup.trim())); }}>
       <label htmlFor="plan-task-id">按任务 ID 加载计划与版本记录（刷新后可恢复）</label>
-      <input id="plan-task-id" value={lookup} onChange={(e) => setLookup(e.target.value)} required disabled={busy}
+      <input id="plan-task-id" value={lookup} onChange={(e) => setLookup(e.target.value)} required disabled={busy || memoryBusy}
         pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" />
-      <button className="secondary" disabled={busy || !lookup.trim()}>{dirty ? "重新加载并放弃未保存修改" : "加载最新计划"}</button>
+      <button className="secondary" disabled={busy || memoryBusy || !lookup.trim()}>{dirty ? "重新加载并放弃未保存修改" : !plan && (goal.trim() || facts.some((f) => f.statement.trim() || f.excerpt?.trim()) || title.trim() || jd.trim() || sources.trim()) ? "加载计划并替换当前未保存资料" : "加载最新计划"}</button>
     </form>
     {error && <p className="notice" role="alert">{error}</p>}
     {!plan && error && <button className="secondary" type="button" disabled={busy} onClick={() => { identity.current = null; clearSessionProfilePlanId(); setLookup(""); setError(null); setStale(false); }}>用新任务 ID 重新提交</button>}

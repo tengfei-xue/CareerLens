@@ -7,16 +7,27 @@ import os
 import signal
 import socket
 import threading
+import time
 from uuid import UUID, uuid4
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
-from cr_core.research.tasks import dispatch_one
+from cr_core.research.tasks import dispatch_one, schedule_expired_research_deliveries
 from cr_core.tenancy import WorkspaceContext
 
 logger = logging.getLogger("cr.worker.dispatcher")
 POLL_INTERVAL_SECONDS = 1
 ERROR_RETRY_SECONDS = 5
+RECOVERY_SCAN_INTERVAL_SECONDS = 15
+RECOVERY_SCAN_LIMIT = 20
+RECOVERY_ENABLED_ENV = "CR_RESEARCH_DELIVERY_RECOVERY_ENABLED"
+
+
+def recovery_enabled() -> bool:
+    value = os.getenv(RECOVERY_ENABLED_ENV, "false").strip().lower()
+    if value not in {"true", "false"}:
+        raise RuntimeError(f"{RECOVERY_ENABLED_ENV} must be true or false")
+    return value == "true"
 
 
 def dispatcher_identity() -> WorkspaceContext:
@@ -29,9 +40,16 @@ def dispatcher_identity() -> WorkspaceContext:
         raise RuntimeError("Dispatcher workspace and actor configuration is required") from None
 
 
-def run_dispatch_loop(engine, identity, owner, send, stop_event, *, poll_interval=1):
+def run_dispatch_loop(
+    engine, identity, owner, send, stop_event, *, poll_interval=1, enable_recovery=False
+):
+    next_recovery_scan = 0.0
     while not stop_event.is_set():
         try:
+            now = time.monotonic()
+            if enable_recovery and now >= next_recovery_scan:
+                next_recovery_scan = now + RECOVERY_SCAN_INTERVAL_SECONDS
+                schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
             dispatched = dispatch_one(engine, identity, send, owner=owner)
         except Exception as exc:
             logger.warning("outbox_dispatch_failed error_type=%s", type(exc).__name__)
@@ -72,6 +90,7 @@ def main() -> None:
             send,
             stop_event,
             poll_interval=POLL_INTERVAL_SECONDS,
+            enable_recovery=recovery_enabled(),
         )
     finally:
         engine.dispose()

@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from cr_core.research.planning import execution_plan
 from cr_core.sources.acquire import normalize_public_markdown_urls
@@ -28,6 +29,9 @@ class ResearchTaskError(Exception):
 class FencedRunError(ResearchTaskError):
     def __init__(self):
         super().__init__("run_fenced")
+
+
+MAX_RECOVERY_DELIVERIES = 5
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,7 @@ class OutboxClaim:
     task_id: UUID
     payload: dict
     resume_no: int = 0
+    delivery_no: int = 0
 
 
 def _is_model_v2(row) -> bool:
@@ -219,7 +224,24 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                    r.generation,r.status AS run_status,r.error_code,t.owner_id,
                    r.input_snapshot->>'schema_version' AS input_schema,
                    t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
-                   r.graph_version
+                   r.graph_version,
+                   (SELECT count(*) FROM research_outbox_events o
+                    WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
+                      AND o.event_type='research.run.delivery'
+                      AND NOT EXISTS (SELECT 1 FROM research_task_events e
+                        WHERE e.workspace_id=o.workspace_id AND e.task_id=o.task_id
+                          AND e.run_id=o.run_id AND e.event_type='resumed'
+                          AND e.payload=jsonb_build_object('event_id',o.id,'delivery_no',o.delivery_no))) AS recovery_attempts,
+                   (SELECT max(o.created_at) FROM research_outbox_events o
+                    WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
+                      AND o.event_type='research.run.delivery'
+                      AND NOT EXISTS (SELECT 1 FROM research_task_events e
+                        WHERE e.workspace_id=o.workspace_id AND e.task_id=o.task_id
+                          AND e.run_id=o.run_id AND e.event_type='resumed'
+                          AND e.payload=jsonb_build_object('event_id',o.id,'delivery_no',o.delivery_no))) AS recovery_last_attempt_at,
+                   EXISTS (SELECT 1 FROM research_outbox_events o
+                          WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
+                            AND o.event_type='research.run.delivery' AND o.published_at IS NULL) AS recovery_pending
             FROM research_tasks t LEFT JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task
@@ -239,11 +261,44 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
     )
     if owner_bound and row["owner_id"] != identity.actor_id:
         raise ResearchTaskError("task_not_found")
-    return {
+    result = {
         k: v
         for k, v in row.items()
-        if k not in {"owner_id", "input_schema", "task_model", "run_model", "graph_version"}
+        if k
+        not in {
+            "owner_id",
+            "input_schema",
+            "task_model",
+            "run_model",
+            "graph_version",
+            "recovery_attempts",
+            "recovery_last_attempt_at",
+            "recovery_pending",
+        }
     }
+    attempts = row["recovery_attempts"]
+    if row["graph_version"] == "research-v1" and row["owner_id"] is not None and not owner_bound:
+        if (
+            row["run_status"] == "failed"
+            and row["error_code"] == "worker_lost"
+            and attempts >= MAX_RECOVERY_DELIVERIES
+        ):
+            recovery_status = "exhausted"
+        elif row["status"] not in {"queued", "running"} or attempts == 0:
+            recovery_status = "none"
+        elif row["recovery_pending"]:
+            recovery_status = "scheduled"
+        else:
+            recovery_status = "waiting"
+        result["delivery_recovery"] = {
+            "status": recovery_status,
+            "attempts": attempts,
+            "limit": MAX_RECOVERY_DELIVERIES,
+            "last_attempt_at": row["recovery_last_attempt_at"],
+        }
+    else:
+        result["delivery_recovery"] = None
+    return result
 
 
 def _guard_profile_owner(session, identity, task_id):
@@ -382,8 +437,8 @@ def resume_task(
         _guard_profile_owner(session, identity, task_id)
         row = session.execute(
             text("""
-            SELECT t.current_run_id,r.input_snapshot,t.model_ledger_required task_model,
-                r.model_ledger_required run_model,r.graph_version
+            SELECT t.current_run_id,t.owner_id,r.input_snapshot,t.model_ledger_required task_model,
+                r.model_ledger_required run_model,r.graph_version,r.generation
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task
@@ -393,6 +448,10 @@ def resume_task(
         ).one_or_none()
         if row is None:
             raise ResearchTaskError("task_not_resumable")
+        if row.owner_id != identity.actor_id:
+            # New deliveries are owner-bound by the database. Reject before
+            # state writes rather than leaking an integrity error for legacy runs.
+            raise ResearchTaskError("task_not_found")
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
             # Read inside the current transaction: a nested session would need a
             # second pooled connection while this transaction holds row locks.
@@ -430,32 +489,42 @@ def resume_task(
             """),
             {"workspace": identity.workspace_id, "task": task_id},
         )
+        resumed_payload = {}
         if row.input_snapshot.get("schema_version") != "profile-plan-v2":
-            session.execute(
-                text("""
-                UPDATE research_outbox_events SET published_at=NULL,claim_owner=NULL,claim_until=NULL,
-                    next_attempt_at=now()
-                WHERE workspace_id=:workspace AND run_id=:run AND event_type='research.run'
-                """),
-                {"workspace": identity.workspace_id, "run": row.current_run_id},
+            event_id, delivery_no = _append_research_delivery(
+                session, identity, task_id, row.current_run_id, row.generation
             )
+            resumed_payload = {"event_id": str(event_id), "delivery_no": delivery_no}
         session.execute(
             text("""
             INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'resumed','{}'::jsonb
+            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'resumed',CAST(:payload AS jsonb)
             FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
             """),
-            {"workspace": identity.workspace_id, "task": task_id, "run": row.current_run_id},
+            {
+                "workspace": identity.workspace_id,
+                "task": task_id,
+                "run": row.current_run_id,
+                "payload": json.dumps(resumed_payload),
+            },
         )
 
 
-def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> bool:
+def fail_expired_run(
+    engine: Engine,
+    identity: WorkspaceContext,
+    run_id: UUID,
+    *,
+    expected_generation: int | None = None,
+    expected_resume_no: int | None = None,
+    expected_delivery_no: int | None = None,
+) -> bool:
     """Close a lost worker's run after bounded Celery redelivery is exhausted."""
     with workspace_session(engine, identity) as session:
         row = session.execute(
             text("""
             SELECT t.id,t.cancel_requested,t.pause_requested,t.model_ledger_required task_model,
-                r.model_ledger_required run_model,r.graph_version,r.input_snapshot,
+                r.model_ledger_required run_model,r.graph_version,r.input_snapshot,r.generation,r.resume_no,
                 o.id operation_id,o.status operation_status,a.owner attempt_owner,
                 a.fencing_token attempt_fence,a.network_deadline
             FROM research_runs r
@@ -470,6 +539,21 @@ def fail_expired_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -
         ).one_or_none()
         if row is None:
             return False
+        if (expected_generation is not None and row.generation != expected_generation) or (
+            expected_resume_no is not None and row.resume_no != expected_resume_no
+        ):
+            return False
+        if expected_delivery_no is not None:
+            latest_delivery_no = session.execute(
+                text(
+                    "SELECT coalesce(max(delivery_no),0) FROM research_outbox_events "
+                    "WHERE workspace_id=:workspace AND run_id=:run "
+                    "AND event_type='research.run.delivery'"
+                ),
+                {"workspace": identity.workspace_id, "run": run_id},
+            ).scalar_one()
+            if latest_delivery_no != expected_delivery_no:
+                return False
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
             if row.operation_status == "STARTED":
                 if (
@@ -638,13 +722,25 @@ def claim_outbox(
         row = (
             session.execute(
                 text("""
-            SELECT id,task_id,run_id,payload,resume_no FROM research_outbox_events
+            SELECT id,task_id,run_id,payload,resume_no,delivery_no FROM research_outbox_events
             WHERE workspace_id=:workspace AND published_at IS NULL
               AND (claim_until IS NULL OR claim_until < now())
               AND next_attempt_at <= now()
+              AND (event_type<>'research.run.delivery' OR EXISTS (
+                  SELECT 1 FROM research_tasks t JOIN research_runs r
+                    ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                  WHERE t.workspace_id=research_outbox_events.workspace_id
+                    AND t.id=research_outbox_events.task_id AND r.id=research_outbox_events.run_id
+                    AND t.owner_id=:actor AND NOT t.pause_requested AND NOT t.cancel_requested
+                    AND t.status=r.status
+                    AND (r.status='queued' OR (r.status='running'
+                        AND r.lease_until<=now()-interval '30 seconds'))
+                    AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
+                        WHERE newer.workspace_id=r.workspace_id AND newer.run_id=r.id
+                          AND newer.delivery_no>research_outbox_events.delivery_no)))
             ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
             """),
-                {"workspace": identity.workspace_id},
+                {"workspace": identity.workspace_id, "actor": identity.actor_id},
             )
             .mappings()
             .one_or_none()
@@ -657,7 +753,7 @@ def claim_outbox(
             UPDATE research_outbox_events
             SET claim_owner=:owner,claim_until=now()+(:seconds * interval '1 second'),attempts=attempts+1
             WHERE workspace_id=:workspace AND id=:event AND published_at IS NULL
-            RETURNING id,task_id,run_id,payload,resume_no
+            RETURNING id,task_id,run_id,payload,resume_no,delivery_no
             """),
                 {
                     "workspace": identity.workspace_id,
@@ -675,7 +771,213 @@ def claim_outbox(
         updated["task_id"],
         updated["payload"],
         updated["resume_no"],
+        updated["delivery_no"],
     )
+
+
+def schedule_expired_research_deliveries(
+    engine: Engine, identity: WorkspaceContext, *, limit: int = 20
+) -> int:
+    """Append recovery messages for expired, non-model research-v1 runs."""
+    if type(limit) is not int or not 1 <= limit <= 20:
+        raise ResearchTaskError("invalid_delivery_scan_limit")
+    scheduled = 0
+    eligible = """
+                SELECT t.id task_id,t.current_run_id run_id,t.owner_id,r.generation,r.status run_status,
+                    (SELECT count(*)
+                     FROM research_outbox_events o
+                     WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
+                       AND o.event_type='research.run.delivery'
+                       AND NOT EXISTS (SELECT 1 FROM research_task_events e
+                           WHERE e.workspace_id=o.workspace_id AND e.task_id=o.task_id
+                             AND e.run_id=o.run_id AND e.event_type='resumed'
+                             AND e.payload=jsonb_build_object(
+                                 'event_id',o.id,'delivery_no',o.delivery_no))) automatic_deliveries
+                FROM research_tasks t JOIN research_runs r
+                  ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+                  AND ((t.status='running' AND r.status='running'
+                        AND r.lease_until<=now()-interval '30 seconds')
+                    OR (t.status='queued' AND r.status='queued'))
+                  AND NOT t.pause_requested AND NOT t.cancel_requested
+                  AND NOT t.model_ledger_required AND NOT r.model_ledger_required
+                  AND r.graph_version='research-v1' AND r.resume_no=0
+                  AND r.input_snapshot->>'schema_version' IS DISTINCT FROM 'profile-plan-v2'
+                  AND (r.input_snapshot->>'schema_version' IS DISTINCT FROM 'profile-plan-v1'
+                    OR r.input_snapshot->'plan'->>'status'='confirmed')
+                  AND NOT EXISTS (SELECT 1 FROM public.tool_operations o
+                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id)
+                  AND (SELECT CASE WHEN o.task_id=t.id AND o.resume_no=r.resume_no
+                        AND o.payload=(jsonb_build_object('workspace_id',t.workspace_id,
+                            'actor_id',t.owner_id,'task_id',t.id,'run_id',r.id,
+                            'generation',r.generation) || CASE
+                            WHEN o.event_type='research.run.delivery'
+                            THEN jsonb_build_object('delivery_no',o.delivery_no)
+                            ELSE '{}'::jsonb END) THEN o.published_at END
+                      FROM public.research_outbox_events o
+                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
+                        AND o.event_type IN ('research.run','research.run.delivery')
+                      ORDER BY o.delivery_no DESC LIMIT 1)<=now()-interval '5 minutes'
+                  AND NOT EXISTS (SELECT 1 FROM public.research_outbox_events o
+                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
+                        AND o.event_type='research.run.delivery' AND o.published_at IS NULL)
+                  AND NOT EXISTS (SELECT 1 FROM public.research_task_events e
+                      WHERE e.workspace_id=t.workspace_id AND e.task_id=t.id
+                        AND e.run_id=r.id AND e.event_type='research_delivery_scheduled'
+                        AND e.created_at>now()-interval '5 minutes')
+                """
+    params = {"workspace": identity.workspace_id, "actor": identity.actor_id, "limit": limit}
+    # Discovery never retains batch-long locks; each candidate is rechecked below.
+    with workspace_session(engine, identity, read_only=True) as session:
+        candidates = (
+            session.execute(text(eligible + " ORDER BY r.lease_until,t.id LIMIT :limit"), params)
+            .mappings()
+            .all()
+        )
+    for candidate in candidates:
+        with workspace_session(engine, identity) as session:
+            params.update(task=candidate["task_id"], run=candidate["run_id"])
+            task = session.execute(
+                text(
+                    "SELECT current_run_id FROM research_tasks WHERE workspace_id=:workspace "
+                    "AND id=:task AND owner_id=:actor FOR UPDATE SKIP LOCKED"
+                ),
+                params,
+            ).one_or_none()
+            if task is None or task.current_run_id != candidate["run_id"]:
+                continue
+            run = session.execute(
+                text(
+                    "SELECT id FROM research_runs WHERE workspace_id=:workspace AND id=:run "
+                    "FOR UPDATE SKIP LOCKED"
+                ),
+                params,
+            ).one_or_none()
+            if run is None:
+                continue
+            latest = session.execute(
+                text(
+                    "SELECT id FROM research_outbox_events WHERE workspace_id=:workspace "
+                    "AND id=(SELECT id FROM research_outbox_events WHERE workspace_id=:workspace "
+                    "AND run_id=:run AND event_type IN ('research.run','research.run.delivery') "
+                    "ORDER BY delivery_no DESC LIMIT 1) FOR UPDATE SKIP LOCKED"
+                ),
+                params,
+            ).one_or_none()
+            if latest is None:
+                continue
+            row = (
+                session.execute(text(eligible + " AND t.id=:task AND r.id=:run"), params)
+                .mappings()
+                .one_or_none()
+            )
+            if row is None:
+                continue
+            if row["automatic_deliveries"] >= MAX_RECOVERY_DELIVERIES:
+                closed = session.execute(
+                    text(
+                        "UPDATE research_runs SET status='failed',lease_owner=NULL,lease_until=NULL,"
+                        "finished_at=now(),error_code='worker_lost' WHERE workspace_id=:workspace "
+                        "AND id=:run AND status=:status "
+                        "AND (:status='queued' OR lease_until<=now())"
+                    ),
+                    {
+                        "workspace": identity.workspace_id,
+                        "run": row["run_id"],
+                        "status": row["run_status"],
+                    },
+                ).rowcount
+                if closed != 1:
+                    continue
+                session.execute(
+                    text(
+                        "UPDATE research_tasks SET status='failed',updated_at=now(),version=version+1 "
+                        "WHERE workspace_id=:workspace AND id=:task AND current_run_id=:run"
+                    ),
+                    {
+                        "workspace": identity.workspace_id,
+                        "task": row["task_id"],
+                        "run": row["run_id"],
+                    },
+                )
+                session.execute(
+                    text(
+                        "INSERT INTO research_task_events"
+                        "(workspace_id,task_id,seq,run_id,event_type,payload) "
+                        "SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'failed',"
+                        "jsonb_build_object('error_code','worker_lost') "
+                        "FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task"
+                    ),
+                    {
+                        "workspace": identity.workspace_id,
+                        "task": row["task_id"],
+                        "run": row["run_id"],
+                    },
+                )
+                scheduled += 1
+                continue
+            _append_research_delivery(
+                session, identity, row["task_id"], row["run_id"], row["generation"]
+            )
+            scheduled += 1
+    return scheduled
+
+
+def _append_research_delivery(
+    session: Session, identity: WorkspaceContext, task_id: UUID, run_id: UUID, generation: int
+) -> tuple[UUID, int]:
+    """Caller holds task/run locks; paired audit and Outbox commit together."""
+    delivery_no = session.execute(
+        text(
+            "SELECT coalesce(max(delivery_no),0)+1 FROM research_outbox_events "
+            "WHERE workspace_id=:workspace AND run_id=:run "
+            "AND event_type='research.run.delivery'"
+        ),
+        {"workspace": identity.workspace_id, "run": run_id},
+    ).scalar_one()
+    event_id = uuid4()
+    session.execute(
+        text(
+            """
+            INSERT INTO research_task_events
+                (workspace_id,task_id,seq,run_id,event_type,payload)
+            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,
+                'research_delivery_scheduled',
+                jsonb_build_object('event_id',:event,'delivery_no',:delivery)
+            FROM research_task_events
+            WHERE workspace_id=:workspace AND task_id=:task
+            """
+        ),
+        {
+            "workspace": identity.workspace_id,
+            "task": task_id,
+            "run": run_id,
+            "event": event_id,
+            "delivery": delivery_no,
+        },
+    )
+    session.execute(
+        text(
+            """
+            INSERT INTO research_outbox_events
+                (id,workspace_id,task_id,run_id,event_type,payload,delivery_no)
+            VALUES (:event,:workspace,:task,:run,'research.run.delivery',
+                jsonb_build_object('workspace_id',:workspace,'actor_id',:actor,
+                    'task_id',:task,'run_id',:run,'generation',:generation,
+                    'delivery_no',:delivery),:delivery)
+            """
+        ),
+        {
+            "event": event_id,
+            "workspace": identity.workspace_id,
+            "actor": identity.actor_id,
+            "task": task_id,
+            "run": run_id,
+            "generation": generation,
+            "delivery": delivery_no,
+        },
+    )
+    return event_id, delivery_no
 
 
 def submit_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, owner: str) -> None:
@@ -703,11 +1005,108 @@ def release_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, o
         )
 
 
+def _research_delivery_send_allowed(
+    engine: Engine, identity: WorkspaceContext, claim: OutboxClaim, owner: str
+) -> bool:
+    # A final authorization point, not an atomic DB/broker transaction. A control
+    # committed after this point is still enforced by the worker's claim/fence.
+    with workspace_session(engine, identity) as session:
+        params = {
+            "workspace": identity.workspace_id,
+            "actor": identity.actor_id,
+            "task": claim.task_id,
+            "run": claim.run_id,
+            "event": claim.event_id,
+            "owner": owner,
+        }
+        task = session.execute(
+            text(
+                "SELECT current_run_id,status,pause_requested,cancel_requested,"
+                "model_ledger_required FROM research_tasks WHERE workspace_id=:workspace "
+                "AND id=:task AND owner_id=:actor FOR UPDATE"
+            ),
+            params,
+        ).one_or_none()
+        if task is None or task.current_run_id != claim.run_id:
+            return False
+        run = session.execute(
+            text(
+                "SELECT status,generation,resume_no,input_snapshot,graph_version,"
+                "model_ledger_required,lease_until<=now()-interval '30 seconds' expired "
+                "FROM research_runs WHERE workspace_id=:workspace AND id=:run FOR UPDATE"
+            ),
+            params,
+        ).one_or_none()
+        outbox = session.execute(
+            text(
+                "SELECT payload,delivery_no,resume_no,published_at,claim_owner,"
+                "claim_until>now() valid FROM research_outbox_events "
+                "WHERE workspace_id=:workspace AND id=:event AND task_id=:task "
+                "AND run_id=:run AND event_type='research.run.delivery' FOR UPDATE"
+            ),
+            params,
+        ).one_or_none()
+        if (
+            run is None
+            or outbox is None
+            or task.pause_requested
+            or task.cancel_requested
+            or task.model_ledger_required
+            or run.model_ledger_required
+            or run.graph_version != "research-v1"
+            or run.resume_no != 0
+            or task.status != run.status
+            or not (run.status == "queued" or (run.status == "running" and run.expired))
+            or outbox.published_at is not None
+            or outbox.claim_owner != owner
+            or not outbox.valid
+        ):
+            return False
+        try:
+            execution_plan(run.input_snapshot)
+        except ValueError:
+            return False
+        expected = {
+            "workspace_id": str(identity.workspace_id),
+            "actor_id": str(identity.actor_id),
+            "task_id": str(claim.task_id),
+            "run_id": str(claim.run_id),
+            "generation": run.generation,
+            "delivery_no": outbox.delivery_no,
+        }
+        if (
+            outbox.payload != expected
+            or claim.payload != expected
+            or claim.delivery_no != outbox.delivery_no
+            or claim.resume_no != run.resume_no
+            or outbox.resume_no != run.resume_no
+        ):
+            return False
+        return session.execute(
+            text(
+                "SELECT NOT EXISTS (SELECT 1 FROM research_outbox_events "
+                "WHERE workspace_id=:workspace AND run_id=:run AND delivery_no>:delivery) "
+                "AND NOT EXISTS (SELECT 1 FROM tool_operations "
+                "WHERE workspace_id=:workspace AND run_id=:run) "
+                "AND EXISTS (SELECT 1 FROM research_task_events "
+                "WHERE workspace_id=:workspace AND task_id=:task AND run_id=:run "
+                "AND event_type IN ('research_delivery_scheduled','resumed') "
+                "AND payload=jsonb_build_object('event_id',:event,'delivery_no',:delivery))"
+            ),
+            {**params, "delivery": outbox.delivery_no},
+        ).scalar_one()
+
+
 def dispatch_one(engine: Engine, identity: WorkspaceContext, send, *, owner: str) -> bool:
     claim = claim_outbox(engine, identity, owner)
     if claim is None:
         return False
     try:
+        if claim.delivery_no and not _research_delivery_send_allowed(
+            engine, identity, claim, owner
+        ):
+            release_outbox(engine, identity, claim.event_id, owner)
+            return False
         send(claim.payload)
     except Exception:
         release_outbox(engine, identity, claim.event_id, owner)
@@ -725,10 +1124,13 @@ def claim_run(
     lease_seconds: int = 60,
     expected_generation: int | None = None,
     expected_resume_no: int = 0,
+    expected_delivery_no: int = 0,
 ) -> RunLease:
     if not owner or len(owner) > 128:
         raise ResearchTaskError("invalid_worker")
     if type(expected_resume_no) is not int or expected_resume_no < 0:
+        raise FencedRunError()
+    if type(expected_delivery_no) is not int or expected_delivery_no < 0:
         raise FencedRunError()
     with workspace_session(engine, identity) as session:
         task = session.execute(
@@ -743,6 +1145,16 @@ def claim_run(
             {"workspace": identity.workspace_id, "run": run_id},
         ).one_or_none()
         if task is None or task.resume_no != expected_resume_no:
+            raise FencedRunError()
+        latest_delivery_no = session.execute(
+            text(
+                "SELECT coalesce(max(delivery_no),0) FROM research_outbox_events "
+                "WHERE workspace_id=:workspace AND run_id=:run "
+                "AND event_type='research.run.delivery'"
+            ),
+            {"workspace": identity.workspace_id, "run": run_id},
+        ).scalar_one()
+        if latest_delivery_no != expected_delivery_no:
             raise FencedRunError()
         if (
             task.input_snapshot.get("schema_version")

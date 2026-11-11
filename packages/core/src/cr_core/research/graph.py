@@ -24,6 +24,8 @@ class ResearchState(TypedDict, total=False):
 def build_research_graph(
     retrieve: Callable[[str], tuple[EvidenceReference, ...]],
     read_evidence: Callable[[EvidenceReference], str],
+    *,
+    unknowns: tuple[str, ...] = (),
 ):
     def retrieve_node(state: ResearchState) -> dict[str, Any]:
         refs = retrieve(state["goal"])
@@ -49,7 +51,10 @@ def build_research_graph(
         )
         quotes = state.get("verified_quotes", {})
         draft = build_deterministic_report(
-            state["goal"], refs, lambda ref: quotes.get(str(ref.chunk_id), "")
+            state["goal"],
+            refs,
+            lambda ref: quotes.get(str(ref.chunk_id), ""),
+            unknowns=unknowns,
         )
         return {"report": {"body": draft.body, "claims": _serialize_claims(draft)}}
 

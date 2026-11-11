@@ -39,7 +39,7 @@ from cr_core.research.model_v2_runtime import (
     validate_recovery_bindings,
 )
 from cr_core.research.planning import execution_plan
-from cr_core.research.report import ReportDraft, VerifiedClaim, persist_report
+from cr_core.research.report import ReportDraft, ReportOutcome, VerifiedClaim, persist_report
 from cr_core.research.tasks import (
     FencedRunError,
     ResearchTaskError,
@@ -59,6 +59,26 @@ from cr_core.sources.retrieval import EvidenceReference, read_evidence
 from cr_core.sources.snapshot import SourceError, save_snapshot
 from cr_core.storage import storage_client
 from cr_core.tenancy import WorkspaceContext, workspace_session
+
+PERMANENT_SOURCE_ERRORS = frozenset({"http_status_404", "http_status_410"})
+
+
+def _source_coverage_unknown(permanent_unavailable: int) -> str:
+    return (
+        f"有 {permanent_unavailable} 个声明来源永久不可用；"
+        "本报告仅覆盖可用来源，关键结论可能不完整。"
+    )
+
+
+def _report_outcome(
+    *, available_source_count: int, permanent_unavailable_count: int, claim_count: int
+) -> ReportOutcome:
+    if available_source_count <= 0:
+        raise ResearchTaskError("no_usable_sources")
+    if permanent_unavailable_count > 0 or claim_count == 0:
+        return "partial"
+    return "succeeded"
+
 
 # Fixed enums only. Provider text, exception messages and any other dynamic
 # value are dropped, so a surfaced failure detail can never carry prompts or
@@ -460,6 +480,8 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         client = storage_client(settings)
         objects = SnapshotObjects(client, settings.s3_bucket)
         source_version_ids = []
+        permanent_unavailable = 0
+        first_permanent_error = None
         source_urls = (
             plan.plan.content.source_urls if plan else lease.input_snapshot.get("source_urls")
         )
@@ -471,7 +493,15 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             raise ResearchTaskError("invalid_sources") from None
         for url in source_urls:
             assert_run_continues(engine, identity, lease, started)
-            snapshot = acquire_markdown(url)
+            try:
+                snapshot = acquire_markdown(url)
+            except SourceError as exc:
+                if exc.code not in PERMANENT_SOURCE_ERRORS:
+                    raise
+                permanent_unavailable += 1
+                if first_permanent_error is None:
+                    first_permanent_error = exc
+                continue
             with tempfile.TemporaryDirectory(prefix="cr-research-source-") as temp_dir:
                 run_dir = save_snapshot(snapshot, Path(temp_dir))
                 bundle = chunk_markdown(snapshot)
@@ -480,6 +510,13 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 load_bundle(run_dir)
                 published = publish_bundle(run_dir, engine, identity, objects, embedding=backend)
             source_version_ids.append(published.source_version_id)
+        if not source_version_ids:
+            if first_permanent_error is not None:
+                raise first_permanent_error
+            raise SourceError("source_unavailable")
+        source_unknowns = (
+            (_source_coverage_unknown(permanent_unavailable),) if permanent_unavailable else ()
+        )
 
         def retrieve(goal: str):
             return _retrieve_research_evidence(
@@ -503,7 +540,9 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
 
         with checkpoint_for(settings, identity, lease) as saver:
             assert_run_continues(engine, identity, lease, started)
-            graph = build_research_graph(retrieve, read).compile(checkpointer=saver)
+            graph = build_research_graph(retrieve, read, unknowns=source_unknowns).compile(
+                checkpointer=saver
+            )
             config = {"configurable": {"thread_id": str(lease.run_id), "checkpoint_ns": ""}}
             state = _invoke_from_checkpoint(
                 graph,
@@ -514,7 +553,13 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 },
                 config,
             )
-        report_id = persist_report(engine, identity, lease, _draft_from_state(state))
+        draft = _draft_from_state(state)
+        outcome = _report_outcome(
+            available_source_count=len(source_version_ids),
+            permanent_unavailable_count=permanent_unavailable,
+            claim_count=len(draft.claims),
+        )
+        report_id = persist_report(engine, identity, lease, draft, outcome=outcome)
         return {
             "task_id": str(lease.task_id),
             "run_id": str(lease.run_id),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import Field
@@ -19,6 +20,9 @@ class ReportError(Exception):
     def __init__(self, code: str):
         self.code = code
         super().__init__(code)
+
+
+ReportOutcome = Literal["succeeded", "partial"]
 
 
 class ReportClaimPayload(Contract):
@@ -52,10 +56,17 @@ class ReportDraft:
     claims: tuple[VerifiedClaim, ...]
 
 
+NO_EVIDENCE_LIMITATION = (
+    "已处理可用来源，但没有找到可核验的证据；本报告不包含事实性结论。"
+)
+
+
 def build_deterministic_report(
     goal: str,
     references: tuple[EvidenceReference, ...],
     restore_quote,
+    *,
+    unknowns: tuple[str, ...] = (),
 ) -> ReportDraft:
     """Synthetic local adapter: every fact is copied from verified source text.
 
@@ -75,7 +86,7 @@ def build_deterministic_report(
             "adapter": "deterministic-copy-v1",
             "goal": goal,
             "claims": [],
-            "unknowns": ["没有可核验的空间内资料命中"],
+            "unknowns": [NO_EVIDENCE_LIMITATION, *unknowns],
         }
     else:
         body = {
@@ -92,7 +103,7 @@ def build_deterministic_report(
                 }
                 for claim in claims
             ],
-            "unknowns": [],
+            "unknowns": list(unknowns),
         }
     try:
         body = ReportPayload.model_validate_json(json.dumps(body, ensure_ascii=False)).model_dump(
@@ -103,12 +114,21 @@ def build_deterministic_report(
     return ReportDraft(body, tuple(claims))
 
 
+def _validate_outcome(outcome: str) -> ReportOutcome:
+    if outcome not in {"succeeded", "partial"}:
+        raise ReportError("invalid_report_outcome")
+    return outcome
+
+
 def persist_report(
     engine: Engine,
     identity: WorkspaceContext,
     lease: RunLease,
     draft: ReportDraft,
+    *,
+    outcome: ReportOutcome,
 ) -> UUID:
+    outcome = _validate_outcome(outcome)
     report_id = uuid4()
     with workspace_session(engine, identity) as session:
         task = session.execute(
@@ -130,6 +150,11 @@ def persist_report(
             raise ResearchTaskError("task_cancelled")
         if task.pause_requested:
             raise ResearchTaskError("task_paused")
+        if not draft.claims:
+            if not draft.body.get("unknowns"):
+                raise ReportError("report_without_claims_requires_limitation")
+            if outcome != "partial":
+                raise ReportError("report_without_claims_requires_partial")
         existing = session.execute(
             text("SELECT id FROM research_reports WHERE workspace_id=:workspace AND run_id=:run"),
             {"workspace": identity.workspace_id, "run": lease.run_id},
@@ -151,7 +176,7 @@ def persist_report(
         if valid is None:
             raise FencedRunError()
         if existing is not None:
-            _publish_success(session, identity, lease)
+            _publish_terminal(session, identity, lease, outcome)
             return existing
         revision = session.execute(
             text("""
@@ -210,14 +235,16 @@ def persist_report(
                         ),
                     },
                 )
-        _publish_success(session, identity, lease)
+        _publish_terminal(session, identity, lease, outcome)
     return report_id
 
 
-def _publish_success(session, identity: WorkspaceContext, lease: RunLease) -> None:
+def _publish_terminal(
+    session, identity: WorkspaceContext, lease: RunLease, outcome: ReportOutcome
+) -> None:
     updated = session.execute(
         text("""
-        UPDATE research_runs SET status='succeeded',lease_owner=NULL,lease_until=NULL,
+        UPDATE research_runs SET status=:status,lease_owner=NULL,lease_until=NULL,
             finished_at=now(),error_code=NULL
         WHERE workspace_id=:workspace AND id=:run AND task_id=:task AND status='running'
           AND lease_owner=:owner AND fencing_token=:token AND lease_until>now()
@@ -228,24 +255,35 @@ def _publish_success(session, identity: WorkspaceContext, lease: RunLease) -> No
             "task": lease.task_id,
             "owner": lease.owner,
             "token": lease.fencing_token,
+            "status": outcome,
         },
     ).rowcount
     if updated != 1:
         raise FencedRunError()
     session.execute(
         text("""
-        UPDATE research_tasks SET status='succeeded',updated_at=now(),version=version+1
+        UPDATE research_tasks SET status=:status,updated_at=now(),version=version+1
         WHERE workspace_id=:workspace AND id=:task AND current_run_id=:run
         """),
-        {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
+        {
+            "workspace": identity.workspace_id,
+            "task": lease.task_id,
+            "run": lease.run_id,
+            "status": outcome,
+        },
     )
     session.execute(
         text("""
         INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-        SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'succeeded','{}'::jsonb
+        SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:status,'{}'::jsonb
         FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
         """),
-        {"workspace": identity.workspace_id, "task": lease.task_id, "run": lease.run_id},
+        {
+            "workspace": identity.workspace_id,
+            "task": lease.task_id,
+            "run": lease.run_id,
+            "status": outcome,
+        },
     )
 
 

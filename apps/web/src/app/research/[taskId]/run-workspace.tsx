@@ -6,6 +6,7 @@ import ModelPlanView from "../../../lib/model-plan-view";
 import TaskNotice, { statusLabel } from "../../../lib/task-notice";
 import { fetchTaskProgress, isCurrentGeneration, isTerminalStatus, shouldResumePolling } from "../../../lib/task-polling";
 import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
+import { summarizeStatus } from "../../../lib/task-summary";
 import {
   ApiError,
   fetchModelPlan,
@@ -120,61 +121,54 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
   const terminal = status ? isTerminalStatus(status.status) : false;
   const reportAvailable = terminal && !!status && (status.status === "succeeded" || status.status === "partial");
-  return <main className="run-page">
-    <section className="run-masthead" aria-labelledby="run-title">
-      <p className="eyebrow">运行 / 已持久化状态</p>
-      <div className="run-masthead-row">
-        <div>
-          <h1 id="run-title">任务进展</h1>
-          <p className="run-lead">状态来自已持久化任务记录。这里不推断执行节点，也不把排队当作运行成功。</p>
-        </div>
-        {status && <span className={`status status-${status.status}`}>{statusLabel(status.status)}</span>}
-      </div>
-    </section>
-
-    {!validId && <section className="run-state run-state-error" aria-labelledby="run-error-heading">
-      <h2 id="run-error-heading">任务暂不可读</h2>
+  const summary = status ? summarizeStatus(status.status) : null;
+  return <main className="page run-page">
+    <Link className="back-link" href="/">← 工作台</Link>
+    {!validId && <section className="run-state" aria-labelledby="run-title">
+      <h1 id="run-title">找不到这项研究</h1>
       <p role="alert">{error}</p>
-      <Link className="text-button" href="/">返回研究工作台</Link>
+      <Link href="/">返回工作台</Link>
     </section>}
 
-    {validId && <div className="run-layout">
-      <section className="run-primary" aria-labelledby="run-status-heading">
-        <div className="section-heading">
-          <div><h2 id="run-status-heading">当前状态</h2></div>
-          {status && <span className="muted">版本 {status.version}</span>}
-        </div>
-        {error && <p className="notice" role="alert">{error}</p>}
-        {!status && busy && <p className="muted" role="status">正在读取任务状态…</p>}
-        <TaskNotice status={status} />
-        {status && <dl className="task-meta run-meta">
-          <div><dt>任务状态</dt><dd>{statusLabel(status.status)}</dd></div>
-          <div><dt>运行状态</dt><dd>{status.run_status ? statusLabel(status.run_status) : "未返回"}</dd></div>
-          <div><dt>最后代次</dt><dd>{status.generation}</dd></div>
-        </dl>}
-        {!terminal && <p className="muted" role="status">{pollingPaused ? "页面重新显示后继续查询。" : busy ? "正在查询任务状态…" : "轮询已暂停。"}</p>}
-        {!busy && !terminal && validId && <button className="secondary" type="button" onClick={() => startPolling(validId)}>继续查询</button>}
-        {reportAvailable && <p className="run-report-link"><Link href={`/research/${validId}/report`}>打开报告与引用</Link></p>}
-        <details className="run-technical">
-          <summary>技术信息</summary>
-          <dl className="task-meta">
-            <div><dt>任务 ID</dt><dd>{taskId}</dd></div>
-            {status?.current_run_id && <div><dt>运行 ID</dt><dd>{status.current_run_id}</dd></div>}
-            {status && <div><dt>任务版本</dt><dd>{status.version}</dd></div>}
-          </dl>
-        </details>
-      </section>
+    {validId && <>
+      <header className="run-head">
+        {status ? <p className="run-goal">{status.goal}</p> : null}
+        <h1 id="run-title">{summary ? summary.headline : error ? "暂时无法读取研究状态" : "正在读取研究状态…"}</h1>
+        {summary && <p className="lede">{summary.detail}</p>}
+      </header>
 
-      <aside className="run-plan" aria-labelledby="run-plan-heading">
-        <div className="section-heading"><div><p className="eyebrow">模型计划</p><h2 id="run-plan-heading">只读计划</h2></div></div>
-        <p className="muted">读取既有 v2 计划；打开本页不构成模型同意或执行授权。</p>
-        {planState === "loading" && <p className="muted" role="status">正在读取 v2 计划…</p>}
-        {planState === "unavailable" && <p className="muted">此任务没有可读的 v2 模型计划。</p>}
-        {planState === "error" && <p className="notice" role="alert">{planError}</p>}
-        {modelPlan && <ModelPlanView plan={modelPlan} />}
-      </aside>
-    </div>}
+      {error && <p className="notice" role="alert">{error}</p>}
+      <TaskNotice status={status} />
 
-    <footer className="footnote">本地受控研究 · 状态与计划只读展示，不提供未实现的暂停、取消或事件流。</footer>
+      {reportAvailable && <p className="run-report-link"><Link className="button-link" href={`/research/${validId}/report`}>阅读报告</Link></p>}
+
+      {status && !terminal && <div className="run-live" role="status">
+        {pollingPaused ? "页面回到前台后继续自动刷新。" : busy ? <><span className="run-pulse" aria-hidden="true" />自动刷新中</> : "已停止自动刷新。"}
+        {!busy && validId && <button className="text-button" type="button" onClick={() => startPolling(validId)}>继续查询</button>}
+      </div>}
+      {!status && !busy && validId && <button className="secondary" type="button" onClick={() => startPolling(validId)}>继续查询</button>}
+
+      {status && <p className="run-hint muted">{reportAvailable ? "报告保存在本任务中，随时可以通过任务 ID 回来阅读。"
+        : terminal ? "可以回到新建研究重新开始，或保留任务 ID 交给维护者核查。"
+        : "可以离开本页，稍后在工作台或通过任务 ID 回来查看。"}</p>}
+
+      {modelPlan && <details className="disclosure">
+        <summary>模型处理计划（只读）</summary>
+        <ModelPlanView plan={modelPlan} />
+      </details>}
+      {planState === "error" && <p className="muted">{planError}</p>}
+
+      <details className="disclosure">
+        <summary>技术信息</summary>
+        <dl className="meta-grid">
+          <dt>任务 ID</dt><dd>{taskId}</dd>
+          {status?.current_run_id && <><dt>运行 ID</dt><dd>{status.current_run_id}</dd></>}
+          {status && <><dt>任务状态</dt><dd>{statusLabel(status.status)}</dd></>}
+          {status && <><dt>运行状态</dt><dd>{status.run_status ? statusLabel(status.run_status) : "未返回"}</dd></>}
+          {status && <><dt>任务版本</dt><dd>{status.version}</dd></>}
+          {status && <><dt>代次</dt><dd>{status.generation}</dd></>}
+        </dl>
+      </details>
+    </>}
   </main>;
 }

@@ -1,16 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ProfilePlanForm from "../../../profile-plan-form";
 import { saveSessionTaskId } from "../../../../lib/task-session";
 
 export default function PlanWorkspace({ taskId }: { taskId: string }) {
   const router = useRouter();
-  return <main className="plan-page">
-    <div className="plan-context">
-      <p className="eyebrow">路径 A / 待确认计划</p>
-      <p className="muted">本页只审阅当前任务已保存的版本。确认当前版本后才会排队执行；拒绝不会派发研究。</p>
-    </div>
+  return <main className="page plan-page">
+    <Link className="back-link" href="/">← 工作台</Link>
     <ProfilePlanForm
       reviewOnly
       initialTaskId={taskId}

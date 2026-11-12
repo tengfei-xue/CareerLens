@@ -181,6 +181,9 @@ def bootstrap(settings):
             config = Config("alembic.ini")
             config.attributes["connection"] = conn
             command.upgrade(config, "head")
+            diagnostic_config = Config("diagnostic-alembic.ini")
+            diagnostic_config.attributes["connection"] = conn
+            command.upgrade(diagnostic_config, "head")
     finally:
         engine.dispose()
 

@@ -277,9 +277,13 @@ def revise_review(
 ) -> dict:
     """User edits create a new draft; source evidence is never editable."""
     allowed = {"normalized_text", "category", "priority", "decision", "exclusion_reason"}
-    if not changes or any(
-        not isinstance(patch, dict) or not patch or not set(patch) <= allowed
-        for patch in changes.values()
+    if (
+        not isinstance(changes, dict)
+        or not changes
+        or any(
+            not isinstance(patch, dict) or not patch or not set(patch) <= allowed
+            for patch in changes.values()
+        )
     ):
         raise DiagnosticPersistenceError("invalid_review_changes")
     with workspace_session(engine, identity) as session:

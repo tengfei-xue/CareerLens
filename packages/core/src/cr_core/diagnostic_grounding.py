@@ -27,10 +27,6 @@ NEGATION = re.compile(
     r"\b(no|not|never|without|cannot|can't|haven't|didn't|don't|lack)\b|没|未|不会|不懂|并非|不能|不曾|无法|缺乏",
     re.I,
 )
-PRACTICE = re.compile(
-    r"\b(built|implemented|developed|deployed|operated|maintained|used|shipped|led|owned)\b|开发|实现|构建|部署|维护|使用|负责",
-    re.I,
-)
 QUALIFIER = re.compile(
     r"\d|expert|advanced|senior|large.scale|high.availability|performance|optimi|精通|熟练|深入|多年|高可用|高并发|优化|调优|架构",
     re.I,
@@ -73,8 +69,20 @@ def grounded_relation(requirement, facts):
         return "conflicting_facts", "conflicting", refs
     if "learning" in modes and "practice" not in modes and "unclear" not in modes:
         return "learning_or_exposure_only", "insufficient", refs
+    subject = "(?:" + "|".join(TOPICS.values()) + ")"
+    simple_requirement = re.fullmatch(
+        rf"(?:[-*•]\s*)?(?:experience with |knowledge of )?{subject}(?: experience| knowledge| skills)?(?: required| preferred| is required)?[.!]?",
+        requirement.job_evidence.quote.strip(),
+        re.I,
+    )
+    simple_chinese = re.fullmatch(
+        rf"(?:要求|需要|必须)?{subject}(?:经验|技能)?(?:优先|必备|要求)?[。！]?",
+        requirement.job_evidence.quote.strip(),
+        re.I,
+    )
     if (
-        requirement.extraction_status != "extracted"
+        not (simple_requirement or simple_chinese)
+        or requirement.extraction_status != "extracted"
         or requirement.category not in {"skill", "experience", "domain_knowledge"}
         or QUALIFIER.search(requirement.job_evidence.quote)
         or len(needed) != 1

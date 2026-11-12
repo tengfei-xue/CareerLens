@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 from uuid import UUID
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
 from cr_core.diagnostic import DiagnosticInput, DiagnosticJob, PersonalFact
@@ -103,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         _json_output({"success": True, "result": result})
         return 0
-    except (DiagnosticPersistenceError, RuntimeError, ValueError, OSError) as exc:
+    except (DiagnosticPersistenceError, RuntimeError, ValueError, OSError, SQLAlchemyError) as exc:
         _json_output({"success": False, "error": getattr(exc, "code", "diagnostic_cli_failed")})
         return 1
     finally:

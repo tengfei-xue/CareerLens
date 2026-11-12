@@ -1,0 +1,39 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { canSubmitRecoveryTask, normalizeTaskId, saveSessionTaskId } from "../lib/task-session";
+
+export default function RecoveryForm() {
+  const router = useRouter();
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => { setHydrated(true); }, []);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!hydrated) return;
+    const id = normalizeTaskId(value);
+    if (!id) {
+      setError("请输入完整的任务 ID。");
+      return;
+    }
+    saveSessionTaskId(id);
+    router.push(`/research/${id}`);
+  }
+
+  return <form className="recovery-form" onSubmit={submit} aria-label="恢复已有任务"
+    aria-busy={!hydrated} data-hydrated={hydrated ? "true" : "false"}>
+    <label htmlFor="recovery-task-id">打开已有任务</label>
+    <p className="hint">粘贴任务 ID 查看它的状态和报告。只读取，不会创建或改写任务。</p>
+    <div className="inline-field">
+      <input id="recovery-task-id" className="mono" type="text" value={value} maxLength={36} autoComplete="off"
+        placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" disabled={!hydrated}
+        aria-invalid={error ? true : undefined} aria-describedby={error ? "recovery-error" : undefined}
+        onChange={(event) => { setValue(event.target.value); setError(null); }} />
+      <button className="secondary" type="submit" disabled={!canSubmitRecoveryTask(hydrated, false, value)}>打开</button>
+    </div>
+    {error && <p id="recovery-error" className="field-error" role="alert">{error}</p>}
+  </form>;
+}

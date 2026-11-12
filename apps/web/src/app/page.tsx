@@ -1,44 +1,95 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import RecoveryForm from "./recovery-form";
+import { fetchProfilePlan, fetchResearchStatus } from "../lib/research-api";
+import { summarizeStatus } from "../lib/task-summary";
+import { readSessionProfilePlanId, readSessionTaskId } from "../lib/task-session";
+
+type Recent =
+  | { kind: "none" }
+  | { kind: "loading" }
+  | { kind: "error"; id: string; href: string }
+  | { kind: "item"; goal: string; status: string; headline: string; detail: string; href: string; action: string; updatedNote?: string };
+
+function planItem(id: string, goal: string, status: string): Recent {
+  if (status === "pending_confirmation") {
+    return { kind: "item", goal, status, headline: "计划等待你确认", detail: "确认研究计划后才会开始执行。", href: `/research/${id}/plan`, action: "继续审阅计划" };
+  }
+  if (status === "rejected") {
+    return { kind: "item", goal, status, headline: "计划已拒绝", detail: "这个计划没有执行。需要时可以重新开始一项研究。", href: `/research/${id}/plan`, action: "查看计划" };
+  }
+  return { kind: "item", goal, status, headline: "计划已确认", detail: "研究已进入执行。", href: `/research/${id}`, action: "查看进展" };
+}
 
 export default function DeskPage() {
-  return <main className="desk-page">
-    <section className="desk-hero" aria-labelledby="desk-title">
-      <p className="eyebrow">Career Intelligence / 本地工作区</p>
-      <h1 id="desk-title">把求职研究做成<br />可复核的证据工作。</h1>
-      <p className="desk-lead">不是生成一段看起来合理的建议，而是把岗位原文、个人事实、公开来源、结论与引用放在同一条可追溯的路径上。</p>
-      <div className="desk-actions">
-        <Link className="desk-primary" href="/research/new">开始新的研究</Link>
-        <Link className="desk-secondary" href="/memory">管理背景资料</Link>
-      </div>
-    </section>
+  const [recent, setRecent] = useState<Recent>({ kind: "loading" });
 
-    <section className="desk-system" aria-labelledby="desk-paths-title">
-      <div className="section-heading"><div><p className="eyebrow">入口</p><h2 id="desk-paths-title">两种创建路径，同一套证据链</h2></div></div>
-      <div className="desk-paths">
-        <article>
-          <p className="desk-path-index">路径 A</p>
-          <h3>先审阅计划，再确认执行</h3>
-          <p>填写个人事实、岗位原文和固定来源，生成待确认计划。你可以修订当前版本，查看版本记录，最后明确确认当前 revision 与 digest。拒绝不会派发研究。</p>
-          <Link href="/research/new">从资料与岗位开始</Link>
-        </article>
-        <article>
-          <p className="desk-path-index">路径 B</p>
-          <h3>目标与来源，直接进入队列</h3>
-          <p>只填写研究目标和 1–3 个固定 commit 的公开 Markdown 来源。任务立即排队，不生成计划、不进入计划审阅，也不要求额外确认。</p>
-          <Link href="/research/new#goal">直接创建研究目标</Link>
-        </article>
-      </div>
-    </section>
+  useEffect(() => {
+    const planId = readSessionProfilePlanId();
+    const taskId = planId ? null : readSessionTaskId();
+    if (planId) {
+      void fetchProfilePlan(planId)
+        .then((plan) => setRecent(planItem(plan.task_id, plan.snapshot.request.goal, plan.snapshot.plan.status)))
+        .catch(() => setRecent({ kind: "error", id: planId, href: `/research/${planId}/plan` }));
+    } else if (taskId) {
+      void fetchResearchStatus(taskId)
+        .then((status) => {
+          const summary = summarizeStatus(status.status);
+          const href = summary.hasReport ? `/research/${taskId}/report` : `/research/${taskId}`;
+          setRecent({ kind: "item", goal: status.goal, status: status.status, headline: summary.headline, detail: summary.detail, href,
+            action: summary.hasReport ? "阅读报告" : "查看进展" });
+        })
+        .catch(() => setRecent({ kind: "error", id: taskId, href: `/research/${taskId}` }));
+    } else {
+      setRecent({ kind: "none" });
+    }
+  }, []);
 
-    <section className="desk-recover" aria-labelledby="desk-recover-title">
+  return <main className="page desk">
+    {recent.kind === "item" && <section className="desk-recent" aria-labelledby="desk-title">
+      <p className="desk-kicker">最近的研究</p>
+      <h1 id="desk-title" className="desk-goal">{recent.goal}</h1>
+      <p className={`state state-${recent.status}`}>{recent.headline}</p>
+      <p className="desk-detail">{recent.detail}</p>
+      <div className="actions">
+        <Link className="button-link" href={recent.href}>{recent.action}</Link>
+        <Link className="button-link secondary" href="/research/new">开始新的研究</Link>
+      </div>
+      <p className="muted desk-scope">这里显示当前浏览器会话最近打开的一项研究。系统暂不提供研究历史列表。</p>
+    </section>}
+
+    {recent.kind === "error" && <section className="desk-recent" aria-labelledby="desk-title">
+      <p className="desk-kicker">最近的研究</p>
+      <h1 id="desk-title">最近的研究暂时无法读取</h1>
+      <p className="desk-detail">研究服务可能暂不可用。可以稍后刷新，或直接打开它的页面。</p>
+      <div className="actions">
+        <Link className="button-link secondary" href={recent.href}>打开研究页面</Link>
+        <Link className="button-link secondary" href="/research/new">开始新的研究</Link>
+      </div>
+    </section>}
+
+    {recent.kind === "none" && <section className="desk-intro" aria-labelledby="desk-title">
+      <h1 id="desk-title">从一个目标岗位开始研究</h1>
+      <p className="lede">填写你的背景和目标岗位原文。CR 先给出研究计划，经你确认后再从公开资料中检索证据，生成每条结论都带引用的报告。</p>
+      <div className="actions"><Link className="button-link" href="/research/new">开始研究</Link></div>
+      <ol className="desk-steps">
+        <li><strong>描述目标</strong><span>你的背景事实和目标岗位原文。</span></li>
+        <li><strong>确认计划</strong><span>先审阅要回答的问题和要读的来源，确认后才执行。</span></li>
+        <li><strong>阅读报告</strong><span>每条结论附原文引用和出处，证据不足的地方会明确标出。</span></li>
+      </ol>
+    </section>}
+
+    {recent.kind === "loading" && <section className="desk-recent" aria-busy="true"><p className="muted" role="status">正在读取最近的研究…</p></section>}
+
+    <section className="desk-secondary" aria-label="其他入口">
+      <RecoveryForm />
       <div>
-        <p className="eyebrow">已有任务</p>
-        <h2 id="desk-recover-title">用任务 ID 回到运行页</h2>
-        <p>本工作区不提供任务历史列表、报告中心、搜索或指标看板；这些能力尚未实现。已有任务通过任务 ID 读取，不会创建或改写任务。</p>
+        <p className="label">背景资料</p>
+        <p className="hint">保存你确认过的背景事实，以后新建研究时可以选择复用。</p>
+        <Link href="/memory">管理背景资料</Link>
       </div>
-      <Link className="desk-secondary" href="/research/new#recover">按任务 ID 恢复</Link>
     </section>
-
-    <footer className="footnote">本地受控研究 · 不模拟历史、进度或成功；状态与报告只读取已持久化记录。</footer>
   </main>;
 }

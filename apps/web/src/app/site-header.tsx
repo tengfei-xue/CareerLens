@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { clearSessionProfilePlanId, clearSessionTaskId } from "../lib/task-session";
 
 const links = [
   { href: "/", label: "工作台" },
@@ -12,19 +11,13 @@ const links = [
 
 export default function SiteHeader() {
   const pathname = usePathname();
-  const startNew = () => {
-    clearSessionTaskId();
-    clearSessionProfilePlanId();
-  };
   return <header className="site-header">
-    <Link className="brand" href="/">CR <i>/</i> PERSONAL AGENT</Link>
-    <nav aria-label="主导航">
-      {links.map((link) => {
-        const active = link.href === "/" ? pathname === "/" : pathname === link.href;
-        return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined}
-          onClick={link.href === "/research/new" ? startNew : undefined}>{link.label}</Link>;
-      })}
-    </nav>
-    <span className="local-mark">本地研究</span>
+    <div className="site-header-inner">
+      <Link className="brand" href="/">CR 求职研究</Link>
+      <nav className="site-nav" aria-label="主导航">
+        {links.map((link) => <Link key={link.href} href={link.href}
+          aria-current={pathname === link.href ? "page" : undefined}>{link.label}</Link>)}
+      </nav>
+    </div>
   </header>;
 }

@@ -220,6 +220,16 @@ def _assessment_for(req: Requirement, facts: tuple) -> Assessment:
 
 def validate_grounding(report: DiagnosticReport) -> DiagnosticReport:
     """Recompute evidence relation from frozen text, beyond JSON/schema validity."""
+    expected_evidence = tuple(
+        PersonalFactEvidence(
+            evidence_id=f"pf-{i}",
+            snapshot_digest=report.snapshot.snapshot_digest,
+            fact_id=fact.fact_id,
+        )
+        for i, fact in enumerate(report.snapshot.request.facts, 1)
+    )
+    if report.personal_evidence != expected_evidence:
+        raise ValueError("personal_evidence_binding_mismatch")
     requirements = {r.requirement_id: r for r in report.review.requirements}
     for assessment in report.assessments:
         expected = _assessment_for(

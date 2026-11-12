@@ -293,18 +293,23 @@ def revise_review(
         review = _review_from_row(row)
         if not set(changes) <= {r.requirement_id for r in review.requirements}:
             raise DiagnosticPersistenceError("review_unknown_requirement")
-        requirements = tuple(
-            Requirement.model_validate(
-                {**r.model_dump(mode="json"), **changes.get(r.requirement_id, {})}
-            )
-            for r in review.requirements
-        )
+        requirements = []
+        for requirement in review.requirements:
+            patch = changes.get(requirement.requirement_id, {})
+            value = {**requirement.model_dump(mode="json"), **patch}
+            if value["normalized_text"] != requirement.normalized_text:
+                # User wording is not an extraction proof of changed scope.
+                value.update(
+                    extraction_status="ambiguous",
+                    unknowns=("user_reworded_requirement_scope_needs_clarification",),
+                )
+            requirements.append(Requirement.model_validate(value))
         revised = RequirementReview(
             snapshot_digest=review.snapshot_digest,
             revision=review.revision + 1,
             extraction_outcome=review.extraction_outcome,
             coverage_note=review.coverage_note,
-            requirements=requirements,
+            requirements=tuple(requirements),
         )
         _insert_review(session, identity, session_id, revised)
         session.execute(

@@ -47,48 +47,21 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
     load(validId);
   }, [attempt, load, validId]);
 
-  const claims = report?.body_json.claims.length ?? 0;
-  const citations = report?.citations.length ?? 0;
-  const unknowns = report?.body_json.unknowns.length ?? 0;
-  return <main className="report-page">
-    <nav className="page-back" aria-label="页面返回">
-      <Link href={`/research/${validId ?? taskId}`}>返回任务</Link>
-    </nav>
-
-    <section className="report-masthead" aria-labelledby="report-page-title">
-      <p className="eyebrow">研究报告 / 已持久化</p>
-      <div className="report-masthead-row">
-        <div>
-          <h1 id="report-page-title">证据与结论</h1>
-          <p className="report-lead">只呈现已持久化返回的结论、引用与未知项；不补写推断，不改变原文证据。</p>
-        </div>
-        {report && <dl className="report-counts" aria-label="报告规模">
-          <div><dt>结论</dt><dd>{claims}</dd></div>
-          <div><dt>引用</dt><dd>{citations}</dd></div>
-          <div><dt>未知</dt><dd>{unknowns}</dd></div>
-        </dl>}
-      </div>
-      <details className="report-technical">
-        <summary>技术信息</summary>
-        <dl className="task-meta"><div><dt>任务 ID</dt><dd>{taskId}</dd></div></dl>
-      </details>
-    </section>
-
-    {loading && <p className="report-state" role="status">正在读取已持久化报告…</p>}
-    {!loading && error && <section className="report-state report-state-error" aria-labelledby="report-error-heading">
-      <h2 id="report-error-heading">报告暂不可读</h2>
+  return <main className="page report-page">
+    <Link className="back-link" href={`/research/${validId ?? taskId}`}>← 研究进展</Link>
+    {loading && <p className="muted" role="status">正在读取报告…</p>}
+    {!loading && error && <section className="report-state" aria-labelledby="report-error-heading">
+      <h1 id="report-error-heading">报告暂时无法打开</h1>
       <p role="alert">{error}</p>
-      <div className="plan-actions">
+      <div className="actions">
         {validId && <button type="button" onClick={() => setAttempt((value) => value + 1)}>重试读取</button>}
-        <Link className="text-button" href="/">返回创建工作台</Link>
+        <Link href={`/research/${validId ?? taskId}`}>查看研究进展</Link>
       </div>
     </section>}
-    {report && <>
-      <div className="report-toolbar">
-        <button type="button" className="secondary" onClick={() => window.print()}>打印报告</button>
-      </div>
-      <div className="report-canvas"><ReportView report={report} /></div>
-    </>}
-    <footer className="footnote">报告来自当前任务已持久化的研究结果；未知项与引用定位保持原样。</footer>
+    {report && <ReportView report={report} />}
+    {report && <details className="disclosure report-technical">
+      <summary>技术信息</summary>
+      <dl className="meta-grid"><dt>任务 ID</dt><dd>{taskId}</dd></dl>
+    </details>}
   </main>;
 }

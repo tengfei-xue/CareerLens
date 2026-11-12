@@ -344,3 +344,63 @@ details.disclosure[open] > summary { margin-bottom: var(--space-3); }
 @keyframes run-pulse { 50% { opacity: 0.25; } }
 .run-hint { margin-top: var(--space-6); }
 .run-page details .model-plan-review { margin-top: var(--space-3); }
+
+/* Report */
+.report-page > * { max-width: 760px; }
+.report-section { padding: 0; border: 0; }
+.report-header { margin-bottom: var(--space-8); }
+.report-kicker { display: flex; gap: var(--space-3); margin-bottom: var(--space-3); color: var(--muted); font-size: var(--text-13); }
+.report-kicker span + span::before { content: "·"; margin-right: var(--space-3); }
+.report-goal { margin: 0; font-size: var(--text-30); line-height: 1.35; overflow-wrap: anywhere; }
+.report-summary { margin: var(--space-4) 0 var(--space-5); color: var(--body); font-size: var(--text-16); }
+.report-tools { display: flex; align-items: center; gap: var(--space-5); }
+
+.unknowns { margin: 0 0 var(--space-10); padding: var(--space-5) var(--space-6); border-left: 3px solid #b8862b; background: #f6efe0; }
+.unknowns h2 { margin-bottom: var(--space-2); font-size: var(--text-16); }
+.unknowns-lead { margin-bottom: var(--space-3); color: var(--body); font-size: var(--text-13); }
+.unknowns ul { margin: 0; }
+.unknowns li { color: var(--ink); overflow-wrap: anywhere; }
+
+.report-outline { margin-bottom: var(--space-10); padding-bottom: var(--space-6); border-bottom: 1px solid var(--line); }
+.report-outline ol { margin: 0; padding-left: var(--space-5); color: var(--muted); font-size: var(--text-13); }
+.report-outline li { margin: var(--space-1) 0; }
+.report-outline a { color: var(--body); text-decoration: none; }
+.report-outline a:hover { color: var(--accent); text-decoration: underline; }
+
+.claims { margin: 0; padding: 0; list-style: none; }
+.claims > li { margin: 0; scroll-margin-top: var(--space-6); }
+.claim { padding: var(--space-8) 0; border-top: 1px solid var(--line); }
+.claims > li:first-child .claim { border-top: 0; padding-top: 0; }
+.claim-heading { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-3); color: var(--muted); font-size: var(--text-12); }
+.claim-number { color: var(--ink); font-weight: 600; }
+.review-verified { color: var(--accent); }
+.review-unverified { color: var(--annotation-strong); }
+.review-unknown { color: var(--unknown); }
+.claim-text { margin: 0 0 var(--space-4); color: var(--ink); font-family: var(--font-quote); font-size: var(--text-16); line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+.claim blockquote { margin: 0; padding: 0; border: 0; }
+.citation-where { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin: 0; color: var(--muted); font-size: var(--text-12); }
+.citation-label { color: var(--body); font-weight: 600; }
+.citation-commit { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.citation-quote { margin: var(--space-3) 0 0; padding-left: var(--space-4); border-left: 2px solid var(--line-strong); color: var(--body); font-family: var(--font-quote); line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.citation-details { margin-top: var(--space-2); }
+.citation-details > summary { cursor: pointer; width: fit-content; color: var(--muted); font-size: var(--text-12); }
+.citation-details[open] > summary { margin-bottom: var(--space-2); }
+.citation-details .meta-grid { padding: var(--space-3); background: var(--surface-sunken); }
+
+.report-provenance { margin-top: var(--space-10); padding-top: var(--space-6); border-top: 1px solid var(--line); }
+.report-provenance h2 { margin-bottom: var(--space-3); font-size: var(--text-14); }
+.report-state h1 { font-size: var(--text-22); margin-bottom: var(--space-3); }
+
+@media (max-width: 640px) {
+  .report-goal { font-size: var(--text-22); }
+  .unknowns { padding: var(--space-4); }
+}
+@media print {
+  .back-link, .report-tools, .report-technical, .report-outline, .citation-copy, nextjs-portal { display: none !important; }
+  .citation-details { display: block; }
+  .citation-details > summary { display: none; }
+  .claim { break-inside: avoid; }
+}
+.claim-text.is-excerpt { padding: var(--space-4) var(--space-5); background: var(--surface); border: 1px solid var(--line); font-family: var(--font-ui); font-size: var(--text-14); line-height: 1.75; max-height: 28em; overflow: auto; }
+@media print { .claim-text.is-excerpt { max-height: none; overflow: visible; } }
+.meta-grid > div { display: contents; }

@@ -10,34 +10,43 @@ type LocatorEntry = { label: string; value: string; href?: string };
 // It performs no data fetching and treats every server string as untrusted text.
 export default function ReportView({ report }: { report: ResearchReport }) {
   const { adapter, goal, claims, unknowns } = report.body_json;
-  const header = createElement("div", { className: "section-heading" },
-    createElement("div", null,
-      createElement("p", { className: "eyebrow" }, "研究结果"),
-      createElement("h2", { id: "report-heading" }, "报告与引用")),
-    createElement("span", { className: "muted" },
-      adapter === "deterministic-copy-v1" ? "原文整理" : "研究报告"));
+  const header = createElement("header", { className: "report-header" },
+    createElement("p", { className: "report-kicker" },
+      createElement("span", { id: "report-heading" }, "报告与引用"),
+      createElement("span", null, adapter === "deterministic-copy-v1" ? "原文整理" : "研究报告")),
+    createElement("h1", { className: "report-goal" }, goal),
+    createElement("p", { className: "report-summary" }, claims.length === 0
+      ? "这次研究没有找到可以核验的资料。"
+      : `${claims.length} 条结论，每条都附有来源原文。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}`),
+    createElement("div", { className: "report-tools" },
+      createElement("button", { className: "secondary report-export", type: "button", onClick: () => downloadMarkdown(report) }, "下载 Markdown"),
+      createElement("button", { className: "text-button", type: "button", onClick: () => window.print() }, "打印")));
+  const unresolved = unknowns.length > 0
+    ? createElement("aside", { className: "unknowns", "aria-label": "尚未确认" },
+      createElement("h2", null, "尚未确认"),
+      createElement("p", { className: "unknowns-lead" }, "以下内容没有找到足够证据。缺少证据不代表结论为否，只是这份报告无法回答。"),
+      createElement("ul", null, unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` }, item))))
+    : null;
   const empty = claims.length === 0
     ? createElement("p", { className: "notice" }, "没有可核验的资料命中，当前结论未知。")
     : null;
-  const body = createElement("div", { className: "claims" }, claims.map((claim) => claimArticle(claim, report.citations)));
-  const unresolved = unknowns.length > 0
-    ? createElement("div", { className: "unknowns" },
-      createElement("h3", null, "尚未确认"),
-      createElement("ul", null, unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` }, item))))
+  const outline = claims.length > 3
+    ? createElement("nav", { className: "report-outline", "aria-label": "结论目录" },
+      createElement("ol", null, claims.map((claim, index) => createElement("li", { key: claim.id },
+        createElement("a", { href: `#claim-${index + 1}` }, outlineText(claim.text))))))
     : null;
+  const body = createElement("ol", { className: "claims" }, claims.map((claim, index) =>
+    createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations))));
   const publication = report.publication
-    ? createElement("dl", { className: "publication-provenance" },
-      metaRow("发布操作", report.publication.operation_id),
-      metaRow("结果摘要", report.publication.result_sha256),
-      metaRow("回读摘要", report.publication.readback_sha256))
+    ? createElement("footer", { className: "report-provenance" },
+      createElement("h2", null, "发布记录"),
+      createElement("dl", { className: "publication-provenance meta-grid" },
+        metaRow("发布操作", report.publication.operation_id),
+        metaRow("结果摘要", report.publication.result_sha256),
+        metaRow("回读摘要", report.publication.readback_sha256)))
     : null;
-  const exportButton = createElement("button", {
-    className: "secondary report-export",
-    type: "button",
-    onClick: () => downloadMarkdown(report),
-  }, "下载 Markdown");
   return createElement("section", { className: "report-section", "aria-labelledby": "report-heading" },
-    header, createElement("p", { className: "report-goal" }, goal), exportButton, publication, empty, body, unresolved);
+    header, unresolved, empty, outline, body, publication);
 }
 
 export function exportReportMarkdown(report: ResearchReport): string {
@@ -108,28 +117,46 @@ function markdownInline(value: string): string {
   return markdownText(value).replace(/[ \t]*(?:\n[ \t]*)+/g, " ");
 }
 
-function claimArticle(claim: Claim, citations: readonly Citation[]) {
-  const heading = createElement("div", { className: "claim-heading" },
+function claimArticle(claim: Claim, index: number, citations: readonly Citation[]) {
+  const heading = createElement("p", { className: "claim-heading" },
+    createElement("span", { className: "claim-number" }, `结论 ${index + 1}`),
     createElement("span", null, claimTypeLabel(claim.type)),
     createElement("span", { className: `review review-${claim.review_status}` }, reviewLabel(claim.review_status)));
-  const quotes = citedBy(claim, citations).map(citationBlock);
-  return createElement("article", { className: "claim", key: claim.id },
-    heading, createElement("p", null, claim.text), quotes);
+  const quotes = citedBy(claim, citations).map((citation) => citationBlock(citation, citation.quote === claim.text));
+  return createElement("article", { className: "claim" },
+    heading, createElement("p", { className: claim.type === "fact" && claim.text.includes("\n") ? "claim-text is-excerpt" : "claim-text" }, claim.text), quotes);
 }
 
-function citationBlock(citation: Citation) {
+function citationBlock(citation: Citation, sameAsClaim: boolean) {
   const locator = locatorEntries(citation.locator_json);
-  const meta = createElement("dl", null,
-    metaRow("来源", citation.source_id),
-    metaRow("版本", citation.source_version_id),
-    ...locator.map((entry) => metaRow(entry.label, entry.value, entry.href)));
-  return createElement("blockquote", { key: `${citation.chunk_id}-${citation.ordinal}` },
-    createElement("p", null, citation.quote), meta,
+  const value = (label: string) => locator.find((entry) => entry.label === label);
+  const file = value("文件"); const line = value("行"); const commit = value("提交"); const link = value("源码链接");
+  const where = createElement("p", { className: "citation-where" },
+    createElement("span", { className: "citation-label" }, sameAsClaim ? "原文出处" : "来源原文"),
+    file ? createElement("span", null, file.value) : null,
+    line ? createElement("span", null, line.value) : null,
+    commit ? createElement("span", { className: "citation-commit", title: commit.value }, commit.value) : null,
+    link?.href ? createElement("a", { href: link.href, target: "_blank", rel: "noopener noreferrer" }, link.value) : null);
+  const details = createElement("details", { className: "citation-details" },
+    createElement("summary", null, "完整定位信息"),
+    createElement("dl", { className: "meta-grid" },
+      metaRow("来源", citation.source_id),
+      metaRow("版本", citation.source_version_id),
+      ...locator.filter((entry) => entry.label !== "源码链接").map((entry) => metaRow(entry.label, entry.value))),
     createElement("button", {
-      className: "secondary citation-copy",
+      className: "text-button citation-copy",
       type: "button",
       onClick: () => { void copyEvidence(citation, locator); },
     }, "复制证据摘要"));
+  return createElement("blockquote", { key: `${citation.chunk_id}-${citation.ordinal}` },
+    where,
+    sameAsClaim ? null : createElement("p", { className: "citation-quote" }, citation.quote),
+    details);
+}
+
+function outlineText(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 60 ? `${flat.slice(0, 60)}…` : flat;
 }
 
 async function copyEvidence(citation: Citation, locator: readonly LocatorEntry[]): Promise<void> {

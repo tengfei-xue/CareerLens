@@ -33,12 +33,13 @@ export default function MemoryPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const lock = useRef(false);
   const attempt = useRef<{ signature: string; id: string } | null>(null);
 
   async function load(next: number) {
     const result = await fetchMemory(next);
-    setFacts(result.facts); setPage(result.page);
+    setFacts(result.facts); setPage(result.page); setLoaded(true);
   }
   async function perform(action: () => Promise<void>) {
     if (lock.current) return;
@@ -91,104 +92,92 @@ export default function MemoryPage() {
     });
   }
 
-  return <main className="memory-page">
-    <section className="memory-hero" aria-labelledby="memory-heading">
-      <p className="eyebrow">背景资料 / 本地</p>
-      <div className="memory-hero-row">
-        <div className="memory-hero-copy">
-          <h1 id="memory-heading">自己确认的背景事实</h1>
-          <p className="memory-lead">每次研究前由你选择要复用的事实。资料变化不会修改已经确认的研究；资料不可用时，仍可返回研究页手工填写。</p>
+  const editor = <section className="memory-editor" aria-labelledby="memory-editor-heading">
+    <h2 id="memory-editor-heading">{editing ? "纠正这条事实" : "添加一条背景事实"}</h2>
+    <form onSubmit={save}>
+      <fieldset className="memory-fields" disabled={busy}>
+        <legend className="visually-hidden">背景事实编辑</legend>
+        <div className="field">
+          <label htmlFor="memory-statement">事实陈述</label>
+          <textarea id="memory-statement" maxLength={500} required value={statement} placeholder="例如：用 FastAPI 做过两年后端服务"
+            onChange={(event) => { setStatement(event.target.value); setConfirmed(false); }} />
         </div>
-        <div className="memory-hero-status">
-          <span className="memory-page-count">第 {page + 1} 页 · 本页 {facts.length} 条</span>
-          <button type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新资料</button>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="memory-evidence">事实状态</label>
+            <select id="memory-evidence" value={evidence} onChange={(event) => { setEvidence(event.target.value as MemoryContent["evidence_status"]); setConfirmed(false); }}>
+              <option value="self_reported">个人自述</option><option value="insufficient">证据不足</option>
+            </select>
+          </div>
         </div>
+        <details className="fact-excerpt" open={!!excerpt}>
+          <summary>附原文片段（可选）</summary>
+          <label htmlFor="memory-excerpt" className="visually-hidden">原文片段</label>
+          <p className="hint">片段必须包含完整的事实陈述。</p>
+          <textarea id="memory-excerpt" maxLength={1000} value={excerpt} onChange={(event) => { setExcerpt(event.target.value); setConfirmed(false); }} />
+        </details>
+        <label className="memory-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} required />
+          <span>我已核对这段合成资料，并明确确认保存。保存只代表你的自述，不代表经过核验。</span></label>
+        <div className="actions">
+          <button type="submit" disabled={!confirmed}>{editing ? "确认纠正并保存" : "确认保存事实"}</button>
+          {editing && <button type="button" className="text-button" onClick={reset}>取消纠正</button>}
+        </div>
+      </fieldset>
+    </form>
+  </section>;
+
+  return <main className="page memory-page">
+    <header className="page-head page-head-row">
+      <div>
+        <h1 id="memory-heading">背景资料</h1>
+        <p className="lede">保存你确认过的经历。新建研究时可以选择其中几条复制使用；之后修改这里，不会影响已经开始的研究。</p>
       </div>
-      <p className="notice">仅限本地受控主体的合成资料。不要保存真实简历、联系方式或凭证。确认保存只代表你的自述，不代表事实经过独立核验。</p>
-    </section>
+    </header>
 
     {error && <p role="alert" className="notice">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</p>}
     {notice && <p role="status" className="notice">{notice}</p>}
 
     <div className="memory-layout">
+      {editor}
       <section className="memory-library" aria-labelledby="saved-heading">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">资料库</p>
-            <h2 id="saved-heading">已保存资料</h2>
-          </div>
-          <span className="memory-list-count">本页 {facts.length} 条</span>
+        <div className="memory-library-head">
+          <h2 id="saved-heading">已保存</h2>
+          <span className="muted">{facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : ""}</span>
+          <button type="button" className="text-button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新资料</button>
         </div>
-        {!facts.length && !busy && <div className="memory-empty">
-          <p>这一页还没有背景事实。你可以在编辑区确认保存，或返回研究页直接填写。</p>
-          <Link href="/research/new">返回研究页手工填写</Link>
-        </div>}
-        <div className="memory-list">
-          {facts.map((item, index) => <article className="memory-fact" key={item.id} aria-label={item.statement}>
-            <div className="memory-fact-rail">
-              <span className="memory-fact-index">{String(index + 1).padStart(2, "0")}</span>
-              <span className={`memory-state memory-state-${factTone(item)}`}>{factState(item)}</span>
+        {!loaded && !busy && <p className="memory-empty muted">暂时无法读取已保存的资料。你仍可以在<Link href="/research/new">新建研究</Link>里手工填写背景。</p>}
+        {loaded && !facts.length && !busy && <p className="memory-empty muted">还没有保存的背景事实。可以在左侧添加，或者直接在<Link href="/research/new">新建研究</Link>里手工填写。</p>}
+        <ul className="memory-list">
+          {facts.map((item) => <li key={item.id}><article className={`memory-fact memory-fact-${factTone(item)}`} aria-label={item.statement}>
+            <p className="memory-fact-statement">{item.statement}</p>
+            {item.excerpt && <blockquote><p>{item.excerpt}</p></blockquote>}
+            <p className="memory-fact-meta">
+              <span className={`state state-${factTone(item)}`}>{factState(item)}</span>
+              <span>{item.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
+              <span>用户输入并显式确认</span>
+              <span>版本 {item.revision}</span>
+              <span title={`确认于 ${date(item.confirmed_at)}`}>更新于 {date(item.updated_at)}</span>
+              {item.expires_at && <span>到期 {date(item.expires_at)}</span>}
+            </p>
+            <div className="memory-fact-actions">
+              <button type="button" className="text-button" disabled={busy} onClick={() => edit(item)}>纠正事实</button>
+              <button type="button" className="text-button" disabled={busy || item.status === "invalidated"} onClick={() => setDecision({ fact: item, action: "invalidate" })}>使其失效</button>
+              <button type="button" className="text-button danger-text" disabled={busy} onClick={() => setDecision({ fact: item, action: "delete" })}>删除正文</button>
             </div>
-            <div className="memory-fact-main">
-              <div className="memory-fact-meta">
-                <span>{item.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
-                <span>版本 {item.revision}</span>
-                <span>用户输入并显式确认</span>
+            {decision?.fact.id === item.id && <div className="memory-decision" role="group" aria-label="确认资料变更">
+              <p>{decision.action === "delete" ? "删除将清除这条背景事实的当前正文和原文片段，不能撤销。已复制到研究中的资料、已有报告和备份不会被追溯删除。" : "失效后不再允许用于新研究；已确认的研究保持原样。"}</p>
+              <div className="actions">
+                <button type="button" className={decision.action === "delete" ? "danger" : undefined} disabled={busy} onClick={() => void decide()}>{decision.action === "delete" ? "确认删除正文" : "确认失效"}</button>
+                <button type="button" className="text-button" disabled={busy} onClick={() => setDecision(null)}>取消</button>
               </div>
-              <p className="memory-fact-statement">{item.statement}</p>
-              <dl className="task-meta memory-fact-dates">
-                <div><dt>确认时间</dt><dd>{date(item.confirmed_at)}</dd></div>
-                <div><dt>更新时间</dt><dd>{date(item.updated_at)}</dd></div>
-                {item.expires_at && <div><dt>到期时间</dt><dd>{date(item.expires_at)}</dd></div>}
-              </dl>
-              {item.excerpt && <blockquote><p>{item.excerpt}</p></blockquote>}
-              <div className="plan-actions memory-fact-actions">
-                <button type="button" className="secondary" disabled={busy} onClick={() => edit(item)}>纠正事实</button>
-                <button type="button" className="secondary" disabled={busy || item.status === "invalidated"} onClick={() => setDecision({ fact: item, action: "invalidate" })}>使其失效</button>
-                <button type="button" className="secondary" disabled={busy} onClick={() => setDecision({ fact: item, action: "delete" })}>删除正文</button>
-              </div>
-              {decision?.fact.id === item.id && <div className="notice" role="group" aria-label="确认资料变更">
-                <p>{decision.action === "delete" ? "删除将清除这条背景事实的当前正文和原文片段，不能撤销。已复制到研究中的资料、已有报告和备份不会被追溯删除。" : "失效后不再允许用于新研究；已确认的研究保持原样。"}</p>
-                <div className="plan-actions">
-                  <button type="button" disabled={busy} onClick={() => void decide()}>{decision.action === "delete" ? "确认删除正文" : "确认失效"}</button>
-                  <button type="button" className="secondary" disabled={busy} onClick={() => setDecision(null)}>取消</button>
-                </div>
-              </div>}
-            </div>
-          </article>)}
-        </div>
-        <nav className="plan-actions memory-pagination" aria-label="背景资料分页">
-          <button type="button" className="secondary" disabled={busy || page === 0} onClick={() => void perform(() => load(page - 1))}>上一页</button>
-          <button type="button" className="secondary" disabled={busy || facts.length < 20} onClick={() => void perform(() => load(page + 1))}>下一页</button>
-        </nav>
+            </div>}
+          </article></li>)}
+        </ul>
+        {(page > 0 || facts.length >= 20) && <nav className="actions memory-pagination" aria-label="背景资料分页">
+          <button type="button" className="text-button" disabled={busy || page === 0} onClick={() => void perform(() => load(page - 1))}>上一页</button>
+          <button type="button" className="text-button" disabled={busy || facts.length < 20} onClick={() => void perform(() => load(page + 1))}>下一页</button>
+        </nav>}
       </section>
-
-      <aside className="memory-editor" aria-labelledby="memory-editor-heading">
-        <div className="memory-editor-head">
-          <p className="eyebrow">{editing ? "纠正 / 重新确认" : "新增 / 显式确认"}</p>
-          <h2 id="memory-editor-heading">{editing ? "纠正并重新确认" : "保存一条背景事实"}</h2>
-          <p className="muted">保存时必须勾选确认。确认只代表你的自述，不代表事实经过独立核验。</p>
-        </div>
-        <form className="task-form" onSubmit={save}>
-          <fieldset className="plan-fields memory-fields" disabled={busy}>
-            <legend className="visually-hidden">背景事实编辑</legend>
-            <label htmlFor="memory-statement">事实陈述</label>
-            <textarea id="memory-statement" maxLength={500} required value={statement} onChange={(event) => { setStatement(event.target.value); setConfirmed(false); }} />
-            <label htmlFor="memory-excerpt">可选原文片段（须包含完整陈述）</label>
-            <textarea id="memory-excerpt" maxLength={1000} value={excerpt} onChange={(event) => { setExcerpt(event.target.value); setConfirmed(false); }} />
-            <label htmlFor="memory-evidence">事实状态</label>
-            <select id="memory-evidence" value={evidence} onChange={(event) => { setEvidence(event.target.value as MemoryContent["evidence_status"]); setConfirmed(false); }}>
-              <option value="self_reported">个人自述</option><option value="insufficient">证据不足</option>
-            </select>
-            <p className="notice"><label><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} required /> 我已核对这段合成资料，并明确确认保存。</label></p>
-            <div className="plan-actions">
-              <button type="submit" disabled={!confirmed}>{editing ? "确认纠正并保存" : "确认保存事实"}</button>
-              {editing && <button type="button" className="secondary" onClick={reset}>取消纠正</button>}
-            </div>
-          </fieldset>
-        </form>
-        <p className="memory-editor-foot">研究前仍需主动选择并复制；复制后可编辑，后续资料变化不会回写。 <Link href="/research/new">返回研究页</Link></p>
-      </aside>
     </div>
   </main>;
 }

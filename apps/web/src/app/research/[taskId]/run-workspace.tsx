@@ -96,7 +96,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   useEffect(() => {
     if (!validId) {
       setBusy(false);
-      setError("任务链接无效；本页不会创建新任务。");
+      setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到工作台按任务 ID 打开。");
       return;
     }
     saveSessionTaskId(validId);

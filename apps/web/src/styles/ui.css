@@ -447,3 +447,5 @@ button.danger:hover:not(:disabled) { border-color: #6f2420; background: #6f2420;
 .model-plan-history { padding-left: var(--space-5); color: var(--body); font-family: var(--font-mono); font-size: var(--text-12); line-height: 1.7; }
 .model-plan-review dl > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: var(--space-3); }
 @media print { .site-header { display: none; } main { max-width: none; padding: 0; } }
+.run-state h1 { margin-bottom: var(--space-3); }
+.run-state p { color: var(--body); }

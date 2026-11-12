@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -12,16 +11,16 @@ from cr_core.diagnostic import (
     DiagnosticInput,
     DiagnosticReport,
     InputSnapshot,
+    Requirement,
     RequirementReview,
     freeze_input,
     review_digest,
 )
 from cr_core.diagnostic_execution import (
-    ExtractedReview,
     confirm_review,
     execute_diagnostic,
     extract_requirements,
-    review_requirements,
+    validate_grounding,
 )
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -248,33 +247,95 @@ def submit_input(engine, identity: WorkspaceContext, request: DiagnosticInput) -
         }
 
 
+def inspect_review(engine, identity: WorkspaceContext, session_id: UUID) -> dict:
+    """Display the actual frozen input and review before any user transition."""
+    with workspace_session(engine, identity, read_only=True) as session:
+        current = _session_row(session, session_id)
+        row = _latest_review(session, session_id)
+        return {
+            "session_id": session_id,
+            "state": current["review_state"],
+            "revision": row["revision"],
+            "review_digest": row["review_digest"],
+            "snapshot": _snapshot(session, row["snapshot_digest"]).model_dump(mode="json"),
+            "review": _review_from_row(row).model_dump(mode="json"),
+        }
+
+
+def _check_expected(current, row, expected_digest):
+    if (
+        not expected_digest
+        or row["review_digest"] != expected_digest
+        or current["current_snapshot_digest"] != row["snapshot_digest"]
+        or current["current_review_revision"] != row["revision"]
+    ):
+        raise DiagnosticPersistenceError("stale_or_invalid_confirmation")
+
+
+def revise_review(
+    engine, identity: WorkspaceContext, session_id: UUID, *, expected_digest: str, changes: dict
+) -> dict:
+    """User edits create a new draft; source evidence is never editable."""
+    allowed = {"normalized_text", "category", "priority", "decision", "exclusion_reason"}
+    if not changes or any(
+        not isinstance(patch, dict) or not patch or not set(patch) <= allowed
+        for patch in changes.values()
+    ):
+        raise DiagnosticPersistenceError("invalid_review_changes")
+    with workspace_session(engine, identity) as session:
+        current = _session_row(session, session_id, lock=True)
+        row = _latest_review(session, session_id, lock=True)
+        _check_expected(current, row, expected_digest)
+        review = _review_from_row(row)
+        if not set(changes) <= {r.requirement_id for r in review.requirements}:
+            raise DiagnosticPersistenceError("review_unknown_requirement")
+        requirements = tuple(
+            Requirement.model_validate(
+                {**r.model_dump(mode="json"), **changes.get(r.requirement_id, {})}
+            )
+            for r in review.requirements
+        )
+        revised = RequirementReview(
+            snapshot_digest=review.snapshot_digest,
+            revision=review.revision + 1,
+            extraction_outcome=review.extraction_outcome,
+            coverage_note=review.coverage_note,
+            requirements=requirements,
+        )
+        _insert_review(session, identity, session_id, revised)
+        session.execute(
+            text(
+                "UPDATE cr_diagnostic.sessions SET current_review_revision=:revision,review_state='draft',current_result_id=NULL,updated_at=now() WHERE id=:id"
+            ),
+            {"revision": revised.revision, "id": session_id},
+        )
+        _event(
+            session,
+            session_id,
+            identity.actor_id,
+            "draft",
+            {"revision": revised.revision, "reason": "user_review_revision"},
+        )
+        return {
+            "session_id": session_id,
+            "revision": revised.revision,
+            "state": "draft",
+            "review_digest": review_digest(revised),
+        }
+
+
 def mark_reviewed(
-    engine, identity: WorkspaceContext, session_id: UUID, *, exclude_ids: Iterable[str] = ()
+    engine, identity: WorkspaceContext, session_id: UUID, *, expected_digest: str
 ) -> dict:
     with workspace_session(engine, identity) as session:
         current = _session_row(session, session_id, lock=True)
-        if current["review_state"] != "draft":
-            raise DiagnosticPersistenceError("review_draft_required")
         row = _latest_review(session, session_id, lock=True)
-        snapshot = _snapshot(session, row["snapshot_digest"])
-        review = _review_from_row(row)
-        reviewed = review_requirements(
-            ExtractedReview(snapshot=snapshot, review=review), exclude_ids=exclude_ids
-        )
-        reviewed = reviewed.model_copy(update={"revision": row["revision"]})
+        _check_expected(current, row, expected_digest)
+        if current["review_state"] != "draft" or row["state"] != "draft":
+            raise DiagnosticPersistenceError("review_draft_required")
         session.execute(
-            text(
-                """
-                UPDATE cr_diagnostic.reviews
-                SET state='reviewed',review_digest=:digest,body_json=CAST(:body AS jsonb),updated_at=now()
-                WHERE id=:id
-                """
-            ),
-            {
-                "id": row["id"],
-                "digest": review_digest(reviewed),
-                "body": _json(reviewed.model_dump(mode="json")),
-            },
+            text("UPDATE cr_diagnostic.reviews SET state='reviewed',updated_at=now() WHERE id=:id"),
+            {"id": row["id"]},
         )
         session.execute(
             text(
@@ -282,14 +343,29 @@ def mark_reviewed(
             ),
             {"id": session_id},
         )
-        _event(session, session_id, identity.actor_id, "reviewed", {"revision": row["revision"]})
-        return {"session_id": session_id, "revision": row["revision"], "state": "reviewed"}
+        _event(
+            session,
+            session_id,
+            identity.actor_id,
+            "reviewed",
+            {"revision": row["revision"], "review_digest": expected_digest},
+        )
+        return {
+            "session_id": session_id,
+            "revision": row["revision"],
+            "state": "reviewed",
+            "review_digest": expected_digest,
+        }
 
 
-def confirm_persisted_review(engine, identity: WorkspaceContext, session_id: UUID) -> dict:
+def confirm_persisted_review(
+    engine, identity: WorkspaceContext, session_id: UUID, *, expected_digest: str
+) -> dict:
     with workspace_session(engine, identity) as session:
         current = _session_row(session, session_id, lock=True)
-        if current["review_state"] != "reviewed":
+        row = _latest_review(session, session_id, lock=True)
+        _check_expected(current, row, expected_digest)
+        if current["review_state"] != "reviewed" or row["state"] != "reviewed":
             raise DiagnosticPersistenceError("reviewed_state_required")
         row = _latest_review(session, session_id, lock=True)
         review = _review_from_row(row)
@@ -320,10 +396,12 @@ def confirm_persisted_review(engine, identity: WorkspaceContext, session_id: UUI
 
 
 def execute_persisted_diagnostic(
-    engine, identity: WorkspaceContext, session_id: UUID
+    engine, identity: WorkspaceContext, session_id: UUID, *, expected_digest: str
 ) -> DiagnosticReport:
     with workspace_session(engine, identity) as session:
         current = _session_row(session, session_id, lock=True)
+        row = _latest_review(session, session_id, lock=True)
+        _check_expected(current, row, expected_digest)
         if current["review_state"] not in {"confirmed", "executed"}:
             raise DiagnosticPersistenceError("confirmed_state_required")
         row = _latest_review(session, session_id, lock=True)
@@ -331,6 +409,12 @@ def execute_persisted_diagnostic(
         review = _review_from_row(row)
         if row["state"] != "confirmed" or review.confirmed_digest != review_digest(review):
             raise DiagnosticPersistenceError("stale_or_invalid_confirmation")
+        if current["current_result_id"] is not None:
+            stored = session.execute(
+                text("SELECT body_json FROM cr_diagnostic.results WHERE id=:id"),
+                {"id": current["current_result_id"]},
+            ).scalar_one()
+            return validate_grounding(DiagnosticReport.model_validate(stored))
         report = execute_diagnostic(snapshot, review)
         result_id = current["current_result_id"] or uuid4()
         if current["current_result_id"] is None:
@@ -373,8 +457,9 @@ def read_result(engine, identity: WorkspaceContext, session_id: UUID) -> Diagnos
             session.execute(
                 text(
                     """
-                SELECT body_json FROM cr_diagnostic.results
-                WHERE session_id=:session_id ORDER BY created_at DESC LIMIT 1
+                SELECT r.body_json FROM cr_diagnostic.results r
+                JOIN cr_diagnostic.sessions s ON s.workspace_id=r.workspace_id AND s.current_result_id=r.id
+                WHERE s.id=:session_id
                 """
                 ),
                 {"session_id": session_id},
@@ -385,6 +470,6 @@ def read_result(engine, identity: WorkspaceContext, session_id: UUID) -> Diagnos
         if row is None:
             raise DiagnosticPersistenceError("diagnostic_result_not_found")
         try:
-            return DiagnosticReport.model_validate(row["body_json"])
+            return validate_grounding(DiagnosticReport.model_validate(row["body_json"]))
         except ValueError as exc:
             raise DiagnosticPersistenceError("stored_result_invalid") from exc

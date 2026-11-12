@@ -170,7 +170,7 @@ def submit_input(engine, identity: WorkspaceContext, request: DiagnosticInput) -
                 """
                 INSERT INTO cr_diagnostic.input_snapshots(workspace_id,owner_id,snapshot_digest,job_id,body_json)
                 VALUES (current_setting('cr.workspace_id')::uuid,:owner_id,:digest,:job_id,CAST(:body AS jsonb))
-                ON CONFLICT (workspace_id,snapshot_digest) DO NOTHING
+                ON CONFLICT (workspace_id,owner_id,snapshot_digest) DO NOTHING
                 """
             ),
             {
@@ -232,7 +232,7 @@ def submit_input(engine, identity: WorkspaceContext, request: DiagnosticInput) -
             ),
             {"digest": snapshot.snapshot_digest, "revision": next_revision, "id": existing["id"]},
         )
-        reviewed = extracted.review.model_copy(update={"revision": next_revision})
+        reviewed = extracted.model_copy(update={"revision": next_revision})
         _insert_review(session, identity, existing["id"], reviewed)
         _event(
             session,

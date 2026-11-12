@@ -20,7 +20,7 @@ TOPICS = {
     "retrieval": r"\b(?:rag|retrieval)\b|检索",
 }
 LEARNING = re.compile(
-    r"\b(read|reading|learn\w*|stud\w*|course|tutorial|exposure|theory|familiar)\b|读|学习|学过|课程|教程|接触|了解|理论",
+    r"\b(read|reading|learn\w*|stud\w*|course|tutorial|exposure|theory|familiar|watch\w*|video|book|example|hypothetical)\b|读|学习|学过|课程|教程|接触|了解|理论",
     re.I,
 )
 NEGATION = re.compile(
@@ -48,7 +48,12 @@ def fact_mode(statement, excerpt=None):
         return "unclear"
     if LEARNING.search(text):
         return "learning"
-    if PRACTICE.search(statement):
+    subject = "(?:" + "|".join(TOPICS.values()) + ")"
+    english = rf"I (?:built|implemented|developed|deployed|operated|maintained|used|shipped|owned) (?:a |an |the )?{subject}(?: services?| applications?| projects?| systems?| databases?| containers?| APIs?)?(?: in production)?[.!]?"
+    chinese = rf"(?:我|本人)(?:使用|用){subject}(?:开发|实现|构建|部署|维护)了?(?:服务|项目|系统|应用)[。！]?"
+    if re.fullmatch(english, statement.strip(), re.I) or re.fullmatch(
+        chinese, statement.strip(), re.I
+    ):
         return "practice"
     return "unclear"
 
@@ -60,7 +65,11 @@ def grounded_relation(requirement, facts):
         return "no_relevant_fact", "absent", ()
     modes = [fact_mode(f.statement, f.excerpt) for f in relevant]
     refs = tuple("pf-" + str(i + 1) for i, f in enumerate(facts) if f in relevant)
-    if "practice" in modes and "unclear" in modes and len(relevant) >= 2:
+    if (
+        "practice" in modes
+        and any(NEGATION.search(f.statement) for f in relevant)
+        and len(relevant) >= 2
+    ):
         return "conflicting_facts", "conflicting", refs
     if "learning" in modes and "practice" not in modes and "unclear" not in modes:
         return "learning_or_exposure_only", "insufficient", refs

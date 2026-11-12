@@ -100,6 +100,7 @@ def extract_requirements(snapshot: InputSnapshot) -> RequirementReview:
     text = snapshot.request.job.text
     requirements: list[Requirement] = []
     cursor = 0
+    truncated = False
     for ordinal, raw_line in enumerate(text.splitlines(), 1):
         line_start = text.find(raw_line, cursor)
         cursor = line_start + len(raw_line)
@@ -117,6 +118,7 @@ def extract_requirements(snapshot: InputSnapshot) -> RequirementReview:
         quote = raw_line.strip()
         category, priority, status, unknowns = _category(quote)
         if len(requirements) == 40:
+            truncated = True
             break
         if len(normalized) > 500:
             status, unknowns = (
@@ -143,7 +145,7 @@ def extract_requirements(snapshot: InputSnapshot) -> RequirementReview:
                 unknowns=unknowns,
             )
         )
-    outcome = ("partial" if cursor < len(text) else "complete") if requirements else "blocked"
+    outcome = ("partial" if truncated else "complete") if requirements else "blocked"
     note = (
         "每条非空 JD 要求行已保留原文定位；类别不明确的条目标记为 ambiguous。"
         if requirements
@@ -223,12 +225,17 @@ def validate_grounding(report: DiagnosticReport) -> DiagnosticReport:
         expected = _assessment_for(
             requirements[assessment.requirement_id], report.snapshot.request.facts
         )
-        if (assessment.relation, assessment.support_level, assessment.personal_evidence_ids) != (
-            expected.relation,
-            expected.support_level,
-            expected.personal_evidence_ids,
-        ):
+        if assessment != expected:
             raise ValueError("evidence_grounding_mismatch")
+    expected_actions = tuple(
+        action
+        for req in report.review.requirements
+        if req.decision == "accepted"
+        and (action := _action_for(req, _assessment_for(req, report.snapshot.request.facts)))
+        is not None
+    )[:5]
+    if report.actions != expected_actions:
+        raise ValueError("action_grounding_mismatch")
     return report
 
 
@@ -318,6 +325,8 @@ def execute_diagnostic(snapshot: InputSnapshot, review: RequirementReview) -> Di
         assessments=assessments,
         headline="已完成本次要求覆盖诊断。"
         if review.extraction_outcome == "complete" and accepted
+        else "没有可诊断要求，无法安全产出可用诊断。"
+        if not accepted
         else "已生成可用但范围有限的诊断。",
         limitations=tuple(limitations),
         actions=actions,

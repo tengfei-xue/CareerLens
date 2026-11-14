@@ -2115,3 +2115,122 @@ tr[data-done="true"] .checklist-text {
   background: #eef1f0;
   color: #6b7a76;
 }
+
+/* ---------------- recovery phase strip (S12) ---------------- */
+
+.phase-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+}
+
+.phase-strip li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 26px;
+}
+
+.phase-strip li::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 18px;
+  right: 0;
+  height: 2px;
+  background: var(--line-strong);
+}
+
+.phase-strip li:last-child::before {
+  display: none;
+}
+
+.phase-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #dfe8e4;
+  border: 2px solid #dfe8e4;
+}
+
+.phase-strip li[data-state="done"]::before {
+  background: var(--action);
+}
+
+.phase-strip li[data-state="done"] .phase-dot {
+  background: var(--action);
+  border-color: var(--action);
+  color: #ffffff;
+}
+
+.phase-strip li[data-state="done"] .phase-dot::after {
+  content: "\2713";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.phase-strip li[data-state="failed"] .phase-dot {
+  background: #cf4d42;
+  border-color: #cf4d42;
+}
+
+.phase-strip li[data-state="failed"] .phase-dot::after {
+  content: "!";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.phase-strip li[data-state="failed"]::before {
+  background: #e2b7b2;
+}
+
+.phase-strip li[data-state="active"] .phase-dot {
+  background: var(--paper);
+  border-color: var(--action);
+}
+
+.phase-strip strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.phase-strip em {
+  font-style: normal;
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+/* recovery meta is a two-column definition grid */
+.recovery-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+}
+
+.recovery-meta > div {
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.recovery-meta dd {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}

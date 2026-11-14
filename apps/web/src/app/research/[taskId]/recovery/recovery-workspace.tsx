@@ -78,8 +78,8 @@ export default function RecoveryWorkspace({ taskId }: { taskId: string }) {
       <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />研究历史</Link>
       <PageHeader
         eyebrow="失败与恢复"
-        title="先核对状态，再决定下一步"
-        subtitle={`任务 ${taskId}。这里只读取服务端状态，不提供盲目的重试：任何可能重复副作用的操作都需要你先看到核对结果。`}
+        title="研究失败"
+        subtitle="本次研究在执行过程中遇到问题，已进入安全恢复流程。先核对服务端状态，再决定是否新建关联运行。"
         actions={
           <>
             <button className="btn btn-secondary" type="button" onClick={() => validId && void load(validId)}>
@@ -89,6 +89,16 @@ export default function RecoveryWorkspace({ taskId }: { taskId: string }) {
           </>
         }
       />
+
+      {state.kind === "loaded" && state.status ? (
+        <ol className="phase-strip" aria-label="恢复阶段">
+          <li data-state="done"><span className="phase-dot" aria-hidden="true" /><strong>启动研究</strong><em>已提交</em></li>
+          <li data-state="done"><span className="phase-dot" aria-hidden="true" /><strong>执行分析</strong><em>{state.status.status === "running" ? "执行中" : "已结束"}</em></li>
+          <li data-state="failed"><span className="phase-dot" aria-hidden="true" /><strong>遇到问题</strong><em>{state.status.error_code ?? state.status.status}</em></li>
+          <li data-state="active"><span className="phase-dot" aria-hidden="true" /><strong>安全恢复</strong><em>当前页</em></li>
+          <li data-state="upcoming"><span className="phase-dot" aria-hidden="true" /><strong>完成</strong><em>待定</em></li>
+        </ol>
+      ) : null}
 
       {state.kind === "invalid" ? (
         <ErrorNotice title="任务链接无效">{state.message} 请回到工作台按任务 ID 打开。</ErrorNotice>

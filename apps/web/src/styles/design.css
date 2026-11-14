@@ -2058,3 +2058,60 @@ blockquote pre {
   font-size: 14px;
   color: var(--ink);
 }
+
+/* ---------------- preparation hero (S14) ---------------- */
+
+.hero-role {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 26px 28px;
+}
+
+.hero-role-body {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.status-tile.is-round {
+  border-radius: 50%;
+}
+
+.hero-role-note {
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--secondary);
+}
+
+.inline-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.inline-add .control {
+  height: 38px;
+  min-width: 260px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.checklist-text {
+  font-size: 15px;
+}
+
+tr[data-done="true"] .checklist-text {
+  text-decoration: line-through;
+  color: var(--quiet);
+}
+
+.state.gray {
+  background: #eef1f0;
+  color: #6b7a76;
+}

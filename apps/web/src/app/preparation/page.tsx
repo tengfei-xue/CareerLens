@@ -5,12 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import PageHeader, { Panel } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import StatusLabel from "../../components/ui/status";
-import { CapabilityGap } from "../../components/ui/status";
-import { TextField } from "../../components/ui/form";
-import { EmptyState, LoadingRegion } from "../../components/ui/states";
+import { Callout, EmptyState, LoadingRegion } from "../../components/ui/states";
 import {
   addPreparationItem, deletePreparationItem, readPreparation, togglePreparationItem, type PreparationItem,
 } from "../../lib/preparation";
+import { readRoles } from "../../lib/roles";
 import { fetchResearchStatus, type ResearchStatus } from "../../lib/research-api";
 import { readLedger } from "../../lib/task-ledger";
 
@@ -41,11 +40,20 @@ function nextStepFor(status: ResearchStatus, goal: string): NextStep | null {
   return null;
 }
 
+function when(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "未记录";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export default function PreparationPage() {
   const [steps, setSteps] = useState<NextStep[] | null>(null);
   const [items, setItems] = useState<PreparationItem[] | null>(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [roleTitle, setRoleTitle] = useState<string | null>(null);
+  const [roleCount, setRoleCount] = useState(0);
 
   const loadSteps = useCallback(async () => {
     const entries = readLedger().slice(0, 10);
@@ -71,6 +79,9 @@ export default function PreparationPage() {
 
   useEffect(() => {
     setItems(readPreparation());
+    const roles = readRoles();
+    setRoleCount(roles.length);
+    setRoleTitle(roles[0]?.title ?? null);
     void loadSteps();
   }, [loadSteps]);
 
@@ -86,92 +97,110 @@ export default function PreparationPage() {
   return (
     <>
       <PageHeader
-        eyebrow="准备工作"
-        title="下一步做什么"
-        subtitle="上半部分来自服务端真实任务状态：需要你确认、可以读报告、或需要核对失败。下半部分是你自己写的准备清单，只存本浏览器。"
-        actions={<Link className="btn btn-primary" href="/research/new"><Icon name="plus" size={14} />新建研究</Link>}
+        title="求职准备计划"
+        subtitle="制定有针对性的准备计划，按当前研究状态推进下一步"
+        actions={<Link className="btn btn-primary" href="/research/new">新建研究</Link>}
       />
 
-      <div className="two-col">
-        <div>
-          <Panel title="来自研究状态的下一步" caption="按服务端状态推导，不包含提醒或日历">
-            {steps === null ? <LoadingRegion label="正在读取任务状态…" /> : null}
-            {error ? <p className="panel-empty">{error}</p> : null}
-            {steps && !steps.length && !error ? (
-              <p className="panel-empty">本浏览器记录里没有待处理的研究。完成一次研究后，这里会出现下一步。</p>
-            ) : null}
-            {steps && steps.length ? (
-              <ul className="quick-list">
-                {steps.map((step) => (
-                  <li key={step.taskId}>
-                    <Link href={step.href}>
-                      <strong>{step.action}</strong>
-                      <span>{step.goal.slice(0, 40)}</span>
-                      <span className="step-meta">
-                        <StatusLabel value={step.status.status} />
-                        <span className="tiny muted">{step.note}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <CapabilityGap>
-              没有提醒、日历或通知接口；这些下一步只在打开本页时按当前状态重新计算。
-            </CapabilityGap>
-          </Panel>
-
-          <Panel title="我的准备清单" caption="只存在本浏览器，不上传">
-            <div className="inline-form">
-              <TextField
-                id="preparation-input"
-                label="添加一项准备工作"
-                maxLength={240}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }}
-                placeholder="例如：把岗位原文补成完整版本"
-              />
-              <button className="btn btn-secondary" type="button" onClick={add}>添加</button>
-            </div>
-
-            {items === null ? <LoadingRegion label="正在读取本机清单…" /> : null}
-            {items && !items.length ? (
-              <EmptyState title="清单是空的">把要补的材料写成几条具体动作，做完勾掉。</EmptyState>
-            ) : null}
-            {items && items.length ? (
-              <ul className="checklist">
-                {[...open, ...done].map((item) => (
-                  <li key={item.id} data-done={item.done}>
-                    <label className="checkbox-row">
-                      <input type="checkbox" checked={item.done} onChange={() => setItems(togglePreparationItem(item.id))} />
-                      <span className="checklist-text">{item.text}</span>
-                    </label>
-                    <button className="link-action is-danger" type="button" onClick={() => setItems(deletePreparationItem(item.id))}>删除</button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </Panel>
+      <section className="panel hero-role">
+        <div className="hero-role-body">
+          <span className="status-tile is-round" aria-hidden="true"><Icon name="briefcase" size={30} /></span>
+          <div>
+            <h2 className="panel-title">目标岗位</h2>
+            <span className="tag">{roleCount ? `${roleCount} 个已保存` : "还没有保存岗位"}</span>
+            <p className="hero-role-note">
+              {roleTitle ? `当前最近保存：${roleTitle}` : "先保存一份岗位原文，再用它发起研究。"}
+            </p>
+          </div>
         </div>
+        <div className="page-actions">
+          <Link className="btn btn-secondary" href="/roles">{roleCount ? "查看岗位" : "添加岗位"}</Link>
+        </div>
+      </section>
 
-        <aside className="reader-rail">
-          <Panel title="怎么用这份清单" caption="写具体动作">
-            <ul className="rule-list">
-              <li><span className="tag tag-strong">具体</span>写你能立刻做的一步，例如「补上项目里的检索链路」。</li>
-              <li><span className="tag tag-strong">可验证</span>做完能指出对应的事实或材料。</li>
-              <li><span className="tag tag-strong">不承诺</span>清单不会自动改变研究结论。</li>
-            </ul>
-          </Panel>
-          <Panel title="相关页面" caption="本工作区">
-            <ul className="quick-list">
-              <li><Link href="/profile"><strong>个人背景</strong><span>补充能说清楚的经历。</span></Link></li>
-              <li><Link href="/roles"><strong>目标岗位</strong><span>保存岗位原文以便复用。</span></Link></li>
-              <li><Link href="/research/history"><strong>研究历史</strong><span>回到某个任务的进展。</span></Link></li>
-            </ul>
-          </Panel>
-        </aside>
-      </div>
+      <Panel
+        title="准备清单"
+        caption="只存在本浏览器，不上传"
+        headAction={
+          <div className="inline-add">
+            <input
+              className="control"
+              type="text"
+              maxLength={240}
+              value={input}
+              aria-label="添加一项准备工作"
+              placeholder="例如：把岗位原文补成完整版本"
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }}
+            />
+            <button className="btn btn-primary btn-sm" type="button" onClick={add}>添加</button>
+          </div>
+        }
+      >
+        {items === null ? <LoadingRegion label="正在读取本机清单…" /> : null}
+        {items && !items.length ? (
+          <EmptyState title="清单是空的">把要补的材料写成几条具体动作，做完勾掉。</EmptyState>
+        ) : null}
+        {items && items.length ? (
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr>
+                  <th scope="col">具体任务</th>
+                  <th scope="col">加入时间</th>
+                  <th scope="col">状态</th>
+                  <th scope="col" className="cell-actions">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...open, ...done].map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <label className="checkbox-row">
+                        <input type="checkbox" checked={item.done} onChange={() => setItems(togglePreparationItem(item.id))} />
+                        <span className="checklist-text">{item.text}</span>
+                      </label>
+                    </td>
+                    <td className="tiny muted nowrap">{when(item.updatedAt)}</td>
+                    <td><span className={`state ${item.done ? "green" : "gray"}`}>{item.done ? "已完成" : "待开始"}</span></td>
+                    <td className="cell-actions">
+                      <button className="link-action is-danger" type="button" onClick={() => setItems(deletePreparationItem(item.id))}>删除</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </Panel>
+
+      <Panel title="来自研究状态的下一步" caption="按服务端状态推导">
+        {steps === null ? <LoadingRegion label="正在读取任务状态…" /> : null}
+        {error ? <p className="panel-empty">{error}</p> : null}
+        {steps && !steps.length && !error ? (
+          <p className="panel-empty">本浏览器记录里没有待处理的研究。</p>
+        ) : null}
+        {steps && steps.length ? (
+          <ul className="quick-list">
+            {steps.map((step) => (
+              <li key={step.taskId}>
+                <Link href={step.href}>
+                  <strong>{step.action}</strong>
+                  <span>{step.goal.slice(0, 40)}</span>
+                  <span className="step-meta">
+                    <StatusLabel value={step.status.status} />
+                    <span className="tiny muted">{step.note}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Panel>
+
+      <Callout tone="info">
+        没有提醒、日历或通知接口；下一步只在打开本页时按当前服务端状态重新计算。
+      </Callout>
     </>
   );
 }

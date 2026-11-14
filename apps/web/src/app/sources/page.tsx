@@ -71,9 +71,9 @@ export default function SourcesLibraryPage() {
     <>
       <PageHeader
         eyebrow="研究资料"
-        title="被引用过的来源"
-        subtitle="这里汇总本浏览器记录里、报告实际引用过的来源文件。来源只在报告生成后产生，不能提前浏览或上传资料库。"
-        actions={<button className="btn btn-secondary" type="button" onClick={() => void load()}>重新扫描</button>}
+        title="研究资料库"
+        subtitle="统一管理研究报告实际引用过的来源文件，支持筛选与查看源码。"
+        actions={<button className="btn btn-primary" type="button" onClick={() => void load()}>重新扫描</button>}
       />
 
       {rows === null ? <LoadingRegion label="正在读取已记录任务的报告引用…" /> : null}

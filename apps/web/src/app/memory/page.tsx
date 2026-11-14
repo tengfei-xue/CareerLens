@@ -193,19 +193,26 @@ export default function MemoryPage() {
   return (
     <>
       <PageHeader
-        eyebrow="长期记忆"
-        title="背景资料"
-        subtitle="保存你确认过的经历。新建研究时可以选择其中几条复制使用；之后修改这里，不会影响已经开始的研究。"
-        actions={<Link className="btn btn-secondary" href="/research/new">新建研究</Link>}
+        title="长期记忆"
+        subtitle="保存你确认过的经历，新建研究时可选择其中几条复制使用"
+        actions={<Link className="btn btn-primary" href="/research/new">新建研究</Link>}
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
       {notice ? <p className="notice" role="status">{notice}</p> : null}
 
       {disabled ? (
-        <EmptyState title="长期记忆接口在当前运行时未启用" actions={<Link className="btn btn-primary" href="/profile">改用本机背景草稿</Link>}>
-          服务端没有提供背景资料接口，因此这里不能新增或读取记忆事实。个人背景页的草稿保存在本浏览器，并在新建研究时带入。
-        </EmptyState>
+        <Panel title="用户已确认的记忆">
+          <EmptyState title="当前没有已确认的记忆" actions={<Link className="btn btn-primary" href="/profile">改用本机背景草稿</Link>}>
+            长期记忆接口在当前运行时未启用；个人背景页的草稿保存在本浏览器，并在新建研究时带入。
+          </EmptyState>
+        </Panel>
+      ) : null}
+
+      {disabled ? (
+        <Panel title="待审核建议" caption="服务端没有提供建议接口">
+          <p className="panel-empty">没有可审核的建议；记忆事实只能由你手动确认后保存。</p>
+        </Panel>
       ) : null}
 
       {!disabled ? (

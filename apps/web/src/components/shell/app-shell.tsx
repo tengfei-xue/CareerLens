@@ -103,7 +103,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="rail-foot">
           <p className="rail-note">
             <Icon name="shield" size={13} />
-            <span>只显示服务端返回的真实状态；未接入的能力会明确标出。</span>
+            <span>只显示服务端返回的真实状态</span>
           </p>
           <div className="rail-identity">
             <span className="rail-avatar" aria-hidden="true">本</span>

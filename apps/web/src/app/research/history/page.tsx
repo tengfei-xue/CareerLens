@@ -8,6 +8,7 @@ import StatusLabel, { CapabilityGap } from "../../../components/ui/status";
 import { EmptyState } from "../../../components/ui/states";
 import { FilterSelect, SearchInput, Toolbar, ToolbarSpacer } from "../../../components/ui/toolbar";
 import { rowGoal, rowLink, rowStatusValue, useTrackedTasks, type TrackedRow } from "../../../components/research/use-tracked-tasks";
+import RecoveryForm from "../../recovery-form";
 import { forgetTask, type LedgerEntry } from "../../../lib/task-ledger";
 
 const STATUS_FILTERS = [
@@ -125,6 +126,10 @@ export default function HistoryPage() {
       <CapabilityGap>
         完整持久历史、分页、按日期/岗位筛选、不可变运行版本列表都需要后端列表接口。当前页面不会用示例数据填充缺失的历史。
       </CapabilityGap>
+
+      <Panel title="按任务 ID 打开" caption="只读取任务，不会创建或改写任何内容">
+        <RecoveryForm />
+      </Panel>
     </>
   );
 }

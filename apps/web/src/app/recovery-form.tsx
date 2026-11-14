@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { TextField } from "../components/ui/form";
 import { canSubmitRecoveryTask, normalizeTaskId, saveSessionTaskId } from "../lib/task-session";
 
 export default function RecoveryForm({ busy = false }: { busy?: boolean }) {
@@ -23,17 +24,34 @@ export default function RecoveryForm({ busy = false }: { busy?: boolean }) {
     router.push(`/research/${id}`);
   }
 
-  return <form className="recovery-form" onSubmit={submit} aria-label="恢复已有任务"
-    aria-busy={!hydrated} data-hydrated={hydrated ? "true" : "false"}>
-    <label htmlFor="recovery-task-id">打开已有任务</label>
-    <p className="hint">粘贴任务 ID 查看它的状态和报告。只读取，不会创建或改写任务。</p>
-    <div className="inline-field">
-      <input id="recovery-task-id" className="mono" type="text" value={value} maxLength={36} autoComplete="off"
-        placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" disabled={!hydrated || busy}
-        aria-invalid={error ? true : undefined} aria-describedby={error ? "recovery-error" : undefined}
-        onChange={(event) => { setValue(event.target.value); setError(null); }} />
-      <button className="secondary" type="submit" disabled={!canSubmitRecoveryTask(hydrated, busy, value)}>打开</button>
-    </div>
-    {error && <p id="recovery-error" className="field-error" role="alert">{error}</p>}
-  </form>;
+  return (
+    <form
+      className="recovery-form"
+      onSubmit={submit}
+      aria-label="恢复已有任务"
+      aria-busy={!hydrated}
+      data-hydrated={hydrated ? "true" : "false"}
+    >
+      <TextField
+        id="recovery-task-id"
+        label="打开已有任务"
+        hint="粘贴任务 ID 查看它的状态和报告。只读取，不会创建或改写任务。"
+        value={value}
+        maxLength={36}
+        autoComplete="off"
+        placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+        disabled={!hydrated || busy}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "recovery-error" : undefined}
+        onChange={(event) => { setValue(event.target.value); setError(null); }}
+        style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}
+      />
+      <div className="row">
+        <button className="btn btn-secondary" type="submit" disabled={!canSubmitRecoveryTask(hydrated, busy, value)}>
+          打开任务
+        </button>
+      </div>
+      {error ? <p id="recovery-error" className="field-error" role="alert">{error}</p> : null}
+    </form>
+  );
 }

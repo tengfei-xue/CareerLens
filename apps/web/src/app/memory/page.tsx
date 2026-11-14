@@ -199,7 +199,7 @@ export default function MemoryPage() {
         actions={<Link className="btn btn-secondary" href="/research/new">新建研究</Link>}
       />
 
-      {error ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
+      {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
       {notice ? <p className="notice" role="status">{notice}</p> : null}
 
       {disabled ? (

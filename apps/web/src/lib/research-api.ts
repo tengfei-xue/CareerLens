@@ -63,7 +63,11 @@ export type ResearchReport = {
 };
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`${API_ORIGIN}${path}`, { ...init, cache: "no-store" });
+  const response = await fetch(`${API_ORIGIN}${path}`, {
+    signal: AbortSignal.timeout(init?.method === "POST" ? 6000 : 8000),
+    ...init,
+    cache: "no-store",
+  });
   if (!response.ok) throw new ApiError(response.status);
   return response.json();
 }

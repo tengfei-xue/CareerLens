@@ -196,7 +196,12 @@ function citationBlock(citation: Citation, sameAsClaim: boolean) {
 }
 
 function outlineText(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[#>*_`|-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return flat.length > 60 ? `${flat.slice(0, 60)}…` : flat;
 }
 

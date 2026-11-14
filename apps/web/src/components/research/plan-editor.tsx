@@ -143,6 +143,10 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
       source_urls: lines(sources),
       budget: limits,
     };
+    if (input.source_urls.length === 0) {
+      setError("请至少填一个来源地址。研究只从这些公开文档里找证据，没有来源就无法生成计划。");
+      return;
+    }
     identity.current = resolvePlanIdentity(identity.current, input);
     const id = identity.current.taskId;
     setLookup(id);
@@ -158,7 +162,24 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
 
   async function decide(decision: "confirmed" | "rejected") {
     if (!plan || dirty || stale) return;
-    await perform(() => decideProfilePlan(plan.task_id, plan.snapshot.plan.revision, plan.digest, decision));
+    const taskId = plan.task_id;
+    const revision = plan.snapshot.plan.revision;
+    const digest = plan.digest;
+    setBusy(true);
+    setError(null);
+    try {
+      await decideProfilePlan(taskId, revision, digest, decision);
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      // 服务端是唯一事实来源：写入响应慢或超时后，回读一次计划并按真实状态渲染。
+      const latest = await fetchProfilePlan(taskId).catch(() => null);
+      if (latest) {
+        adopt(latest);
+        if (latest.snapshot.plan.status === decision) setError(null);
+      }
+      setBusy(false);
+    }
   }
 
   function updateFact(index: number, patch: Partial<ProfileFact>) {

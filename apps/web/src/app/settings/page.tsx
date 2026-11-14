@@ -81,8 +81,8 @@ export default function SettingsPage() {
     <>
       <PageHeader
         eyebrow="设置与隐私"
-        title="工作区设置"
-        subtitle="这一页只管理本浏览器的数据与服务状态。账号、订阅与通知在本版本不存在，因此这里没有相应的开关。"
+        title="设置与隐私"
+        subtitle="管理本浏览器的数据与服务状态"
       />
 
       {notice ? <p className="notice" role="status">{notice}</p> : null}

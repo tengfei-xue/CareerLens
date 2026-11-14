@@ -63,8 +63,8 @@ export default function HistoryPage() {
     <>
       <PageHeader
         eyebrow="研究历史"
-        title="本浏览器记录的研究"
-        subtitle="服务端目前没有任务列表接口。下表只包含这个浏览器打开过或创建过的任务，状态每次都向服务端重新读取，不是完整的持久历史。"
+        title="研究历史"
+        subtitle="查看你打开过的研究任务，状态实时来自服务端"
         actions={<Link className="btn btn-primary" href="/research/new"><Icon name="plus" size={14} />新建研究</Link>}
       />
 

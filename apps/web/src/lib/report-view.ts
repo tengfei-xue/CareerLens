@@ -8,7 +8,10 @@ type LocatorEntry = { label: string; value: string; href?: string };
 // Pure presentational component, written without JSX so the repository's
 // `node --experimental-strip-types --test` runner can render it directly.
 // It performs no data fetching and treats every server string as untrusted text.
-export default function ReportView({ report }: { report: ResearchReport }) {
+export default function ReportView({ report, onOpenEvidence }: {
+  report: ResearchReport;
+  onOpenEvidence?: (claimId: string) => void;
+}) {
   const { adapter, goal, claims, unknowns } = report.body_json;
   const header = createElement("header", { className: "report-header" },
     createElement("p", { className: "report-kicker" },
@@ -19,34 +22,61 @@ export default function ReportView({ report }: { report: ResearchReport }) {
       ? "这次研究没有找到可以核验的资料。"
       : `${claims.length} 条结论，每条都附有来源原文。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}`),
     createElement("div", { className: "report-tools" },
-      createElement("button", { className: "secondary report-export", type: "button", onClick: () => downloadMarkdown(report) }, "下载 Markdown"),
-      createElement("button", { className: "text-button", type: "button", onClick: () => window.print() }, "打印")));
+      createElement("button", { className: "btn btn-secondary report-export", type: "button", onClick: () => downloadMarkdown(report) }, "下载 Markdown"),
+      createElement("button", { className: "btn btn-quiet", type: "button", onClick: () => window.print() }, "打印")));
+
   const unresolved = unknowns.length > 0
-    ? createElement("aside", { className: "unknowns", "aria-label": "尚未确认" },
-      createElement("h2", null, "尚未确认"),
+    ? createElement("aside", { className: "unknowns panel", "aria-label": "尚未确认" },
+      createElement("h2", { className: "panel-title" }, "尚未确认"),
       createElement("p", { className: "unknowns-lead" }, "以下内容没有找到足够证据。缺少证据不代表结论为否，只是这份报告无法回答。"),
       createElement("ul", null, unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` }, item))))
     : null;
+
   const empty = claims.length === 0
     ? createElement("p", { className: "notice" }, "没有可核验的资料命中，当前结论未知。")
     : null;
+
   const outline = claims.length > 3
-    ? createElement("nav", { className: "report-outline", "aria-label": "结论目录" },
+    ? createElement("nav", { className: "report-outline panel", "aria-label": "结论目录" },
+      createElement("h2", { className: "panel-title" }, "结论目录"),
       createElement("ol", null, claims.map((claim, index) => createElement("li", { key: claim.id },
         createElement("a", { href: `#claim-${index + 1}` }, outlineText(claim.text))))))
     : null;
+
+  const summary = createElement("section", { className: "panel report-facts" },
+    createElement("h2", { className: "panel-title" }, "报告摘要"),
+    createElement("p", { className: "panel-caption" }, "字段直接来自报告对象"),
+    createElement("div", { className: "summary-line" }, createElement("span", null, "结论"), createElement("strong", null, `${claims.length} 条`)),
+    createElement("div", { className: "summary-line" }, createElement("span", null, "引用"), createElement("strong", null, `${report.citations.length} 条`)),
+    createElement("div", { className: "summary-line" }, createElement("span", null, "未确认"), createElement("strong", null, `${unknowns.length} 项`)),
+    createElement("div", { className: "summary-line" }, createElement("span", null, "结构版本"), createElement("strong", { className: "tiny" }, report.body_json.schema_version)),
+    createElement("div", { className: "summary-line" }, createElement("span", null, "整理方式"), createElement("strong", { className: "tiny" }, adapter)));
+
   const body = createElement("ol", { className: "claims" }, claims.map((claim, index) =>
-    createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations))));
+    createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence))));
+
   const publication = report.publication
-    ? createElement("footer", { className: "report-provenance" },
-      createElement("h2", null, "发布记录"),
+    ? createElement("footer", { className: "report-provenance panel" },
+      createElement("h2", { className: "panel-title" }, "发布记录"),
       createElement("dl", { className: "publication-provenance meta-grid" },
         metaRow("发布操作", report.publication.operation_id),
         metaRow("结果摘要", report.publication.result_sha256),
         metaRow("回读摘要", report.publication.readback_sha256)))
     : null;
+
   return createElement("section", { className: "report-section", "aria-labelledby": "report-heading" },
-    header, unresolved, empty, outline, body, publication);
+    createElement("div", { className: "reader-layout" },
+      createElement("div", { className: "report-main" }, header, empty, body, publication),
+      createElement("aside", { className: "reader-rail" },
+        summary,
+        outline,
+        unresolved,
+        createElement("section", { className: "panel" },
+          createElement("h2", { className: "panel-title" }, "引用规则"),
+          createElement("ul", { className: "rule-list" },
+            createElement("li", null, createElement("span", { className: "tag tag-strong" }, "对照"), "每条结论只引用与它绑定、且 chunk 一致的来源片段。"),
+            createElement("li", null, createElement("span", { className: "tag tag-strong" }, "定位"), "引用给出文件、行号、固定提交与快照摘要。"),
+            createElement("li", null, createElement("span", { className: "tag tag-strong" }, "边界"), "没有证据的部分列在“尚未确认”，不会被写成结论。"))))));
 }
 
 export function exportReportMarkdown(report: ResearchReport): string {
@@ -117,14 +147,25 @@ function markdownInline(value: string): string {
   return markdownText(value).replace(/[ \t]*(?:\n[ \t]*)+/g, " ");
 }
 
-function claimArticle(claim: Claim, index: number, citations: readonly Citation[]) {
+function claimArticle(claim: Claim, index: number, citations: readonly Citation[], onOpenEvidence?: (claimId: string) => void) {
+  const bound = citedBy(claim, citations);
   const heading = createElement("p", { className: "claim-heading" },
     createElement("span", { className: "claim-number" }, `结论 ${index + 1}`),
     createElement("span", null, claimTypeLabel(claim.type)),
     createElement("span", { className: `review review-${claim.review_status}` }, reviewLabel(claim.review_status)));
-  const quotes = citedBy(claim, citations).map((citation) => citationBlock(citation, citation.quote === claim.text));
+  const quotes = bound.map((citation) => citationBlock(citation, citation.quote === claim.text));
+  const evidenceAction = onOpenEvidence && bound.length
+    ? createElement("button", {
+      className: "link-action claim-evidence-action",
+      type: "button",
+      onClick: () => onOpenEvidence(claim.id),
+    }, `查看证据（${bound.length}）`)
+    : null;
   return createElement("article", { className: "claim" },
-    heading, createElement("p", { className: claim.type === "fact" && claim.text.includes("\n") ? "claim-text is-excerpt" : "claim-text" }, claim.text), quotes);
+    heading,
+    createElement("p", { className: claim.type === "fact" && claim.text.includes("\n") ? "claim-text is-excerpt" : "claim-text" }, claim.text),
+    evidenceAction,
+    quotes);
 }
 
 function citationBlock(citation: Citation, sameAsClaim: boolean) {
@@ -144,7 +185,7 @@ function citationBlock(citation: Citation, sameAsClaim: boolean) {
       metaRow("版本", citation.source_version_id),
       ...locator.filter((entry) => entry.label !== "源码链接").map((entry) => metaRow(entry.label, entry.value))),
     createElement("button", {
-      className: "text-button citation-copy",
+      className: "link-action citation-copy",
       type: "button",
       onClick: () => { void copyEvidence(citation, locator); },
     }, "复制证据摘要"));
@@ -199,6 +240,19 @@ function metaRow(label: string, value: string, href?: string) {
 function citedBy(claim: Claim, citations: readonly Citation[]): Citation[] {
   return citations.filter((citation) => citation.claim_id === claim.id && claim.citation_ids.includes(citation.chunk_id));
 }
+
+/** Evidence bound to one claim, exposed for the evidence drawer and sources page. */
+export function evidenceForClaim(report: ResearchReport, claimId: string) {
+  const claim = report.body_json.claims.find((item) => item.id === claimId);
+  if (!claim) return [];
+  return citedBy(claim, report.citations).map((citation) => ({
+    citation,
+    locator: locatorEntries(citation.locator_json),
+    sameAsClaim: citation.quote === claim.text,
+  }));
+}
+
+export type EvidenceEntry = ReturnType<typeof evidenceForClaim>[number];
 
 function claimTypeLabel(value: string) {
   return value === "unknown" ? "未知" : value === "inference" ? "推断" : "资料事实";

@@ -177,6 +177,7 @@ export default function OverviewPage() {
               <li><Link href="/research/new"><strong>新建一项研究</strong><span>填写背景与岗位原文，生成待确认计划。</span></Link></li>
               <li><Link href="/profile"><strong>查看个人背景</strong><span>查看已提交过的背景事实与证据状态。</span></Link></li>
               <li><Link href="/roles"><strong>管理目标岗位</strong><span>在本机保存岗位原文快照，供下次研究复用。</span></Link></li>
+              <li><Link href="/preparation"><strong>下一步做什么</strong><span>按任务状态列出待确认、待阅读与准备清单。</span></Link></li>
               <li><Link href="/memory"><strong>长期记忆</strong><span>已确认可复用的背景事实。</span></Link></li>
             </ul>
           </Panel>

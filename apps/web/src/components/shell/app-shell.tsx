@@ -11,6 +11,7 @@ type Crumb = { href?: string; label: string };
 const TASK_SECTIONS: Array<{ suffix: string; label: string }> = [
   { suffix: "/plan", label: "计划确认" },
   { suffix: "/report", label: "研究报告" },
+  { suffix: "/sources", label: "研究资料" },
   { suffix: "/recovery", label: "失败与恢复" },
 ];
 
@@ -18,6 +19,9 @@ export function crumbsFor(pathname: string): Crumb[] {
   if (pathname === "/") return [{ label: "总览" }];
   if (pathname === "/research/history") return [{ label: "研究历史" }];
   if (pathname === "/research/new") return [{ href: "/research/history", label: "研究历史" }, { label: "新建研究" }];
+  if (pathname === "/roles/compare") return [{ href: "/roles", label: "目标岗位" }, { label: "比较岗位" }];
+  if (pathname === "/preparation") return [{ label: "准备工作" }];
+  if (pathname === "/admin/operations") return [{ href: "/settings", label: "设置与隐私" }, { label: "运维诊断" }];
   const taskMatch = /^\/research\/([^/]+)(.*)$/.exec(pathname);
   if (taskMatch) {
     const [, taskId, rest] = taskMatch;

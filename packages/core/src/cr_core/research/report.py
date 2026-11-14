@@ -56,9 +56,7 @@ class ReportDraft:
     claims: tuple[VerifiedClaim, ...]
 
 
-NO_EVIDENCE_LIMITATION = (
-    "已处理可用来源，但没有找到可核验的证据；本报告不包含事实性结论。"
-)
+NO_EVIDENCE_LIMITATION = "已处理可用来源，但没有找到可核验的证据；本报告不包含事实性结论。"
 
 
 def build_deterministic_report(

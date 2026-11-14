@@ -129,7 +129,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
                   <td>
                     {claim.quote
                       ? <span className="row-sub source-quote">{claim.quote}</span>
-                      : <span className="tiny muted">与结论正文一致</span>}
+                      : <span className="tiny muted">—</span>}
                   </td>
                   <td className="tiny muted nowrap">{claim.line ?? "未提供行号"}</td>
                 </tr>

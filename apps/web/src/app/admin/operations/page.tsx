@@ -57,8 +57,8 @@ export default function OperationsPage() {
     <>
       <PageHeader
         eyebrow="运维诊断"
-        title="只读运维视图"
-        subtitle="这里显示本机工作区实际能观察到的内容：服务就绪状态、前端会调用的端点、本浏览器记录里任务的状态分布。页面不提供队列管理、重放或权限操作。"
+        title="运维诊断"
+        subtitle="查看服务就绪状态、前端会调用的端点与本浏览器记录的任务状态分布"
         actions={<button className="btn btn-secondary" type="button" onClick={() => void load()}>重新检查</button>}
       />
 

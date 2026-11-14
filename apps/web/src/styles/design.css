@@ -2234,3 +2234,36 @@ tr[data-done="true"] .checklist-text {
   overflow-wrap: anywhere;
   word-break: break-all;
 }
+
+/* label/value lines need a real label column so long values do not crush the label */
+.summary-line {
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: start;
+}
+
+.summary-line strong {
+  text-align: left;
+}
+
+.summary-line strong,
+.summary-line strong.is-wrap {
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.summary-line + .summary-line {
+  border-top: 0;
+}
+
+/* waiting for user is not a failure: use amber, keep red for failed */
+.stage[data-state="blocked"] .stage-dot,
+.stage[data-state="blocked"] .stage-dot::after {
+  color: #b8730f;
+}
+
+.stage[data-state="blocked"] .stage-dot {
+  border-color: #e2b76a;
+  background: var(--paper);
+  box-shadow: none;
+}

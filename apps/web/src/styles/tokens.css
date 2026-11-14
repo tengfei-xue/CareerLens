@@ -1,44 +1,59 @@
+/* Design tokens — authority: design/ui-redesign/design-system.md */
 :root {
   color-scheme: light;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
 
-  --paper: #f7f6f1;
-  --surface: #ffffff;
-  --surface-sunken: #f0efe8;
+  /* Color */
+  --action: #176b63;
+  --action-hover: #10564f;
+  --action-tint: #e6f0ed;
+  --action-tint-strong: #dcece6;
+  --cobalt: #315c9b;
+  --cobalt-tint: #edf2f7;
+  --canvas: #f4f6f5;
+  --paper: #ffffff;
+  --surface-muted: #eaf0ee;
+  --surface-row: #f7f9f8;
+  --ink: #182320;
+  --ink-secondary: #4c5b56;
+  --ink-muted: #697873;
+  --line: #d7e0dc;
+  --line-quiet: #e8eeeb;
+  --line-strong: #cdd8d3;
+  --success: #26724e;
+  --success-tint: #e8f2eb;
+  --warning: #9a5a12;
+  --warning-tint: #f8efdf;
+  --danger: #a33d37;
+  --danger-tint: #f6e9e7;
+  --info: #315c9b;
+  --info-tint: #e9eef6;
+  --neutral: #5e6c66;
+  --neutral-tint: #edf0ef;
 
-  --ink: #1f2421;
-  --body: #3d4641;
-  --muted: #5c665f;
-  --faint: #657069;
-
-  --line: #e2e1d7;
-  --line-strong: #767f78;
-
-  --accent: #175d55;
-  --accent-hover: #124b45;
-  --accent-tint: #e8f0ed;
-
-  --annotation: #a9533a;
-  --annotation-strong: #7e3a26;
-  --annotation-tint: #fbf3ef;
-  --warning: #7a5a12;
-  --danger: #8e2f2a;
-  --unknown: #5b4a6b;
-
-  --font-ui: system-ui, -apple-system, "Segoe UI", "PingFang SC",
-             "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
-  --font-quote: Georgia, "Songti SC", "Source Han Serif SC", "SimSun", serif;
+  /* Typography */
+  --font-ui: "Inter", "Noto Sans SC", system-ui, -apple-system, "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono",
+    Consolas, monospace;
 
   --text-12: 0.75rem;
   --text-13: 0.8125rem;
   --text-14: 0.875rem;
   --text-16: 1rem;
-  --text-18: 1.125rem;
-  --text-22: 1.375rem;
-  --text-30: 1.875rem;
+  --text-20: 1.25rem;
+  --text-26: 1.625rem;
+  --text-32: 2rem;
 
+  --weight-body: 400;
+  --weight-control: 500;
+  --weight-section: 600;
+  --weight-title: 650;
+
+  --line-body: 1.45;
+  --line-heading: 1.25;
+  --line-prose: 1.55;
+
+  /* Spacing */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -50,9 +65,20 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  --radius-control: 2px;
-  --radius-badge: 3px;
+  /* Frame */
+  --rail-width: 232px;
+  --rail-width-compact: 76px;
+  --topbar-height: 64px;
+  --content-max: 1224px;
+  --content-pad: 36px;
+  --measure-form: 760px;
+  --rail-context: 320px;
 
-  --focus: 2px solid var(--accent);
-  --focus-offset: 2px;
+  /* Shape */
+  --radius-control: 4px;
+  --radius-layer: 6px;
+  --radius-marker: 2px;
+  --shadow-float: 0 12px 32px rgba(24, 35, 32, 0.16);
+
+  --focus-ring: 0 0 0 3px rgba(23, 107, 99, 0.22);
 }

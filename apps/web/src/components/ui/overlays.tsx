@@ -1,0 +1,119 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import Icon from "./icon";
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function useLayerBehaviour(open: boolean, onClose: () => void, rootRef: React.RefObject<HTMLDivElement | null>) {
+  const triggerRef = useRef<Element | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    triggerRef.current = document.activeElement;
+    const root = rootRef.current;
+    root?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !root) return;
+      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((node) => node.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (triggerRef.current instanceof HTMLElement) triggerRef.current.focus();
+    };
+  }, [onClose, open, rootRef]);
+}
+
+export default function SideDrawer({ open, title, caption, children, footer, onClose, labelledBy }: {
+  open: boolean;
+  title: ReactNode;
+  caption?: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+  onClose: () => void;
+  labelledBy?: string;
+}) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useLayerBehaviour(open, onClose, rootRef);
+
+  if (!open) return null;
+  return (
+    <>
+      <div className="layer-backdrop" onClick={onClose} aria-hidden="true" />
+      <div
+        className="drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy ?? "drawer-title"}
+        ref={rootRef}
+      >
+        <div className="drawer-head">
+          <div>
+            <h2 id={labelledBy ?? "drawer-title"}>{title}</h2>
+            {caption ? <p>{caption}</p> : null}
+          </div>
+          <button className="btn btn-icon" type="button" onClick={onClose} aria-label="关闭">
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="drawer-body">{children}</div>
+        {footer ? <div className="drawer-foot">{footer}</div> : null}
+      </div>
+    </>
+  );
+}
+
+export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = "取消", danger = false, busy = false, onConfirm, onClose }: {
+  open: boolean;
+  title: ReactNode;
+  children: ReactNode;
+  confirmLabel: ReactNode;
+  cancelLabel?: ReactNode;
+  danger?: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useLayerBehaviour(open, onClose, rootRef);
+
+  if (!open) return null;
+  return (
+    <>
+      <div className="dialog-backdrop" onClick={busy ? undefined : onClose} aria-hidden="true" />
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" ref={rootRef}>
+        <h2 id="dialog-title">{title}</h2>
+        <div className="dialog-content">{children}</div>
+        <div className="dialog-actions">
+          <button className="btn btn-secondary" type="button" onClick={onClose} disabled={busy}>{cancelLabel}</button>
+          <button
+            className={`btn ${danger ? "btn-danger-solid" : "btn-primary"}`}
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+          >
+            {busy ? <><span className="spinner" aria-hidden="true" />处理中…</> : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

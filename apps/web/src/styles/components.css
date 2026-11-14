@@ -447,6 +447,7 @@ table.data td.cell-actions {
 }
 
 .row-title {
+  display: block;
   color: var(--ink);
   font-size: var(--text-13);
   font-weight: var(--weight-section);
@@ -454,6 +455,7 @@ table.data td.cell-actions {
 }
 
 .row-sub {
+  display: block;
   margin-top: 3px;
   color: var(--ink-muted);
   font-size: var(--text-12);

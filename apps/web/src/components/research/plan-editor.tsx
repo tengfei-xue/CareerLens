@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import MemoryPicker from "./memory-picker";
 import { BudgetFields, QuestionsField, SourceField } from "./plan-inputs";
 import Icon from "../ui/icon";
+import { readProfileDrafts } from "../../lib/profile-draft";
+import { takeStagedRole } from "../../lib/roles";
 import PageHeader, { Panel } from "../ui/page-header";
 import StatusLabel from "../ui/status";
 import { CapabilityGap } from "../ui/status";
@@ -56,6 +58,34 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
   const [error, setError] = useState<string | null>(null);
   const identity = useRef<PlanRequestIdentity | null>(null);
   const initialRecovery = useRef(false);
+  const prefill = useRef(false);
+  const [draftsCount, setDraftsCount] = useState(0);
+
+  // A saved role is handed over once through session storage; the draft never becomes server state
+  // until the form is submitted.
+  useEffect(() => {
+    if (prefill.current || reviewOnly || initialTaskId) return;
+    prefill.current = true;
+    const staged = takeStagedRole();
+    if (staged) {
+      setTitle(staged.title);
+      setJd(staged.text);
+    }
+    setDraftsCount(readProfileDrafts().length);
+  }, [initialTaskId, reviewOnly]);
+
+  function importDrafts() {
+    const drafts = readProfileDrafts();
+    if (!drafts.length) return;
+    setFacts((values) => {
+      const kept = values.filter((fact) => fact.statement.trim() || fact.excerpt?.trim());
+      const existing = new Set(kept.map((fact) => fact.statement.trim().toLowerCase()).filter(Boolean));
+      const added = drafts
+        .filter((draft) => !existing.has(draft.statement.toLowerCase()))
+        .map((draft) => ({ ...newFact(), statement: draft.statement, evidence_status: draft.evidence }));
+      return [...kept, ...added].slice(0, 12);
+    });
+  }
 
   const pending = plan?.snapshot.plan.status === "pending_confirmation";
   const dirty = !!plan && JSON.stringify(content) !== JSON.stringify(plan.snapshot.plan.content);
@@ -248,6 +278,11 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
               {facts.length < 12 ? (
                 <button className="btn btn-secondary btn-sm" type="button" onClick={() => setFacts((values) => [...values, newFact()])}>
                   <Icon name="plus" size={13} />添加一条经历
+                </button>
+              ) : null}
+              {draftsCount > 0 && facts.length < 12 ? (
+                <button className="btn btn-quiet btn-sm" type="button" onClick={importDrafts}>
+                  带入本机背景（{draftsCount}）
                 </button>
               ) : null}
             </Panel>

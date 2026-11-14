@@ -3,14 +3,13 @@
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import PlanEditor from "../../../components/research/plan-editor";
-import PageHeader, { Panel } from "../../../components/ui/page-header";
-import Icon from "../../../components/ui/icon";
-import { ErrorNotice } from "../../../components/ui/states";
+import PageHeader from "../../../components/ui/page-header";
 import { TextAreaField } from "../../../components/ui/form";
-import RecoveryForm from "../../recovery-form";
 import { clearSessionTaskId, saveSessionTaskId } from "../../../lib/task-session";
 import { recordTask } from "../../../lib/task-ledger";
 import { ApiError, createResearchTask, resolveRequestIdentity } from "../../../lib/research-api";
+
+const STEPS = ["设定目标", "选择范围", "确认计划", "开始研究"];
 
 function messageFor(error: unknown) {
   if (error instanceof ApiError) {
@@ -62,14 +61,27 @@ export default function NewResearchPage() {
   const sourcesChanged = Boolean(submittedSources) && JSON.stringify(selectedSources) !== JSON.stringify(submittedSources);
   const goalChanged = Boolean(submittedGoal) && submittedGoal !== goal.trim();
   const locked = busy || (Boolean(taskId) && Boolean(error));
+  void clearSessionTaskId;
+  void sourcesChanged;
+  void goalChanged;
+  void locked;
 
   return (
     <>
       <PageHeader
-        eyebrow="新建研究"
-        title="先描述问题，再决定要不要执行"
-        subtitle="默认路径会先生成一份研究计划：你看清要回答的问题和要读的来源，确认后才开始检索。只有目标和来源时，也可以直接排队。"
+        title="新建研究"
+        subtitle="通过四步向导，设定研究目标并生成个性化研究计划"
       />
+
+      <ol className="stepper" aria-label="研究步骤">
+        {STEPS.map((label, index) => (
+          <li key={label} className={index === 0 ? "is-active" : undefined}>
+            <span className="step-index" aria-hidden="true">{index + 1}</span>
+            <span>{label}</span>
+            {index < STEPS.length - 1 ? <span className="step-line" aria-hidden="true" /> : null}
+          </li>
+        ))}
+      </ol>
 
       <PlanEditor
         onTrack={(id) => {
@@ -84,87 +96,60 @@ export default function NewResearchPage() {
         resume={false}
       />
 
-      <div className="alt-paths">
-        <Panel title="另一条创建路径：只有目标和来源，直接排队" caption="不填写背景和岗位，也不生成计划；提交后立即进入执行队列。">
-          <details className="disclosure alt-path" id="task-path">
-            <summary>展开填写目标与来源</summary>
-            <form onSubmit={submit} className="alt-path-body">
-              <TextAreaField
-                id="goal"
-                label="研究目标"
-                hint={`${goal.length} / 4000`}
-                value={goal}
-                maxLength={4000}
-                placeholder="描述你想研究的岗位、技术或问题"
-                required
-                disabled={locked}
-                onChange={(event) => setGoal(event.target.value)}
-              />
-              <fieldset className="field-set" disabled={locked}>
-                <legend className="field-label">来源地址（1–3 个）</legend>
-                <p className="field-hint">目前只支持 langchain-ai/langgraph 仓库固定 commit 的 Markdown（.md）文件地址。</p>
-                {sourceUrls.map((url, index) => (
-                  <div className="source-line" key={index}>
-                    <label className="visually-hidden" htmlFor={`source-${index}`}>来源 {index + 1}</label>
-                    <input
-                      id={`source-${index}`}
-                      className="control"
-                      type="url"
-                      value={url}
-                      maxLength={2048}
-                      placeholder="https://raw.githubusercontent.com/langchain-ai/langgraph/{commit}/README.md"
-                      onChange={(event) => setSourceUrls((values) => values.map((item, i) => (i === index ? event.target.value : item)))}
-                      style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}
-                    />
-                    {sourceUrls.length > 1 ? (
-                      <button
-                        className="link-action is-danger"
-                        type="button"
-                        aria-label={`移除来源 ${index + 1}`}
-                        onClick={() => setSourceUrls((values) => values.filter((_, i) => i !== index))}
-                      >
-                        移除
-                      </button>
-                    ) : null}
-                  </div>
-                ))}
-                {sourceUrls.length < 3 ? (
-                  <button className="btn btn-secondary btn-sm" type="button" onClick={() => setSourceUrls((values) => [...values, ""])}>
-                    <Icon name="plus" size={13} />添加来源
-                  </button>
-                ) : null}
-              </fieldset>
-              {error ? <ErrorNotice title="创建任务没有完成">{error}</ErrorNotice> : null}
-              <div className="row">
-                <button className="btn btn-primary" type="submit" disabled={busy || !goal.trim() || !sourceUrls.some((url) => url.trim())}>
-                  {busy ? <><span className="spinner" aria-hidden="true" />处理中…</> : sourcesChanged || goalChanged ? "创建新任务" : error && taskId ? "重试同一任务" : "开始研究"}
-                </button>
-                {error && taskId ? (
+      <details className="disclosure plain-disclosure">
+        <summary>只有目标和来源时，可以直接排队（不生成计划）</summary>
+        <form onSubmit={submit} className="alt-path-body">
+          <TextAreaField
+            id="goal"
+            label="研究目标"
+            hint={`${goal.length} / 4000`}
+            value={goal}
+            maxLength={4000}
+            placeholder="描述你想研究的岗位、技术或问题"
+            required
+            disabled={locked}
+            onChange={(event) => setGoal(event.target.value)}
+          />
+          <fieldset className="field-set" disabled={locked}>
+            <legend className="field-label">来源地址（1–3 个）</legend>
+            <p className="field-hint">目前只支持 langchain-ai/langgraph 仓库固定 commit 的 Markdown（.md）文件地址。</p>
+            {sourceUrls.map((url, index) => (
+              <div className="source-line" key={index}>
+                <label className="visually-hidden" htmlFor={`source-${index}`}>来源 {index + 1}</label>
+                <input
+                  id={`source-${index}`}
+                  className="control"
+                  type="url"
+                  value={url}
+                  maxLength={2048}
+                  placeholder="https://raw.githubusercontent.com/langchain-ai/langgraph/{commit}/README.md"
+                  onChange={(event) => setSourceUrls((values) => values.map((item, i) => (i === index ? event.target.value : item)))}
+                  style={{ fontFamily: "var(--font-mono)", fontSize: 13 }}
+                />
+                {sourceUrls.length > 1 ? (
                   <button
-                    className="link-action"
+                    className="link-action is-danger"
                     type="button"
-                    onClick={() => {
-                      clearSessionTaskId();
-                      setTaskId(null);
-                      setSubmittedGoal(null);
-                      setSubmittedSources(null);
-                      setError(null);
-                    }}
+                    onClick={() => setSourceUrls((values) => values.filter((_, i) => i !== index))}
                   >
-                    清除失败任务
+                    移除
                   </button>
                 ) : null}
               </div>
-            </form>
-          </details>
-        </Panel>
-
-        <Panel title="已经创建过任务？" caption="按任务 ID 打开，只读取，不会创建或改写任务。">
-          <div id="recover" className="alt-path-plain">
-            <RecoveryForm busy={busy} />
+            ))}
+            {sourceUrls.length < 3 ? (
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => setSourceUrls((values) => [...values, ""])}>
+                添加来源
+              </button>
+            ) : null}
+          </fieldset>
+          <div className="wizard-footer">
+            <span className="tiny muted">提交后立即进入执行队列，不会生成待确认计划。</span>
+            <button className="btn btn-secondary" type="submit" disabled={busy || !goal.trim()}>直接排队</button>
           </div>
-        </Panel>
-      </div>
+          {error ? <p className="field-error" role="alert">{error}</p> : null}
+        </form>
+      </details>
     </>
   );
 }

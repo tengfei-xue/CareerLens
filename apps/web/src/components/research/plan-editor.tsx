@@ -231,11 +231,11 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
         <form className="plan-create" onSubmit={submit} aria-labelledby="create-heading">
           <h2 className="visually-hidden" id="create-heading">背景、岗位与来源</h2>
           <fieldset className="form-sections" disabled={busy || memoryBusy}>
-            <Panel title="研究目标" caption="你想通过这次研究弄清楚什么。">
+            <Panel title="研究目标">
               <TextAreaField
                 id="profile-goal"
                 label="目标描述"
-                hint="一句话写清楚要看懂的问题；最多 4000 字。"
+                hint="最多 4000 字。"
                 maxLength={4000}
                 value={goal}
                 required
@@ -244,7 +244,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
               />
             </Panel>
 
-            <Panel title="我的背景" caption="与岗位相关的经历，每条一件事，1–12 条。没有写到的部分，报告会标为未知。">
+            <Panel title="我的背景">
               <MemoryPicker
                 onCopy={(copied) => setFacts(appendMemoryProfile(facts, copied))}
                 onBusyChange={(value) => { memoryBusyRef.current = value; setMemoryBusy(value); }}
@@ -267,7 +267,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                     <TextAreaField
                       id={`fact-${index}`}
                       label="事实陈述"
-                      hint="只写你能说清楚的一件事；最多 500 字。"
+                      hint="每条一件事，最多 500 字。"
                       maxLength={500}
                       value={fact.statement}
                       required
@@ -308,7 +308,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
               ) : null}
             </Panel>
 
-            <Panel title="目标岗位" caption="粘贴一份完整的岗位描述；原文只作为研究材料，不会被执行。">
+            <Panel title="目标岗位">
               <div className="form-grid">
                 <TextField
                   id="job-title"
@@ -331,7 +331,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
               />
             </Panel>
 
-            <Panel title="资料来源与研究限制" caption="研究会从这些公开文档里寻找证据。">
+            <Panel title="资料来源">
               <SourceField id="profile-sources" value={sources} onChange={setSources} />
               <details className="disclosure">
                 <summary>研究限制</summary>
@@ -342,7 +342,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
             <div className="submit-bar">
               <div className="submit-copy">
                 <strong>{busy ? "正在提交…" : "提交后先生成待确认计划"}</strong>
-                <span>计划确认后才会开始研究。请只填写虚构的经历和岗位，不要填写真实简历、联系方式或密钥。</span>
+                <span>只填写虚构的经历与岗位，不要填写真实简历或密钥。</span>
               </div>
               <button className="btn btn-primary" type="submit" disabled={busy}>
                 {busy ? <><span className="spinner" aria-hidden="true" />提交中…</> : identity.current ? "提交资料（相同输入重试原任务）" : "生成并保存待确认计划"}

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import PageHeader, { Panel } from "../../../components/ui/page-header";
 import { CapabilityGap } from "../../../components/ui/status";
 import { EmptyState } from "../../../components/ui/states";
-import { readRoles, type RoleSnapshot } from "../../../lib/roles";
+import { readRoles, roleLines, type RoleSnapshot } from "../../../lib/roles";
 
 const MAX_COMPARE = 3;
 
@@ -26,6 +26,8 @@ export default function RolesComparePage() {
   }
 
   const chosen = (roles ?? []).filter((role) => selected.includes(role.id));
+  // 逐行对比只做原文行的完全一致匹配，不做语义抽取。
+  const rows = Array.from(new Set(chosen.flatMap(roleLines))).slice(0, 12);
 
   return (
     <>
@@ -67,18 +69,19 @@ export default function RolesComparePage() {
 
       {chosen.length ? (
         <div className="table-wrap panel">
-          <table className="data compare-table">
+          <table className="data matrix-table">
             <thead>
               <tr>
-                <th scope="col">对比项</th>
-                {chosen.map((role) => <th scope="col" key={role.id}>{role.title}</th>)}
+                <th scope="col">维度</th>
+                {chosen.map((role) => (
+                  <th scope="col" key={role.id}>
+                    <span className="matrix-title">{role.title}</span>
+                    <span className="tag">{role.company ?? "未填写公司"}</span>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <th scope="row">公司</th>
-                {chosen.map((role) => <td key={role.id}>{role.company ?? "未填写"}</td>)}
-              </tr>
               <tr>
                 <th scope="row">原文规模</th>
                 {chosen.map((role) => <td key={role.id} className="tiny muted">{role.text.length} 字 · {role.text.split("\n").length} 行</td>)}
@@ -87,12 +90,19 @@ export default function RolesComparePage() {
                 <th scope="row">保存时间</th>
                 {chosen.map((role) => <td key={role.id} className="tiny muted">{new Date(role.updatedAt).toLocaleString("zh-CN")}</td>)}
               </tr>
-              <tr>
-                <th scope="row">原文开头</th>
-                {chosen.map((role) => (
-                  <td key={role.id}><p className="compare-snippet">{role.text.slice(0, 160)}{role.text.length > 160 ? "…" : ""}</p></td>
-                ))}
-              </tr>
+              {rows.map((line, index) => (
+                <tr key={line}>
+                  <th scope="row" className="matrix-label">第 {index + 1} 行</th>
+                  {chosen.map((role) => {
+                    const hit = roleLines(role).includes(line);
+                    return (
+                      <td key={role.id} className={hit ? "matrix-hit" : "matrix-miss"}>
+                        {hit ? line : "未提及"}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
               <tr>
                 <th scope="row">下一步</th>
                 {chosen.map((role) => (
@@ -115,7 +125,7 @@ export default function RolesComparePage() {
       ) : null}
 
       <CapabilityGap>
-        前端不做要求抽取或语义比较：这些结论必须由研究执行产生并附引用。这里的表格只呈现你保存的原文事实。
+        表格按原文行逐行做完全一致匹配，不做抽取或语义判断；能力结论需由研究执行产生并附引用。
       </CapabilityGap>
     </>
   );

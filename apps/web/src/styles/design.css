@@ -1890,3 +1890,45 @@ blockquote pre {
   font-size: 13px;
   font-weight: 600;
 }
+
+/* ---------------- comparison matrix (S04) ---------------- */
+
+.matrix-table th:first-child,
+.matrix-table td:first-child {
+  width: 200px;
+}
+
+.matrix-table thead th {
+  vertical-align: middle;
+}
+
+.matrix-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.matrix-table tbody th[scope="row"] {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--secondary);
+  background: #fafcfb;
+}
+
+.matrix-label {
+  max-width: 200px;
+  overflow-wrap: anywhere;
+}
+
+.matrix-hit {
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.matrix-miss {
+  font-size: 14px;
+  color: var(--quiet);
+}

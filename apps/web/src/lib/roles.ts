@@ -90,3 +90,11 @@ export function takeStagedRole(storage: StorageLike | null = browserStorage()): 
     return null;
   }
 }
+
+/** 原文行切分：只用于逐行完全一致对比，不做语义抽取。 */
+export function roleLines(role: RoleSnapshot): string[] {
+  return role.text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 4 && line.length <= 80);
+}

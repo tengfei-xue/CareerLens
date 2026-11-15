@@ -1,0 +1,179 @@
+"""Owner-scoped, immutable snapshots of user-selected job roles."""
+
+import hashlib
+import json
+from urllib.parse import urlsplit
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from sqlalchemy import select, text
+
+from cr_core.models import RoleVersion
+from cr_core.tenancy import WorkspaceContext, workspace_session
+
+
+class RoleError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+class SaveRole(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    request_id: UUID = Field(strict=False)
+    role_id: UUID = Field(strict=False)
+    expected_revision: StrictInt = Field(ge=0, le=100000)
+    title: str = Field(min_length=1, max_length=120)
+    company: str | None = Field(default=None, max_length=120)
+    location: str | None = Field(default=None, max_length=120)
+    source_kind: str = Field(pattern=r"^(manual|user_url|platform)$")
+    source_url: str | None = Field(default=None, max_length=2048)
+    description: str = Field(min_length=1, max_length=12000)
+
+    @field_validator("title", "description")
+    @classmethod
+    def require_nonblank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be blank")
+        return value.strip()
+
+    @field_validator("company", "location")
+    @classmethod
+    def normalize_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
+    @field_validator("source_url")
+    @classmethod
+    def validate_source_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parsed = urlsplit(value.strip())
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise ValueError("source_url must be an HTTP(S) URL without credentials")
+        return value.strip()
+
+
+def _content(request: SaveRole) -> dict:
+    return {
+        "title": request.title,
+        "company": request.company,
+        "location": request.location,
+        "source_kind": request.source_kind,
+        "source_url": request.source_url,
+        "description": request.description,
+    }
+
+
+def _digest(request: SaveRole) -> str:
+    encoded = json.dumps(
+        _content(request), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _view(version: RoleVersion) -> dict:
+    return {
+        "id": version.role_id,
+        "revision": version.revision,
+        **_content_from_version(version),
+        "content_sha256": version.content_sha256,
+        "created_at": version.created_at,
+    }
+
+
+def _content_from_version(version: RoleVersion) -> dict:
+    return {
+        "title": version.title,
+        "company": version.company,
+        "location": version.location,
+        "source_kind": version.source_kind,
+        "source_url": version.source_url,
+        "description": version.description,
+    }
+
+
+def list_roles(engine, identity: WorkspaceContext) -> list[dict]:
+    with workspace_session(engine, identity, read_only=True) as session:
+        versions = session.scalars(
+            select(RoleVersion)
+            .where(
+                RoleVersion.workspace_id == identity.workspace_id,
+                RoleVersion.owner_id == identity.actor_id,
+            )
+            .order_by(RoleVersion.role_id, RoleVersion.revision.desc())
+        ).all()
+        latest = {}
+        for version in versions:
+            latest.setdefault(version.role_id, _view(version))
+        return list(latest.values())
+
+
+def get_role(engine, identity: WorkspaceContext, role_id: UUID) -> dict | None:
+    with workspace_session(engine, identity, read_only=True) as session:
+        version = session.scalar(
+            select(RoleVersion)
+            .where(
+                RoleVersion.workspace_id == identity.workspace_id,
+                RoleVersion.owner_id == identity.actor_id,
+                RoleVersion.role_id == role_id,
+            )
+            .order_by(RoleVersion.revision.desc())
+            .limit(1)
+        )
+        return _view(version) if version else None
+
+
+def save_role(engine, identity: WorkspaceContext, request: SaveRole) -> dict:
+    digest = _digest(request)
+    with workspace_session(engine, identity) as session:
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"{identity.workspace_id}:{identity.actor_id}"},
+        )
+        replay = session.scalar(
+            select(RoleVersion).where(
+                RoleVersion.workspace_id == identity.workspace_id,
+                RoleVersion.owner_id == identity.actor_id,
+                RoleVersion.request_id == request.request_id,
+            )
+        )
+        if replay is not None:
+            if replay.role_id != request.role_id or replay.content_sha256 != digest:
+                raise RoleError("role_request_id_conflict")
+            return _view(replay)
+
+        current = session.scalar(
+            select(RoleVersion)
+            .where(
+                RoleVersion.workspace_id == identity.workspace_id,
+                RoleVersion.owner_id == identity.actor_id,
+                RoleVersion.role_id == request.role_id,
+            )
+            .order_by(RoleVersion.revision.desc())
+            .limit(1)
+        )
+        revision = current.revision if current else 0
+        if revision != request.expected_revision:
+            raise RoleError("role_revision_conflict")
+
+        version = RoleVersion(
+            id=uuid4(),
+            workspace_id=identity.workspace_id,
+            owner_id=identity.actor_id,
+            role_id=request.role_id,
+            revision=revision + 1,
+            request_id=request.request_id,
+            **_content(request),
+            content_sha256=digest,
+        )
+        session.add(version)
+        session.flush()
+        return _view(version)

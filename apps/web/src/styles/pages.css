@@ -1485,6 +1485,7 @@
 .role-background-summary { display:flex; gap:12px; margin:10px 0 18px; color:var(--ink-secondary); font-size:var(--text-13); line-height:1.55; }
 .role-background-summary span { flex:none; color:var(--ink-muted); }
 .roles-workspace .callout { margin:12px 0 18px; }
+.roles-workspace .callout > strong { flex-shrink:0; }
 .roles-workspace .callout a { margin-left:8px; font-weight:var(--weight-section); }
 .role-tabs { display:flex; gap:28px; margin-top:20px; border-bottom:1px solid var(--line); }
 .role-tabs button, .role-entry-tabs button { min-height:42px; padding:0 4px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--ink-secondary); font:inherit; font-size:var(--text-14); cursor:pointer; }
@@ -1517,6 +1518,7 @@
 .local-storage-note { margin:12px 0 0; color:var(--ink-muted); font-size:var(--text-12); }
 .role-list-loading { padding:22px 14px; border-block:1px solid var(--line-quiet); color:var(--ink-muted); font-size:var(--text-13); }
 .role-drawer-form { display:flex; flex-direction:column; gap:16px; }
+.role-drawer-form > fieldset { display:flex; flex-direction:column; gap:16px; }
 .role-entry-tabs { display:flex; gap:24px; border-bottom:1px solid var(--line); }
 .role-url-field > p { margin:6px 0 0; color:var(--ink-muted); font-size:var(--text-12); line-height:1.5; }
 @media (max-width:900px) {
@@ -1525,6 +1527,8 @@
   .recommendation-columns { grid-template-columns:1fr 1fr; row-gap:8px; }
 }
 @media (max-width:600px) {
+  .roles-workspace .callout { display:block; }
+  .roles-workspace .callout > strong { display:block; margin-bottom:6px; }
   .roles-workspace .page-head { align-items:flex-start; }
   .career-intent { align-items:flex-start; flex-direction:column; gap:8px; }
   .career-intent-main { flex-wrap:wrap; gap:7px 10px; }

@@ -240,6 +240,57 @@ class SourceVersion(Record, Base):
     )
 
 
+class ProfileVersion(Base):
+    __tablename__ = "profile_versions"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column()
+    owner_id: Mapped[UUID] = mapped_column()
+    revision: Mapped[int] = mapped_column(Integer)
+    schema_version: Mapped[str] = mapped_column(String(32))
+    content_json: Mapped[dict] = mapped_column(JSONB)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    request_id: Mapped[UUID] = mapped_column()
+    source_version_id: Mapped[UUID | None] = mapped_column()
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_profile_versions_workspace_id"),
+        UniqueConstraint(
+            "workspace_id",
+            "owner_id",
+            "revision",
+            name="uq_profile_versions_owner_revision",
+        ),
+        UniqueConstraint(
+            "workspace_id", "owner_id", "request_id", name="uq_profile_versions_owner_request"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_profile_versions_owner",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_version_id"],
+            ["source_versions.workspace_id", "source_versions.id"],
+            name="fk_profile_versions_source",
+        ),
+        CheckConstraint(
+            "schema_version = 'interview-profile-v1'",
+            name="ck_profile_versions_schema",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(content_json) = 'object' AND content_json <> '{}'::jsonb",
+            name="ck_profile_versions_content",
+        ),
+        CheckConstraint(
+            "content_sha256 ~ '^[0-9a-f]{64}$'",
+            name="ck_profile_versions_content_sha256",
+        ),
+        CheckConstraint("revision > 0", name="ck_profile_versions_revision"),
+        CheckConstraint("revision <= 100000", name="ck_profile_versions_revision_limit"),
+        Index("ix_profile_versions_source", "workspace_id", "source_version_id"),
+    )
+
+
 class Chunk(Record, Base):
     __tablename__ = "chunks"
     workspace_id: Mapped[UUID]

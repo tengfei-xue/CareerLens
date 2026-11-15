@@ -2,13 +2,13 @@
 
 from alembic import context
 from cr_core.config import get_settings
-from cr_core.database import create_migration_engine
+from cr_core.database import BASELINE_REVISION, create_migration_engine
 from sqlalchemy import text
 
 
 def run(connection):
     if connection.scalar(text("SELECT version_num FROM public.alembic_version")) != (
-        "0026_research_delivery"
+        BASELINE_REVISION
     ):
         raise RuntimeError("Memory requires the accepted core database revision")
     if connection.scalar(text("SELECT public.cr_model_consent_ready()")) is not True:

@@ -83,9 +83,10 @@ export async function fetchRole(id: string): Promise<RoleRecord> {
 }
 
 export async function saveRole(input: SaveRoleInput): Promise<RoleRecord> {
+  const { id, ...payload } = input;
   return role(await request(`/v1/roles/${encodeURIComponent(input.id)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...payload, role_id: id }),
   }));
 }

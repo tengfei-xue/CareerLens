@@ -1,20 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader, { SectionHead } from "../../components/ui/page-header";
 import SideDrawer from "../../components/ui/overlays";
 import { TextAreaField, TextField } from "../../components/ui/form";
-import { Callout, EmptyState } from "../../components/ui/states";
-import { deleteRole, readRoles, saveRole, type RoleSnapshot } from "../../lib/roles";
+import { Callout, EmptyState, ErrorNotice } from "../../components/ui/states";
+import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
+import { fetchRole, fetchRoles, RoleApiError, saveRole as saveRoleApi, type RoleRecord } from "../../lib/roles-api";
 import { fetchProfile, type PersonalProfile } from "../../lib/profile-api";
 
-type Draft = { id: string | null; title: string; company: string; text: string; url: string };
+type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
-const EMPTY: Draft = { id: null, title: "", company: "", text: "", url: "" };
+
+function toDraft(role: RoleRecord): Draft {
+  return { id: role.id, revision: role.revision, title: role.title, company: role.company ?? "", location: role.location ?? "", text: role.description, url: role.source_url ?? "", sourceKind: role.source_kind };
+}
 
 export default function RolesPage() {
-  const [roles, setRoles] = useState<RoleSnapshot[] | null>(null);
+  const [roles, setRoles] = useState<RoleRecord[] | null>(null);
+  const [legacy, setLegacy] = useState<RoleSnapshot[]>([]);
+  const [archived, setArchived] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [profile, setProfile] = useState<PersonalProfile | null>(null);
   const [profileReady, setProfileReady] = useState(false);
   const [profileUnavailable, setProfileUnavailable] = useState(false);
@@ -23,11 +33,35 @@ export default function RolesPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [manual, setManual] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const initialDraft = useRef("");
+  const saveIdentity = useRef<{ payload: string; requestId: string } | null>(null);
+  const actionIds = useRef(new Map<string, string>());
+  const busy = useRef(false);
 
   useEffect(() => {
-    setRoles(readRoles());
-    void fetchProfile().then((snapshot) => setProfile(snapshot.content)).catch(() => { setProfile(null); setProfileUnavailable(true); }).finally(() => setProfileReady(true));
+    let active = true;
+    setLegacy(readRoles());
+    void fetchProfile().then((snapshot) => { if (active) setProfile(snapshot.content); }).catch(() => { if (active) setProfileUnavailable(true); }).finally(() => { if (active) setProfileReady(true); });
+    return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setListError(null);
+    void fetchRoles(archived).then((saved) => { if (active) setRoles(saved); }).catch(() => {
+      if (active) setListError("暂时无法读取岗位。已显示的内容保留上次读取结果，请重试。");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [archived, refresh]);
+
+  const closeDraft = useCallback(() => {
+    if (busy.current) return;
+    if (draft && JSON.stringify(draft) !== initialDraft.current && !window.confirm("当前岗位修改尚未保存，确定放弃吗？")) return;
+    setDraft(null);
+  }, [draft]);
 
   const visible = useMemo(() => {
     const list = roles ?? [];
@@ -36,8 +70,8 @@ export default function RolesPage() {
     return list.filter((role) => role.title.toLocaleLowerCase().includes(needle) || (role.company ?? "").toLocaleLowerCase().includes(needle));
   }, [roles, query]);
 
-  function save() {
-    if (!draft) return;
+  async function save() {
+    if (!draft || busy.current) return;
     if (!draft.title.trim() || !draft.text.trim()) {
       setError("请填写岗位名称和岗位要求。");
       return;
@@ -51,17 +85,81 @@ export default function RolesPage() {
         return;
       }
     }
-    const next = saveRole({ id: draft.id ?? undefined, title: draft.title, company: draft.company || null, text: draft.text, sourceUrl: draft.url || null });
-    setRoles(next);
-    setDraft(null);
+    busy.current = true;
+    setSaving(true);
     setError(null);
-    setTab("saved");
+    setConflict(false);
+    const content = {
+      id: draft.id, expected_revision: draft.revision,
+      title: draft.title.trim(), company: draft.company.trim() || null,
+      location: draft.location.trim() || null,
+      source_kind: draft.sourceKind === "platform" ? "platform" as const : draft.url.trim() ? "user_url" as const : "manual" as const,
+      source_url: draft.url.trim() || null, description: draft.text.trim(),
+    };
+    const payload = JSON.stringify(content);
+    if (saveIdentity.current?.payload !== payload) saveIdentity.current = { payload, requestId: crypto.randomUUID() };
+    try {
+      await saveRoleApi({ ...content, request_id: saveIdentity.current.requestId });
+      if (draft.legacyId) setLegacy(deleteRole(draft.legacyId));
+      saveIdentity.current = null;
+      setDraft(null);
+      setTab("saved");
+      setArchived(false);
+      setRoles(null);
+      setRefresh((value) => value + 1);
+      setNotice("岗位已保存至当前工作区。");
+    } catch (cause) {
+      const isConflict = cause instanceof RoleApiError && cause.status === 409;
+      setConflict(isConflict);
+      setError(isConflict
+        ? "这个岗位已在其他位置更新。请刷新岗位列表后再编辑。"
+        : "保存失败，岗位内容尚未同步。请检查服务连接后重试。");
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
 
-  function openDraft() {
-    setDraft({ ...EMPTY });
+  function openDraft(value?: Draft) {
+    const next = value ?? { id: crypto.randomUUID(), revision: 0, title: "", company: "", location: "", text: "", url: "", sourceKind: "manual" as const };
+    initialDraft.current = JSON.stringify(next);
+    saveIdentity.current = null;
+    setDraft(next);
     setManual(false);
     setError(null);
+    setConflict(false);
+  }
+
+  async function reloadDraft() {
+    if (!draft || busy.current || !window.confirm("读取最新版本将替换当前编辑内容，确定继续吗？")) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      const current = await fetchRole(draft.id);
+      if (current.archived) { setError("岗位已归档。请关闭编辑，在已归档列表中恢复后再修改。"); return; }
+      openDraft(toDraft(current));
+      setManual(true);
+    } catch { setError("读取最新版本失败，当前编辑内容仍保留。"); }
+    finally { busy.current = false; setSaving(false); }
+  }
+
+  async function toggleArchive(role: RoleRecord) {
+    if (busy.current || !window.confirm(role.archived ? `恢复「${role.title}」到我的岗位？` : `归档「${role.title}」？岗位原文与已有任务记录会保留。`)) return;
+    busy.current = true;
+    setSaving(true);
+    setNotice(null);
+    setListError(null);
+    const key = `${role.id}:${role.revision}:${!role.archived}`;
+    const requestId = actionIds.current.get(key) ?? crypto.randomUUID();
+    actionIds.current.set(key, requestId);
+    try {
+      await saveRoleApi({ id: role.id, expected_revision: role.revision, request_id: requestId, title: role.title, company: role.company, location: role.location, source_kind: role.source_kind, source_url: role.source_url, description: role.description, archived: !role.archived });
+      setRoles((current) => current?.filter((item) => item.id !== role.id) ?? null);
+      setRefresh((value) => value + 1);
+      setNotice(role.archived ? "岗位已恢复。" : "岗位已归档，可在已归档列表恢复。");
+    } catch (cause) {
+      setListError(cause instanceof RoleApiError && cause.status === 409 ? "岗位已在其他位置更新，请刷新列表后再操作。" : "操作结果尚未确认，请重试或刷新查看。");
+    } finally { busy.current = false; setSaving(false); }
   }
 
   const target = profile?.basics.target.trim();
@@ -69,7 +167,9 @@ export default function RolesPage() {
 
   return (
     <div className="roles-workspace">
-      <PageHeader title="目标岗位" subtitle="围绕你的求职方向查看岗位，逐个了解需要准备的能力。" actions={<button className="btn btn-primary" type="button" onClick={openDraft}>添加岗位</button>} />
+      <PageHeader title="目标岗位" subtitle="围绕你的求职方向查看岗位，逐个了解需要准备的能力。" actions={<button className="btn btn-primary" type="button" disabled={saving} onClick={() => openDraft()}>添加岗位</button>} />
+      {notice ? <p role="status">{notice}</p> : null}
+      {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<button className="btn btn-secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</button>}>{listError}</ErrorNotice> : null}
 
       <section className="career-intent" aria-label="求职方向">
         <div className="career-intent-main">
@@ -99,7 +199,7 @@ export default function RolesPage() {
               <p>{profileReady && target ? "招聘平台采集服务尚未接入。你可以先添加招聘页面链接或手动录入岗位，保存后查看岗位准备入口。" : "完善个人背景并连接招聘平台后，这里会显示真实岗位、招聘来源和推荐理由。"}</p>
               <span className="integration-state"><i aria-hidden="true" />招聘平台连接待配置</span>
             </div>
-            <button className="btn btn-secondary" type="button" onClick={openDraft}>添加一个岗位</button>
+            <button className="btn btn-secondary" type="button" onClick={() => openDraft()}>添加一个岗位</button>
           </div>
           <div className="recommendation-columns" aria-hidden="true">
             <span>岗位</span><span>公司与地点</span><span>招聘来源</span><span>岗位准备</span>
@@ -109,28 +209,42 @@ export default function RolesPage() {
       ) : (
         <section className="saved-roles-section" aria-labelledby="saved-roles-title">
           <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="你通过链接或手动方式添加的岗位。" action={<label className="role-search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />
-          {!roles ? <div className="role-list-loading" role="status">正在读取本机保存的岗位…</div> : null}
-          {roles?.length === 0 ? <EmptyState title="还没有添加岗位" actions={<button className="btn btn-primary" type="button" onClick={openDraft}>添加岗位</button>}>粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
+          <div className="role-tabs" aria-label="归档筛选">
+            <button type="button" aria-pressed={!archived} disabled={saving} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
+            <button type="button" aria-pressed={archived} disabled={saving} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>
+          </div>
+          {loading ? <div className="role-list-loading" role="status">正在读取工作区岗位…</div> : null}
+          {!loading && !listError && roles?.length === 0 ? <EmptyState title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <button className="btn btn-primary" type="button" onClick={() => openDraft()}>添加岗位</button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}
           {roles?.length && !visible.length ? <EmptyState title="没有匹配的岗位">试试其他岗位名称或公司名。</EmptyState> : null}
           {visible.length ? <div className="saved-role-list">{visible.map((role) => (
             <article className="saved-role-row" key={role.id}>
-              <div className="saved-role-title"><strong>{role.title}</strong><span>{role.company || "公司未填写"}</span></div>
-              <div className="saved-role-source"><span>用户添加</span><small>{role.sourceUrl ? <a href={role.sourceUrl} target="_blank" rel="noreferrer">查看招聘原页</a> : "手动填写的岗位"}</small></div>
-              <div className="saved-role-updated">更新于 {new Date(role.updatedAt).toLocaleDateString("zh-CN")}</div>
+              <div className="saved-role-title"><strong>{role.title}</strong><span>{role.company || "公司未填写"}{role.location ? ` · ${role.location}` : ""}</span></div>
+              <div className="saved-role-source"><span>{role.source_kind === "platform" ? "平台岗位" : "用户添加"}</span><small>{role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页</a> : "手动填写的岗位"}</small></div>
+              <div className="saved-role-updated">更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}</div>
               <div className="saved-role-actions">
                 <span className="role-gap-unavailable" title="单岗位能力差距服务尚未接入">能力差距待接入</span>
-                <button className="link-action" type="button" onClick={() => { setDraft({ id: role.id, title: role.title, company: role.company ?? "", text: role.text, url: role.sourceUrl ?? "" }); setManual(true); setError(null); }}>编辑</button>
-                <button className="link-action is-danger" type="button" onClick={() => { setRoles(deleteRole(role.id)); }}>移除</button>
+                {!role.archived ? <button className="link-action" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</button> : null}
+                <button className="link-action" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</button>
               </div>
             </article>
           ))}</div> : null}
-          <button className="btn btn-secondary role-add-inline" type="button" onClick={openDraft}>添加岗位</button>
-          <p className="local-storage-note">这些岗位目前仅保存在此浏览器中。账号同步与招聘链接解析服务尚未接入。</p>
+          <button className="btn btn-secondary role-add-inline" type="button" disabled={saving} onClick={() => openDraft()}>添加岗位</button>
+          {roles && !listError && !loading ? <p className="local-storage-note">已读取当前工作区的{archived ? "归档" : "关注"}岗位。</p> : null}
+          {legacy.length ? <section aria-label="此浏览器的旧岗位草稿">
+            <SectionHead title="此浏览器的旧岗位草稿" note="这些内容尚未导入工作区。确认内容后再保存，原草稿将在保存成功后移除。" />
+            {legacy.map((item) => <article className="saved-role-row" key={item.id}>
+              <div className="saved-role-title"><strong>{item.title}</strong><span>{item.company}</span></div>
+              <span className="tiny muted">仅保存在此浏览器</span>
+              <button className="link-action" type="button" disabled={saving} onClick={() => { openDraft({ id: crypto.randomUUID(), revision: 0, legacyId: item.id, title: item.title, company: item.company ?? "", location: "", text: item.text, url: item.sourceUrl ?? "", sourceKind: item.sourceUrl ? "user_url" : "manual" }); setManual(true); }}>查看并导入</button>
+              <button className="link-action" type="button" disabled={saving} onClick={() => { if (window.confirm(`删除此浏览器中的「${item.title}」草稿？`)) setLegacy(deleteRole(item.id)); }}>删除草稿</button>
+            </article>)}
+          </section> : null}
         </section>
       )}
 
-      <SideDrawer open={Boolean(draft)} title={draft?.id ? "编辑岗位" : "添加岗位"} caption="粘贴链接后可继续手动填写岗位信息" onClose={() => setDraft(null)} labelledBy="role-drawer-title" footer={<><button className="btn btn-secondary" type="button" onClick={() => setDraft(null)}>取消</button><button className="btn btn-primary" type="button" onClick={save}>保存岗位</button></>}>
+      <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><button className="btn btn-secondary" type="button" disabled={saving} onClick={closeDraft}>取消</button><button className="btn btn-primary" type="button" disabled={saving || conflict} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</button></>}>
         {draft ? <div className="role-drawer-form">
+          <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <div className="role-entry-tabs" aria-label="添加方式">
             <button type="button" aria-pressed={!manual} onClick={() => setManual(false)}>粘贴招聘链接</button>
             <button type="button" aria-pressed={manual} onClick={() => setManual(true)}>手动填写</button>
@@ -138,8 +252,11 @@ export default function RolesPage() {
           {!manual ? <div className="role-url-field"><TextField id="role-url" label="招聘页面链接" type="url" placeholder="https://…" value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })} /><p>链接解析服务尚未接入。请切换到「手动填写」，将页面中的岗位要求粘贴到下方。</p></div> : null}
           <TextField id="role-title" label="岗位名称" maxLength={120} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           <TextField id="role-company" label="公司（选填）" maxLength={120} value={draft.company} onChange={(event) => setDraft({ ...draft, company: event.target.value })} />
+          <TextField id="role-location" label="岗位城市（选填）" maxLength={120} value={draft.location} onChange={(event) => setDraft({ ...draft, location: event.target.value })} />
           <TextAreaField id="role-text" label="岗位要求" hint={`${draft.text.length} / 12000`} maxLength={12000} rows={10} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} />
           {error ? <p className="field-error" role="alert">{error}</p> : null}
+          {conflict ? <button className="btn btn-secondary" type="button" onClick={() => void reloadDraft()}>读取最新岗位版本</button> : null}
+          </fieldset>
         </div> : null}
       </SideDrawer>
     </div>

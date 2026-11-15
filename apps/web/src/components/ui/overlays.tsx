@@ -7,6 +7,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), texta
 
 function useLayerBehaviour(open: boolean, onClose: () => void, rootRef: React.RefObject<HTMLDivElement | null>) {
   const triggerRef = useRef<Element | null>(null);
+  const closeRef = useRef(onClose);
+
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -17,7 +20,7 @@ function useLayerBehaviour(open: boolean, onClose: () => void, rootRef: React.Re
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.stopPropagation();
-        onClose();
+        closeRef.current();
         return;
       }
       if (event.key !== "Tab" || !root) return;
@@ -37,9 +40,13 @@ function useLayerBehaviour(open: boolean, onClose: () => void, rootRef: React.Re
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      if (triggerRef.current instanceof HTMLElement) triggerRef.current.focus();
+      if (triggerRef.current instanceof HTMLElement && triggerRef.current.isConnected) {
+        triggerRef.current.focus();
+      } else {
+        document.querySelector<HTMLElement>("main button, main a[href]")?.focus();
+      }
     };
-  }, [onClose, open, rootRef]);
+  }, [open, rootRef]);
 }
 
 export default function SideDrawer({ open, title, caption, children, footer, onClose, labelledBy }: {

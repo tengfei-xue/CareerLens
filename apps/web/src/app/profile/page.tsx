@@ -1,242 +1,184 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Panel } from "../../components/ui/page-header";
-import { SelectField, TextAreaField } from "../../components/ui/form";
-import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
-import {
-  deleteProfileDraft, readProfileDrafts, saveProfileDraft, type DraftEvidence, type DraftFact,
-} from "../../lib/profile-draft";
-import { collectSubmittedFacts, evidenceLabel } from "../../lib/profile-facts";
-import { fetchProfilePlan, type ProfilePlan } from "../../lib/research-api";
-import { readLedger } from "../../lib/task-ledger";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Icon from "../../components/ui/icon";
+import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileEntry } from "../../lib/profile-api";
 
-type Submitted = ReturnType<typeof collectSubmittedFacts>;
-type Tab = "all" | "self_reported" | "insufficient";
-
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "all", label: "全部事实" },
-  { id: "self_reported", label: "个人自述" },
-  { id: "insufficient", label: "证据不足" },
+type Section = "work" | "projects" | "learning";
+type Editor = { section: Section; entry: ProfileEntry | null } | { section: "basics" };
+type SaveIdentity = { revision: number; payload: string; requestId: string };
+const sections: Array<{ id: Section; label: string }> = [
+  { id: "work", label: "工作经历" },
+  { id: "projects", label: "项目经历" },
+  { id: "learning", label: "学习经历" },
 ];
 
-export default function ProfilePage() {
-  const [drafts, setDrafts] = useState<DraftFact[] | null>(null);
-  const [submitted, setSubmitted] = useState<Submitted | null>(null);
-  const [submittedError, setSubmittedError] = useState<string | null>(null);
-  const [statement, setStatement] = useState("");
-  const [evidence, setEvidence] = useState<DraftEvidence>("self_reported");
-  const [formError, setFormError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("all");
+function newEntry(): ProfileEntry {
+  return { id: crypto.randomUUID(), title: "", organization: "", period: "", description: "" };
+}
 
-  const loadSubmitted = useCallback(async () => {
-    const entries = readLedger().slice(0, 8);
-    if (!entries.length) {
-      setSubmitted([]);
-      return;
+function formatDate(value?: string) {
+  if (!value) return "尚未保存";
+  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
+
+export default function ProfilePage() {
+  const [snapshot, setSnapshot] = useState<{ revision: number; content: PersonalProfile; updatedAt?: string } | null>(null);
+  const [draft, setDraft] = useState<PersonalProfile | null>(null);
+  const [section, setSection] = useState<Section>("work");
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const saveIdentity = useRef<SaveIdentity | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await fetchProfile();
+      const content = result.content ?? EMPTY_PROFILE;
+      setSnapshot({ revision: result.revision, content, updatedAt: result.created_at });
+      setDraft(structuredClone(content));
+    } catch {
+      setError("暂时无法读取个人背景，请检查服务连接后重试。");
+    } finally {
+      setLoading(false);
     }
-    const results = await Promise.allSettled(entries.map((entry) => fetchProfilePlan(entry.taskId)));
-    const plans: Array<{ plan: ProfilePlan; capturedAt: string }> = [];
-    let failures = 0;
-    results.forEach((result, index) => {
-      if (result.status === "fulfilled") {
-        plans.push({ plan: result.value, capturedAt: entries[index]!.lastOpenedAt });
-      } else {
-        failures += 1;
-      }
-    });
-    setSubmittedError(failures === results.length ? "服务端暂时无法读取计划快照。" : null);
-    setSubmitted(collectSubmittedFacts(plans));
   }, []);
 
-  useEffect(() => {
-    setDrafts(readProfileDrafts());
-    void loadSubmitted();
-  }, [loadSubmitted]);
+  useEffect(() => { void load(); }, [load]);
 
-  function addDraft() {
-    const value = statement.trim();
-    if (!value) {
-      setFormError("先写一条能说清楚的经历。");
-      return;
-    }
-    if (value.length > 500) {
-      setFormError("单条经历最多 500 字。");
-      return;
-    }
-    setDrafts(saveProfileDraft({ statement: value, evidence }));
-    setStatement("");
-    setFormError(null);
+  const entries = useMemo(() => draft?.[section] ?? [], [draft, section]);
+  const dirty = snapshot && draft ? JSON.stringify(snapshot.content) !== JSON.stringify(draft) : false;
+
+  function editEntry(entry: ProfileEntry | null) {
+    setEditor({ section, entry: entry ? { ...entry } : newEntry() });
+    setNotice(null);
   }
 
-  const rows = useMemo(() => drafts ?? [], [drafts]);
-  const visible = rows.filter((draft) => (tab === "all" ? true : draft.evidence === tab));
-  const insufficientCount = rows.filter((draft) => draft.evidence === "insufficient").length;
-  const submittedCount = submitted?.length ?? 0;
+  function saveEntry(value: ProfileEntry) {
+    if (!draft) return;
+    const list = draft[section];
+    const exists = list.some((item) => item.id === value.id);
+    setDraft({ ...draft, [section]: exists ? list.map((item) => item.id === value.id ? value : item) : [value, ...list] });
+    setEditor(null);
+  }
+
+  function removeEntry(entry: ProfileEntry) {
+    if (!draft || !window.confirm(`删除「${entry.title || "这条经历"}」？`)) return;
+    setDraft({ ...draft, [section]: draft[section].filter((item) => item.id !== entry.id) });
+    setNotice("经历已从待保存内容中移除。");
+  }
+
+  async function persist() {
+    if (!draft || !snapshot || saving) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const payload = JSON.stringify(draft);
+      if (saveIdentity.current?.revision !== snapshot.revision || saveIdentity.current.payload !== payload) {
+        saveIdentity.current = { revision: snapshot.revision, payload, requestId: crypto.randomUUID() };
+      }
+      const result = await saveProfile(snapshot.revision, draft, saveIdentity.current.requestId);
+      saveIdentity.current = null;
+      const content = result.content ?? draft;
+      setSnapshot({ revision: result.revision, content, updatedAt: result.created_at });
+      setDraft(structuredClone(content));
+      setNotice("个人背景已保存。");
+    } catch (cause) {
+      if (cause instanceof ProfileApiError && cause.status === 409) {
+        setError("个人背景已在其他位置更新。请重新载入最新版本后再编辑。");
+      } else {
+        setError("保存失败，当前修改仍保留在页面中。请重试。");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function saveBasics(value: PersonalProfile["basics"]) {
+    if (!draft) return;
+    setDraft({ ...draft, basics: value });
+    setEditor(null);
+  }
 
   return (
-    <>
-      <div className="page-head">
+    <div className="profile-page">
+      <header className="profile-heading">
         <div>
-          <h1 className="page-title">个人背景与证据</h1>
-          <p className="page-subtitle">基于现有背景信息，展示可用的事实记录与证据状态。缺证据不表示技能失败。</p>
+          <p className="profile-kicker">职业资料</p>
+          <h1>个人背景</h1>
+          <p className="profile-subtitle">维护你的经历和职业概况，让面试准备更贴合你。</p>
         </div>
-        <div className="page-actions">
-          <Link className="btn btn-primary" href="/research/new">用这些背景新建研究</Link>
+        <div className="profile-heading-actions">
+          <span className="profile-updated"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
+          <button className="btn btn-secondary" type="button" disabled title="简历导入功能尚未接入">
+            <Icon name="download" size={16} /> 导入简历 <span className="profile-coming">即将开放</span>
+          </button>
+          <button className="btn btn-primary" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}>
+            <Icon name="plus" size={16} /> 添加经历
+          </button>
         </div>
+      </header>
+
+      {error ? <div className="profile-notice is-error" role="alert">{error}<button type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</button></div> : null}
+      {notice ? <div className="profile-notice is-success" role="status">{notice}</div> : null}
+
+      <section className="profile-section" aria-labelledby="profile-experiences">
+        <div className="profile-section-head">
+          <div><p className="profile-kicker">经历</p><h2 id="profile-experiences">我的经历</h2></div>
+          <button className="btn btn-primary profile-add-mobile" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加经历</button>
+        </div>
+        <div className="profile-tabs" role="tablist" aria-label="经历类型">
+          {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span>{draft?.[item.id].length ?? 0}</span></button>)}
+        </div>
+        {loading ? <div className="profile-loading" role="status">正在读取个人背景…</div> : null}
+        {!loading && !error && entries.length === 0 ? <div className="profile-empty"><h3>还没有{sections.find((item) => item.id === section)?.label}</h3><p>添加一段相关经历，之后可以在准备过程中随时补充和修改。</p><button className="btn btn-secondary" type="button" onClick={() => editEntry(null)}><Icon name="plus" size={16} /> 添加经历</button></div> : null}
+        {!loading && entries.length > 0 ? <div className="profile-entry-list">{entries.map((item) => <article className="profile-entry" key={item.id}>
+          <div className="profile-entry-mark" aria-hidden="true"><Icon name={section === "work" ? "briefcase" : section === "projects" ? "overview" : "file"} size={20} /></div>
+          <div className="profile-entry-title"><h3>{item.title || "未命名经历"}</h3><p>{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>
+          <p className="profile-entry-description">{item.description || "尚未填写经历描述"}</p>
+          <div className="profile-entry-actions"><button className="btn btn-secondary" type="button" onClick={() => editEntry(item)}>编辑</button><button className="btn btn-quiet-danger" type="button" onClick={() => removeEntry(item)}>删除</button></div>
+        </article>)}</div> : null}
+        <button className="profile-add-row" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sections.find((item) => item.id === section)?.label}</button>
+      </section>
+
+      <div className="profile-lower-grid">
+        <section className="profile-section profile-basics">
+          <div className="profile-section-head"><div><p className="profile-kicker">概况</p><h2>基本信息</h2></div><button className="btn btn-secondary" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}><Icon name="person" size={16} /> 编辑</button></div>
+          <dl><div><dt>所在城市</dt><dd>{draft?.basics.city || "尚未填写"}</dd></div><div><dt>期望方向</dt><dd>{draft?.basics.target || "尚未填写"}</dd></div><div className="profile-summary-line"><dt>职业概况</dt><dd>{draft?.basics.summary || "补充一段职业概况，帮助系统更好理解你的经历。"}</dd></div></dl>
+          <p className="profile-reuse-note"><Icon name="info" size={15} /> 个人背景会用于后续的面试准备。</p>
+        </section>
+        <section className="profile-section profile-recent">
+          <div className="profile-section-head"><div><p className="profile-kicker">档案</p><h2>最近保存</h2></div><span className="profile-version">版本 {snapshot?.revision ?? 0}</span></div>
+          {snapshot?.revision ? <p className="profile-recent-copy">当前展示的是你最近保存的个人背景完整版本。</p> : <div className="profile-recent-empty"><p>保存个人背景后，这里会显示最近一次更新时间。</p><Link href="/">返回工作台</Link></div>}
+          <dl className="profile-meta"><div><dt>最近保存</dt><dd>{formatDate(snapshot?.updatedAt)}</dd></div><div><dt>档案版本</dt><dd>{snapshot?.revision ?? 0}</dd></div></dl>
+        </section>
       </div>
 
-      <div className="kpi-strip">
-        <div className="kpi">
-          <span className="kpi-icon" aria-hidden="true">◧</span>
-          <div>
-            <span className="kpi-label">本机事实记录</span>
-            <strong className="kpi-value">{rows.length}</strong>
-            <span className="kpi-note">已记录的内容</span>
-          </div>
-        </div>
-        <div className="kpi">
-          <span className="kpi-icon is-green" aria-hidden="true">✓</span>
-          <div>
-            <span className="kpi-label">已提交到计划</span>
-            <strong className="kpi-value">{submittedCount ? `${submittedCount}` : "0"}</strong>
-            <span className="kpi-note">可用于分析与参考</span>
-          </div>
-        </div>
-        <div className="kpi">
-          <span className="kpi-icon is-blue" aria-hidden="true">◷</span>
-          <div>
-            <span className="kpi-label">证据状态</span>
-            <strong className="kpi-value">{rows.length && insufficientCount === 0 ? "已采纳" : "待完善"}</strong>
-            <span className="kpi-note">{rows.length && insufficientCount === 0 ? "事实均可用于分析" : "仍需更多背景信息"}</span>
-          </div>
-        </div>
-        <div className="kpi">
-          <span className="kpi-icon is-amber" aria-hidden="true">!</span>
-          <div>
-            <span className="kpi-label">证据不足</span>
-            <strong className="kpi-value">{insufficientCount}</strong>
-            <span className="kpi-note">项内容缺少充分证据</span>
-          </div>
-        </div>
-      </div>
+      <footer className="profile-savebar"><span>{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span><button className="btn btn-primary" type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</button></footer>
 
-      <Panel bodyFull>
-        <div className="tabs" role="tablist" aria-label="背景事实分类">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={tab === item.id}
-              onClick={() => setTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        {drafts === null ? <LoadingRegion label="正在读取本机草稿…" /> : null}
-        {drafts !== null && !visible.length ? (
-          <div className="panel-empty">
-            <EmptyState title={rows.length ? "这个分类还没有记录" : "还没有本机背景事实"}>
-              写一条你能说清楚的经历，例如「用 FastAPI 做过两年半的后端服务」。
-            </EmptyState>
-          </div>
-        ) : null}
-        {visible.length ? (
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th scope="col">序号</th>
-                  <th scope="col">事实内容</th>
-                  <th scope="col">证据状态</th>
-                  <th scope="col">更新于</th>
-                  <th scope="col" className="cell-actions">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((draft, index) => (
-                  <tr key={draft.id}>
-                    <td className="tiny muted">{index + 1}</td>
-                    <td>{draft.statement}</td>
-                    <td><span className="tag">{evidenceLabel(draft.evidence)}</span></td>
-                    <td className="tiny muted nowrap">{new Date(draft.updatedAt).toLocaleDateString("zh-CN")}</td>
-                    <td className="cell-actions">
-                      <button
-                        className="link-action is-danger"
-                        type="button"
-                        onClick={() => setDrafts(deleteProfileDraft(draft.id))}
-                      >
-                        删除
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </Panel>
-
-      <Panel title="新增背景事实" caption="一条一件事，最多 500 字">
-        <TextAreaField
-          id="draft-statement"
-          label="事实内容"
-          hint="只写你能说清楚的部分，不要写成能力清单。"
-          maxLength={500}
-          value={statement}
-          error={formError ?? undefined}
-          onChange={(event) => { setStatement(event.target.value); setFormError(null); }}
-          placeholder="例如：用 FastAPI 做过两年半的后端服务"
-        />
-        <div className="form-grid">
-          <SelectField
-            id="draft-evidence"
-            label="证据状态"
-            value={evidence}
-            onChange={(event) => setEvidence(event.target.value as DraftEvidence)}
-          >
-            <option value="self_reported">个人自述</option>
-            <option value="insufficient">证据不足</option>
-          </SelectField>
-        </div>
-        <div className="submit-bar-inline">
-          <button className="btn btn-primary" type="button" onClick={addDraft}>保存到本机</button>
-        </div>
-      </Panel>
-
-      <Panel title="已提交过的背景事实" caption="来自你确认过的研究计划快照">
-        {submitted === null ? <LoadingRegion label="正在读取计划快照…" /> : null}
-        {submittedError ? <ErrorNotice>{submittedError}</ErrorNotice> : null}
-        {submitted && !submitted.length && !submittedError ? (
-          <p className="panel-empty">还没有提交过带背景事实的计划。</p>
-        ) : null}
-        {submitted && submitted.length ? (
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr><th scope="col">背景事实</th><th scope="col">证据状态</th><th scope="col">来自研究</th></tr>
-              </thead>
-              <tbody>
-                {submitted.map((fact) => (
-                  <tr key={`${fact.taskId}-${fact.statement}`}>
-                    <td>{fact.statement}</td>
-                    <td><span className="tag">{evidenceLabel(fact.evidence)}</span></td>
-                    <td><Link className="link-action" href={`/research/${fact.taskId}/plan`}>{fact.goal.slice(0, 24)}…</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </Panel>
-
-      <Callout tone="info" title="数据在哪里">
-        背景事实只保存在本浏览器。只有你在新建研究里提交后才会进入研究计划，可在<Link className="link-action" href="/settings">设置与隐私</Link>清除。
-      </Callout>
-    </>
+      {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}
+    </div>
   );
+}
+
+function ProfileEditor({ editor, basics, onClose, onSaveEntry, onSaveBasics }: {
+  editor: Editor; basics: PersonalProfile["basics"]; onClose: () => void;
+  onSaveEntry: (entry: ProfileEntry) => void; onSaveBasics: (basics: PersonalProfile["basics"]) => void;
+}) {
+  const [entry, setEntry] = useState<ProfileEntry | null>(editor.section === "basics" ? null : { ...editor.entry! });
+  const [basicDraft, setBasicDraft] = useState(basics);
+  const isBasics = editor.section === "basics";
+  return <div className="profile-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+      <header><div><p className="profile-kicker">个人背景</p><h2 id="profile-modal-title">{isBasics ? "编辑基本信息" : entry?.title ? "编辑经历" : "添加经历"}</h2></div><button className="btn btn-icon" type="button" aria-label="关闭" onClick={onClose}><Icon name="close" /></button></header>
+      {isBasics ? <div className="profile-modal-fields"><label>所在城市<input autoFocus maxLength={80} value={basicDraft.city} onChange={(event) => setBasicDraft({ ...basicDraft, city: event.target.value })} /></label><label>期望方向<input maxLength={160} value={basicDraft.target} onChange={(event) => setBasicDraft({ ...basicDraft, target: event.target.value })} /></label><label>职业概况<textarea rows={4} maxLength={1200} value={basicDraft.summary} onChange={(event) => setBasicDraft({ ...basicDraft, summary: event.target.value })} /></label></div> : <div className="profile-modal-fields"><label>名称<input autoFocus maxLength={160} required value={entry?.title ?? ""} onChange={(event) => setEntry({ ...entry!, title: event.target.value })} /></label><label>单位 / 组织<input maxLength={160} value={entry?.organization ?? ""} onChange={(event) => setEntry({ ...entry!, organization: event.target.value })} /></label><label>时间<input maxLength={80} placeholder="例如：2022.06 – 2024.03" value={entry?.period ?? ""} onChange={(event) => setEntry({ ...entry!, period: event.target.value })} /></label><label>经历描述<textarea rows={5} maxLength={2400} value={entry?.description ?? ""} onChange={(event) => setEntry({ ...entry!, description: event.target.value })} /></label></div>}
+      <footer><button className="btn btn-secondary" type="button" onClick={onClose}>取消</button><button className="btn btn-primary" type="button" disabled={!isBasics && !entry?.title.trim()} onClick={() => isBasics ? onSaveBasics(basicDraft) : entry?.title.trim() ? onSaveEntry(entry) : undefined}>{isBasics ? "完成" : "保存经历"}</button></footer>
+    </section>
+  </div>;
 }

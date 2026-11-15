@@ -1891,6 +1891,42 @@ blockquote pre {
   font-weight: 600;
 }
 
+/* Keep the shared mobile navigation rules above this later visual layer. */
+@media (max-width: 720px) {
+  .rail {
+    position: fixed;
+    inset: var(--topbar-height) 0 auto 0;
+    width: auto;
+    max-height: calc(100vh - var(--topbar-height));
+    overflow: auto;
+    padding: 14px 16px 20px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    box-shadow: var(--shadow-float);
+    display: none;
+  }
+
+  .rail[data-open="true"] { display: flex; }
+  .rail-brand, .rail-workspace, .rail-note, .rail-identity { display: flex; align-items: center; }
+  .rail-brand { justify-content: flex-start; padding: 0 6px; }
+  .rail-wordmark, .nav-link span:not(.nav-icon), .rail-identity span:not(.rail-avatar) { display: block; }
+  .rail-workspace { margin: 16px 0; padding: 9px 10px; background: var(--surface-muted); }
+  .rail-nav { width: auto; }
+  .nav-link { justify-content: flex-start; min-height: 44px; padding: 10px; }
+  .main-column { margin-left: 0; }
+  .topbar {
+    position: sticky;
+    inset: 0 auto auto;
+    z-index: 21;
+    height: var(--topbar-height);
+    padding: 0 var(--space-4);
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar .mobile-nav-toggle { display: inline-flex; }
+  .content { padding: var(--space-5) var(--space-4) var(--space-12); }
+}
+
 /* ---------------- comparison matrix (S04) ---------------- */
 
 .matrix-table th:first-child,

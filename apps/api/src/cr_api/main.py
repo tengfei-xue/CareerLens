@@ -23,6 +23,7 @@ from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
 from cr_core.research.report import ReportError, load_task_report
 from cr_core.research.tasks import ResearchTaskError, create_task, get_task
+from cr_core.roles import RoleError, SaveRole, get_role, list_roles, save_role
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext
@@ -150,7 +151,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=[LOCAL_WEB_ORIGIN],
-            allow_methods=["GET", "POST"],
+            allow_methods=["GET", "POST", "PUT"],
             allow_headers=["Content-Type"],
             allow_credentials=False,
         )
@@ -242,6 +243,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if exc.code == "profile_source_not_found":
             return error(request, 422, "PROFILE_SOURCE_NOT_FOUND", "Source version is unavailable")
         return error(request, 422, exc.code.upper(), "Personal background request is invalid")
+
+    @app.exception_handler(RoleError)
+    async def role_error(request: Request, exc: RoleError):
+        if exc.code in {"role_revision_conflict", "role_request_id_conflict"}:
+            return error(
+                request,
+                409,
+                exc.code.upper(),
+                "Role changed or the request id was reused; reload before saving",
+            )
+        return error(request, 422, exc.code.upper(), "Role request is invalid")
 
     def require_memory(request: Request) -> None:
         require_local_host(request)
@@ -394,6 +406,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(replace_profile, engine, controlled_identity(), payload)
+
+    @app.get("/v1/roles")
+    async def read_roles(request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(list_roles, engine, controlled_identity())
+
+    @app.get("/v1/roles/{role_id}")
+    async def read_role(role_id: UUID, request: Request):
+        require_local_host(request)
+        role = await run_in_threadpool(get_role, engine, controlled_identity(), role_id)
+        if role is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        return role
+
+    @app.put("/v1/roles/{role_id}")
+    async def put_role(
+        role_id: UUID,
+        payload: SaveRole,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        if payload.role_id != role_id:
+            raise HTTPException(status_code=422, detail="Role id mismatch")
+        return await run_in_threadpool(save_role, engine, controlled_identity(), payload)
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

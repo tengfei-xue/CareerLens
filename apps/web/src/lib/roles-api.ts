@@ -11,11 +11,13 @@ export type RoleRecord = {
   description: string;
   content_sha256: string;
   created_at: string;
+  archived: boolean;
 };
 
-export type SaveRoleInput = Omit<RoleRecord, "revision" | "content_sha256" | "created_at"> & {
+export type SaveRoleInput = Omit<RoleRecord, "revision" | "content_sha256" | "created_at" | "archived"> & {
   expected_revision: number;
   request_id: string;
+  archived?: boolean;
 };
 
 export class RoleApiError extends Error {
@@ -36,18 +38,30 @@ function role(value: unknown): RoleRecord {
   const data = record(value);
   if (
     typeof data.id !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id) ||
     !Number.isSafeInteger(data.revision) ||
     (data.revision as number) < 1 ||
+    (data.revision as number) > 100000 ||
     typeof data.title !== "string" ||
+    !data.title.trim() || data.title.length > 120 ||
     !(data.company === null || typeof data.company === "string") ||
     !(data.location === null || typeof data.location === "string") ||
     !["manual", "user_url", "platform"].includes(String(data.source_kind)) ||
     !(data.source_url === null || typeof data.source_url === "string") ||
     typeof data.description !== "string" ||
+    !data.description.trim() || data.description.length > 12000 ||
     typeof data.content_sha256 !== "string" ||
     !/^[a-f0-9]{64}$/.test(data.content_sha256) ||
-    typeof data.created_at !== "string"
+    typeof data.created_at !== "string" ||
+    !Number.isFinite(Date.parse(data.created_at)) ||
+    typeof data.archived !== "boolean"
   ) throw new Error("岗位数据格式无法识别");
+  if (data.source_url !== null) {
+    const source = new URL(data.source_url as string);
+    if (!["http:", "https:"].includes(source.protocol) || source.username || source.password) {
+      throw new Error("岗位来源链接无法识别");
+    }
+  }
   return {
     id: data.id,
     revision: data.revision as number,
@@ -59,6 +73,7 @@ function role(value: unknown): RoleRecord {
     description: data.description,
     content_sha256: data.content_sha256,
     created_at: data.created_at,
+    archived: data.archived,
   };
 }
 
@@ -72,8 +87,8 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
   return response.json();
 }
 
-export async function fetchRoles(): Promise<RoleRecord[]> {
-  const data = await request("/v1/roles");
+export async function fetchRoles(archived = false): Promise<RoleRecord[]> {
+  const data = await request(`/v1/roles${archived ? "?archived=true" : ""}`);
   if (!Array.isArray(data)) throw new Error("岗位列表格式无法识别");
   return data.map(role);
 }

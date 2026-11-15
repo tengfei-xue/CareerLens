@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 from pydantic import Field
 from sqlalchemy import Engine, text
 
+from cr_core.research.catalog import uses_model_report
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
 from cr_core.sources.retrieval import EvidenceReference
 from cr_core.sources.snapshot import Contract
@@ -362,11 +363,8 @@ def load_task_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) 
     if task is None:
         raise ReportError("report_not_found")
 
-    model_report = (
-        task["input_schema"] == "profile-plan-v2"
-        or task["task_model"]
-        or task["run_model"]
-        or task["graph_version"] == "research-model-v2"
+    model_report = uses_model_report(
+        task["input_schema"], task["task_model"], task["run_model"], task["graph_version"]
     )
     if model_report:
         if task["current_run_id"] is None:

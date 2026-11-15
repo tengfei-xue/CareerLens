@@ -18,6 +18,7 @@ from cr_core.memory.service import (
     select_facts,
 )
 from cr_core.profile import ProfileError, ReplaceProfile, get_profile, replace_profile
+from cr_core.research.catalog import list_task_catalog
 from cr_core.research.model_plans import get_model_plan
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
@@ -530,6 +531,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return ResearchTaskCreated(
             task_id=handle.task_id, run_id=handle.run_id, generation=handle.generation
         )
+
+    async def catalog_response(request, limit, cursor, query, status, *, results_only=False):
+        require_local_host(request)
+        identity = controlled_identity()
+        try:
+            return await run_in_threadpool(
+                list_task_catalog,
+                engine,
+                identity,
+                limit=limit,
+                cursor=cursor,
+                query=query,
+                status=status,
+                results_only=results_only,
+            )
+        except ResearchTaskError as exc:
+            if exc.code.startswith("invalid_catalog_"):
+                return error(request, 422, "INVALID_CATALOG_QUERY", "Invalid catalog query")
+            raise
+
+    @app.get("/v1/research-tasks")
+    async def research_task_index(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        query: Annotated[str, Query(max_length=200)] = "",
+        status: Annotated[str | None, Query(max_length=24)] = None,
+    ):
+        return await catalog_response(request, limit, cursor, query, status)
+
+    @app.get("/v1/research-results")
+    async def research_result_index(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        query: Annotated[str, Query(max_length=200)] = "",
+        status: Annotated[str | None, Query(max_length=24)] = None,
+    ):
+        return await catalog_response(request, limit, cursor, query, status, results_only=True)
 
     @app.get("/v1/research-tasks/{task_id}")
     async def research_task_status(task_id: UUID, request: Request):

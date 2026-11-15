@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
@@ -58,7 +58,7 @@ class SaveRole(BaseModel):
             or parsed.password is not None
         ):
             raise ValueError("source_url must be an HTTP(S) URL without credentials")
-        return value.strip()
+        return urlunsplit(parsed)
 
 
 def _content(request: SaveRole) -> dict:

@@ -44,11 +44,12 @@ BEGIN
     END IF;
     ready_definition := replace(ready_definition,
         'RETURN public.cr_model_resume_ready();',
-        $patch$IF (SELECT count(*) FROM pg_class c WHERE c.oid IN
-            ('public.profile_versions'::regclass,'public.profile_facts'::regclass)
-            AND c.relrowsecurity AND c.relforcerowsecurity) <> 2
-           OR has_table_privilege('cr_app','profile_versions','SELECT,INSERT,UPDATE,DELETE') IS NOT TRUE
-           OR has_table_privilege('cr_app','profile_facts','SELECT,INSERT,UPDATE,DELETE') IS NOT TRUE
+        $patch$IF NOT (SELECT c.relrowsecurity AND c.relforcerowsecurity
+            FROM pg_class c WHERE c.oid='public.profile_versions'::regclass)
+           OR has_table_privilege('cr_app','profile_versions','SELECT') IS NOT TRUE
+           OR has_table_privilege('cr_app','profile_versions','INSERT') IS NOT TRUE
+           OR has_table_privilege('cr_app','profile_versions','UPDATE') IS TRUE
+           OR has_table_privilege('cr_app','profile_versions','DELETE') IS TRUE
         THEN RETURN false; END IF; RETURN public.cr_model_resume_ready();$patch$);
     EXECUTE ready_definition;
 END $readiness$;

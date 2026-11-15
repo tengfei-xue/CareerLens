@@ -17,6 +17,7 @@ from cr_core.memory.service import (
     list_facts,
     select_facts,
 )
+from cr_core.profile import ProfileError, ReplaceProfile, get_profile, replace_profile
 from cr_core.research.model_plans import get_model_plan
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
@@ -229,6 +230,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status, message = statuses.get(exc.code, (422, "Memory request is invalid"))
         return error(request, status, exc.code.upper(), message)
 
+    @app.exception_handler(ProfileError)
+    async def profile_error(request: Request, exc: ProfileError):
+        if exc.code in {"profile_revision_conflict", "profile_request_id_conflict"}:
+            return error(
+                request,
+                409,
+                exc.code.upper(),
+                "Personal background changed or the request id was reused; reload before saving",
+            )
+        if exc.code == "profile_source_not_found":
+            return error(request, 422, "PROFILE_SOURCE_NOT_FOUND", "Source version is unavailable")
+        return error(request, 422, exc.code.upper(), "Personal background request is invalid")
+
     def require_memory(request: Request) -> None:
         require_local_host(request)
         if not settings.memory_api_enabled or memory_engine is None:
@@ -366,6 +380,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if settings.memory_api_enabled:
         app.include_router(memory_routes)
+
+    @app.get("/v1/profile")
+    async def read_profile(request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(get_profile, engine, controlled_identity())
+
+    @app.put("/v1/profile")
+    async def save_profile(
+        payload: ReplaceProfile,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(replace_profile, engine, controlled_identity(), payload)
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

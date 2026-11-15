@@ -3,7 +3,7 @@ from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
 
-BASELINE_REVISION = "0028_role_versions"
+BASELINE_REVISION = "0029_role_archive"
 
 
 def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: int = 5) -> Engine:

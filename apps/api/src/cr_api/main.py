@@ -408,9 +408,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(replace_profile, engine, controlled_identity(), payload)
 
     @app.get("/v1/roles")
-    async def read_roles(request: Request):
+    async def read_roles(request: Request, archived: bool = False):
         require_local_host(request)
-        return await run_in_threadpool(list_roles, engine, controlled_identity())
+        return await run_in_threadpool(list_roles, engine, controlled_identity(), archived=archived)
 
     @app.get("/v1/roles/{role_id}")
     async def read_role(role_id: UUID, request: Request):

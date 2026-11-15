@@ -28,6 +28,7 @@ class SaveRole(BaseModel):
     location: str | None = Field(default=None, max_length=120)
     source_kind: str = Field(pattern=r"^(manual|user_url|platform)$")
     source_url: str | None = Field(default=None, max_length=2048)
+    archived: bool = False
     description: str = Field(min_length=1, max_length=12000)
 
     @field_validator("title", "description")
@@ -69,13 +70,18 @@ def _content(request: SaveRole) -> dict:
         "source_kind": request.source_kind,
         "source_url": request.source_url,
         "description": request.description,
+        "archived": request.archived,
     }
 
 
 def _digest(request: SaveRole) -> str:
-    encoded = json.dumps(
-        _content(request), ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode("utf-8")
+    content = _content(request)
+    # Preserve hashes and retry identities created before archive support.
+    if not content["archived"]:
+        del content["archived"]
+    encoded = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(
+        "utf-8"
+    )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -97,10 +103,11 @@ def _content_from_version(version: RoleVersion) -> dict:
         "source_kind": version.source_kind,
         "source_url": version.source_url,
         "description": version.description,
+        "archived": version.archived,
     }
 
 
-def list_roles(engine, identity: WorkspaceContext) -> list[dict]:
+def list_roles(engine, identity: WorkspaceContext, *, archived: bool = False) -> list[dict]:
     with workspace_session(engine, identity, read_only=True) as session:
         versions = session.scalars(
             select(RoleVersion)
@@ -113,7 +120,11 @@ def list_roles(engine, identity: WorkspaceContext) -> list[dict]:
         latest = {}
         for version in versions:
             latest.setdefault(version.role_id, _view(version))
-        return list(latest.values())
+        return sorted(
+            [role for role in latest.values() if role["archived"] == archived],
+            key=lambda role: (role["created_at"], str(role["id"])),
+            reverse=True,
+        )
 
 
 def get_role(engine, identity: WorkspaceContext, role_id: UUID) -> dict | None:
@@ -163,6 +174,10 @@ def save_role(engine, identity: WorkspaceContext, request: SaveRole) -> dict:
         revision = current.revision if current else 0
         if revision != request.expected_revision:
             raise RoleError("role_revision_conflict")
+        if revision >= 100000:
+            raise RoleError("role_revision_limit")
+        if current is None and request.archived:
+            raise RoleError("role_not_found")
 
         version = RoleVersion(
             id=uuid4(),

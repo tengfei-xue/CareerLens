@@ -291,6 +291,59 @@ class ProfileVersion(Base):
     )
 
 
+class RoleVersion(Base):
+    __tablename__ = "role_versions"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column()
+    owner_id: Mapped[UUID] = mapped_column()
+    role_id: Mapped[UUID] = mapped_column()
+    revision: Mapped[int] = mapped_column(Integer)
+    request_id: Mapped[UUID] = mapped_column()
+    title: Mapped[str] = mapped_column(String(120))
+    company: Mapped[str | None] = mapped_column(String(120))
+    location: Mapped[str | None] = mapped_column(String(120))
+    source_kind: Mapped[str] = mapped_column(String(24))
+    source_url: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_role_versions_workspace_id"),
+        UniqueConstraint(
+            "workspace_id",
+            "owner_id",
+            "role_id",
+            "revision",
+            name="uq_role_versions_owner_revision",
+        ),
+        UniqueConstraint(
+            "workspace_id", "owner_id", "request_id", name="uq_role_versions_owner_request"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_role_versions_owner",
+        ),
+        CheckConstraint("revision > 0 AND revision <= 100000", name="ck_role_versions_revision"),
+        CheckConstraint("btrim(title) <> ''", name="ck_role_versions_title"),
+        CheckConstraint(
+            "btrim(description) <> '' AND length(description) <= 12000",
+            name="ck_role_versions_description",
+        ),
+        CheckConstraint(
+            "source_kind IN ('manual', 'user_url', 'platform')", name="ck_role_versions_source_kind"
+        ),
+        CheckConstraint(
+            "content_sha256 ~ '^[0-9a-f]{64}$'", name="ck_role_versions_content_sha256"
+        ),
+        CheckConstraint(
+            "source_url IS NULL OR (source_url ~ '^https?://' AND source_url !~ '^https?://[^/]*@')",
+            name="ck_role_versions_source_url",
+        ),
+        Index("ix_role_versions_owner", "workspace_id", "owner_id", "created_at"),
+    )
+
+
 class Chunk(Record, Base):
     __tablename__ = "chunks"
     workspace_id: Mapped[UUID]

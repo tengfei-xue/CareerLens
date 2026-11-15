@@ -11,8 +11,22 @@ export type RoleSnapshot = {
   title: string;
   company: string | null;
   text: string;
+  sourceUrl?: string | null;
   updatedAt: string;
 };
+
+function safeSourceUrl(value: unknown): string | null {
+  const candidate = text(value, 2048);
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    return (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 function parseRole(value: unknown): RoleSnapshot | null {
   if (!isRecord(value)) return null;
@@ -21,7 +35,8 @@ function parseRole(value: unknown): RoleSnapshot | null {
   const body = typeof value.text === "string" ? value.text.trim() : "";
   const updatedAt = timestamp(value.updatedAt);
   if (!TASK_ID_PATTERN.test(id) || !title || !body || body.length > 12000 || !updatedAt) return null;
-  return { id, title, company: text(value.company, 120), text: body, updatedAt };
+  const sourceUrl = safeSourceUrl(value.sourceUrl);
+  return { id, title, company: text(value.company, 120), text: body, sourceUrl, updatedAt };
 }
 
 export function readRoles(storage: StorageLike | null = browserStorage()): RoleSnapshot[] {
@@ -30,7 +45,7 @@ export function readRoles(storage: StorageLike | null = browserStorage()): RoleS
 }
 
 export function saveRole(
-  role: { id?: string; title: string; company?: string | null; text: string },
+  role: { id?: string; title: string; company?: string | null; text: string; sourceUrl?: string | null },
   storage: StorageLike | null = browserStorage(),
   now: Date = new Date(),
 ): RoleSnapshot[] {
@@ -44,6 +59,7 @@ export function saveRole(
     title,
     company: role.company?.trim() || null,
     text: body,
+    sourceUrl: safeSourceUrl(role.sourceUrl),
     updatedAt: now.toISOString(),
   };
   const merged = [next, ...current.filter((item) => item.id !== id)];

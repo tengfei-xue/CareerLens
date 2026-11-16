@@ -1901,6 +1901,9 @@
   .review-decision-actions > span { flex-basis: 100%; }
 }
 @media (max-width: 600px) {
+  .preparation-review .page-head, .preparation-setup .page-head { gap: 12px; }
+  .preparation-review .page-title, .preparation-setup .page-title { font-size: 24px; line-height: 1.35; }
+  .preparation-review .page-actions { width: auto; padding-top: 0; align-self: flex-start; }
   .preparation-steps { gap: 12px; margin-bottom: 20px; font-size: var(--text-12); }
   .preparation-steps li { flex-direction: column; align-items: flex-start; gap: 6px; }
   .preparation-steps li:not(:last-child)::after { display: none; }

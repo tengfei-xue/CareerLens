@@ -157,3 +157,49 @@ def get_role_profile_comparison(
         if profile is None:
             raise PreparationError("profile_not_found")
         return compare_role_to_profile(dict(profile), dict(role))
+
+
+def get_role_preparation_context(
+    engine: Engine, identity: WorkspaceContext, role_id: UUID
+) -> dict[str, object]:
+    """Read the role and profile revisions used by setup from one DB snapshot."""
+    with workspace_session(engine, identity, read_only=True) as session:
+        role = (
+            session.execute(
+                text("""
+                SELECT role_id AS id,revision,title,company,location,source_kind,source_url,
+                       description,content_sha256,archived,created_at
+                FROM role_versions
+                WHERE workspace_id=:workspace AND owner_id=:actor AND role_id=:role
+                ORDER BY revision DESC LIMIT 1
+                """),
+                {"workspace": identity.workspace_id, "actor": identity.actor_id, "role": role_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if role is None or role["archived"]:
+            raise PreparationError("role_not_found")
+        profile = (
+            session.execute(
+                text("""
+                SELECT id,revision,schema_version,content_json AS content,content_sha256,created_at
+                FROM profile_versions
+                WHERE workspace_id=:workspace AND owner_id=:actor
+                ORDER BY revision DESC LIMIT 1
+                """),
+                {"workspace": identity.workspace_id, "actor": identity.actor_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if profile is None:
+            raise PreparationError("profile_not_found")
+        role_value = dict(role)
+        profile_value = dict(profile)
+        return {
+            "schema_version": "role-preparation-context-v1",
+            "role": role_value,
+            "profile": profile_value,
+            "comparison": compare_role_to_profile(profile_value, role_value),
+        }

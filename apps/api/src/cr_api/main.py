@@ -17,7 +17,11 @@ from cr_core.memory.service import (
     list_facts,
     select_facts,
 )
-from cr_core.preparation import PreparationError, get_role_profile_comparison
+from cr_core.preparation import (
+    PreparationError,
+    get_role_preparation_context,
+    get_role_profile_comparison,
+)
 from cr_core.profile import ProfileError, ReplaceProfile, get_profile, replace_profile
 from cr_core.research.catalog import list_task_catalog
 from cr_core.research.model_plans import get_model_plan
@@ -447,6 +451,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_host(request)
         return await run_in_threadpool(
             get_role_profile_comparison, engine, controlled_identity(), role_id
+        )
+
+    @app.get("/v1/roles/{role_id}/preparation-context")
+    async def role_preparation_context(role_id: UUID, request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(
+            get_role_preparation_context, engine, controlled_identity(), role_id
         )
 
     @app.post("/v1/research-plans", status_code=201)

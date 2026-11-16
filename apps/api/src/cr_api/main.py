@@ -42,6 +42,7 @@ from cr_core.profile import (
     list_profile_changes,
     replace_profile,
 )
+from cr_core.research.activity import MAX_SEQUENCE, list_task_activity
 from cr_core.research.catalog import list_task_catalog
 from cr_core.research.model_plans import get_model_plan
 from cr_core.research.planning import PlanContent, ProfileInput
@@ -843,6 +844,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ResearchTaskError as exc:
             if exc.code == "task_not_found":
                 return error(request, 404, "TASK_NOT_FOUND", "Research task not found")
+            raise
+
+    @app.get("/v1/research-tasks/{task_id}/activity")
+    async def research_task_activity(
+        task_id: UUID,
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=100)] = 30,
+        before: Annotated[int | None, Query(ge=1, le=MAX_SEQUENCE)] = None,
+    ):
+        require_local_host(request)
+        identity = controlled_identity()
+        try:
+            return await run_in_threadpool(
+                list_task_activity, engine, identity, task_id, limit=limit, before=before
+            )
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Research task not found")
+            if exc.code == "invalid_activity_query":
+                return error(request, 422, "INVALID_ACTIVITY_QUERY", "Invalid activity query")
             raise
 
     @app.get("/v1/research-tasks/{task_id}/report")

@@ -1,155 +1,188 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
-import PlanEditor from "../../../components/research/plan-editor";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../../../components/ui/page-header";
-import { TextAreaField } from "../../../components/ui/form";
-import { clearSessionTaskId, saveSessionTaskId } from "../../../lib/task-session";
-import { recordTask } from "../../../lib/task-ledger";
-import { ApiError, createResearchTask, resolveRequestIdentity } from "../../../lib/research-api";
+import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
+import {
+  createPreparationPlan, fetchRolePreparationContext, RoleApiError,
+  type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext,
+} from "../../../lib/roles-api";
 
-const STEPS = ["设定目标", "选择范围", "确认计划", "开始研究"];
+const DELIVERABLES: Array<{ id: PreparationDeliverable; title: string; detail: string }> = [
+  { id: "gap_report", title: "岗位能力差距报告", detail: "逐项整理岗位要求与现有经历" },
+  { id: "skill_recommendations", title: "技能提升建议", detail: "围绕暂未提到的要求给出学习重点" },
+  { id: "interview_checklist", title: "面试准备清单", detail: "汇总需要练习和补充的内容" },
+];
 
-function messageFor(error: unknown) {
-  if (error instanceof ApiError) {
-    if (error.status === 404) return "任务或报告暂不可用，请稍后重试。";
-    if (error.status === 409) return "任务标识冲突，请重新提交目标。";
-    if (error.status === 422) return "研究目标无效，请检查后重试。";
-    if (error.status === 403) return "请求未通过本地来源保护，请确认从受控本地工作台访问。";
-    if (error.status >= 500) return "研究服务暂时不可用，请稍后重试。";
+function requestMessage(error: unknown): string {
+  if (error instanceof RoleApiError) {
+    if (error.status === 404) return "岗位已不可用，请返回目标岗位重新选择。";
+    if (error.status === 409) return "岗位或个人背景已更新，请刷新准备重点后再保存。";
+    if (error.status === 422) return "提交内容未通过校验，请检查选择后重试。";
+    if (error.status >= 500) return "准备服务暂时不可用，已保留你的选择。";
   }
-  return "网络连接暂时不可用，请重试。";
+  return "网络连接暂时不可用，已保留你的选择。";
 }
 
 export default function NewResearchPage() {
-  const router = useRouter();
-  const [goal, setGoal] = useState("");
-  const [sourceUrls, setSourceUrls] = useState([""]);
-  const [taskId, setTaskId] = useState<string | null>(null);
-  const [submittedGoal, setSubmittedGoal] = useState<string | null>(null);
-  const [submittedSources, setSubmittedSources] = useState<string[] | null>(null);
+  const [roleId, setRoleId] = useState<string | null>(null);
+  const [queryReady, setQueryReady] = useState(false);
+  const [context, setContext] = useState<RolePreparationContext | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<"missing_role" | "profile" | "role" | "service" | null>(roleId ? null : "missing_role");
+  const [selected, setSelected] = useState<PreparationDeliverable[]>(["gap_report", "interview_checklist"]);
+  const [duration, setDuration] = useState<600 | 1200>(600);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState<PreparationPlanReceipt | null>(null);
+  const requestId = useRef<string | null>(null);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const selectedSources = sourceUrls.map((url) => url.trim()).filter(Boolean);
-    if (!goal.trim() || busy) return;
-    const previous = taskId && submittedGoal && submittedSources
-      ? { taskId, goal: submittedGoal, sourceUrls: submittedSources }
-      : null;
-    const identity = resolveRequestIdentity(previous, goal.trim(), selectedSources, () => crypto.randomUUID(), error ? "retry" : "new");
-    setSubmittedGoal(identity.goal);
-    setSubmittedSources(identity.sourceUrls);
-    setTaskId(identity.taskId);
-    saveSessionTaskId(identity.taskId);
+  const load = useCallback(async () => {
+    if (!queryReady) return;
+    if (!roleId) { setLoadError("missing_role"); setLoading(false); return; }
+    setLoading(true);
+    setLoadError(null);
     setError(null);
-    setBusy(true);
+    setReceipt(null);
     try {
-      const created = await createResearchTask(identity.taskId, goal.trim(), selectedSources);
-      saveSessionTaskId(created.task_id);
-      recordTask({ taskId: created.task_id, kind: "task", goal: goal.trim() });
-      router.push(`/research/${created.task_id}`);
-    } catch (reason) {
-      setError(messageFor(reason));
-      setBusy(false);
-    }
+      setContext(await fetchRolePreparationContext(roleId));
+    } catch (cause) {
+      setContext(null);
+      setLoadError(cause instanceof RoleApiError && cause.status === 409 ? "profile" : cause instanceof RoleApiError && cause.status === 404 ? "role" : "service");
+    } finally { setLoading(false); }
+  }, [queryReady, roleId]);
+
+  useEffect(() => {
+    setRoleId(new URLSearchParams(window.location.search).get("roleId"));
+    setQueryReady(true);
+  }, []);
+  useEffect(() => { if (queryReady) void load(); }, [load, queryReady]);
+
+  function toggleDeliverable(id: PreparationDeliverable) {
+    setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+    setReceipt(null);
+    setError(null);
+    requestId.current = null;
   }
 
-  const selectedSources = sourceUrls.map((url) => url.trim()).filter(Boolean);
-  const sourcesChanged = Boolean(submittedSources) && JSON.stringify(selectedSources) !== JSON.stringify(submittedSources);
-  const goalChanged = Boolean(submittedGoal) && submittedGoal !== goal.trim();
-  const locked = busy || (Boolean(taskId) && Boolean(error));
-  void clearSessionTaskId;
-  void sourcesChanged;
-  void goalChanged;
-  void locked;
+  async function save() {
+    if (!context || saving || selected.length === 0) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await createPreparationPlan({
+        request_id: requestId.current ?? (requestId.current = crypto.randomUUID()),
+        role_id: context.role.id,
+        role_revision: context.role.revision,
+        role_sha256: context.role.content_sha256,
+        profile_revision: context.profile.revision,
+        profile_sha256: context.profile.content_sha256,
+        deliverables: selected,
+        time_budget_seconds: duration,
+      });
+      setReceipt(saved);
+    } catch (cause) {
+      setError(requestMessage(cause));
+      if (cause instanceof RoleApiError && cause.status === 409) {
+        setLoadError("service");
+        setContext(null);
+      }
+    } finally { setSaving(false); }
+  }
+
+  const related = context?.comparison.requirements.filter((item) => item.status === "related_background").length ?? 0;
+  const unknown = context?.comparison.requirements.filter((item) => item.status === "not_mentioned").length ?? 0;
 
   return (
-    <>
+    <div className="preparation-setup">
       <PageHeader
-        title="新建研究"
-        subtitle="通过四步向导，设定研究目标并生成个性化研究计划"
+        eyebrow={<Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link>}
+        title="设置本次面试准备"
+        subtitle="确认本次需要的内容和 Agent 任务时长。岗位与个人背景由系统自动对照。"
       />
 
-      <ol className="stepper" aria-label="研究步骤">
-        {STEPS.map((label, index) => (
-          <li key={label} className={index === 0 ? "is-active" : undefined}>
-            <span className="step-index" aria-hidden="true">{index + 1}</span>
-            <span>{label}</span>
-            {index < STEPS.length - 1 ? <span className="step-line" aria-hidden="true" /> : null}
-          </li>
-        ))}
-      </ol>
+      {loading ? <LoadingRegion label="正在读取岗位与个人背景…" detail="准备重点来自已保存版本" /> : null}
+      {!loading && loadError === "missing_role" ? (
+        <EmptyState title="先选择一个目标岗位">本次准备需要对应一份明确的岗位要求。<Link className="btn btn-primary" href="/roles">选择目标岗位</Link></EmptyState>
+      ) : null}
+      {!loading && loadError === "profile" ? (
+        <EmptyState title="先完善个人背景">保存个人经历后，系统才能整理与岗位相关的准备重点。<Link className="btn btn-primary" href="/profile">完善个人背景</Link></EmptyState>
+      ) : null}
+      {!loading && loadError === "role" ? (
+        <ErrorNotice title="目标岗位暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>该岗位可能已归档或已更新，请重新选择。</ErrorNotice>
+      ) : null}
+      {!loading && loadError === "service" ? (
+        <ErrorNotice title="无法读取最新准备重点" actions={<button className="btn btn-secondary" type="button" onClick={() => void load()}>重新读取</button>}>{error ?? "连接恢复后重试；本次选择仍会保留。"}</ErrorNotice>
+      ) : null}
 
-      <PlanEditor
-        onTrack={(id) => {
-          saveSessionTaskId(id);
-          recordTask({ taskId: id, kind: "task", goal: null });
-          router.push(`/research/${id}`);
-        }}
-        onCreated={(id) => {
-          recordTask({ taskId: id, kind: "plan", goal: null });
-          router.push(`/research/${id}/plan`);
-        }}
-        resume={false}
-      />
-
-      <details className="disclosure plain-disclosure">
-        <summary>只有目标和来源时，可以直接排队（不生成计划）</summary>
-        <form onSubmit={submit} className="alt-path-body">
-          <TextAreaField
-            id="goal"
-            label="研究目标"
-            hint={`${goal.length} / 4000`}
-            value={goal}
-            maxLength={4000}
-            placeholder="描述你想研究的岗位、技术或问题"
-            required
-            disabled={locked}
-            onChange={(event) => setGoal(event.target.value)}
-          />
-          <fieldset className="field-set" disabled={locked}>
-            <legend className="field-label">来源地址（1–3 个）</legend>
-            <p className="field-hint">目前只支持 langchain-ai/langgraph 仓库固定 commit 的 Markdown（.md）文件地址。</p>
-            {sourceUrls.map((url, index) => (
-              <div className="source-line" key={index}>
-                <label className="visually-hidden" htmlFor={`source-${index}`}>来源 {index + 1}</label>
-                <input
-                  id={`source-${index}`}
-                  className="control"
-                  type="url"
-                  value={url}
-                  maxLength={2048}
-                  placeholder="https://raw.githubusercontent.com/langchain-ai/langgraph/{commit}/README.md"
-                  onChange={(event) => setSourceUrls((values) => values.map((item, i) => (i === index ? event.target.value : item)))}
-                  style={{ fontFamily: "var(--font-mono)", fontSize: 13 }}
-                />
-                {sourceUrls.length > 1 ? (
-                  <button
-                    className="link-action is-danger"
-                    type="button"
-                    onClick={() => setSourceUrls((values) => values.filter((_, i) => i !== index))}
-                  >
-                    移除
-                  </button>
-                ) : null}
-              </div>
-            ))}
-            {sourceUrls.length < 3 ? (
-              <button className="btn btn-secondary btn-sm" type="button" onClick={() => setSourceUrls((values) => [...values, ""])}>
-                添加来源
-              </button>
-            ) : null}
-          </fieldset>
-          <div className="wizard-footer">
-            <span className="tiny muted">提交后立即进入执行队列，不会生成待确认计划。</span>
-            <button className="btn btn-secondary" type="submit" disabled={busy || !goal.trim()}>直接排队</button>
+      {!loading && context ? <>
+        <section className="setup-role-context" aria-label="当前目标岗位">
+          <span className="setup-context-label">本次目标岗位</span>
+          <div className="setup-role-title">
+            <strong>{context.role.title}</strong>
+            {context.role.company ? <span>{context.role.company}</span> : null}
           </div>
-          {error ? <p className="field-error" role="alert">{error}</p> : null}
-        </form>
-      </details>
-    </>
+          <div className="setup-context-meta">
+            <span>岗位版本 {context.role.revision}</span>
+            <span>个人背景版本 {context.profile.revision}</span>
+            <span>找到相关经历 {related} 项</span>
+            <span>背景暂未提到 {unknown} 项</span>
+          </div>
+          <p>“背景暂未提到”表示当前资料没有对应内容，不代表你不具备这项能力。</p>
+        </section>
+
+        <section className="setup-focus" aria-labelledby="setup-focus-heading">
+          <div className="setup-section-heading">
+            <div><span className="setup-step">系统整理</span><h2 id="setup-focus-heading">本次准备重点</h2></div>
+            <Link href={`/roles/${encodeURIComponent(context.role.id)}`}>查看完整岗位对照</Link>
+          </div>
+          {context.comparison.requirements.length ? <ul className="setup-focus-list">
+            {context.comparison.requirements.slice(0, 5).map((item) => <li key={`${item.line}-${item.text}`}>
+              <span className={item.status === "related_background" ? "focus-mark is-related" : "focus-mark"} aria-hidden="true" />
+              <span>{item.text}</span>
+              <small>{item.status === "related_background" ? `关联经历：${item.profile_entries.map((entry) => entry.title).join("、")}` : "当前个人背景暂未提到"}</small>
+            </li>)}
+          </ul> : <p className="setup-focus-empty">岗位原文中没有可整理的分项要求。请返回岗位详情补充原文。</p>}
+        </section>
+
+        <fieldset className="setup-choice-group" disabled={saving || Boolean(receipt)}>
+          <legend><span>01</span>需要哪些产出</legend>
+          <p className="setup-field-hint">至少选择一项，准备重点不需要重复填写。</p>
+          <div className="setup-deliverables">
+            {DELIVERABLES.map((item) => <label className="setup-deliverable" key={item.id}>
+              <input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggleDeliverable(item.id)} />
+              <span><strong>{item.title}</strong><small>{item.detail}</small></span>
+            </label>)}
+          </div>
+          {selected.length === 0 ? <p className="setup-validation" role="alert">请至少选择一项产出。</p> : null}
+        </fieldset>
+
+        <fieldset className="setup-choice-group setup-duration-group" disabled={saving || Boolean(receipt)}>
+          <legend><span>02</span>Agent 本次任务时长上限</legend>
+          <p className="setup-field-hint">这是单次 Agent 执行时长，不是你每周的学习时间，也不代表任务一定完成。</p>
+          <div className="setup-duration-options">
+            {[600, 1200].map((seconds) => <label className="setup-duration-option" key={seconds}>
+              <input type="radio" name="duration" checked={duration === seconds} onChange={() => { setDuration(seconds as 600 | 1200); setReceipt(null); }} />
+              <span><strong>{seconds / 60} 分钟</strong><small>{seconds === 600 ? "较短任务" : "较长任务"}</small></span>
+            </label>)}
+          </div>
+        </fieldset>
+
+        {error && !loadError ? <ErrorNotice title="保存未完成">{error}</ErrorNotice> : null}
+        {saving ? <LoadingRegion label="正在保存本次准备设置…" /> : null}
+        {receipt ? <div className="setup-saved-receipt" role="status" aria-live="polite">
+          <span className="receipt-mark" aria-hidden="true">✓</span>
+          <div><strong>本次准备设置已保存</strong><p>已固定岗位版本 {receipt.snapshot.role.revision} 与个人背景版本 {receipt.snapshot.profile.revision}。当前保存的是准备草案，尚未生成执行计划。</p></div>
+          <code>版本摘要 {receipt.digest.slice(0, 12)}</code>
+        </div> : null}
+
+        <footer className="setup-footer">
+          <Link className="btn btn-secondary" href={`/roles/${encodeURIComponent(context.role.id)}`}>返回岗位对照</Link>
+          {receipt ? <button className="btn btn-secondary" type="button" onClick={() => { setReceipt(null); setError(null); }}>修改设置</button> : null}
+          <button className="btn btn-primary" type="button" disabled={!selected.length || saving || Boolean(receipt)} onClick={() => void save()}>{saving ? "正在保存…" : "保存本次准备设置"}</button>
+        </footer>
+      </> : null}
+    </div>
   );
 }

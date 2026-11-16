@@ -1542,3 +1542,70 @@
   .saved-role-actions { grid-column:auto; flex-wrap:wrap; justify-content:flex-start; gap:12px; }
   .saved-role-updated { display:none; }
 }
+
+/* Single-role interview preparation setup */
+.preparation-setup { max-width: 980px; margin-inline: auto; }
+.preparation-setup .page-head { margin-bottom: 24px; }
+.preparation-setup .page-eyebrow a { color: var(--action); text-decoration: none; }
+.setup-role-context { padding: 18px 20px 16px; border: 1px solid var(--line); border-left: 3px solid var(--action); background: var(--paper); }
+.setup-context-label { color: var(--ink-muted); font-size: var(--text-12); }
+.setup-role-title { display: flex; align-items: baseline; gap: 12px; margin-top: 6px; color: var(--ink); }
+.setup-role-title strong { font-size: var(--text-18); font-weight: var(--weight-title); }
+.setup-role-title span { color: var(--ink-secondary); font-size: var(--text-14); }
+.setup-context-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; color: var(--ink-secondary); font-size: var(--text-12); }
+.setup-role-context > p { margin: 10px 0 0; color: var(--ink-muted); font-size: var(--text-12); line-height: 1.55; }
+.setup-focus { margin: 22px 0 26px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.setup-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.setup-section-heading > div { display: flex; align-items: baseline; gap: 10px; }
+.setup-step { color: var(--action); font-size: var(--text-12); font-weight: var(--weight-section); }
+.setup-section-heading h2 { margin: 0; color: var(--ink); font-size: var(--text-16); font-weight: var(--weight-section); }
+.setup-section-heading > a { color: var(--action); font-size: var(--text-12); text-decoration: none; }
+.setup-focus-list { display: grid; gap: 0; margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line-quiet); }
+.setup-focus-list li { display: grid; grid-template-columns: 10px minmax(0, 1.4fr) minmax(160px, .8fr); align-items: baseline; gap: 12px; padding: 11px 4px; border-bottom: 1px solid var(--line-quiet); color: var(--ink-secondary); font-size: var(--text-13); line-height: 1.5; }
+.focus-mark { width: 7px; height: 7px; border: 1px solid var(--warning); border-radius: 50%; background: var(--warning-tint); }
+.focus-mark.is-related { border-color: var(--action); background: var(--action-tint); }
+.setup-focus-list small { color: var(--ink-muted); font-size: var(--text-12); }
+.setup-focus-empty { margin: 12px 0 0; color: var(--ink-muted); font-size: var(--text-13); }
+.setup-choice-group { min-width: 0; margin: 0; padding: 0 0 22px; border: 0; border-bottom: 1px solid var(--line); }
+.setup-choice-group + .setup-choice-group { margin-top: 22px; }
+.setup-choice-group legend { display: flex; align-items: baseline; gap: 10px; padding: 0; color: var(--ink); font-size: var(--text-16); font-weight: var(--weight-section); }
+.setup-choice-group legend span { color: var(--action); font-size: var(--text-12); font-weight: var(--weight-section); }
+.setup-field-hint { margin: 5px 0 14px 33px; color: var(--ink-muted); font-size: var(--text-12); line-height: 1.55; }
+.setup-deliverables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.setup-deliverable, .setup-duration-option { display: flex; align-items: flex-start; gap: 11px; min-width: 0; padding: 14px 14px 13px; border: 1px solid var(--line); background: var(--paper); cursor: pointer; }
+.setup-deliverable:has(input:checked), .setup-duration-option:has(input:checked) { border-color: var(--action); background: var(--action-tint); }
+.setup-deliverable input, .setup-duration-option input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--action); }
+.setup-deliverable > span, .setup-duration-option > span { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.setup-deliverable strong, .setup-duration-option strong { color: var(--ink); font-size: var(--text-13); font-weight: var(--weight-section); }
+.setup-deliverable small, .setup-duration-option small { color: var(--ink-muted); font-size: var(--text-12); line-height: 1.45; }
+.setup-validation { margin: 10px 0 0 33px; color: var(--danger); font-size: var(--text-12); }
+.setup-duration-options { display: flex; gap: 10px; margin-left: 33px; }
+.setup-duration-option { min-width: 190px; align-items: center; }
+.setup-duration-option > span { gap: 3px; }
+.setup-saved-receipt { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: 20px; padding: 14px 16px; border: 1px solid #b9d3c8; background: #eef5f1; }
+.receipt-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--action); color: white; font-size: 14px; }
+.setup-saved-receipt strong { color: var(--ink); font-size: var(--text-13); }
+.setup-saved-receipt p { margin: 4px 0 0; color: var(--ink-secondary); font-size: var(--text-12); line-height: 1.5; }
+.setup-saved-receipt code { color: var(--ink-muted); font-size: 11px; }
+.setup-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.setup-footer > :first-child { margin-right: auto; }
+.setup-footer button:disabled { cursor: not-allowed; opacity: .55; }
+@media (max-width: 760px) {
+  .setup-deliverables { grid-template-columns: minmax(0, 1fr); }
+  .setup-deliverable { padding: 12px; }
+  .setup-focus-list li { grid-template-columns: 10px minmax(0, 1fr); gap: 6px 10px; }
+  .setup-focus-list small { grid-column: 2; }
+  .setup-context-meta { gap: 7px 14px; }
+}
+@media (max-width: 520px) {
+  .setup-role-context { padding: 14px; }
+  .setup-role-title { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .setup-section-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .setup-field-hint, .setup-validation { margin-left: 0; }
+  .setup-duration-options { margin-left: 0; }
+  .setup-duration-option { min-width: 0; flex: 1; }
+  .setup-saved-receipt { grid-template-columns: 28px minmax(0, 1fr); }
+  .setup-saved-receipt code { grid-column: 2; }
+  .setup-footer { flex-wrap: wrap; }
+  .setup-footer > :first-child { flex-basis: 100%; margin-right: 0; }
+}

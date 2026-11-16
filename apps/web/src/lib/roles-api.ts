@@ -117,6 +117,70 @@ export type RolePreparationContext = {
   comparison: RoleProfileComparison;
 };
 
+export type PreparationDeliverable =
+  | "gap_report"
+  | "skill_recommendations"
+  | "interview_checklist";
+
+export type CreatePreparationPlanInput = {
+  request_id: string;
+  role_id: string;
+  role_revision: number;
+  role_sha256: string;
+  profile_revision: number;
+  profile_sha256: string;
+  deliverables: PreparationDeliverable[];
+  time_budget_seconds: 600 | 1200;
+};
+
+export type PreparationPlanReceipt = {
+  id: string;
+  created_at: string;
+  snapshot: {
+    schema_version: "interview-preparation-plan-v1";
+    role: { id: string; revision: number; title: string; company: string | null };
+    profile: { version_id: string; revision: number };
+    preparation_focus: Array<{
+      line: number; role_requirement: string; status: "related_background" | "not_mentioned";
+      related_background: Array<{ id: string; title: string }>;
+    }>;
+    deliverables: PreparationDeliverable[];
+    time_budget_seconds: 600 | 1200;
+    generation: { kind: "deterministic_saved_text_comparison"; external_processing: false };
+  };
+  digest: string;
+};
+
+export async function createPreparationPlan(
+  input: CreatePreparationPlanInput,
+): Promise<PreparationPlanReceipt> {
+  const data = record(await request("/v1/interview-preparation-plans", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  }));
+  const snapshot = record(data.snapshot);
+  const role = record(snapshot.role);
+  const profile = record(snapshot.profile);
+  const generation = record(snapshot.generation);
+  if (typeof data.id !== "string" || typeof data.created_at !== "string" ||
+      !Number.isFinite(Date.parse(data.created_at)) || typeof data.digest !== "string" ||
+      !/^[a-f0-9]{64}$/.test(data.digest) ||
+      snapshot.schema_version !== "interview-preparation-plan-v1" ||
+      role.id !== input.role_id || role.revision !== input.role_revision ||
+      typeof role.title !== "string" ||
+      !(role.company === null || typeof role.company === "string") ||
+      profile.revision !== input.profile_revision ||
+      !Array.isArray(snapshot.preparation_focus) ||
+      JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables) ||
+      snapshot.time_budget_seconds !== input.time_budget_seconds ||
+      generation.kind !== "deterministic_saved_text_comparison" ||
+      generation.external_processing !== false) {
+    throw new Error("面试准备草案回执格式无法识别");
+  }
+  return data as unknown as PreparationPlanReceipt;
+}
+
 export async function fetchRolePreparationContext(id: string): Promise<RolePreparationContext> {
   const data = record(await request("/v1/roles/" + encodeURIComponent(id) + "/preparation-context"));
   const profile = record(data.profile);

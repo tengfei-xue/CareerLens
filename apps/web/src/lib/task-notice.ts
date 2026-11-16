@@ -50,8 +50,8 @@ export default function TaskNotice({ status }: { status: TaskState | null }) {
   }
   if (status.status === "paused" || status.status === "cancelled") {
     return createElement("p", { className: "notice", role: "status" }, status.status === "paused"
-      ? "任务已暂停，尚未完成研究。请保留任务 ID，核对当前状态后再决定后续操作。"
-      : "任务已取消，不代表研究成功。请保留任务 ID，核对已有记录后再决定后续操作。");
+      ? "任务已暂停，准备尚未完成。请核对当前状态后选择继续执行或取消任务。"
+      : "任务已取消，准备尚未完成。已有记录会保留，可在技术信息中查看任务编号。");
   }
   if (status.status === "reconciling") {
     // UNKNOWN is authoritative: the model result cannot be established, the

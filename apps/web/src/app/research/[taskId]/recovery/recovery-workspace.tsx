@@ -62,7 +62,9 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
     <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
     <TaskTabs taskId={taskId} reportAvailable={reportAvailable && fresh} />
     <PageHeader eyebrow="中断处理" title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}
-      subtitle={statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。" : summary?.detail ?? "正在核对当前任务与保存的方案。"}
+      subtitle={statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。" : status?.status === "queued" || status?.status === "running"
+        ? "任务已进入执行流程。返回任务进展可自动查看更新，也可以在本页重新读取状态。"
+        : summary?.detail ?? "正在核对当前任务与保存的方案。"}
       actions={<><button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void load()}><Icon name="refresh" size={14} />{busy ? "读取中…" : "重新读取状态"}</button>
         <Link className="btn btn-secondary" href={`/research/${taskId}`}>返回任务进展</Link></>} />
     {statusError ? <ErrorNotice title="状态读取没有完成">{statusError}</ErrorNotice> : null}

@@ -436,8 +436,15 @@ def request_pause(
 
 
 def resume_task(
-    engine: Engine, identity: WorkspaceContext, task_id: UUID, *, resume_key: str | None = None
+    engine: Engine,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    *,
+    resume_key: str | None = None,
+    expected_version: int | None = None,
 ) -> None:
+    if expected_version is not None and (type(expected_version) is not int or expected_version < 1):
+        raise ResearchTaskError("invalid_task_version")
     with workspace_session(engine, identity) as session:
         recovery = session.execute(
             text(
@@ -458,10 +465,24 @@ def resume_task(
             raise ResearchTaskError("resume_key_required")
         from cr_core.research.model_resume import resume_model_publish
 
+        if expected_version is not None:
+            raise ResearchTaskError("model_recovery_required")
         resume_model_publish(engine, identity, task_id, recovery.current_run_id, resume_key)
         return
     with workspace_session(engine, identity) as session:
-        _guard_profile_owner(session, identity, task_id)
+        current = _guard_profile_owner(
+            session, identity, task_id, expected_version=expected_version
+        )
+        if expected_version is not None:
+            if (
+                current.input_snapshot.get("schema_version") == "profile-plan-v2"
+                or current.graph_version != "research-v1"
+                or current.task_model
+                or current.run_model
+            ):
+                raise ResearchTaskError("model_recovery_required")
+            if current.status != "paused":
+                raise ResearchTaskError("task_not_resumable")
         row = session.execute(
             text("""
             SELECT t.current_run_id,t.owner_id,r.input_snapshot,t.model_ledger_required task_model,

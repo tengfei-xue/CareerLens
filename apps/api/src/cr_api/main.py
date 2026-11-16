@@ -54,6 +54,7 @@ from cr_core.research.tasks import (
     get_task,
     request_cancel,
     request_pause,
+    resume_task,
 )
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveRole, get_role, list_roles, save_role
@@ -165,6 +166,11 @@ class DecideProfilePlan(BaseModel):
 class ControlResearchTask(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     action: Literal["pause", "cancel"]
+    expected_version: StrictInt = Field(ge=1, le=2147483647)
+
+
+class ResumeResearchTask(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
     expected_version: StrictInt = Field(ge=1, le=2147483647)
 
 
@@ -882,6 +888,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "plan_decision_required",
             }:
                 return error(request, 409, exc.code.upper(), "Task control requires a fresh status")
+            raise
+        return Response(status_code=204)
+
+    @app.post("/v1/research-tasks/{task_id}/resume", status_code=204)
+    async def resume_research_task(
+        task_id: UUID,
+        payload: ResumeResearchTask,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        try:
+            await run_in_threadpool(
+                resume_task, engine, identity, task_id, expected_version=payload.expected_version
+            )
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
+            if exc.code in {
+                "task_version_conflict",
+                "task_not_resumable",
+                "model_recovery_required",
+                "plan_not_confirmed",
+                "model_result_unknown",
+                "resume_key_required",
+            }:
+                return error(
+                    request, 409, exc.code.upper(), "Task cannot be resumed through this operation"
+                )
             raise
         return Response(status_code=204)
 

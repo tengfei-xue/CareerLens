@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import PageHeader, { Panel } from "../../components/ui/page-header";
+import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
-import { CapabilityGap } from "../../components/ui/status";
+import LibraryTabs from "../../components/sources/library-tabs";
 import { SearchInput } from "../../components/ui/toolbar";
-import { EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
 import { readLedger } from "../../lib/task-ledger";
+import "./sources.css";
 
 type SourceRow = {
   key: string;
@@ -19,6 +21,8 @@ type SourceRow = {
   chunks: number;
   tasks: Array<{ taskId: string; goal: string }>;
   claimIndexes: number[];
+  sourceId: string;
+  versionId: string;
 };
 
 export default function SourcesLibraryPage() {
@@ -26,6 +30,8 @@ export default function SourcesLibraryPage() {
   const [scanned, setScanned] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const entries = readLedger().slice(0, 12);
@@ -48,7 +54,7 @@ export default function SourcesLibraryPage() {
           const commit = locator.find((item) => item.label === "提交")?.value ?? null;
           const link = locator.find((item) => item.label === "源码链接")?.href ?? null;
           const key = `${file}|${citation.source_version_id}`;
-          const group = groups.get(key) ?? { key, file, commit, link, chunks: 0, tasks: [], claimIndexes: [] };
+          const group = groups.get(key) ?? { key, file, commit, link, chunks: 0, tasks: [], claimIndexes: [], sourceId: citation.source_id, versionId: citation.source_version_id };
           group.chunks += 1;
           if (!group.tasks.some((task) => task.taskId === entry.taskId)) {
             group.tasks.push({ taskId: entry.taskId, goal: entry.goal ?? report.body_json.goal });
@@ -58,7 +64,7 @@ export default function SourcesLibraryPage() {
         }
       });
     });
-    setError(reports === 0 ? "已记录的任务都没有可读报告；来源只在报告生成后才会出现。" : null);
+    setError(reports === 0 ? "已记录的任务暂时没有可读成果，可在成果生成后重新扫描。" : reports < entries.length ? "部分成果尚不可读，以下仅展示成功读取的引用。" : null);
     setRows([...groups.values()].sort((a, b) => b.chunks - a.chunks));
   }, []);
 
@@ -70,18 +76,21 @@ export default function SourcesLibraryPage() {
   return (
     <>
       <PageHeader
-        eyebrow="研究资料"
-        title="研究资料库"
-        subtitle="统一管理研究报告实际引用过的来源文件，支持筛选与查看源码。"
+        title="学习资料"
+        subtitle="查找面试准备所需的资料，保存有用的链接和笔记。"
         actions={<button className="btn btn-primary" type="button" onClick={() => void load()}>重新扫描</button>}
       />
+      <LibraryTabs />
+      <Callout title="自动查找暂未接通">联网检索服务配置完成后，可按目标岗位和准备方向自动查找资料。你现在可以收藏链接、写笔记，或查看下方已有成果使用过的资料。</Callout>
+      <div className="source-library-tools"><Link href="/sources/saved" className="btn btn-secondary">管理我的收藏</Link></div>
+      <p className="saved-notice" role="status" aria-live="polite">{notice}</p>
 
       {rows === null ? <LoadingRegion label="正在读取已记录任务的报告引用…" /> : null}
-      {error ? <ErrorNotice title="没有可汇总的引用">{error}</ErrorNotice> : null}
+      {error ? <ErrorNotice title="部分资料暂不可读">{error}</ErrorNotice> : null}
 
       {rows && !rows.length && !error ? (
-        <EmptyState title="还没有被引用的来源" actions={<Link className="btn btn-primary" href="/research/new">新建研究</Link>}>
-          完成一次带来源的研究后，报告里的引用会汇总到这里。
+        <EmptyState title="还没有可汇总的资料" actions={<Link className="btn btn-primary" href="/sources/saved">添加资料</Link>}>
+          你可以先保存自己的学习链接；准备任务完成后，成果引用也会汇总到这里。
         </EmptyState>
       ) : null}
 
@@ -100,7 +109,7 @@ export default function SourcesLibraryPage() {
                   <th scope="col">来源文件</th>
                   <th scope="col">固定提交</th>
                   <th scope="col">被引用</th>
-                  <th scope="col">涉及研究</th>
+                  <th scope="col">相关准备任务</th>
                   <th scope="col" className="cell-actions">源码</th>
                 </tr>
               </thead>
@@ -122,7 +131,16 @@ export default function SourcesLibraryPage() {
                     </td>
                     <td className="cell-actions">
                       {row.link
-                        ? <a className="link-action" href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a>
+                        ? <><a className="link-action" href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a>
+                          <button type="button" className="link-action" disabled={saving !== null} onClick={async () => {
+                            setSaving(row.key);
+                            try {
+                              await saveResource(crypto.randomUUID(), { expected_revision: 0, title: row.file.slice(0,160), url: row.link,
+                                category: "", note: "", tags: [], source_id: row.sourceId, source_version_id: row.versionId });
+                              setNotice("已加入我的收藏，可继续添加分类和备注。");
+                            } catch (cause) { setNotice(resourceErrorMessage(cause)); }
+                            finally { setSaving(null); }
+                          }}>{saving === row.key ? "正在收藏…" : "收藏"}</button></>
                         : <span className="tiny muted">无链接</span>}
                     </td>
                   </tr>
@@ -134,9 +152,7 @@ export default function SourcesLibraryPage() {
         </>
       ) : null}
 
-      <CapabilityGap>
-        后端没有资料库或文档上传接口。研究资料只能来自研究执行时读取的公开来源，这里只做汇总展示，不能新增、编辑或删除来源。
-      </CapabilityGap>
+      <p className="tiny muted">此处汇总本浏览器最近12项准备任务的成果引用，不代表全网搜索结果；我的收藏独立保存在当前用户工作区。</p>
     </>
   );
 }

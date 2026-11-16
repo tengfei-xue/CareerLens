@@ -1,0 +1,163 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import PageHeader from "../../../components/ui/page-header";
+import SideDrawer, { ConfirmDialog } from "../../../components/ui/overlays";
+import { TextAreaField, TextField } from "../../../components/ui/form";
+import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
+import { FilterSelect, SearchInput } from "../../../components/ui/toolbar";
+import LibraryTabs from "../../../components/sources/library-tabs";
+import SavedList from "../../../components/sources/saved-list";
+import { fetchSavedResources, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
+  type ResourcePage, type SavedResource } from "../../../lib/saved-resources-api";
+import "../sources.css";
+
+type Draft = { id: string; revision: number; title: string; url: string; category: string; note: string;
+  tagsText: string; isLink: boolean; sourceId: string | null; sourceVersionId: string | null };
+
+export default function SavedResourcesPage() {
+  const [page, setPage] = useState<ResourcePage | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string | undefined>();
+  const [kind, setKind] = useState<"" | "link" | "note">("");
+  const [offset, setOffset] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<SavedResource | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const busy = useRef(false);
+  const original = useRef("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setListError(null);
+    const timer = window.setTimeout(() => {
+      void fetchSavedResources({ query, category, kind: kind || undefined, offset })
+        .then((result) => { if (active) setPage(result); })
+        .catch(() => { if (active) setListError("暂时无法读取收藏。已显示的内容为上次结果，请重试。"); })
+        .finally(() => { if (active) setLoading(false); });
+    }, 180);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [query, category, kind, offset, refresh]);
+
+  const closeDraft = useCallback(() => {
+    if (busy.current) return;
+    if (draft && JSON.stringify(draft) !== original.current && !window.confirm("资料尚未保存，确定放弃修改吗？")) return;
+    setDraft(null);
+  }, [draft]);
+
+  function open(row?: SavedResource, isLink = true) {
+    const next: Draft = row ? { id: row.id, revision: row.revision, title: row.title, url: row.url ?? "",
+      category: row.category, note: row.note, tagsText: row.tags.join("、"), isLink: row.url !== null,
+      sourceId: row.source_id, sourceVersionId: row.source_version_id }
+      : { id: crypto.randomUUID(), revision: 0, title: "", url: "", category: category ?? "", note: "", tagsText: "",
+        isLink, sourceId: null, sourceVersionId: null };
+    original.current = JSON.stringify(next);
+    setError(null); setConflict(false); setDraft(next);
+  }
+  function change(values: Partial<Draft>) { setDraft((current) => current ? { ...current, ...values } : current); }
+
+  async function save() {
+    if (!draft || busy.current || conflict) return;
+    const tags = [...new Set(draft.tagsText.split(/[、,，]/).map((value) => value.trim()).filter(Boolean))];
+    if (!draft.title.trim() || (draft.isLink ? !safeResourceUrl(draft.url.trim()) : !draft.note.trim())) {
+      setError(draft.isLink ? "请填写资料标题和有效的 HTTP 或 HTTPS 链接。" : "请填写笔记标题和内容。"); return;
+    }
+    if (tags.length > 8 || tags.some((tag) => tag.length > 32)) { setError("最多添加8个标签，每个标签不超过32字。"); return; }
+    busy.current = true; setSaving(true); setError(null);
+    try {
+      await saveResource(draft.id, { expected_revision: draft.revision, title: draft.title.trim(),
+        url: draft.isLink ? draft.url.trim() : null, category: draft.category.trim(), note: draft.note.trim(), tags,
+        source_id: draft.sourceId, source_version_id: draft.sourceVersionId });
+      setDraft(null); setNotice("资料已保存至我的收藏。"); setOffset(0); setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(resourceErrorMessage(cause));
+      setConflict(cause instanceof ResourceApiError && cause.status === 409 && cause.code !== "SAVED_RESOURCE_DUPLICATE_URL");
+    } finally { busy.current = false; setSaving(false); }
+  }
+  async function remove() {
+    if (!removing || busy.current) return;
+    busy.current = true; setSaving(true); setRemoveError(null);
+    try {
+      await removeResource(removing.id, removing.revision);
+      setRemoving(null); setOffset(0); setRefresh((value) => value + 1); setNotice("已移除收藏，历史成果引用不受影响。");
+    } catch (cause) { setRemoveError(resourceErrorMessage(cause)); }
+    finally { busy.current = false; setSaving(false); }
+  }
+  const categories = page?.categories ?? [];
+  const allCount = categories.reduce((sum, item) => sum + item.count, 0);
+
+  return <>
+    <PageHeader title="学习资料" subtitle="保存对你有用的链接和笔记，按准备方向整理。" actions={
+      <button className="btn btn-primary" type="button" onClick={() => open()}>添加资料</button>
+    } />
+    <LibraryTabs saved />
+    <div className="saved-toolbar toolbar">
+      <SearchInput value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
+      <FilterSelect label="资料分类" value={category ?? "__all__"} onChange={(value) => { setCategory(value === "__all__" ? undefined : value); setOffset(0); }}
+        options={[{ value: "__all__", label: "全部分类" }, ...categories.map((item) => ({ value: item.name, label: item.name || "未分类" }))]} />
+      <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as typeof kind); setOffset(0); }}
+        options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }]} />
+      <span className="toolbar-spacer" />
+      <button className="btn btn-ghost" type="button" onClick={() => open(undefined, false)}>写笔记</button>
+    </div>
+    <p className="saved-notice" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
+    {listError ? <ErrorNotice title="收藏暂时无法更新">{listError}<button className="link-action" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></ErrorNotice> : null}
+    <section className="saved-workspace" aria-label="我的收藏" aria-busy={loading}>
+      <aside className="saved-categories" aria-label="收藏分类">
+        <button type="button" className={category === undefined ? "is-active" : ""} aria-pressed={category === undefined}
+          onClick={() => { setCategory(undefined); setOffset(0); }}><span>全部收藏</span><span>{page ? allCount : "—"}</span></button>
+        {categories.map((item) => <button type="button" key={item.name} className={category === item.name ? "is-active" : ""} aria-pressed={category === item.name}
+          onClick={() => { setCategory(item.name); setOffset(0); }}><span>{item.name || "未分类"}</span><span>{item.count}</span></button>)}
+      </aside>
+      <div className="saved-main">
+        {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
+        {page?.items.length ? <SavedList rows={page.items} onOpen={open} onRemove={(row) => { setRemoveError(null); setRemoving(row); }} /> : null}
+        {page && !page.items.length && !loading && !listError ? <EmptyState title={query || category !== undefined || kind ? "没有找到匹配的资料" : "把有用的资料留在这里"}
+          actions={query || category !== undefined || kind ? <button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setOffset(0); }}>清除筛选</button>
+            : <button className="btn btn-primary" type="button" onClick={() => open()}>添加第一个链接</button>}>
+          {query || category !== undefined || kind ? "试试其他关键词或分类。" : "添加一个链接，或写下项目排查和面试准备中的笔记。"}
+        </EmptyState> : null}
+        {page && (offset > 0 || page.total > page.limit) ? <div className="saved-pagination">
+          <span className="tiny muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
+          <button className="btn btn-secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</button>
+          <button className="btn btn-secondary" type="button" disabled={loading || offset + page.limit >= page.total || offset + page.limit > 10000} onClick={() => setOffset(offset + page.limit)}>下一页</button>
+        </div> : null}
+        <p className="saved-footnote">收藏不代表已学习；移除收藏不会改写历史成果的引用。</p>
+      </div>
+    </section>
+    <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isLink ? "添加链接" : "写笔记"}
+      caption="仅你可见 · 保存后可继续调整分类和备注" onClose={closeDraft}
+      footer={<><button className="btn btn-secondary" type="button" disabled={saving} onClick={closeDraft}>取消</button>
+        <button className="btn btn-primary" type="submit" form="saved-resource-form" disabled={saving || conflict}>{saving ? "正在保存…" : "保存资料"}</button></>}>
+      {draft ? <form id="saved-resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        {error ? <ErrorNotice title="资料尚未保存">{error}{conflict ? <p><button className="link-action" type="button" onClick={() => { setRefresh((value) => value + 1); setNotice("最新列表已重新读取；当前输入仍保留，请复制后再关闭并编辑最新资料。"); }}>刷新列表，保留输入</button></p> : null}</ErrorNotice> : null}
+        <fieldset disabled={saving} className="saved-fields">
+          {!draft.revision ? <div className="saved-kind"><button className="btn btn-secondary" type="button" aria-pressed={draft.isLink} onClick={() => change({ isLink: true })}>粘贴链接</button>
+            <button className="btn btn-secondary" type="button" aria-pressed={!draft.isLink} onClick={() => change({ isLink: false })}>写笔记</button></div> : null}
+          <TextField label="资料标题" id="saved-title" value={draft.title} onChange={(e) => change({ title: e.target.value })} maxLength={160} required />
+          {draft.isLink ? <TextField label="资料链接" id="saved-url" type="url" value={draft.url} onChange={(e) => change({ url: e.target.value })} maxLength={2048} required
+            hint="保存链接不会自动抓取网页正文。" /> : null}
+          {draft.revision > 0 && draft.isLink && safeResourceUrl(draft.url) ? <p><a className="link-action" href={draft.url} target="_blank" rel="noopener noreferrer">在新标签页打开链接 ↗</a></p> : null}
+          <TextField label="分类（选填）" id="saved-category" value={draft.category} onChange={(e) => change({ category: e.target.value })} maxLength={48} list="saved-category-options" placeholder="例如：检索评估" />
+          <datalist id="saved-category-options">{categories.filter((item) => item.name).map((item) => <option key={item.name} value={item.name} />)}</datalist>
+          <TextAreaField label={draft.isLink ? "备注（选填）" : "笔记内容"} id="saved-note" value={draft.note} onChange={(e) => change({ note: e.target.value })} maxLength={12000} rows={8} required={!draft.isLink} />
+          <TextField label="标签（选填）" id="saved-tags" value={draft.tagsText} onChange={(e) => change({ tagsText: e.target.value })} maxLength={270} hint="以逗号或顿号分隔，最多8个。" />
+          {draft.sourceVersionId ? <p className="tiny muted">已关联固定的任务引用版本。编辑备注不会改变引用内容。</p> : null}
+        </fieldset>
+      </form> : null}
+    </SideDrawer>
+    <ConfirmDialog open={removing !== null} title="移除这项收藏？" confirmLabel="移除收藏" danger busy={saving}
+      onConfirm={() => void remove()} onClose={() => { if (!busy.current) setRemoving(null); }}>
+      <p>{removing?.title}</p><p>它会从你的收藏中移除，原始资料和历史成果中的引用会保留。</p>
+      {removeError ? <ErrorNotice title="尚未移除">{removeError}</ErrorNotice> : null}
+    </ConfirmDialog>
+  </>;
+}

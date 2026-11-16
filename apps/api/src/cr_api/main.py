@@ -17,6 +17,7 @@ from cr_core.memory.service import (
     list_facts,
     select_facts,
 )
+from cr_core.preparation import PreparationError, get_role_profile_comparison
 from cr_core.profile import ProfileError, ReplaceProfile, get_profile, replace_profile
 from cr_core.research.catalog import list_task_catalog
 from cr_core.research.model_plans import get_model_plan
@@ -256,6 +257,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return error(request, 422, exc.code.upper(), "Role request is invalid")
 
+    @app.exception_handler(PreparationError)
+    async def preparation_error(request: Request, exc: PreparationError):
+        if exc.code == "role_not_found":
+            return error(request, 404, "ROLE_NOT_FOUND", "Target role is unavailable")
+        if exc.code == "profile_not_found":
+            return error(request, 409, "PROFILE_NOT_FOUND", "Save your personal background first")
+        return error(request, 422, "PREPARATION_INVALID", "Preparation request is invalid")
+
     def require_memory(request: Request) -> None:
         require_local_host(request)
         if not settings.memory_api_enabled or memory_engine is None:
@@ -432,6 +441,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if payload.role_id != role_id:
             raise HTTPException(status_code=422, detail="Role id mismatch")
         return await run_in_threadpool(save_role, engine, controlled_identity(), payload)
+
+    @app.get("/v1/roles/{role_id}/profile-comparison")
+    async def compare_role_profile(role_id: UUID, request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(
+            get_role_profile_comparison, engine, controlled_identity(), role_id
+        )
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

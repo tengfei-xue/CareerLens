@@ -65,8 +65,7 @@ export default function PrivacyPage() {
     </section>
     <section className="settings-section" aria-labelledby="export-heading">
       <h2 id="export-heading">导出与删除</h2>
-      <div className="settings-data-action"><div><strong>导出个人数据</strong><p id="export-description">下载当前工作区中属于你的背景与岗位历史、准备计划、收藏、任务、已发布成果、引用及已有授权和用量记录，格式为 JSON。</p><p>包含个人信息，请妥善保管。不含原始简历文件、共享资料原文件、未发布成果或浏览器记录；不会删除服务端数据。</p><Link href="/results">逐份导出成果</Link></div><button type="button" className="btn btn-secondary" disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</button></div>
-      <p className={exportFailed ? "notice" : "settings-clean-result"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p>
+      <div className="settings-data-action"><div><strong>导出个人数据</strong><p id="export-description">下载当前工作区中属于你的背景与岗位历史、准备计划、收藏、任务、已发布成果、引用、长期记忆、使用偏好及已有授权和用量记录，格式为 JSON。</p><p>包含个人信息，请妥善保管。不含原始简历文件、共享资料原文件、未发布成果或浏览器记录；不会删除服务端数据。</p><Link href="/results">逐份导出成果</Link><p className={exportFailed ? "notice" : "settings-clean-result"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p></div><button type="button" className="btn btn-secondary" disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</button></div>
       <div className="settings-data-action"><div><strong>删除服务端个人数据</strong><p>当前尚未提供统一删除流程。下方清理仅影响本浏览器，不会删除背景、岗位、任务或成果。</p></div><button type="button" className="btn btn-secondary" disabled>统一删除暂不可用</button></div>
     </section>
     <section className="settings-section" aria-labelledby="local-heading">

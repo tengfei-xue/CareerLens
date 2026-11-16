@@ -41,7 +41,7 @@
   .saved-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .saved-table table.data, .saved-table tbody, .saved-table tr { display: block; width: 100%; }
   .saved-table tr { padding: 16px; border-bottom: 1px solid var(--line); }
-  .saved-table table.data td { display: block; border: 0; padding: 4px 0; }
+  .saved-table table.data td { display: block; height: auto; border: 0; padding: 4px 0; }
   .saved-table td[data-label]::before { content: attr(data-label) "："; color: var(--secondary); }
   .saved-note-preview { display: inline; }
   .saved-row-actions { display: flex !important; gap: 20px; }

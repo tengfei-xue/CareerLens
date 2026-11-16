@@ -101,8 +101,8 @@ export default function SavedResourcesPage() {
     <LibraryTabs saved />
     <div className="saved-toolbar toolbar">
       <SearchInput value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
-      <FilterSelect label="资料分类" value={category ?? "__all__"} onChange={(value) => { setCategory(value === "__all__" ? undefined : value); setOffset(0); }}
-        options={[{ value: "__all__", label: "全部分类" }, ...categories.map((item) => ({ value: item.name, label: item.name || "未分类" }))]} />
+      <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}
+        options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
       <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as typeof kind); setOffset(0); }}
         options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }]} />
       <span className="toolbar-spacer" />

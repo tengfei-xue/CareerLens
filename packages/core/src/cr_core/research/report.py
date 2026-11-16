@@ -11,6 +11,7 @@ from pydantic import Field
 from sqlalchemy import Engine, text
 
 from cr_core.research.catalog import uses_model_report
+from cr_core.research.preparation_report import PreparationReport
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
 from cr_core.sources.retrieval import EvidenceReference
 from cr_core.sources.snapshot import Contract
@@ -40,6 +41,9 @@ class ReportPayload(Contract):
     goal: str = Field(min_length=1, max_length=4000)
     claims: list[ReportClaimPayload]
     unknowns: list[str]
+    preparation: PreparationReport | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 @dataclass(frozen=True)

@@ -26,8 +26,15 @@
 }
 @media (max-width: 720px) {
   .task-catalog-table { margin: 0; }
-  .task-catalog-table table.data { min-width: 680px; }
-  .task-catalog-table td:first-child { min-width: 260px; }
+  .task-catalog-table table.data { min-width: 0; }
+  .task-catalog-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .task-catalog-table tbody { display: block; }
+  .task-catalog-table tbody tr { display: grid; grid-template-columns: 1fr auto; padding: 18px; border-bottom: 1px solid var(--line); }
+  .task-catalog-table tbody tr:last-child { border-bottom: 0; }
+  .task-catalog-table table.data tbody td { padding: 6px 0; border: 0; }
+  .task-catalog-table td:first-child { grid-column: 1 / -1; min-width: 0; }
+  .task-catalog-table td.cell-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .task-catalog-table .row-sub { overflow-wrap: anywhere; }
   .task-catalog-table .row-title { text-decoration: underline; text-underline-offset: 3px; }
   .rail { width: auto; align-items: stretch; padding: 16px; }
   .rail-nav { min-height: 0; gap: 6px; }

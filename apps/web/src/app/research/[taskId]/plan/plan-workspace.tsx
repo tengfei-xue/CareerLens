@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PlanEditor from "../../../../components/research/plan-editor";
 import PreparationPlanReview from "../../../../components/research/preparation-plan-review";
 import TaskTabs from "../../../../components/research/task-tabs";
@@ -20,7 +20,9 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
   const [modelPlan, setModelPlan] = useState<ModelPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const readEpoch = useRef(0);
   const load = useCallback(async () => {
+    const epoch = ++readEpoch.current;
     setLoading(true); setError(null); setPlan(null); setModelPlan(null);
     try {
       let value: ProfilePlan;
@@ -29,14 +31,15 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
         if (!(cause instanceof ApiError) || cause.status !== 404) throw cause;
         const v2 = await fetchModelPlan(taskId);
         if (v2.task_id !== taskId) throw new Error("Invalid task");
-        setModelPlan(v2); return;
+        if (readEpoch.current === epoch) setModelPlan(v2);
+        return;
       }
       if (value.task_id !== taskId) throw new Error("Invalid task");
-      setPlan(value);
-    } catch { setError("无法读取任务方案。请重试，或返回准备任务查看当前状态。"); }
-    finally { setLoading(false); }
+      if (readEpoch.current === epoch) setPlan(value);
+    } catch { if (readEpoch.current === epoch) setError("无法读取任务方案。请重试，或返回准备任务查看当前状态。"); }
+    finally { if (readEpoch.current === epoch) setLoading(false); }
   }, [taskId]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { readEpoch.current++; }; }, [load]);
   const track = useCallback((id: string) => {
     saveSessionTaskId(id); recordTask({ taskId: id, kind: "task", goal: null });
     router.push(`/research/${encodeURIComponent(id)}`);

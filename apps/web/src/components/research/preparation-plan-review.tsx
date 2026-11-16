@@ -6,7 +6,7 @@ import PreparationSteps from "./preparation-steps";
 import Icon from "../ui/icon";
 import PageHeader from "../ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../ui/states";
-import { assertPreparationDraft, clearSetupDraft, PREPARATION_OUTPUTS, saveSetupDraft } from "../../lib/preparation-setup";
+import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt } from "../../lib/preparation-setup";
 import { ApiError, decideProfilePlan, fetchProfilePlan, type ProfilePlan } from "../../lib/research-api";
 import { fetchPreparationPlan, type PreparationPlanReceipt } from "../../lib/roles-api";
 
@@ -28,6 +28,8 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
   const [disclosure, setDisclosure] = useState(false);
   const busyRef = useRef(false);
   const alive = useRef(true);
+  const readEpoch = useRef(0);
+  const uncertainAttempt = useRef<ConfirmationAttempt | null>(null);
   const dialog = useRef<HTMLDialogElement | null>(null);
   const binding = plan.snapshot.preparation!;
   const pending = plan.snapshot.plan.status === "pending_confirmation";
@@ -38,18 +40,19 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
 
   useEffect(() => {
     alive.current = true;
+    const epoch = ++readEpoch.current;
     void fetchPreparationPlan(initialPlan.snapshot.preparation!.draft_id).then((value) => {
       assertPreparationDraft(initialPlan, value);
-      if (alive.current) {
+      if (alive.current && readEpoch.current === epoch) {
         setDraft(value);
         if (initialPlan.snapshot.plan.status === "pending_confirmation") saveSetupDraft({
           roleId: value.snapshot.role.id, selected: value.snapshot.deliverables, duration: value.snapshot.time_budget_seconds,
           identity: null, draftId: value.id,
         });
       }
-    }).catch(() => { if (alive.current) setError("未能核对原始准备设置，请重新读取后再确认。"); })
-      .finally(() => { if (alive.current) setLoading(false); });
-    return () => { alive.current = false; };
+    }).catch(() => { if (alive.current && readEpoch.current === epoch) setError("未能核对原始准备设置，请重新读取后再确认。"); })
+      .finally(() => { if (alive.current && readEpoch.current === epoch) setLoading(false); });
+    return () => { alive.current = false; readEpoch.current++; };
   }, [initialPlan]);
   useEffect(() => {
     const node = dialog.current;
@@ -58,12 +61,16 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
   }, [disclosure]);
 
   async function readCurrent(trackConfirmed = false) {
+    const epoch = ++readEpoch.current;
     const current = await fetchProfilePlan(plan.task_id);
     if (current.task_id !== plan.task_id || !current.snapshot.preparation) throw new Error("方案身份不一致");
     const saved = await fetchPreparationPlan(current.snapshot.preparation.draft_id);
     assertPreparationDraft(current, saved);
-    if (!alive.current) return;
-    setPlan(current); setDraft(saved); setUnknown(false); setConsent(null);
+    if (!alive.current || readEpoch.current !== epoch) return;
+    const unresolved = confirmationStillUnknown(uncertainAttempt.current, current);
+    if (!unresolved) uncertainAttempt.current = null;
+    setPlan(current); setDraft(saved); setUnknown(unresolved); setConsent(null);
+    if (unresolved) setError("确认请求尚未有最终结果，当前仍显示待确认。请稍后重新读取状态；核实前不能再次确认。");
     if (trackConfirmed && current.snapshot.plan.status === "confirmed") { clearSetupDraft(); onTrack(current.task_id); }
     return current;
   }
@@ -86,11 +93,14 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
       setPlan(result); clearSetupDraft(); onTrack(result.task_id);
     } catch (cause) {
       if (!alive.current) return;
+      uncertainAttempt.current = cause instanceof ApiError && cause.status >= 400 && cause.status < 500 ? null :
+        { revision: plan.snapshot.plan.revision, digest: plan.digest };
       setConsent(null); setUnknown(true);
       // The decision may have committed even when its response was lost. Read before allowing another write.
       try {
         const latest = await readCurrent(true);
-        if (latest?.snapshot.plan.status !== "confirmed" && alive.current) setError(message(cause));
+        if (latest && latest.snapshot.plan.status !== "confirmed" && alive.current &&
+            !confirmationStillUnknown(uncertainAttempt.current, latest)) setError(message(cause));
       } catch {
         if (alive.current) setError("确认结果暂时无法核实。请先重新读取当前状态，再决定下一步，避免重复提交。");
       }

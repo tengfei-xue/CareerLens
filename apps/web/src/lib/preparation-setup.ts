@@ -57,3 +57,9 @@ export function assertPreparationDraft(plan: ProfilePlan, draft: PreparationPlan
     throw new Error("方案与准备设置的版本不一致，请重新读取。");
   }
 }
+
+export type ConfirmationAttempt = { revision: number; digest: string };
+export function confirmationStillUnknown(attempt: ConfirmationAttempt | null, current: ProfilePlan): boolean {
+  return Boolean(attempt && current.snapshot.plan.status === "pending_confirmation" &&
+    current.snapshot.plan.revision === attempt.revision && current.digest === attempt.digest);
+}

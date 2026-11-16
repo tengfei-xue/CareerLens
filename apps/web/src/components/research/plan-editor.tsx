@@ -108,13 +108,13 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
     if (value.snapshot.plan.status === "confirmed") {
       clearSessionProfilePlanId();
       saveSessionTaskId(value.task_id);
-      onTrack(value.task_id);
+      if (!reviewOnly) onTrack(value.task_id);
     } else if (value.snapshot.plan.status === "pending_confirmation") {
       saveSessionProfilePlanId(value.task_id);
     } else {
       clearSessionProfilePlanId();
     }
-  }, [onTrack]);
+  }, [onTrack, reviewOnly]);
 
   async function perform(action: () => Promise<ProfilePlan>): Promise<ProfilePlan | null> {
     if (busy) return null;
@@ -176,7 +176,10 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
       const latest = await fetchProfilePlan(taskId).catch(() => null);
       if (latest) {
         adopt(latest);
-        if (latest.snapshot.plan.status === decision) setError(null);
+        if (latest.snapshot.plan.status === decision) {
+          setError(null);
+          if (decision === "confirmed" && reviewOnly) onTrack(latest.task_id);
+        }
       }
       setBusy(false);
     }

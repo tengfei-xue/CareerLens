@@ -1,0 +1,194 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import PreparationSteps from "../../../components/research/preparation-steps";
+import PageHeader from "../../../components/ui/page-header";
+import Icon from "../../../components/ui/icon";
+import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
+import { fetchPreferences } from "../../../lib/preferences-api";
+import { clearSetupDraft, PREPARATION_OUTPUTS, readSetupDraft, resolvePreparationRequest, saveSetupDraft, type SetupDraft } from "../../../lib/preparation-setup";
+import { ApiError, convertPreparationPlan } from "../../../lib/research-api";
+import { saveSessionProfilePlanId } from "../../../lib/task-session";
+import { recordTask } from "../../../lib/task-ledger";
+import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, RoleApiError,
+  type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext } from "../../../lib/roles-api";
+
+function requestMessage(error: unknown): string {
+  if (error instanceof RoleApiError || error instanceof ApiError) {
+    if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "当前资料库还没有可用于这个岗位的相关资料。草案已保存，可稍后重试；暂时无法生成执行方案。";
+    if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
+    if (error.status === 404) return "岗位或草案已不可用，请返回目标岗位重新选择。";
+    if (error.status === 409) return "岗位、个人背景或草案版本已变化。请重新读取最新准备重点，原草案仍保留。";
+    if (error.status === 422) return "这份准备设置暂时无法生成任务方案。草案和选择已保留，请检查后重试。";
+  }
+  return "暂时无法连接准备服务，已保留本次选择。请重试同一请求。";
+}
+
+export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId: string | null; draftId: string | null; newDraft: boolean }) {
+  const router = useRouter();
+  const [context, setContext] = useState<RolePreparationContext | null>(null);
+  const [receipt, setReceipt] = useState<PreparationPlanReceipt | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<"missing_role" | "profile" | "role" | "service" | null>(null);
+  const [selected, setSelected] = useState<PreparationDeliverable[]>(["gap_report", "interview_checklist"]);
+  const [duration, setDuration] = useState<600 | 1200>(600);
+  const [preferenceWarning, setPreferenceWarning] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const durationChosen = useRef(false);
+  const busy = useRef(false);
+  const identity = useRef<SetupDraft["identity"]>(null);
+  const mounted = useRef(true);
+  const initial = useRef(false);
+  const recoveryId = useRef(draftId);
+
+  const load = useCallback(async (recoverId: string | null) => {
+    setLoading(true); setLoadError(null); setError(null); setStale(false);
+    try {
+      if (recoverId) {
+        const saved = await fetchPreparationPlan(recoverId);
+        if (!mounted.current) return;
+        if (roleId && saved.snapshot.role.id !== roleId) throw new Error("草案岗位不一致");
+        setReceipt(saved); setContext(null); setSelected(saved.snapshot.deliverables);
+        setDuration(saved.snapshot.time_budget_seconds); durationChosen.current = true;
+      } else if (roleId) {
+        const current = await fetchRolePreparationContext(roleId);
+        if (!mounted.current) return;
+        setContext(current); setReceipt(null);
+      } else { setLoadError("missing_role"); }
+    } catch (cause) {
+      if (!mounted.current) return;
+      setContext(null);
+      setLoadError(cause instanceof RoleApiError && cause.code === "PROFILE_NOT_FOUND" ? "profile" :
+        cause instanceof RoleApiError && cause.status === 404 ? "role" : "service");
+      setError(requestMessage(cause));
+    } finally { if (mounted.current) setLoading(false); }
+  }, [roleId]);
+
+  useEffect(() => {
+    mounted.current = true;
+    if (!initial.current) {
+      initial.current = true;
+      if (newDraft) {
+        const saved = roleId ? readSetupDraft(roleId) : null;
+        clearSetupDraft();
+        if (saved) saveSetupDraft({ ...saved, identity: null, draftId: null });
+        router.replace(roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}` : "/research/new");
+      } else {
+        const saved = roleId ? readSetupDraft(roleId) : null;
+        if (saved) {
+          setSelected(saved.selected); setDuration(saved.duration);
+          durationChosen.current = true; identity.current = saved.identity;
+        }
+        recoveryId.current = draftId ?? saved?.draftId ?? null;
+        void load(recoveryId.current);
+      }
+    }
+    return () => { mounted.current = false; };
+  }, [draftId, load, newDraft, roleId, router]);
+  useEffect(() => {
+    let active = true;
+    void fetchPreferences().then((value) => {
+      if (active && !durationChosen.current) setDuration(value.time_budget_seconds);
+    }).catch(() => { if (active) setPreferenceWarning(true); });
+    return () => { active = false; };
+  }, []);
+
+  const role = receipt?.snapshot.role ?? context?.role;
+  const profileRevision = receipt?.snapshot.profile.revision ?? context?.profile.revision;
+  const focus = receipt ? receipt.snapshot.preparation_focus.map((item) => ({
+    line: item.line, text: item.role_requirement, status: item.status, profile_entries: item.related_background,
+  })) : context?.comparison.requirements ?? [];
+
+  function remember(choices: PreparationDeliverable[], seconds: 600 | 1200, saved = receipt) {
+    if (role) saveSetupDraft({ roleId: role.id, selected: choices, duration: seconds, identity: identity.current, draftId: saved?.id ?? null });
+  }
+  function changeDeliverable(id: PreparationDeliverable) {
+    durationChosen.current = true;
+    const next = selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id];
+    identity.current = null; setSelected(next); setError(null); remember(next, duration, null);
+  }
+  async function save() {
+    if (busy.current || saving || !role || !selected.length || (!context && !receipt) || stale) return;
+    busy.current = true; durationChosen.current = true; setSaving(true); setError(null);
+    try {
+      let saved = receipt;
+      if (!saved && context) {
+        const payload = { role_id: context.role.id, role_revision: context.role.revision, role_sha256: context.role.content_sha256,
+          profile_revision: context.profile.revision, profile_sha256: context.profile.content_sha256,
+          deliverables: selected, time_budget_seconds: duration };
+        identity.current = resolvePreparationRequest(identity.current, payload);
+        saveSetupDraft({ roleId: role.id, selected, duration, identity: identity.current, draftId: null });
+        saved = await createPreparationPlan({ ...payload, request_id: identity.current.requestId });
+        if (!mounted.current) return;
+        setReceipt(saved); remember(selected, duration, saved);
+      }
+      if (!saved) return;
+      const plan = await convertPreparationPlan(saved.id, saved.digest);
+      if (!mounted.current) return;
+      saveSessionProfilePlanId(plan.task_id);
+      recordTask({ taskId: plan.task_id, kind: "plan", goal: plan.snapshot.request.goal });
+      router.push(`/research/${encodeURIComponent(plan.task_id)}/plan`);
+    } catch (cause) {
+      if (mounted.current) {
+        setError(requestMessage(cause));
+        if ((cause instanceof ApiError || cause instanceof RoleApiError) && cause.status === 409) setStale(true);
+      }
+    } finally { busy.current = false; if (mounted.current) setSaving(false); }
+  }
+
+  return <div className="preparation-setup">
+    <PageHeader eyebrow={<Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link>}
+      title="设置本次面试准备" subtitle="岗位与个人背景自动对照，你只需要选择产出内容和本次任务时长。" />
+    <PreparationSteps current={1} />
+    {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
+    {!loading && loadError === "missing_role" ? <EmptyState title="先选择一个目标岗位" actions={<Link className="btn btn-primary" href="/roles">选择目标岗位</Link>}>面试准备需要对应一份明确的岗位要求。</EmptyState> : null}
+    {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
+    {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
+    {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<button className="btn btn-secondary" onClick={() => void load(recoveryId.current)}>重新读取</button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
+    {!loading && !loadError && role ? <>
+      <section className="setup-role-context" aria-label="当前目标岗位">
+        <span className="setup-context-label">本次目标岗位</span>
+        <div className="setup-role-title"><strong>{role.title}</strong>{role.company ? <span>{role.company}</span> : null}</div>
+        <div className="setup-context-meta"><span>岗位版本 {role.revision}</span><span>个人背景版本 {profileRevision}</span><Link href="/profile">查看个人背景</Link></div>
+      </section>
+      <section className="setup-focus" aria-labelledby="setup-focus-heading">
+        <div className="setup-section-heading"><div><span className="setup-step">系统整理</span><h2 id="setup-focus-heading">本次准备重点</h2></div>
+          <Link href={`/roles/${encodeURIComponent(role.id)}`}>查看完整岗位对照</Link></div>
+        {focus.length ? <ul className="setup-focus-list">{focus.slice(0, 4).map((item) => <li key={item.line}>
+          <span className={item.status === "related_background" ? "focus-mark is-related" : "focus-mark"} aria-hidden="true" />
+          <span>{item.text}</span><small>{item.status === "related_background" ? `关联经历：${item.profile_entries.map((entry) => entry.title).join("、")}` : "当前背景暂未提到，可补充相关经历"}</small>
+        </li>)}</ul> : <p className="setup-focus-empty">岗位原文中没有可整理的分项要求，请先补充岗位信息。</p>}
+        <p className="setup-focus-empty">背景暂未提到的内容仍需了解，不代表你不具备这项能力。</p>
+      </section>
+      <fieldset className="setup-choice-group" disabled={saving || Boolean(receipt)}>
+        <legend><span>01</span>需要哪些产出</legend><p className="setup-field-hint">可多选，至少选择一项。</p>
+        <div className="setup-deliverables">{PREPARATION_OUTPUTS.map((item) => <label className="setup-deliverable" key={item.id}>
+          <input type="checkbox" checked={selected.includes(item.id)} onChange={() => changeDeliverable(item.id)} />
+          <span><strong>{item.title}</strong><small>{item.detail}</small></span></label>)}</div>
+        {!selected.length ? <p className="setup-validation" role="alert">请至少选择一项产出。</p> : null}
+      </fieldset>
+      <fieldset className="setup-choice-group setup-duration-group" disabled={saving || Boolean(receipt)}>
+        <legend><span>02</span>Agent 本次任务时长上限</legend><p className="setup-field-hint">单次任务的执行时间上限，与每周学习时间分开设置。</p>
+        <div className="setup-duration-options">{([600, 1200] as const).map((seconds) => <label className="setup-duration-option" key={seconds}>
+          <input type="radio" name="duration" checked={duration === seconds} onChange={() => {
+            durationChosen.current = true; identity.current = null; setDuration(seconds); setError(null); remember(selected, seconds, null);
+          }} /><span><strong>{seconds / 60} 分钟</strong><small>{seconds === 600 ? "较短任务" : "较长任务"}</small></span></label>)}</div>
+        {preferenceWarning ? <p className="setup-field-hint" role="status">默认时长读取失败，请确认当前选择。</p> : null}
+      </fieldset>
+      <p className="setup-capability-note"><Icon name="info" size={14} />当前执行仅整理已发布资料的相关摘录，尚不能生成上述完整面试产出。选择会随方案保存。</p>
+      {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}>{error}</ErrorNotice> : null}
+      {receipt ? <p className="setup-draft-status" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
+        <Link href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
+      <footer className="setup-footer">
+        <Link className="btn btn-secondary" href={`/roles/${encodeURIComponent(role.id)}`}>返回岗位对照</Link>
+        {receipt || stale ? <Link className="btn btn-secondary" href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link> : null}
+        <button className="btn btn-primary" type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
+          {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}</button>
+      </footer>
+    </> : null}
+  </div>;
+}

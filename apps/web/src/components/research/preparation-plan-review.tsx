@@ -1,0 +1,154 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import PreparationSteps from "./preparation-steps";
+import Icon from "../ui/icon";
+import PageHeader from "../ui/page-header";
+import { ErrorNotice, LoadingRegion } from "../ui/states";
+import { assertPreparationDraft, clearSetupDraft, PREPARATION_OUTPUTS, saveSetupDraft } from "../../lib/preparation-setup";
+import { ApiError, decideProfilePlan, fetchProfilePlan, type ProfilePlan } from "../../lib/research-api";
+import { fetchPreparationPlan, type PreparationPlanReceipt } from "../../lib/roles-api";
+
+function message(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) return "方案版本或状态已变化，请重新读取并审阅后再确认。";
+  if (error instanceof ApiError && error.status === 404) return "当前方案已不可用，请返回准备任务检查。";
+  return "暂时无法读取当前方案，请检查连接后重试。";
+}
+
+export default function PreparationPlanReview({ initialPlan, onTrack }: { initialPlan: ProfilePlan; onTrack: (id: string) => void }) {
+  const [plan, setPlan] = useState(initialPlan);
+  const [draft, setDraft] = useState<PreparationPlanReceipt | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [consent, setConsent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [unknown, setUnknown] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [disclosure, setDisclosure] = useState(false);
+  const busyRef = useRef(false);
+  const alive = useRef(true);
+  const dialog = useRef<HTMLDialogElement | null>(null);
+  const binding = plan.snapshot.preparation!;
+  const pending = plan.snapshot.plan.status === "pending_confirmation";
+  const confirmed = plan.snapshot.plan.status === "confirmed";
+  const consentKey = `${plan.snapshot.plan.revision}:${plan.digest}`;
+  const editHref = `/research/new?roleId=${encodeURIComponent(binding.role_id)}&new=1`;
+  const selectedNames = binding.deliverables.map((id) => PREPARATION_OUTPUTS.find((item) => item.id === id)!.title);
+
+  useEffect(() => {
+    alive.current = true;
+    void fetchPreparationPlan(initialPlan.snapshot.preparation!.draft_id).then((value) => {
+      assertPreparationDraft(initialPlan, value);
+      if (alive.current) {
+        setDraft(value);
+        if (initialPlan.snapshot.plan.status === "pending_confirmation") saveSetupDraft({
+          roleId: value.snapshot.role.id, selected: value.snapshot.deliverables, duration: value.snapshot.time_budget_seconds,
+          identity: null, draftId: value.id,
+        });
+      }
+    }).catch(() => { if (alive.current) setError("未能核对原始准备设置，请重新读取后再确认。"); })
+      .finally(() => { if (alive.current) setLoading(false); });
+    return () => { alive.current = false; };
+  }, [initialPlan]);
+  useEffect(() => {
+    const node = dialog.current;
+    if (disclosure && node && !node.open) node.showModal();
+    if (!disclosure && node?.open) node.close();
+  }, [disclosure]);
+
+  async function readCurrent(trackConfirmed = false) {
+    const current = await fetchProfilePlan(plan.task_id);
+    if (current.task_id !== plan.task_id || !current.snapshot.preparation) throw new Error("方案身份不一致");
+    const saved = await fetchPreparationPlan(current.snapshot.preparation.draft_id);
+    assertPreparationDraft(current, saved);
+    if (!alive.current) return;
+    setPlan(current); setDraft(saved); setUnknown(false); setConsent(null);
+    if (trackConfirmed && current.snapshot.plan.status === "confirmed") { clearSetupDraft(); onTrack(current.task_id); }
+    return current;
+  }
+  async function reload() {
+    if (busyRef.current) return;
+    busyRef.current = true; setLoading(true); setError(null); setConsent(null);
+    try { await readCurrent(unknown); }
+    catch (cause) { if (alive.current) { setError(message(cause)); setUnknown(true); } }
+    finally { busyRef.current = false; if (alive.current) setLoading(false); }
+  }
+  async function confirm() {
+    if (busyRef.current || !pending || !draft || consent !== consentKey || unknown || loading) return;
+    busyRef.current = true; setBusy(true); setError(null);
+    try {
+      const result = await decideProfilePlan(plan.task_id, plan.snapshot.plan.revision, plan.digest, "confirmed");
+      assertPreparationDraft(result, draft);
+      if (result.task_id !== plan.task_id || result.snapshot.plan.revision !== plan.snapshot.plan.revision ||
+          result.digest !== plan.digest || result.snapshot.plan.status !== "confirmed") throw new Error("确认结果不一致");
+      if (!alive.current) return;
+      setPlan(result); clearSetupDraft(); onTrack(result.task_id);
+    } catch (cause) {
+      if (!alive.current) return;
+      setConsent(null); setUnknown(true);
+      // The decision may have committed even when its response was lost. Read before allowing another write.
+      try {
+        const latest = await readCurrent(true);
+        if (latest?.snapshot.plan.status !== "confirmed" && alive.current) setError(message(cause));
+      } catch {
+        if (alive.current) setError("确认结果暂时无法核实。请先重新读取当前状态，再决定下一步，避免重复提交。");
+      }
+    } finally { busyRef.current = false; if (alive.current) setBusy(false); }
+  }
+
+  const focus = draft?.snapshot.preparation_focus ?? [];
+  const visible = expanded ? focus : focus.slice(0, 4);
+  return <div className="preparation-review">
+    <PageHeader eyebrow={<Link href="/research/history">返回准备任务</Link>}
+      title={pending ? "确认任务方案" : confirmed ? "任务方案" : "已取消的任务方案"}
+      subtitle={<>{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}<span className="review-version">方案第 {plan.snapshot.plan.revision} 版 · {pending ? "待确认" : confirmed ? "已确认" : "已取消"}</span></>}
+      actions={<button className="btn btn-quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</button>} />
+    <PreparationSteps current={confirmed ? 3 : 2} />
+    {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
+    {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : "方案读取未完成"}
+      actions={<button className="btn btn-secondary" disabled={busy || loading} onClick={() => void reload()}>重新读取当前状态</button>}>{error}</ErrorNotice> : null}
+    {!loading && draft ? <section className="review-sheet" aria-label="本次任务方案">
+      <div className="review-focus-summary"><Icon name="briefcase" size={22} /><div><span>本次准备重点</span>
+        <strong>{focus.length ? focus.slice(0, 3).map((item) => item.role_requirement).join("；") : plan.snapshot.request.job.title}</strong>
+        {focus.length > 3 ? <small>共 {focus.length} 项岗位要求，详见任务安排</small> : null}</div></div>
+      <div className="review-section-head"><h2>任务安排</h2><span>基于岗位版本 {binding.role_revision} · 个人背景版本 {binding.profile_revision}</span></div>
+      <table className="review-arrangement"><thead><tr><th scope="col">准备重点</th><th scope="col">本次将处理</th><th scope="col">当前可生成内容</th></tr></thead>
+        <tbody>{visible.map((item) => <tr key={item.line}><td data-label="准备重点"><strong>{item.role_requirement}</strong>
+          <small>{item.status === "related_background" ? `相关经历：${item.related_background.map((entry) => entry.title).join("、")}` : "背景暂未提到，保留为待了解内容"}</small></td>
+          <td data-label="本次将处理">查找与该要求相关的已发布资料，整理可引用内容</td><td data-label="当前可生成内容">相关资料摘录</td></tr>)}</tbody></table>
+      {focus.length > 4 ? <button className="link-action review-expand" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项安排`}</button> : null}
+      <div className="review-settings-summary"><div><Icon name="file" size={17} /><span><small>选择的产出</small><strong>{selectedNames.join("、")}</strong></span></div>
+        <div><Icon name="clock" size={17} /><span><small>本次任务时长上限</small><strong>{binding.time_budget_seconds / 60} 分钟</strong></span></div>
+        {pending ? <Link href={editHref} className="review-edit">修改设置<Icon name="chevron" size={13} /></Link> : null}</div>
+      <p className="review-limit-note"><Icon name="info" size={15} />当前仅支持资料摘录整理，所选的完整面试产出尚未实现。背景中未提到的内容不会被判断为你不会。</p>
+      <details className="review-source-details"><summary>查看本次使用的资料与版本</summary>
+        <p>系统已选择 {binding.source_version_ids.length} 份已发布资料，执行时使用这些固定版本。</p>
+        <ul>{plan.snapshot.request.source_urls.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a>
+          <code>资料版本 {binding.source_version_ids[index]}</code></li>)}</ul>
+        <p>仅在现有公开资料范围内匹配关键词，不代表资料覆盖了岗位的全部要求。</p></details>
+      {pending ? <div className="review-decision">
+        <div className="review-consent-line"><label><input type="checkbox" checked={consent === consentKey}
+          onChange={(event) => setConsent(event.target.checked ? consentKey : null)} disabled={busy || unknown} />
+          <span>我已阅读并同意本次任务的数据使用说明</span></label>
+          <button className="link-action" type="button" onClick={() => setDisclosure(true)}>数据使用说明</button>
+          <span className="review-terms-unavailable" title="服务条款尚未发布，没有可供同意的有效版本">服务条款未发布</span></div>
+        <div className="review-decision-actions"><span>{unknown ? "确认结果待核实，请先重新读取。" : consent !== consentKey ? "阅读并勾选说明后，即可确认本版方案。" : "确认后才会将这项任务加入执行队列。"}</span>
+          <button className="btn btn-primary" type="button" disabled={consent !== consentKey || busy || unknown} onClick={() => void confirm()}>
+            {busy ? <><span className="spinner" aria-hidden="true" />正在确认…</> : "确认并开始任务"}</button><Link className="btn btn-secondary" href={editHref}>返回修改</Link></div>
+      </div> : <div className="review-readonly-footer"><span>{confirmed ? "此方案已确认，内容保持只读。" : "此方案已取消，没有安排执行。"}</span>
+        {confirmed ? <button className="btn btn-primary" onClick={() => onTrack(plan.task_id)}>查看任务进展</button> : <Link className="btn btn-primary" href={editHref}>创建新准备</Link>}</div>}
+    </section> : null}
+    <dialog className="preparation-disclosure" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
+      onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
+      <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><button className="btn btn-icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></button></div>
+      <p>用于核对岗位要求、检索已发布资料并整理相关摘录。</p>
+      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段、准备问题和选定的公开资料。</dd>
+        <dt>处理方式</dt><dd>当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。</dd>
+        <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>
+        <dt>保存与确认</dt><dd>任务方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>
+        <dt>当前限制</dt><dd>当前没有完整面试产出生成、模型计费或已发布服务条款。此勾选仅表示你同意按上述方式执行本次任务。</dd></dl>
+      <button className="btn btn-secondary" type="button" onClick={() => setDisclosure(false)}>关闭说明</button>
+    </dialog>
+  </div>;
+}

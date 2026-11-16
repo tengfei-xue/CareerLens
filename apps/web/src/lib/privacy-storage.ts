@@ -3,10 +3,11 @@ import { PROFILE_KEY } from "./profile-draft.ts";
 import { PREPARATION_KEY } from "./preparation.ts";
 import { PENDING_ROLE_KEY, ROLES_KEY } from "./roles.ts";
 import { PROFILE_PLAN_SESSION_KEY, TASK_SESSION_KEY } from "./task-session.ts";
+import { PREPARATION_SETUP_KEY } from "./preparation-setup.ts";
 import type { StorageLike } from "./workspace-store.ts";
 
 export const LOCAL_DATA_GROUPS = [
-  { id: "tasks", label: "任务访问记录", local: [LEDGER_KEY], session: [TASK_SESSION_KEY, PROFILE_PLAN_SESSION_KEY] },
+  { id: "tasks", label: "任务访问记录", local: [LEDGER_KEY], session: [TASK_SESSION_KEY, PROFILE_PLAN_SESSION_KEY, PREPARATION_SETUP_KEY] },
   { id: "profile", label: "旧版背景草稿", local: [PROFILE_KEY], session: [] },
   { id: "roles", label: "旧版岗位快照", local: [ROLES_KEY, PENDING_ROLE_KEY], session: [] },
   { id: "preparation", label: "本地准备清单", local: [PREPARATION_KEY], session: [] },

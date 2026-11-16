@@ -8,6 +8,7 @@ import { fetchTaskProgress, isTerminalStatus, shouldResumePolling } from "../../
 import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
 import { summarizeStatus } from "../../../lib/task-summary";
 import { recordTask } from "../../../lib/task-ledger";
+import { taskPlanState } from "../../../lib/task-workspace";
 import {
   ApiError, fetchModelPlan, fetchProfilePlan, fetchResearchStatus,
   type ModelPlan, type ProfilePlan, type ResearchStatus,
@@ -34,9 +35,9 @@ function failureMessage(error: unknown): string {
 
 type Stage = { key: string; title: string; note: string; state: "done" | "current" | "blocked" | "failed" | "upcoming" };
 
-function stagesFor(status: ResearchStatus | null, reportAvailable: boolean): Stage[] {
+function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, planState: ReturnType<typeof taskPlanState>): Stage[] {
   const value = status?.status ?? "";
-  const confirmed = Boolean(status) && value !== "waiting_user";
+  const confirmed = planState === "confirmed";
   const queued = ["queued", "running", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled", "paused"].includes(value);
   const running = ["running", "retry_wait"].includes(value);
   const waiting = value === "waiting_user";
@@ -45,8 +46,8 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean): Sta
     {
       key: "plan",
       title: "计划确认",
-      note: waiting ? "服务端状态为等待用户：先审阅计划，确认后才会执行。" : confirmed ? "计划已确认（服务端状态已不是等待用户）。" : "尚未读到任务状态。",
-      state: waiting ? "blocked" : confirmed ? "done" : "upcoming",
+      note: planState === "pending_confirmation" ? "当前已保存方案待审阅，明确确认后才会执行。" : confirmed ? "已读取到明确确认的方案版本。" : planState === "rejected" ? "当前方案已取消。" : "尚未核对到方案，不根据任务状态推断已确认。",
+      state: planState === "pending_confirmation" ? "blocked" : confirmed ? "done" : "upcoming",
     },
     {
       key: "queue",
@@ -56,7 +57,7 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean): Sta
     },
     {
       key: "run",
-      title: "读取来源与整理证据",
+      title: "查阅资料与整理内容",
       note: running ? (status?.run_status ? `运行状态 ${status.run_status}。` : "执行进程正在工作。") : value === "reconciling" ? "模型结果待核对，系统不会自动重放。" : reportAvailable ? "执行已结束。" : failed ? "执行未完成。" : "等待执行开始。",
       state: running ? "current" : value === "reconciling" ? "blocked" : reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
@@ -152,6 +153,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   }, [poll]);
 
   useEffect(() => {
+    let active = true;
     if (!validId) {
       setBusy(false);
       setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到准备任务列表按任务 ID 打开。");
@@ -159,9 +161,11 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     }
     saveSessionTaskId(validId);
     recordTask({ taskId: validId, kind: "task", goal: null });
-    void fetchProfilePlan(validId).then(setPlan).catch(() => setPlan(null));
+    void fetchProfilePlan(validId).then((value) => {
+      if (active && value.task_id === validId) setPlan(value);
+    }).catch(() => { if (active) setPlan(null); });
     startPolling(validId);
-    return () => { generation.current += 1; };
+    return () => { active = false; generation.current += 1; };
   }, [startPolling, validId]);
 
   useEffect(() => {
@@ -190,14 +194,16 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
   const terminal = status ? isTerminalStatus(status.status) : false;
   const reportAvailable = terminal && Boolean(status) && (status!.status === "succeeded" || status!.status === "partial");
-  const summary = status ? summarizeStatus(status.status) : null;
-  const stages = stagesFor(status, reportAvailable);
-  const needsDecision = status?.status === "waiting_user";
+  const currentPlan = taskPlanState(validId, plan, modelPlan);
+  const needsDecision = status?.status === "waiting_user" && currentPlan === "pending_confirmation";
+  const summary = status ? needsDecision ? { ...summarizeStatus(status.status),
+    headline: "方案等待你确认", detail: "审阅当前任务方案，明确确认后才会开始执行。" } : summarizeStatus(status.status) : null;
+  const stages = stagesFor(status, reportAvailable, currentPlan);
 
   return (
     <>
       <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
-      <TaskTabs taskId={validId} />
+      <TaskTabs taskId={validId} reportAvailable={reportAvailable} />
 
       <div className="run-head">
         <div>
@@ -232,10 +238,10 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
       <div className="run-layout">
         <div className="run-main">
-          <Panel title="本次准备" caption="任务目标与已确认的执行范围">
+          <Panel title="本次准备" caption="任务目标与已保存的方案范围">
             <p className="run-scope-goal">{status?.goal ?? "正在读取准备目标…"}</p>
             <div className="run-scope-grid">
-              <div><span>任务方案</span><strong>{plan ? `第 ${plan.snapshot.plan.revision} 版 · ${plan.snapshot.plan.status === "pending_confirmation" ? "待确认" : plan.snapshot.plan.status === "confirmed" ? "已确认" : "已拒绝"}` : "暂不可用"}</strong></div>
+              <div><span>任务方案</span><strong>{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong></div>
               <div><span>资料数量</span><strong>{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "未知"}</strong></div>
               <div><span>结果上限</span><strong>{plan ? plan.snapshot.request.budget.max_results : "未知"}</strong></div>
               <div><span>任务时长上限</span><strong>{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "未知"}</strong></div>
@@ -248,6 +254,11 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
               <Link className="link-action" href="/research/new">设置另一项准备</Link>
             </div>
           </Panel>
+
+          {status?.status === "waiting_user" && !needsDecision ? <div className="notice" role="status">
+            当前任务需要你的处理，尚未核对到待确认方案。本页不会猜测需要补充的内容。
+            <Link className="link-action" href={`/research/${validId}/plan`}>查看任务方案</Link>
+          </div> : null}
 
           <Panel title="执行阶段" caption="按服务端状态推导，不是事件流">
             <div className="stage-trail">

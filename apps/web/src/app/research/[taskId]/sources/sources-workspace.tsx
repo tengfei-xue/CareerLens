@@ -82,7 +82,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
   return (
     <>
       <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />研究进展</Link>
-      <TaskTabs taskId={validId} />
+      <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
       <div className="page-head">
         <div>

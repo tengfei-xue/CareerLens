@@ -13,6 +13,7 @@ import { ApiError, fetchModelPlan, fetchProfilePlan, type ModelPlan, type Profil
 import ModelPlanView from "../../../../lib/model-plan-view";
 import { saveSessionTaskId } from "../../../../lib/task-session";
 import { recordTask } from "../../../../lib/task-ledger";
+import { shouldLoadTaskReport } from "../../../../lib/task-polling";
 
 export default function PlanWorkspace({ taskId }: { taskId: string }) {
   const router = useRouter();
@@ -48,11 +49,11 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
   if (error) return <><PageHeader title="任务方案" /><ErrorNotice title="读取未完成" actions={<>
     <button className="btn btn-secondary" onClick={() => void load()}>重试</button><Link href="/research/history">返回准备任务</Link></>}>{error}</ErrorNotice></>;
   if (plan?.snapshot.preparation) return <PreparationPlanReview key={plan.task_id} initialPlan={plan} onTrack={track} />;
-  if (modelPlan) return <><PageHeader title="任务方案" subtitle="已保存的模型任务方案与处理说明" /><TaskTabs taskId={taskId} /><ModelPlanView plan={modelPlan} /></>;
+  if (modelPlan) return <><PageHeader title="任务方案" subtitle="已保存的模型任务方案与处理说明" /><TaskTabs taskId={taskId} reportAvailable={shouldLoadTaskReport(modelPlan.task_status)} /><ModelPlanView plan={modelPlan} /></>;
   return (
     <>
       <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
-      <TaskTabs taskId={taskId} />
+      <TaskTabs taskId={taskId} reportAvailable={Boolean(plan && shouldLoadTaskReport(plan.task_status))} />
       <PlanEditor
         reviewOnly
         initialTaskId={taskId}

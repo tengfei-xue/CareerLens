@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { taskResultNavigation } from "../../lib/task-workspace";
 
 const TABS = [
   { suffix: "", label: "任务进展" },
@@ -10,15 +11,19 @@ const TABS = [
   { suffix: "/sources", label: "引用出处" },
 ];
 
-export default function TaskTabs({ taskId }: { taskId: string }) {
+export default function TaskTabs({ taskId, reportAvailable = false }: { taskId: string; reportAvailable?: boolean }) {
   const pathname = usePathname() ?? "";
   return (
     <nav className="tabs" aria-label="任务内导航">
       {TABS.map((tab) => {
         const href = `/research/${taskId}${tab.suffix}`;
         const current = tab.suffix === "" ? pathname === `/research/${taskId}` : pathname === href;
+        const resultTab = tab.suffix === "/report" || tab.suffix === "/sources";
+        const access = taskResultNavigation(reportAvailable);
+        if (resultTab && access.disabled && !current) return <span key={tab.suffix} className="tab"
+          aria-disabled="true" title={access.reason}>{tab.label}</span>;
         return (
-          <Link key={tab.suffix || "run"} className="tab" href={href} aria-current={current ? "page" : undefined}>
+          <Link key={tab.suffix || "run"} className={`tab${current ? " is-active" : ""}`} href={href} aria-current={current ? "page" : undefined}>
             {tab.label}
           </Link>
         );

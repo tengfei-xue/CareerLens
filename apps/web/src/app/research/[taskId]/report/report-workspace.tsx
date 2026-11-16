@@ -66,7 +66,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   return (
     <>
       <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
-      <TaskTabs taskId={validId} />
+      <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
       {busy ? <LoadingRegion label="正在读取准备成果…" /> : null}
       {error ? (

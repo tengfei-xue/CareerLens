@@ -18,6 +18,7 @@ from cr_core.memory.service import (
     list_facts,
     select_facts,
 )
+from cr_core.operations import get_operations_access, get_operations_snapshot
 from cr_core.personal_export import PersonalExportError, export_personal_data
 from cr_core.preferences import (
     PreferenceConflict,
@@ -91,6 +92,11 @@ from fastapi import APIRouter, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
+from redis import Redis
+from redis.backoff import NoBackoff
+from redis.exceptions import RedisError
+from redis.retry import Retry
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
@@ -195,6 +201,20 @@ class ResumeResearchTask(BaseModel):
 LOCAL_WEB_ORIGIN = "http://127.0.0.1:3000"
 
 
+def redis_reachable(settings: Settings) -> bool:
+    """One bounded connectivity check; no keys, credentials or broker payloads."""
+    try:
+        with Redis.from_url(
+            settings.redis_url.get_secret_value(),
+            socket_connect_timeout=1,
+            socket_timeout=1,
+            retry=Retry(NoBackoff(), 0),
+        ) as client:
+            return client.ping() is True
+    except (RedisError, ValueError):
+        return False
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     engine = create_db_engine(settings)
@@ -214,6 +234,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
     resume_slots = asyncio.Semaphore(2)
     personal_export_slots = asyncio.Semaphore(1)
+    operations_slots = asyncio.Semaphore(2)
 
     def controlled_identity() -> WorkspaceContext:
         if not settings.local_research_api_enabled:
@@ -274,7 +295,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.error("request_failed request_id=%s", request.state.request_id)
             response = error(request, 500, "INTERNAL_ERROR", "Internal service error")
         response.headers["X-Request-ID"] = request.state.request_id
-        if request.url.path.startswith("/v1/privacy/"):
+        if request.url.path.startswith(("/v1/privacy/", "/v1/admin/")):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
         return response
@@ -953,6 +974,50 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health/live", response_model=Health)
     def live():
         return Health(status="ok")
+
+    def require_admin_origin(request: Request) -> None:
+        require_local_host(request)
+        if request.headers.get("origin") is not None:
+            require_local_write_origin(request, request.headers.get("origin"))
+
+    @app.get("/v1/admin/access")
+    async def admin_access(request: Request):
+        require_admin_origin(request)
+        identity = controlled_identity()
+        try:
+            access = await run_in_threadpool(get_operations_access, engine, identity)
+        except SQLAlchemyError:
+            return error(request, 503, "OPERATIONS_UNAVAILABLE", "Access check unavailable")
+        return {**access, "identity_mode": "controlled_local"}
+
+    @app.get("/v1/admin/operations")
+    async def admin_operations(request: Request):
+        require_admin_origin(request)
+        identity = controlled_identity()
+        if operations_slots.locked():
+            response = error(request, 429, "OPERATIONS_BUSY", "Operations check is busy")
+            response.headers["Retry-After"] = "3"
+            return response
+        async with operations_slots:
+            try:
+                snapshot = await run_in_threadpool(get_operations_snapshot, engine, identity)
+            except SQLAlchemyError:
+                return error(request, 503, "OPERATIONS_UNAVAILABLE", "Operations check unavailable")
+            # Permission is checked before probing infrastructure. Network I/O is
+            # outside the short workspace transaction and never inspects user data.
+            redis_ok = await run_in_threadpool(redis_reachable, settings)
+        return {
+            **snapshot,
+            "identity_mode": "controlled_local",
+            "services": {
+                "api": "ready",
+                "database": "ready",
+                "redis": "ready" if redis_ok else "unavailable",
+                "worker_heartbeat": "unknown",
+            },
+            "connections": {"recruitment": "not_configured", "learning_search": "not_configured"},
+            "access_audit": "not_configured",
+        }
 
     @app.get("/health/ready", response_model=Health, responses={503: {"model": ErrorResponse}})
     async def ready(request: Request):

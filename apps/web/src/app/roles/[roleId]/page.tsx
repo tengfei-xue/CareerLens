@@ -5,28 +5,27 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import PageHeader from "../../../components/ui/page-header";
 import { Callout, EmptyState, ErrorNotice } from "../../../components/ui/states";
-import { RoleApiError, type RoleProfileComparison, fetchRole, fetchRoleProfileComparison, type RoleRecord } from "../../../lib/roles-api";
+import { RoleApiError, type RolePreparationContext, fetchRolePreparationContext } from "../../../lib/roles-api";
 
 export default function RolePreparationPage() {
   const params = useParams<{ roleId: string }>();
   const roleId = params.roleId;
-  const [role, setRole] = useState<RoleRecord | null>(null);
-  const [comparison, setComparison] = useState<RoleProfileComparison | null>(null);
+  const [context, setContext] = useState<RolePreparationContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<"profile" | "role" | "service" | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [savedRole, result] = await Promise.all([fetchRole(roleId), fetchRoleProfileComparison(roleId)]);
-      setRole(savedRole);
-      setComparison(result);
+      setContext(await fetchRolePreparationContext(roleId));
     } catch (cause) {
-      setComparison(null);
+      setContext(null);
       setError(cause instanceof RoleApiError && cause.status === 409 ? "profile" : cause instanceof RoleApiError && cause.status === 404 ? "role" : "service");
     } finally { setLoading(false); }
   }, [roleId]);
   useEffect(() => { void load(); }, [load]);
+  const role = context?.role ?? null;
+  const comparison = context?.comparison ?? null;
 
   return <div className="role-preparation-page">
     <PageHeader eyebrow={<Link href="/roles">目标岗位</Link>} title="岗位匹配与能力差距"

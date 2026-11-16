@@ -110,6 +110,47 @@ export type RoleProfileComparison = {
   interpretation: "not_mentioned_means_unknown";
 };
 
+export type RolePreparationContext = {
+  schema_version: "role-preparation-context-v1";
+  role: RoleRecord;
+  profile: {
+    id: string; revision: number; schema_version: string; content: Record<string, unknown>;
+    content_sha256: string; created_at: string;
+  };
+  comparison: RoleProfileComparison;
+};
+
+export async function fetchRolePreparationContext(id: string): Promise<RolePreparationContext> {
+  const data = record(await request("/v1/roles/" + encodeURIComponent(id) + "/preparation-context"));
+  const profile = record(data.profile);
+  if (data.schema_version !== "role-preparation-context-v1" ||
+      !Number.isSafeInteger(profile.revision) || (profile.revision as number) < 1 ||
+      typeof profile.id !== "string" || typeof profile.schema_version !== "string" ||
+      typeof profile.content_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(profile.content_sha256) ||
+      typeof profile.created_at !== "string" || !Number.isFinite(Date.parse(profile.created_at))) {
+    throw new Error("岗位准备上下文格式无法识别");
+  }
+  const savedRole = role(data.role);
+  const comparison = record(data.comparison);
+  if (comparison.role_id !== savedRole.id || comparison.role_revision !== savedRole.revision ||
+      comparison.profile_revision !== profile.revision ||
+      comparison.role_sha256 !== savedRole.content_sha256 ||
+      comparison.profile_sha256 !== profile.content_sha256 ||
+      comparison.schema_version !== "role-profile-comparison-v1" ||
+      comparison.interpretation !== "not_mentioned_means_unknown" ||
+      !Array.isArray(comparison.requirements)) {
+    throw new Error("岗位准备上下文版本不一致");
+  }
+  return {
+    schema_version: "role-preparation-context-v1", role: savedRole,
+    profile: {
+      id: profile.id, revision: profile.revision as number, schema_version: profile.schema_version,
+      content: record(profile.content), content_sha256: profile.content_sha256, created_at: profile.created_at,
+    },
+    comparison: comparison as unknown as RoleProfileComparison,
+  };
+}
+
 export async function fetchRoleProfileComparison(id: string): Promise<RoleProfileComparison> {
   const data = record(await request("/v1/roles/" + encodeURIComponent(id) + "/profile-comparison"));
   if (data.schema_version !== "role-profile-comparison-v1" || data.role_id !== id ||

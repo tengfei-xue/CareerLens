@@ -4,7 +4,7 @@ import hashlib
 import json
 from datetime import date, datetime, timezone
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from pydantic import Field, TypeAdapter, model_validator
 from sqlalchemy import Engine, func, select, text
@@ -17,6 +17,8 @@ from cr_core.preparation_schedule import (
     local_day,
     preview_schedule,
 )
+from cr_core.research.preparation_report import PreparationReport
+from cr_core.research.report import ReportError, load_task_report
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -25,6 +27,7 @@ class ScheduleError(ValueError):
 
 
 class StoredItem(ScheduleItem):
+    instructions: str = Field(default="", max_length=16000)
     completion_note: str = Field(default="", max_length=1000)
     completed_at: datetime | None = None
     source_task_id: UUID | None = None
@@ -53,6 +56,10 @@ class AddManual(Versioned):
     estimated_minutes: int = Field(ge=15, le=480)
     priority: int = Field(ge=1, le=3)
     scheduled_date: date | None = None
+
+
+class ImportReport(Versioned):
+    task_id: UUID
 
 
 class ChangeItem(Versioned):
@@ -104,7 +111,7 @@ def _view(row: PreparationSchedule | None, now: datetime) -> dict:
     return {
         "revision": row.revision if row else 0,
         "availability": available.model_dump(mode="json") if available else None,
-        "items": [item.model_dump(mode="json") for item in _items(row)],
+        "items": [item.model_dump(mode="json") for item in _items(row) if item.status != "removed"],
         "today": local_day(now, available.timezone if available else "Asia/Shanghai").isoformat(),
         "timezone": available.timezone if available else "Asia/Shanghai",
         "updated_at": row.updated_at if row else None,
@@ -181,8 +188,19 @@ def change_schedule_item(
         item = next((item for item in items if item.id == item_id), None)
         if item is None:
             raise ScheduleError("schedule_item_not_found")
+        if item.status == "removed":
+            raise ScheduleError("schedule_item_not_found")
         if payload.action == "remove":
-            items = [value for value in items if value.id != item_id]
+            removed = StoredItem.model_validate(
+                {
+                    **item.model_dump(),
+                    "status": "removed",
+                    "completed_at": None,
+                    "completion_note": "",
+                }
+            )
+            # Retain identity so importing the same report cannot resurrect a removal.
+            items = [removed if value.id == item_id else value for value in items]
         else:
             updates = {}
             if payload.action == "edit":
@@ -252,3 +270,49 @@ def apply_plan_preview(
         items = TypeAdapter(list[StoredItem]).validate_json(json.dumps(preview["items"]))
         row = _save(session, identity, row, items, payload.availability)
         return _view(row, now)
+
+
+def import_report_actions(
+    engine: Engine, identity: WorkspaceContext, payload: ImportReport
+) -> dict:
+    try:
+        report = load_task_report(engine, identity, payload.task_id)
+    except ReportError as exc:
+        raise ScheduleError("schedule_report_not_found") from exc
+    raw = report["body_json"].get("preparation")
+    if raw is None:
+        raise ScheduleError("schedule_report_unsupported")
+    preparation = PreparationReport.model_validate_json(json.dumps(raw))
+    report_id = UUID(str(report["id"]))
+    labels = {
+        "gap_report": "差距自查",
+        "skill_recommendations": "学习实践",
+        "interview_checklist": "面试练习",
+    }
+    with workspace_session(engine, identity) as session:
+        row = _locked(session, identity, payload.expected_revision)
+        items = _items(row)
+        existing = {item.id for item in items}
+        additions = []
+        for section in preparation.sections:
+            for focus in section.items:
+                item_id = uuid5(report_id, f"{section.kind}:{focus.requirement_line}")
+                if item_id in existing:
+                    continue
+                additions.append(
+                    StoredItem(
+                        id=item_id,
+                        title=f"{labels[section.kind]} · {focus.requirement}"[:240],
+                        instructions="\n".join(focus.actions),
+                        estimated_minutes=30,
+                        priority=2,
+                        origin="report",
+                        status="suggested",
+                        source_task_id=payload.task_id,
+                        source_report_id=report_id,
+                    )
+                )
+        if not additions:
+            return {**_view(row, datetime.now(timezone.utc)), "imported_count": 0}
+        row = _save(session, identity, row, [*items, *additions], _availability(row))
+        return {**_view(row, datetime.now(timezone.utc)), "imported_count": len(additions)}

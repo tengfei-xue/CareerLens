@@ -13,7 +13,7 @@ from cr_core.preferences import TimeZone
 class ScheduleContract(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True, hide_input_in_errors=True)
 
-    @field_validator("id", check_fields=False, mode="before")
+    @field_validator("id", "task_id", check_fields=False, mode="before")
     @classmethod
     def transport_uuid(cls, value):
         if isinstance(value, str):
@@ -61,7 +61,7 @@ class ScheduleItem(ScheduleContract):
     estimated_minutes: int = Field(ge=15, le=480)
     priority: int = Field(ge=1, le=3)
     origin: Literal["manual", "report"]
-    status: Literal["suggested", "accepted", "completed", "skipped"]
+    status: Literal["suggested", "accepted", "completed", "skipped", "removed"]
     scheduled_date: date | None = None
     user_override: bool = False
 
@@ -131,7 +131,7 @@ def preview_schedule(
     for item in items:
         if not item.protected and (item.scheduled_date is None or item.scheduled_date >= today):
             movable.append(item)
-        elif item.scheduled_date is not None and item.status != "skipped":
+        elif item.scheduled_date is not None and item.status not in {"skipped", "removed"}:
             # Count completed work and earlier days in this week against its budget.
             reserve(item.scheduled_date, item.estimated_minutes)
     conflicts = []

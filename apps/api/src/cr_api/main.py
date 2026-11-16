@@ -39,12 +39,14 @@ from cr_core.preparation_schedule_service import (
     AddManual,
     ApplyPreview,
     ChangeItem,
+    ImportReport,
     PreviewRequest,
     ScheduleError,
     add_manual_item,
     apply_plan_preview,
     change_schedule_item,
     get_schedule,
+    import_report_actions,
     preview_plan,
 )
 from cr_core.profile import (
@@ -337,7 +339,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         code = str(exc)
         status = (
             404
-            if code == "schedule_item_not_found"
+            if code in {"schedule_item_not_found", "schedule_report_not_found"}
             else (
                 409
                 if code
@@ -615,6 +617,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(preview_plan, engine, controlled_identity(), payload)
+
+    @app.post("/v1/preparation-schedule/import-report")
+    async def import_preparation_report(
+        payload: ImportReport, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            import_report_actions, engine, controlled_identity(), payload
+        )
 
     @app.post("/v1/preparation-schedule/apply")
     async def apply_preparation_schedule(

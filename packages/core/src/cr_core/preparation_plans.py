@@ -104,6 +104,26 @@ def _view(row, snapshot: dict) -> dict:
     }
 
 
+def get_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID) -> dict:
+    """Recover the exact owner-scoped draft, never recompute it from newer inputs."""
+    with workspace_session(engine, identity, read_only=True) as session:
+        row = (
+            session.execute(
+                text("""
+                SELECT id,created_at,snapshot_json,snapshot_sha256
+                FROM interview_preparation_plans
+                WHERE workspace_id=:workspace AND owner_id=:actor AND id=:plan
+                """),
+                {"workspace": identity.workspace_id, "actor": identity.actor_id, "plan": plan_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            raise PreparationPlanError("preparation_plan_not_found")
+        return _view(row, dict(row["snapshot_json"]))
+
+
 def create_preparation_plan(
     engine, identity: WorkspaceContext, request: CreatePreparationPlan
 ) -> dict:
@@ -152,7 +172,7 @@ def create_preparation_plan(
                 text("""
                 SELECT role_id AS id,revision,title,company,description,content_sha256,archived
                 FROM role_versions WHERE workspace_id=:workspace AND owner_id=:actor AND role_id=:role
-                ORDER BY revision DESC LIMIT 1 FOR UPDATE
+                ORDER BY revision DESC LIMIT 1
                 """),
                 {
                     "workspace": identity.workspace_id,
@@ -170,7 +190,7 @@ def create_preparation_plan(
                 text("""
                 SELECT id,revision,content_json AS content,content_sha256
                 FROM profile_versions WHERE workspace_id=:workspace AND owner_id=:actor
-                ORDER BY revision DESC LIMIT 1 FOR UPDATE
+                ORDER BY revision DESC LIMIT 1
                 """),
                 {"workspace": identity.workspace_id, "actor": identity.actor_id},
             )

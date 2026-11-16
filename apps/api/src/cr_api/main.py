@@ -32,6 +32,7 @@ from cr_core.preparation_plans import (
     CreatePreparationPlan,
     PreparationPlanError,
     create_preparation_plan,
+    get_preparation_plan,
 )
 from cr_core.profile import (
     ProfileError,
@@ -365,6 +366,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(PreparationPlanError)
     async def preparation_plan_error(request: Request, exc: PreparationPlanError):
         statuses = {
+            "preparation_plan_not_found": (404, "Preparation draft is unavailable"),
             "role_not_found": (404, "Target role is unavailable"),
             "profile_not_found": (409, "Save your personal background first"),
             "preparation_context_stale": (
@@ -670,6 +672,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(
             create_preparation_plan, engine, controlled_identity(), payload
         )
+
+    @app.get("/v1/interview-preparation-plans/{plan_id}")
+    async def read_interview_preparation_plan(plan_id: UUID, request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(get_preparation_plan, engine, controlled_identity(), plan_id)
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

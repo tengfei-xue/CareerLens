@@ -18,6 +18,7 @@ from cr_core.memory.service import (
     list_facts,
     select_facts,
 )
+from cr_core.personal_export import PersonalExportError, export_personal_data
 from cr_core.preferences import (
     PreferenceConflict,
     SavePreferences,
@@ -212,6 +213,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
     resume_slots = asyncio.Semaphore(2)
+    personal_export_slots = asyncio.Semaphore(1)
 
     def controlled_identity() -> WorkspaceContext:
         if not settings.local_research_api_enabled:
@@ -272,6 +274,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.error("request_failed request_id=%s", request.state.request_id)
             response = error(request, 500, "INTERNAL_ERROR", "Internal service error")
         response.headers["X-Request-ID"] = request.state.request_id
+        if request.url.path.startswith("/v1/privacy/"):
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -285,6 +290,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(PermissionError)
     async def denied(request: Request, exc: PermissionError):
         return error(request, 403, "ACCESS_DENIED", "No active membership for this operation")
+
+    @app.exception_handler(PersonalExportError)
+    async def personal_export_error(request: Request, exc: PersonalExportError):
+        statuses = {
+            "personal_export_too_large": (413, "Personal data exceeds the download limit"),
+            "personal_export_timeout": (503, "Personal data export timed out; retry later"),
+            "personal_export_unavailable": (503, "Personal data export is unavailable"),
+        }
+        code = str(exc) if str(exc) in statuses else "personal_export_unavailable"
+        status, message = statuses[code]
+        return error(request, status, code.upper(), message)
 
     @app.exception_handler(ResearchTaskError)
     async def plan_error(request: Request, exc: ResearchTaskError):
@@ -644,6 +660,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(apply_plan_preview, engine, controlled_identity(), payload)
+
+    @app.post("/v1/privacy/export", response_class=Response)
+    async def download_personal_data(
+        request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        # There are no client-selected identities, tables or export filters.
+        # Do not queue unbounded snapshots while a download is being prepared.
+        if personal_export_slots.locked():
+            response = error(request, 429, "PERSONAL_EXPORT_BUSY", "An export is being prepared")
+            response.headers["Retry-After"] = "3"
+            return response
+        async with personal_export_slots:
+            content = await run_in_threadpool(export_personal_data, engine, identity)
+        return Response(
+            content=content,
+            media_type="application/json",
+            headers={
+                "Content-Disposition": 'attachment; filename="cr-personal-data.json"',
+            },
+        )
 
     @app.get("/v1/preferences")
     async def read_preferences(request: Request):

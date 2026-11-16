@@ -7,7 +7,7 @@ import SideDrawer from "../../components/ui/overlays";
 import { TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice } from "../../components/ui/states";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
-import { fetchRole, fetchRoles, RoleApiError, saveRole as saveRoleApi, type RoleRecord } from "../../lib/roles-api";
+import { fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type RoleRecord } from "../../lib/roles-api";
 import { fetchProfile, type PersonalProfile } from "../../lib/profile-api";
 
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
@@ -34,6 +34,8 @@ export default function RolesPage() {
   const [manual, setManual] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [parsing, setParsing] = useState(false);
+  const [parseNotice, setParseNotice] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const initialDraft = useRef("");
   const saveIdentity = useRef<{ payload: string; requestId: string } | null>(null);
@@ -61,6 +63,7 @@ export default function RolesPage() {
     if (busy.current) return;
     if (draft && JSON.stringify(draft) !== initialDraft.current && !window.confirm("当前岗位修改尚未保存，确定放弃吗？")) return;
     setDraft(null);
+    setParseNotice(null);
   }, [draft]);
 
   const visible = useMemo(() => {
@@ -120,6 +123,49 @@ export default function RolesPage() {
     }
   }
 
+  async function parseLink() {
+    if (!draft || busy.current) return;
+    if (!draft.url.trim()) {
+      setError("请先粘贴招聘页面链接。");
+      return;
+    }
+    if ((draft.title || draft.company || draft.location || draft.text) &&
+        !window.confirm("重新解析会替换当前岗位信息，是否继续？")) return;
+    busy.current = true;
+    setParsing(true);
+    setError(null);
+    setParseNotice(null);
+    try {
+      const parsed = await parseRoleUrl(draft.url.trim());
+      setDraft((current) => current ? {
+        ...current,
+        title: parsed.title,
+        company: parsed.company ?? "",
+        location: parsed.location ?? "",
+        text: parsed.description,
+        sourceKind: "user_url",
+      } : current);
+      setManual(true);
+      setParseNotice("已读取岗位信息。请核对标题、公司和完整岗位要求，补充缺项后保存。");
+    } catch (cause) {
+      const reasons: Record<string, string> = {
+        UNSUPPORTED_URL: "暂只支持 BOSS直聘、牛客的 HTTPS 公开岗位链接。",
+        REDIRECT_DENIED: "页面发生跳转，请打开招聘页面后复制最终链接。",
+        JOB_UNAVAILABLE: "岗位已下架或链接已失效。",
+        SOURCE_TIMEOUT: "招聘页面读取超时。",
+        JOB_DETAILS_NOT_FOUND: "未找到完整职位信息，页面可能需要登录或无法公开读取。",
+        MULTIPLE_JOBS_FOUND: "此页面包含多个岗位，请复制单个职位的详情链接。",
+        JOB_DETAILS_TOO_LONG: "职位内容超出导入上限，请手动整理岗位要求。",
+      };
+      const reason = cause instanceof RoleApiError && cause.code ? reasons[cause.code] : null;
+      setError((reason ?? "暂时无法读取该招聘页面。") + "链接和已有内容已保留，你可以手动填写继续。");
+      setManual(true);
+    } finally {
+      busy.current = false;
+      setParsing(false);
+    }
+  }
+
   function openDraft(value?: Draft) {
     const next = value ?? { id: crypto.randomUUID(), revision: 0, title: "", company: "", location: "", text: "", url: "", sourceKind: "manual" as const };
     initialDraft.current = JSON.stringify(next);
@@ -128,6 +174,7 @@ export default function RolesPage() {
     setManual(false);
     setError(null);
     setConflict(false);
+    setParseNotice(null);
   }
 
   async function reloadDraft() {
@@ -242,18 +289,21 @@ export default function RolesPage() {
         </section>
       )}
 
-      <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><button className="btn btn-secondary" type="button" disabled={saving} onClick={closeDraft}>取消</button><button className="btn btn-primary" type="button" disabled={saving || conflict} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</button></>}>
+      <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加心仪岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><button className="btn btn-secondary" type="button" disabled={saving || parsing} onClick={closeDraft}>取消</button><button className="btn btn-primary" type="button" disabled={saving || parsing || conflict} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</button></>}>
         {draft ? <div className="role-drawer-form">
-          <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <fieldset disabled={saving || parsing} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <div className="role-entry-tabs" aria-label="添加方式">
             <button type="button" aria-pressed={!manual} onClick={() => setManual(false)}>粘贴招聘链接</button>
             <button type="button" aria-pressed={manual} onClick={() => setManual(true)}>手动填写</button>
           </div>
-          {!manual ? <div className="role-url-field"><TextField id="role-url" label="招聘页面链接" type="url" placeholder="https://…" value={draft.url} onChange={(event) => setDraft({ ...draft, url: event.target.value })} /><p>链接解析服务尚未接入。请切换到「手动填写」，将页面中的岗位要求粘贴到下方。</p></div> : null}
+          {parseNotice ? <p role="status">{parseNotice}</p> : null}
+          <div className="role-url-field"><TextField id="role-url" label={manual ? "招聘页面链接（选填）" : "招聘页面链接"} type="url" placeholder="粘贴 BOSS直聘或牛客的 HTTPS 招聘链接" value={draft.url} onChange={(event) => { setDraft({ ...draft, url: event.target.value }); setError(null); }} />{!manual ? <><p>支持读取无需登录的公开岗位页面。解析结果仅作草稿，确认后才会保存。</p><button className="btn btn-secondary" type="button" disabled={parsing || !draft.url.trim()} onClick={() => void parseLink()}>{parsing ? "正在读取招聘页面…" : "解析岗位"}</button></> : null}</div>
+          {manual ? <>
           <TextField id="role-title" label="岗位名称" maxLength={120} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           <TextField id="role-company" label="公司（选填）" maxLength={120} value={draft.company} onChange={(event) => setDraft({ ...draft, company: event.target.value })} />
           <TextField id="role-location" label="岗位城市（选填）" maxLength={120} value={draft.location} onChange={(event) => setDraft({ ...draft, location: event.target.value })} />
           <TextAreaField id="role-text" label="岗位要求" hint={`${draft.text.length} / 12000`} maxLength={12000} rows={10} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} />
+          </> : null}
           {error ? <p className="field-error" role="alert">{error}</p> : null}
           {conflict ? <button className="btn btn-secondary" type="button" onClick={() => void reloadDraft()}>读取最新岗位版本</button> : null}
           </fieldset>

@@ -20,12 +20,16 @@ export type SaveRoleInput = Omit<RoleRecord, "revision" | "content_sha256" | "cr
   archived?: boolean;
 };
 
+export type ParsedRole = { title: string; company: string | null; location: string | null; description: string };
+
 export class RoleApiError extends Error {
   readonly status: number;
+  readonly code: string | null;
 
-  constructor(status: number) {
+  constructor(status: number, code: string | null = null) {
     super(`Role API returned ${status}`);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -83,7 +87,16 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     signal: AbortSignal.timeout(8000),
     ...init,
   });
-  if (!response.ok) throw new RoleApiError(response.status);
+  if (!response.ok) {
+    let code: string | null = null;
+    try {
+      const body = await response.json();
+      if (typeof body?.error?.code === "string" && /^[A-Z_]{1,80}$/.test(body.error.code)) {
+        code = body.error.code;
+      }
+    } catch { /* A non-JSON error still retains its HTTP status. */ }
+    throw new RoleApiError(response.status, code);
+  }
   return response.json();
 }
 
@@ -91,6 +104,23 @@ export async function fetchRoles(archived = false): Promise<RoleRecord[]> {
   const data = await request(`/v1/roles${archived ? "?archived=true" : ""}`);
   if (!Array.isArray(data)) throw new Error("岗位列表格式无法识别");
   return data.map(role);
+}
+
+export async function parseRoleUrl(url: string): Promise<ParsedRole> {
+  const data = record(await request("/v1/roles/parse", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+    signal: AbortSignal.timeout(25000),
+  }));
+  if (typeof data.title !== "string" || !data.title.trim() || data.title.length > 120 ||
+      !(data.company === null || typeof data.company === "string" && data.company.length <= 120) ||
+      !(data.location === null || typeof data.location === "string" && data.location.length <= 120) ||
+      typeof data.description !== "string" || !data.description.trim() || data.description.length > 12000) {
+    throw new Error("招聘页面解析结果格式无法识别");
+  }
+  return { title: data.title, company: data.company as string | null,
+    location: data.location as string | null, description: data.description };
 }
 
 export async function fetchRole(id: string): Promise<RoleRecord> {

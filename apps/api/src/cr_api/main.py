@@ -40,6 +40,7 @@ from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
 from cr_core.research.report import ReportError, load_task_report
 from cr_core.research.tasks import ResearchTaskError, create_task, get_task
+from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveRole, get_role, list_roles, save_role
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
@@ -59,6 +60,18 @@ class Health(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: str
     service: str = "cr-api"
+
+
+class ParseRoleUrl(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    url: StrictStr = Field(min_length=1, max_length=2048)
+
+    @field_validator("url")
+    @classmethod
+    def url_must_have_content(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("url must contain non-whitespace characters")
+        return value
 
 
 class ErrorDetail(BaseModel):
@@ -272,6 +285,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return error(request, 422, exc.code.upper(), "Role request is invalid")
 
+    @app.exception_handler(RoleImportError)
+    async def role_import_error(request: Request, exc: RoleImportError):
+        status = (
+            422
+            if exc.code
+            in {
+                "unsupported_url",
+                "invalid_url",
+                "job_details_not_found",
+                "not_html",
+                "unsafe_address",
+                "job_unavailable",
+                "multiple_jobs_found",
+                "job_details_too_long",
+            }
+            else 502
+        )
+        messages = {
+            "unsupported_url": "Only public BOSS直聘 and 牛客 HTTPS job pages are supported",
+            "invalid_url": "The recruitment URL is invalid",
+            "redirect_denied": "The page redirected; open the latest recruitment link and try again",
+            "job_unavailable": "This job page is unavailable or has expired",
+            "job_details_not_found": "Could not identify job details; enter them manually",
+        }
+        return error(
+            request,
+            status,
+            exc.code.upper(),
+            messages.get(exc.code, "Could not read this recruitment page"),
+        )
+
     @app.exception_handler(PreparationError)
     async def preparation_error(request: Request, exc: PreparationError):
         if exc.code == "role_not_found":
@@ -464,6 +508,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_roles(request: Request, archived: bool = False):
         require_local_host(request)
         return await run_in_threadpool(list_roles, engine, controlled_identity(), archived=archived)
+
+    @app.post("/v1/roles/parse")
+    async def parse_role(
+        request: Request,
+        payload: ParseRoleUrl,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(parse_role_url, payload.url)
 
     @app.get("/v1/roles/{role_id}")
     async def read_role(role_id: UUID, request: Request):

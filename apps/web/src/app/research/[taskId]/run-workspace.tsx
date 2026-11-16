@@ -203,7 +203,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
       {error ? <ErrorNotice title="状态读取没有完成">{error}</ErrorNotice> : null}
       {status ? <TaskNotice status={status} /> : null}
-      {status ? <TaskControls key={validId} status={status} onRefresh={() => startPolling(validId)} /> : null}
+      {status ? <TaskControls key={validId} status={status} resumeAvailable={plan?.task_id === validId && plan.run_id === status.current_run_id && currentPlan === "confirmed" && !modelPlan} onRefresh={() => startPolling(validId)} /> : null}
 
       {status && !terminal ? (
         <div className="live-strip" role="status">

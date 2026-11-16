@@ -93,6 +93,15 @@ export async function controlResearchTask(taskId: string, action: "pause" | "can
   });
 }
 
+export async function resumeResearchTask(taskId: string, expectedVersion: number): Promise<void> {
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1 || expectedVersion > 2147483647)
+    throw new Error("Invalid task version");
+  await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/resume`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_version: expectedVersion }),
+  });
+}
+
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Invalid response");
   return value as Record<string, unknown>;

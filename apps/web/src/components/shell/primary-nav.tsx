@@ -2,46 +2,32 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import Icon, { type IconName } from "../ui/icon";
+import Icon from "../ui/icon";
+import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, type NavItem } from "./navigation";
 
-type NavItem = { href: string; label: string; icon: IconName; match: (pathname: string) => boolean };
-
-// design/ui-redesign/design-system.md: eight primary items in this exact order.
-export const PRIMARY_NAV: NavItem[] = [
-  { href: "/", label: "总览", icon: "overview", match: (p) => p === "/" },
-  { href: "/research/new", label: "新建研究", icon: "plus", match: (p) => p === "/research/new" },
-  { href: "/profile", label: "个人背景", icon: "person", match: (p) => p.startsWith("/profile") },
-  { href: "/roles", label: "目标岗位", icon: "briefcase", match: (p) => p.startsWith("/roles") },
-  {
-    href: "/research/history",
-    label: "研究历史",
-    icon: "clock",
-    match: (p) => p.startsWith("/research/") && p !== "/research/new",
-  },
-  { href: "/sources", label: "研究资料", icon: "folder", match: (p) => p.startsWith("/sources") },
-  { href: "/memory", label: "长期记忆", icon: "database", match: (p) => p.startsWith("/memory") },
-  { href: "/settings", label: "设置与隐私", icon: "gear", match: (p) => p.startsWith("/settings") },
-];
-
-export function currentNavItem(pathname: string): NavItem | undefined {
-  return PRIMARY_NAV.find((item) => item.match(pathname));
-}
+export { currentNavItem, PRIMARY_NAV } from "./navigation";
 
 export default function PrimaryNav({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const active = currentNavItem(pathname)?.href;
+  function itemLink(item: NavItem, className = "nav-link") {
+    return (
+      <Link key={item.href} className={className} href={item.href} aria-label={item.label}
+        title={item.label} aria-current={active === item.href ? "page" : undefined} onClick={onNavigate}>
+        <Icon className="nav-icon" name={item.icon} />
+        <span>{item.label}</span>
+      </Link>
+    );
+  }
   return (
     <nav className="rail-nav" aria-label="主导航">
-      {PRIMARY_NAV.map((item) => (
-        <Link
-          key={item.href}
-          className="nav-link"
-          href={item.href}
-          aria-current={item.match(pathname) ? "page" : undefined}
-          onClick={onNavigate}
-        >
-          <Icon className="nav-icon" name={item.icon} />
-          <span>{item.label}</span>
-        </Link>
+      {itemLink(NEW_PREPARATION, "nav-link nav-create")}
+      {NAV_GROUPS.map((group) => (
+        <section className="nav-group" key={group.label} aria-label={group.label}>
+          <p className="nav-group-label">{group.label}</p>
+          {group.items.map((item) => itemLink(item))}
+        </section>
       ))}
+      <div className="nav-settings">{itemLink(SETTINGS)}</div>
     </nav>
   );
 }

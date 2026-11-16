@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "CR · Personal Agent",
-  description: "CR 求职研究工作区",
+  description: "CR 面试全流程个人工作区",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
+import PageHeader, { Panel } from "../ui/page-header";
+import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
+import StatusLabel from "../ui/status";
+import { FilterSelect, SearchInput, Toolbar, ToolbarSpacer } from "../ui/toolbar";
+
+const filters = [
+  { value: "", label: "全部状态" }, { value: "queued", label: "排队中" },
+  { value: "running", label: "执行中" }, { value: "waiting_user", label: "等待补充或确认" },
+  { value: "paused", label: "已暂停" }, { value: "retry_wait", label: "等待重试" },
+  { value: "reconciling", label: "核对中" }, { value: "succeeded", label: "已生成" },
+  { value: "partial", label: "部分生成" }, { value: "failed", label: "已中断" },
+  { value: "cancelled", label: "已取消" },
+];
+function time(value: string | null) { return value ? new Date(value).toLocaleString("zh-CN") : "—"; }
+
+export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boolean }) {
+  const [rows, setRows] = useState<CatalogItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const generation = useRef(0);
+  const controller = useRef<AbortController | null>(null);
+  const busy = useRef(false);
+  const load = useCallback(async (next?: string) => {
+    if (next && busy.current) return;
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    const current = ++generation.current;
+    busy.current = true; setLoading(true); setError(null);
+    if (!next) { setRows([]); setCursor(null); }
+    try {
+      const page = await fetchTaskCatalog({ resultsOnly, query: appliedQuery, status, cursor: next, signal: abort.signal });
+      if (current !== generation.current) return;
+      setRows((previous) => {
+        const items = next ? [...previous, ...page.items] : page.items;
+        return [...new Map(items.map((item) => [item.task_id, item])).values()];
+      });
+      setCursor(page.next_cursor);
+    } catch {
+      if (current === generation.current && !abort.signal.aborted) setError("暂时无法读取记录，请检查连接后重试。");
+    } finally {
+      if (current === generation.current) { setLoading(false); busy.current = false; }
+    }
+  }, [resultsOnly, appliedQuery, status]);
+  useEffect(() => { void load(); return () => { ++generation.current; controller.current?.abort(); }; }, [load]);
+  function search(event: FormEvent) { event.preventDefault(); if (query.trim() === appliedQuery) void load(); else setAppliedQuery(query.trim()); }
+  return (
+    <>
+      <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
+        subtitle={resultsOnly ? "集中阅读 Agent 为你整理的面试准备成果。" : "查看每项准备的进展，继续未完成的工作。"}
+        actions={<Link className="btn btn-primary" href="/research/new">新建准备</Link>} />
+      <form onSubmit={search}>
+        <Toolbar>
+          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID" />
+          <button className="btn btn-secondary btn-sm" type="submit">搜索</button>
+          <FilterSelect label="按状态筛选" value={status} onChange={setStatus}
+            options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
+          <ToolbarSpacer />
+          <button className="btn btn-secondary btn-sm" type="button" disabled={loading} onClick={() => void load()}>刷新</button>
+        </Toolbar>
+      </form>
+      {error ? <ErrorNotice actions={<button type="button" className="btn btn-secondary" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</button>}>{error}</ErrorNotice> : null}
+      <Panel>
+        {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
+        {!loading && !error && !rows.length ? <EmptyState title={appliedQuery || status ? "没有符合条件的记录" : resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
+          actions={<Link className="btn btn-secondary" href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link>}>
+          {appliedQuery || status ? "试试其他关键词或清除筛选。" : resultsOnly ? "任务生成的内容会出现在这里；部分成果会保留其覆盖范围说明。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
+        </EmptyState> : null}
+        {rows.length ? <div className="table-wrap"><table className="data">
+          <thead><tr><th scope="col">{resultsOnly ? "准备成果" : "准备目标"}</th><th scope="col">状态</th><th scope="col">{resultsOnly ? "生成时间" : "创建时间"}</th><th scope="col">操作</th></tr></thead>
+          <tbody>{rows.map((row) => <tr key={row.task_id}>
+            <td><span className="row-title">{row.goal}</span><span className="row-sub mono">{row.task_id}</span></td>
+            <td><StatusLabel value={row.status} />{resultsOnly && !row.report_available ? <span className="row-sub">成果暂不可读取</span> : null}</td>
+            <td className="tiny muted">{time(resultsOnly ? row.completed_at : row.created_at)}</td>
+            <td className="cell-actions">
+              {row.report_available ? <Link href={`/research/${row.task_id}/report`}>阅读成果</Link> : null}
+              <Link href={`/research/${row.task_id}`}>查看任务</Link>
+            </td>
+          </tr>)}</tbody>
+        </table></div> : null}
+      </Panel>
+      {cursor ? <div className="row"><span className="tiny muted">已显示 {rows.length} 项</span><button type="button" className="btn btn-secondary" disabled={loading} onClick={() => void load(cursor)}>{loading ? "正在加载…" : "加载更多"}</button></div> : null}
+    </>
+  );
+}

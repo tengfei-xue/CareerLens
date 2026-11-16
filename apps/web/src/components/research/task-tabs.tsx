@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
-  { suffix: "", label: "研究进展" },
-  { suffix: "/plan", label: "研究计划" },
-  { suffix: "/report", label: "研究报告" },
-  { suffix: "/sources", label: "研究资料" },
+  { suffix: "", label: "任务进展" },
+  { suffix: "/plan", label: "任务方案" },
+  { suffix: "/report", label: "准备成果" },
+  { suffix: "/sources", label: "引用出处" },
 ];
 
 export default function TaskTabs({ taskId }: { taskId: string }) {

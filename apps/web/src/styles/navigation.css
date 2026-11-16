@@ -1,0 +1,30 @@
+/* Approved 224px rail: 1440 - 224 = 1216px for the working canvas. */
+:root { --rail-width: 224px; }
+.rail { padding: 28px 16px 18px; overflow-y: auto; }
+.rail-brand { flex: none; margin-bottom: 24px; }
+.rail-nav { flex: 1; width: 100%; min-height: 600px; gap: 8px; }
+.rail .nav-link { min-height: 42px; gap: 12px; padding: 8px 12px; }
+.rail .nav-link span { font-size: 14px; }
+.nav-group { display: flex; flex-direction: column; gap: 3px; }
+.nav-group-label { margin: 15px 12px 7px; color: var(--sidebar-muted); font-size: 12px; }
+.rail .nav-create { border: 1px solid #4d8178; margin-bottom: 2px; }
+.nav-settings { margin-top: auto; padding-top: 16px; border-top: 1px solid #376961; }
+.local-task-records { margin-top: 24px; padding: 16px 0; border-top: 1px solid var(--line); }
+.local-task-records summary { cursor: pointer; font-size: 14px; }
+.local-task-records ul { list-style: none; padding: 0; }
+.local-task-records li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.local-task-records li > a { overflow-wrap: anywhere; }
+.local-task-records button { flex: none; }
+@media (min-width: 721px) {
+  .rail { align-items: stretch; }
+  .rail-wordmark, .rail .nav-link span:not(.nav-icon) { display: block; }
+  .rail-brand, .rail .nav-link { justify-content: flex-start; }
+  .main-column { margin-left: var(--rail-width); }
+}
+@media (max-width: 720px) {
+  .rail { width: auto; align-items: stretch; padding: 16px; }
+  .rail-nav { min-height: 0; gap: 6px; }
+  .rail-brand { margin-bottom: 18px; }
+  .rail .nav-link { min-height: 44px; }
+  .nav-settings { margin-top: 12px; }
+}

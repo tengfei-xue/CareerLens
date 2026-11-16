@@ -1,0 +1,69 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ApiError, controlResearchTask, type ResearchStatus } from "../../lib/research-api";
+
+export default function TaskControls({ status, onRefresh }: { status: ResearchStatus; onRefresh: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const submitting = useRef(false);
+  const mounted = useRef(true);
+  const [choice, setChoice] = useState<{ action: "pause" | "cancel"; version: number } | null>(null);
+  const [attempt, setAttempt] = useState<{ version: number; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { if (choice) dialog.current?.showModal(); }, [choice]);
+  const pending = (status.pause_requested && status.status !== "paused") || status.cancel_requested;
+  const blocked = busy || attempt?.version === status.version || pending;
+  const canPause = ["queued", "running"].includes(status.status);
+  const canCancel = ["queued", "running", "paused"].includes(status.status);
+
+  function close() { dialog.current?.close(); setChoice(null); }
+  async function confirm() {
+    if (!choice || submitting.current || blocked) return;
+    if (choice.version !== status.version) { close(); onRefresh(); return; }
+    submitting.current = true;
+    setBusy(true);
+    const selected = choice;
+    close();
+    let message: string;
+    try {
+      await controlResearchTask(status.id, selected.action, selected.version);
+      message = selected.action === "pause" ? "暂停请求已提交，正在核对执行状态。" : "取消请求已提交，正在核对执行状态。";
+    } catch (error) {
+      message = error instanceof ApiError && error.status === 409
+        ? "任务状态已变化或当前无法执行此操作，请先读取最新状态。"
+        : error instanceof ApiError && [403, 404, 422].includes(error.status)
+          ? "本次操作未获服务端接受，请核对任务和访问权限。"
+          : "操作结果暂未确认。请读取最新状态，避免重复提交。";
+    }
+    if (!mounted.current) return;
+    setAttempt({ version: selected.version, message });
+    setBusy(false);
+    submitting.current = false;
+    onRefresh();
+  }
+
+  if (!canPause && !canCancel && !attempt) return null;
+  return <section className="task-controls" aria-label="任务操作">
+    <div className="row">
+      {canPause ? <button className="btn btn-secondary btn-sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "pause", version: status.version })}>暂停任务</button> : null}
+      {canCancel ? <button className="btn btn-secondary btn-sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "cancel", version: status.version })}>取消任务</button> : null}
+      {attempt && !busy ? <button className="btn btn-secondary btn-sm" type="button" onClick={onRefresh}>读取最新状态</button> : null}
+    </div>
+    <p className="tiny muted" role="status">{busy ? "正在提交操作…" : status.cancel_requested && status.status !== "cancelled"
+      ? "已收到取消请求，等待执行进程在安全位置停止。"
+      : status.pause_requested && status.status !== "paused"
+        ? "已收到暂停请求，等待执行进程在安全位置暂停。"
+        : attempt?.version === status.version ? attempt.message
+          : "暂停或取消会保留已有记录；已发出的外部请求可能仍在处理。"}</p>
+    <dialog ref={dialog} className="consent-dialog" aria-labelledby="task-control-title" onCancel={() => setChoice(null)} onClose={() => setChoice(null)}>
+      <h2 id="task-control-title">{choice?.action === "pause" ? "暂停这项任务？" : "取消这项任务？"}</h2>
+      <p>{choice?.action === "pause" ? "系统会在安全位置暂停，并保留已完成的记录。" : "系统会请求停止本次执行，保留已有记录。取消后不会自动重新执行。"} 已发出的外部请求可能继续处理，请以更新后的任务状态为准。</p>
+      {choice && choice.version !== status.version ? <p role="alert">任务状态已更新，请关闭后重新选择操作。</p> : null}
+      <div className="row">
+        <button className="btn btn-secondary" type="button" autoFocus onClick={close}>继续保留任务</button>
+        <button className="btn btn-primary" type="button" disabled={busy || blocked || choice?.version !== status.version} onClick={() => void confirm()}>{choice?.action === "pause" ? "确认暂停" : "确认取消任务"}</button>
+      </div>
+    </dialog>
+  </section>;
+}

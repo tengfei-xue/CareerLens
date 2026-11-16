@@ -19,6 +19,7 @@ import { ErrorNotice } from "../../../components/ui/states";
 import { Panel } from "../../../components/ui/page-header";
 import TaskTabs from "../../../components/research/task-tabs";
 import TaskActivity from "../../../components/research/task-activity";
+import TaskControls from "../../../components/research/task-controls";
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
@@ -202,6 +203,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
       {error ? <ErrorNotice title="状态读取没有完成">{error}</ErrorNotice> : null}
       {status ? <TaskNotice status={status} /> : null}
+      {status ? <TaskControls key={validId} status={status} onRefresh={() => startPolling(validId)} /> : null}
 
       {status && !terminal ? (
         <div className="live-strip" role="status">

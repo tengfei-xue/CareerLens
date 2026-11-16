@@ -1034,6 +1034,8 @@
 /* ---------- Report reader (S09) and sources (S10) ---------- */
 .task-activity-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 .task-activity-tools p { margin: 0; }
+.task-controls { margin-block: var(--space-4); }
+.task-controls > p { margin-top: var(--space-2); }
 .task-activity-tools .btn { flex-shrink: 0; }
 .task-activity-list .observation-time { width: 130px; white-space: normal; }
 .task-activity-list .observation-body { min-width: 0; }

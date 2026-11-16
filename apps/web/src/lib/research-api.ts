@@ -81,7 +81,16 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     } catch { /* Keep HTTP status for non-JSON errors. */ }
     throw new ApiError(response.status, code);
   }
-  return response.json();
+  return response.status === 204 ? null : response.json();
+}
+
+export async function controlResearchTask(taskId: string, action: "pause" | "cancel", expectedVersion: number): Promise<void> {
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1 || expectedVersion > 2147483647 ||
+      !["pause", "cancel"].includes(action)) throw new Error("Invalid task control");
+  await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/control`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, expected_version: expectedVersion }),
+  });
 }
 
 function record(value: unknown): Record<string, unknown> {

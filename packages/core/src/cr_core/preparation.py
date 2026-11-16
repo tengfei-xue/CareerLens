@@ -200,6 +200,9 @@ def get_role_preparation_context(
         return {
             "schema_version": "role-preparation-context-v1",
             "role": role_value,
-            "profile": profile_value,
+            "profile": {
+                "revision": profile_value["revision"],
+                "content_sha256": profile_value["content_sha256"],
+            },
             "comparison": compare_role_to_profile(profile_value, role_value),
         }

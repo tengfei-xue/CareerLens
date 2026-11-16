@@ -113,10 +113,7 @@ export type RoleProfileComparison = {
 export type RolePreparationContext = {
   schema_version: "role-preparation-context-v1";
   role: RoleRecord;
-  profile: {
-    id: string; revision: number; schema_version: string; content: Record<string, unknown>;
-    content_sha256: string; created_at: string;
-  };
+  profile: { revision: number; content_sha256: string };
   comparison: RoleProfileComparison;
 };
 
@@ -125,9 +122,7 @@ export async function fetchRolePreparationContext(id: string): Promise<RolePrepa
   const profile = record(data.profile);
   if (data.schema_version !== "role-preparation-context-v1" ||
       !Number.isSafeInteger(profile.revision) || (profile.revision as number) < 1 ||
-      typeof profile.id !== "string" || typeof profile.schema_version !== "string" ||
-      typeof profile.content_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(profile.content_sha256) ||
-      typeof profile.created_at !== "string" || !Number.isFinite(Date.parse(profile.created_at))) {
+      typeof profile.content_sha256 !== "string" || !/^[a-f0-9]{64}$/.test(profile.content_sha256)) {
     throw new Error("岗位准备上下文格式无法识别");
   }
   const savedRole = role(data.role);
@@ -143,10 +138,7 @@ export async function fetchRolePreparationContext(id: string): Promise<RolePrepa
   }
   return {
     schema_version: "role-preparation-context-v1", role: savedRole,
-    profile: {
-      id: profile.id, revision: profile.revision as number, schema_version: profile.schema_version,
-      content: record(profile.content), content_sha256: profile.content_sha256, created_at: profile.created_at,
-    },
+    profile: { revision: profile.revision as number, content_sha256: profile.content_sha256 },
     comparison: comparison as unknown as RoleProfileComparison,
   };
 }

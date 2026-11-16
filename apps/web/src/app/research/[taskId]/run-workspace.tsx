@@ -27,20 +27,12 @@ function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 404) return "任务暂不可用，请核对链接或任务 ID。";
     if (error.status === 403) return "请求未通过本地来源保护，请从本地工作台打开。";
-    if (error.status >= 500) return "研究服务暂时不可用；本页没有创建或重放任务。";
+    if (error.status >= 500) return "任务服务暂时不可用；本页没有创建或重放任务。";
   }
   return "网络连接暂时不可用；请保留任务 ID 后重试。";
 }
 
 type Stage = { key: string; title: string; note: string; state: "done" | "current" | "blocked" | "failed" | "upcoming" };
-
-// Long raw URLs are unreadable in a 300px rail; the full value stays in href and title.
-function shortenSource(url: string): string {
-  const flat = url.replace(/^https?:\/\//, "");
-  const parts = flat.split("/");
-  if (flat.length <= 46) return flat;
-  return `…/${parts.slice(-2).join("/")}`;
-}
 
 function stagesFor(status: ResearchStatus | null, reportAvailable: boolean): Stage[] {
   const value = status?.status ?? "";
@@ -70,8 +62,8 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean): Sta
     },
     {
       key: "report",
-      title: "生成报告",
-      note: reportAvailable ? (value === "partial" ? "报告已生成，但只覆盖可用来源。" : "报告与引用已生成。") : failed ? "本次没有生成报告。" : "报告只在完成或部分完成时生成。",
+      title: "整理准备成果",
+      note: reportAvailable ? (value === "partial" ? "准备成果已生成，但只覆盖可用资料。" : "准备成果与引用出处已生成。") : failed ? "本次没有生成准备成果。" : "准备成果只在完成或部分完成时生成。",
       state: reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
   ];
@@ -162,7 +154,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   useEffect(() => {
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到研究历史按任务 ID 打开。");
+      setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到准备任务列表按任务 ID 打开。");
       return;
     }
     saveSessionTaskId(validId);
@@ -190,8 +182,8 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   if (!validId) {
     return (
       <>
-        <ErrorNotice title="找不到这项研究">{error}</ErrorNotice>
-        <Link className="btn btn-secondary" href="/research/history">回到研究历史</Link>
+        <ErrorNotice title="找不到这项任务">{error}</ErrorNotice>
+        <Link className="btn btn-secondary" href="/research/history">回到准备任务</Link>
       </>
     );
   }
@@ -204,19 +196,19 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <>
-      <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />研究历史</Link>
+      <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
       <TaskTabs taskId={validId} />
 
       <div className="run-head">
         <div>
-          <span className="page-eyebrow">研究进展</span>
-          <h1 className="page-title">{summary ? summary.headline : error ? "暂时无法读取研究状态" : "正在读取研究状态…"}</h1>
+          <span className="page-eyebrow">任务进展</span>
+          <h1 className="page-title">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="run-goal">{status.goal}</p> : null}
           {summary ? <p className="page-subtitle">{summary.detail}</p> : null}
         </div>
         <div className="page-actions">
           {status ? <StatusLabel value={status.status} /> : null}
-          {reportAvailable ? <Link className="btn btn-primary" href={`/research/${validId}/report`}>阅读报告</Link> : null}
+          {reportAvailable ? <Link className="btn btn-primary" href={`/research/${validId}/report`}>查看准备成果</Link> : null}
           {needsDecision ? <Link className="btn btn-primary" href={`/research/${validId}/plan`}>审阅并确认计划</Link> : null}
           {terminal && !reportAvailable ? <Link className="btn btn-secondary" href={`/research/${validId}/recovery`}>失败与恢复</Link> : null}
         </div>
@@ -240,6 +232,23 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
       <div className="run-layout">
         <div className="run-main">
+          <Panel title="本次准备" caption="任务目标与已确认的执行范围">
+            <p className="run-scope-goal">{status?.goal ?? "正在读取准备目标…"}</p>
+            <div className="run-scope-grid">
+              <div><span>任务方案</span><strong>{plan ? `第 ${plan.snapshot.plan.revision} 版 · ${plan.snapshot.plan.status === "pending_confirmation" ? "待确认" : plan.snapshot.plan.status === "confirmed" ? "已确认" : "已拒绝"}` : "暂不可用"}</strong></div>
+              <div><span>资料数量</span><strong>{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "未知"}</strong></div>
+              <div><span>结果上限</span><strong>{plan ? plan.snapshot.request.budget.max_results : "未知"}</strong></div>
+              <div><span>任务时长上限</span><strong>{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "未知"}</strong></div>
+            </div>
+            <div className="run-next-actions">
+              {needsDecision ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/plan`}>审阅并确认方案</Link> : null}
+              {reportAvailable ? <Link className="btn btn-primary btn-sm" href={`/research/${validId}/report`}>查看准备成果</Link> : null}
+              {reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/sources`}>核对引用出处</Link> : null}
+              {terminal && !reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/recovery`}>查看中断与恢复</Link> : null}
+              <Link className="link-action" href="/research/new">设置另一项准备</Link>
+            </div>
+          </Panel>
+
           <Panel title="执行阶段" caption="按服务端状态推导，不是事件流">
             <div className="stage-trail">
               {stages.map((stage) => (
@@ -252,7 +261,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
             </div>
           </Panel>
 
-          <Panel title="状态观察记录" caption="本页每次读到新状态时追加；只记录本浏览器本次观察">
+          <Panel title="状态更新" caption="仅记录此页面本次读取到的服务端状态，不代表完整操作日志">
             {observations.length ? (
               <ol className="observation-list">
                 {observations.map((item, index) => (
@@ -270,7 +279,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
               <p className="panel-empty">还没有读到状态变化；下一次轮询会记录第一条。</p>
             )}
             <CapabilityGap>
-              后端没有任务事件流或运行日志接口，这里只能显示本页面亲自读到的状态。完整活动记录需要后端事件契约。
+              当前服务端未提供完整任务活动记录；离开页面后，本地观察记录不会保留。
             </CapabilityGap>
           </Panel>
 
@@ -296,41 +305,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           </details>
         </div>
 
-        <aside className="reader-rail">
-          <Panel title="本任务的范围" caption="来自任务状态与计划快照">
-            <div className="summary-line"><span>研究目标</span><strong className="is-wrap">{status?.goal ?? "读取中"}</strong></div>
-            <div className="summary-line">
-              <span>计划</span>
-              <strong>{plan ? `第 ${plan.snapshot.plan.revision} 版 · ${plan.snapshot.plan.status === "pending_confirmation" ? "待确认" : plan.snapshot.plan.status === "confirmed" ? "已确认" : "已拒绝"}` : "没有计划快照"}</strong>
-            </div>
-            <div className="summary-line"><span>来源数</span><strong>{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "未知"}</strong></div>
-            <div className="summary-line"><span>结果上限</span><strong>{plan ? plan.snapshot.request.budget.max_results : "未知"}</strong></div>
-            <div className="summary-line"><span>超时</span><strong>{plan ? `${plan.snapshot.request.budget.timeout_seconds} 秒` : "未知"}</strong></div>
-            <div className="summary-line"><span>费用</span><strong className="muted">未接入估算</strong></div>
-            {plan ? (
-              <ul className="source-list">
-                {plan.snapshot.request.source_urls.filter((url) => url.trim()).map((url) => (
-                  <li key={url}>
-                    <a href={url} target="_blank" rel="noopener noreferrer" title={url}>
-                      {shortenSource(url)}
-                      <Icon name="external" size={11} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </Panel>
-
-          <Panel title="下一步" caption="按当前服务端状态">
-            <ul className="quick-list">
-              {needsDecision ? <li><Link href={`/research/${validId}/plan`}><strong>审阅并确认计划</strong><span>确认具体版本后才开始执行。</span></Link></li> : null}
-              {reportAvailable ? <li><Link href={`/research/${validId}/report`}><strong>阅读报告</strong><span>查看带原文引用的结论与证据。</span></Link></li> : null}
-              {reportAvailable ? <li><Link href={`/research/${validId}/sources`}><strong>核对来源</strong><span>按来源查看被引用的原文片段。</span></Link></li> : null}
-              {terminal && !reportAvailable ? <li><Link href={`/research/${validId}/recovery`}><strong>失败与恢复</strong><span>先核对状态，再决定是否新建研究。</span></Link></li> : null}
-              <li><Link href="/research/new"><strong>新建另一项研究</strong><span>新任务与原任务互不影响。</span></Link></li>
-            </ul>
-          </Panel>
-        </aside>
       </div>
     </>
   );

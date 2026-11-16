@@ -99,8 +99,8 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
       <SideDrawer
         open={Boolean(claim)}
-        title={claim ? `结论证据 · ${evidence.length} 条` : "结论证据"}
-        caption="引用只来自与该结论绑定、且 chunk 一致的来源片段"
+        title={claim ? `引用出处 · ${evidence.length} 条` : "引用出处"}
+        caption="查看与这条内容绑定的资料原文与保存版本"
         onClose={() => setOpenClaim(null)}
         labelledBy="evidence-title"
         footer={<button className="btn btn-secondary" type="button" onClick={() => setOpenClaim(null)}>关闭</button>}

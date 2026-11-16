@@ -81,13 +81,13 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <>
-      <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />研究进展</Link>
+      <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
       <div className="page-head">
         <div>
-          <span className="page-eyebrow">研究资料</span>
-          <h1 className="page-title">本次研究用到的来源与原文</h1>
+          <span className="page-eyebrow">引用出处</span>
+          <h1 className="page-title">本次任务的引用与原文</h1>
           <p className="page-subtitle">
             下面按来源文件列出被结论引用的原文片段。条目数量直接来自报告引用，不是预先设定的资料库。
           </p>
@@ -102,7 +102,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
       {error ? <ErrorNotice title="来源列表不可用">{error}</ErrorNotice> : null}
 
       {report && !busy && !groups.length ? (
-        <EmptyState title="这次研究没有可用引用">
+        <EmptyState title="这次任务没有可用引用">
           报告存在，但没有绑定到结论的来源片段。缺少引用不代表结论为否，只是这份报告无法给出证据。
         </EmptyState>
       ) : null}
@@ -141,7 +141,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
       {report ? (
         <CapabilityGap>
-          这里只显示被引用过的来源片段。后端没有提供“资料库”或未使用来源的列表接口，因此不会展示未参与本次研究的文档。
+          这里只显示当前成果引用的资料。查看其他学习内容，请前往学习资料。
         </CapabilityGap>
       ) : null}
     </>

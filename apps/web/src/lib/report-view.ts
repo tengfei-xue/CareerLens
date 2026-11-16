@@ -13,14 +13,19 @@ export default function ReportView({ report, onOpenEvidence }: {
   onOpenEvidence?: (claimId: string) => void;
 }) {
   const { goal, claims, unknowns } = report.body_json;
+  const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
+  const itemLabel = excerptsOnly ? "摘录" : "结论";
+  const contentLabel = excerptsOnly ? "资料摘录" : "准备内容";
   const header = createElement("header", { className: "report-header" },
     createElement("p", { className: "report-kicker" },
-      createElement("span", { id: "report-heading" }, "准备成果"),
+      createElement("span", { id: "report-heading" }, excerptsOnly ? "资料摘录整理" : "准备成果"),
       createElement("span", null, `${claims.length} 条内容 · ${report.citations.length} 条引用`)),
     createElement("h1", { className: "report-goal" }, goal),
     createElement("p", { className: "report-summary" }, claims.length === 0
       ? "这次准备任务没有生成可核验的内容。"
-      : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
+      : excerptsOnly
+        ? `本次整理了 ${claims.length} 条相关资料原文。它们不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表你已经掌握。`
+        : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
     createElement("div", { className: "report-tools" },
       createElement("button", { className: "btn btn-secondary report-export", type: "button", onClick: () => downloadMarkdown(report) }, "导出 Markdown"),
       createElement("button", { className: "btn btn-quiet", type: "button", onClick: () => window.print() }, "打印")));
@@ -37,14 +42,14 @@ export default function ReportView({ report, onOpenEvidence }: {
     : null;
 
   const outline = claims.length > 3
-    ? createElement("nav", { className: "report-outline panel", "aria-label": "结论目录" },
-      createElement("h2", { className: "panel-title" }, "结论目录"),
+    ? createElement("nav", { className: "report-outline panel", "aria-label": `${itemLabel}目录` },
+      createElement("h2", { className: "panel-title" }, `${itemLabel}目录`),
       createElement("ol", null, claims.map((claim, index) => createElement("li", { key: claim.id },
         createElement("a", { href: `#claim-${index + 1}` }, outlineText(claim.text))))))
     : null;
 
   const body = createElement("ol", { className: "claims" }, claims.map((claim, index) =>
-    createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence))));
+    createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence, excerptsOnly))));
 
   const publication = report.publication
     ? createElement("details", { className: "disclosure report-provenance" },
@@ -58,17 +63,20 @@ export default function ReportView({ report, onOpenEvidence }: {
   return createElement("section", { className: "report-section", "aria-labelledby": "report-heading" },
     header,
     createElement("nav", { className: "report-section-nav", "aria-label": "成果内容" },
-      createElement("a", { href: "#report-content" }, "准备内容"),
+      createElement("a", { href: "#report-content" }, contentLabel),
       unknowns.length ? createElement("a", { href: "#report-unknowns" }, "尚未确认") : null),
     createElement("div", { className: "report-reading", id: "report-content" },
       createElement("div", { className: "report-main" },
-        createElement("h2", { className: "report-section-title" }, "准备内容"),
+        createElement("h2", { className: "report-section-title" }, contentLabel),
         outline, empty, body, publication),
       unresolved));
 }
 
 export function exportReportMarkdown(report: ResearchReport): string {
-  const sections = ["# 面试准备成果", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), "", "## 准备内容", ""];
+  const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
+  const sections = [excerptsOnly ? "# 资料摘录整理" : "# 面试准备成果", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), ""];
+  if (excerptsOnly) sections.push("本文件仅整理相关资料原文，不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表用户已经掌握。", "");
+  sections.push(excerptsOnly ? "## 资料摘录" : "## 准备内容", "");
   if (report.publication) {
     sections.push(
       "## Publication provenance", "",
@@ -81,7 +89,7 @@ export function exportReportMarkdown(report: ResearchReport): string {
     sections.push("当前没有可核验的结论。", "");
   }
   for (const [index, claim] of report.body_json.claims.entries()) {
-    sections.push(`### 结论 ${index + 1}（${markdownInline(claim.type)} · ${markdownInline(claim.review_status)}）`, "", markdownInline(claim.text), "");
+    sections.push(`### ${excerptsOnly ? "摘录" : "结论"} ${index + 1}（${markdownInline(claim.type)} · ${markdownInline(claim.review_status)}）`, "", markdownInline(claim.text), "");
     const citations = citedBy(claim, report.citations);
     for (const [citationIndex, citation] of citations.entries()) {
       sections.push(`**证据 ${citationIndex + 1}**`, "",
@@ -135,19 +143,20 @@ function markdownInline(value: string): string {
   return markdownText(value).replace(/[ \t]*(?:\n[ \t]*)+/g, " ");
 }
 
-function claimArticle(claim: Claim, index: number, citations: readonly Citation[], onOpenEvidence?: (claimId: string) => void) {
+function claimArticle(claim: Claim, index: number, citations: readonly Citation[], onOpenEvidence?: (claimId: string) => void, excerptsOnly = false) {
   const bound = citedBy(claim, citations);
+  const copiedFact = excerptsOnly && claim.type === "fact";
   const heading = createElement("p", { className: "claim-heading" },
-    createElement("span", { className: "claim-number" }, `结论 ${index + 1}`),
-    createElement("span", null, claimTypeLabel(claim.type)),
-    createElement("span", { className: `review review-${claim.review_status}` }, reviewLabel(claim.review_status)));
+    createElement("span", { className: "claim-number" }, `${excerptsOnly ? "摘录" : "结论"} ${index + 1}`),
+    createElement("span", null, copiedFact ? "资料原文" : claimTypeLabel(claim.type)),
+    createElement("span", { className: `review review-${claim.review_status}` }, copiedFact && claim.review_status === "verified" ? "原文已核对" : reviewLabel(claim.review_status)));
   const quotes = bound.map((citation) => citationBlock(citation, citation.quote === claim.text));
   const evidenceAction = onOpenEvidence && bound.length
     ? createElement("button", {
       className: "link-action claim-evidence-action",
       type: "button",
       onClick: () => onOpenEvidence(claim.id),
-    }, `查看证据（${bound.length}）`)
+    }, `查看引用出处（${bound.length}）`)
     : null;
   return createElement("article", { className: "claim" },
     heading,

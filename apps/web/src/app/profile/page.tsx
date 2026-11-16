@@ -92,7 +92,7 @@ export default function ProfilePage() {
       if (saveIdentity.current?.revision !== snapshot.revision || saveIdentity.current.payload !== payload) {
         saveIdentity.current = { revision: snapshot.revision, payload, requestId: crypto.randomUUID() };
       }
-      const result = await saveProfile(snapshot.revision, content, saveIdentity.current.requestId);
+      const result = await saveProfile(snapshot.revision, content, saveIdentity.current.requestId, bubbleError);
       saveIdentity.current = null;
       const savedContent = result.content ?? content;
       setSnapshot({ revision: result.revision, content: savedContent, updatedAt: result.created_at });

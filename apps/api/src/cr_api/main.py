@@ -72,6 +72,7 @@ from cr_core.research.tasks import (
     resume_task,
 )
 from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
+from cr_core.resume_profile import ConfirmResume, confirm_resume
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
@@ -752,6 +753,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse(preview, headers={"Cache-Control": "no-store"})
         finally:
             resume_slots.release()
+
+    @app.post("/v1/profile/import-resume")
+    async def save_reviewed_resume(
+        payload: ConfirmResume,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        value = await run_in_threadpool(confirm_resume, engine, controlled_identity(), payload)
+        from fastapi.encoders import jsonable_encoder
+
+        return JSONResponse(jsonable_encoder(value), headers={"Cache-Control": "no-store"})
 
     @app.get("/v1/profile")
     async def read_profile(request: Request):

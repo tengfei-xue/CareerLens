@@ -118,9 +118,10 @@ export async function saveProfile(
   revision: number,
   content: PersonalProfile,
   requestId: string,
+  reviewedResume = false,
 ): Promise<ProfileSnapshot> {
-  const data = record(await request("/v1/profile", {
-    method: "PUT",
+  const data = record(await request(reviewedResume ? "/v1/profile/import-resume" : "/v1/profile", {
+    method: reviewedResume ? "POST" : "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       request_id: requestId,

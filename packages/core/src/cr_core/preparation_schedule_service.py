@@ -261,9 +261,10 @@ def preview_plan(engine: Engine, identity: WorkspaceContext, payload: PreviewReq
 def apply_plan_preview(
     engine: Engine, identity: WorkspaceContext, payload: ApplyPreview, *, now=None
 ):
-    now = now or datetime.now(timezone.utc)
     with workspace_session(engine, identity) as session:
         row = _locked(session, identity, payload.expected_revision)
+        # A contended owner lock can cross midnight; bind to the day at write time.
+        now = now or datetime.now(timezone.utc)
         preview = _preview(row, identity, payload.availability, now)
         if preview["preview_digest"] != payload.preview_digest:
             raise ScheduleError("schedule_preview_expired")
@@ -283,7 +284,7 @@ def import_report_actions(
     if raw is None:
         raise ScheduleError("schedule_report_unsupported")
     preparation = PreparationReport.model_validate_json(json.dumps(raw))
-    report_id = UUID(str(report["id"]))
+    report_id = UUID(str(report.get("report_id", report.get("id"))))
     labels = {
         "gap_report": "差距自查",
         "skill_recommendations": "学习实践",
@@ -293,11 +294,19 @@ def import_report_actions(
         row = _locked(session, identity, payload.expected_revision)
         items = _items(row)
         existing = {item.id for item in items}
+        prior_report_items = [item for item in items if item.source_task_id == payload.task_id]
         additions = []
         for section in preparation.sections:
             for focus in section.items:
-                item_id = uuid5(report_id, f"{section.kind}:{focus.requirement_line}")
-                if item_id in existing:
+                key = f"{section.kind}:{focus.requirement_line}"
+                item_id = uuid5(payload.task_id, key)
+                # The frozen task owns the recommendation across report revisions.
+                # Recognize old report-based IDs too, including removal tombstones.
+                if item_id in existing or any(
+                    item.source_report_id is not None
+                    and item.id == uuid5(item.source_report_id, key)
+                    for item in prior_report_items
+                ):
                     continue
                 additions.append(
                     StoredItem(

@@ -10,6 +10,7 @@ import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
 import SideDrawer from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
+import ReportPlanAction from "../../../../components/report-plan-action";
 
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
@@ -81,7 +82,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         </ErrorNotice>
       ) : null}
 
-      {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} /> : null}
+      {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} preparationAction={<ReportPlanAction key={validId} taskId={validId} />} /> : null}
 
       {report ? (
         <details className="disclosure plan-details">

@@ -1980,6 +1980,10 @@
 }
 
 /* S14: one persistent action list with calendar and availability controls. */
+.report-plan-action { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.report-plan-action p { flex-basis: 100%; font-size: var(--text-13); line-height: 1.6; margin: 0; max-width: 60ch; }
+.report-plan-action [role="status"] { color: var(--success); }
+.report-plan-action [role="alert"] { color: var(--danger); }
 .schedule-workspace { display: grid; gap: 24px; }
 .schedule-workspace .page-head { margin-bottom: 0; }
 .schedule-availability { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 24px; background: var(--surface-muted); border-radius: 6px; }

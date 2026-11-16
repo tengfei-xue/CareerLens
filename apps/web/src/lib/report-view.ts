@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import type { ResearchReport } from "./research-api.ts";
 import { preparationOutputLabels } from "./preparation-report.ts";
 
@@ -9,9 +9,10 @@ type LocatorEntry = { label: string; value: string; href?: string };
 // Pure presentational component, written without JSX so the repository's
 // `node --experimental-strip-types --test` runner can render it directly.
 // It performs no data fetching and treats every server string as untrusted text.
-export default function ReportView({ report, onOpenEvidence }: {
+export default function ReportView({ report, onOpenEvidence, preparationAction }: {
   report: ResearchReport;
   onOpenEvidence?: (claimId: string) => void;
+  preparationAction?: ReactNode;
 }) {
   const { goal, claims, unknowns, preparation } = report.body_json;
   const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
@@ -30,6 +31,7 @@ export default function ReportView({ report, onOpenEvidence }: {
         ? `本次整理了 ${claims.length} 条相关资料原文。它们不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表你已经掌握。`
         : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
     createElement("div", { className: "report-tools" },
+      preparation ? preparationAction : null,
       createElement("button", { className: "btn btn-secondary report-export", type: "button", onClick: () => downloadMarkdown(report) }, "导出 Markdown"),
       createElement("button", { className: "btn btn-quiet", type: "button", onClick: () => window.print() }, "打印")));
 

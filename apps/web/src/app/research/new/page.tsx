@@ -163,7 +163,7 @@ export default function NewResearchPage() {
           <p className="setup-field-hint">这是单次 Agent 执行时长，不是你每周的学习时间，也不代表任务一定完成。</p>
           <div className="setup-duration-options">
             {[600, 1200].map((seconds) => <label className="setup-duration-option" key={seconds}>
-              <input type="radio" name="duration" checked={duration === seconds} onChange={() => { setDuration(seconds as 600 | 1200); setReceipt(null); }} />
+              <input type="radio" name="duration" checked={duration === seconds} onChange={() => { setDuration(seconds as 600 | 1200); setReceipt(null); requestId.current = null; }} />
               <span><strong>{seconds / 60} 分钟</strong><small>{seconds === 600 ? "较短任务" : "较长任务"}</small></span>
             </label>)}
           </div>

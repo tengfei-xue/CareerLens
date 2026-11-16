@@ -262,6 +262,10 @@ class ProfileVersion(Base):
             name="uq_profile_versions_owner_revision",
         ),
         UniqueConstraint(
+            "workspace_id", "owner_id", "id", "revision",
+            name="uq_profile_versions_owner_id_revision",
+        ),
+        UniqueConstraint(
             "workspace_id", "owner_id", "request_id", name="uq_profile_versions_owner_request"
         ),
         ForeignKeyConstraint(
@@ -343,6 +347,49 @@ class RoleVersion(Base):
             name="ck_role_versions_source_url",
         ),
         Index("ix_role_versions_owner", "workspace_id", "owner_id", "created_at"),
+    )
+
+
+class InterviewPreparationPlan(Base):
+    __tablename__ = "interview_preparation_plans"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column()
+    owner_id: Mapped[UUID] = mapped_column()
+    request_id: Mapped[UUID] = mapped_column()
+    role_id: Mapped[UUID] = mapped_column()
+    role_revision: Mapped[int] = mapped_column(Integer)
+    role_sha256: Mapped[str] = mapped_column(String(64))
+    profile_version_id: Mapped[UUID] = mapped_column()
+    profile_revision: Mapped[int] = mapped_column(Integer)
+    profile_sha256: Mapped[str] = mapped_column(String(64))
+    deliverables_json: Mapped[list] = mapped_column(JSONB)
+    time_budget_seconds: Mapped[int] = mapped_column(Integer)
+    snapshot_json: Mapped[dict] = mapped_column(JSONB)
+    snapshot_sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "owner_id", "request_id", name="uq_preparation_plans_owner_request"),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_preparation_plans_owner",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id", "role_id", "role_revision"],
+            ["role_versions.workspace_id", "role_versions.owner_id", "role_versions.role_id", "role_versions.revision"],
+            name="fk_preparation_plans_role_version",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id", "profile_version_id", "profile_revision"],
+            ["profile_versions.workspace_id", "profile_versions.owner_id", "profile_versions.id", "profile_versions.revision"],
+            name="fk_preparation_plans_profile_version",
+        ),
+        CheckConstraint("role_revision > 0 AND profile_revision > 0", name="ck_preparation_plans_revisions"),
+        CheckConstraint("role_sha256 ~ '^[0-9a-f]{64}$' AND profile_sha256 ~ '^[0-9a-f]{64}$'", name="ck_preparation_plans_input_hashes"),
+        CheckConstraint("jsonb_typeof(deliverables_json) = 'array' AND jsonb_array_length(deliverables_json) BETWEEN 1 AND 3", name="ck_preparation_plans_deliverables"),
+        CheckConstraint("time_budget_seconds IN (600, 1200)", name="ck_preparation_plans_budget"),
+        CheckConstraint("jsonb_typeof(snapshot_json) = 'object' AND snapshot_sha256 ~ '^[0-9a-f]{64}$'", name="ck_preparation_plans_snapshot"),
+        Index("ix_preparation_plans_owner_created", "workspace_id", "owner_id", "created_at"),
     )
 
 

@@ -1,0 +1,211 @@
+"""Version-bound interview preparation drafts; generation is deterministic and local."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Literal
+from uuid import UUID, uuid4
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from cr_core.preparation import compare_role_to_profile
+from cr_core.tenancy import WorkspaceContext, workspace_session
+
+
+class PreparationPlanError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+class CreatePreparationPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    request_id: UUID = Field(strict=False)
+    role_id: UUID = Field(strict=False)
+    role_revision: StrictInt = Field(ge=1, le=100000)
+    role_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    profile_revision: StrictInt = Field(ge=1, le=100000)
+    profile_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    deliverables: list[Literal["gap_report", "skill_recommendations", "interview_checklist"]] = Field(min_length=1, max_length=3)
+    time_budget_seconds: StrictInt = Field(ge=600, le=1200)
+
+    @model_validator(mode="after")
+    def validate_choices(self):
+        if self.time_budget_seconds not in (600, 1200):
+            raise ValueError("unsupported preparation time budget")
+        if len(self.deliverables) != len(set(self.deliverables)):
+            raise ValueError("duplicate deliverables")
+        return self
+
+    @classmethod
+    def validate_request(cls, value):
+        result = cls.model_validate(value)
+        return result
+
+
+def _digest(value: object) -> str:
+    encoded = json.dumps(
+        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _snapshot(role, profile, deliverables: list[str], time_budget_seconds: int) -> dict:
+    comparison = compare_role_to_profile(dict(profile), dict(role))
+    focus = [
+        {
+            "line": item["line"],
+            "role_requirement": item["text"],
+            "status": item["status"],
+            "related_background": item["profile_entries"],
+        }
+        for item in comparison["requirements"]
+    ]
+    return {
+        "schema_version": "interview-preparation-plan-v1",
+        "role": {
+            "id": str(role["id"]),
+            "revision": role["revision"],
+            "sha256": role["content_sha256"],
+            "title": role["title"],
+            "company": role["company"],
+            "description": role["description"],
+        },
+        "profile": {
+            "version_id": str(profile["id"]),
+            "revision": profile["revision"],
+            "sha256": profile["content_sha256"],
+        },
+        "preparation_focus": focus,
+        "deliverables": deliverables,
+        "time_budget_seconds": time_budget_seconds,
+        "generation": {
+            "kind": "deterministic_saved_text_comparison",
+            "external_processing": False,
+            "interpretation": comparison["interpretation"],
+        },
+    }
+
+
+def _view(row, snapshot: dict) -> dict:
+    digest = _digest(snapshot)
+    if digest != row["snapshot_sha256"]:
+        raise PreparationPlanError("preparation_snapshot_corrupt")
+    return {
+        "id": str(row["id"]),
+        "created_at": row["created_at"].isoformat(),
+        "snapshot": snapshot,
+        "digest": digest,
+    }
+
+
+def create_preparation_plan(engine, identity: WorkspaceContext, request: CreatePreparationPlan) -> dict:
+    try:
+        request = CreatePreparationPlan.validate_request(request.model_dump())
+    except ValueError as exc:
+        raise PreparationPlanError("preparation_plan_invalid") from exc
+
+    with workspace_session(engine, identity) as session:
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"{identity.workspace_id}:{identity.actor_id}"},
+        )
+        existing = (
+            session.execute(
+                text("""
+                SELECT id,created_at,snapshot_json,snapshot_sha256
+                FROM interview_preparation_plans
+                WHERE workspace_id=:workspace AND owner_id=:actor AND request_id=:request
+                """),
+                {"workspace": identity.workspace_id, "actor": identity.actor_id, "request": request.request_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if existing is not None:
+            snapshot = dict(existing["snapshot_json"])
+            if (
+                snapshot["role"]["id"] != str(request.role_id)
+                or snapshot["role"]["revision"] != request.role_revision
+                or snapshot["role"]["sha256"] != request.role_sha256
+                or snapshot["profile"]["revision"] != request.profile_revision
+                or snapshot["profile"]["sha256"] != request.profile_sha256
+                or snapshot["deliverables"] != request.deliverables
+                or snapshot["time_budget_seconds"] != request.time_budget_seconds
+            ):
+                raise PreparationPlanError("preparation_request_id_conflict")
+            return _view(existing, snapshot)
+
+        role = (
+            session.execute(
+                text("""
+                SELECT role_id AS id,revision,title,company,description,content_sha256,archived
+                FROM role_versions WHERE workspace_id=:workspace AND owner_id=:actor AND role_id=:role
+                ORDER BY revision DESC LIMIT 1 FOR UPDATE
+                """),
+                {"workspace": identity.workspace_id, "actor": identity.actor_id, "role": request.role_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if role is None or role["archived"]:
+            raise PreparationPlanError("role_not_found")
+        profile = (
+            session.execute(
+                text("""
+                SELECT id,revision,content_json AS content,content_sha256
+                FROM profile_versions WHERE workspace_id=:workspace AND owner_id=:actor
+                ORDER BY revision DESC LIMIT 1 FOR UPDATE
+                """),
+                {"workspace": identity.workspace_id, "actor": identity.actor_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if profile is None:
+            raise PreparationPlanError("profile_not_found")
+        if (
+            role["revision"] != request.role_revision
+            or role["content_sha256"] != request.role_sha256
+            or profile["revision"] != request.profile_revision
+            or profile["content_sha256"] != request.profile_sha256
+        ):
+            raise PreparationPlanError("preparation_context_stale")
+
+        snapshot = _snapshot(role, profile, request.deliverables, request.time_budget_seconds)
+        row = {
+            "id": uuid4(),
+            "workspace_id": identity.workspace_id,
+            "owner_id": identity.actor_id,
+            "request_id": request.request_id,
+            "role_id": request.role_id,
+            "role_revision": request.role_revision,
+            "role_sha256": request.role_sha256,
+            "profile_version_id": profile["id"],
+            "profile_revision": request.profile_revision,
+            "profile_sha256": request.profile_sha256,
+            "deliverables_json": json.dumps(request.deliverables),
+            "time_budget_seconds": request.time_budget_seconds,
+            "snapshot_json": json.dumps(snapshot, ensure_ascii=False),
+            "snapshot_sha256": _digest(snapshot),
+        }
+        try:
+            saved = session.execute(
+                text("""
+                INSERT INTO interview_preparation_plans(
+                    id,workspace_id,owner_id,request_id,role_id,role_revision,role_sha256,
+                    profile_version_id,profile_revision,profile_sha256,deliverables_json,
+                    time_budget_seconds,snapshot_json,snapshot_sha256)
+                VALUES (:id,:workspace_id,:owner_id,:request_id,:role_id,:role_revision,:role_sha256,
+                    :profile_version_id,:profile_revision,:profile_sha256,CAST(:deliverables_json AS jsonb),
+                    :time_budget_seconds,CAST(:snapshot_json AS jsonb),:snapshot_sha256)
+                RETURNING id,created_at,snapshot_json,snapshot_sha256
+                """),
+                row,
+            ).mappings().one()
+        except IntegrityError as exc:
+            raise PreparationPlanError("preparation_plan_conflict") from exc
+        return _view(saved, snapshot)

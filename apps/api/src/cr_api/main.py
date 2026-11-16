@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
@@ -70,6 +71,7 @@ from cr_core.research.tasks import (
     request_pause,
     resume_task,
 )
+from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
@@ -208,6 +210,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             memory_engine.dispose()
 
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
+    resume_slots = asyncio.Semaphore(2)
 
     def controlled_identity() -> WorkspaceContext:
         if not settings.local_research_api_enabled:
@@ -322,6 +325,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if exc.code == "profile_source_not_found":
             return error(request, 422, "PROFILE_SOURCE_NOT_FOUND", "Source version is unavailable")
         return error(request, 422, exc.code.upper(), "Personal background request is invalid")
+
+    @app.exception_handler(ResumeImportError)
+    async def resume_error(request: Request, exc: ResumeImportError):
+        status = 413 if exc.code == "resume_file_too_large" else 422
+        response = error(request, status, exc.code.upper(), "Resume preview could not be created")
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.exception_handler(RoleError)
     async def role_error(request: Request, exc: RoleError):
@@ -703,6 +713,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             remove_resource, engine, controlled_identity(), resource_id, revision
         )
         return Response(status_code=204)
+
+    @app.post("/v1/profile/parse-resume")
+    async def preview_resume(
+        request: Request,
+        file_format: Literal["pdf", "txt", "md"],
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        controlled_identity()
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        expected = "application/pdf" if file_format == "pdf" else "text/plain"
+        if content_type != expected:
+            raise ResumeImportError("resume_unsupported_format")
+
+        async def collect():
+            result = bytearray()
+            async for chunk in request.stream():
+                if len(result) + len(chunk) > MAX_FILE_BYTES:
+                    raise ResumeImportError("resume_file_too_large")
+                result.extend(chunk)
+            return bytes(result)
+
+        # reason=owned parser capacity; dependency=two slots; timeout=1s;
+        # poll=single acquire; critical_path=true; fallback=429 without reading file.
+        try:
+            await asyncio.wait_for(resume_slots.acquire(), timeout=1)
+        except TimeoutError:
+            return error(request, 429, "RESUME_BUSY", "Resume parser is busy; retry later")
+        try:
+            # reason=bounded upload; dependency=request body; timeout=10s;
+            # poll=stream; critical_path=true; fallback=408 without persistence.
+            try:
+                data = await asyncio.wait_for(collect(), timeout=10)
+            except TimeoutError:
+                return error(request, 408, "RESUME_UPLOAD_TIMEOUT", "Resume upload timed out")
+            preview = await run_in_threadpool(parse_resume, data, file_format)
+            return JSONResponse(preview, headers={"Cache-Control": "no-store"})
+        finally:
+            resume_slots.release()
 
     @app.get("/v1/profile")
     async def read_profile(request: Request):

@@ -1,17 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PageHeader from "../../../components/ui/page-header";
 import { ConfirmDialog } from "../../../components/ui/overlays";
 import { clearLocalData, inspectLocalData, LOCAL_DATA_GROUPS, type LocalDataGroup } from "../../../lib/privacy-storage";
+import { personalExportErrorMessage, requestPersonalExport, savePersonalExport } from "../../../lib/privacy-api";
 
 export default function PrivacyPage() {
   const [data, setData] = useState<ReturnType<typeof inspectLocalData> | null>(null);
   const [target, setTarget] = useState<LocalDataGroup | "all" | null>(null);
   const [notice, setNotice] = useState("");
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setData(inspectLocalData()); }, []);
+  const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState("");
+  const [exportFailed, setExportFailed] = useState(false);
+  const exportRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setData(inspectLocalData());
+    return () => { exportRequest.current?.abort(); };
+  }, []);
+
+  async function exportData() {
+    if (exportRequest.current) return;
+    const controller = new AbortController();
+    exportRequest.current = controller;
+    setExporting(true); setExportFailed(false); setExportNotice("正在生成个人数据文件，请稍候…");
+    try {
+      const file = await requestPersonalExport(controller.signal);
+      if (controller.signal.aborted) return;
+      savePersonalExport(file);
+      setExportNotice("已向浏览器发送下载，请检查下载列表中的 cr-personal-data.json。文件包含个人信息，请妥善保管。");
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setExportFailed(true); setExportNotice(personalExportErrorMessage(cause));
+      }
+    } finally {
+      exportRequest.current = null;
+      if (!controller.signal.aborted) setExporting(false);
+    }
+  }
 
   function clear() {
     if (!target) return;
@@ -20,7 +48,7 @@ export default function PrivacyPage() {
     setNotice(complete ? "已清理所选浏览器记录，服务端数据仍保留。" : "部分浏览器记录未能清理。请检查浏览器存储权限后重试；服务端数据不受影响。");
   }
   return <>
-    <PageHeader title="数据与隐私" subtitle="了解资料如何使用，管理保存在本浏览器的记录。" />
+    <PageHeader title="数据与隐私" subtitle="了解资料如何使用，导出个人数据并管理本浏览器记录。" />
     <section className="settings-section" aria-labelledby="data-use-heading">
       <h2 id="data-use-heading">你的资料如何使用</h2>
       <dl className="settings-data-use">
@@ -37,7 +65,8 @@ export default function PrivacyPage() {
     </section>
     <section className="settings-section" aria-labelledby="export-heading">
       <h2 id="export-heading">导出与删除</h2>
-      <div className="settings-data-action"><div><strong>导出个人数据</strong><p>全量打包导出尚未提供。已有成果可逐份导出 Markdown 或通过浏览器打印。</p><Link href="/results">查看并导出成果</Link></div><button type="button" className="btn btn-secondary" disabled>全量导出暂不可用</button></div>
+      <div className="settings-data-action"><div><strong>导出个人数据</strong><p id="export-description">下载当前工作区中属于你的背景与岗位历史、准备计划、收藏、任务、已发布成果、引用及已有授权和用量记录，格式为 JSON。</p><p>包含个人信息，请妥善保管。不含原始简历文件、共享资料原文件、未发布成果或浏览器记录；不会删除服务端数据。</p><Link href="/results">逐份导出成果</Link></div><button type="button" className="btn btn-secondary" disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</button></div>
+      <p className={exportFailed ? "notice" : "settings-clean-result"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p>
       <div className="settings-data-action"><div><strong>删除服务端个人数据</strong><p>当前尚未提供统一删除流程。下方清理仅影响本浏览器，不会删除背景、岗位、任务或成果。</p></div><button type="button" className="btn btn-secondary" disabled>统一删除暂不可用</button></div>
     </section>
     <section className="settings-section" aria-labelledby="local-heading">

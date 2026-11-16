@@ -56,12 +56,12 @@ export default function TaskControls({ status, onRefresh }: { status: ResearchSt
         ? "已收到暂停请求，等待执行进程在安全位置暂停。"
         : attempt?.version === status.version ? attempt.message
           : "暂停或取消会保留已有记录；已发出的外部请求可能仍在处理。"}</p>
-    <dialog ref={dialog} className="consent-dialog" aria-labelledby="task-control-title" onCancel={() => setChoice(null)} onClose={() => setChoice(null)}>
+    <dialog ref={dialog} className="task-control-dialog" aria-labelledby="task-control-title" onCancel={() => setChoice(null)} onClose={() => setChoice(null)}>
       <h2 id="task-control-title">{choice?.action === "pause" ? "暂停这项任务？" : "取消这项任务？"}</h2>
       <p>{choice?.action === "pause" ? "系统会在安全位置暂停，并保留已完成的记录。" : "系统会请求停止本次执行，保留已有记录。取消后不会自动重新执行。"} 已发出的外部请求可能继续处理，请以更新后的任务状态为准。</p>
       {choice && choice.version !== status.version ? <p role="alert">任务状态已更新，请关闭后重新选择操作。</p> : null}
       <div className="row">
-        <button className="btn btn-secondary" type="button" autoFocus onClick={close}>继续保留任务</button>
+        <button className="btn btn-secondary" type="button" autoFocus onClick={close}>暂不操作</button>
         <button className="btn btn-primary" type="button" disabled={busy || blocked || choice?.version !== status.version} onClick={() => void confirm()}>{choice?.action === "pause" ? "确认暂停" : "确认取消任务"}</button>
       </div>
     </dialog>

@@ -11,7 +11,6 @@ from cr_core.tenancy import WorkspaceContext, workspace_session
 ACTIVITY_TYPES = (
     "queued",
     "running",
-    "waiting_user",
     "resumed",
     "paused",
     "failed",
@@ -23,8 +22,8 @@ ACTIVITY_TYPES = (
     "plan_pending_confirmation",
     "plan_confirmed",
     "plan_rejected",
-    "research_delivery_scheduled",
     "model_publish_blocked",
+    "model_publish_resumed",
 )
 MAX_SEQUENCE = 9223372036854775807
 

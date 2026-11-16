@@ -1,7 +1,6 @@
 export const ACTIVITY_LABELS = {
   queued: "任务已进入队列",
   running: "开始执行",
-  waiting_user: "等待你处理",
   resumed: "已安排继续执行",
   paused: "任务已暂停",
   failed: "本次执行失败",
@@ -13,8 +12,8 @@ export const ACTIVITY_LABELS = {
   plan_pending_confirmation: "方案等待确认",
   plan_confirmed: "方案已确认",
   plan_rejected: "方案已取消",
-  research_delivery_scheduled: "已安排执行交付重试",
   model_publish_blocked: "成果发布受阻",
+  model_publish_resumed: "已安排继续处理成果",
 } as const;
 
 export type TaskActivityEvent = {

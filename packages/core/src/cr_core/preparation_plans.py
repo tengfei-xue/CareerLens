@@ -29,7 +29,9 @@ class CreatePreparationPlan(BaseModel):
     role_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     profile_revision: StrictInt = Field(ge=1, le=100000)
     profile_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    deliverables: list[Literal["gap_report", "skill_recommendations", "interview_checklist"]] = Field(min_length=1, max_length=3)
+    deliverables: list[Literal["gap_report", "skill_recommendations", "interview_checklist"]] = (
+        Field(min_length=1, max_length=3)
+    )
     time_budget_seconds: StrictInt = Field(ge=600, le=1200)
 
     @model_validator(mode="after")
@@ -102,7 +104,9 @@ def _view(row, snapshot: dict) -> dict:
     }
 
 
-def create_preparation_plan(engine, identity: WorkspaceContext, request: CreatePreparationPlan) -> dict:
+def create_preparation_plan(
+    engine, identity: WorkspaceContext, request: CreatePreparationPlan
+) -> dict:
     try:
         request = CreatePreparationPlan.validate_request(request.model_dump())
     except ValueError as exc:
@@ -120,7 +124,11 @@ def create_preparation_plan(engine, identity: WorkspaceContext, request: CreateP
                 FROM interview_preparation_plans
                 WHERE workspace_id=:workspace AND owner_id=:actor AND request_id=:request
                 """),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id, "request": request.request_id},
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "request": request.request_id,
+                },
             )
             .mappings()
             .one_or_none()
@@ -146,7 +154,11 @@ def create_preparation_plan(engine, identity: WorkspaceContext, request: CreateP
                 FROM role_versions WHERE workspace_id=:workspace AND owner_id=:actor AND role_id=:role
                 ORDER BY revision DESC LIMIT 1 FOR UPDATE
                 """),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id, "role": request.role_id},
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "role": request.role_id,
+                },
             )
             .mappings()
             .one_or_none()
@@ -193,8 +205,9 @@ def create_preparation_plan(engine, identity: WorkspaceContext, request: CreateP
             "snapshot_sha256": _digest(snapshot),
         }
         try:
-            saved = session.execute(
-                text("""
+            saved = (
+                session.execute(
+                    text("""
                 INSERT INTO interview_preparation_plans(
                     id,workspace_id,owner_id,request_id,role_id,role_revision,role_sha256,
                     profile_version_id,profile_revision,profile_sha256,deliverables_json,
@@ -204,8 +217,11 @@ def create_preparation_plan(engine, identity: WorkspaceContext, request: CreateP
                     :time_budget_seconds,CAST(:snapshot_json AS jsonb),:snapshot_sha256)
                 RETURNING id,created_at,snapshot_json,snapshot_sha256
                 """),
-                row,
-            ).mappings().one()
+                    row,
+                )
+                .mappings()
+                .one()
+            )
         except IntegrityError as exc:
             raise PreparationPlanError("preparation_plan_conflict") from exc
         return _view(saved, snapshot)

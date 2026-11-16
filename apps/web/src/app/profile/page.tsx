@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../../components/ui/icon";
-import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileEntry } from "../../lib/profile-api";
+import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
 
 type Section = "work" | "projects" | "learning";
 type Editor = { section: Section; entry: ProfileEntry | null } | { section: "basics" };
@@ -25,6 +25,7 @@ function formatDate(value?: string) {
 
 export default function ProfilePage() {
   const [snapshot, setSnapshot] = useState<{ revision: number; content: PersonalProfile; updatedAt?: string } | null>(null);
+  const [changes, setChanges] = useState<ProfileChange[]>([]);
   const [draft, setDraft] = useState<PersonalProfile | null>(null);
   const [section, setSection] = useState<Section>("work");
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -42,6 +43,11 @@ export default function ProfilePage() {
       const content = result.content ?? EMPTY_PROFILE;
       setSnapshot({ revision: result.revision, content, updatedAt: result.created_at });
       setDraft(structuredClone(content));
+      try {
+        setChanges(await fetchProfileChanges());
+      } catch {
+        setChanges([]);
+      }
     } catch {
       setError("暂时无法读取个人背景，请检查服务连接后重试。");
     } finally {
@@ -89,6 +95,11 @@ export default function ProfilePage() {
       setSnapshot({ revision: result.revision, content, updatedAt: result.created_at });
       setDraft(structuredClone(content));
       setNotice("个人背景已保存。");
+      try {
+        setChanges(await fetchProfileChanges());
+      } catch {
+        // The profile save has already succeeded; history can refresh on the next load.
+      }
     } catch (cause) {
       if (cause instanceof ProfileApiError && cause.status === 409) {
         setError("个人背景已在其他位置更新。请重新载入最新版本后再编辑。");
@@ -112,7 +123,7 @@ export default function ProfilePage() {
         <div>
           <p className="profile-kicker">职业资料</p>
           <h1>个人背景</h1>
-          <p className="profile-subtitle">维护你的经历和职业概况，让面试准备更贴合你。</p>
+          <p className="profile-subtitle">维护你的经历，让面试准备更贴合你。</p>
         </div>
         <div className="profile-heading-actions">
           <span className="profile-updated"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
@@ -154,9 +165,17 @@ export default function ProfilePage() {
           <p className="profile-reuse-note"><Icon name="info" size={15} /> 个人背景会用于后续的面试准备。</p>
         </section>
         <section className="profile-section profile-recent">
-          <div className="profile-section-head"><div><p className="profile-kicker">档案</p><h2>最近保存</h2></div><span className="profile-version">版本 {snapshot?.revision ?? 0}</span></div>
-          {snapshot?.revision ? <p className="profile-recent-copy">当前展示的是你最近保存的个人背景完整版本。</p> : <div className="profile-recent-empty"><p>保存个人背景后，这里会显示最近一次更新时间。</p><Link href="/">返回工作台</Link></div>}
-          <dl className="profile-meta"><div><dt>最近保存</dt><dd>{formatDate(snapshot?.updatedAt)}</dd></div><div><dt>档案版本</dt><dd>{snapshot?.revision ?? 0}</dd></div></dl>
+          <div className="profile-section-head"><div><h2>最近更新</h2></div></div>
+          {changes.length ? (
+            <ol className="profile-change-list">
+              {changes.slice(0, 5).map((change) => (
+                <li key={change.revision}>
+                  <span>{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.join("、") || "个人背景"}`}</span>
+                  <time dateTime={change.created_at}>{formatDate(change.created_at)}</time>
+                </li>
+              ))}
+            </ol>
+          ) : <p className="profile-recent-empty">保存个人背景后，更新记录会显示在这里。</p>}
         </section>
       </div>
 

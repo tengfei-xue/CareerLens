@@ -27,7 +27,13 @@ from cr_core.preparation_plans import (
     PreparationPlanError,
     create_preparation_plan,
 )
-from cr_core.profile import ProfileError, ReplaceProfile, get_profile, replace_profile
+from cr_core.profile import (
+    ProfileError,
+    ReplaceProfile,
+    get_profile,
+    list_profile_changes,
+    replace_profile,
+)
 from cr_core.research.catalog import list_task_catalog
 from cr_core.research.model_plans import get_model_plan
 from cr_core.research.planning import PlanContent, ProfileInput
@@ -279,9 +285,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         statuses = {
             "role_not_found": (404, "Target role is unavailable"),
             "profile_not_found": (409, "Save your personal background first"),
-            "preparation_context_stale": (409, "Role or personal background changed; reload the preparation context"),
-            "preparation_request_id_conflict": (409, "Request id was reused for different preparation settings"),
-            "preparation_plan_conflict": (409, "Preparation draft conflicts with an existing request"),
+            "preparation_context_stale": (
+                409,
+                "Role or personal background changed; reload the preparation context",
+            ),
+            "preparation_request_id_conflict": (
+                409,
+                "Request id was reused for different preparation settings",
+            ),
+            "preparation_plan_conflict": (
+                409,
+                "Preparation draft conflicts with an existing request",
+            ),
         }
         status, message = statuses.get(exc.code, (422, "Preparation request is invalid"))
         return error(request, status, exc.code.upper(), message)
@@ -428,6 +443,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_profile(request: Request):
         require_local_host(request)
         return await run_in_threadpool(get_profile, engine, controlled_identity())
+
+    @app.get("/v1/profile/changes")
+    async def read_profile_changes(request: Request, limit: Annotated[int, Query(ge=1, le=20)] = 8):
+        require_local_host(request)
+        return await run_in_threadpool(
+            list_profile_changes, engine, controlled_identity(), limit=limit
+        )
 
     @app.put("/v1/profile")
     async def save_profile(

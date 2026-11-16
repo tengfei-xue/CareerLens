@@ -21,6 +21,12 @@ export type ProfileSnapshot = {
   created_at?: string;
 };
 
+export type ProfileChange = {
+  revision: number;
+  created_at: string;
+  changed_sections: Array<"基本信息" | "工作经历" | "项目经历" | "学习经历">;
+};
+
 export class ProfileApiError extends Error {
   readonly status: number;
 
@@ -90,6 +96,22 @@ export async function fetchProfile(): Promise<ProfileSnapshot> {
     content: data.content === null ? null : profile(data.content),
     ...(typeof data.created_at === "string" ? { created_at: data.created_at } : {}),
   };
+}
+
+export async function fetchProfileChanges(limit = 8): Promise<ProfileChange[]> {
+  const data = await request(`/v1/profile/changes?limit=${encodeURIComponent(String(limit))}`);
+  if (!Array.isArray(data)) throw new Error("个人背景更新记录格式无法识别");
+  return data.map((item) => {
+    const value = record(item);
+    const allowed = new Set(["基本信息", "工作经历", "项目经历", "学习经历"]);
+    if (!Number.isSafeInteger(value.revision) || (value.revision as number) < 1 ||
+        typeof value.created_at !== "string" || !Number.isFinite(Date.parse(value.created_at)) ||
+        !Array.isArray(value.changed_sections) ||
+        value.changed_sections.some((section) => typeof section !== "string" || !allowed.has(section))) {
+      throw new Error("个人背景更新记录格式无法识别");
+    }
+    return value as unknown as ProfileChange;
+  });
 }
 
 export async function saveProfile(

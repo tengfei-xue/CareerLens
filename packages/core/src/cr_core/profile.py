@@ -60,6 +60,43 @@ def get_profile(engine, identity: WorkspaceContext) -> dict:
         return _view(version) if version else {"revision": 0, "content": None}
 
 
+def list_profile_changes(engine, identity: WorkspaceContext, *, limit: int = 8) -> list[dict]:
+    if not 1 <= limit <= 20:
+        raise ValueError("limit must be between 1 and 20")
+    with workspace_session(engine, identity, read_only=True) as session:
+        versions = session.scalars(
+            select(ProfileVersion)
+            .where(
+                ProfileVersion.workspace_id == identity.workspace_id,
+                ProfileVersion.owner_id == identity.actor_id,
+            )
+            .order_by(ProfileVersion.revision.desc())
+            .limit(limit + 1)
+        ).all()
+        changes = []
+        for index, version in enumerate(versions[:limit]):
+            previous = versions[index + 1].content_json if index + 1 < len(versions) else {}
+            content = version.content_json
+            changed = []
+            if content.get("basics") != previous.get("basics"):
+                changed.append("基本信息")
+            for key, label in (
+                ("work", "工作经历"),
+                ("projects", "项目经历"),
+                ("learning", "学习经历"),
+            ):
+                if content.get(key, []) != previous.get(key, []):
+                    changed.append(label)
+            changes.append(
+                {
+                    "revision": version.revision,
+                    "created_at": version.created_at,
+                    "changed_sections": changed,
+                }
+            )
+        return changes
+
+
 def replace_profile(engine, identity: WorkspaceContext, request: ReplaceProfile) -> dict:
     digest = _digest(request.content)
     with workspace_session(engine, identity) as session:

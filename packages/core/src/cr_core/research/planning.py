@@ -111,6 +111,9 @@ class PreparationBinding(PlanningModel):
     source_version_ids: list[Annotated[UUID, Field(strict=False)]] = Field(
         min_length=1, max_length=3
     )
+    background_fragments_total: int | None = Field(
+        default=None, ge=1, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def unique_choices(self):
@@ -136,6 +139,10 @@ class PlanSnapshot(PlanningModel):
             or self.plan.content.budget.timeout_seconds != self.preparation.time_budget_seconds
             or self.request.source_urls != self.plan.content.source_urls
             or len(self.request.source_urls) != len(self.preparation.source_version_ids)
+            or (
+                self.preparation.background_fragments_total is not None
+                and self.preparation.background_fragments_total < len(self.request.profile)
+            )
         ):
             raise ValueError("Preparation choices must match the reviewed task")
         return self

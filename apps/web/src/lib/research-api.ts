@@ -465,6 +465,7 @@ export type PreparationBinding = {
   profile_version_id: string; profile_revision: number;
   deliverables: PreparationDeliverable[]; time_budget_seconds: 600 | 1200;
   source_version_ids: string[];
+  background_fragments_total?: number;
 };
 export type PlanRequestIdentity = { taskId: string; payloadKey: string };
 
@@ -549,7 +550,8 @@ function preparationBinding(value: unknown, request: ProfileInput, plan: PlanRev
     role_id: p.role_id, role_revision: integer(p.role_revision, 1, 100000),
     profile_version_id: p.profile_version_id, profile_revision: integer(p.profile_revision, 1, 100000),
     deliverables: p.deliverables as PreparationDeliverable[], time_budget_seconds: p.time_budget_seconds,
-    source_version_ids: sourceIds };
+    source_version_ids: sourceIds,
+    ...(p.background_fragments_total === undefined ? {} : { background_fragments_total: integer(p.background_fragments_total, request.profile.length, Number.MAX_SAFE_INTEGER) }) };
 }
 function jsonPost(body: unknown): RequestInit {
   return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };

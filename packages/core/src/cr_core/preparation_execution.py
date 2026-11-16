@@ -90,7 +90,7 @@ def _select_sources(session, identity, role):
     return [item[2] for item in ranked], [item[3] for item in ranked]
 
 
-def _profile_facts(content):
+def _profile_facts(content, role_text=""):
     facts = []
     for entry in _profile_entries(content):
         # Split losslessly into the existing bounded executor contract. Never silently truncate.
@@ -100,9 +100,32 @@ def _profile_facts(content):
                 facts.append(
                     {"statement": value[start : start + 500], "evidence_status": "self_reported"}
                 )
-    if not facts or len(facts) > 12:
+    if not facts:
         raise PreparationPlanError("preparation_background_unsupported")
-    return facts
+    total = len(facts)
+    if total <= 12:
+        return facts, total
+    # Full profile-to-role comparison is already frozen in the preparation draft.
+    # Only the executor's bounded question input is selected here, never the saved profile.
+    terms = [
+        {term for term in tokenize(line) if len(term) >= 2}
+        for line in role_text.splitlines()
+        if line.strip()
+    ]
+    indexed = []
+    for index, fact in enumerate(facts):
+        found = {term for term in tokenize(fact["statement"]) if len(term) >= 2}
+        overlaps = [len(found.intersection(requirement)) for requirement in terms]
+        indexed.append(
+            (index, fact, {i for i, score in enumerate(overlaps) if score}, sum(overlaps))
+        )
+    selected, covered = [], set()
+    while indexed and len(selected) < 12:
+        best = max(indexed, key=lambda item: (len(item[2] - covered), item[3], -item[0]))
+        indexed.remove(best)
+        selected.append(best[1])
+        covered.update(best[2])
+    return selected, total
 
 
 def convert_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID, digest: str):
@@ -180,9 +203,12 @@ def convert_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID, 
         saved = draft["snapshot"]
         urls, versions = _select_sources(session, identity, saved["role"])
         try:
+            facts, total_fragments = _profile_facts(
+                profile["content_json"], saved["role"]["description"]
+            )
             request = ProfileInput(
                 goal=f"围绕{saved['role']['title']}整理本次面试准备内容",
-                profile=_profile_facts(profile["content_json"]),
+                profile=facts,
                 job={"title": saved["role"]["title"], "text": saved["role"]["description"]},
                 source_urls=urls,
                 budget=PlanBudget(timeout_seconds=row["time_budget_seconds"]),
@@ -202,6 +228,7 @@ def convert_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID, 
                     deliverables=row["deliverables_json"],
                     time_budget_seconds=row["time_budget_seconds"],
                     source_version_ids=versions,
+                    background_fragments_total=total_fragments,
                 ),
             )
         except ValueError as exc:

@@ -133,6 +133,10 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
         {pending ? <Link href={editHref} className="review-edit">修改设置<Icon name="chevron" size={13} /></Link> : null}</div>
       <p className="review-limit-note"><Icon name="info" size={15} />本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。</p>
       <details className="review-source-details"><summary>查看本次使用的资料与版本</summary>
+        <p>{binding.background_fragments_total && binding.background_fragments_total > plan.snapshot.request.profile.length
+          ? `已保存的完整背景参与岗位对照。本次提问从 ${binding.background_fragments_total} 段背景中，按岗位关键词选取 ${plan.snapshot.request.profile.length} 段；未选片段仍保留在个人背景。`
+          : `本次提问参考 ${plan.snapshot.request.profile.length} 段已保存背景。`}</p>
+        <details><summary>查看本次提问参考的背景片段</summary><ol>{plan.snapshot.request.profile.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol></details>
         <p>系统已选择 {binding.source_version_ids.length} 份已发布资料，执行时使用这些固定版本。</p>
         <ul>{plan.snapshot.request.source_urls.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a>
           <code>资料版本 {binding.source_version_ids[index]}</code></li>)}</ul>

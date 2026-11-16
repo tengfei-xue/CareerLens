@@ -1,11 +1,15 @@
+import type { PreparationDeliverable } from "./roles-api";
+
 const API_ORIGIN = "http://127.0.0.1:8000";
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly code: string | null;
 
-  constructor(status: number) {
+  constructor(status: number, code: string | null = null) {
     super(`Research API returned ${status}`);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -68,7 +72,14 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     ...init,
     cache: "no-store",
   });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    let code: string | null = null;
+    try {
+      const body = await response.json();
+      if (typeof body?.error?.code === "string" && /^[A-Z_]{1,80}$/.test(body.error.code)) code = body.error.code;
+    } catch { /* Keep HTTP status for non-JSON errors. */ }
+    throw new ApiError(response.status, code);
+  }
   return response.json();
 }
 
@@ -413,8 +424,16 @@ export type PlanRevision = {
 };
 export type ProfilePlan = {
   task_id: string; run_id: string; generation: number; task_status: string;
-  snapshot: { schema_version: "profile-plan-v1"; request: ProfileInput; plan: PlanRevision };
+  snapshot: { schema_version: "profile-plan-v1"; request: ProfileInput; plan: PlanRevision; preparation?: PreparationBinding };
   digest: string; history?: PlanRevision[];
+};
+export type PreparationBinding = {
+  retrieval_strategy: "published-keyword-v1";
+  draft_id: string; draft_digest: string;
+  role_id: string; role_revision: number;
+  profile_version_id: string; profile_revision: number;
+  deliverables: PreparationDeliverable[]; time_budget_seconds: 600 | 1200;
+  source_version_ids: string[];
 };
 export type PlanRequestIdentity = { taskId: string; payloadKey: string };
 
@@ -470,10 +489,36 @@ function profilePlan(value: unknown): ProfilePlan {
   if (!string(d.task_id) || !string(d.run_id) || !string(d.task_status) || !TASK_STATUSES.has(d.task_status) ||
       !string(d.digest) || !/^[a-f0-9]{64}$/.test(d.digest) || s.schema_version !== "profile-plan-v1") throw new Error("Invalid response");
   if (d.history !== undefined && !Array.isArray(d.history)) throw new Error("Invalid response");
+  const request = profileInput(s.request);
+  const plan = planRevision(s.plan);
+  const preparation = s.preparation === undefined ? undefined : preparationBinding(s.preparation, request, plan);
   return { task_id: d.task_id, run_id: d.run_id, generation: integer(d.generation, 1, Number.MAX_SAFE_INTEGER),
     task_status: d.task_status, digest: d.digest,
-    snapshot: { schema_version: s.schema_version, request: profileInput(s.request), plan: planRevision(s.plan) },
+    snapshot: { schema_version: s.schema_version, request, plan, ...(preparation ? { preparation } : {}) },
     ...(Array.isArray(d.history) ? { history: d.history.map(planRevision) } : {}) };
+}
+function preparationBinding(value: unknown, request: ProfileInput, plan: PlanRevision): PreparationBinding {
+  const p = record(value);
+  if (p.retrieval_strategy !== "published-keyword-v1" ||
+      !string(p.draft_id) || !UUID.test(p.draft_id) || !string(p.role_id) || !UUID.test(p.role_id) ||
+      !string(p.profile_version_id) || !UUID.test(p.profile_version_id) ||
+      (p.time_budget_seconds !== 600 && p.time_budget_seconds !== 1200) ||
+      !Array.isArray(p.deliverables) || p.deliverables.length < 1 || p.deliverables.length > 3 ||
+      !p.deliverables.every((item) => ["gap_report", "skill_recommendations", "interview_checklist"].includes(item)) ||
+      new Set(p.deliverables).size !== p.deliverables.length) throw new Error("Invalid response");
+  const sourceIds = strings(p.source_version_ids, 1, 3, 36);
+  if (!sourceIds.every((id) => UUID.test(id)) || new Set(sourceIds).size !== sourceIds.length ||
+      sourceIds.length !== request.source_urls.length ||
+      request.budget.timeout_seconds !== p.time_budget_seconds ||
+      request.budget.max_rounds !== plan.content.budget.max_rounds ||
+      request.budget.max_results !== plan.content.budget.max_results ||
+      request.budget.timeout_seconds !== plan.content.budget.timeout_seconds ||
+      JSON.stringify(request.source_urls) !== JSON.stringify(plan.content.source_urls)) throw new Error("Invalid response");
+  return { retrieval_strategy: "published-keyword-v1", draft_id: p.draft_id, draft_digest: sha256(p.draft_digest),
+    role_id: p.role_id, role_revision: integer(p.role_revision, 1, 100000),
+    profile_version_id: p.profile_version_id, profile_revision: integer(p.profile_revision, 1, 100000),
+    deliverables: p.deliverables as PreparationDeliverable[], time_budget_seconds: p.time_budget_seconds,
+    source_version_ids: sourceIds };
 }
 function jsonPost(body: unknown): RequestInit {
   return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
@@ -483,6 +528,14 @@ export async function createProfilePlan(taskId: string, input: ProfileInput): Pr
 }
 export async function fetchProfilePlan(taskId: string): Promise<ProfilePlan> {
   return profilePlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`));
+}
+export async function convertPreparationPlan(id: string, digest: string): Promise<ProfilePlan> {
+  const result = profilePlan(await request(`/v1/interview-preparation-plans/${encodeURIComponent(id)}/research-plan`, jsonPost({ digest })));
+  if (!UUID.test(result.task_id) || !UUID.test(result.run_id) ||
+      result.snapshot.preparation?.draft_id !== id || result.snapshot.preparation.draft_digest !== digest) {
+    throw new Error("Invalid response");
+  }
+  return result;
 }
 export async function reviseProfilePlan(taskId: string, revision: number, content: PlanContent): Promise<ProfilePlan> {
   return profilePlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`, jsonPost({ revision, content })));

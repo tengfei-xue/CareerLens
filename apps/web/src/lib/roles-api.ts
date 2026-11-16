@@ -168,47 +168,88 @@ export type PreparationPlanReceipt = {
   created_at: string;
   snapshot: {
     schema_version: "interview-preparation-plan-v1";
-    role: { id: string; revision: number; title: string; company: string | null };
-    profile: { version_id: string; revision: number };
+    role: { id: string; revision: number; sha256: string; title: string; company: string | null; description: string };
+    profile: { version_id: string; revision: number; sha256: string };
     preparation_focus: Array<{
       line: number; role_requirement: string; status: "related_background" | "not_mentioned";
       related_background: Array<{ id: string; title: string }>;
     }>;
     deliverables: PreparationDeliverable[];
     time_budget_seconds: 600 | 1200;
-    generation: { kind: "deterministic_saved_text_comparison"; external_processing: false };
+    generation: { kind: "deterministic_saved_text_comparison"; external_processing: false; interpretation: "not_mentioned_means_unknown" };
   };
   digest: string;
 };
 
-export async function createPreparationPlan(
-  input: CreatePreparationPlanInput,
-): Promise<PreparationPlanReceipt> {
-  const data = record(await request("/v1/interview-preparation-plans", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  }));
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SHA256 = /^[a-f0-9]{64}$/;
+const DELIVERABLES = new Set(["gap_report", "skill_recommendations", "interview_checklist"]);
+
+function nonempty(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= max;
+}
+function revision(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= 100000;
+}
+function preparationPlan(value: unknown): PreparationPlanReceipt {
+  const data = record(value);
   const snapshot = record(data.snapshot);
   const role = record(snapshot.role);
   const profile = record(snapshot.profile);
   const generation = record(snapshot.generation);
-  if (typeof data.id !== "string" || typeof data.created_at !== "string" ||
+  if (typeof data.id !== "string" || !UUID.test(data.id) || typeof data.created_at !== "string" ||
       !Number.isFinite(Date.parse(data.created_at)) || typeof data.digest !== "string" ||
-      !/^[a-f0-9]{64}$/.test(data.digest) ||
+      !SHA256.test(data.digest) ||
       snapshot.schema_version !== "interview-preparation-plan-v1" ||
-      role.id !== input.role_id || role.revision !== input.role_revision ||
-      typeof role.title !== "string" ||
-      !(role.company === null || typeof role.company === "string") ||
-      profile.revision !== input.profile_revision ||
+      typeof role.id !== "string" || !UUID.test(role.id) || !revision(role.revision) ||
+      typeof role.sha256 !== "string" || !SHA256.test(role.sha256) ||
+      !nonempty(role.title, 120) || !nonempty(role.description, 12000) ||
+      !(role.company === null || typeof role.company === "string" && role.company.length <= 120) ||
+      typeof profile.version_id !== "string" || !UUID.test(profile.version_id) || !revision(profile.revision) ||
+      typeof profile.sha256 !== "string" || !SHA256.test(profile.sha256) ||
       !Array.isArray(snapshot.preparation_focus) ||
-      JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables) ||
-      snapshot.time_budget_seconds !== input.time_budget_seconds ||
+      !Array.isArray(snapshot.deliverables) || snapshot.deliverables.length < 1 || snapshot.deliverables.length > 3 ||
+      new Set(snapshot.deliverables).size !== snapshot.deliverables.length ||
+      !snapshot.deliverables.every((item) => typeof item === "string" && DELIVERABLES.has(item)) ||
+      (snapshot.time_budget_seconds !== 600 && snapshot.time_budget_seconds !== 1200) ||
       generation.kind !== "deterministic_saved_text_comparison" ||
-      generation.external_processing !== false) {
+      generation.external_processing !== false || generation.interpretation !== "not_mentioned_means_unknown") {
     throw new Error("面试准备草案回执格式无法识别");
   }
+  snapshot.preparation_focus.forEach((raw, index) => {
+    const item = record(raw);
+    if (item.line !== index + 1 || !nonempty(item.role_requirement, 12000) ||
+        !["related_background", "not_mentioned"].includes(String(item.status)) ||
+        !Array.isArray(item.related_background) ||
+        (item.status === "related_background") !== (item.related_background.length > 0)) {
+      throw new Error("面试准备重点格式无法识别");
+    }
+    item.related_background.forEach((rawEntry) => {
+      const entry = record(rawEntry);
+      if (!nonempty(entry.id, 128) || !nonempty(entry.title, 12000)) throw new Error("关联背景格式无法识别");
+    });
+  });
   return data as unknown as PreparationPlanReceipt;
+}
+
+export async function createPreparationPlan(input: CreatePreparationPlanInput): Promise<PreparationPlanReceipt> {
+  const result = preparationPlan(await request("/v1/interview-preparation-plans", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+  }));
+  const { snapshot } = result;
+  if (snapshot.role.id !== input.role_id || snapshot.role.revision !== input.role_revision ||
+      snapshot.role.sha256 !== input.role_sha256 || snapshot.profile.revision !== input.profile_revision ||
+      snapshot.profile.sha256 !== input.profile_sha256 || snapshot.time_budget_seconds !== input.time_budget_seconds ||
+      JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables)) {
+    throw new Error("面试准备草案版本与本次设置不一致");
+  }
+  return result;
+}
+
+export async function fetchPreparationPlan(id: string): Promise<PreparationPlanReceipt> {
+  const result = preparationPlan(await request(`/v1/interview-preparation-plans/${encodeURIComponent(id)}`));
+  if (result.id !== id) throw new Error("面试准备草案不一致");
+  return result;
 }
 
 export async function fetchRolePreparationContext(id: string): Promise<RolePreparationContext> {

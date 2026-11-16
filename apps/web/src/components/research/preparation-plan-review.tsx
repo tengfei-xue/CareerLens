@@ -126,12 +126,12 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
       <table className="review-arrangement"><thead><tr><th scope="col">准备重点</th><th scope="col">本次将处理</th><th scope="col">当前可生成内容</th></tr></thead>
         <tbody>{visible.map((item) => <tr key={item.line}><td data-label="准备重点"><strong>{item.role_requirement}</strong>
           <small>{item.status === "related_background" ? `相关经历：${item.related_background.map((entry) => entry.title).join("、")}` : "背景暂未提到，保留为待了解内容"}</small></td>
-          <td data-label="本次将处理">查找与该要求相关的已发布资料，整理可引用内容</td><td data-label="当前可生成内容">相关资料摘录</td></tr>)}</tbody></table>
+          <td data-label="本次将处理">对照已保存的背景，关联资料并整理练习步骤</td><td data-label="当前可生成内容">所选准备提纲与相关原文</td></tr>)}</tbody></table>
       {focus.length > 4 ? <button className="link-action review-expand" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项安排`}</button> : null}
       <div className="review-settings-summary"><div><Icon name="file" size={17} /><span><small>选择的产出</small><strong>{selectedNames.join("、")}</strong></span></div>
         <div><Icon name="clock" size={17} /><span><small>本次任务时长上限</small><strong>{binding.time_budget_seconds / 60} 分钟</strong></span></div>
         {pending ? <Link href={editHref} className="review-edit">修改设置<Icon name="chevron" size={13} /></Link> : null}</div>
-      <p className="review-limit-note"><Icon name="info" size={15} />当前仅支持资料摘录整理，所选的完整面试产出尚未实现。背景中未提到的内容不会被判断为你不会。</p>
+      <p className="review-limit-note"><Icon name="info" size={15} />本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。</p>
       <details className="review-source-details"><summary>查看本次使用的资料与版本</summary>
         <p>系统已选择 {binding.source_version_ids.length} 份已发布资料，执行时使用这些固定版本。</p>
         <ul>{plan.snapshot.request.source_urls.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a>
@@ -152,12 +152,12 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
     <dialog className="preparation-disclosure" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
       <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><button className="btn btn-icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></button></div>
-      <p>用于核对岗位要求、检索已发布资料并整理相关摘录。</p>
+      <p>用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。</p>
       <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段、准备问题和选定的公开资料。</dd>
         <dt>处理方式</dt><dd>当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。</dd>
         <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>
         <dt>保存与确认</dt><dd>任务方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>
-        <dt>当前限制</dt><dd>当前没有完整面试产出生成、模型计费或已发布服务条款。此勾选仅表示你同意按上述方式执行本次任务。</dd></dl>
+        <dt>当前限制</dt><dd>当前按本地规则生成提纲，不进行模型分析或能力测评，没有模型计费或已发布服务条款。此勾选仅表示你同意按上述方式执行本次任务。</dd></dl>
       <button className="btn btn-secondary" type="button" onClick={() => setDisclosure(false)}>关闭说明</button>
     </dialog>
   </div>;

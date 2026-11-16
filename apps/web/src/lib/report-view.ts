@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import type { ResearchReport } from "./research-api.ts";
+import { preparationOutputLabels } from "./preparation-report.ts";
 
 type Claim = ResearchReport["body_json"]["claims"][number];
 type Citation = ResearchReport["citations"][number];
@@ -12,16 +13,18 @@ export default function ReportView({ report, onOpenEvidence }: {
   report: ResearchReport;
   onOpenEvidence?: (claimId: string) => void;
 }) {
-  const { goal, claims, unknowns } = report.body_json;
+  const { goal, claims, unknowns, preparation } = report.body_json;
   const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
   const itemLabel = excerptsOnly ? "摘录" : "结论";
   const contentLabel = excerptsOnly ? "资料摘录" : "准备内容";
   const header = createElement("header", { className: "report-header" },
     createElement("p", { className: "report-kicker" },
-      createElement("span", { id: "report-heading" }, excerptsOnly ? "资料摘录整理" : "准备成果"),
+      createElement("span", { id: "report-heading" }, preparation ? "面试准备提纲" : excerptsOnly ? "资料摘录整理" : "准备成果"),
       createElement("span", null, `${claims.length} 条内容 · ${report.citations.length} 条引用`)),
     createElement("h1", { className: "report-goal" }, goal),
-    createElement("p", { className: "report-summary" }, claims.length === 0
+    createElement("p", { className: "report-summary" }, preparation
+      ? `已按你的选择整理 ${preparation.sections.length} 类准备内容，覆盖 ${preparation.sections[0].items.length} 项岗位要求。先查看背景对照，再按建议练习；待补充不代表你不会。`
+      : claims.length === 0
       ? "这次准备任务没有生成可核验的内容。"
       : excerptsOnly
         ? `本次整理了 ${claims.length} 条相关资料原文。它们不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表你已经掌握。`
@@ -63,8 +66,10 @@ export default function ReportView({ report, onOpenEvidence }: {
   return createElement("section", { className: "report-section", "aria-labelledby": "report-heading" },
     header,
     createElement("nav", { className: "report-section-nav", "aria-label": "成果内容" },
+      preparation?.sections.map((section) => createElement("a", { key: section.kind, href: `#preparation-${section.kind}` }, preparationOutputLabels[section.kind])),
       createElement("a", { href: "#report-content" }, contentLabel),
       unknowns.length ? createElement("a", { href: "#report-unknowns" }, "尚未确认") : null),
+    preparation ? preparationSections(report, onOpenEvidence) : null,
     createElement("div", { className: "report-reading", id: "report-content" },
       createElement("div", { className: "report-main" },
         createElement("h2", { className: "report-section-title" }, contentLabel),
@@ -74,8 +79,23 @@ export default function ReportView({ report, onOpenEvidence }: {
 
 export function exportReportMarkdown(report: ResearchReport): string {
   const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
-  const sections = [excerptsOnly ? "# 资料摘录整理" : "# 面试准备成果", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), ""];
-  if (excerptsOnly) sections.push("本文件仅整理相关资料原文，不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表用户已经掌握。", "");
+  const preparation = report.body_json.preparation;
+  const sections = [preparation ? "# 面试准备提纲" : excerptsOnly ? "# 资料摘录整理" : "# 面试准备成果", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), ""];
+  if (excerptsOnly && !preparation) sections.push("本文件仅整理相关资料原文，不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表用户已经掌握。", "");
+  if (preparation) {
+    sections.push(...preparation.limitations.map((item) => `- ${markdownInline(item)}`), "");
+    for (const section of preparation.sections) {
+      sections.push(`## ${preparationOutputLabels[section.kind]}`, "");
+      for (const item of section.items) {
+        sections.push(`### ${item.requirement_line}. ${markdownInline(item.requirement)}`, "",
+          item.background_status === "related_background"
+            ? `关联经历：${item.related_background.map((entry) => markdownInline(entry.title)).join("、")}`
+            : "待补充：个人背景尚未提到，不代表不会。", "",
+          ...item.actions.map((action) => `${section.kind === "interview_checklist" ? "- [ ]" : "-"} ${markdownInline(action)}`),
+          "", item.citation_ids.length ? `关键词相关引用：${item.citation_ids.map((id) => markdownInline(id)).join("、")}` : "相关资料：待补充", "");
+      }
+    }
+  }
   sections.push(excerptsOnly ? "## 资料摘录" : "## 准备内容", "");
   if (report.publication) {
     sections.push(
@@ -106,6 +126,39 @@ export function exportReportMarkdown(report: ResearchReport): string {
     sections.push("## 尚未确认", "", ...report.body_json.unknowns.map((item) => `- ${markdownInline(item)}`), "");
   }
   return `${sections.join("\n").trimEnd()}\n`;
+}
+
+function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: string) => void) {
+  const preparation = report.body_json.preparation!;
+  return createElement("div", { className: "preparation-results" },
+    createElement("details", { className: "disclosure preparation-method" },
+      createElement("summary", null, "了解本次内容的生成方式"),
+      createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item)))),
+    preparation.sections.map((section) => createElement("section", {
+      key: section.kind, className: "preparation-result", id: `preparation-${section.kind}`,
+      "aria-labelledby": `preparation-heading-${section.kind}`,
+    },
+    createElement("div", { className: "preparation-result-heading" },
+      createElement("h2", { id: `preparation-heading-${section.kind}` }, preparationOutputLabels[section.kind]),
+      createElement("span", null, `${section.items.length} 项岗位要求`)),
+    createElement("ol", { className: "preparation-items" }, section.items.map((item) => {
+      const boundClaims = report.body_json.claims.filter((claim) => claim.citation_ids.some((id) => item.citation_ids.includes(id)));
+      return createElement("li", { key: item.requirement_line },
+        createElement("article", { className: "preparation-item" },
+          createElement("div", { className: "preparation-requirement" },
+            createElement("span", { className: "preparation-line" }, String(item.requirement_line).padStart(2, "0")),
+            createElement("h3", null, item.requirement),
+            createElement("span", { className: `preparation-background ${item.background_status}` }, item.background_status === "related_background" ? "有关联经历" : "待补充")),
+          createElement("div", { className: "preparation-item-body" },
+            createElement("p", { className: "preparation-background-text" }, item.related_background.length
+              ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : "个人背景尚未提到此项，可补充经历或安排练习。"),
+            createElement("ol", { className: "preparation-actions" }, item.actions.map((action, index) => createElement("li", { key: index }, action))),
+            createElement("div", { className: "preparation-materials" }, item.citation_ids.length
+              ? [createElement("span", { key: "label" }, "关键词相关资料"), ...boundClaims.map((claim) => onOpenEvidence
+                ? createElement("button", { key: claim.id, className: "link-action", type: "button", onClick: () => onOpenEvidence(claim.id) }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)
+                : createElement("a", { key: claim.id, href: `#claim-${report.body_json.claims.indexOf(claim) + 1}` }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`))]
+              : createElement("span", null, "相关资料待补充")))));
+    })))));
 }
 
 function downloadMarkdown(report: ResearchReport): void {

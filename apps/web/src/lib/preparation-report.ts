@@ -1,0 +1,72 @@
+export type PreparationOutputKind = "gap_report" | "skill_recommendations" | "interview_checklist";
+export const preparationOutputLabels: Record<PreparationOutputKind, string> = {
+  gap_report: "岗位要求与个人背景对照",
+  skill_recommendations: "技能提升建议",
+  interview_checklist: "面试准备清单",
+};
+export type PreparationReportItem = {
+  requirement_line: number; requirement: string;
+  background_status: "related_background" | "not_mentioned";
+  related_background: { id: string; title: string }[];
+  actions: string[]; citation_ids: string[];
+  material_status: "keyword_related" | "not_found";
+};
+export type PreparationReport = {
+  schema_version: "interview-preparation-report-v1";
+  method: "local-requirement-outline-v1";
+  draft_id: string; draft_digest: string;
+  sections: { kind: PreparationOutputKind; items: PreparationReportItem[] }[];
+  limitations: string[];
+};
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid preparation report");
+  return value as Record<string, unknown>;
+}
+function text(value: unknown): value is string { return typeof value === "string" && value.trim().length > 0; }
+function texts(value: unknown): value is string[] { return Array.isArray(value) && value.every(text); }
+
+export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlySet<string>): PreparationReport {
+  const data = record(value);
+  if (data.schema_version !== "interview-preparation-report-v1" || data.method !== "local-requirement-outline-v1" ||
+      !text(data.draft_id) || !uuid.test(data.draft_id) || !text(data.draft_digest) || !/^[0-9a-f]{64}$/.test(data.draft_digest) ||
+      !Array.isArray(data.sections) || data.sections.length < 1 || data.sections.length > 3 ||
+      !texts(data.limitations) || !data.limitations.length) throw new Error("Invalid preparation report");
+  const kinds = new Set<string>();
+  let expectedLines: string | undefined;
+  const sections = data.sections.map((raw) => {
+    const section = record(raw);
+    if (!text(section.kind) || !Object.hasOwn(preparationOutputLabels, section.kind) || kinds.has(section.kind) ||
+        !Array.isArray(section.items) || !section.items.length) throw new Error("Invalid preparation sections");
+    kinds.add(section.kind);
+    const items = section.items.map((rawItem): PreparationReportItem => {
+      const item = record(rawItem);
+      if (!Number.isSafeInteger(item.requirement_line) || (item.requirement_line as number) < 1 || !text(item.requirement) ||
+          !["related_background", "not_mentioned"].includes(String(item.background_status)) ||
+          !Array.isArray(item.related_background) || !texts(item.actions) || !item.actions.length ||
+          !texts(item.citation_ids) || new Set(item.citation_ids).size !== item.citation_ids.length ||
+          !item.citation_ids.every((id) => uuid.test(id) && verifiedChunks.has(id)) ||
+          item.material_status !== (item.citation_ids.length ? "keyword_related" : "not_found") ||
+          (item.related_background.length > 0) !== (item.background_status === "related_background"))
+        throw new Error("Invalid preparation item");
+      const related = item.related_background.map((rawLink) => {
+        const link = record(rawLink);
+        if (!text(link.id) || !text(link.title)) throw new Error("Invalid background link");
+        return { id: link.id, title: link.title };
+      });
+      return { requirement_line: item.requirement_line as number, requirement: item.requirement,
+        background_status: item.background_status as PreparationReportItem["background_status"],
+        related_background: related, actions: item.actions, citation_ids: item.citation_ids,
+        material_status: item.material_status as PreparationReportItem["material_status"] };
+    });
+    const lines = items.map((item) => item.requirement_line);
+    const signature = JSON.stringify(items.map((item) => [item.requirement_line, item.requirement, item.background_status, item.related_background]));
+    if (new Set(lines).size !== lines.length || (expectedLines !== undefined && expectedLines !== signature))
+      throw new Error("Inconsistent preparation coverage");
+    expectedLines = signature;
+    return { kind: section.kind as PreparationOutputKind, items };
+  });
+  return { schema_version: data.schema_version, method: data.method, draft_id: data.draft_id,
+    draft_digest: data.draft_digest, sections, limitations: data.limitations };
+}

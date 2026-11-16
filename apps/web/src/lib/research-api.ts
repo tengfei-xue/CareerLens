@@ -1,5 +1,6 @@
 import type { PreparationDeliverable } from "./roles-api";
 import { parseTaskActivity } from "./task-activity.ts";
+import { parsePreparationReport, type PreparationReport } from "./preparation-report.ts";
 
 const API_ORIGIN = "http://127.0.0.1:8000";
 
@@ -54,7 +55,7 @@ export type ReportPublication = {
 };
 
 export type ResearchReport = {
-  body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[] };
+  body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[]; preparation?: PreparationReport };
   publication?: ReportPublication;
   citations: Array<{
     claim_id: string;
@@ -201,8 +202,13 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
       readback_sha256: data.readback_sha256,
     };
   }
+  const verifiedChunks = new Set(citations.filter((citation) => claims.some((claim) =>
+    claim.id === citation.claim_id && claim.type === "fact" && claim.review_status === "verified" &&
+    claim.citation_ids.includes(citation.chunk_id))).map((citation) => citation.chunk_id));
+  const preparation = body.preparation === undefined ? undefined : parsePreparationReport(body.preparation, verifiedChunks);
+  if (preparation && (body.adapter !== "deterministic-copy-v1" || publication)) throw new Error("Invalid preparation adapter");
   return { body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
-    claims, unknowns: body.unknowns }, ...(publication ? { publication } : {}), citations };
+    claims, unknowns: body.unknowns, ...(preparation ? { preparation } : {}) }, ...(publication ? { publication } : {}), citations };
 }
 
 export type ModelPlanLookupStatus = "pending_confirmation" | "confirmed" | "rejected";

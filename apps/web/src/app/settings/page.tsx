@@ -1,218 +1,102 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import PageHeader, { Panel } from "../../components/ui/page-header";
-import { CapabilityGap } from "../../components/ui/status";
-import StatusLabel from "../../components/ui/status";
-import { ConfirmDialog } from "../../components/ui/overlays";
-import { clearProfileDrafts, readProfileDrafts } from "../../lib/profile-draft";
-import { clearPreparation, readPreparation } from "../../lib/preparation";
-import { clearRoles, readRoles } from "../../lib/roles";
-import { clearLedger, readLedger } from "../../lib/task-ledger";
-import { clearSessionProfilePlanId, clearSessionTaskId } from "../../lib/task-session";
-import { fetchMemory } from "../../lib/memory-api";
-
-type Counts = { tasks: number; facts: number; roles: number; preparation: number };
-type Health = "unknown" | "ready" | "down";
-type Memory = "unknown" | "ready" | "disabled";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import PageHeader from "../../components/ui/page-header";
+import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import {
+  DEFAULT_PREFERENCES, fetchPreferences, formatPreferenceTime, PreferencesApiError, savePreferences, TIMEZONES,
+  type DisplayTimezone, type Preferences, type PreferenceValues,
+} from "../../lib/preferences-api";
 
 export default function SettingsPage() {
-  const [counts, setCounts] = useState<Counts | null>(null);
-  const [health, setHealth] = useState<Health>("unknown");
-  const [memory, setMemory] = useState<Memory>("unknown");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [saved, setSaved] = useState<Preferences | null>(null);
+  const [draft, setDraft] = useState<PreferenceValues>(DEFAULT_PREFERENCES);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [now] = useState(() => new Date().toISOString());
+  const busy = useRef(false);
+  const dirty = Boolean(saved && (saved.time_budget_seconds !== draft.time_budget_seconds || saved.timezone !== draft.timezone));
 
-  const recount = useCallback(() => {
-    setCounts({
-      tasks: readLedger().length,
-      facts: readProfileDrafts().length,
-      roles: readRoles().length,
-      preparation: readPreparation().length,
-    });
+  const load = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true; setLoading(true); setError(null);
+    try {
+      const value = await fetchPreferences();
+      setSaved(value); setDraft({ time_budget_seconds: value.time_budget_seconds, timezone: value.timezone });
+      setConflict(false); setNotice("");
+    } catch { setError("暂时无法读取使用偏好。请重新读取后再保存，避免覆盖已有设置。"); }
+    finally { busy.current = false; setLoading(false); }
   }, []);
-
+  useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    recount();
-    void (async () => {
-      try {
-        const response = await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(6000) });
-        setHealth(response.ok ? "ready" : "down");
-      } catch {
-        setHealth("down");
-      }
-    })();
-    void (async () => {
-      try {
-        await fetchMemory(0);
-        setMemory("ready");
-      } catch {
-        setMemory("disabled");
-      }
-    })();
-  }, [recount]);
+    if (!dirty && !saving) return;
+    const unload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const navigate = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.getAttribute("target") === "_blank") return;
+      const url = new URL(link.getAttribute("href")!, window.location.href);
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      if (saving || !window.confirm("使用偏好尚未保存，确定放弃修改并离开吗？")) { event.preventDefault(); event.stopPropagation(); }
+    };
+    window.addEventListener("beforeunload", unload); document.addEventListener("click", navigate, true);
+    return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", navigate, true); };
+  }, [dirty, saving]);
 
-  function clearOne(kind: keyof Counts) {
-    if (kind === "tasks") {
-      clearLedger();
-      clearSessionTaskId();
-      clearSessionProfilePlanId();
-    } else if (kind === "facts") clearProfileDrafts();
-    else if (kind === "roles") clearRoles();
-    else clearPreparation();
-    recount();
-    setNotice("已清除本浏览器对应的数据。服务端已有的研究不受影响。");
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!saved || busy.current || !dirty || conflict) return;
+    busy.current = true; setSaving(true); setError(null); setNotice("");
+    try {
+      const result = await savePreferences(saved.revision, draft);
+      setSaved(result); setDraft({ time_budget_seconds: result.time_budget_seconds, timezone: result.timezone });
+      setNotice("使用偏好已保存");
+    } catch (cause) {
+      const collided = cause instanceof PreferencesApiError && cause.status === 409;
+      setConflict(collided);
+      setError(collided ? "使用偏好已在其他位置更新。你的选择已保留，请先重新读取最新设置，再确认修改。" : "偏好保存未完成，已保留你的选择。请检查连接后重试。");
+    } finally { busy.current = false; setSaving(false); }
   }
+  function change(values: Partial<PreferenceValues>) { setDraft((value) => ({ ...value, ...values })); setNotice(""); }
+  function reload() { if (!dirty || window.confirm("重新读取将放弃当前未保存的修改，是否继续？")) void load(); }
 
-  function clearAll() {
-    clearLedger();
-    clearProfileDrafts();
-    clearRoles();
-    clearPreparation();
-    clearSessionTaskId();
-    clearSessionProfilePlanId();
-    recount();
-    setConfirmClear(false);
-    setNotice("已清除全部本浏览器数据。服务端已有的研究、计划和报告仍然保留。");
-  }
-
-  return (
-    <>
-      <PageHeader
-        eyebrow="设置与隐私"
-        title="设置与隐私"
-        subtitle="管理本浏览器的数据与服务状态"
-      />
-
-      {notice ? <p className="notice" role="status">{notice}</p> : null}
-
-      <div className="two-col">
-        <div>
-          <Panel title="本浏览器数据" caption="只存在本机，可随时清除">
-            {counts ? (
-              <div className="table-wrap">
-                <table className="data">
-                  <thead>
-                    <tr><th scope="col">数据</th><th scope="col">条数</th><th scope="col">用途</th><th scope="col" className="cell-actions">操作</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td><span className="row-title">任务记录</span><span className="row-sub">任务 ID 与最近打开时间</span></td>
-                      <td className="tiny muted nowrap">{counts.tasks}</td>
-                      <td className="tiny muted">用于总览与研究历史的列表</td>
-                      <td className="cell-actions"><button className="link-action is-danger" type="button" onClick={() => clearOne("tasks")}>清除</button></td>
-                    </tr>
-                    <tr>
-                      <td><span className="row-title">背景草稿</span><span className="row-sub">你自己写的背景事实</span></td>
-                      <td className="tiny muted nowrap">{counts.facts}</td>
-                      <td className="tiny muted">带入新建研究</td>
-                      <td className="cell-actions"><button className="link-action is-danger" type="button" onClick={() => clearOne("facts")}>清除</button></td>
-                    </tr>
-                    <tr>
-                      <td><span className="row-title">岗位原文</span><span className="row-sub">保存的岗位描述</span></td>
-                      <td className="tiny muted nowrap">{counts.roles}</td>
-                      <td className="tiny muted">复用与比较</td>
-                      <td className="cell-actions"><button className="link-action is-danger" type="button" onClick={() => clearOne("roles")}>清除</button></td>
-                    </tr>
-                    <tr>
-                      <td><span className="row-title">准备清单</span><span className="row-sub">自己写的下一步动作</span></td>
-                      <td className="tiny muted nowrap">{counts.preparation}</td>
-                      <td className="tiny muted">准备页展示</td>
-                      <td className="cell-actions"><button className="link-action is-danger" type="button" onClick={() => clearOne("preparation")}>清除</button></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-            <div className="row submit-bar-inline">
-              <button className="btn btn-danger" type="button" onClick={() => setConfirmClear(true)}>清除全部本浏览器数据</button>
-            </div>
-          </Panel>
-
-          <Panel title="身份与访问" caption="当前版本没有账号系统">
-            <dl className="meta-grid">
-              <div><dt>身份</dt><dd>本机用户（单一身份，无登录）</dd></div>
-              <div><dt>研究服务</dt><dd className="mono">http://127.0.0.1:8000</dd></div>
-              <div><dt>写入保护</dt><dd>服务端要求同源来源头；跨站写入会被拒绝</dd></div>
-              <div><dt>多账号</dt><dd>未接入</dd></div>
-            </dl>
-            <CapabilityGap>
-              没有登录、角色或权限接口。任何人都不能通过前端获得额外权限，也没有审计日志页面。
-            </CapabilityGap>
-          </Panel>
-
-          <Panel title="能力状态" caption="按当前运行时探测">
-            <div className="table-wrap">
-              <table className="data">
-                <thead>
-                  <tr><th scope="col">能力</th><th scope="col">状态</th><th scope="col">说明</th></tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><span className="row-title">研究服务</span></td>
-                    <td><StatusLabel label={health === "ready" ? "可用" : health === "down" ? "不可用" : "检查中"} tone={health === "ready" ? "green" : health === "down" ? "red" : "gray"} /></td>
-                    <td className="tiny muted">本页加载时探测 /api/health</td>
-                  </tr>
-                  <tr>
-                    <td><span className="row-title">长期记忆</span></td>
-                    <td><StatusLabel label={memory === "ready" ? "可用" : memory === "disabled" ? "未接入" : "检查中"} tone={memory === "ready" ? "green" : memory === "disabled" ? "gray" : "gray"} /></td>
-                    <td className="tiny muted">本运行时未启用记忆接口，记忆页会如实显示</td>
-                  </tr>
-                  <tr>
-                    <td><span className="row-title">暂停 / 取消任务</span></td>
-                    <td><StatusLabel label="未接入" tone="gray" /></td>
-                    <td className="tiny muted">服务端没有对应写接口</td>
-                  </tr>
-                  <tr>
-                    <td><span className="row-title">费用估算</span></td>
-                    <td><StatusLabel label="未接入" tone="gray" /></td>
-                    <td className="tiny muted">计划与进展页显示“未接入估算”</td>
-                  </tr>
-                  <tr>
-                    <td><span className="row-title">PDF 导出</span></td>
-                    <td><StatusLabel label="未接入" tone="gray" /></td>
-                    <td className="tiny muted">报告可导出 Markdown 或浏览器打印</td>
-                  </tr>
-                  <tr>
-                    <td><span className="row-title">通知与提醒</span></td>
-                    <td><StatusLabel label="未接入" tone="gray" /></td>
-                    <td className="tiny muted">没有邮件、日历或推送接口</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </Panel>
+  return <>
+    <PageHeader title="使用偏好" subtitle="让每次面试准备按你的习惯开始。" />
+    {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
+    {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<button type="button" className="btn btn-secondary" disabled={loading || saving} onClick={reload}>重新读取</button>}>{error}</ErrorNotice> : null}
+    {saved ? <form onSubmit={(event) => void submit(event)} aria-busy={saving}>
+      <section className="settings-section" aria-labelledby="defaults-heading">
+        <h2 id="defaults-heading">默认任务设置</h2>
+        <div className="settings-row">
+          <span className="settings-field-label" id="budget-label">Agent 任务时长上限</span>
+          <div><fieldset className="settings-radio-group" aria-labelledby="budget-label" disabled={saving || loading}>
+            {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}
+          </fieldset><p>用于新建准备的默认时长，仍可在每次创建时调整。</p><p>不修改已有任务。每周学习时间请在<Link href="/preparation">准备计划</Link>安排。</p></div>
         </div>
-
-        <aside className="reader-rail">
-          <Panel title="隐私边界" caption="当前实现">
-            <ul className="rule-list">
-              <li><span className="tag tag-strong">本机</span>本页列出的四类数据只写入浏览器本地存储。</li>
-              <li><span className="tag tag-strong">提交</span>只有你在新建研究里提交的内容才会发送到研究服务。</li>
-              <li><span className="tag tag-strong">清除</span>清除本机数据不会删除服务端已有的任务与报告。</li>
-            </ul>
-          </Panel>
-          <Panel title="相关页面" caption="只读诊断">
-            <ul className="quick-list">
-              <li><Link href="/admin/operations"><strong>运维诊断</strong><span>服务状态、端点与任务分布。</span></Link></li>
-              <li><Link href="/profile"><strong>个人背景</strong><span>管理本机背景事实。</span></Link></li>
-              <li><Link href="/preparation"><strong>准备工作</strong><span>下一步与准备清单。</span></Link></li>
-            </ul>
-          </Panel>
-        </aside>
-      </div>
-
-      <ConfirmDialog
-        open={confirmClear}
-        title="清除全部本浏览器数据？"
-        confirmLabel="清除全部"
-        danger
-        onClose={() => setConfirmClear(false)}
-        onConfirm={clearAll}
-      >
-        <p>将删除任务记录、背景草稿、岗位原文与准备清单。服务端已有的研究、计划和报告不会被删除，但本浏览器将不再记录它们的入口。</p>
-      </ConfirmDialog>
-    </>
-  );
+      </section>
+      <section className="settings-section" aria-labelledby="notifications-heading">
+        <h2 id="notifications-heading">任务提醒</h2>
+        <div className="settings-muted-row"><span>需要补充信息、成果生成与任务中断</span><span className="settings-unavailable">暂未启用通知服务</span></div>
+        <p>你可以在<Link href="/research/history">准备任务</Link>查看进展与待处理事项。</p>
+      </section>
+      <section className="settings-section" aria-labelledby="resources-heading">
+        <h2 id="resources-heading">学习资料更新</h2>
+        <div className="settings-muted-row"><span>根据目标岗位自动查找</span><span className="settings-unavailable">暂未配置自动查找服务</span></div>
+        <p>现有任务引用和你收藏的资料可在<Link href="/sources">学习资料</Link>管理。</p>
+      </section>
+      <section className="settings-section" aria-labelledby="display-heading">
+        <h2 id="display-heading">显示</h2>
+        <div className="settings-row"><label htmlFor="display-language">界面语言</label><div><select id="display-language" disabled aria-describedby="language-hint"><option>简体中文</option></select><p id="language-hint">当前提供简体中文界面。</p></div></div>
+        <div className="settings-row"><label htmlFor="display-timezone">时区</label><div><select id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select><p className="settings-preview">当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p><p>保存后用于准备任务与成果列表的日期显示。</p></div></div>
+      </section>
+      <footer className="settings-actions">
+        <button className="btn btn-primary" type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</button>
+        <button className="btn btn-secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟和中国标准时间，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</button>
+        <span className={"settings-save-state" + (dirty ? " is-dirty" : "")} role="status" aria-live="polite">{notice || (dirty ? "有未保存的修改" : saved.updated_at ? "上次保存 " + formatPreferenceTime(saved.updated_at, saved.timezone) : "正在使用默认偏好")}</span>
+      </footer>
+    </form> : null}
+  </>;
 }

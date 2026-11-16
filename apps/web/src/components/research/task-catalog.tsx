@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
+import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "../../lib/preferences-api";
 import PageHeader, { Panel } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import StatusLabel from "../ui/status";
@@ -16,9 +17,10 @@ const filters = [
   { value: "partial", label: "部分生成" }, { value: "failed", label: "已中断" },
   { value: "cancelled", label: "已取消" },
 ];
-function time(value: string | null) { return value ? new Date(value).toLocaleString("zh-CN") : "—"; }
 
 export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boolean }) {
+  const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
+  const [timezoneFallback, setTimezoneFallback] = useState(false);
   const [rows, setRows] = useState<CatalogItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -29,6 +31,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void fetchPreferences().then((value) => { if (active) setTimezone(value.timezone); })
+      .catch(() => { if (active) setTimezoneFallback(true); });
+    return () => { active = false; };
+  }, []);
   const load = useCallback(async (next?: string) => {
     if (next && busy.current) return;
     controller.current?.abort();
@@ -68,6 +76,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <button className="btn btn-secondary btn-sm" type="button" disabled={loading} onClick={() => void load()}>刷新</button>
         </Toolbar>
       </form>
+      <p className="tiny muted">显示时区：{timezone}{timezoneFallback ? "（偏好暂不可读取，使用中国标准时间）" : ""}</p>
       {error ? <ErrorNotice actions={<button type="button" className="btn btn-secondary" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</button>}>{error}</ErrorNotice> : null}
       <Panel>
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
@@ -80,7 +89,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <tbody>{rows.map((row) => <tr key={row.task_id}>
             <td><Link className="row-title" href={`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`}>{row.goal}</Link><span className="row-sub mono">{row.task_id}</span></td>
             <td><StatusLabel value={row.status} />{resultsOnly && !row.report_available ? <span className="row-sub">成果暂不可读取</span> : null}</td>
-            <td className="tiny muted">{time(resultsOnly ? row.completed_at : row.created_at)}</td>
+            <td className="tiny muted">{formatPreferenceTime(resultsOnly ? row.completed_at : row.created_at, timezone)}</td>
             <td className="cell-actions">
               {row.report_available ? <Link href={`/research/${row.task_id}/report`}>阅读成果</Link> : null}
               <Link href={`/research/${row.task_id}`}>查看任务</Link>

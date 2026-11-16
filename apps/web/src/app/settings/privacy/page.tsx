@@ -1,0 +1,60 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import PageHeader from "../../../components/ui/page-header";
+import { ConfirmDialog } from "../../../components/ui/overlays";
+import { clearLocalData, inspectLocalData, LOCAL_DATA_GROUPS, type LocalDataGroup } from "../../../lib/privacy-storage";
+
+export default function PrivacyPage() {
+  const [data, setData] = useState<ReturnType<typeof inspectLocalData> | null>(null);
+  const [target, setTarget] = useState<LocalDataGroup | "all" | null>(null);
+  const [notice, setNotice] = useState("");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setData(inspectLocalData()); }, []);
+
+  function clear() {
+    if (!target) return;
+    const complete = clearLocalData(target);
+    setData(inspectLocalData()); setFailed(!complete); setTarget(null);
+    setNotice(complete ? "已清理所选浏览器记录，服务端数据仍保留。" : "部分浏览器记录未能清理。请检查浏览器存储权限后重试；服务端数据不受影响。");
+  }
+  return <>
+    <PageHeader title="数据与隐私" subtitle="了解资料如何使用，管理保存在本浏览器的记录。" />
+    <section className="settings-section" aria-labelledby="data-use-heading">
+      <h2 id="data-use-heading">你的资料如何使用</h2>
+      <dl className="settings-data-use">
+        <div><dt>个人背景与目标岗位</dt><dd>你保存的内容会存入服务端，用于岗位对照和面试准备。更新会保留历史版本。</dd></div>
+        <div><dt>准备任务与成果</dt><dd>任务输入、进展、成果和引用保存在服务端。本次准备会使用创建时的背景与岗位快照。</dd></div>
+        <div><dt>学习资料与使用偏好</dt><dd>收藏、笔记和已保存偏好保存在服务端。移除收藏会将其从列表隐藏，原记录仍保留。</dd></div>
+      </dl>
+    </section>
+    <section className="settings-section" aria-labelledby="processing-heading">
+      <h2 id="processing-heading">模型处理与授权</h2>
+      <p>模型处理计划按任务展示。需要时，可在任务详情中查看处理范围和已有授权记录；保存背景或偏好不代表同意将资料发送给模型。</p>
+      <p><Link href="/research/history">查看准备任务与处理计划 →</Link></p>
+      <p>当前没有统一的授权撤回入口。已生成成果中的资料副本不会因修改个人背景或删除记忆而自动移除。</p>
+    </section>
+    <section className="settings-section" aria-labelledby="export-heading">
+      <h2 id="export-heading">导出与删除</h2>
+      <div className="settings-data-action"><div><strong>导出个人数据</strong><p>全量打包导出尚未提供。已有成果可逐份导出 Markdown 或通过浏览器打印。</p><Link href="/results">查看并导出成果</Link></div><button type="button" className="btn btn-secondary" disabled>全量导出暂不可用</button></div>
+      <div className="settings-data-action"><div><strong>删除服务端个人数据</strong><p>当前尚未提供统一删除流程。下方清理仅影响本浏览器，不会删除背景、岗位、任务或成果。</p></div><button type="button" className="btn btn-secondary" disabled>统一删除暂不可用</button></div>
+    </section>
+    <section className="settings-section" aria-labelledby="local-heading">
+      <h2 id="local-heading">清理本浏览器记录</h2>
+      <p>仅清理此浏览器的旧版草稿、清单和访问记录。其他设备、其他标签页的会话记录及服务端数据不受影响。</p>
+      <div className="settings-local-list">
+        {LOCAL_DATA_GROUPS.map((group) => <div className="settings-local-row" key={group.id}>
+          <strong>{group.label}</strong><span>{!data ? "正在读取…" : data[group.id] === "present" ? "有本地记录" : data[group.id] === "empty" ? "暂无记录" : "无法读取"}</span>
+          <button type="button" className="link-action is-danger" disabled={!data || data[group.id] === "empty"} aria-label={"清理" + group.label} onClick={() => setTarget(group.id)}>清理</button>
+        </div>)}
+      </div>
+      <button className="btn btn-danger" type="button" disabled={!data || Object.values(data).every((state) => state === "empty")} onClick={() => setTarget("all")}>清理上述全部记录</button>
+      {notice ? <p className={failed ? "notice" : "settings-clean-result"} role={failed ? "alert" : "status"}>{notice}</p> : null}
+    </section>
+    <p className="settings-footer-note">当前使用本机工作区身份，尚未接入独立账号登录。请妥善保管运行此服务的设备。</p>
+    <ConfirmDialog open={target !== null} title={target === "all" ? "清理上述全部浏览器记录？" : "清理" + (LOCAL_DATA_GROUPS.find((group) => group.id === target)?.label ?? "浏览器记录") + "？"} confirmLabel="确认清理" danger onClose={() => setTarget(null)} onConfirm={clear}>
+      <p>本浏览器中的所选记录将被移除，未保存的旧版草稿无法恢复。服务端个人背景、目标岗位、准备任务、成果和已保存偏好仍会保留。</p>
+    </ConfirmDialog>
+  </>;
+}

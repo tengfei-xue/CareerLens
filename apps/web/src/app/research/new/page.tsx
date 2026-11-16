@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../../../components/ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
+import { fetchPreferences } from "../../../lib/preferences-api";
 import {
   createPreparationPlan, fetchRolePreparationContext, RoleApiError,
   type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext,
@@ -33,6 +34,8 @@ export default function NewResearchPage() {
   const [loadError, setLoadError] = useState<"missing_role" | "profile" | "role" | "service" | null>(roleId ? null : "missing_role");
   const [selected, setSelected] = useState<PreparationDeliverable[]>(["gap_report", "interview_checklist"]);
   const [duration, setDuration] = useState<600 | 1200>(600);
+  const [preferenceWarning, setPreferenceWarning] = useState(false);
+  const durationChosen = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<PreparationPlanReceipt | null>(null);
@@ -58,6 +61,13 @@ export default function NewResearchPage() {
     setQueryReady(true);
   }, []);
   useEffect(() => { if (queryReady) void load(); }, [load, queryReady]);
+  useEffect(() => {
+    let active = true;
+    void fetchPreferences().then((value) => {
+      if (active && !durationChosen.current) setDuration(value.time_budget_seconds);
+    }).catch(() => { if (active) setPreferenceWarning(true); });
+    return () => { active = false; };
+  }, []);
 
   function toggleDeliverable(id: PreparationDeliverable) {
     setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
@@ -68,6 +78,7 @@ export default function NewResearchPage() {
 
   async function save() {
     if (!context || saving || selected.length === 0) return;
+    durationChosen.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -163,10 +174,11 @@ export default function NewResearchPage() {
           <p className="setup-field-hint">这是单次 Agent 执行时长，不是你每周的学习时间，也不代表任务一定完成。</p>
           <div className="setup-duration-options">
             {[600, 1200].map((seconds) => <label className="setup-duration-option" key={seconds}>
-              <input type="radio" name="duration" checked={duration === seconds} onChange={() => { setDuration(seconds as 600 | 1200); setReceipt(null); requestId.current = null; }} />
+              <input type="radio" name="duration" checked={duration === seconds} onChange={() => { durationChosen.current = true; setDuration(seconds as 600 | 1200); setReceipt(null); requestId.current = null; }} />
               <span><strong>{seconds / 60} 分钟</strong><small>{seconds === 600 ? "较短任务" : "较长任务"}</small></span>
             </label>)}
           </div>
+          {preferenceWarning ? <p className="setup-field-hint" role="status">未能读取默认时长。当前选择仍可使用，请确认后保存。</p> : null}
         </fieldset>
 
         {error && !loadError ? <ErrorNotice title="保存未完成">{error}</ErrorNotice> : null}

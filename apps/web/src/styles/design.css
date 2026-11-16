@@ -1941,6 +1941,9 @@ blockquote pre {
 .role-comparison-context div { display: grid; gap: 4px; min-width: 140px; }
 .role-comparison-context span, .role-requirement-copy > span { color: var(--secondary); font-size: 13px; }
 .role-comparison-context strong { color: var(--ink); font-size: 16px; }
+.role-preparation-page > .callout { align-items: flex-start; }
+.role-preparation-page > .callout strong { flex: 0 0 auto; }
+.role-preparation-page > .callout p { margin: 0; }
 .role-requirement-list { margin-top: 24px; border-top: 1px solid var(--line); }
 .role-requirement-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.8fr); gap: 28px; padding: 20px 0; border-bottom: 1px solid var(--line); }
 .role-requirement-copy p { margin: 8px 0 0; color: var(--ink); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1956,6 +1959,7 @@ blockquote pre {
 
 @media (max-width: 680px) {
   .role-comparison-context { gap: 14px 20px; }
+  .role-preparation-page > .callout { flex-direction: column; gap: 6px; }
   .role-requirement-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .role-requirement-match { margin-left: 2px; }
   .role-preparation-actions { align-items: stretch; flex-direction: column; }

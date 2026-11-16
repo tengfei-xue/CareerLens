@@ -40,6 +40,7 @@ from cr_core.research.model_v2_runtime import (
     validate_recovery_bindings,
 )
 from cr_core.research.planning import execution_plan
+from cr_core.research.preparation_context import load_preparation_context, preparation_body
 from cr_core.research.report import ReportDraft, ReportOutcome, VerifiedClaim, persist_report
 from cr_core.research.tasks import (
     FencedRunError,
@@ -507,6 +508,10 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             raise ResearchTaskError("plan_not_confirmed") from None
         assert_run_continues(engine, identity, lease, started)
         preparation = plan is not None and plan.preparation is not None
+        preparation_context = None
+        if preparation:
+            with workspace_session(engine, identity, read_only=True) as session:
+                preparation_context = load_preparation_context(session, identity, plan)
         if not preparation and not model_dir:
             raise SourceError("model_unavailable")
         backend = None if preparation else LocalEmbedding(Path(model_dir))
@@ -573,11 +578,20 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             assert_run_continues(engine, identity, lease, started)
             return quote
 
+        def enrich(draft: ReportDraft) -> ReportDraft:
+            if preparation_context is None:
+                return draft
+            body = {
+                **draft.body,
+                "preparation": preparation_body(preparation_context, draft.claims),
+            }
+            return ReportDraft(body, draft.claims)
+
         with checkpoint_for(settings, identity, lease) as saver:
             assert_run_continues(engine, identity, lease, started)
-            graph = build_research_graph(retrieve, read, unknowns=source_unknowns).compile(
-                checkpointer=saver
-            )
+            graph = build_research_graph(
+                retrieve, read, unknowns=source_unknowns, enrich_report=enrich
+            ).compile(checkpointer=saver)
             config = {"configurable": {"thread_id": str(lease.run_id), "checkpoint_ns": ""}}
             state = _invoke_from_checkpoint(
                 graph,
@@ -589,6 +603,10 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 config,
             )
         draft = _draft_from_state(state)
+        # Older completed checkpoints may contain extracts only. Enrich from the
+        # same immutable draft; never silently replace an existing bound result.
+        if preparation and "preparation" not in draft.body:
+            draft = enrich(draft)
         outcome = _report_outcome(
             available_source_count=len(source_version_ids),
             permanent_unavailable_count=permanent_unavailable,

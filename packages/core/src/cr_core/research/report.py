@@ -11,6 +11,8 @@ from pydantic import Field
 from sqlalchemy import Engine, text
 
 from cr_core.research.catalog import uses_model_report
+from cr_core.research.planning import execution_plan
+from cr_core.research.preparation_context import load_preparation_context, preparation_body
 from cr_core.research.preparation_report import PreparationReport
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
 from cr_core.sources.retrieval import EvidenceReference
@@ -153,6 +155,15 @@ def persist_report(
             raise ResearchTaskError("task_cancelled")
         if task.pause_requested:
             raise ResearchTaskError("task_paused")
+        plan = execution_plan(task.input_snapshot)
+        if plan is not None and plan.preparation is not None:
+            if task.owner_id != identity.actor_id:
+                raise ReportError("preparation_owner_mismatch")
+            context = load_preparation_context(session, identity, plan)
+            if draft.body.get("preparation") != preparation_body(context, draft.claims):
+                raise ReportError("preparation_report_mismatch")
+        elif draft.body.get("preparation") is not None:
+            raise ReportError("preparation_report_unbound")
         if not draft.claims:
             if not draft.body.get("unknowns"):
                 raise ReportError("report_without_claims_requires_limitation")

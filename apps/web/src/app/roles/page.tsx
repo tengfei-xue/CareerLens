@@ -222,7 +222,7 @@ export default function RolesPage() {
               <div className="saved-role-source"><span>{role.source_kind === "platform" ? "平台岗位" : "用户添加"}</span><small>{role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页</a> : "手动填写的岗位"}</small></div>
               <div className="saved-role-updated">更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}</div>
               <div className="saved-role-actions">
-                <span className="role-gap-unavailable" title="单岗位能力差距服务尚未接入">能力差距待接入</span>
+                {!role.archived ? <Link className="link-action" href={"/roles/" + encodeURIComponent(role.id)}>查看能力差距</Link> : <span className="role-gap-unavailable">已归档</span>}
                 {!role.archived ? <button className="link-action" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</button> : null}
                 <button className="link-action" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</button>
               </div>

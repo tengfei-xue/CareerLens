@@ -97,6 +97,29 @@ export async function fetchRole(id: string): Promise<RoleRecord> {
   return role(await request(`/v1/roles/${encodeURIComponent(id)}`));
 }
 
+export type RoleProfileComparison = {
+  schema_version: "role-profile-comparison-v1";
+  role_id: string;
+  role_revision: number;
+  role_sha256: string;
+  profile_revision: number;
+  profile_sha256: string | null;
+  requirements: Array<{ line: number; text: string; status: "related_background" | "not_mentioned"; profile_entries: Array<{ id: string; title: string }> }>;
+  summary: { requirement_count: number; related_background_count: number; not_mentioned_count: number };
+  comparison_sha256: string;
+  interpretation: "not_mentioned_means_unknown";
+};
+
+export async function fetchRoleProfileComparison(id: string): Promise<RoleProfileComparison> {
+  const data = record(await request("/v1/roles/" + encodeURIComponent(id) + "/profile-comparison"));
+  if (data.schema_version !== "role-profile-comparison-v1" || data.role_id !== id ||
+      !Number.isSafeInteger(data.role_revision) || !Number.isSafeInteger(data.profile_revision) ||
+      !Array.isArray(data.requirements) || data.interpretation !== "not_mentioned_means_unknown") {
+    throw new Error("岗位背景对照数据格式无法识别");
+  }
+  return data as unknown as RoleProfileComparison;
+}
+
 export async function saveRole(input: SaveRoleInput): Promise<RoleRecord> {
   const { id, ...payload } = input;
   return role(await request(`/v1/roles/${encodeURIComponent(input.id)}`, {

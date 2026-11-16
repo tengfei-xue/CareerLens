@@ -1929,6 +1929,39 @@ blockquote pre {
 
 /* ---------------- comparison matrix (S04) ---------------- */
 
+.role-comparison-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.role-comparison-context div { display: grid; gap: 4px; min-width: 140px; }
+.role-comparison-context span, .role-requirement-copy > span { color: var(--secondary); font-size: 13px; }
+.role-comparison-context strong { color: var(--ink); font-size: 16px; }
+.role-requirement-list { margin-top: 24px; border-top: 1px solid var(--line); }
+.role-requirement-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.8fr); gap: 28px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.role-requirement-copy p { margin: 8px 0 0; color: var(--ink); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.role-requirement-match { align-self: start; padding-left: 16px; border-left: 3px solid var(--action); }
+.role-requirement-match.is-unknown { border-color: var(--line-strong); }
+.role-requirement-match strong { font-size: 14px; }
+.role-requirement-match p { margin: 6px 0 0; color: var(--secondary); font-size: 13px; }
+.role-requirement-match ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
+.role-requirement-match a { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
+.role-preparation-actions { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 20px; }
+.role-preparation-actions > span { color: var(--secondary); font-size: 13px; }
+.role-comparison-loading { min-height: 140px; display: grid; place-items: center; color: var(--secondary); }
+
+@media (max-width: 680px) {
+  .role-comparison-context { gap: 14px 20px; }
+  .role-requirement-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .role-requirement-match { margin-left: 2px; }
+  .role-preparation-actions { align-items: stretch; flex-direction: column; }
+  .role-preparation-actions .btn { justify-content: center; }
+}
+
 .matrix-table th:first-child,
 .matrix-table td:first-child {
   width: 200px;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader, { Panel } from "./ui/page-header";
 import SideDrawer, { ConfirmDialog } from "./ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "./ui/states";
@@ -29,6 +29,8 @@ function availabilityProblem(value: Availability | null): string {
 }
 
 export default function PreparationScheduleWorkspace() {
+  const requestVersion = useRef(0);
+  const mutationActive = useRef(false);
   const [plan, setPlan] = useState<Schedule | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -43,27 +45,45 @@ export default function PreparationScheduleWorkspace() {
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
   const reload = useCallback(async () => {
+    if (mutationActive.current) return;
+    const version = ++requestVersion.current;
     setError("");
     setPreview(null);
-    try { setPlan(await fetchSchedule()); } catch (e) { setError(e instanceof Error ? e.message : "计划读取失败"); }
+    try { const next = await fetchSchedule(); if (version === requestVersion.current) setPlan(next); }
+    catch (e) { if (version === requestVersion.current) setError(e instanceof Error ? e.message : "计划读取失败"); }
   }, []);
-  useEffect(() => { setLocal(readPreparation()); void reload(); }, [reload]);
+  useEffect(() => {
+    setLocal(readPreparation());
+    const view = new URLSearchParams(window.location.search).get("view");
+    if (view && ["today", "week", "pending", "all"].includes(view)) setTab(view);
+    void reload();
+    return () => { requestVersion.current += 1; };
+  }, [reload]);
+  useEffect(() => {
+    if (busy || editing || availability || finishing || removing) return;
+    const refresh = () => { if (document.visibilityState !== "hidden") void reload(); };
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+  }, [busy, editing, availability, finishing, removing, reload]);
   async function mutate(operation: () => Promise<Schedule>, message: string) {
-    if (busy) return false;
+    if (mutationActive.current) return false;
+    mutationActive.current = true; requestVersion.current += 1;
     setBusy(true); setError(""); setNotice("");
     try { setPlan(await operation()); setPreview(null); setNotice(message); return true; }
     catch (e) { setError(e instanceof Error ? e.message : "保存失败，请重新读取并核对"); return false; }
-    finally { setBusy(false); }
+    finally { mutationActive.current = false; setBusy(false); }
   }
   function edit(item?: ScheduleItem) {
     setError("");
     setIsNew(!item); setEditing({ id: item?.id ?? crypto.randomUUID(), title: item?.title ?? "", estimated_minutes: item?.estimated_minutes ?? 30, priority: item?.priority ?? 2, scheduled_date: item?.scheduled_date ?? "" });
   }
   const week = plan ? scheduleWeek(plan.today) : null;
-  const visible = (plan?.items ?? []).filter((item) => tab === "all" || (tab === "today" ? item.scheduled_date === plan?.today : tab === "week" ? item.scheduled_date && week && item.scheduled_date >= week.start && item.scheduled_date <= week.end : !item.scheduled_date && !["completed", "skipped"].includes(item.status)))
+  const visible = (plan?.items ?? []).filter((item) => tab === "all" || (tab === "today" ? item.scheduled_date === plan?.today : tab === "week" ? item.scheduled_date && week && item.scheduled_date >= week.start && item.scheduled_date <= week.end : (!item.scheduled_date || item.scheduled_date < plan!.today) && !["completed", "skipped"].includes(item.status)))
     .sort((a, b) => (a.scheduled_date ?? "9999").localeCompare(b.scheduled_date ?? "9999") || a.priority - b.priority);
   const plannedMinutes = (plan?.items ?? []).filter((i) => i.scheduled_date && week && i.scheduled_date >= week.start && i.scheduled_date <= week.end && i.status !== "skipped").reduce((sum, i) => sum + i.estimated_minutes, 0);
-  const pending = (plan?.items ?? []).filter((i) => !i.scheduled_date && !["completed", "skipped"].includes(i.status)).length;
+  const pending = (plan?.items ?? []).filter((i) => (!i.scheduled_date || i.scheduled_date < plan!.today) && !["completed", "skipped"].includes(i.status)).length;
   const config = plan?.availability;
   const invalidAvailability = availabilityProblem(availability);
   const invalidEdit = editing && (!editing.title.trim() || !Number.isInteger(editing.estimated_minutes) || editing.estimated_minutes < 15 || editing.estimated_minutes > 480 || editing.scheduled_date !== "" && !validDay(editing.scheduled_date)) ? "请填写具体行动、15 至 480 的整数分钟，以及有效日期（可留空）。" : "";

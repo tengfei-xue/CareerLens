@@ -1984,6 +1984,14 @@
 .report-plan-action p { flex-basis: 100%; font-size: var(--text-13); line-height: 1.6; margin: 0; max-width: 60ch; }
 .report-plan-action [role="status"] { color: var(--success); }
 .report-plan-action [role="alert"] { color: var(--danger); }
+.overview-schedule .tabs { margin: 0 0 12px; }
+.overview-schedule p { line-height: 1.7; }
+.overview-schedule-list { list-style: none; margin: 16px 0; padding: 0; }
+.overview-schedule-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line-quiet); }
+.overview-schedule-list a { font-size: var(--text-14); line-height: 1.65; overflow-wrap: anywhere; }
+.overview-schedule-list .tiny { grid-column: 2; }
+.overview-schedule-links { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 6px 0; font-size: var(--text-14); }
+.overview-schedule-empty { font-size: var(--text-14); color: var(--ink-secondary); }
 .schedule-workspace { display: grid; gap: 24px; }
 .schedule-workspace .page-head { margin-bottom: 0; }
 .schedule-availability { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 24px; background: var(--surface-muted); border-radius: 6px; }

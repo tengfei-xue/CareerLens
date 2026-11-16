@@ -1,4 +1,5 @@
 import type { PreparationDeliverable } from "./roles-api";
+import { parseTaskActivity } from "./task-activity.ts";
 
 const API_ORIGIN = "http://127.0.0.1:8000";
 
@@ -136,6 +137,12 @@ export async function fetchResearchStatus(taskId: string): Promise<ResearchStatu
     error_code: string(data.error_code) ? data.error_code : null,
     delivery_recovery: recovery,
   };
+}
+
+export async function fetchTaskActivity(taskId: string, before?: number) {
+  if (before !== undefined && (!Number.isSafeInteger(before) || before < 1)) throw new Error("Invalid activity cursor");
+  const query = before === undefined ? "" : `&before=${before}`;
+  return parseTaskActivity(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/activity?limit=30${query}`), taskId, before);
 }
 
 export async function fetchResearchReport(taskId: string): Promise<ResearchReport> {

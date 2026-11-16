@@ -14,15 +14,14 @@ import {
   type ModelPlan, type ProfilePlan, type ResearchStatus,
 } from "../../../lib/research-api";
 import Icon from "../../../components/ui/icon";
-import StatusLabel, { CapabilityGap } from "../../../components/ui/status";
+import StatusLabel from "../../../components/ui/status";
 import { ErrorNotice } from "../../../components/ui/states";
 import { Panel } from "../../../components/ui/page-header";
 import TaskTabs from "../../../components/research/task-tabs";
+import TaskActivity from "../../../components/research/task-activity";
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
-
-type Observation = { at: string; status: string; runStatus: string | null; generation: number | null; version: number };
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -78,28 +77,10 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [pollingPaused, setPollingPaused] = useState(false);
-  const [observations, setObservations] = useState<Observation[]>([]);
   const generation = useRef(0);
   const polls = useRef(0);
   const planAttempted = useRef<string | null>(null);
-  const lastObserved = useRef<string | null>(null);
   const validId = normalizeTaskId(taskId);
-
-  const observe = useCallback((next: ResearchStatus) => {
-    const key = `${next.status}|${next.run_status ?? ""}|${next.generation ?? ""}|${next.version}`;
-    if (lastObserved.current === key) return;
-    lastObserved.current = key;
-    setObservations((items) => [
-      {
-        at: new Date().toISOString(),
-        status: next.status,
-        runStatus: next.run_status ?? null,
-        generation: next.generation ?? null,
-        version: next.version,
-      },
-      ...items,
-    ].slice(0, 20));
-  }, []);
 
   const poll = useCallback(async (id: string, current: number) => {
     while (generation.current === current && !document.hidden && polls.current < MAX_POLLS) {
@@ -116,7 +97,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         if (generation.current !== current) return;
         if (includePlan) planAttempted.current = id;
         setStatus(progress.status);
-        observe(progress.status);
         setError(progress.error ? failureMessage(progress.error) : null);
         if (progress.plan?.kind === "available") {
           setModelPlan(progress.plan.plan);
@@ -142,7 +122,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       await new Promise((resolve) => window.setTimeout(resolve, POLL_INTERVAL_MS));
     }
     if (generation.current === current) setBusy(false);
-  }, [observe]);
+  }, []);
 
   const startPolling = useCallback((id: string) => {
     const current = ++generation.current;
@@ -272,27 +252,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
             </div>
           </Panel>
 
-          <Panel title="状态更新" caption="仅记录此页面本次读取到的服务端状态，不代表完整操作日志">
-            {observations.length ? (
-              <ol className="observation-list">
-                {observations.map((item, index) => (
-                  <li key={`${item.at}-${index}`}>
-                    <span className="observation-time mono">{new Date(item.at).toLocaleTimeString("zh-CN")}</span>
-                    <span className="observation-body">
-                      <StatusLabel value={item.status} />
-                      {item.runStatus ? <span className="tag tag-outline">运行 {item.runStatus}</span> : null}
-                      <span className="tiny muted">版本 {item.version}{item.generation === null ? "" : ` · 代次 ${item.generation}`}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="panel-empty">还没有读到状态变化；下一次轮询会记录第一条。</p>
-            )}
-            <CapabilityGap>
-              当前服务端未提供完整任务活动记录；离开页面后，本地观察记录不会保留。
-            </CapabilityGap>
-          </Panel>
+          <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
 
           {modelPlan ? (
             <details className="disclosure plan-details">

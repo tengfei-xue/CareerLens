@@ -1032,6 +1032,17 @@
 }
 
 /* ---------- Report reader (S09) and sources (S10) ---------- */
+.task-activity-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.task-activity-tools p { margin: 0; }
+.task-activity-tools .btn { flex-shrink: 0; }
+.task-activity-list .observation-time { width: 130px; white-space: normal; }
+.task-activity-list .observation-body strong { font-size: var(--text-13); font-weight: var(--weight-section); }
+@media (max-width: 640px) {
+  .task-activity-tools { align-items: flex-start; }
+  .task-activity-list li { align-items: flex-start; }
+  .task-activity-list .observation-time { width: 96px; flex-shrink: 0; }
+}
+
 .report-main { min-width: 0; }
 
 .report-section-nav {

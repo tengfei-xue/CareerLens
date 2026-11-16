@@ -125,7 +125,7 @@ export async function createResearchTask(taskId: string, goal: string, sourceUrl
 export async function fetchResearchStatus(taskId: string): Promise<ResearchStatus> {
   const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}`));
   const recovery = deliveryRecovery(data.delivery_recovery);
-  if (!string(data.id) || !string(data.goal) || !string(data.status) || !TASK_STATUSES.has(data.status) ||
+  if (data.id !== taskId || !string(data.goal) || !string(data.status) || !TASK_STATUSES.has(data.status) ||
       !(data.current_run_id === null || string(data.current_run_id)) ||
       typeof data.cancel_requested !== "boolean" || typeof data.pause_requested !== "boolean" ||
       !(data.run_status === null || (string(data.run_status) && TASK_STATUSES.has(data.run_status))) ||

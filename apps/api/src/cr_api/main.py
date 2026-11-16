@@ -35,6 +35,18 @@ from cr_core.preparation_plans import (
     create_preparation_plan,
     get_preparation_plan,
 )
+from cr_core.preparation_schedule_service import (
+    AddManual,
+    ApplyPreview,
+    ChangeItem,
+    PreviewRequest,
+    ScheduleError,
+    add_manual_item,
+    apply_plan_preview,
+    change_schedule_item,
+    get_schedule,
+    preview_plan,
+)
 from cr_core.profile import (
     ProfileError,
     ReplaceProfile,
@@ -320,6 +332,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return error(request, 422, exc.code.upper(), "Role request is invalid")
 
+    @app.exception_handler(ScheduleError)
+    async def schedule_error(request: Request, exc: ScheduleError):
+        code = str(exc)
+        status = (
+            404
+            if code == "schedule_item_not_found"
+            else (
+                409
+                if code
+                in {
+                    "schedule_revision_conflict",
+                    "schedule_preview_expired",
+                    "schedule_item_exists",
+                    "schedule_invalid_transition",
+                }
+                else 422
+            )
+        )
+        return error(
+            request,
+            status,
+            code.upper(),
+            "Preparation plan changed or is invalid; reload before retrying",
+        )
+
     @app.exception_handler(PreferenceConflict)
     async def preference_conflict(request: Request, exc: PreferenceConflict):
         return error(
@@ -547,6 +584,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if settings.memory_api_enabled:
         app.include_router(memory_routes)
+
+    @app.get("/v1/preparation-schedule")
+    async def read_preparation_schedule(request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(get_schedule, engine, controlled_identity())
+
+    @app.post("/v1/preparation-schedule/items")
+    async def create_schedule_item(
+        payload: AddManual, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(add_manual_item, engine, controlled_identity(), payload)
+
+    @app.patch("/v1/preparation-schedule/items/{item_id}")
+    async def patch_schedule_item(
+        item_id: UUID,
+        payload: ChangeItem,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            change_schedule_item, engine, controlled_identity(), item_id, payload
+        )
+
+    @app.post("/v1/preparation-schedule/preview")
+    async def preview_preparation_schedule(
+        payload: PreviewRequest, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(preview_plan, engine, controlled_identity(), payload)
+
+    @app.post("/v1/preparation-schedule/apply")
+    async def apply_preparation_schedule(
+        payload: ApplyPreview, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(apply_plan_preview, engine, controlled_identity(), payload)
 
     @app.get("/v1/preferences")
     async def read_preferences(request: Request):

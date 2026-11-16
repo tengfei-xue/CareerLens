@@ -5,13 +5,35 @@ from typing import Literal, get_args
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from cr_core.preferences import TimeZone
 
 
 class ScheduleContract(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True, hide_input_in_errors=True)
+
+    @field_validator("id", check_fields=False, mode="before")
+    @classmethod
+    def transport_uuid(cls, value):
+        if isinstance(value, str):
+            parsed = UUID(value)
+            if str(parsed) != value.lower():
+                raise ValueError("UUID must use canonical format")
+            return parsed
+        return value
+
+    @field_validator(
+        "start_date", "target_date", "scheduled_date", check_fields=False, mode="before"
+    )
+    @classmethod
+    def transport_date(cls, value):
+        if isinstance(value, str):
+            parsed = date.fromisoformat(value)
+            if parsed.isoformat() != value:
+                raise ValueError("date must use YYYY-MM-DD")
+            return parsed
+        return value
 
 
 class Availability(ScheduleContract):

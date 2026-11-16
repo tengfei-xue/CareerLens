@@ -41,7 +41,13 @@ from cr_core.research.model_v2_runtime import (
 )
 from cr_core.research.planning import execution_plan
 from cr_core.research.preparation_context import load_preparation_context, preparation_body
-from cr_core.research.report import ReportDraft, ReportOutcome, VerifiedClaim, persist_report
+from cr_core.research.report import (
+    ReportDraft,
+    ReportOutcome,
+    VerifiedClaim,
+    persist_report,
+    validate_preparation_draft,
+)
 from cr_core.research.tasks import (
     FencedRunError,
     ResearchTaskError,
@@ -589,9 +595,9 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
 
         with checkpoint_for(settings, identity, lease) as saver:
             assert_run_continues(engine, identity, lease, started)
-            graph = build_research_graph(
-                retrieve, read, unknowns=source_unknowns, enrich_report=enrich
-            ).compile(checkpointer=saver)
+            graph = build_research_graph(retrieve, read, unknowns=source_unknowns).compile(
+                checkpointer=saver
+            )
             config = {"configurable": {"thread_id": str(lease.run_id), "checkpoint_ns": ""}}
             state = _invoke_from_checkpoint(
                 graph,
@@ -603,8 +609,10 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 config,
             )
         draft = _draft_from_state(state)
-        # Older completed checkpoints may contain extracts only. Enrich from the
-        # same immutable draft; never silently replace an existing bound result.
+        # Owner-specific background links stay outside workspace-visible legacy
+        # checkpoints. Both fresh and resumed extract states use the same draft.
+        if preparation:
+            validate_preparation_draft(draft, lease.goal)
         if preparation and "preparation" not in draft.body:
             draft = enrich(draft)
         outcome = _report_outcome(

@@ -125,6 +125,30 @@ def _validate_outcome(outcome: str) -> ReportOutcome:
     return outcome
 
 
+def validate_preparation_draft(draft: ReportDraft, goal: str) -> None:
+    try:
+        payload = ReportPayload.model_validate_json(json.dumps(draft.body, ensure_ascii=False))
+    except ValueError:
+        raise ResearchTaskError("invalid_preparation_report_schema") from None
+    expected_claims = [
+        {
+            "id": str(claim.claim_id),
+            "type": claim.claim_type,
+            "review_status": claim.review_status,
+            "text": claim.text,
+            "citation_ids": [str(ref.chunk_id) for ref in claim.citations],
+        }
+        for claim in draft.claims
+    ]
+    if (
+        payload.schema_version != "research-report-v1"
+        or payload.adapter != "deterministic-copy-v1"
+        or payload.goal != goal
+        or draft.body["claims"] != expected_claims
+    ):
+        raise ResearchTaskError("invalid_preparation_report_schema")
+
+
 def persist_report(
     engine: Engine,
     identity: WorkspaceContext,
@@ -159,6 +183,7 @@ def persist_report(
         if plan is not None and plan.preparation is not None:
             if task.owner_id != identity.actor_id:
                 raise ReportError("preparation_owner_mismatch")
+            validate_preparation_draft(draft, lease.goal)
             context = load_preparation_context(session, identity, plan)
             if draft.body.get("preparation") != preparation_body(context, draft.claims):
                 raise ReportError("preparation_report_mismatch")

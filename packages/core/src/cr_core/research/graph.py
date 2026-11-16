@@ -26,7 +26,6 @@ def build_research_graph(
     read_evidence: Callable[[EvidenceReference], str],
     *,
     unknowns: tuple[str, ...] = (),
-    enrich_report: Callable[[ReportDraft], ReportDraft] | None = None,
 ):
     def retrieve_node(state: ResearchState) -> dict[str, Any]:
         refs = retrieve(state["goal"])
@@ -57,8 +56,6 @@ def build_research_graph(
             lambda ref: quotes.get(str(ref.chunk_id), ""),
             unknowns=unknowns,
         )
-        if enrich_report is not None:
-            draft = enrich_report(draft)
         return {"report": {"body": draft.body, "claims": _serialize_claims(draft)}}
 
     graph = StateGraph(ResearchState)

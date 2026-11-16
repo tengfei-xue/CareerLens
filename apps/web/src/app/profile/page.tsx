@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../../components/ui/icon";
+import ResumeImportDrawer from "../../components/resume-import-drawer";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
 
 type Section = "work" | "projects" | "learning";
@@ -33,6 +34,8 @@ export default function ProfilePage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const busy = useRef(false);
   const saveIdentity = useRef<SaveIdentity | null>(null);
 
   const load = useCallback(async () => {
@@ -79,21 +82,21 @@ export default function ProfilePage() {
     setNotice("经历已从待保存内容中移除。");
   }
 
-  async function persist() {
-    if (!draft || !snapshot || saving) return;
-    setSaving(true);
+  async function persist(content = draft, bubbleError = false) {
+    if (!content || !snapshot || busy.current) return;
+    busy.current = true; setSaving(true);
     setError(null);
     setNotice(null);
     try {
-      const payload = JSON.stringify(draft);
+      const payload = JSON.stringify(content);
       if (saveIdentity.current?.revision !== snapshot.revision || saveIdentity.current.payload !== payload) {
         saveIdentity.current = { revision: snapshot.revision, payload, requestId: crypto.randomUUID() };
       }
-      const result = await saveProfile(snapshot.revision, draft, saveIdentity.current.requestId);
+      const result = await saveProfile(snapshot.revision, content, saveIdentity.current.requestId);
       saveIdentity.current = null;
-      const content = result.content ?? draft;
-      setSnapshot({ revision: result.revision, content, updatedAt: result.created_at });
-      setDraft(structuredClone(content));
+      const savedContent = result.content ?? content;
+      setSnapshot({ revision: result.revision, content: savedContent, updatedAt: result.created_at });
+      setDraft(structuredClone(savedContent));
       setNotice("个人背景已保存。");
       try {
         setChanges(await fetchProfileChanges());
@@ -101,12 +104,14 @@ export default function ProfilePage() {
         // The profile save has already succeeded; history can refresh on the next load.
       }
     } catch (cause) {
+      if (bubbleError) throw cause;
       if (cause instanceof ProfileApiError && cause.status === 409) {
         setError("个人背景已在其他位置更新。请重新载入最新版本后再编辑。");
       } else {
         setError("保存失败，当前修改仍保留在页面中。请重试。");
       }
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   }
@@ -127,8 +132,8 @@ export default function ProfilePage() {
         </div>
         <div className="profile-heading-actions">
           <span className="profile-updated"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
-          <button className="btn btn-secondary" type="button" disabled title="简历导入功能尚未接入">
-            <Icon name="download" size={16} /> 导入简历 <span className="profile-coming">即将开放</span>
+          <button className="btn btn-secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
+            <Icon name="download" size={16} /> 导入简历
           </button>
           <button className="btn btn-primary" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}>
             <Icon name="plus" size={16} /> 添加经历
@@ -139,6 +144,8 @@ export default function ProfilePage() {
       {error ? <div className="profile-notice is-error" role="alert">{error}<button type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</button></div> : null}
       {notice ? <div className="profile-notice is-success" role="status">{notice}</div> : null}
 
+      {dirty ? <p className="profile-import-hint">请先保存当前修改，再导入简历。</p> : null}
+      <fieldset className="profile-editable" disabled={saving}>
       <section className="profile-section" aria-labelledby="profile-experiences">
         <div className="profile-section-head">
           <div><p className="profile-kicker">经历</p><h2 id="profile-experiences">我的经历</h2></div>
@@ -179,9 +186,16 @@ export default function ProfilePage() {
         </section>
       </div>
 
+      </fieldset>
       <footer className="profile-savebar"><span>{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span><button className="btn btn-primary" type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</button></footer>
 
       {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}
+      {importing && snapshot ? <ResumeImportDrawer base={snapshot.content} onClose={() => setImporting(false)} onSave={async (value) => { await persist(value, true); }} onReload={async () => {
+        const current = await fetchProfile();
+        const content = current.content ?? EMPTY_PROFILE;
+        setSnapshot({ revision: current.revision, content, updatedAt: current.created_at });
+        setDraft(structuredClone(content));
+      }} /> : null}
     </div>
   );
 }

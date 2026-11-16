@@ -1,0 +1,87 @@
+import type { PersonalProfile, ProfileEntry } from "./profile-api.ts";
+
+export type ResumeSection = "work" | "projects" | "learning" | "summary" | "unassigned";
+export type ResumeEntry = ProfileEntry & { section: ResumeSection; selected: boolean };
+export type ResumePreview = {
+  schema_version: "resume-preview-v1"; sha256: string; page_count: number; text: string;
+  basics: PersonalProfile["basics"]; entries: ResumeEntry[]; warnings: string[];
+};
+export const MAX_RESUME_BYTES = 2 * 1024 * 1024;
+
+const messages: Record<string, string> = {
+  RESUME_EMPTY: "文件没有内容，请重新选择。",
+  RESUME_FILE_TOO_LARGE: "文件超过 2 MB，请精简简历后重试。",
+  RESUME_NO_TEXT: "没有读到可用文字。扫描版或图片简历需要先转为可复制文字的 PDF，也可使用 TXT 或 Markdown。",
+  RESUME_ENCRYPTED: "此 PDF 已加密，请在本机解除密码后重新选择。",
+  RESUME_PAGE_LIMIT: "简历最多支持 20 页，请精简后重试。",
+  RESUME_TEXT_TOO_LONG: "简历文字超过 60,000 字符，请精简后重试。",
+  RESUME_TOO_MANY_SECTIONS: "简历段落过多，请合并相关内容后重试。",
+  RESUME_ENCODING: "无法读取文件编码。请另存为 UTF-8 或 UTF-16 文本后重试。",
+  RESUME_UNSUPPORTED_FORMAT: "请选择 PDF、TXT 或 Markdown 文件。",
+  RESUME_INVALID_PDF: "PDF 无法读取，请重新导出或改用 TXT / Markdown。",
+  RESUME_PARSE_TIMEOUT: "解析超时，请精简文件或改用文本格式重试。",
+  RESUME_BUSY: "正在处理其他简历，请稍后重试。",
+};
+
+export async function parseResume(file: File): Promise<ResumePreview> {
+  const extension = file.name.split(".").at(-1)?.toLowerCase();
+  if (!["pdf", "txt", "md"].includes(extension ?? "")) throw new Error(messages.RESUME_UNSUPPORTED_FORMAT);
+  if (!file.size) throw new Error(messages.RESUME_EMPTY);
+  if (file.size > MAX_RESUME_BYTES) throw new Error(messages.RESUME_FILE_TOO_LARGE);
+  const result = await fetch(`http://127.0.0.1:8000/v1/profile/parse-resume?file_format=${extension}`, {
+    method: "POST", body: file, cache: "no-store", signal: AbortSignal.timeout(25000),
+    headers: { "Content-Type": extension === "pdf" ? "application/pdf" : "text/plain" },
+  });
+  if (!result.ok) {
+    const body = await result.json().catch(() => null);
+    throw new Error(messages[body?.error?.code] ?? "简历解析未完成，文件未保存。请稍后重试或手动填写个人背景。");
+  }
+  const data = await result.json();
+  const string = (value: unknown, max: number) => typeof value === "string" && value.length <= max;
+  if (data?.schema_version !== "resume-preview-v1" || !/^[a-f0-9]{64}$/.test(data.sha256) ||
+      !Number.isInteger(data.page_count) || data.page_count < 1 || data.page_count > 20 ||
+      !string(data.text, 60000) || !string(data.basics?.city, 80) || !string(data.basics?.target, 160) || !string(data.basics?.summary, 1200) ||
+      !Array.isArray(data.entries) || !data.entries.length || data.entries.length > 60 ||
+      !Array.isArray(data.warnings) || data.warnings.some((w: unknown) => typeof w !== "string") ||
+      data.entries.some((entry: ResumeEntry) => !entry || !string(entry.id, 64) ||
+        !["work", "projects", "learning", "unassigned"].includes(entry.section) ||
+        !string(entry.title, 160) || !string(entry.description, 2400) || !string(entry.organization, 160) || !string(entry.period, 80)) ||
+      new Set(data.entries.map((entry: ResumeEntry) => entry.id)).size !== data.entries.length) {
+    throw new Error("解析结果格式无法识别，请重新选择文件或手动填写。");
+  }
+  return { ...data, entries: data.entries.map((entry: ResumeEntry) => ({ ...entry, selected: true })) };
+}
+
+export type ResumeMerge = { content: PersonalProfile; added: number; duplicates: number; error: string | null };
+export function mergeResume(base: PersonalProfile, entries: ResumeEntry[], basics: PersonalProfile["basics"]): ResumeMerge {
+  const content = structuredClone(base);
+  const chosen = entries.filter((entry) => entry.selected);
+  let added = 0;
+  let duplicates = 0;
+  const fail = (error: string): ResumeMerge => ({ content, added, duplicates, error });
+  const normalized = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ");
+  for (const [field, limit] of [["city", 80], ["target", 160], ["summary", 1200]] as const) {
+    if (basics[field].length > limit) return fail("基本信息超出字数限制，请精简后确认。");
+  }
+  content.basics = { ...basics };
+  for (const value of chosen) {
+    if (value.section === "unassigned") return fail("请为勾选的待分类内容选择保存位置，或取消勾选。");
+    if (!value.description.trim()) return fail("勾选的内容不能为空，请填写或取消勾选。");
+    if (value.section === "summary") {
+      if (normalized(content.basics.summary).includes(normalized(value.description))) { duplicates++; continue; }
+      content.basics.summary = [content.basics.summary, value.description.trim()].filter(Boolean).join("\n\n");
+      if (content.basics.summary.length > 1200) return fail("职业概况合计不能超过 1,200 字，请精简或将内容归入相关经历。");
+    } else {
+      if (!value.title.trim() || value.title.length > 160 || value.description.length > 2400 || value.organization.length > 160 || value.period.length > 80) return fail("请核对经历名称和字数限制。");
+      const list = content[value.section];
+      const all = [...content.work, ...content.projects, ...content.learning];
+      if (all.some((entry) => entry.id === value.id ||
+          normalized(entry.title) === normalized(value.title) && normalized(entry.description) === normalized(value.description))) { duplicates++; continue; }
+      const { id, title, organization, period, description } = value;
+      list.push({ id, title: title.trim(), organization: organization.trim(), period: period.trim(), description: description.trim() });
+    }
+    added++;
+  }
+  if (!added && JSON.stringify(content.basics) === JSON.stringify(base.basics)) return fail(duplicates ? "所选内容已存在，没有需要保存的更改。" : "请勾选要导入的内容或补充基本信息。");
+  return { content, added, duplicates, error: null };
+}

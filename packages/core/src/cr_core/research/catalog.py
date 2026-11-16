@@ -28,7 +28,13 @@ def _decode_cursor(value: str | None, results_only: bool):
         if not isinstance(value, str) or not 1 <= len(value) <= 512:
             raise ValueError
         data = json.loads(base64.b64decode(value, altchars=b"-_", validate=True))
-        if set(data) != {"at", "id", "results"} or data["results"] is not results_only:
+        if (
+            not isinstance(data, dict)
+            or set(data) != {"at", "id", "results"}
+            or data["results"] is not results_only
+            or not isinstance(data["at"], str)
+            or not isinstance(data["id"], str)
+        ):
             raise ValueError
         at = datetime.fromisoformat(data["at"])
         if at.tzinfo is None or at.utcoffset() is None:

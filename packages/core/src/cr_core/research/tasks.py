@@ -353,7 +353,7 @@ def request_cancel(
         count = session.execute(
             text("""
             UPDATE research_tasks SET cancel_requested=true,
-                status=CASE WHEN status='queued' THEN 'cancelled' ELSE status END,
+                status=CASE WHEN status IN ('queued','paused') THEN 'cancelled' ELSE status END,
                 updated_at=now(),version=version+1
             WHERE workspace_id=:workspace AND id=:task
               AND status NOT IN ('succeeded','partial','failed','cancelled')
@@ -364,7 +364,9 @@ def request_cancel(
             session.execute(
                 text("""
                 UPDATE research_runs SET status='cancelled',finished_at=now(),error_code='task_cancelled'
-                WHERE workspace_id=:workspace AND task_id=:task AND status='queued'
+                WHERE workspace_id=:workspace AND task_id=:task AND status IN ('queued','paused')
+                  AND id=(SELECT current_run_id FROM research_tasks
+                      WHERE workspace_id=:workspace AND id=:task)
                 """),
                 {"workspace": identity.workspace_id, "task": task_id},
             )

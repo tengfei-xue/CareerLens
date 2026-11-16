@@ -1387,7 +1387,17 @@
   overflow-wrap: anywhere;
 }
 
-.evidence-item .meta-grid { margin-top: var(--space-3); }
+.evidence-item .meta-grid {
+  margin-top: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.evidence-item .meta-grid > div {
+  min-width: 0;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
 
 .evidence-item .link-action {
   display: inline-flex;

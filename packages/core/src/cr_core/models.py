@@ -353,6 +353,31 @@ class RoleVersion(Base):
     )
 
 
+class UserPreference(Base):
+    __tablename__ = "user_preferences"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    time_budget_seconds: Mapped[int] = mapped_column(Integer)
+    timezone: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_user_preferences_owner",
+        ),
+        CheckConstraint("revision BETWEEN 1 AND 100001", name="ck_user_preferences_revision"),
+        CheckConstraint("time_budget_seconds IN (600,1200)", name="ck_user_preferences_budget"),
+        CheckConstraint(
+            "timezone IN ('Asia/Shanghai','Asia/Hong_Kong','Asia/Tokyo','UTC',"
+            "'America/Los_Angeles','America/New_York','Europe/London')",
+            name="ck_user_preferences_timezone",
+        ),
+    )
+
+
 class SavedResource(Base):
     __tablename__ = "saved_resources"
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)

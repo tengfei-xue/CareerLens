@@ -17,6 +17,12 @@ from cr_core.memory.service import (
     list_facts,
     select_facts,
 )
+from cr_core.preferences import (
+    PreferenceConflict,
+    SavePreferences,
+    get_preferences,
+    save_preferences,
+)
 from cr_core.preparation import (
     PreparationError,
     get_role_preparation_context,
@@ -293,6 +299,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return error(request, 422, exc.code.upper(), "Role request is invalid")
 
+    @app.exception_handler(PreferenceConflict)
+    async def preference_conflict(request: Request, exc: PreferenceConflict):
+        return error(
+            request,
+            409,
+            "PREFERENCES_REVISION_CONFLICT",
+            "Preferences changed; reload before saving",
+        )
+
     @app.exception_handler(SavedResourceError)
     async def saved_resource_error(request: Request, exc: SavedResourceError):
         status = (
@@ -505,6 +520,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if settings.memory_api_enabled:
         app.include_router(memory_routes)
+
+    @app.get("/v1/preferences")
+    async def read_preferences(request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(get_preferences, engine, controlled_identity())
+
+    @app.put("/v1/preferences")
+    async def put_preferences(
+        payload: SavePreferences,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(save_preferences, engine, controlled_identity(), payload)
 
     @app.get("/v1/saved-resources")
     async def read_saved_resources(

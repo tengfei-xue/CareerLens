@@ -10,15 +10,14 @@ import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
 import SideDrawer from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
-import { Panel } from "../../../../components/ui/page-header";
 
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
     const status = (error as { status: number }).status;
-    if (status === 404) return "任务或报告暂不可用。报告只在完成或部分完成时生成。";
-    if (status === 409) return "报告尚未就绪，请稍后重新读取。";
+    if (status === 404) return "任务或准备成果暂不可用。成果只在完成或部分完成时生成。";
+    if (status === 409) return "准备成果尚未就绪，请稍后重新读取。";
     if (status === 403) return "请求未通过本地来源保护。";
-    if (status >= 500) return "研究服务暂时不可用。";
+    if (status >= 500) return "任务服务暂时不可用。";
   }
   return "网络连接暂时不可用。";
 }
@@ -55,8 +54,8 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   if (!validId) {
     return (
       <>
-        <ErrorNotice title="报告链接无效">{error}</ErrorNotice>
-        <Link className="btn btn-secondary" href="/research/history">回到研究历史</Link>
+        <ErrorNotice title="准备成果链接无效">{error}</ErrorNotice>
+        <Link className="btn btn-secondary" href="/research/history">回到准备任务</Link>
       </>
     );
   }
@@ -66,16 +65,16 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <>
-      <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />研究进展</Link>
+      <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
       <TaskTabs taskId={validId} />
 
-      {busy ? <LoadingRegion label="正在读取报告与引用…" /> : null}
+      {busy ? <LoadingRegion label="正在读取准备成果…" /> : null}
       {error ? (
         <ErrorNotice
-          title="报告暂时无法读取"
+          title="准备成果暂时无法读取"
           actions={<>
             <button className="btn btn-secondary btn-sm" type="button" onClick={() => void load(validId)}>重新读取</button>
-            <Link className="btn btn-quiet btn-sm" href={`/research/${validId}`}>返回研究进展</Link>
+            <Link className="btn btn-quiet btn-sm" href={`/research/${validId}`}>返回任务进展</Link>
           </>}
         >
           {error} 本页不会生成替代内容。
@@ -137,14 +136,6 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         </ol>
       </SideDrawer>
 
-      <Panel title="引用边界" caption="当前后端的报告契约">
-        <ul className="rule-list">
-          <li><span className="tag tag-strong">只引用</span>结论文本与引用片段必须来自同一来源版本。</li>
-          <li><span className="tag tag-strong">不推断</span>没有证据的部分进入“尚未确认”，不会被改写为结论。</li>
-          <li><span className="tag tag-strong">可导出</span>Markdown 导出包含结论、引用与发布记录。</li>
-          <li><span className="tag tag-strong">不可编辑</span>报告是只读发布结果，不能在前端修改。</li>
-        </ul>
-      </Panel>
     </>
   );
 }

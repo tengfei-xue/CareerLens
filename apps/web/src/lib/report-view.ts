@@ -12,28 +12,28 @@ export default function ReportView({ report, onOpenEvidence }: {
   report: ResearchReport;
   onOpenEvidence?: (claimId: string) => void;
 }) {
-  const { adapter, goal, claims, unknowns } = report.body_json;
+  const { goal, claims, unknowns } = report.body_json;
   const header = createElement("header", { className: "report-header" },
     createElement("p", { className: "report-kicker" },
-      createElement("span", { id: "report-heading" }, "报告与引用"),
-      createElement("span", null, adapter === "deterministic-copy-v1" ? "原文整理" : "研究报告")),
+      createElement("span", { id: "report-heading" }, "准备成果"),
+      createElement("span", null, `${claims.length} 条内容 · ${report.citations.length} 条引用`)),
     createElement("h1", { className: "report-goal" }, goal),
     createElement("p", { className: "report-summary" }, claims.length === 0
-      ? "这次研究没有找到可以核验的资料。"
-      : `${claims.length} 条结论，每条都附有来源原文。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}`),
+      ? "这次准备任务没有生成可核验的内容。"
+      : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
     createElement("div", { className: "report-tools" },
-      createElement("button", { className: "btn btn-secondary report-export", type: "button", onClick: () => downloadMarkdown(report) }, "下载 Markdown"),
+      createElement("button", { className: "btn btn-secondary report-export", type: "button", onClick: () => downloadMarkdown(report) }, "导出 Markdown"),
       createElement("button", { className: "btn btn-quiet", type: "button", onClick: () => window.print() }, "打印")));
 
   const unresolved = unknowns.length > 0
-    ? createElement("aside", { className: "unknowns panel", "aria-label": "尚未确认" },
+    ? createElement("aside", { className: "unknowns panel", id: "report-unknowns", "aria-label": "尚未确认" },
       createElement("h2", { className: "panel-title" }, "尚未确认"),
-      createElement("p", { className: "unknowns-lead" }, "以下内容没有找到足够证据。缺少证据不代表结论为否，只是这份报告无法回答。"),
+      createElement("p", { className: "unknowns-lead" }, "以下内容没有找到足够依据。暂未提到不代表你不会，建议补充背景或进一步核对。"),
       createElement("ul", null, unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` }, item))))
     : null;
 
   const empty = claims.length === 0
-    ? createElement("p", { className: "notice" }, "没有可核验的资料命中，当前结论未知。")
+    ? createElement("p", { className: "notice" }, "当前没有可核验的内容；可以先检查引用资料或完善个人背景。")
     : null;
 
   const outline = claims.length > 3
@@ -43,21 +43,12 @@ export default function ReportView({ report, onOpenEvidence }: {
         createElement("a", { href: `#claim-${index + 1}` }, outlineText(claim.text))))))
     : null;
 
-  const summary = createElement("section", { className: "panel report-facts" },
-    createElement("h2", { className: "panel-title" }, "报告摘要"),
-    createElement("p", { className: "panel-caption" }, "字段直接来自报告对象"),
-    createElement("div", { className: "summary-line" }, createElement("span", null, "结论"), createElement("strong", null, `${claims.length} 条`)),
-    createElement("div", { className: "summary-line" }, createElement("span", null, "引用"), createElement("strong", null, `${report.citations.length} 条`)),
-    createElement("div", { className: "summary-line" }, createElement("span", null, "未确认"), createElement("strong", null, `${unknowns.length} 项`)),
-    createElement("div", { className: "summary-line" }, createElement("span", null, "结构版本"), createElement("strong", { className: "tiny" }, report.body_json.schema_version)),
-    createElement("div", { className: "summary-line" }, createElement("span", null, "整理方式"), createElement("strong", { className: "tiny" }, adapter)));
-
   const body = createElement("ol", { className: "claims" }, claims.map((claim, index) =>
     createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence))));
 
   const publication = report.publication
-    ? createElement("footer", { className: "report-provenance panel" },
-      createElement("h2", { className: "panel-title" }, "发布记录"),
+    ? createElement("details", { className: "disclosure report-provenance" },
+      createElement("summary", null, "成果校验信息"),
       createElement("dl", { className: "publication-provenance meta-grid" },
         metaRow("发布操作", report.publication.operation_id),
         metaRow("结果摘要", report.publication.result_sha256),
@@ -65,22 +56,19 @@ export default function ReportView({ report, onOpenEvidence }: {
     : null;
 
   return createElement("section", { className: "report-section", "aria-labelledby": "report-heading" },
-    createElement("div", { className: "reader-layout" },
-      createElement("div", { className: "report-main" }, header, empty, body, publication),
-      createElement("aside", { className: "reader-rail" },
-        summary,
-        outline,
-        unresolved,
-        createElement("section", { className: "panel" },
-          createElement("h2", { className: "panel-title" }, "引用规则"),
-          createElement("ul", { className: "rule-list" },
-            createElement("li", null, createElement("span", { className: "tag tag-strong" }, "对照"), "每条结论只引用与它绑定、且 chunk 一致的来源片段。"),
-            createElement("li", null, createElement("span", { className: "tag tag-strong" }, "定位"), "引用给出文件、行号、固定提交与快照摘要。"),
-            createElement("li", null, createElement("span", { className: "tag tag-strong" }, "边界"), "没有证据的部分列在“尚未确认”，不会被写成结论。"))))));
+    header,
+    createElement("nav", { className: "report-section-nav", "aria-label": "成果内容" },
+      createElement("a", { href: "#report-content" }, "准备内容"),
+      unknowns.length ? createElement("a", { href: "#report-unknowns" }, "尚未确认") : null),
+    createElement("div", { className: "report-reading", id: "report-content" },
+      createElement("div", { className: "report-main" },
+        createElement("h2", { className: "report-section-title" }, "准备内容"),
+        outline, empty, body, publication),
+      unresolved));
 }
 
 export function exportReportMarkdown(report: ResearchReport): string {
-  const sections = ["# 研究报告", "", "## 研究目标", "", markdownInline(report.body_json.goal), "", "## 研究结论", ""];
+  const sections = ["# 面试准备成果", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), "", "## 准备内容", ""];
   if (report.publication) {
     sections.push(
       "## Publication provenance", "",

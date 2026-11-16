@@ -6,19 +6,19 @@ import { Panel } from "../components/ui/page-header";
 import Icon from "../components/ui/icon";
 import StatusLabel from "../components/ui/status";
 import { ErrorNotice, LoadingRegion } from "../components/ui/states";
-import { rowGoal, rowLink, rowStatusValue, useTrackedTasks, type TrackedRow } from "../components/research/use-tracked-tasks";
+import { rowGoal, rowStatusValue, useTrackedTasks, type TrackedRow } from "../components/research/use-tracked-tasks";
 import { readLedger, type LedgerEntry } from "../lib/task-ledger";
 import { readSessionProfilePlanId, readSessionTaskId } from "../lib/task-session";
 
 function primaryAction(row: TrackedRow): { href: string; label: string } {
   const status = rowStatusValue(row);
-  if (row.plan?.snapshot.plan.status === "pending_confirmation") return { href: `/research/${row.entry.taskId}/plan`, label: "审阅并确认计划" };
-  if (status === "succeeded" || status === "partial") return { href: `/research/${row.entry.taskId}/report`, label: "阅读报告" };
-  if (status === "waiting_user") return { href: `/research/${row.entry.taskId}`, label: "处理待确认事项" };
+  if (row.plan?.snapshot.plan.status === "pending_confirmation") return { href: `/research/${row.entry.taskId}/plan`, label: "确认任务方案" };
+  if (status === "succeeded" || status === "partial") return { href: `/research/${row.entry.taskId}/report`, label: "查看准备成果" };
+  if (status === "waiting_user") return { href: `/research/${row.entry.taskId}`, label: "补充准备信息" };
   if (status === "failed" || status === "cancelled" || status === "paused" || status === "reconciling") {
-    return { href: `/research/${row.entry.taskId}/recovery`, label: "查看失败与恢复" };
+    return { href: `/research/${row.entry.taskId}/recovery`, label: "查看中断原因" };
   }
-  return { href: `/research/${row.entry.taskId}`, label: "查看进展" };
+  return { href: `/research/${row.entry.taskId}`, label: "查看任务进展" };
 }
 
 function sessionEntries(): LedgerEntry[] {
@@ -38,20 +38,30 @@ function when(value: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+const journey = [
+  { label: "个人背景", href: "/profile", icon: "person" },
+  { label: "目标岗位", href: "/roles", icon: "briefcase" },
+  { label: "分析差距", href: "/roles/compare", icon: "briefcase" },
+  { label: "准备材料", href: "/sources", icon: "file" },
+  { label: "持续练习与复盘", href: "/preparation", icon: "clock" },
+];
+
 export default function OverviewPage() {
   const [entries, setEntries] = useState<LedgerEntry[] | null>(null);
-  const { rows, loading, reload } = useTrackedTasks(6);
+  const { rows, loading, reload } = useTrackedTasks(8);
 
   useEffect(() => {
     const ledger = readLedger();
     const known = new Set(ledger.map((item) => item.taskId));
     const merged = [...sessionEntries().filter((item) => !known.has(item.taskId)), ...ledger];
     setEntries(merged);
-    if (merged.length) void reload(merged);
-    else void reload([]);
+    void reload(merged);
   }, [reload]);
 
-  const current = rows[0] ?? null;
+  const current = rows.find((row) => {
+    const status = rowStatusValue(row);
+    return status !== "succeeded" && status !== "partial" && status !== "cancelled" && status !== "rejected";
+  }) ?? rows[0] ?? null;
   const waiting = useMemo(
     () => rows.filter((row) => rowStatusValue(row) === "waiting_user" || row.plan?.snapshot.plan.status === "pending_confirmation"),
     [rows],
@@ -63,80 +73,71 @@ export default function OverviewPage() {
   const action = current ? primaryAction(current) : null;
 
   return (
-    <>
-      <div className="page-head">
+    <div className="overview-workspace">
+      <header className="page-head overview-page-head">
         <div>
-          <h1 className="page-title">工作台总览</h1>
-          <p className="page-subtitle">在这里，查看你的研究进展与待办事项</p>
+          <h1 className="page-title">工作台</h1>
+          <p className="page-subtitle">查看正在推进的面试准备，并安排下一步行动。</p>
         </div>
         <div className="page-actions">
-          <Link className="btn btn-primary" href="/research/new">新建研究</Link>
+          <Link className="btn btn-primary" href="/research/new">开始准备</Link>
         </div>
-      </div>
+      </header>
+
+      <nav className="overview-journey" aria-label="面试准备流程">
+        {journey.map((step, index) => (
+          <div className="overview-journey-step" key={step.label}>
+            <Link href={step.href}>
+              <span className="overview-journey-icon"><Icon name={step.icon} size={19} /></span>
+              <span>{step.label}</span>
+            </Link>
+            {index < journey.length - 1 ? <Icon className="overview-journey-arrow" name="chevron" size={16} /> : null}
+          </div>
+        ))}
+      </nav>
 
       {entries === null || (loading && !rows.length) ? (
-        <Panel title="当前研究"><LoadingRegion label="正在读取最近的研究…" /></Panel>
+        <Panel title="准备任务"><LoadingRegion label="正在读取准备任务…" /></Panel>
       ) : null}
 
       {entries !== null && !rows.length && !loading ? (
-        <Panel title="当前研究">
-          <div className="empty-hero">
-            <span className="status-tile" aria-hidden="true">CR</span>
-            <div>
-              <h2 className="empty-hero-title">还没有开始的研究</h2>
-              <p className="empty-hero-copy">先填写背景事实和目标岗位原文，确认研究计划后再从公开资料里检索证据。</p>
-              <Link className="btn btn-primary" href="/research/new">新建研究</Link>
-            </div>
-          </div>
-        </Panel>
+        <section className="overview-empty" aria-label="开始面试准备">
+          <p>还没有准备任务</p>
+        </section>
       ) : null}
 
       {current ? (
-        <section className="panel hero-task" aria-labelledby="current-research-heading">
-          <div className="hero-task-head">
-            <h2 className="section-title" id="current-research-heading">当前研究</h2>
+        <section className="panel overview-current-task" aria-labelledby="overview-current-heading">
+          <div className="panel-head">
+            <h2 className="panel-title" id="overview-current-heading">当前准备任务</h2>
+            <Link className="section-link" href="/research/history">全部准备任务 <Icon name="chevron" size={13} /></Link>
           </div>
-          <div className="hero-body">
-            <div className="hero-main">
-              <div className="hero-title-row">
-                <span className="status-tile" aria-hidden="true">研</span>
-                <div>
-                  <h3 className="hero-goal">{rowGoal(current)}</h3>
-                  <div className="hero-meta">
-                    {rowStatusValue(current)
-                      ? <StatusLabel value={rowStatusValue(current)!} />
-                      : <StatusLabel label={current.message ?? "状态未知"} tone="gray" />}
-                    <span className="tiny muted">最近打开 {when(current.entry.lastOpenedAt)}</span>
-                  </div>
-                </div>
+          <div className="overview-current-body">
+            <div className="overview-current-copy">
+              <h3>{rowGoal(current)}</h3>
+              <div className="hero-meta">
+                {rowStatusValue(current)
+                  ? <StatusLabel value={rowStatusValue(current)!} />
+                  : <StatusLabel label={current.message ?? "状态未知"} tone="gray" />}
+                <span className="tiny muted">最近打开 {when(current.entry.lastOpenedAt)}</span>
               </div>
-              {action ? (
-                <div className="hero-next">
-                  <span className="hero-next-label">下一步：</span>
-                  <Link className="btn btn-secondary" href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link>
-                </div>
-              ) : null}
-              {current.phase === "error" ? (
-                <ErrorNotice title="服务端暂时无法读取这项研究">{current.message}</ErrorNotice>
-              ) : null}
-              {current.phase === "missing" ? (
-                <ErrorNotice title="服务端没有这项任务">{current.message}</ErrorNotice>
-              ) : null}
+              {current.phase === "error" ? <ErrorNotice title="暂时无法读取任务状态">{current.message}</ErrorNotice> : null}
+              {current.phase === "missing" ? <ErrorNotice title="找不到对应的服务端任务">{current.message}</ErrorNotice> : null}
             </div>
-            <div className="hero-art" aria-hidden="true">
-              <span className="hero-art-blob" />
-              <span className="hero-art-sheet" />
-              <span className="hero-art-sheet-back" />
-            </div>
+            {action ? <Link className="btn btn-secondary" href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link> : null}
           </div>
         </section>
       ) : null}
 
-      <div className="overview-grid">
-        <Panel
-          title="待用户决策"
-          headAction={<Link className="section-link" href="/research/history">查看全部 <Icon name="chevron" size={13} /></Link>}
-        >
+      <div className="overview-workspace-grid">
+        <Panel title="接下来准备安排" headAction={<Link className="section-link" href="/preparation">查看准备计划 <Icon name="chevron" size={13} /></Link>}>
+          <div className="overview-plan-empty">
+            <span>整理个人练习清单，并查看准备任务带来的下一步</span>
+            <Link className="link-action" href="/preparation">打开计划 <Icon name="chevron" size={14} /></Link>
+          </div>
+        </Panel>
+
+        <Panel title="待你确认" headAction={<Link className="section-link" href="/research/history">查看准备任务 <Icon name="chevron" size={13} /></Link>}>
           {waiting.length ? (
             <ul className="decision-list">
               {waiting.map((row) => (
@@ -144,45 +145,29 @@ export default function OverviewPage() {
                   <span className="decision-mark" aria-hidden="true"><Icon name="file" size={16} /></span>
                   <span className="decision-copy">
                     <strong>{rowGoal(row)}</strong>
-                    <small>
-                      {row.plan?.snapshot.plan.status === "pending_confirmation"
-                        ? "研究计划等待你确认，确认后才会执行"
-                        : "服务端状态为等待用户介入"}
-                    </small>
+                    <small>{row.plan?.snapshot.plan.status === "pending_confirmation" ? "任务方案等待你确认" : "准备任务需要你补充信息"}</small>
                   </span>
-                  <Link className="btn btn-primary btn-sm" href={row.plan ? `/research/${row.entry.taskId}/plan` : `/research/${row.entry.taskId}`}>
-                    去查看
-                  </Link>
+                  <Link className="btn btn-primary btn-sm" href={row.plan ? `/research/${row.entry.taskId}/plan` : `/research/${row.entry.taskId}`}>去处理</Link>
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="panel-empty">当前没有等待你决策的事项</p>
-          )}
+          ) : <p className="panel-empty">当前没有待确认事项</p>}
         </Panel>
 
-        <Panel
-          title="最近完成"
-          headAction={<Link className="section-link" href="/research/history">查看全部 <Icon name="chevron" size={13} /></Link>}
-        >
+        <Panel title="已生成成果" headAction={<Link className="section-link" href="/results">查看我的成果 <Icon name="chevron" size={13} /></Link>}>
           {completed.length ? (
             <ul className="decision-list">
               {completed.slice(0, 3).map((row) => (
                 <li key={row.entry.taskId} className="decision-item">
                   <span className="decision-mark" aria-hidden="true"><Icon name="file" size={16} /></span>
-                  <span className="decision-copy">
-                    <strong>{rowGoal(row)}</strong>
-                    <small>{when(row.entry.lastOpenedAt)}</small>
-                  </span>
-                  <Link className="btn btn-secondary btn-sm" href={rowLink(row)}>已完成</Link>
+                  <span className="decision-copy"><strong>{rowGoal(row)}</strong><small>最近打开 {when(row.entry.lastOpenedAt)}</small></span>
+                  <Link className="btn btn-secondary btn-sm" href={`/research/${row.entry.taskId}/report`}>查看成果</Link>
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="panel-empty">还没有已完成的研究</p>
-          )}
+          ) : <p className="panel-empty">还没有已生成的准备成果</p>}
         </Panel>
       </div>
-    </>
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
+from urllib.parse import quote
 from uuid import UUID
 
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -49,13 +50,13 @@ from cr_core.research.tasks import (
     mark_run_finished,
     require_deterministic_run,
 )
-from cr_core.sources.acquire import acquire_markdown, normalize_public_markdown_urls
+from cr_core.sources.acquire import acquire_markdown, normalize_public_markdown_urls, validate_url
 from cr_core.sources.embedding import MAX_TOKENS, EmbeddingBackend, LocalEmbedding
 from cr_core.sources.hybrid import search_hybrid
 from cr_core.sources.keywords import query_expression
 from cr_core.sources.markdown import chunk_markdown, load_bundle
 from cr_core.sources.publication import SnapshotObjects, publish_bundle
-from cr_core.sources.retrieval import EvidenceReference, read_evidence
+from cr_core.sources.retrieval import EvidenceReference, read_evidence, search_keywords
 from cr_core.sources.snapshot import SourceError, save_snapshot
 from cr_core.storage import storage_client
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -393,7 +394,7 @@ def _stop_model_publish_or_finish_control(
 
 
 def _bounded_research_queries(
-    questions: tuple[str, ...], backend: EmbeddingBackend
+    questions: tuple[str, ...], backend: EmbeddingBackend | None
 ) -> tuple[str, ...]:
     """Keep short queries unchanged; split oversized reviewed text without truncation."""
 
@@ -407,7 +408,7 @@ def _bounded_research_queries(
             if exc.code not in {"invalid_keyword_query", "keyword_query_too_large"}:
                 raise
             return False
-        return backend.token_count(query) <= MAX_TOKENS
+        return backend is None or backend.token_count(query) <= MAX_TOKENS
 
     joined = "\n".join(questions)
     if fits(joined):
@@ -435,9 +436,14 @@ def _retrieve_research_evidence(
         if not query:
             continue
         before_query()
-        hits = search_hybrid(
-            engine, identity, query, backend, top_k=top_k, source_version_ids=source_version_ids
-        )
+        if backend is None:
+            hits = search_keywords(
+                engine, identity, query, top_k=top_k, source_version_ids=source_version_ids
+            )
+        else:
+            hits = search_hybrid(
+                engine, identity, query, backend, top_k=top_k, source_version_ids=source_version_ids
+            )
         for rank, hit in enumerate(hits, 1):
             key = (str(hit.source_id), str(hit.source_version_id), str(hit.chunk_id))
             scores[key] = scores.get(key, 0.0) + 1.0 / (60 + rank)
@@ -450,6 +456,32 @@ def _retrieve_research_evidence(
             )
     ranked = sorted(scores, key=lambda key: (-scores[key], key))
     return tuple(references[key] for key in ranked[:top_k])
+
+
+def _frozen_preparation_sources(engine, identity, plan):
+    """Reuse reviewed publications; never refetch or silently substitute a new version."""
+    versions = plan.preparation.source_version_ids
+    with workspace_session(engine, identity, read_only=True) as session:
+        for version, url in zip(versions, plan.plan.content.source_urls, strict=True):
+            source = validate_url(url)
+            uri = source.repository_uri + "#" + quote(source.path, safe="/-._~")
+            exists = session.scalar(
+                text("""
+                SELECT 1 FROM sources s JOIN source_versions v
+                  ON v.workspace_id=s.workspace_id AND v.source_id=s.id
+                WHERE s.workspace_id=:w AND v.id=:v AND s.canonical_uri=:uri
+                  AND v.commit_sha=:commit AND s.status='active'
+                  AND s.kind='repository' AND s.access_scope='workspace'
+                  AND v.index_status='ready' AND v.published_at IS NOT NULL
+                  AND v.storage_format='sha256-v1'
+                  AND (v.index_config_version LIKE 'markdown-keyword-v1:%'
+                       OR v.index_config_version LIKE 'markdown-hybrid-v1:%')
+                """),
+                {"w": identity.workspace_id, "v": version, "uri": uri, "commit": source.commit_sha},
+            )
+            if not exists:
+                raise SourceError("preparation_source_unavailable")
+    return list(versions)
 
 
 def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
@@ -474,9 +506,10 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         except ValueError:
             raise ResearchTaskError("plan_not_confirmed") from None
         assert_run_continues(engine, identity, lease, started)
-        if not model_dir:
+        preparation = plan is not None and plan.preparation is not None
+        if not preparation and not model_dir:
             raise SourceError("model_unavailable")
-        backend = LocalEmbedding(Path(model_dir))
+        backend = None if preparation else LocalEmbedding(Path(model_dir))
         client = storage_client(settings)
         objects = SnapshotObjects(client, settings.s3_bucket)
         source_version_ids = []
@@ -491,7 +524,9 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             source_urls = normalize_public_markdown_urls(source_urls)
         except SourceError:
             raise ResearchTaskError("invalid_sources") from None
-        for url in source_urls:
+        if preparation:
+            source_version_ids = _frozen_preparation_sources(engine, identity, plan)
+        for url in () if preparation else source_urls:
             assert_run_continues(engine, identity, lease, started)
             try:
                 snapshot = acquire_markdown(url)

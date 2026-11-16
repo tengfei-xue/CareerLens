@@ -1,0 +1,209 @@
+"""Atomic conversion of saved interview choices to an explicitly confirmed task."""
+
+from urllib.parse import quote, urlsplit
+from uuid import NAMESPACE_URL, UUID, uuid5
+
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import text
+
+from cr_core.preparation import _profile_entries
+from cr_core.preparation_plans import PreparationPlanError, _digest, _view
+from cr_core.research.planning import (
+    PlanBudget,
+    PlanRevision,
+    PlanSnapshot,
+    PreparationBinding,
+    ProfileInput,
+    generate_plan,
+)
+from cr_core.research.plans import _create_plan_in_session, _row
+from cr_core.research.plans import _view as plan_view
+from cr_core.sources.acquire import normalize_public_markdown_urls, validate_url
+from cr_core.sources.keywords import tokenize
+from cr_core.sources.snapshot import SourceError
+from cr_core.tenancy import WorkspaceContext, workspace_session
+
+
+class ConvertPreparationPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def _select_sources(session, identity, role):
+    # Role terms admit candidates; unrelated profile interests cannot supply sources.
+    terms = [
+        term
+        for term in tokenize(role["title"] + "\n" + role["description"])
+        if len(term) >= 3 or len(term) >= 2 and not term.isascii()
+    ][:64]
+    if len(terms) < 2:
+        raise PreparationPlanError("no_relevant_published_source")
+    expression = " | ".join("'" + term + "'" for term in terms)
+    rows = session.execute(
+        text("""
+        SELECT s.canonical_uri,v.id,v.commit_sha,c.text,
+            ts_rank_cd(c.tsvector,to_tsquery('simple',:query),0) AS rank
+        FROM sources s JOIN source_versions v
+          ON v.workspace_id=s.workspace_id AND v.source_id=s.id AND v.id=s.active_version_id
+        JOIN chunks c ON c.workspace_id=v.workspace_id AND c.source_version_id=v.id
+        WHERE s.workspace_id=:w AND s.status='active' AND s.kind='repository'
+          AND s.access_scope='workspace' AND v.index_status='ready'
+          AND v.published_at IS NOT NULL AND v.storage_format='sha256-v1'
+          AND (v.index_config_version LIKE 'markdown-keyword-v1:%'
+               OR v.index_config_version LIKE 'markdown-hybrid-v1:%')
+          AND char_length(c.text)<=16000
+          AND c.tsvector @@ to_tsquery('simple',:query)
+        ORDER BY rank DESC,s.id,v.id,c.ordinal,c.id LIMIT 100
+        """),
+        {"w": identity.workspace_id, "query": expression},
+    ).mappings()
+    selected = {}
+    for row in rows:
+        uri = row["canonical_uri"] or ""
+        repository, separator, path = uri.partition("#")
+        if not separator or not repository.startswith("https://github.com/"):
+            continue
+        url = (
+            "https://raw.githubusercontent.com/"
+            + urlsplit(repository).path.lstrip("/")
+            + "/"
+            + (row["commit_sha"] or "")
+            + "/"
+            + path
+        )
+        try:
+            url = normalize_public_markdown_urls([url])[0]
+            source = validate_url(url)
+        except SourceError:
+            continue
+        if source.repository_uri + "#" + quote(source.path, safe="/-._~") != uri:
+            continue
+        overlap = len(set(terms).intersection(tokenize(row["text"])))
+        if overlap < 2:
+            continue
+        candidate = (overlap, float(row["rank"]), url, row["id"])
+        if url not in selected or candidate[:2] > selected[url][:2]:
+            selected[url] = candidate
+    ranked = sorted(selected.values(), key=lambda item: (-item[0], -item[1], item[2]))[:3]
+    if not ranked:
+        raise PreparationPlanError("no_relevant_published_source")
+    return [item[2] for item in ranked], [item[3] for item in ranked]
+
+
+def _profile_facts(content):
+    facts = []
+    for entry in _profile_entries(content):
+        # Split losslessly into the existing bounded executor contract. Never silently truncate.
+        value = entry["text"]
+        for start in range(0, len(value), 500):
+            if value[start : start + 500].strip():
+                facts.append(
+                    {"statement": value[start : start + 500], "evidence_status": "self_reported"}
+                )
+    if not facts or len(facts) > 12:
+        raise PreparationPlanError("preparation_background_unsupported")
+    return facts
+
+
+def convert_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID, digest: str):
+    with workspace_session(engine, identity) as session:
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+            {"key": f"{identity.workspace_id}:{identity.actor_id}"},
+        )
+        row = (
+            session.execute(
+                text("""
+            SELECT * FROM interview_preparation_plans
+            WHERE workspace_id=:w AND owner_id=:a AND id=:p
+            """),
+                {"w": identity.workspace_id, "a": identity.actor_id, "p": plan_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            raise PreparationPlanError("preparation_plan_not_found")
+        draft = _view(row, dict(row["snapshot_json"]))
+        if draft["digest"] != digest:
+            raise PreparationPlanError("preparation_context_stale")
+        task_id = uuid5(
+            NAMESPACE_URL, f"cr:preparation:{identity.workspace_id}:{identity.actor_id}:{plan_id}"
+        )
+        exists = session.scalar(
+            text("SELECT 1 FROM research_tasks WHERE workspace_id=:w AND id=:t"),
+            {"w": identity.workspace_id, "t": task_id},
+        )
+        if exists:
+            current = _row(session, identity, task_id, lock=True)
+            snapshot = PlanSnapshot.model_validate(current["input_snapshot"])
+            if (
+                snapshot.preparation is None
+                or snapshot.preparation.draft_id != plan_id
+                or snapshot.preparation.draft_digest != digest
+            ):
+                raise PreparationPlanError("preparation_plan_conflict")
+            return plan_view({**current, "task_id": task_id}, snapshot)
+
+        params = {"w": identity.workspace_id, "a": identity.actor_id, "role": row["role_id"]}
+        role = (
+            session.execute(
+                text("""SELECT revision,content_sha256,archived FROM role_versions
+            WHERE workspace_id=:w AND owner_id=:a AND role_id=:role
+            ORDER BY revision DESC LIMIT 1"""),
+                params,
+            )
+            .mappings()
+            .one_or_none()
+        )
+        profile = (
+            session.execute(
+                text("""SELECT id,revision,content_json,content_sha256 FROM profile_versions
+            WHERE workspace_id=:w AND owner_id=:a ORDER BY revision DESC LIMIT 1"""),
+                params,
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if (
+            role is None
+            or role["archived"]
+            or profile is None
+            or role["revision"] != row["role_revision"]
+            or role["content_sha256"] != row["role_sha256"]
+            or profile["id"] != row["profile_version_id"]
+            or profile["content_sha256"] != row["profile_sha256"]
+        ):
+            raise PreparationPlanError("preparation_context_stale")
+        if _digest(profile["content_json"]) != row["profile_sha256"]:
+            raise PreparationPlanError("preparation_snapshot_corrupt")
+        saved = draft["snapshot"]
+        urls, versions = _select_sources(session, identity, saved["role"])
+        try:
+            request = ProfileInput(
+                goal=f"围绕{saved['role']['title']}整理本次面试准备内容",
+                profile=_profile_facts(profile["content_json"]),
+                job={"title": saved["role"]["title"], "text": saved["role"]["description"]},
+                source_urls=urls,
+                budget=PlanBudget(timeout_seconds=row["time_budget_seconds"]),
+            )
+            snapshot = PlanSnapshot(
+                request=request,
+                plan=PlanRevision(
+                    revision=1, status="pending_confirmation", content=generate_plan(request)
+                ),
+                preparation=PreparationBinding(
+                    draft_id=plan_id,
+                    draft_digest=digest,
+                    role_id=row["role_id"],
+                    role_revision=row["role_revision"],
+                    profile_version_id=row["profile_version_id"],
+                    profile_revision=row["profile_revision"],
+                    deliverables=row["deliverables_json"],
+                    time_budget_seconds=row["time_budget_seconds"],
+                    source_version_ids=versions,
+                ),
+            )
+        except ValueError as exc:
+            raise PreparationPlanError("preparation_background_unsupported") from exc
+        return _create_plan_in_session(session, identity, task_id, snapshot)

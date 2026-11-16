@@ -85,52 +85,57 @@ def create_plan(engine, identity, task_id: UUID, request: ProfileInput) -> dict:
     run_id = uuid4()
     try:
         with workspace_session(engine, identity) as session:
-            exists = session.execute(
-                text("SELECT 1 FROM research_tasks WHERE workspace_id=:w AND id=:t"),
-                {"w": identity.workspace_id, "t": task_id},
-            ).scalar_one_or_none()
-            if exists:
-                return _replay(session, identity, task_id, snapshot)
-            session.execute(
-                text("""INSERT INTO research_tasks(workspace_id,id,owner_id,goal,status)
-                VALUES (:w,:t,:a,:goal,'waiting_user')"""),
-                {
-                    "w": identity.workspace_id,
-                    "t": task_id,
-                    "a": identity.actor_id,
-                    "goal": request.goal,
-                },
-            )
-            session.execute(
-                text("""INSERT INTO research_runs(workspace_id,id,task_id,generation,status,
-                graph_version,input_snapshot,budget) VALUES (:w,:r,:t,1,'waiting_user','research-v1',
-                CAST(:input AS jsonb),CAST(:budget AS jsonb))"""),
-                {
-                    "w": identity.workspace_id,
-                    "t": task_id,
-                    "r": run_id,
-                    "input": snapshot.model_dump_json(),
-                    "budget": snapshot.plan.content.budget.model_dump_json(),
-                },
-            )
-            session.execute(
-                text("UPDATE research_tasks SET current_run_id=:r WHERE workspace_id=:w AND id=:t"),
-                {"w": identity.workspace_id, "t": task_id, "r": run_id},
-            )
-            _event(session, identity, task_id, run_id, snapshot)
-            return _view(
-                {
-                    "task_id": task_id,
-                    "run_id": run_id,
-                    "generation": 1,
-                    "task_status": "waiting_user",
-                },
-                snapshot,
-            )
+            return _create_plan_in_session(session, identity, task_id, snapshot, run_id=run_id)
     except IntegrityError:
         # Concurrent identical UUID creation: compare the immutable initial event.
         with workspace_session(engine, identity) as session:
             return _replay(session, identity, task_id, snapshot)
+
+
+def _create_plan_in_session(session, identity, task_id, snapshot, *, run_id=None):
+    """Join the caller's transaction so draft conversion cannot partially commit."""
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+        {"key": f"plan:{identity.workspace_id}:{task_id}"},
+    )
+    exists = session.execute(
+        text("SELECT 1 FROM research_tasks WHERE workspace_id=:w AND id=:t"),
+        {"w": identity.workspace_id, "t": task_id},
+    ).scalar_one_or_none()
+    if exists:
+        return _replay(session, identity, task_id, snapshot)
+    run_id = run_id or uuid4()
+    session.execute(
+        text("""INSERT INTO research_tasks(workspace_id,id,owner_id,goal,status)
+        VALUES (:w,:t,:a,:goal,'waiting_user')"""),
+        {
+            "w": identity.workspace_id,
+            "t": task_id,
+            "a": identity.actor_id,
+            "goal": snapshot.request.goal,
+        },
+    )
+    session.execute(
+        text("""INSERT INTO research_runs(workspace_id,id,task_id,generation,status,
+        graph_version,input_snapshot,budget) VALUES (:w,:r,:t,1,'waiting_user','research-v1',
+        CAST(:input AS jsonb),CAST(:budget AS jsonb))"""),
+        {
+            "w": identity.workspace_id,
+            "t": task_id,
+            "r": run_id,
+            "input": snapshot.model_dump_json(),
+            "budget": snapshot.plan.content.budget.model_dump_json(),
+        },
+    )
+    session.execute(
+        text("UPDATE research_tasks SET current_run_id=:r WHERE workspace_id=:w AND id=:t"),
+        {"w": identity.workspace_id, "t": task_id, "r": run_id},
+    )
+    _event(session, identity, task_id, run_id, snapshot)
+    return _view(
+        {"task_id": task_id, "run_id": run_id, "generation": 1, "task_status": "waiting_user"},
+        snapshot,
+    )
 
 
 def _replay(session, identity, task_id, snapshot):
@@ -198,6 +203,11 @@ def _change(engine, identity, task_id, revision, *, content=None, digest=None, d
         if snap.plan.revision != revision or (decision and plan_digest(snap) != digest):
             raise ResearchTaskError("plan_version_conflict")
         if content is not None:
+            if snap.preparation is not None and (
+                content.source_urls != snap.request.source_urls
+                or content.budget != snap.request.budget
+            ):
+                raise ResearchTaskError("preparation_settings_immutable")
             if revision >= 20:
                 raise ResearchTaskError("plan_revision_limit")
             snap.plan = PlanRevision(

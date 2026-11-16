@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
@@ -95,11 +96,49 @@ class PlanRevision(PlanningModel):
     content: PlanContent
 
 
+class PreparationBinding(PlanningModel):
+    retrieval_strategy: Literal["published-keyword-v1"] = "published-keyword-v1"
+    draft_id: UUID = Field(strict=False)
+    draft_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    role_id: UUID = Field(strict=False)
+    role_revision: int = Field(ge=1, le=100000)
+    profile_version_id: UUID = Field(strict=False)
+    profile_revision: int = Field(ge=1, le=100000)
+    deliverables: list[Literal["gap_report", "skill_recommendations", "interview_checklist"]] = (
+        Field(min_length=1, max_length=3)
+    )
+    time_budget_seconds: Literal[600, 1200]
+    source_version_ids: list[Annotated[UUID, Field(strict=False)]] = Field(
+        min_length=1, max_length=3
+    )
+
+    @model_validator(mode="after")
+    def unique_choices(self):
+        if len(set(self.deliverables)) != len(self.deliverables) or len(
+            set(self.source_version_ids)
+        ) != len(self.source_version_ids):
+            raise ValueError("Duplicate preparation choices")
+        return self
+
+
 class PlanSnapshot(PlanningModel):
     schema_version: Literal["profile-plan-v1"] = "profile-plan-v1"
     # Initial normalized submission is immutable even when the draft is revised.
     request: ProfileInput
     plan: PlanRevision
+    # Omit absent metadata byte-for-byte for historical snapshots, events and digests.
+    preparation: PreparationBinding | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def bound_preparation(self):
+        if self.preparation is not None and (
+            self.request.budget != self.plan.content.budget
+            or self.plan.content.budget.timeout_seconds != self.preparation.time_budget_seconds
+            or self.request.source_urls != self.plan.content.source_urls
+            or len(self.request.source_urls) != len(self.preparation.source_version_ids)
+        ):
+            raise ValueError("Preparation choices must match the reviewed task")
+        return self
 
 
 def generate_plan(request: ProfileInput) -> PlanContent:
@@ -130,6 +169,8 @@ def plan_digest(snapshot: PlanSnapshot) -> str:
         "revision": snapshot.plan.revision,
         "content": snapshot.plan.content.model_dump(mode="json"),
     }
+    if snapshot.preparation is not None:
+        value["preparation"] = snapshot.preparation.model_dump(mode="json")
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
     ).hexdigest()

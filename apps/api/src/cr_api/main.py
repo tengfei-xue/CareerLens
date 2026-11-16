@@ -28,6 +28,7 @@ from cr_core.preparation import (
     get_role_preparation_context,
     get_role_profile_comparison,
 )
+from cr_core.preparation_execution import ConvertPreparationPlan, convert_preparation_plan
 from cr_core.preparation_plans import (
     CreatePreparationPlan,
     PreparationPlanError,
@@ -367,6 +368,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def preparation_plan_error(request: Request, exc: PreparationPlanError):
         statuses = {
             "preparation_plan_not_found": (404, "Preparation draft is unavailable"),
+            "no_relevant_published_source": (422, "No relevant published sources are available"),
+            "preparation_background_unsupported": (
+                422,
+                "Saved background exceeds the task input limits",
+            ),
             "role_not_found": (404, "Target role is unavailable"),
             "profile_not_found": (409, "Save your personal background first"),
             "preparation_context_stale": (
@@ -677,6 +683,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_interview_preparation_plan(plan_id: UUID, request: Request):
         require_local_host(request)
         return await run_in_threadpool(get_preparation_plan, engine, controlled_identity(), plan_id)
+
+    @app.post("/v1/interview-preparation-plans/{plan_id}/research-plan", status_code=201)
+    async def convert_interview_preparation_plan(
+        plan_id: UUID,
+        payload: ConvertPreparationPlan,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            convert_preparation_plan, engine, controlled_identity(), plan_id, payload.digest
+        )
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

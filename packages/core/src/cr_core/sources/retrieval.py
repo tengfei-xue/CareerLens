@@ -70,10 +70,19 @@ def _joined():
 
 
 def search_keywords(
-    engine: Engine, identity: WorkspaceContext, query: str, *, top_k: int = 10
+    engine: Engine,
+    identity: WorkspaceContext,
+    query: str,
+    *,
+    top_k: int = 10,
+    source_version_ids: tuple[UUID, ...] | None = None,
 ) -> tuple[KeywordHit, ...]:
     if type(top_k) is not int or not 1 <= top_k <= 20:
         raise SourceError("invalid_top_k")
+    if source_version_ids is not None and (
+        not source_version_ids or len(set(source_version_ids)) != len(source_version_ids)
+    ):
+        raise SourceError("invalid_source_filter")
     expression = query_expression(query)
     # Authorization is checked even for punctuation/emoji-only queries.
     with workspace_session(engine, identity) as session:
@@ -86,7 +95,9 @@ def search_keywords(
             .add_columns(score)
             .where(
                 *_accessible(identity),
-                Source.active_version_id == SourceVersion.id,
+                SourceVersion.id.in_(source_version_ids)
+                if source_version_ids is not None
+                else Source.active_version_id == SourceVersion.id,
                 or_(
                     SourceVersion.index_config_version.startswith(KEYWORD_VERSION + ":"),
                     SourceVersion.index_config_version.startswith(HYBRID_VERSION + ":"),

@@ -42,12 +42,20 @@ from cr_core.research.report import ReportError, load_task_report
 from cr_core.research.tasks import ResearchTaskError, create_task, get_task
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveRole, get_role, list_roles, save_role
+from cr_core.saved_resources import (
+    SavedResourceError,
+    SaveResource,
+    get_saved_resource,
+    list_saved_resources,
+    remove_resource,
+    save_resource,
+)
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext
 from fastapi import APIRouter, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
@@ -181,7 +189,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=[LOCAL_WEB_ORIGIN],
-            allow_methods=["GET", "POST", "PUT"],
+            allow_methods=["GET", "POST", "PUT", "DELETE"],
             allow_headers=["Content-Type"],
             allow_credentials=False,
         )
@@ -284,6 +292,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "Role changed or the request id was reused; reload before saving",
             )
         return error(request, 422, exc.code.upper(), "Role request is invalid")
+
+    @app.exception_handler(SavedResourceError)
+    async def saved_resource_error(request: Request, exc: SavedResourceError):
+        status = (
+            404
+            if exc.code == "saved_resource_not_found"
+            else (
+                409
+                if exc.code in {"saved_resource_revision_conflict", "saved_resource_duplicate_url"}
+                else 422
+            )
+        )
+        return error(
+            request, status, exc.code.upper(), "Saved resource request could not be completed"
+        )
 
     @app.exception_handler(RoleImportError)
     async def role_import_error(request: Request, exc: RoleImportError):
@@ -482,6 +505,62 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if settings.memory_api_enabled:
         app.include_router(memory_routes)
+
+    @app.get("/v1/saved-resources")
+    async def read_saved_resources(
+        request: Request,
+        q: Annotated[str, Query(max_length=160)] = "",
+        category: Annotated[str | None, Query(max_length=48)] = None,
+        kind: Literal["link", "note"] | None = None,
+        limit: Annotated[int, Query(ge=1, le=100)] = 25,
+        offset: Annotated[int, Query(ge=0, le=10000)] = 0,
+    ):
+        require_local_host(request)
+        return await run_in_threadpool(
+            list_saved_resources,
+            engine,
+            controlled_identity(),
+            query=q,
+            category=category,
+            kind=kind,
+            limit=limit,
+            offset=offset,
+        )
+
+    @app.get("/v1/saved-resources/{resource_id}")
+    async def read_saved_resource(resource_id: UUID, request: Request):
+        require_local_host(request)
+        resource = await run_in_threadpool(
+            get_saved_resource, engine, controlled_identity(), resource_id
+        )
+        if resource is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        return resource
+
+    @app.put("/v1/saved-resources/{resource_id}")
+    async def put_saved_resource(
+        resource_id: UUID,
+        payload: SaveResource,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            save_resource, engine, controlled_identity(), resource_id, payload
+        )
+
+    @app.delete("/v1/saved-resources/{resource_id}", status_code=204)
+    async def delete_saved_resource(
+        resource_id: UUID,
+        request: Request,
+        revision: Annotated[int, Query(ge=1, le=100000)],
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        await run_in_threadpool(
+            remove_resource, engine, controlled_identity(), resource_id, revision
+        )
+        return Response(status_code=204)
 
     @app.get("/v1/profile")
     async def read_profile(request: Request):

@@ -353,6 +353,63 @@ class RoleVersion(Base):
     )
 
 
+class SavedResource(Base):
+    __tablename__ = "saved_resources"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(160))
+    url: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(48), server_default="")
+    note: Mapped[str] = mapped_column(Text, server_default="")
+    tags: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    source_id: Mapped[UUID | None]
+    source_version_id: Mapped[UUID | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_saved_resources_owner",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "source_id", "source_version_id"],
+            ["source_versions.workspace_id", "source_versions.source_id", "source_versions.id"],
+            name="fk_saved_resources_source_version",
+        ),
+        CheckConstraint("revision BETWEEN 1 AND 100001", name="ck_saved_resources_revision"),
+        CheckConstraint("btrim(title) <> ''", name="ck_saved_resources_title"),
+        CheckConstraint(
+            "length(note) <= 12000 AND (url IS NOT NULL OR btrim(note) <> '')",
+            name="ck_saved_resources_content",
+        ),
+        CheckConstraint(
+            "url IS NULL OR (length(url) <= 2048 AND url ~ '^https?://' AND url !~ '^https?://[^/]*@')",
+            name="ck_saved_resources_url",
+        ),
+        CheckConstraint(
+            "(source_id IS NULL) = (source_version_id IS NULL)",
+            name="ck_saved_resources_source_pair",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(tags) = 'array' AND jsonb_array_length(tags) <= 8",
+            name="ck_saved_resources_tags",
+        ),
+        Index("ix_saved_resources_owner_updated", "workspace_id", "owner_id", "updated_at"),
+        Index(
+            "uq_saved_resources_owner_url",
+            "workspace_id",
+            "owner_id",
+            "url",
+            unique=True,
+            postgresql_where=text("removed_at IS NULL AND url IS NOT NULL"),
+        ),
+    )
+
+
 class InterviewPreparationPlan(Base):
     __tablename__ = "interview_preparation_plans"
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

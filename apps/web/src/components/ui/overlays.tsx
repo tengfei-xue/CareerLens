@@ -100,7 +100,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
   onClose: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  useLayerBehaviour(open, onClose, rootRef);
+  useLayerBehaviour(open, () => { if (!busy) onClose(); }, rootRef);
 
   if (!open) return null;
   return (

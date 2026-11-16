@@ -16,7 +16,7 @@ export default function ReportPlanAction({ taskId }: { taskId: string }) {
     try {
       const current = await fetchSchedule();
       const saved = await importReportSchedule(current.revision, taskId);
-      setResult(saved.imported_count ? `已加入 ${saved.imported_count} 项准备行动。` : "这些建议已在准备计划中，保留了你的调整。");
+      setResult(saved.imported_count ? `已加入 ${saved.imported_count} 项准备行动。` : "本次未新增行动；已有或已移除的建议保留了你的调整。");
     } catch (reason) {
       setError(`${reason instanceof Error ? reason.message : "暂时无法加入。"} 请先打开准备计划核对；再次加入不会重复添加已有行动。`);
     } finally {

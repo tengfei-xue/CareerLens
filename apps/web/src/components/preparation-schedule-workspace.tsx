@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader, { Panel } from "./ui/page-header";
 import SideDrawer, { ConfirmDialog } from "./ui/overlays";
@@ -29,6 +30,8 @@ function availabilityProblem(value: Availability | null): string {
 }
 
 export default function PreparationScheduleWorkspace() {
+  const searchParams = useSearchParams();
+  const requestedView = searchParams.get("view");
   const requestVersion = useRef(0);
   const mutationActive = useRef(false);
   const [plan, setPlan] = useState<Schedule | null>(null);
@@ -54,11 +57,16 @@ export default function PreparationScheduleWorkspace() {
   }, []);
   useEffect(() => {
     setLocal(readPreparation());
-    const view = new URLSearchParams(window.location.search).get("view");
-    if (view && ["today", "week", "pending", "all"].includes(view)) setTab(view);
     void reload();
     return () => { requestVersion.current += 1; };
   }, [reload]);
+  useEffect(() => { setTab(requestedView && ["today", "week", "pending", "all"].includes(requestedView) ? requestedView : "week"); }, [requestedView]);
+  function selectTab(value: string) {
+    setTab(value);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", value);
+    window.history.pushState(null, "", url.pathname + url.search + url.hash);
+  }
   useEffect(() => {
     if (busy || editing || availability || finishing || removing) return;
     const refresh = () => { if (document.visibilityState !== "hidden") void reload(); };
@@ -72,7 +80,7 @@ export default function PreparationScheduleWorkspace() {
     mutationActive.current = true; requestVersion.current += 1;
     setBusy(true); setError(""); setNotice("");
     try { setPlan(await operation()); setPreview(null); setNotice(message); return true; }
-    catch (e) { setError(e instanceof Error ? e.message : "保存失败，请重新读取并核对"); return false; }
+    catch (e) { setPreview(null); setError(e instanceof Error ? e.message : "保存失败，请重新读取并核对"); return false; }
     finally { mutationActive.current = false; setBusy(false); }
   }
   function edit(item?: ScheduleItem) {
@@ -103,9 +111,9 @@ export default function PreparationScheduleWorkspace() {
         const values = ["today", "week", "pending", "all"];
         const next = event.key === "Home" ? 0 : event.key === "End" ? 3 : event.key === "ArrowRight" ? (values.indexOf(tab) + 1) % 4 : event.key === "ArrowLeft" ? (values.indexOf(tab) + 3) % 4 : -1;
         if (next < 0) return;
-        event.preventDefault(); setTab(values[next]!);
+        event.preventDefault(); selectTab(values[next]!);
         event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
-      }}>{[["today", "今天"], ["week", "本周"], ["pending", `待安排${pending ? ` ${pending}` : ""}`], ["all", "全部"]].map(([value, label]) => <button key={value} id={`schedule-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls="schedule-actions" tabIndex={tab === value ? 0 : -1} className={`tab${tab === value ? " is-active" : ""}`} onClick={() => setTab(value!)}>{label}</button>)}</div><span className="tiny muted">{plan.today} · {plan.timezone}</span></div>
+      }}>{[["today", "今天"], ["week", "本周"], ["pending", `待安排${pending ? ` ${pending}` : ""}`], ["all", "全部"]].map(([value, label]) => <button key={value} id={`schedule-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls="schedule-actions" tabIndex={tab === value ? 0 : -1} className={`tab${tab === value ? " is-active" : ""}`} onClick={() => selectTab(value!)}>{label}</button>)}</div><span className="tiny muted">{plan.today} · {plan.timezone}</span></div>
       <section className="panel" id="schedule-actions" role="tabpanel" aria-labelledby={`schedule-tab-${tab}`}>
         {visible.length ? <div className="schedule-list">{visible.map((item) => <article className={`schedule-row${item.status === "completed" ? " is-done" : ""}`} key={item.id}>
           <div className="schedule-date"><strong>{item.scheduled_date?.slice(5).replace("-", " / ") ?? "未安排"}</strong><span>{item.estimated_minutes} 分钟</span></div>
@@ -130,12 +138,12 @@ export default function PreparationScheduleWorkspace() {
       {availability ? <div className="schedule-form">{([["start_date", "准备开始日期"], ["target_date", "目标日期"]] as const).map(([key, label]) => <label className="field" key={key}><span>{label}</span><input className="control" type="date" value={availability[key]} onChange={(e) => updateAvailability({ ...availability, [key]: e.target.value })} /></label>)}{([["daily_minutes", "每天最多投入（分钟）", 480], ["weekly_minutes", "每周最多投入（分钟）", 3360]] as const).map(([key, label, max]) => <label className="field" key={key}><span>{label}</span><input className="control" type="number" min={15} max={max} value={availability[key]} onChange={(e) => updateAvailability({ ...availability, [key]: Number(e.target.value) })} /></label>)}<fieldset><legend>通常方便的日子</legend><div className="schedule-weekdays">{weekdays.map((label, index) => <label key={label}><input type="checkbox" checked={availability.preferred_weekdays.includes(index + 1)} onChange={(e) => updateAvailability({ ...availability, preferred_weekdays: e.target.checked ? [...availability.preferred_weekdays, index + 1].sort() : availability.preferred_weekdays.filter((d) => d !== index + 1) })} />{label}</label>)}</div></fieldset><label className="field"><span>计划时区</span><select className="control" value={availability.timezone} onChange={(e) => updateAvailability({ ...availability, timezone: e.target.value as Availability["timezone"] })}>{TIMEZONES.map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}</select></label></div> : null}
       {preview ? <section className="schedule-preview"><h3>安排预览</h3><p>{preview.changes.length} 项建议调整 · {preview.unscheduled.length} 项尚未排入 · 已接受与手动调整的行动保留</p><ul>{preview.changes.map((change) => <li key={change.item_id}><strong>{preview.items.find((i) => i.id === change.item_id)?.title}</strong><span>{change.previous_date ?? "未安排"} → {change.proposed_date ?? "暂不安排"}</span></li>)}</ul>{preview.unscheduled.map((item) => <p key={item.item_id}>{preview.items.find((i) => i.id === item.item_id)?.title}：{reasons[item.reason]}</p>)}{preview.conflicts.map((conflict, index) => <p key={index}>{conflict.day}：{reasons[conflict.reason]}</p>)}</section> : null}
       {invalidAvailability ? <p role="alert">{invalidAvailability}</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}
     </SideDrawer>
     <SideDrawer open={!!editing} title={isNew ? "添加准备行动" : "调整行动"} onClose={() => { if (!busy) setEditing(null); }} footer={<button className="btn btn-primary" disabled={busy || !!invalidEdit || !editing} onClick={async () => { if (!editing || !plan || invalidEdit) return; const values = { title: editing.title, estimated_minutes: editing.estimated_minutes, priority: editing.priority, scheduled_date: editing.scheduled_date || null }; if (await mutate(() => isNew ? addScheduleItem(plan.revision, { ...values, id: editing.id }) : changeScheduleItem(plan.revision, editing.id, "edit", values), "行动已保存。")) setEditing(null); }}>保存行动</button>}>
-      {editing ? <div className="schedule-form"><label className="field"><span id="schedule-action-label">具体行动</span><textarea aria-labelledby="schedule-action-label" className="control" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label><label className="field"><span>预计投入（分钟）</span><input className="control" type="number" min={15} max={480} value={editing.estimated_minutes} onChange={(e) => setEditing({ ...editing, estimated_minutes: Number(e.target.value) })} /></label><label className="field"><span>日期（可留空）</span><input className="control" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} /></label><label className="field"><span>优先级</span><select className="control" value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value) })}><option value={1}>优先</option><option value={2}>常规</option><option value={3}>稍后</option></select></label><p className="tiny muted">手动修改的安排会保留，自动排程不会覆盖。</p></div> : null}{invalidEdit ? <p role="alert">{invalidEdit}</p> : null}{error ? <p role="alert">{error}</p> : null}
+      {editing ? <div className="schedule-form"><label className="field"><span id="schedule-action-label">具体行动</span><textarea aria-labelledby="schedule-action-label" className="control" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label><label className="field"><span>预计投入（分钟）</span><input className="control" type="number" min={15} max={480} value={editing.estimated_minutes} onChange={(e) => setEditing({ ...editing, estimated_minutes: Number(e.target.value) })} /></label><label className="field"><span>日期（可留空）</span><input className="control" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} /></label><label className="field"><span>优先级</span><select className="control" value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value) })}><option value={1}>优先</option><option value={2}>常规</option><option value={3}>稍后</option></select></label><p className="tiny muted">手动修改的安排会保留，自动排程不会覆盖。</p></div> : null}{invalidEdit ? <p role="alert">{invalidEdit}</p> : null}{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}
     </SideDrawer>
-    <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={async () => { if (finishing && plan && await mutate(() => changeScheduleItem(plan.revision, finishing.id, "complete", { completion_note: note }), "练习完成已记录。")) setFinishing(null); }}><p>{finishing?.title}</p><label className="field"><span id="schedule-reflection-label">练习收获或复盘（选填）</span><textarea aria-labelledby="schedule-reflection-label" className="control" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>{error ? <p role="alert">{error}</p> : null}</ConfirmDialog>
-    <ConfirmDialog open={!!removing} title="移除这项行动？" confirmLabel="移除行动" danger busy={busy} onClose={() => setRemoving(null)} onConfirm={async () => { if (removing && plan && await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一成果不会重新添加。")) setRemoving(null); }}><p>{removing?.title}</p>{error ? <p role="alert">{error}</p> : null}</ConfirmDialog>
+    <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={async () => { if (finishing && plan && await mutate(() => changeScheduleItem(plan.revision, finishing.id, "complete", { completion_note: note }), "练习完成已记录。")) setFinishing(null); }}><p>{finishing?.title}</p><label className="field"><span id="schedule-reflection-label">练习收获或复盘（选填）</span><textarea aria-labelledby="schedule-reflection-label" className="control" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>
+    <ConfirmDialog open={!!removing} title="移除这项行动？" confirmLabel="移除行动" danger busy={busy} onClose={() => setRemoving(null)} onConfirm={async () => { if (removing && plan && await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一成果不会重新添加。")) setRemoving(null); }}><p>{removing?.title}</p>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>
   </div>;
 }

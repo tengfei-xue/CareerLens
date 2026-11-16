@@ -41,6 +41,14 @@ export default function RolesPage() {
   const saveIdentity = useRef<{ payload: string; requestId: string } | null>(null);
   const actionIds = useRef(new Map<string, string>());
   const busy = useRef(false);
+  const focusPreview = useRef(false);
+
+  useEffect(() => {
+    if (manual && !parsing && focusPreview.current) {
+      document.getElementById("role-title")?.focus();
+      focusPreview.current = false;
+    }
+  }, [manual, parsing]);
 
   useEffect(() => {
     let active = true;
@@ -133,6 +141,7 @@ export default function RolesPage() {
         !window.confirm("重新解析会替换当前岗位信息，是否继续？")) return;
     busy.current = true;
     setParsing(true);
+    focusPreview.current = true;
     setError(null);
     setParseNotice(null);
     try {
@@ -242,7 +251,7 @@ export default function RolesPage() {
           <div className="recommendation-unavailable">
             <div className="recommendation-mark" aria-hidden="true">CR</div>
             <div>
-              <h2>{profileReady && target ? `正在准备 ${target} 方向的岗位推荐` : "岗位推荐暂未连接"}</h2>
+              <h2>岗位推荐暂未连接</h2>
               <p>{profileReady && target ? "招聘平台采集服务尚未接入。你可以先添加招聘页面链接或手动录入岗位，保存后查看岗位准备入口。" : "完善个人背景并连接招聘平台后，这里会显示真实岗位、招聘来源和推荐理由。"}</p>
               <span className="integration-state"><i aria-hidden="true" />招聘平台连接待配置</span>
             </div>
@@ -289,14 +298,14 @@ export default function RolesPage() {
         </section>
       )}
 
-      <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加心仪岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><button className="btn btn-secondary" type="button" disabled={saving || parsing} onClick={closeDraft}>取消</button><button className="btn btn-primary" type="button" disabled={saving || parsing || conflict} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</button></>}>
+      <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加心仪岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><button className="btn btn-secondary" type="button" disabled={saving || parsing} onClick={closeDraft}>取消</button><button className="btn btn-primary" type="button" disabled={saving || parsing || conflict || !manual} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</button></>}>
         {draft ? <div className="role-drawer-form">
+          <div role="status">{parsing ? "正在读取招聘页面，请稍候…" : parseNotice}</div>
           <fieldset disabled={saving || parsing} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <div className="role-entry-tabs" aria-label="添加方式">
             <button type="button" aria-pressed={!manual} onClick={() => setManual(false)}>粘贴招聘链接</button>
             <button type="button" aria-pressed={manual} onClick={() => setManual(true)}>手动填写</button>
           </div>
-          {parseNotice ? <p role="status">{parseNotice}</p> : null}
           <div className="role-url-field"><TextField id="role-url" label={manual ? "招聘页面链接（选填）" : "招聘页面链接"} type="url" placeholder="粘贴 BOSS直聘或牛客的 HTTPS 招聘链接" value={draft.url} onChange={(event) => { setDraft({ ...draft, url: event.target.value }); setError(null); }} />{!manual ? <><p>支持读取无需登录的公开岗位页面。解析结果仅作草稿，确认后才会保存。</p><button className="btn btn-secondary" type="button" disabled={parsing || !draft.url.trim()} onClick={() => void parseLink()}>{parsing ? "正在读取招聘页面…" : "解析岗位"}</button></> : null}</div>
           {manual ? <>
           <TextField id="role-title" label="岗位名称" maxLength={120} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />

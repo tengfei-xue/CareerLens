@@ -39,6 +39,17 @@ AND (NOT (t.model_ledger_required OR r.model_ledger_required
                   AND pub.run_id=p.run_id AND pub.report_id=p.id))
 """
 _SECTIONS = {
+    "identity": """
+        SELECT u.id AS actor_id,u.issuer,u.external_subject,u.status AS actor_status,
+               u.version AS actor_version,u.created_at AS actor_created_at,u.updated_at AS actor_updated_at,
+               m.id AS membership_id,m.role,m.status AS membership_status,m.version AS membership_version,
+               m.created_at AS membership_created_at,m.updated_at AS membership_updated_at,
+               w.id AS workspace_id,w.name AS workspace_name,w.status AS workspace_status,
+               w.version AS workspace_version,w.created_at AS workspace_created_at,w.updated_at AS workspace_updated_at
+        FROM users u JOIN memberships m ON m.user_id=u.id
+        JOIN workspaces w ON w.id=m.workspace_id
+        WHERE w.id=:workspace AND u.id=:actor
+    """,
     "profile_versions": """
         SELECT id,revision,schema_version,content_json AS content,content_sha256,
                source_version_id,created_at FROM profile_versions
@@ -127,10 +138,12 @@ _SECTIONS = {
         WHERE {_OWNED_TASK} AND a.actor_id=:actor ORDER BY a.created_at,a.id
     """,
     "model_usage": f"""
-        SELECT o.task_id,o.run_id,o.id AS operation_id,o.provider,o.model,u.request_units,
+        SELECT o.task_id,o.run_id,o.id AS operation_id,o.provider,o.model,
+               u.account_id,u.pricing_version,u.pricing_sha256,u.request_units,
                u.reserved_input_tokens,u.reserved_output_tokens,u.reserved_cost_micro,
                u.held_cost_micro,u.settled_cost_micro,u.cost_status,u.reported_input_tokens,
-               u.reported_output_tokens,u.invoice_cost_micro,u.created_at,u.updated_at
+               u.reported_output_tokens,u.reported_estimate_micro,u.invoice_cost_micro,
+               u.reconciliation_id,u.created_at,u.updated_at
         FROM usage_ledger u JOIN tool_operations o
           ON o.workspace_id=u.workspace_id AND o.id=u.operation_id
         JOIN research_tasks t ON t.workspace_id=o.workspace_id AND t.id=o.task_id

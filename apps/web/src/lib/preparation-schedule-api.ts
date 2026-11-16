@@ -3,7 +3,7 @@ import { TIMEZONES, type DisplayTimezone } from "./preferences-api.ts";
 const ORIGIN = "http://127.0.0.1:8000";
 export type Availability = { timezone: DisplayTimezone; start_date: string; target_date: string; daily_minutes: number; weekly_minutes: number; preferred_weekdays: number[] };
 export type ScheduleItem = { id: string; title: string; instructions: string; estimated_minutes: number; priority: number; origin: "manual" | "report"; status: "suggested" | "accepted" | "completed" | "skipped"; scheduled_date: string | null; user_override: boolean; completion_note: string; completed_at: string | null; source_task_id: string | null; source_report_id: string | null };
-export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number };
+export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; capacity?: { limit: number; used: number; removed: number } };
 export type SchedulePreview = { revision: number; today: string; availability: Availability; items: ScheduleItem[]; preview_digest: string; changes: { item_id: string; previous_date: string | null; proposed_date: string | null }[]; unscheduled: { item_id: string; reason: string }[]; conflicts: { day: string; reason: string }[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -22,6 +22,8 @@ function validItem(v: unknown): v is ScheduleItem {
 }
 export function parseSchedule(value: unknown): Schedule {
   if (!record(value) || !integer(value.revision, 0, 1000000000) || !(value.availability === null || validAvailability(value.availability)) || !Array.isArray(value.items) || value.items.length > 500 || !value.items.every(validItem) || new Set(value.items.map((i) => i.id)).size !== value.items.length || !validDay(value.today) || !TIMEZONES.some((z) => z.value === value.timezone) || !(value.updated_at === null || typeof value.updated_at === "string" && Number.isFinite(Date.parse(value.updated_at)))) throw new Error("准备计划数据格式无法识别");
+  if (value.capacity !== undefined && (!record(value.capacity) || value.capacity.limit !== 500 || !integer(value.capacity.used, 0, 500) || !integer(value.capacity.removed, 0, value.capacity.used) || value.capacity.used - value.capacity.removed !== value.items.length)) throw new Error("准备计划容量数据格式无法识别");
+  if (value.imported_count !== undefined && !integer(value.imported_count, 0, value.items.length)) throw new Error("准备计划加入数量无法识别");
   return value as unknown as Schedule;
 }
 function parsePreview(value: unknown): SchedulePreview {
@@ -30,11 +32,15 @@ function parsePreview(value: unknown): SchedulePreview {
 }
 export class ScheduleApiError extends Error {
   readonly status: number;
-  constructor(status: number) { super(status === 409 ? "计划已发生变化，请重新读取后再操作。" : "准备计划暂时无法保存，请检查连接后重新读取，核对操作是否已生效。"); this.status = status; }
+  constructor(status: number, code?: string) { super(code === "SCHEDULE_ITEM_LIMIT" ? "准备计划已达到 500 条记录上限（包含已移除记录）。现有行动仍可调整。" : status === 409 ? "计划已发生变化，请重新读取后再操作。" : "准备计划暂时无法保存，请检查连接后重新读取，核对操作是否已生效。"); this.status = status; }
 }
 async function request(path = "", method = "GET", body?: unknown): Promise<unknown> {
   const response = await fetch(ORIGIN + "/v1/preparation-schedule" + path, { method, cache: "no-store", signal: AbortSignal.timeout(10000), ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
-  if (!response.ok) throw new ScheduleApiError(response.status);
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const code = record(body) && record(body.error) && typeof body.error.code === "string" ? body.error.code : undefined;
+    throw new ScheduleApiError(response.status, code);
+  }
   return response.json();
 }
 export async function fetchSchedule(): Promise<Schedule> { return parseSchedule(await request()); }

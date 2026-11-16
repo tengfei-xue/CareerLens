@@ -108,10 +108,16 @@ def _availability(row: PreparationSchedule | None) -> Availability | None:
 
 def _view(row: PreparationSchedule | None, now: datetime) -> dict:
     available = _availability(row)
+    items = _items(row)
     return {
         "revision": row.revision if row else 0,
         "availability": available.model_dump(mode="json") if available else None,
-        "items": [item.model_dump(mode="json") for item in _items(row) if item.status != "removed"],
+        "items": [item.model_dump(mode="json") for item in items if item.status != "removed"],
+        "capacity": {
+            "limit": 500,
+            "used": len(items),
+            "removed": sum(item.status == "removed" for item in items),
+        },
         "today": local_day(now, available.timezone if available else "Asia/Shanghai").isoformat(),
         "timezone": available.timezone if available else "Asia/Shanghai",
         "updated_at": row.updated_at if row else None,

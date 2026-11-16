@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Icon from "../ui/icon";
 import PrimaryNav from "./primary-nav";
+import AccountMenu from "./account-menu";
+import AdminShell from "./admin-shell";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
@@ -14,6 +16,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setNavOpen(false);
   }, [pathname]);
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return <AdminShell>{children}</AdminShell>;
 
   return (
     <div className="app-shell" data-nav-open={navOpen ? "true" : "false"}>
@@ -44,7 +48,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Icon name={navOpen ? "close" : "menu"} />
             </button>
-            <span className="rail-avatar" aria-hidden="true">本</span>
+            <AccountMenu />
           </div>
         </header>
 

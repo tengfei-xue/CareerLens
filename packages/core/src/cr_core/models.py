@@ -353,6 +353,35 @@ class RoleVersion(Base):
     )
 
 
+class PreparationSchedule(Base):
+    __tablename__ = "preparation_schedules"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    availability_json: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    items_json: Mapped[list] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_preparation_schedules_owner",
+        ),
+        CheckConstraint(
+            "revision BETWEEN 1 AND 1000000000", name="ck_preparation_schedules_revision"
+        ),
+        CheckConstraint(
+            "availability_json IS NULL OR jsonb_typeof(availability_json)='object'",
+            name="ck_preparation_schedules_availability",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(items_json)='array' AND jsonb_array_length(items_json)<=500",
+            name="ck_preparation_schedules_items",
+        ),
+    )
+
+
 class UserPreference(Base):
     __tablename__ = "user_preferences"
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)

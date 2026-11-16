@@ -15,6 +15,9 @@
 .local-task-records li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .local-task-records li > a { overflow-wrap: anywhere; }
 .local-task-records button { flex: none; }
+.task-recovery form { margin-top: 20px; }
+.task-catalog-table .row-title { color: var(--ink); text-decoration: none; }
+.task-catalog-table .row-title:hover { text-decoration: underline; }
 @media (min-width: 721px) {
   .rail { align-items: stretch; }
   .rail-wordmark, .rail .nav-link span:not(.nav-icon) { display: block; }
@@ -22,6 +25,10 @@
   .main-column { margin-left: var(--rail-width); }
 }
 @media (max-width: 720px) {
+  .task-catalog-table { margin: 0; }
+  .task-catalog-table table.data { min-width: 680px; }
+  .task-catalog-table td:first-child { min-width: 260px; }
+  .task-catalog-table .row-title { text-decoration: underline; text-underline-offset: 3px; }
   .rail { width: auto; align-items: stretch; padding: 16px; }
   .rail-nav { min-height: 0; gap: 6px; }
   .rail-brand { margin-bottom: 18px; }

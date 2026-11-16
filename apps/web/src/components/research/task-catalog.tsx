@@ -75,10 +75,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           actions={<Link className="btn btn-secondary" href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link>}>
           {appliedQuery || status ? "试试其他关键词或清除筛选。" : resultsOnly ? "任务生成的内容会出现在这里；部分成果会保留其覆盖范围说明。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
-        {rows.length ? <div className="table-wrap"><table className="data">
+        {rows.length ? <div className="table-wrap task-catalog-table"><table className="data">
           <thead><tr><th scope="col">{resultsOnly ? "准备成果" : "准备目标"}</th><th scope="col">状态</th><th scope="col">{resultsOnly ? "生成时间" : "创建时间"}</th><th scope="col">操作</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row.task_id}>
-            <td><span className="row-title">{row.goal}</span><span className="row-sub mono">{row.task_id}</span></td>
+            <td><Link className="row-title" href={`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`}>{row.goal}</Link><span className="row-sub mono">{row.task_id}</span></td>
             <td><StatusLabel value={row.status} />{resultsOnly && !row.report_available ? <span className="row-sub">成果暂不可读取</span> : null}</td>
             <td className="tiny muted">{time(resultsOnly ? row.completed_at : row.created_at)}</td>
             <td className="cell-actions">

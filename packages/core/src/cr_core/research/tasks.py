@@ -301,14 +301,23 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
     return result
 
 
-def _guard_profile_owner(session, identity, task_id):
+def _guard_profile_owner(session, identity, task_id, *, expected_version: int | None = None):
+    if expected_version is not None and (type(expected_version) is not int or expected_version < 1):
+        raise ResearchTaskError("invalid_task_version")
     row = session.execute(
-        text("""SELECT t.owner_id,t.status,r.input_snapshot,t.model_ledger_required task_model,
+        text("""SELECT t.owner_id,t.status,t.version,r.input_snapshot,t.model_ledger_required task_model,
             r.model_ledger_required run_model,r.graph_version FROM research_tasks t
             JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:w AND t.id=:t FOR UPDATE OF t,r"""),
         {"w": identity.workspace_id, "t": task_id},
     ).one_or_none()
+    if expected_version is not None:
+        # Web controls are always owner-bound, including legacy workspace tasks.
+        # The task/run lock holds the version check through the subsequent write.
+        if row is None or row.owner_id != identity.actor_id:
+            raise ResearchTaskError("task_not_found")
+        if row.version != expected_version:
+            raise ResearchTaskError("task_version_conflict")
     if (
         row
         and (
@@ -323,9 +332,17 @@ def _guard_profile_owner(session, identity, task_id):
     return row
 
 
-def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
+def request_cancel(
+    engine: Engine,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    *,
+    expected_version: int | None = None,
+) -> None:
     with workspace_session(engine, identity) as session:
-        pending = _guard_profile_owner(session, identity, task_id)
+        pending = _guard_profile_owner(
+            session, identity, task_id, expected_version=expected_version
+        )
         if (
             pending
             and pending.status == "waiting_user"
@@ -366,9 +383,17 @@ def request_cancel(engine: Engine, identity: WorkspaceContext, task_id: UUID) ->
         raise ResearchTaskError("task_not_cancellable")
 
 
-def request_pause(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> None:
+def request_pause(
+    engine: Engine,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    *,
+    expected_version: int | None = None,
+) -> None:
     with workspace_session(engine, identity) as session:
-        pending = _guard_profile_owner(session, identity, task_id)
+        pending = _guard_profile_owner(
+            session, identity, task_id, expected_version=expected_version
+        )
         row = session.execute(
             text("""
             UPDATE research_tasks SET pause_requested=true,

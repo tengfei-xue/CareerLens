@@ -48,7 +48,13 @@ from cr_core.research.model_plans import get_model_plan
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
 from cr_core.research.report import ReportError, load_task_report
-from cr_core.research.tasks import ResearchTaskError, create_task, get_task
+from cr_core.research.tasks import (
+    ResearchTaskError,
+    create_task,
+    get_task,
+    request_cancel,
+    request_pause,
+)
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
@@ -154,6 +160,12 @@ class DecideProfilePlan(BaseModel):
     revision: StrictInt = Field(ge=1, le=20)
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     decision: Literal["confirmed", "rejected"]
+
+
+class ControlResearchTask(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    action: Literal["pause", "cancel"]
+    expected_version: StrictInt = Field(ge=1, le=2147483647)
 
 
 LOCAL_WEB_ORIGIN = "http://127.0.0.1:3000"
@@ -845,6 +857,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if exc.code == "task_not_found":
                 return error(request, 404, "TASK_NOT_FOUND", "Research task not found")
             raise
+
+    @app.post("/v1/research-tasks/{task_id}/control", status_code=204)
+    async def control_research_task(
+        task_id: UUID,
+        payload: ControlResearchTask,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        operation = request_pause if payload.action == "pause" else request_cancel
+        try:
+            await run_in_threadpool(
+                operation, engine, identity, task_id, expected_version=payload.expected_version
+            )
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
+            if exc.code in {
+                "task_version_conflict",
+                "task_not_pausable",
+                "task_not_cancellable",
+                "plan_decision_required",
+            }:
+                return error(request, 409, exc.code.upper(), "Task control requires a fresh status")
+            raise
+        return Response(status_code=204)
 
     @app.get("/v1/research-tasks/{task_id}/activity")
     async def research_task_activity(

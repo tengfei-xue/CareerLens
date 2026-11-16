@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, controlResearchTask, resumeResearchTask, type ResearchStatus } from "../../lib/research-api";
 
-export default function TaskControls({ status, onRefresh, resumeAvailable = false }: { status: ResearchStatus; onRefresh: () => void; resumeAvailable?: boolean }) {
+export default function TaskControls({ status, onRefresh, resumeAvailable = false, unavailable = false }: { status: ResearchStatus; onRefresh: () => void; resumeAvailable?: boolean; unavailable?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const submitting = useRef(false);
   const mounted = useRef(true);
@@ -13,7 +13,7 @@ export default function TaskControls({ status, onRefresh, resumeAvailable = fals
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { if (choice) dialog.current?.showModal(); }, [choice]);
   const pending = (status.pause_requested && status.status !== "paused") || status.cancel_requested;
-  const blocked = busy || attempt?.version === status.version || pending;
+  const blocked = unavailable || busy || attempt?.version === status.version || pending;
   const canPause = ["queued", "running"].includes(status.status);
   const canCancel = ["queued", "running", "paused"].includes(status.status);
   const canResume = resumeAvailable && status.status === "paused";

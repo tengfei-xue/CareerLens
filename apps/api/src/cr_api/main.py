@@ -101,7 +101,11 @@ from cr_core.saved_resources import (
 )
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
-from cr_core.tenancy import WorkspaceContext
+from cr_core.tenancy import (
+    WorkspaceContext,
+    capture_personal_data_operation,
+    personal_data_operation,
+)
 from cr_core.worker_presence import read_worker_presence
 from fastapi import APIRouter, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -111,7 +115,7 @@ from redis import Redis
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 from redis.retry import Retry
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
@@ -323,7 +327,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError:
             request.state.request_id = str(uuid4())
         try:
-            response = await call_next(request)
+            with personal_data_operation():
+                response = await call_next(request)
         except Exception:
             logger.error("request_failed request_id=%s", request.state.request_id)
             response = error(request, 500, "INTERNAL_ERROR", "Internal service error")
@@ -346,6 +351,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(PermissionError)
     async def denied(request: Request, exc: PermissionError):
         return error(request, 403, "ACCESS_DENIED", "No active membership for this operation")
+
+    @app.exception_handler(DBAPIError)
+    async def database_error(request: Request, exc: DBAPIError):
+        if (
+            getattr(exc.orig, "sqlstate", None) == "40001"
+            and getattr(getattr(exc.orig, "diag", None), "message_primary", None)
+            == "personal data transaction is stale"
+        ):
+            return error(
+                request,
+                409,
+                "PERSONAL_DATA_OPERATION_EXPIRED",
+                "Personal data changed; refresh before starting a new operation",
+            )
+        logger.error("database_request_failed request_id=%s", request.state.request_id)
+        return error(request, 500, "INTERNAL_ERROR", "Internal service error")
 
     @app.exception_handler(PersonalExportError)
     async def personal_export_error(request: Request, exc: PersonalExportError):
@@ -1007,6 +1028,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if role_discovery_slots.locked():
             return error(request, 429, "ROLE_DISCOVERY_BUSY", "Role discovery is busy")
         async with role_discovery_slots:
+            await run_in_threadpool(capture_personal_data_operation, engine, identity)
             candidate = await role_discovery.candidate(payload.provider_id)
             if candidate_digest(candidate) != payload.candidate_sha256:
                 raise RoleDiscoveryError("role_discovery_candidate_changed")

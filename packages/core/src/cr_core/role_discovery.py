@@ -13,6 +13,7 @@ import httpx
 from cr_core.preparation import compare_role_to_profile
 from cr_core.role_import import _plain_text
 from cr_core.roles import RoleError, SaveRole, get_role, save_role
+from cr_core.tenancy import personal_data_operation
 
 ENDPOINT = "https://jobicy.com/api/jobs"
 MAX_BYTES = 4_000_000
@@ -260,6 +261,7 @@ class JobicyDiscovery:
         raise RoleDiscoveryError("role_discovery_candidate_not_found")
 
 
+@personal_data_operation()
 def save_discovered_role(engine, identity, candidate: dict, request_id: UUID) -> dict:
     """Accept only a candidate retrieved from the server provider cache."""
     role_id = uuid5(NAMESPACE_URL, candidate["source_url"])

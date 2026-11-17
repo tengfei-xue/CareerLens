@@ -66,7 +66,12 @@ from cr_core.sources.publication import SnapshotObjects, publish_bundle
 from cr_core.sources.retrieval import EvidenceReference, read_evidence, search_keywords
 from cr_core.sources.snapshot import SourceError, save_snapshot
 from cr_core.storage import storage_client
-from cr_core.tenancy import WorkspaceContext, workspace_session
+from cr_core.tenancy import (
+    WorkspaceContext,
+    personal_data_operation,
+    personal_data_started_at,
+    workspace_session,
+)
 
 PERMANENT_SOURCE_ERRORS = frozenset({"http_status_404", "http_status_410"})
 
@@ -136,6 +141,9 @@ def _checkpoint_url(settings: Settings, identity: WorkspaceContext, lease: RunLe
         f"-c cr.workspace_id={identity.workspace_id} -c cr.actor_id={identity.actor_id} "
         f"-c cr.run_owner={lease.owner} -c cr.fencing_token={lease.fencing_token}"
     )
+    started_at = personal_data_started_at()
+    if started_at is not None:
+        options += f" -c cr.personal_data_started_at={started_at.isoformat()}"
     return make_conninfo(url.render_as_string(hide_password=False), options=options)
 
 
@@ -491,6 +499,7 @@ def _frozen_preparation_sources(engine, identity, plan):
     return list(versions)
 
 
+@personal_data_operation()
 def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> dict:
     from cr_core.config import get_settings
 

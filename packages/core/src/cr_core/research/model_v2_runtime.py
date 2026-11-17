@@ -378,7 +378,9 @@ async def execute_v2_once(
     try:
         if permit.payload_sha256 != payload_sha256(prepared.payload):
             raise GenerationError("model_payload_mismatch", outcome="unknown")
-        with workspace_session(engine, identity) as session:
+        with workspace_session(
+            engine, identity, operation_started_at=permit.operation_started_at
+        ) as session:
             session.execute(
                 text(
                     """

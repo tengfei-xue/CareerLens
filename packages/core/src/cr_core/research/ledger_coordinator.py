@@ -55,6 +55,7 @@ class DurablePermit:
     network_deadline: datetime
     payload_sha256: str
     payload_bytes: int
+    operation_started_at: datetime
     _consumed: bool = False
 
     def consume(self) -> None:
@@ -149,12 +150,16 @@ def start_operation(
                 "fence": lease.fencing_token,
             },
         ).one()
+        started_at = session.info["personal_data_operation_started_at"] or session.scalar(
+            text("SELECT transaction_timestamp()")
+        )
     return DurablePermit(
         operation_id,
         row.permit_id,
         row.network_deadline,
         row.payload_sha256,
         row.payload_bytes,
+        started_at,
     )
 
 
@@ -171,7 +176,9 @@ def finish_operation(
     response: bytes | None = None,
 ) -> None:
     response_hash = hashlib.sha256(response).hexdigest() if response is not None else None
-    with workspace_session(engine, identity) as session:
+    with workspace_session(
+        engine, identity, operation_started_at=permit.operation_started_at
+    ) as session:
         _check_operation_lease(session, lease, permit.operation_id, outcome="unknown")
         session.execute(
             text(
@@ -199,7 +206,9 @@ def fail_operation(
     *,
     http_status: int | None = None,
 ) -> None:
-    with workspace_session(engine, identity) as session:
+    with workspace_session(
+        engine, identity, operation_started_at=permit.operation_started_at
+    ) as session:
         _check_operation_lease(session, lease, permit.operation_id, outcome="unknown")
         session.execute(
             text("SELECT cr_model_fail_operation(:operation,:owner,:fence,:error,:status)"),
@@ -220,7 +229,9 @@ def unknown_operation(
     permit: DurablePermit,
     error_code: str,
 ) -> None:
-    with workspace_session(engine, identity) as session:
+    with workspace_session(
+        engine, identity, operation_started_at=permit.operation_started_at
+    ) as session:
         session.execute(
             text("SELECT cr_model_unknown_operation(:operation,:owner,:fence,:error)"),
             {
@@ -467,7 +478,9 @@ async def execute_once(
             raise GenerationError("model_payload_mismatch", outcome="unknown")
         remaining = permit.network_deadline.timestamp() - time.time()
         async with asyncio.timeout(max(0, remaining)):
-            with workspace_session(engine, identity) as session:
+            with workspace_session(
+                engine, identity, operation_started_at=permit.operation_started_at
+            ) as session:
                 session.execute(
                     text(
                         "SELECT cr_model_before_send(:op,:owner,:fence,:hash,:size,CAST(:cfg AS jsonb))"

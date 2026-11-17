@@ -84,8 +84,8 @@ export default function SettingsPage() {
       </section>
       <section className="settings-section" aria-labelledby="resources-heading">
         <h2 id="resources-heading">学习资料更新</h2>
-        <div className="settings-muted-row"><span>根据目标岗位自动查找</span><span className="settings-unavailable">暂未配置自动查找服务</span></div>
-        <p>现有任务引用和你收藏的资料可在<Link href="/sources">学习资料</Link>管理。</p>
+        <div className="settings-muted-row"><span>定时更新学习资料</span><span className="settings-unavailable">暂未启用定时更新</span></div>
+        <p>系统会从岗位要求中提取准备方向。你可以在<Link href="/sources">学习资料</Link>查找 GitHub 公开仓库，管理成果引用和收藏。</p>
       </section>
       <section className="settings-section" aria-labelledby="display-heading">
         <h2 id="display-heading">显示</h2>

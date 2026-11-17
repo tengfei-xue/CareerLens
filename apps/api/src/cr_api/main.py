@@ -1098,7 +1098,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "redis": "ready" if redis_ok else "unavailable",
                 "worker_heartbeat": worker_presence,
             },
-            "connections": {"recruitment": "not_configured", "learning_search": "not_configured"},
+            "connections": {
+                "recruitment": "not_configured",
+                # Capability declaration, not a live provider health probe.
+                "learning_search": "github_public_repositories",
+            },
             "access_audit": "ready",
         }
 

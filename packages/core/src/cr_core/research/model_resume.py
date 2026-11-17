@@ -86,7 +86,7 @@ def resume_model_publish(
 
 def get_model_publish_recovery(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
     """Read-only affordance; the resume transaction rechecks all eligibility."""
-    with workspace_session(engine, identity) as session:
+    with workspace_session(engine, identity, read_only=True) as session:
         row = session.execute(
             text("""SELECT t.owner_id,t.status,t.current_run_id,t.cancel_requested,
                 t.pause_requested,t.model_ledger_required AS task_model,r.status AS run_status,

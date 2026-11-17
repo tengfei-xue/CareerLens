@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
+from cr_core.access_audit import list_access_events, record_access_decision
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
 from cr_core.memory.service import (
@@ -1002,6 +1003,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return response
         async with operations_slots:
             try:
+                if not await run_in_threadpool(
+                    record_access_decision, engine, identity, "operations_view"
+                ):
+                    raise HTTPException(status_code=403, detail="Workspace administrator required")
                 snapshot = await run_in_threadpool(get_operations_snapshot, engine, identity)
             except SQLAlchemyError:
                 return error(request, 503, "OPERATIONS_UNAVAILABLE", "Operations check unavailable")
@@ -1018,8 +1023,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "worker_heartbeat": "unknown",
             },
             "connections": {"recruitment": "not_configured", "learning_search": "not_configured"},
-            "access_audit": "not_configured",
+            "access_audit": "ready",
         }
+
+    @app.get("/v1/admin/access-audit")
+    async def admin_access_audit(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=100)] = 25,
+        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        decision: Literal["allowed", "denied"] | None = None,
+        action: Literal["operations_view", "audit_view"] | None = None,
+    ):
+        require_admin_origin(request)
+        identity = controlled_identity()
+        if operations_slots.locked():
+            response = error(request, 429, "OPERATIONS_BUSY", "Operations check is busy")
+            response.headers["Retry-After"] = "3"
+            return response
+        async with operations_slots:
+            try:
+                if not await run_in_threadpool(
+                    record_access_decision, engine, identity, "audit_view"
+                ):
+                    raise HTTPException(status_code=403, detail="Workspace administrator required")
+                result = await run_in_threadpool(
+                    list_access_events,
+                    engine,
+                    identity,
+                    limit=limit,
+                    cursor=cursor,
+                    decision=decision,
+                    action=action,
+                )
+            except SQLAlchemyError:
+                return error(request, 503, "OPERATIONS_UNAVAILABLE", "Access audit unavailable")
+            except ValueError:
+                return error(request, 422, "INVALID_AUDIT_QUERY", "Invalid access audit query")
+        return {**result, "identity_mode": "controlled_local"}
 
     @app.get("/health/ready", response_model=Health, responses={503: {"model": ErrorResponse}})
     async def ready(request: Request):

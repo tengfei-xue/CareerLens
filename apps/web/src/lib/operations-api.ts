@@ -8,7 +8,7 @@ export type OperationsSnapshot = {
   runs: { active_leases: number; expired_leases: number; failed_24h: number; reconciling: number; retry_wait: number };
   outbox: { pending: number; claimed: number; expired_claims: number; retry_wait: number; ready: number; oldest_pending_at: string | null };
   ingestion: { sources: number; versions: number; indexing: number; failed: number };
-  services: { api: "ready"; database: "ready"; redis: "ready" | "unavailable"; worker_heartbeat: "unknown" };
+  services: { api: "ready"; database: "ready"; redis: "ready" | "unavailable"; worker_heartbeat: "ready" | "offline" | "unavailable" };
   connections: { recruitment: "not_configured"; learning_search: "not_configured" };
   access_audit: "ready" | "not_configured";
 };
@@ -56,7 +56,8 @@ export async function fetchOperations(signal?: AbortSignal): Promise<OperationsS
       (outbox.pending === 0) !== (outbox.oldest_pending_at === null) ||
       Number(outbox.claimed) + Number(outbox.expired_claims) + Number(outbox.retry_wait) + Number(outbox.ready) !== outbox.pending) throw invalid();
   if (!object(body.services) || body.services.api !== "ready" || body.services.database !== "ready" ||
-      !["ready", "unavailable"].includes(String(body.services.redis)) || body.services.worker_heartbeat !== "unknown" ||
+      !["ready", "unavailable"].includes(String(body.services.redis)) || !["ready", "offline", "unavailable"].includes(String(body.services.worker_heartbeat)) ||
+      (body.services.redis === "unavailable" && body.services.worker_heartbeat !== "unavailable") ||
       !object(body.connections) || body.connections.recruitment !== "not_configured" || body.connections.learning_search !== "not_configured" || !["ready", "not_configured"].includes(String(body.access_audit))) throw invalid();
   return body as unknown as OperationsSnapshot;
 }

@@ -15,7 +15,7 @@ const DESCRIPTIONS: Record<OperationsView, string> = {
 type Detail = { title: string; body: string };
 const SERVICES = [
   { key: "api", title: "API 服务", body: "当前管理请求已成功返回。此结果仅代表本次请求，不代表所有服务持续可用。" },
-  { key: "worker_heartbeat", title: "Agent 任务工作器", body: "当前服务版本尚未接入工作器心跳，无法判断工作器是否在线。运行租约统计位于下方任务区；有活跃租约不等于所有工作器健康。" },
+  { key: "worker_heartbeat", title: "Agent 任务工作器", body: "检查当前任务消息服务的工作器存活标记。消费任务队列的工作器每 5 秒刷新一次，停止后最多 20 秒过期。检测到表示近期至少有一个工作器响应，不保证每项任务成功；未检测到时请检查工作器是否启动、队列是否正确。检查失败时无法判断在线状态，请检查消息服务后刷新。" },
   { key: "redis", title: "任务消息服务", body: "对已配置 Redis 执行一次 PING，连接与读取各限时 1 秒。不会读取消息内容；连通不等于队列无积压或消费者在线。" },
   { key: "database", title: "数据库连接", body: "本次工作区权限查询和只读运行汇总已成功。汇总查询单条限时 2 秒；不会读取个人背景、任务内容或报告原文。" },
 ] as const;
@@ -61,8 +61,8 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
       {view === "overview" || view === "services" ? <Panel title="服务" bodyFull>
         <div className="admin-table-wrap"><table className="data admin-table"><thead><tr><th scope="col">服务</th><th scope="col">状态</th><th scope="col">最近检查</th><th scope="col">操作</th></tr></thead><tbody>
           {SERVICES.map((service) => { const status = snapshot.services[service.key]; return <tr key={service.key}>
-            <td>{service.title}</td><td><StatusLabel label={status === "ready" ? "正常" : status === "unknown" ? "未知" : "连接失败"} tone={status === "ready" ? "green" : status === "unknown" ? "gray" : "red"} /></td>
-            <td className="admin-time">{status === "unknown" ? "尚无心跳记录" : time(snapshot.checked_at)}</td><td><button className="admin-text-button" type="button" aria-label={`查看${service.title}检查项`} onClick={() => showDetail({ title: service.title, body: service.body })}>查看检查项</button></td>
+            <td>{service.title}</td><td><StatusLabel label={service.key === "worker_heartbeat" ? (status === "ready" ? "检测到工作器" : status === "offline" ? "未检测到工作器" : "检查失败") : status === "ready" ? "正常" : "连接失败"} tone={status === "ready" ? "green" : status === "offline" ? "amber" : "red"} /></td>
+            <td className="admin-time">{time(snapshot.checked_at)}</td><td><button className="admin-text-button" type="button" aria-label={`查看${service.title}检查项`} onClick={() => showDetail({ title: service.title, body: service.body })}>查看检查项</button></td>
           </tr>; })}
         </tbody></table></div>
       </Panel> : null}
@@ -84,7 +84,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
       </Panel> : null}
       {view === "overview" || view === "exceptions" ? <Panel title={view === "overview" ? "需要关注" : "运行异常"} caption={view === "exceptions" ? "仅显示分类与数量，不包含用户任务内容或私人资料" : undefined} bodyFull>
         {exceptions.length ? <div className="admin-exceptions">{exceptions.map((item) => <div className="admin-exception" key={item.name}><Icon name="warning" size={19} /><div><h3>{item.name}<span>{item.count}</span></h3><p>{item.note}</p></div></div>)}</div>
-          : <div className="admin-empty"><Icon name="check" size={28} /><strong>当前统计范围内暂无异常</strong><p>工作器心跳尚未接入，不代表所有工作器健康。</p></div>}
+          : <div className="admin-empty"><Icon name="check" size={28} /><strong>当前任务统计范围内暂无异常</strong><p>{snapshot.services.worker_heartbeat === "ready" ? "已检测到工作器；任务是否完成请查看任务记录。" : snapshot.services.worker_heartbeat === "offline" ? "尚未检测到任务工作器，请检查工作器是否已启动。" : "工作器状态检查失败，请检查消息服务后刷新。"}</p></div>}
       </Panel> : null}
     </> : null}
     <dialog ref={dialog} className="admin-inspection-dialog" aria-labelledby="admin-inspection-title" onClose={() => setDetail(null)}>

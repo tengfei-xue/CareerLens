@@ -33,7 +33,7 @@ _COUNTS = {
     "model_runs": f"SELECT count(*) FROM model_run_budgets WHERE workspace_id=:workspace AND task_id IN ({_TASKS})",
     "active_tasks": f"SELECT count(*) FROM research_tasks WHERE {_OWNED} AND status NOT IN ('succeeded','partial','failed','cancelled')",
     "active_model_requests": f"SELECT count(*) FROM tool_attempts WHERE workspace_id=:workspace AND run_id IN ({_RUNS}) AND status='STARTED'",
-    "unresolved_model_usage": f"SELECT count(*) FROM usage_ledger WHERE workspace_id=:workspace AND cost_status IN ('RESERVED','UNKNOWN') AND operation_id IN (SELECT id FROM tool_operations WHERE workspace_id=:workspace AND task_id IN ({_TASKS}))",
+    "unresolved_model_usage": f"SELECT count(*) FROM usage_ledger WHERE workspace_id=:workspace AND (cost_status<>'RECONCILED' OR held_cost_micro<>0) AND operation_id IN ({_OPERATIONS})",
     "linked_source_versions": f"SELECT count(DISTINCT source_version_id) FROM profile_versions WHERE {_OWNED} AND source_version_id IS NOT NULL",
 }
 for _table in (

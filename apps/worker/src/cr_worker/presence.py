@@ -15,6 +15,7 @@ class TaskWorkerPresence(bootsteps.StartStopStep):
 
     def start(self, consumer):
         self.client = presence_client(consumer.app.conf.broker_url)
+        self.key_prefix = consumer.app.conf.broker_transport_options.get("global_keyprefix", "")
         self.consumer = consumer
         self.timer = consumer.timer.call_repeatedly(PRESENCE_INTERVAL_SECONDS, self.publish)
         self.publish()
@@ -22,7 +23,7 @@ class TaskWorkerPresence(bootsteps.StartStopStep):
     def publish(self):
         task_consumer = self.consumer.task_consumer
         if task_consumer and any(queue.name == TASK_QUEUE for queue in task_consumer.queues):
-            publish_presence(self.client)
+            publish_presence(self.client, key_prefix=self.key_prefix)
 
     def stop(self, consumer):
         consumer.timer.cancel(self.timer)

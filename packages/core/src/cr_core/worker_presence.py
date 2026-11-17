@@ -23,10 +23,10 @@ def presence_client(url: str) -> Redis:
     )
 
 
-def publish_presence(client: Redis) -> bool:
+def publish_presence(client: Redis, *, key_prefix: str = "") -> bool:
     """One expiring anonymous marker; failure must not stop task consumption."""
     try:
-        return client.set(PRESENCE_KEY, b"1", ex=PRESENCE_TTL_SECONDS) is True
+        return client.set(key_prefix + PRESENCE_KEY, b"1", ex=PRESENCE_TTL_SECONDS) is True
     except RedisError:
         return False
 

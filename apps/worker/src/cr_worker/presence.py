@@ -22,7 +22,7 @@ class TaskWorkerPresence(bootsteps.StartStopStep):
 
     def publish(self):
         task_consumer = self.consumer.task_consumer
-        if task_consumer and any(queue.name == TASK_QUEUE for queue in task_consumer.queues):
+        if task_consumer and task_consumer.consuming_from(TASK_QUEUE):
             publish_presence(self.client, key_prefix=self.key_prefix)
 
     def stop(self, consumer):

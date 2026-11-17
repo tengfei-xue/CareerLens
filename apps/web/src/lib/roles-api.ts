@@ -296,3 +296,87 @@ export async function saveRole(input: SaveRoleInput): Promise<RoleRecord> {
     body: JSON.stringify({ ...payload, role_id: id, source_kind: input.source_url ? "user_url" : "manual" }),
   }));
 }
+
+export type DiscoveredRole = {
+  provider: "jobicy"; provider_id: string; source_url: string;
+  title: string; company: string; location: string; description: string;
+  published_at: string; fetched_at: string; availability: "listed_at_fetch";
+  recommendation_reasons: string[]; comparison: RoleProfileComparison;
+};
+export type RoleDiscovery = {
+  provider: "jobicy"; source_name: "Jobicy"; source_url: "https://jobicy.com";
+  checked_at: string; profile_revision: number;
+  scope: "international_remote_engineering"; partial: true; items: DiscoveredRole[];
+};
+
+function timestamp(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
+}
+
+export async function discoverRoles(): Promise<RoleDiscovery> {
+  const data = record(await request("/v1/roles/discover", {
+    method: "POST", signal: AbortSignal.timeout(25000),
+  }));
+  if (data.provider !== "jobicy" || data.source_name !== "Jobicy" ||
+      data.source_url !== "https://jobicy.com" || !timestamp(data.checked_at) ||
+      !revision(data.profile_revision) || data.scope !== "international_remote_engineering" ||
+      data.partial !== true || !Array.isArray(data.items) || data.items.length > 20) {
+    throw new Error("岗位推荐结果格式无法识别");
+  }
+  const ids = new Set<string>();
+  for (const raw of data.items) {
+    const item = record(raw);
+    const comparison = record(item.comparison);
+    const summary = record(comparison.summary);
+    if (item.provider !== "jobicy" || typeof item.provider_id !== "string" ||
+        !/^[1-9][0-9]{0,11}$/.test(item.provider_id) || ids.has(item.provider_id) ||
+        typeof item.source_url !== "string" ||
+        !new RegExp("^https://jobicy\\.com/jobs/" + item.provider_id + "-[a-zA-Z0-9-]+$").test(item.source_url) ||
+        !nonempty(item.title, 120) || !nonempty(item.company, 120) || !nonempty(item.location, 120) ||
+        !nonempty(item.description, 12000) || !timestamp(item.published_at) ||
+        item.fetched_at !== data.checked_at || item.availability !== "listed_at_fetch" ||
+        !Array.isArray(item.recommendation_reasons) || item.recommendation_reasons.length < 1 ||
+        item.recommendation_reasons.length > 7 || !item.recommendation_reasons.every((reason) => nonempty(reason, 30)) ||
+        comparison.schema_version !== "role-profile-comparison-v1" ||
+        comparison.interpretation !== "not_mentioned_means_unknown" ||
+        typeof comparison.role_id !== "string" || !UUID.test(comparison.role_id) ||
+        comparison.role_revision !== 1 || comparison.profile_revision !== data.profile_revision ||
+        typeof comparison.role_sha256 !== "string" || !SHA256.test(comparison.role_sha256) ||
+        typeof comparison.profile_sha256 !== "string" || !SHA256.test(comparison.profile_sha256) ||
+        typeof comparison.comparison_sha256 !== "string" || !SHA256.test(comparison.comparison_sha256) ||
+        !Array.isArray(comparison.requirements) || comparison.requirements.length > 12000 ||
+        summary.requirement_count !== comparison.requirements.length) {
+      throw new Error("推荐岗位或背景对照格式无法识别");
+    }
+    ids.add(item.provider_id);
+    let related = 0;
+    comparison.requirements.forEach((rawRequirement, index) => {
+      const requirement = record(rawRequirement);
+      if (requirement.line !== index + 1 || !nonempty(requirement.text, 12000) ||
+          !["related_background", "not_mentioned"].includes(String(requirement.status)) ||
+          !Array.isArray(requirement.profile_entries) || requirement.profile_entries.length > 200 ||
+          (requirement.status === "related_background") !== (requirement.profile_entries.length > 0)) {
+        throw new Error("推荐岗位背景条目格式无法识别");
+      }
+      if (requirement.status === "related_background") related += 1;
+      for (const rawEntry of requirement.profile_entries) {
+        const entry = record(rawEntry);
+        if (!nonempty(entry.id, 128) || !nonempty(entry.title, 12000)) throw new Error("关联个人背景格式无法识别");
+      }
+    });
+    if (summary.related_background_count !== related ||
+        summary.not_mentioned_count !== comparison.requirements.length - related) {
+      throw new Error("岗位背景对照汇总不一致");
+    }
+  }
+  return data as unknown as RoleDiscovery;
+}
+
+export async function saveDiscoveredRole(providerId: string, requestId: string): Promise<RoleRecord> {
+  if (!/^[1-9][0-9]{0,11}$/.test(providerId) || !UUID.test(requestId)) throw new Error("岗位保存参数无效");
+  return role(await request("/v1/roles/discover/save", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider_id: providerId, request_id: requestId }),
+    signal: AbortSignal.timeout(25000),
+  }));
+}

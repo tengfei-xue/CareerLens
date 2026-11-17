@@ -70,6 +70,10 @@ _SECTIONS = {
         SELECT revision,time_budget_seconds,timezone,created_at,updated_at FROM user_preferences
         WHERE workspace_id=:workspace AND owner_id=:actor
     """,
+    "admin_access_events": """
+        SELECT id,action,decision,role_at_access,created_at FROM admin_access_events
+        WHERE workspace_id=:workspace AND actor_id=:actor ORDER BY created_at,id
+    """,
     "preparation_schedule": """
         SELECT revision,availability_json AS availability,items_json AS items,created_at,updated_at
         FROM preparation_schedules WHERE workspace_id=:workspace AND owner_id=:actor

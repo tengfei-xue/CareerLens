@@ -1962,6 +1962,9 @@ blockquote pre {
 .role-comparison-context div { display: grid; gap: 4px; min-width: 140px; }
 .role-comparison-context span, .role-requirement-copy > span { color: var(--secondary); font-size: 13px; }
 .role-comparison-context strong { color: var(--ink); font-size: 16px; }
+.recovery-notice { flex-direction: column; align-items: flex-start; gap: 6px; }
+.recovery-notice > strong { flex: none; }
+.recovery-notice > p { margin: 0; }
 .role-preparation-page > .callout { align-items: flex-start; }
 .role-preparation-page > .callout strong { flex: 0 0 auto; }
 .role-preparation-page > .callout p { margin: 0; }

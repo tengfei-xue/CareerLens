@@ -4,7 +4,7 @@ const summaries = new Map<string, Omit<StatusSummary, "hasReport" | "active">>([
   ["waiting_user", { headline: "任务等待你的处理", detail: "请查看当前任务方案和状态，确认需要处理的事项。" }],
   ["queued", { headline: "已排队，等待开始", detail: "执行进程空闲后开始处理准备任务。本页会自动刷新状态。" }],
   ["running", { headline: "正在执行准备任务", detail: "正在查阅资料并整理内容，完成后可以在这里查看准备成果。" }],
-  ["retry_wait", { headline: "等待重试", detail: "上一次执行没有完成，系统会按计划重试。" }],
+  ["retry_wait", { headline: "等待恢复处理", detail: "执行进度已保留，请前往中断处理核对恢复条件。" }],
   ["reconciling", { headline: "结果待核对", detail: "模型结果无法确定，系统不会自动重新生成。" }],
   ["paused", { headline: "任务已暂停", detail: "准备任务尚未完成。" }],
   ["succeeded", { headline: "准备任务已完成", detail: "准备成果和引用出处已生成。" }],

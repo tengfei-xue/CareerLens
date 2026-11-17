@@ -12,7 +12,7 @@ import { FilterSelect, SearchInput, Toolbar, ToolbarSpacer } from "../ui/toolbar
 const filters = [
   { value: "", label: "全部状态" }, { value: "queued", label: "排队中" },
   { value: "running", label: "执行中" }, { value: "waiting_user", label: "等待补充或确认" },
-  { value: "paused", label: "已暂停" }, { value: "retry_wait", label: "等待重试" },
+  { value: "paused", label: "已暂停" }, { value: "retry_wait", label: "等待恢复" },
   { value: "reconciling", label: "核对中" }, { value: "succeeded", label: "已生成" },
   { value: "partial", label: "部分生成" }, { value: "failed", label: "已中断" },
   { value: "cancelled", label: "已取消" },

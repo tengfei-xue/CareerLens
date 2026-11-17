@@ -7,7 +7,7 @@ const STATUS_VIEW: Record<string, { label: string; tone: StatusTone; note: strin
   waiting_user: { label: "等待你确认", tone: "amber", note: "任务方案或补充信息等待你的决定，任务不会自行开始。" },
   queued: { label: "排队中", tone: "blue", note: "任务已排队，等待执行进程开始。" },
   running: { label: "执行中", tone: "blue", note: "执行进程正在查阅资料并整理内容。" },
-  retry_wait: { label: "等待重试", tone: "amber", note: "上一次执行没有完成，系统按计划重试。" },
+  retry_wait: { label: "等待恢复", tone: "amber", note: "进度已保留，请查看中断处理并核对恢复条件。" },
   reconciling: { label: "结果待核对", tone: "amber", note: "模型结果无法确定，系统不会自动重新生成。" },
   paused: { label: "已暂停", tone: "gray", note: "准备任务已暂停，尚未完成。" },
   succeeded: { label: "已完成", tone: "green", note: "准备成果与引用出处已生成。" },

@@ -320,7 +320,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.error("request_failed request_id=%s", request.state.request_id)
             response = error(request, 500, "INTERNAL_ERROR", "Internal service error")
         response.headers["X-Request-ID"] = request.state.request_id
-        if request.url.path.startswith(("/v1/privacy/", "/v1/admin/", "/v1/learning-resources/")):
+        if request.url.path == "/v1/roles" or request.url.path.startswith(
+            ("/v1/privacy/", "/v1/admin/", "/v1/learning-resources/", "/v1/roles/")
+        ):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
         return response

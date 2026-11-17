@@ -186,6 +186,9 @@ class PersonalDeletionReceipt(Base):
     owner_id: Mapped[UUID] = mapped_column(primary_key=True)
     request_id: Mapped[UUID] = mapped_column(primary_key=True)
     state: Mapped[str] = mapped_column(String(16))
+    authorization_xid: Mapped[str] = mapped_column(
+        String(32), server_default=text("pg_current_xact_id()::text")
+    )
     requested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

@@ -782,6 +782,49 @@ class ResearchRun(Base):
     )
 
 
+class TaskUserQuestions(Base):
+    __tablename__ = "task_user_questions"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    task_id: Mapped[UUID]
+    run_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID]
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
+    plan_digest: Mapped[str] = mapped_column(String(64))
+    questions_json: Mapped[list] = mapped_column(JSONB)
+    answers_json: Mapped[list] = mapped_column(JSONB, server_default="[]")
+    submitted_request_id: Mapped[UUID | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "task_id", "run_id"],
+            ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
+            name="fk_task_questions_run",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_task_questions_owner",
+        ),
+        CheckConstraint("revision BETWEEN 1 AND 100001", name="ck_task_questions_revision"),
+        CheckConstraint("plan_digest ~ '^[0-9a-f]{64}$'", name="ck_task_questions_digest"),
+        CheckConstraint(
+            "jsonb_typeof(questions_json)='array' AND jsonb_array_length(questions_json) BETWEEN 1 AND 8",
+            name="ck_task_questions_questions",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(answers_json)='array' AND jsonb_array_length(answers_json)<=8 "
+            "AND octet_length(answers_json::text)<=150000",
+            name="ck_task_questions_answers",
+        ),
+        CheckConstraint(
+            "(submitted_at IS NULL)=(submitted_request_id IS NULL)",
+            name="ck_task_questions_submission",
+        ),
+    )
+
+
 class ResearchTaskEvent(Base):
     __tablename__ = "research_task_events"
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)

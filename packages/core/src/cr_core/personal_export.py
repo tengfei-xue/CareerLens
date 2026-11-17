@@ -88,6 +88,12 @@ _SECTIONS = {
                t.cancel_requested,t.pause_requested,t.created_at,t.updated_at
         FROM research_tasks t WHERE {_OWNED_TASK} ORDER BY t.created_at,t.id
     """,
+    "task_answers": """
+        SELECT task_id,run_id,revision,plan_digest,questions_json AS questions,
+               answers_json AS answers,created_at,updated_at,submitted_at
+        FROM task_user_questions WHERE workspace_id=:workspace AND owner_id=:actor
+        ORDER BY created_at,run_id
+    """,
     "runs": f"""
         SELECT r.id,r.task_id,r.parent_run_id,r.generation,r.status,r.graph_version,
                r.input_snapshot,r.budget,r.resume_no,r.started_at,r.finished_at,

@@ -6,6 +6,7 @@ import re
 import socket
 import ssl
 import threading
+import time
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 
@@ -15,6 +16,9 @@ from cr_core.sources.snapshot import SourceError
 HOST = "api.github.com"
 MAX_BYTES = 512_000
 REQUEST_SECONDS = 12
+DNS_SECONDS = 3
+CONNECT_SECONDS = 3
+_dns_slots = threading.BoundedSemaphore(2)
 # Only public technical topics leave the service. Role/resume prose never does.
 TOPICS = (
     "LangGraph",
@@ -66,6 +70,49 @@ def discovery_topics(context: dict) -> list[str]:
     return result[:6]
 
 
+def _resolve_addresses() -> tuple[str, ...]:
+    # OS DNS cannot be cancelled. At most two daemon resolvers may remain pending;
+    # callers stop waiting after three seconds and never accumulate more threads.
+    if not _dns_slots.acquire(blocking=False):
+        raise LearningDiscoveryError("learning_search_unavailable")
+    done = threading.Event()
+    outcome = []
+
+    def resolve():
+        try:
+            outcome.append(resolve_public_addresses(HOST))
+        except (SourceError, OSError, ValueError):
+            pass
+        finally:
+            _dns_slots.release()
+            done.set()
+
+    try:
+        threading.Thread(target=resolve, daemon=True, name="learning-dns").start()
+    except RuntimeError:
+        _dns_slots.release()
+        raise LearningDiscoveryError("learning_search_unavailable") from None
+    if not done.wait(DNS_SECONDS) or not outcome:
+        raise LearningDiscoveryError("learning_search_unavailable")
+    return outcome[0]
+
+
+def _connect_addresses(addresses: tuple[str, ...]) -> socket.socket:
+    deadline = time.monotonic() + CONNECT_SECONDS
+    for index, address in enumerate(addresses):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            return socket.create_connection(
+                (address, 443),
+                timeout=min(1, remaining) if index < len(addresses) - 1 else remaining,
+            )
+        except OSError:
+            continue
+    raise LearningDiscoveryError("learning_search_unavailable")
+
+
 def _read_search(topic: str) -> bytes:
     target = "/search/repositories?" + urlencode(
         {
@@ -74,11 +121,7 @@ def _read_search(topic: str) -> bytes:
             "page": 1,
         }
     )
-    try:
-        addresses = resolve_public_addresses(HOST)
-        raw = socket.create_connection((addresses[0], 443), timeout=3)
-    except (SourceError, OSError):
-        raise LearningDiscoveryError("learning_search_unavailable") from None
+    raw = _connect_addresses(_resolve_addresses())
     connection = http.client.HTTPSConnection(HOST, timeout=3)
     sockets = [raw]
 

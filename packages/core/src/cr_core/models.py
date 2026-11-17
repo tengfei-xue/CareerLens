@@ -180,6 +180,30 @@ class PersonalDataFence(Base):
     )
 
 
+class PersonalDeletionReceipt(Base):
+    __tablename__ = "personal_deletion_receipts"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    request_id: Mapped[UUID] = mapped_column(primary_key=True)
+    state: Mapped[str] = mapped_column(String(16))
+    requested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_personal_deletion_receipts_owner",
+        ),
+        CheckConstraint(
+            "(state='started' AND completed_at IS NULL) OR "
+            "(state='completed' AND completed_at IS NOT NULL)",
+            name="ck_personal_deletion_receipts_state",
+        ),
+    )
+
+
 class Source(Record, Base):
     __tablename__ = "sources"
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"))

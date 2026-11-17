@@ -92,6 +92,24 @@ def _digest(request: SaveRole) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _retained_source(request: SaveRole, version: RoleVersion | None) -> SaveRole:
+    # Public callers never supply platform provenance. Only the server may
+    # retain it for unchanged content, such as archive/restore operations.
+    if (
+        isinstance(request, SaveUserRole)
+        and version is not None
+        and version.source_kind == "platform"
+    ):
+        content = _content(request)
+        previous = _content_from_version(version)
+        for key in ("archived", "source_kind"):
+            content.pop(key)
+            previous.pop(key)
+        if content == previous:
+            return SaveRole.model_validate({**request.model_dump(), "source_kind": "platform"})
+    return request
+
+
 def _view(version: RoleVersion) -> dict:
     return {
         "id": version.role_id,
@@ -150,7 +168,6 @@ def get_role(engine, identity: WorkspaceContext, role_id: UUID) -> dict | None:
 
 
 def save_role(engine, identity: WorkspaceContext, request: SaveRole) -> dict:
-    digest = _digest(request)
     with workspace_session(engine, identity) as session:
         session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
@@ -164,6 +181,7 @@ def save_role(engine, identity: WorkspaceContext, request: SaveRole) -> dict:
             )
         )
         if replay is not None:
+            digest = _digest(_retained_source(request, replay))
             if replay.role_id != request.role_id or replay.content_sha256 != digest:
                 raise RoleError("role_request_id_conflict")
             return _view(replay)
@@ -185,6 +203,8 @@ def save_role(engine, identity: WorkspaceContext, request: SaveRole) -> dict:
             raise RoleError("role_revision_limit")
         if current is None and request.archived:
             raise RoleError("role_not_found")
+        request = _retained_source(request, current)
+        digest = _digest(request)
 
         version = RoleVersion(
             id=uuid4(),

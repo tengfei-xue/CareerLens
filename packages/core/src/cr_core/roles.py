@@ -32,6 +32,15 @@ class SaveRole(BaseModel):
     archived: bool = False
     description: str = Field(min_length=1, max_length=12000)
 
+    @field_validator("title", "company", "location", "source_url", "description", mode="before")
+    @classmethod
+    def require_storable_text(cls, value):
+        if isinstance(value, str) and any(
+            char == "\x00" or 0xD800 <= ord(char) <= 0xDFFF for char in value
+        ):
+            raise ValueError("text contains unsupported characters")
+        return value
+
     @field_validator("title", "description")
     @classmethod
     def require_nonblank(cls, value: str) -> str:

@@ -58,6 +58,8 @@ def _required_text(row: dict, key: str, limit: int) -> str:
     plain = _plain_text(value).strip()
     if not plain:
         raise ValueError("empty field")
+    if any(char == "\x00" or 0xD800 <= ord(char) <= 0xDFFF for char in plain):
+        raise ValueError("invalid text")
     return plain
 
 

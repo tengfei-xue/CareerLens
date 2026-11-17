@@ -1,6 +1,7 @@
 import type { PreparationDeliverable } from "./roles-api";
 import { parseTaskActivity } from "./task-activity.ts";
 import { parsePreparationReport, type PreparationReport } from "./preparation-report.ts";
+import { parseModelRecovery, parseRecoveryAttempt, parseRecoveryReceipt, type ModelRecoveryAttempt } from "./model-recovery.ts";
 
 const API_ORIGIN = "http://127.0.0.1:8000";
 
@@ -101,6 +102,18 @@ export async function resumeResearchTask(taskId: string, expectedVersion: number
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ expected_version: expectedVersion }),
   });
+}
+
+export async function fetchModelRecovery(taskId: string) {
+  return parseModelRecovery(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/model-publish-recovery`), taskId);
+}
+
+export async function recoverModelPublication(attempt: ModelRecoveryAttempt) {
+  const valid = parseRecoveryAttempt(attempt, attempt.taskId);
+  return parseRecoveryReceipt(await request(`/v1/research-tasks/${encodeURIComponent(valid.taskId)}/model-publish-recovery`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ run_id: valid.runId, request_id: valid.requestId, expected_resume_no: valid.resumeNo }),
+  }), valid);
 }
 
 function record(value: unknown): Record<string, unknown> {

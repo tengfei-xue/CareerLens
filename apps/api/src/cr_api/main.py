@@ -89,6 +89,7 @@ from cr_core.saved_resources import (
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext
+from cr_core.worker_presence import read_worker_presence
 from fastapi import APIRouter, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
@@ -1013,6 +1014,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # Permission is checked before probing infrastructure. Network I/O is
             # outside the short workspace transaction and never inspects user data.
             redis_ok = await run_in_threadpool(redis_reachable, settings)
+            worker_presence = (
+                await run_in_threadpool(read_worker_presence, settings.redis_url.get_secret_value())
+                if redis_ok
+                else "unavailable"
+            )
         return {
             **snapshot,
             "identity_mode": "controlled_local",
@@ -1020,7 +1026,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "api": "ready",
                 "database": "ready",
                 "redis": "ready" if redis_ok else "unavailable",
-                "worker_heartbeat": "unknown",
+                "worker_heartbeat": worker_presence,
             },
             "connections": {"recruitment": "not_configured", "learning_search": "not_configured"},
             "access_audit": "ready",

@@ -26,7 +26,11 @@ from cr_core.memory.service import (
     select_facts,
 )
 from cr_core.operations import get_operations_access, get_operations_snapshot
-from cr_core.personal_deletion import PersonalDeletionError, preview_personal_deletion
+from cr_core.personal_deletion import (
+    PersonalDeletionError,
+    erase_personal_data,
+    preview_personal_deletion,
+)
 from cr_core.personal_export import PersonalExportError, export_personal_data
 from cr_core.preferences import (
     PreferenceConflict,
@@ -128,6 +132,11 @@ class SaveDiscoveredRole(BaseModel):
     request_id: UUID = Field(strict=False)
     provider_id: str = Field(pattern=r"^[1-9][0-9]{0,11}$")
     candidate_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class PersonalDeletionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    request_id: UUID = Field(strict=False)
 
 
 class Health(BaseModel):
@@ -267,6 +276,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     resume_slots = asyncio.Semaphore(2)
     personal_export_slots = asyncio.Semaphore(1)
     personal_deletion_preview_slots = asyncio.Semaphore(1)
+    personal_deletion_slots = asyncio.Semaphore(1)
     operations_slots = asyncio.Semaphore(2)
     learning_search_slots = asyncio.Semaphore(2)
     role_discovery_slots = asyncio.Semaphore(2)
@@ -382,6 +392,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(PersonalDeletionError)
     async def personal_deletion_error(request: Request, exc: PersonalDeletionError):
         code = str(exc)
+        blockers = {
+            "tasks_must_stop": "Tasks must finish before your data can be deleted",
+            "model_request_in_flight": "A model request must finish before your data can be deleted",
+            "model_usage_requires_reconciliation": "Model usage must be reconciled before your data can be deleted",
+            "linked_sources_require_ownership_review": "Linked source ownership must be reviewed before deletion",
+            "background_work_must_finish": "Background processing must finish before deletion",
+            "linked_records_require_ownership_review": "Linked records require an ownership review before deletion",
+        }
+        if code in blockers:
+            return error(request, 409, code.upper(), blockers[code])
+        if code == "personal_deletion_busy":
+            response = error(
+                request,
+                409,
+                "PERSONAL_DELETION_BUSY",
+                "Personal data is being changed; retry shortly",
+            )
+            response.headers["Retry-After"] = "3"
+            return response
+        if code == "personal_deletion_unavailable":
+            return error(
+                request,
+                503,
+                "PERSONAL_DELETION_UNAVAILABLE",
+                "Personal data deletion is unavailable",
+            )
         if code not in {
             "personal_deletion_preview_timeout",
             "personal_deletion_preview_unavailable",
@@ -788,6 +824,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return response
         async with personal_deletion_preview_slots:
             return await run_in_threadpool(preview_personal_deletion, engine, identity)
+
+    @app.post("/v1/privacy/deletion")
+    async def delete_personal_data(
+        payload: PersonalDeletionRequest,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        if personal_deletion_slots.locked():
+            response = error(
+                request, 429, "PERSONAL_DELETION_BUSY", "A deletion is already in progress"
+            )
+            response.headers["Retry-After"] = "3"
+            return response
+        async with personal_deletion_slots:
+            return await run_in_threadpool(
+                erase_personal_data, engine, identity, payload.request_id
+            )
 
     @app.post("/v1/privacy/export", response_class=Response)
     async def download_personal_data(

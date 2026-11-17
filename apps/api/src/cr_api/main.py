@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -7,6 +8,11 @@ from uuid import UUID, uuid4
 from cr_core.access_audit import list_access_events, record_access_decision
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
+from cr_core.learning_discovery import (
+    LearningDiscoveryError,
+    discovery_topics,
+    search_learning_repositories,
+)
 from cr_core.memory.service import (
     CorrectFact,
     CreateFact,
@@ -124,6 +130,12 @@ class ParseRoleUrl(BaseModel):
         return value
 
 
+class DiscoverLearningResources(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    role_id: UUID = Field(strict=False)
+    topic: StrictStr | None = Field(default=None, min_length=1, max_length=32)
+
+
 class ErrorDetail(BaseModel):
     code: str
     message: str
@@ -237,6 +249,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     resume_slots = asyncio.Semaphore(2)
     personal_export_slots = asyncio.Semaphore(1)
     operations_slots = asyncio.Semaphore(2)
+    learning_search_slots = asyncio.Semaphore(2)
+    next_learning_search = 0.0
 
     def controlled_identity() -> WorkspaceContext:
         if not settings.local_research_api_enabled:
@@ -297,7 +311,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.error("request_failed request_id=%s", request.state.request_id)
             response = error(request, 500, "INTERNAL_ERROR", "Internal service error")
         response.headers["X-Request-ID"] = request.state.request_id
-        if request.url.path.startswith(("/v1/privacy/", "/v1/admin/")):
+        if request.url.path.startswith(("/v1/privacy/", "/v1/admin/", "/v1/learning-resources/")):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
         return response
@@ -324,6 +338,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         code = str(exc) if str(exc) in statuses else "personal_export_unavailable"
         status, message = statuses[code]
         return error(request, status, code.upper(), message)
+
+    @app.exception_handler(LearningDiscoveryError)
+    async def learning_discovery_error(request: Request, exc: LearningDiscoveryError):
+        statuses = {
+            "learning_topic_invalid": 422,
+            "learning_search_rate_limited": 429,
+            "learning_search_invalid_response": 502,
+            "learning_search_unavailable": 503,
+        }
+        code = exc.code if exc.code in statuses else "learning_search_unavailable"
+        return error(request, statuses[code], code.upper(), "Learning resource search failed")
 
     @app.exception_handler(ResearchTaskError)
     async def plan_error(request: Request, exc: ResearchTaskError):
@@ -719,6 +744,51 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(save_preferences, engine, controlled_identity(), payload)
+
+    @app.get("/v1/learning-resources/context/{role_id}")
+    async def learning_resource_context(role_id: UUID, request: Request):
+        require_local_host(request)
+        context = await run_in_threadpool(
+            get_role_preparation_context, engine, controlled_identity(), role_id
+        )
+        return {
+            "provider": "github-public-repositories",
+            "role_id": role_id,
+            "role_revision": context["role"]["revision"],
+            "profile_revision": context["profile"]["revision"],
+            "topics": discovery_topics(context),
+        }
+
+    @app.post("/v1/learning-resources/discover")
+    async def discover_learning_resources(
+        payload: DiscoverLearningResources,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        nonlocal next_learning_search
+        require_local_write_origin(request, origin)
+        context = await run_in_threadpool(
+            get_role_preparation_context, engine, controlled_identity(), payload.role_id
+        )
+        topics = discovery_topics(context)
+        topic = payload.topic or next(iter(topics), None)
+        if topic is None or topic not in topics:
+            raise LearningDiscoveryError("learning_topic_invalid")
+        # Anonymous provider quota: no unbounded queue and at most one new request/10s
+        # per API process. Multiple replicas still share GitHub's upstream quota.
+        if learning_search_slots.locked() or time.monotonic() < next_learning_search:
+            response = error(request, 429, "LEARNING_SEARCH_RATE_LIMITED", "Retry search later")
+            response.headers["Retry-After"] = "10"
+            return response
+        next_learning_search = time.monotonic() + 10
+        async with learning_search_slots:
+            result = await run_in_threadpool(search_learning_repositories, topic)
+        return {
+            **result,
+            "role_id": payload.role_id,
+            "role_revision": context["role"]["revision"],
+            "profile_revision": context["profile"]["revision"],
+        }
 
     @app.get("/v1/saved-resources")
     async def read_saved_resources(

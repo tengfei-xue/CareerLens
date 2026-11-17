@@ -75,6 +75,7 @@ from cr_core.profile import (
 from cr_core.research.activity import MAX_SEQUENCE, list_task_activity
 from cr_core.research.catalog import list_task_catalog
 from cr_core.research.model_plans import get_model_plan
+from cr_core.research.model_resume import get_model_publish_recovery, resume_model_publish
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
 from cr_core.research.report import ReportError, load_task_report
@@ -241,6 +242,13 @@ class ResumeResearchTask(BaseModel):
     expected_version: StrictInt = Field(ge=1, le=2147483647)
 
 
+class ResumeModelPublish(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    run_id: UUID = Field(strict=False)
+    request_id: UUID = Field(strict=False)
+    expected_resume_no: StrictInt = Field(ge=0, lt=2147483647)
+
+
 LOCAL_WEB_ORIGIN = "http://127.0.0.1:3000"
 
 
@@ -345,8 +353,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.error("request_failed request_id=%s", request.state.request_id)
             response = error(request, 500, "INTERNAL_ERROR", "Internal service error")
         response.headers["X-Request-ID"] = request.state.request_id
-        if request.url.path == "/v1/roles" or request.url.path.startswith(
-            ("/v1/privacy/", "/v1/admin/", "/v1/learning-resources/", "/v1/roles/")
+        if (
+            request.url.path == "/v1/roles"
+            or request.url.path.startswith(
+                ("/v1/privacy/", "/v1/admin/", "/v1/learning-resources/", "/v1/roles/")
+            )
+            or request.url.path.endswith("/model-publish-recovery")
         ):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
@@ -1468,6 +1480,49 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
             raise
         return Response(status_code=204)
+
+    @app.get("/v1/research-tasks/{task_id}/model-publish-recovery")
+    async def model_publish_recovery(task_id: UUID, request: Request):
+        require_local_host(request)
+        identity = controlled_identity()
+        try:
+            return await run_in_threadpool(get_model_publish_recovery, engine, identity, task_id)
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
+            raise
+
+    @app.post("/v1/research-tasks/{task_id}/model-publish-recovery")
+    async def recover_model_publish(
+        task_id: UUID,
+        payload: ResumeModelPublish,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        try:
+            return await run_in_threadpool(
+                resume_model_publish,
+                engine,
+                identity,
+                task_id,
+                payload.run_id,
+                str(payload.request_id),
+                expected_resume_no=payload.expected_resume_no,
+            )
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
+            if exc.code in {
+                "resume_key_conflict",
+                "resume_generation_conflict",
+                "model_publish_not_eligible",
+                "task_cancelled",
+                "task_paused",
+            }:
+                return error(request, 409, exc.code.upper(), "Recovery requires a fresh status")
+            raise
 
     @app.get("/v1/research-tasks/{task_id}/activity")
     async def research_task_activity(

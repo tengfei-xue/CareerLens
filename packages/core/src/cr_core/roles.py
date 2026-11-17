@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 
 from cr_core.models import RoleVersion
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -149,13 +150,11 @@ def list_roles(engine, identity: WorkspaceContext, *, archived: bool = False) ->
                 RoleVersion.workspace_id == identity.workspace_id,
                 RoleVersion.owner_id == identity.actor_id,
             )
+            .ext(distinct_on(RoleVersion.role_id))
             .order_by(RoleVersion.role_id, RoleVersion.revision.desc())
         ).all()
-        latest = {}
-        for version in versions:
-            latest.setdefault(version.role_id, _view(version))
         return sorted(
-            [role for role in latest.values() if role["archived"] == archived],
+            [_view(version) for version in versions if version.archived == archived],
             key=lambda role: (role["created_at"], str(role["id"])),
             reverse=True,
         )

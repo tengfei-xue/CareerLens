@@ -3,7 +3,7 @@ from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
 
-BASELINE_REVISION = "0043_delete_check"
+BASELINE_REVISION = "0044_personal_erasure"
 
 
 def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: int = 5) -> Engine:

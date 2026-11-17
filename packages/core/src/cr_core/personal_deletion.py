@@ -1,13 +1,61 @@
-"""Owner-scoped deletion impact checks. A preview never erases or stops work."""
+"""Owner-scoped deletion impact checks and atomic erasure."""
+
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from cr_core.tenancy import WorkspaceContext, workspace_session
+from cr_core.tenancy import WorkspaceContext, require_application_role, workspace_session
 
 
 class PersonalDeletionError(ValueError):
     pass
+
+
+def erase_personal_data(engine, identity: WorkspaceContext, request_id: UUID) -> dict:
+    """Dedicated transaction: exclusive erasure fence precedes all content reads.
+
+    Do not call through workspace_session: its initial shared lock would require
+    a lock upgrade and could deadlock concurrent erasers. The SQL entrypoint
+    verifies active membership, blockers and ownership before any deletion.
+    """
+    if not isinstance(identity, WorkspaceContext) or not isinstance(request_id, UUID):
+        raise ValueError("Explicit validated identity and request UUID are required")
+    try:
+        with engine.begin() as connection:
+            require_application_role(connection)
+            connection.exec_driver_sql("SET LOCAL statement_timeout='12000ms'")
+            connection.execute(
+                text(
+                    "SELECT set_config('cr.workspace_id',:workspace,true),"
+                    "set_config('cr.actor_id',:actor,true)"
+                ),
+                {"workspace": str(identity.workspace_id), "actor": str(identity.actor_id)},
+            )
+            receipt = connection.scalar(
+                text("SELECT public.cr_erase_personal_data(:request)"), {"request": request_id}
+            )
+        return receipt
+    except DBAPIError as exc:
+        state = getattr(exc.orig, "sqlstate", None)
+        blocker = getattr(getattr(exc.orig, "diag", None), "message_primary", "")
+        if state == "P0409" and blocker in {
+            "tasks_must_stop",
+            "model_request_in_flight",
+            "model_usage_requires_reconciliation",
+            "linked_sources_require_ownership_review",
+            "background_work_must_finish",
+            "linked_records_require_ownership_review",
+        }:
+            raise PersonalDeletionError(blocker) from None
+        if state == "42501":
+            raise PermissionError("No active membership in workspace") from None
+        code = (
+            "personal_deletion_busy"
+            if state in {"55P03", "57014", "40001", "40P01"}
+            else "personal_deletion_unavailable"
+        )
+        raise PersonalDeletionError(code) from None
 
 
 _OWNED = "workspace_id=:workspace AND owner_id=:actor"

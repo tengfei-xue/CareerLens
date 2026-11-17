@@ -166,6 +166,20 @@ class AdminAccessEvent(Base):
     )
 
 
+class PersonalDataFence(Base):
+    __tablename__ = "personal_data_fences"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    last_erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_personal_data_fences_owner",
+        ),
+    )
+
+
 class Source(Record, Base):
     __tablename__ = "sources"
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"))

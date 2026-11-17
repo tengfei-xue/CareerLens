@@ -69,6 +69,10 @@ def workspace_session(
             {"id": identity.workspace_id},
         ).scalar_one():
             raise PermissionError("No active membership in workspace")
+        if not read_only:
+            # Hold through the outer commit, before reading any owner content.
+            # A later erasure must wait for this transaction and its writes.
+            connection.execute(text("SELECT public.cr_personal_data_write_lock()"))
         with Session(
             bind=connection, expire_on_commit=False, join_transaction_mode="create_savepoint"
         ) as session:

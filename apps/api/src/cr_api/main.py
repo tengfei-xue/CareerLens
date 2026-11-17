@@ -971,10 +971,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         identity = controlled_identity()
-        candidate = await role_discovery.candidate(payload.provider_id)
-        result = await run_in_threadpool(
-            save_discovered_role, engine, identity, candidate, payload.request_id
-        )
+        if role_discovery_slots.locked():
+            return error(request, 429, "ROLE_DISCOVERY_BUSY", "Role discovery is busy")
+        async with role_discovery_slots:
+            candidate = await role_discovery.candidate(payload.provider_id)
+            result = await run_in_threadpool(
+                save_discovered_role, engine, identity, candidate, payload.request_id
+            )
         return result
 
     @app.post("/v1/roles/parse")

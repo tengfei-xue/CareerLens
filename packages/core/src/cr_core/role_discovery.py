@@ -159,15 +159,20 @@ class JobicyDiscovery:
         self._checked_at: str | None = None
         self._expires = 0.0
         self._retry_after = 0.0
+        self._failure = "role_discovery_unavailable"
 
     async def feed(self) -> tuple[list[dict], str]:
         async with self._lock:
             if self._jobs is not None and time.monotonic() < self._expires:
                 return self._jobs, self._checked_at
             if time.monotonic() < self._retry_after:
-                raise RoleDiscoveryError("role_discovery_rate_limited")
+                raise RoleDiscoveryError(self._failure)
             self._retry_after = time.monotonic() + 60
-            jobs = parse_jobicy(await _fetch_jobicy())
+            try:
+                jobs = parse_jobicy(await _fetch_jobicy())
+            except RoleDiscoveryError as exc:
+                self._failure = exc.code
+                raise
             self._jobs = jobs
             self._checked_at = datetime.now(UTC).isoformat()
             self._expires = time.monotonic() + CACHE_SECONDS

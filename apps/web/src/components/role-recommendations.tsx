@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { SectionHead } from "./ui/page-header";
 import SideDrawer from "./ui/overlays";
 import { EmptyState, ErrorNotice } from "./ui/states";
-import { discoverRoles, RoleApiError, saveDiscoveredRole, type DiscoveredRole, type RoleDiscovery, type RoleRecord } from "../lib/roles-api";
+import { discoverRoles, fetchRoles, RoleApiError, saveDiscoveredRole, type DiscoveredRole, type RoleDiscovery, type RoleRecord } from "../lib/roles-api";
 
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
@@ -29,10 +29,20 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
   const [location, setLocation] = useState("");
   const [selected, setSelected] = useState<DiscoveredRole | null>(null);
   const [saved, setSaved] = useState<Record<string, RoleRecord>>({});
+  const [knownRoles, setKnownRoles] = useState<RoleRecord[]>([]);
+  const [knownError, setKnownError] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
+
+  useEffect(() => {
+    let active = true;
+    void Promise.all([fetchRoles(), fetchRoles(true)]).then(([current, archived]) => {
+      if (active) { setKnownRoles([...current, ...archived]); setKnownError(false); }
+    }).catch(() => { if (active) setKnownError(true); });
+    return () => { active = false; };
+  }, [refresh]);
 
   useEffect(() => {
     if (!ready || !target) return;
@@ -61,7 +71,7 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
   }
 
   function actions(item: DiscoveredRole) {
-    const record = saved[item.provider_id];
+    const record = saved[item.provider_id] ?? knownRoles.find((role) => role.source_url === item.source_url);
     if (record?.archived) return <p className="role-discovery-saved" role="status">此岗位已归档，可在“我的岗位 → 已归档”恢复。</p>;
     return record ? <div className="role-discovery-actions">
       <span className="role-discovery-saved" role="status">已加入我的岗位</span>
@@ -87,6 +97,7 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
     {loading ? <p className="role-list-loading" role="status">正在获取公开岗位并对照个人背景…</p> : null}
     {error ? <ErrorNotice title={result ? "本次更新未完成，以下保留上次结果" : "推荐岗位暂不可用"}>{error}</ErrorNotice> : null}
     {saveError ? <p className="field-error" role="alert">{saveError}</p> : null}
+    {knownError ? <p role="status">暂时无法核对已收藏岗位，可更新推荐后重试。重复加入不会覆盖已有岗位。</p> : null}
     {!ready ? <p role="status">等待个人背景读取完成…</p> : !target ? <EmptyState title="先设置求职方向" actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}>保存求职方向和个人经历后，系统会自动获取相关岗位。</EmptyState> : null}
     {result ? <>
       <div className="role-discovery-filters">

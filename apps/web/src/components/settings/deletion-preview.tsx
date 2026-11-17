@@ -34,7 +34,7 @@ export default function DeletionPreview() {
     }
   }
 
-  return <div>
+  return <div className="settings-deletion">
     <div className="settings-data-action">
       <div><strong>删除服务端个人数据</strong><p id="deletion-description">先查看当前工作区中属于你的数据和需要处理的事项。查询只读取数量，不会删除数据或停止任务。</p><p>实际删除流程尚未开放，当前可查询影响范围。</p></div>
       <button type="button" className="btn btn-secondary" aria-describedby="deletion-description" aria-controls="deletion-preview" aria-expanded={Boolean(preview)} disabled={loading} aria-busy={loading} onClick={check}>{loading ? "正在查询…" : error ? "重试查询" : preview ? "重新查询范围" : "查看删除范围"}</button>

@@ -36,6 +36,10 @@
 .settings-data-use dd { margin: 0; font-size: var(--text-13); color: var(--ink-secondary); line-height: var(--line-prose); }
 .settings-data-action { display: flex; justify-content: space-between; align-items: start; gap: var(--space-6); }
 .settings-data-action + .settings-data-action { margin-top: var(--space-5); }
+.settings-deletion { margin-top: var(--space-5); }
+.settings-deletion h3 { margin: var(--space-5) 0 var(--space-3); font-size: var(--text-14); font-weight: var(--weight-section); }
+.settings-deletion .settings-data-use { margin-top: var(--space-4); }
+.settings-deletion ul { margin: 0; padding-left: var(--space-5); font-size: var(--text-13); color: var(--ink-secondary); line-height: var(--line-prose); }
 .settings-data-action a { display: inline-block; margin-top: var(--space-2); font-size: var(--text-13); }
 .settings-footer-note { margin: var(--space-5) 0 0; font-size: var(--text-12); color: var(--ink-muted); line-height: var(--line-prose); }
 .settings-clean-result { color: var(--action); }

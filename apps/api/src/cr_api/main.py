@@ -82,6 +82,7 @@ from cr_core.research.tasks import (
 )
 from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
 from cr_core.resume_profile import ConfirmResume, confirm_resume
+from cr_core.role_discovery import JobicyDiscovery, RoleDiscoveryError
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveUserRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
@@ -250,6 +251,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     personal_export_slots = asyncio.Semaphore(1)
     operations_slots = asyncio.Semaphore(2)
     learning_search_slots = asyncio.Semaphore(2)
+    role_discovery_slots = asyncio.Semaphore(2)
+    role_discovery = JobicyDiscovery()
     next_learning_search = 0.0
 
     def controlled_identity() -> WorkspaceContext:
@@ -395,6 +398,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def resume_error(request: Request, exc: ResumeImportError):
         status = 413 if exc.code == "resume_file_too_large" else 422
         response = error(request, status, exc.code.upper(), "Resume preview could not be created")
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(RoleDiscoveryError)
+    async def role_discovery_error(request: Request, exc: RoleDiscoveryError):
+        status = (
+            409
+            if exc.code.endswith(("target_required", "target_unsupported"))
+            else 429
+            if exc.code.endswith("rate_limited")
+            else 502
+        )
+        response = error(request, status, exc.code.upper(), "Role discovery could not be completed")
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -922,6 +938,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_roles(request: Request, archived: bool = False):
         require_local_host(request)
         return await run_in_threadpool(list_roles, engine, controlled_identity(), archived=archived)
+
+    @app.post("/v1/roles/discover")
+    async def discover_roles(
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        if role_discovery_slots.locked():
+            return error(request, 429, "ROLE_DISCOVERY_BUSY", "Role discovery is busy")
+        async with role_discovery_slots:
+            profile = await run_in_threadpool(get_profile, engine, identity)
+            result = await role_discovery.discover(profile)
+        return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
 
     @app.post("/v1/roles/parse")
     async def parse_role(

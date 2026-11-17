@@ -977,6 +977,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def require_admin_origin(request: Request) -> None:
         require_local_host(request)
+        if request.headers.get("sec-fetch-site") == "cross-site":
+            raise HTTPException(status_code=403, detail="Request origin rejected")
         if request.headers.get("origin") is not None:
             require_local_write_origin(request, request.headers.get("origin"))
 

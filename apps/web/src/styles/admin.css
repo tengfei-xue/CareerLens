@@ -71,6 +71,9 @@
 .account-menu-content p { margin: 4px 10px 8px; font-size: 12px; color: var(--ink-muted); }
 .account-menu-content a { display: block; padding: 10px; font-size: 14px; color: var(--ink); }
 .account-menu-content a:hover { background: var(--surface-muted); }
+.account-access-error { border-top: 1px solid var(--line); padding: 10px; }
+.account-access-error p { margin: 0; }
+.account-access-error button { font-size: 12px; }
 .admin-mobile-navigation { display: none; }
 @media (max-width: 1000px) { .admin-content { padding: 24px; } .admin-topbar { margin: 0 24px; } .admin-table td, .admin-table th { padding: 12px; } }
 @media (max-width: 720px) {

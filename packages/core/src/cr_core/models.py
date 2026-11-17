@@ -132,6 +132,40 @@ class Membership(Record, Base):
     )
 
 
+class AdminAccessEvent(Base):
+    __tablename__ = "admin_access_events"
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    workspace_id: Mapped[UUID]
+    actor_id: Mapped[UUID]
+    action: Mapped[str] = mapped_column(String(24))
+    decision: Mapped[str] = mapped_column(String(16))
+    role_at_access: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("clock_timestamp()")
+    )
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "actor_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_admin_access_events_member",
+        ),
+        CheckConstraint(
+            "action IN ('operations_view','audit_view')", name="ck_admin_access_events_action"
+        ),
+        CheckConstraint("decision IN ('allowed','denied')", name="ck_admin_access_events_decision"),
+        CheckConstraint(
+            "role_at_access IN ('owner','admin','member')", name="ck_admin_access_events_role"
+        ),
+        CheckConstraint(
+            "(decision='allowed' AND role_at_access IN ('owner','admin')) "
+            "OR (decision='denied' AND role_at_access='member')",
+            name="ck_admin_access_events_binding",
+        ),
+        Index("ix_admin_access_events_workspace", "workspace_id", "created_at", "id"),
+        Index("ix_admin_access_events_actor", "workspace_id", "actor_id", "created_at"),
+    )
+
+
 class Source(Record, Base):
     __tablename__ = "sources"
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"))

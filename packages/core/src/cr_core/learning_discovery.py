@@ -1,0 +1,211 @@
+"""Public GitHub repository metadata discovery; never fetch or execute repository content."""
+
+import http.client
+import json
+import re
+import socket
+import ssl
+import threading
+from datetime import UTC, datetime
+from urllib.parse import urlencode
+
+from cr_core.sources.acquire import resolve_public_addresses
+from cr_core.sources.snapshot import SourceError
+
+HOST = "api.github.com"
+MAX_BYTES = 512_000
+REQUEST_SECONDS = 12
+# Only public technical topics leave the service. Role/resume prose never does.
+TOPICS = (
+    "LangGraph",
+    "LangChain",
+    "FastAPI",
+    "Django",
+    "Flask",
+    "Python",
+    "PostgreSQL",
+    "MySQL",
+    "Redis",
+    "Kafka",
+    "Docker",
+    "Kubernetes",
+    "TypeScript",
+    "JavaScript",
+    "React",
+    "Vue",
+    "Next.js",
+    "Node.js",
+    "Spring",
+    "Java",
+    "Golang",
+    "Rust",
+    "PyTorch",
+    "TensorFlow",
+    "RAG",
+)
+
+
+class LearningDiscoveryError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def discovery_topics(context: dict) -> list[str]:
+    requirements = context["comparison"]["requirements"]
+    ordered = sorted(requirements, key=lambda row: row["status"] != "not_mentioned")
+    result = []
+    for row in ordered:
+        for topic in TOPICS:
+            if topic not in result and re.search(
+                r"(?<![A-Za-z0-9_])" + re.escape(topic) + r"(?![A-Za-z0-9_])",
+                row["text"],
+                re.IGNORECASE,
+            ):
+                result.append(topic)
+    return result[:6]
+
+
+def _read_search(topic: str) -> bytes:
+    target = "/search/repositories?" + urlencode(
+        {
+            "q": f"{topic} in:name,description,readme archived:false fork:false",
+            "per_page": 8,
+            "page": 1,
+        }
+    )
+    try:
+        addresses = resolve_public_addresses(HOST)
+        raw = socket.create_connection((addresses[0], 443), timeout=3)
+    except (SourceError, OSError):
+        raise LearningDiscoveryError("learning_search_unavailable") from None
+    connection = http.client.HTTPSConnection(HOST, timeout=3)
+    sockets = [raw]
+
+    def expire():
+        for active in tuple(sockets):
+            try:
+                active.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            active.close()
+
+    # Bounds headers and chunk framing too, including a peer that trickles bytes.
+    timer = threading.Timer(REQUEST_SECONDS, expire)
+    timer.daemon = True
+    timer.start()
+    response = None
+    try:
+        connection.sock = ssl.create_default_context().wrap_socket(raw, server_hostname=HOST)
+        sockets.append(connection.sock)
+        connection.sock.settimeout(3)
+        connection.request(
+            "GET",
+            target,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Accept-Encoding": "identity",
+                "User-Agent": "CR-PersonalAgent",
+                "X-GitHub-Api-Version": "2022-11-28",
+            },
+        )
+        response = connection.getresponse()
+        if response.status in {403, 429}:
+            raise LearningDiscoveryError("learning_search_rate_limited")
+        if response.status != 200:
+            raise LearningDiscoveryError("learning_search_unavailable")
+        if (
+            response.getheader("Content-Type", "").split(";")[0].strip() != "application/json"
+            or response.getheader("Content-Encoding", "identity").lower() != "identity"
+        ):
+            raise LearningDiscoveryError("learning_search_invalid_response")
+        length = response.getheader("Content-Length")
+        transfer = response.getheader("Transfer-Encoding")
+        if transfer is not None and (transfer.lower() != "chunked" or length is not None):
+            raise LearningDiscoveryError("learning_search_invalid_response")
+        if length is not None and (
+            not re.fullmatch(r"[0-9]{1,9}", length) or int(length) > MAX_BYTES
+        ):
+            raise LearningDiscoveryError("learning_search_invalid_response")
+        body = bytearray()
+        while block := response.read1(min(65536, MAX_BYTES + 1 - len(body))):
+            body.extend(block)
+            if len(body) > MAX_BYTES:
+                raise LearningDiscoveryError("learning_search_invalid_response")
+        if length is not None and len(body) != int(length):
+            raise LearningDiscoveryError("learning_search_invalid_response")
+        return bytes(body)
+    except (OSError, http.client.HTTPException):
+        raise LearningDiscoveryError("learning_search_unavailable") from None
+    finally:
+        timer.cancel()
+        if response is not None:
+            response.close()
+        connection.close()
+        raw.close()
+
+
+def search_learning_repositories(topic: str) -> dict:
+    if topic not in TOPICS:
+        raise LearningDiscoveryError("learning_topic_invalid")
+    try:
+        document = json.loads(_read_search(topic))
+        if (
+            not isinstance(document, dict)
+            or not isinstance(document.get("items"), list)
+            or len(document["items"]) > 8
+            or type(document.get("incomplete_results")) is not bool
+        ):
+            raise ValueError()
+        items = []
+        seen = set()
+        for row in document["items"]:
+            if not isinstance(row, dict):
+                raise ValueError()
+            name = row.get("full_name")
+            if (
+                not isinstance(name, str)
+                or not re.fullmatch(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}", name)
+                or name.split("/")[-1] in {".", ".."}
+            ):
+                raise ValueError()
+            if any(type(row.get(key)) is not bool for key in ("private", "archived", "fork")):
+                raise ValueError()
+            if row["private"] or row["archived"] or row["fork"] or name.lower() in seen:
+                continue
+            description = row.get("description")
+            language = row.get("language")
+            updated = row.get("updated_at")
+            if (
+                description is not None
+                and (not isinstance(description, str) or len(description) > 4000)
+                or language is not None
+                and (not isinstance(language, str) or len(language) > 80)
+                or not isinstance(updated, str)
+                or len(updated) > 40
+            ):
+                raise ValueError()
+            parsed = datetime.fromisoformat(updated.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                raise ValueError()
+            seen.add(name.lower())
+            items.append(
+                {
+                    "title": name,
+                    "url": "https://github.com/" + name,
+                    "description": (description or "")[:600],
+                    "language": language,
+                    "updated_at": updated,
+                }
+            )
+        return {
+            "provider": "github-public-repositories",
+            "topic": topic,
+            "checked_at": datetime.now(UTC).isoformat(),
+            "incomplete": document["incomplete_results"],
+            "items": items,
+        }
+    except LearningDiscoveryError:
+        raise
+    except (ValueError, TypeError, RecursionError, UnicodeError):
+        raise LearningDiscoveryError("learning_search_invalid_response") from None

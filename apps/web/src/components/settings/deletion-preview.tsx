@@ -9,6 +9,7 @@ const BLOCKER_MESSAGES: Record<DeletionBlocker, string> = {
   model_request_in_flight: "模型仍在处理请求，需要等待请求结束并确认结果。",
   model_usage_requires_reconciliation: "部分模型用量尚未确认，需要先完成用量核对。",
   linked_sources_require_ownership_review: "部分背景关联了资料原文件，需要先确认文件归属与清理范围。",
+  background_work_must_finish: "后台仍在处理或交接任务，需要等待处理结束后重新查询。",
 };
 
 export default function DeletionPreview() {
@@ -52,7 +53,7 @@ export default function DeletionPreview() {
           <div><dt>偏好与长期记忆</dt><dd>{preview.counts.preferences} 份偏好设置；{preview.memory_availability === "installed" ? `${preview.counts.memories} 条记忆` : "长期记忆尚未启用"}。</dd></div>
         </dl>
         <h3>删除前需要处理</h3>
-        {preview.blockers.length ? <><ul>{preview.blockers.map((code) => <li key={code}>{BLOCKER_MESSAGES[code]}</li>)}</ul><p><Link href="/research/history">查看准备任务 →</Link></p></> : <p>本次查询未发现进行中的任务、待确认用量或待核对文件。实际删除前仍需再次检查。</p>}
+        {preview.blockers.length ? <><ul>{preview.blockers.map((code) => <li key={code}>{BLOCKER_MESSAGES[code]}</li>)}</ul><p><Link href="/research/history">查看准备任务 →</Link></p></> : <p>本次查询未发现进行中的任务、后台处理、待确认用量或待核对文件。实际删除前仍需再次检查。</p>}
         <h3>不在本次范围内</h3>
         <p>共享资料原文件与索引、其他成员的数据、本浏览器记录、已经下载的导出文件、外部服务留存和备份。查询不代表这些副本已被清理。</p>
       </> : null}

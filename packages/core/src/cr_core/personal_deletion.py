@@ -35,6 +35,12 @@ _COUNTS = {
     "active_model_requests": f"SELECT count(*) FROM tool_attempts WHERE workspace_id=:workspace AND run_id IN ({_RUNS}) AND status='STARTED'",
     "unresolved_model_usage": f"SELECT count(*) FROM usage_ledger WHERE workspace_id=:workspace AND (cost_status<>'RECONCILED' OR held_cost_micro<>0) AND operation_id IN ({_OPERATIONS})",
     "linked_source_versions": f"SELECT count(DISTINCT source_version_id) FROM profile_versions WHERE {_OWNED} AND source_version_id IS NOT NULL",
+    "live_run_leases": f"SELECT count(*) FROM research_runs WHERE workspace_id=:workspace AND id IN ({_RUNS}) AND lease_until>transaction_timestamp()",
+    "live_outbox_claims": f"SELECT count(*) FROM research_outbox_events WHERE workspace_id=:workspace AND task_id IN ({_TASKS}) AND claim_until>transaction_timestamp()",
+    "model_budget_accounts": "SELECT count(*) FROM model_budget_accounts WHERE workspace_id=:workspace AND owner_actor_id=:actor",
+    "model_run_evidence_seal_items": f"SELECT count(*) FROM model_run_evidence_seal_items WHERE workspace_id=:workspace AND seal_id IN (SELECT id FROM model_run_evidence_seals WHERE workspace_id=:workspace AND task_id IN ({_TASKS}))",
+    "claims": f"SELECT count(*) FROM research_claims WHERE workspace_id=:workspace AND report_id IN (SELECT id FROM research_reports WHERE workspace_id=:workspace AND task_id IN ({_TASKS}))",
+    "citations": f"SELECT count(*) FROM research_citations WHERE workspace_id=:workspace AND report_id IN (SELECT id FROM research_reports WHERE workspace_id=:workspace AND task_id IN ({_TASKS}))",
 }
 for _table in (
     "research_outbox_events",
@@ -89,6 +95,8 @@ def preview_personal_deletion(engine, identity: WorkspaceContext) -> dict:
             blockers.append("model_usage_requires_reconciliation")
         if counts["linked_source_versions"]:
             blockers.append("linked_sources_require_ownership_review")
+        if counts["live_run_leases"] or counts["live_outbox_claims"]:
+            blockers.append("background_work_must_finish")
         return {
             "schema_version": "cr-personal-deletion-preview-v1",
             "scope": "current_user_in_current_workspace",

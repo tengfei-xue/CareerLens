@@ -7,10 +7,13 @@ const COUNT_KEYS = [
   "tool_operations", "model_run_consents", "model_run_evidence_seals",
   "model_report_publications", "checkpoint_blobs", "checkpoint_writes",
   "tool_operation_evidence", "tool_attempts", "approvals", "usage_ledger", "memories",
+  "live_run_leases", "live_outbox_claims", "model_budget_accounts",
+  "model_run_evidence_seal_items", "claims", "citations",
 ] as const;
 const BLOCKERS = [
   "tasks_must_stop", "model_request_in_flight", "model_usage_requires_reconciliation",
   "linked_sources_require_ownership_review",
+  "background_work_must_finish",
 ] as const;
 const EXCLUSIONS = [
   "shared_source_files_and_indexes", "other_members_data",
@@ -77,6 +80,7 @@ export async function requestDeletionPreview(signal?: AbortSignal): Promise<Pers
     [counts.active_model_requests as number, "model_request_in_flight"],
     [counts.unresolved_model_usage as number, "model_usage_requires_reconciliation"],
     [counts.linked_source_versions as number, "linked_sources_require_ownership_review"],
+    [(counts.live_run_leases as number) + (counts.live_outbox_claims as number), "background_work_must_finish"],
   ];
   if (needs.some(([count, blocker]) => Boolean(count) !== blockers.includes(blocker)) ||
       (data.memory_availability === "not_installed" && counts.memories !== 0)) throw invalid();

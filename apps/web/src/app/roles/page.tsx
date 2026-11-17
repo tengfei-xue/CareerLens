@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader, { SectionHead } from "../../components/ui/page-header";
 import SideDrawer from "../../components/ui/overlays";
+import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice } from "../../components/ui/states";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
@@ -246,25 +247,10 @@ export default function RolesPage() {
       </div>
 
       {tab === "recommended" ? (
-        <section className="recommendation-section" aria-labelledby="recommendation-title">
-          <SectionHead title={<span id="recommendation-title">为你寻找合适的岗位</span>} note="岗位方向确认后，推荐将结合个人背景与真实招聘信息。" />
-          <div className="recommendation-unavailable">
-            <div className="recommendation-mark" aria-hidden="true">CR</div>
-            <div>
-              <h2>岗位推荐暂未连接</h2>
-              <p>{profileReady && target ? "招聘平台采集服务尚未接入。你可以先添加招聘页面链接或手动录入岗位，保存后查看岗位准备入口。" : "完善个人背景并连接招聘平台后，这里会显示真实岗位、招聘来源和推荐理由。"}</p>
-              <span className="integration-state"><i aria-hidden="true" />招聘平台连接待配置</span>
-            </div>
-            <button className="btn btn-secondary" type="button" onClick={() => openDraft()}>添加一个岗位</button>
-          </div>
-          <div className="recommendation-columns" aria-hidden="true">
-            <span>岗位</span><span>公司与地点</span><span>招聘来源</span><span>岗位准备</span>
-          </div>
-          <EmptyState title="暂无可展示的推荐岗位">连接真实招聘来源后，岗位及其来源状态会显示在这里。也可以添加你已找到的岗位。</EmptyState>
-        </section>
+        <RoleRecommendations ready={profileReady} target={target ?? ""} onAdd={() => openDraft()} onSaved={() => setRefresh((value) => value + 1)} />
       ) : (
         <section className="saved-roles-section" aria-labelledby="saved-roles-title">
-          <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="你通过链接或手动方式添加的岗位。" action={<label className="role-search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />
+          <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<label className="role-search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />
           <div className="role-tabs" aria-label="归档筛选">
             <button type="button" aria-pressed={!archived} disabled={saving} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
             <button type="button" aria-pressed={archived} disabled={saving} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>

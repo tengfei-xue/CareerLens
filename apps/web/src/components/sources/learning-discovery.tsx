@@ -1,0 +1,106 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
+import { discoverLearningResources, fetchLearningContext, learningErrorMessage, type LearningContext, type LearningResource, type LearningResults } from "../../lib/learning-resources-api";
+import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
+import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
+
+export default function LearningDiscovery() {
+  const [roles, setRoles] = useState<RoleRecord[] | null>(null);
+  const [roleId, setRoleId] = useState("");
+  const [context, setContext] = useState<LearningContext | null>(null);
+  const [topic, setTopic] = useState("");
+  const [results, setResults] = useState<LearningResults | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [saving, setSaving] = useState<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const busy = useRef(false);
+  const saveIds = useRef(new Map<string, string>());
+  useEffect(() => () => { controller.current?.abort(); }, []);
+
+  useEffect(() => {
+    let active = true;
+    setError("");
+    void fetchRoles().then((items) => {
+      if (active) { setRoles(items); setRoleId((current) => items.some((row) => row.id === current) ? current : items[0]?.id ?? ""); }
+    }).catch(() => { if (active) setError("暂时无法读取目标岗位，请重试。"); });
+    return () => { active = false; };
+  }, [refresh]);
+
+  useEffect(() => {
+    const request = new AbortController();
+    controller.current = request;
+    setContext(null); setResults(null); setTopic(""); setError(""); setNotice("");
+    setLoading(Boolean(roleId));
+    if (roleId) void fetchLearningContext(roleId, request.signal).then((value) => {
+      if (!request.signal.aborted) { setContext(value); setTopic(value.topics[0] ?? ""); }
+    }).catch((cause) => { if (!request.signal.aborted) setError(learningErrorMessage(cause)); })
+      .finally(() => { if (!request.signal.aborted) setLoading(false); });
+    return () => { request.abort(); controller.current?.abort(); busy.current = false; };
+  }, [roleId, refresh]);
+
+  async function search() {
+    if (!roleId || !topic || busy.current) return;
+    busy.current = true; controller.current?.abort();
+    const request = new AbortController(); controller.current = request;
+    setLoading(true); setError(""); setResults(null); setNotice("");
+    try { const value = await discoverLearningResources(roleId, topic, request.signal); if (!request.signal.aborted) setResults(value); }
+    catch (cause) { if (!request.signal.aborted) setError(learningErrorMessage(cause)); }
+    finally { if (!request.signal.aborted) { busy.current = false; setLoading(false); } }
+  }
+  async function save(item: LearningResource) {
+    if (saving) return;
+    setSaving(item.url); setNotice("");
+    const id = saveIds.current.get(item.url) ?? crypto.randomUUID(); saveIds.current.set(item.url, id);
+    try {
+      await saveResource(id, { expected_revision: 0, title: item.title.slice(0,160), url: item.url, category: "开源资料",
+        note: item.description, tags: results ? [results.topic] : [], source_id: null, source_version_id: null });
+      setSaved((current) => new Set([...current, item.url])); setNotice("已加入我的收藏。");
+    } catch (cause) { setNotice(resourceErrorMessage(cause)); }
+    finally { setSaving(null); }
+  }
+
+  return <section className="learning-discovery panel" aria-labelledby="learning-discovery-title">
+    <div className="learning-heading"><div><h2 id="learning-discovery-title">为目标岗位查找学习资料</h2>
+      <p>优先关注个人背景中尚未提及的技术要求；资料未提及不代表你不会。</p></div>
+      <span className="learning-scope">GitHub 公开仓库</span></div>
+    {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" /> : null}
+    {roles?.length === 0 ? <EmptyState title="先添加一个目标岗位" actions={<Link className="btn btn-primary" href="/roles">添加目标岗位</Link>}>
+      保存岗位和个人背景后，系统会从岗位要求中提取准备方向。
+    </EmptyState> : null}
+    {roles && roles.length > 0 ? <div className="learning-controls">
+      <label>目标岗位<select value={roleId} onChange={(event) => setRoleId(event.target.value)}>
+        {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
+      </select></label>
+      <label>准备方向<select value={topic} disabled={!context?.topics.length || loading} onChange={(event) => { setTopic(event.target.value); setResults(null); setError(""); }}>
+        {!context?.topics.length ? <option value="">{loading ? "正在提取准备方向…" : "暂无可检索的技术方向"}</option> : context.topics.map((value) => <option key={value}>{value}</option>)}
+      </select></label>
+      <button className="btn btn-primary" type="button" onClick={() => void search()} disabled={!topic || loading}>
+        {loading && context ? "正在查找…" : "查找资料"}</button>
+    </div> : null}
+    {error ? <ErrorNotice title="学习资料暂不可读">{error} <button type="button" className="link-action" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></ErrorNotice> : null}
+    {context && !context.topics.length && !loading ? <p className="learning-note">当前岗位尚未识别到支持的技术方向。你仍可在我的收藏中保存链接和笔记。</p> : null}
+    {context?.topics.length && !results && !loading && !error ? <p className="learning-note">已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。只向 GitHub 发送所选技术关键词。</p> : null}
+    {loading && context ? <LoadingRegion label="正在查找公开学习资料…" /> : null}
+    <p role="status" aria-live="polite" className="saved-notice">{notice}</p>
+    {results ? <div className="learning-results">
+      <div className="learning-result-summary"><h3>{results.topic} 资料候选</h3><span>{results.items.length} 项 · 更新于 {new Date(results.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      {results.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
+      {!results.items.length ? <EmptyState title="暂无匹配资料">试试其他准备方向，或在我的收藏中添加你找到的链接。</EmptyState> : <ul className="learning-resource-list">
+        {results.items.map((item) => <li key={item.url}><div className="learning-resource-body">
+          <a href={item.url} target="_blank" rel="noopener noreferrer" className="learning-resource-title">{item.title}</a>
+          <p>{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
+          <span className="learning-meta">{item.language ?? "未标注语言"} · 仓库更新 {item.updated_at.slice(0,10)}</span>
+        </div><button type="button" className="btn btn-secondary" disabled={saving !== null || saved.has(item.url)} onClick={() => void save(item)}>
+          {saved.has(item.url) ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</button></li>)}
+      </ul>}
+      <p className="learning-note">候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
+    </div> : null}
+  </section>;
+}

@@ -5,8 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import LibraryTabs from "../../components/sources/library-tabs";
+import LearningDiscovery from "../../components/sources/learning-discovery";
 import { SearchInput } from "../../components/ui/toolbar";
-import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import { EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
@@ -81,7 +82,8 @@ export default function SourcesLibraryPage() {
         actions={<button className="btn btn-primary" type="button" onClick={() => void load()}>重新扫描</button>}
       />
       <LibraryTabs />
-      <Callout title="自动查找暂未接通">联网检索服务配置完成后，可按目标岗位和准备方向自动查找资料。你现在可以收藏链接、写笔记，或查看下方已有成果使用过的资料。</Callout>
+      <LearningDiscovery />
+      <h2 className="source-history-heading">成果引用过的资料</h2>
       <div className="source-library-tools"><Link href="/sources/saved" className="btn btn-secondary">管理我的收藏</Link></div>
       <p className="saved-notice" role="status" aria-live="polite">{notice}</p>
 

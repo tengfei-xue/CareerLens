@@ -1,0 +1,62 @@
+const ORIGIN = process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:8000";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export type LearningContext = { provider: "github-public-repositories"; role_id: string; role_revision: number; profile_revision: number; topics: string[] };
+export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string };
+export type LearningResults = Omit<LearningContext, "topics"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
+export class LearningApiError extends Error {
+  readonly status: number;
+  constructor(status: number) { super("学习资料检索失败"); this.status = status; }
+}
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("资料格式无法识别");
+  return value as Record<string, unknown>;
+}
+function base(value: unknown, roleId: string) {
+  const row = object(value);
+  if (row.provider !== "github-public-repositories" || row.role_id !== roleId ||
+      !Number.isSafeInteger(row.role_revision) || (row.role_revision as number) < 1 ||
+      !Number.isSafeInteger(row.profile_revision) || (row.profile_revision as number) < 1) throw new Error("资料上下文已失效");
+  return row;
+}
+function text(value: unknown, max: number): value is string { return typeof value === "string" && value.length <= max; }
+async function request(path: string, signal: AbortSignal | undefined, body?: object): Promise<unknown> {
+  const response = await fetch(ORIGIN + path, {
+    cache: "no-store", credentials: "omit", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
+    ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
+  });
+  if (!response.ok) throw new LearningApiError(response.status);
+  return response.json();
+}
+export async function fetchLearningContext(roleId: string, signal?: AbortSignal): Promise<LearningContext> {
+  if (!UUID.test(roleId)) throw new Error("岗位编号无效");
+  const row = base(await request("/v1/learning-resources/context/" + roleId, signal), roleId);
+  if (!Array.isArray(row.topics) || row.topics.length > 6 || row.topics.some((topic) => !text(topic, 32) || !topic.trim()) ||
+      new Set(row.topics).size !== row.topics.length) throw new Error("学习方向无法识别");
+  return { provider: "github-public-repositories", role_id: roleId, role_revision: row.role_revision as number, profile_revision: row.profile_revision as number, topics: row.topics as string[] };
+}
+export async function discoverLearningResources(roleId: string, topic: string, signal?: AbortSignal): Promise<LearningResults> {
+  if (!UUID.test(roleId) || !text(topic, 32) || !topic.trim()) throw new Error("学习方向无效");
+  const row = base(await request("/v1/learning-resources/discover", signal, { role_id: roleId, topic }), roleId);
+  if (row.topic !== topic || !text(row.checked_at, 40) || !Number.isFinite(Date.parse(row.checked_at)) ||
+      typeof row.incomplete !== "boolean" || !Array.isArray(row.items) || row.items.length > 8) throw new Error("检索结果无法识别");
+  const items = row.items.map((value): LearningResource => {
+    const item = object(value);
+    if (!text(item.title, 201) || !/^[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(item.title) ||
+        [".", ".."].includes(item.title.split("/")[1]!) || item.url !== "https://github.com/" + item.title ||
+        !text(item.description, 600) || !(item.language === null || text(item.language, 80)) ||
+        !text(item.updated_at, 40) || !Number.isFinite(Date.parse(item.updated_at))) throw new Error("资料链接或内容无法识别");
+    return { title: item.title, url: item.url as string, description: item.description, language: item.language as string | null, updated_at: item.updated_at };
+  });
+  if (new Set(items.map((item) => item.url.toLowerCase())).size !== items.length) throw new Error("资料结果重复");
+  return { provider: "github-public-repositories", role_id: roleId, role_revision: row.role_revision as number, profile_revision: row.profile_revision as number,
+    topic, checked_at: row.checked_at, incomplete: row.incomplete, items };
+}
+export function learningErrorMessage(cause: unknown): string {
+  if (cause instanceof LearningApiError) {
+    if (cause.status === 429) return "检索过于频繁或来源额度暂时用完，请稍后重试。";
+    if (cause.status === 409) return "请先完善并保存个人背景，再查找适合你的学习资料。";
+    if (cause.status === 404) return "目标岗位已归档或不可读取，请重新选择岗位。";
+    if (cause.status === 422) return "岗位要求已更新，请重新选择准备方向。";
+  }
+  return "暂时无法查找公开资料，请检查连接后重试。";
+}

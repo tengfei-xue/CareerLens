@@ -41,7 +41,7 @@ export default function AccessAuditWorkspace() {
       <label>访问操作<select value={action} onChange={(event) => setAction(event.target.value as AuditAction | "")}><option value="">全部操作</option><option value="operations_view">查看运行状态</option><option value="audit_view">查看访问审计</option></select></label>
     </form>
     {loading ? <div className="admin-loading" role="status"><span className="admin-loading-marker" />正在校验权限并读取访问记录…</div> : null}
-    {error ? <section className="admin-access-error" role="alert"><Icon name={denied ? "lock" : "warning"} size={28} /><h2>{denied ? "无法访问管理员控制台" : "访问记录读取失败"}</h2><p>{operationsErrorMessage(error)}</p><div><button className="btn btn-secondary" type="button" onClick={refresh}>重新检查</button><Link className="btn btn-primary" href="/">返回个人工作区</Link></div></section> : null}
+    {error ? <section className="admin-access-error" role="alert"><Icon name={denied ? "lock" : "warning"} size={28} /><h2>{denied ? "无法访问管理员控制台" : "访问记录读取失败"}</h2><p>{operationsErrorMessage(error, "audit")}</p><div><button className="btn btn-secondary" type="button" onClick={refresh}>重新检查</button><Link className="btn btn-primary" href="/">返回个人工作区</Link></div></section> : null}
     {data ? <>
       <div className="admin-context"><span><Icon name="lock" size={17} />当前工作区 · 仅管理访问</span><span role="status">更新于 {time(data.checked_at)}</span></div>
       <Panel title="访问记录" caption="按访问时间从新到旧排列" bodyFull>

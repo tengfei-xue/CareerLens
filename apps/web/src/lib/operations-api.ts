@@ -84,12 +84,12 @@ export async function fetchAccessAudit(options: { cursor?: string; decision?: Au
   }
   return body as unknown as AccessAudit;
 }
-export function operationsErrorMessage(error: unknown): string {
+export function operationsErrorMessage(error: unknown, context: "operations" | "audit" = "operations"): string {
   if (error instanceof OperationsApiError) {
     if (error.status === 403) return "当前账号没有管理员权限，或权限已被撤销。";
-    if (error.status === 404) return "当前服务未启用运行管理，请检查本机工作区配置与服务版本。";
+    if (error.status === 404) return context === "audit" ? "当前服务未启用访问审计，请检查本机工作区配置与服务版本。" : "当前服务未启用运行管理，请检查本机工作区配置与服务版本。";
     if (error.status === 429) return "已有运行检查正在进行，请稍后重试。";
-    if (error.status === 0) return "运行数据校验未通过，请刷新重试。";
+    if (error.status === 0) return context === "audit" ? "访问记录校验未通过，请刷新重试。" : "运行数据校验未通过，请刷新重试。";
   }
-  return "暂时无法读取运行状态，请检查服务连接后重试。";
+  return context === "audit" ? "暂时无法读取访问记录，请检查服务连接后重试。" : "暂时无法读取运行状态，请检查服务连接后重试。";
 }

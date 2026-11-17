@@ -6,12 +6,13 @@ import json
 import re
 import time
 from datetime import UTC, datetime
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 import httpx
 
 from cr_core.preparation import compare_role_to_profile
 from cr_core.role_import import _plain_text
+from cr_core.roles import RoleError, SaveRole, get_role, save_role
 
 ENDPOINT = "https://jobicy.com/api/jobs"
 MAX_BYTES = 4_000_000
@@ -229,3 +230,41 @@ class JobicyDiscovery:
             "items": items[:20],
             "partial": True,
         }
+
+    async def candidate(self, provider_id: str) -> dict:
+        if not re.fullmatch(r"[1-9][0-9]{0,11}", provider_id):
+            raise RoleDiscoveryError("role_discovery_candidate_not_found")
+        jobs, _ = await self.feed()
+        for job in jobs:
+            if job["provider_id"] == provider_id:
+                return dict(job)
+        raise RoleDiscoveryError("role_discovery_candidate_not_found")
+
+
+def save_discovered_role(engine, identity, candidate: dict, request_id: UUID) -> dict:
+    """Accept only a candidate retrieved from the server provider cache."""
+    role_id = uuid5(NAMESPACE_URL, candidate["source_url"])
+    existing = get_role(engine, identity, role_id)
+    if existing is not None:
+        return existing
+    request = SaveRole(
+        request_id=request_id,
+        role_id=role_id,
+        expected_revision=0,
+        title=candidate["title"],
+        company=candidate["company"],
+        location=candidate["location"],
+        source_kind="platform",
+        source_url=candidate["source_url"],
+        description=candidate["description"],
+    )
+    try:
+        return save_role(engine, identity, request)
+    except RoleError as exc:
+        # Another request may have saved or edited it after the initial read.
+        # Never overwrite that latest snapshot, including an archived one.
+        if exc.code == "role_revision_conflict":
+            existing = get_role(engine, identity, role_id)
+            if existing is not None:
+                return existing
+        raise

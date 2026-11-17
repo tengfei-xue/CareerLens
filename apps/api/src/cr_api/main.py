@@ -82,7 +82,7 @@ from cr_core.research.tasks import (
 )
 from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
 from cr_core.resume_profile import ConfirmResume, confirm_resume
-from cr_core.role_discovery import JobicyDiscovery, RoleDiscoveryError
+from cr_core.role_discovery import JobicyDiscovery, RoleDiscoveryError, save_discovered_role
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveUserRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
@@ -111,6 +111,12 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger("cr.api")
+
+
+class SaveDiscoveredRole(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    request_id: UUID = Field(strict=False)
+    provider_id: str = Field(pattern=r"^[1-9][0-9]{0,11}$")
 
 
 class Health(BaseModel):
@@ -404,7 +410,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(RoleDiscoveryError)
     async def role_discovery_error(request: Request, exc: RoleDiscoveryError):
         status = (
-            409
+            404
+            if exc.code == "role_discovery_candidate_not_found"
+            else 409
             if exc.code.endswith(("target_required", "target_unsupported"))
             else 429
             if exc.code.endswith("rate_limited")
@@ -952,6 +960,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             profile = await run_in_threadpool(get_profile, engine, identity)
             result = await role_discovery.discover(profile)
         return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
+
+    @app.post("/v1/roles/discover/save")
+    async def save_discovered(
+        request: Request,
+        payload: SaveDiscoveredRole,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        candidate = await role_discovery.candidate(payload.provider_id)
+        result = await run_in_threadpool(
+            save_discovered_role, engine, identity, candidate, payload.request_id
+        )
+        return result
 
     @app.post("/v1/roles/parse")
     async def parse_role(

@@ -83,7 +83,7 @@ from cr_core.research.tasks import (
 from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
 from cr_core.resume_profile import ConfirmResume, confirm_resume
 from cr_core.role_import import RoleImportError, parse_role_url
-from cr_core.roles import RoleError, SaveRole, get_role, list_roles, save_role
+from cr_core.roles import RoleError, SaveUserRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
     SavedResourceError,
     SaveResource,
@@ -943,7 +943,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.put("/v1/roles/{role_id}")
     async def put_role(
         role_id: UUID,
-        payload: SaveRole,
+        payload: SaveUserRole,
         request: Request,
         origin: Annotated[str | None, Header()] = None,
     ):

@@ -293,6 +293,6 @@ export async function saveRole(input: SaveRoleInput): Promise<RoleRecord> {
   return role(await request(`/v1/roles/${encodeURIComponent(input.id)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...payload, role_id: id }),
+    body: JSON.stringify({ ...payload, role_id: id, source_kind: input.source_url ? "user_url" : "manual" }),
   }));
 }

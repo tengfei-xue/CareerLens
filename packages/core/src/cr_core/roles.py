@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
@@ -60,6 +61,12 @@ class SaveRole(BaseModel):
         ):
             raise ValueError("source_url must be an HTTP(S) URL without credentials")
         return urlunsplit(parsed)
+
+
+class SaveUserRole(SaveRole):
+    """Public edits cannot claim that a server connector discovered the role."""
+
+    source_kind: Literal["manual", "user_url"]
 
 
 def _content(request: SaveRole) -> dict:

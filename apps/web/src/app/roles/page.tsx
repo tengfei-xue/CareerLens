@@ -104,7 +104,7 @@ export default function RolesPage() {
       id: draft.id, expected_revision: draft.revision,
       title: draft.title.trim(), company: draft.company.trim() || null,
       location: draft.location.trim() || null,
-      source_kind: draft.sourceKind === "platform" ? "platform" as const : draft.url.trim() ? "user_url" as const : "manual" as const,
+      source_kind: draft.url.trim() ? "user_url" as const : "manual" as const,
       source_url: draft.url.trim() || null, description: draft.text.trim(),
     };
     const payload = JSON.stringify(content);

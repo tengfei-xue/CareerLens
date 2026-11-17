@@ -23,6 +23,7 @@ export type DeletionBlocker = typeof BLOCKERS[number];
 export type PersonalDeletionPreview = {
   schema_version: "cr-personal-deletion-preview-v1";
   scope: "current_user_in_current_workspace";
+  scope_binding: string;
   snapshot_at: string;
   counts: Record<typeof COUNT_KEYS[number], number>;
   blockers: DeletionBlocker[];
@@ -71,6 +72,7 @@ export async function requestDeletionPreview(signal?: AbortSignal): Promise<Pers
   try { data = JSON.parse(body); } catch { throw invalid(); }
   if (!object(data) || data.schema_version !== "cr-personal-deletion-preview-v1" ||
       data.scope !== "current_user_in_current_workspace" ||
+      typeof data.scope_binding !== "string" || !/^[a-f0-9]{64}$/.test(data.scope_binding) ||
       typeof data.snapshot_at !== "string" || !Number.isFinite(Date.parse(data.snapshot_at)) ||
       !object(data.counts) || !Array.isArray(data.blockers) ||
       !Array.isArray(data.excluded_data) ||
@@ -93,15 +95,15 @@ export async function requestDeletionPreview(signal?: AbortSignal): Promise<Pers
   return data as PersonalDeletionPreview;
 }
 
-export async function requestPersonalDeletion(requestId: string, signal?: AbortSignal): Promise<PersonalDeletionReceipt> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+export async function requestPersonalDeletion(requestId: string, scopeBinding: string, signal?: AbortSignal): Promise<PersonalDeletionReceipt> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId) || !/^[a-f0-9]{64}$/.test(scopeBinding)) {
     throw new PersonalDeletionApiError(0, "INVALID_REQUEST_ID");
   }
   const timeout = AbortSignal.timeout(20000);
   const response = await fetch(ORIGIN + "/v1/privacy/deletion", {
     method: "POST", cache: "no-store", credentials: "omit",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ request_id: requestId }),
+    body: JSON.stringify({ request_id: requestId, scope_binding: scopeBinding }),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   let data: unknown;
@@ -128,6 +130,7 @@ export async function requestPersonalDeletion(requestId: string, signal?: AbortS
 
 export function personalDeletionSubmissionErrorMessage(cause: unknown): string {
   if (cause instanceof PersonalDeletionApiError) {
+    if (cause.code === "PERSONAL_DELETION_SCOPE_CHANGED") return "当前工作区或用户身份已变化，原删除请求未用于当前身份。请切回原工作区身份后再核对。";
     const blockers: Record<string, string> = {
       TASKS_MUST_STOP: "还有未结束的准备任务。请先结束任务，再使用原请求重试。",
       MODEL_REQUEST_IN_FLIGHT: "模型仍在处理请求。请等待请求结束后使用原请求重试。",

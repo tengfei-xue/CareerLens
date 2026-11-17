@@ -29,6 +29,7 @@ from cr_core.operations import get_operations_access, get_operations_snapshot
 from cr_core.personal_deletion import (
     PersonalDeletionError,
     erase_personal_data,
+    personal_deletion_scope_binding,
     preview_personal_deletion,
 )
 from cr_core.personal_export import PersonalExportError, export_personal_data
@@ -137,6 +138,7 @@ class SaveDiscoveredRole(BaseModel):
 class PersonalDeletionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     request_id: UUID = Field(strict=False)
+    scope_binding: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class Health(BaseModel):
@@ -833,6 +835,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         identity = controlled_identity()
+        if payload.scope_binding != personal_deletion_scope_binding(identity):
+            return error(
+                request, 409, "PERSONAL_DELETION_SCOPE_CHANGED", "Deletion scope has changed"
+            )
         if personal_deletion_slots.locked():
             response = error(
                 request, 429, "PERSONAL_DELETION_BUSY", "A deletion is already in progress"

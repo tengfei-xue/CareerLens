@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../ui/overlays";
 import { personalDeletionErrorMessage, personalDeletionSubmissionErrorMessage, requestDeletionPreview, requestPersonalDeletion, type DeletionBlocker, type PersonalDeletionPreview } from "../../lib/personal-deletion-api";
 
-const PENDING_KEY = "cr-personal-deletion-pending-v1";
+const PENDING_KEY = "cr-personal-deletion-pending-v2";
+type PendingDeletion = { requestId: string; scopeBinding: string };
 
 const BLOCKER_MESSAGES: Record<DeletionBlocker, string> = {
   tasks_must_stop: "还有未结束的准备任务，需要先结束任务。",
@@ -28,26 +29,31 @@ export default function DeletionPreview() {
   const [storageReady, setStorageReady] = useState(false);
   const request = useRef<AbortController | null>(null);
   const deleteRequest = useRef<AbortController | null>(null);
-  const pendingId = useRef<string | null>(null);
+  const pendingId = useRef<PendingDeletion | null>(null);
+  const resultRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     try {
-      const saved = sessionStorage.getItem(PENDING_KEY);
-      if (saved && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saved)) {
+      const raw = sessionStorage.getItem(PENDING_KEY);
+      const saved = raw ? JSON.parse(raw) : null;
+      if (sessionStorage.getItem("cr-personal-deletion-pending-v1") || (saved &&
+          (typeof saved.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saved.requestId) ||
+          typeof saved.scopeBinding !== "string" || !/^[a-f0-9]{64}$/.test(saved.scopeBinding)))) {
         setDeleteError("本浏览器保存的删除请求编号无效。请联系维护者核对服务端记录后再操作。");
       } else {
         pendingId.current = saved;
-        setRetryRequestId(saved);
+        setRetryRequestId(saved?.requestId ?? null);
         setStorageReady(true);
       }
     } catch { setDeleteError("无法保存删除请求编号。请允许本页面使用会话存储后刷新，以便安全核对删除结果。"); }
     return () => { request.current?.abort(); deleteRequest.current?.abort(); };
   }, []);
+  useEffect(() => { if (deleting || receipt || retryRequestId) resultRef.current?.focus(); }, [deleting, receipt, retryRequestId]);
 
   async function check() {
     if (request.current || deleteRequest.current || pendingId.current) return;
     const controller = new AbortController();
     request.current = controller;
-    setLoading(true); setError(""); setPreview(null); setReceipt(null);
+    setLoading(true); setError(""); setPreview(null);
     try {
       const result = await requestDeletionPreview(controller.signal);
       if (!controller.signal.aborted) setPreview(result);
@@ -62,16 +68,17 @@ export default function DeletionPreview() {
   async function erase() {
     if (deleteRequest.current || request.current || !storageReady) return;
     if (!pendingId.current && (!confirmed || !acknowledged || !preview || preview.blockers.length)) return;
-    const requestId = pendingId.current ?? crypto.randomUUID();
-    try { sessionStorage.setItem(PENDING_KEY, requestId); }
+    const pending = pendingId.current ?? { requestId: crypto.randomUUID(), scopeBinding: preview!.scope_binding };
+    const { requestId, scopeBinding } = pending;
+    try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending)); }
     catch { setDeleteError("无法保存删除请求编号，本次未发送删除请求。请允许会话存储后重试。"); return; }
-    pendingId.current = requestId;
+    pendingId.current = pending;
     setRetryRequestId(requestId);
     const controller = new AbortController();
     deleteRequest.current = controller;
     setDeleting(true); setDeleteError(""); setConfirmed(false); setReceipt(null); setPreview(null);
     try {
-      const result = await requestPersonalDeletion(requestId, controller.signal);
+      const result = await requestPersonalDeletion(requestId, scopeBinding, controller.signal);
       if (!controller.signal.aborted) {
         setReceipt({ requestId: result.request_id, requestedAt: result.requested_at, completedAt: result.completed_at });
         pendingId.current = null;
@@ -116,6 +123,7 @@ export default function DeletionPreview() {
         </div> : null}
       </> : null}
     </div>
+    <div ref={resultRef} tabIndex={-1} className="settings-deletion-result">
     {receipt ? <div className="settings-clean-result" role="status" aria-live="polite">
       <strong>个人数据已删除</strong><p>本工作区内属于你的预览范围数据已清除。共享资料、浏览器记录、已下载文件和外部副本不在本次范围内。</p>
       <p>请求编号：<code>{receipt.requestId}</code></p>
@@ -127,7 +135,9 @@ export default function DeletionPreview() {
       <p>有一项删除请求尚未确认结果。请勿新增或修改个人数据；重试会沿用原编号，完成尚未执行的删除或读取已完成回执。</p>
       <p>请求编号：<code>{retryRequestId}</code></p>
       <button type="button" className="btn btn-secondary" onClick={() => void erase()}>使用原请求重试</button>
+      <p><Link href="/research/history">查看并处理准备任务 →</Link></p>
     </div> : null}
+    </div>
     <ConfirmDialog open={confirmed} title="确认删除本工作区个人数据？" confirmLabel="永久删除个人数据" danger busy={deleting} confirmDisabled={!acknowledged} onClose={() => setConfirmed(false)} onConfirm={() => void erase()}>
       <p>此操作会删除预览中列出的个人背景、岗位、准备计划、收藏、任务、成果、记录、偏好和长期记忆；其他成员数据及共享资料原文件不受影响。</p>
       <p><strong>删除后无法恢复。</strong>操作会再次检查任务、模型请求、用量和关联记录；若状态已变化，将停止删除并说明原因。</p>

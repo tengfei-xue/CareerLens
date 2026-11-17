@@ -1,5 +1,6 @@
 """Owner-scoped deletion impact checks and atomic erasure."""
 
+from hashlib import sha256
 from uuid import UUID
 
 from sqlalchemy import text
@@ -10,6 +11,13 @@ from cr_core.tenancy import WorkspaceContext, require_application_role, workspac
 
 class PersonalDeletionError(ValueError):
     pass
+
+
+def personal_deletion_scope_binding(identity: WorkspaceContext) -> str:
+    """Scope fingerprint only: never a replacement for server authentication."""
+    return sha256(
+        f"cr-personal-deletion-v1:{identity.workspace_id}:{identity.actor_id}".encode("ascii")
+    ).hexdigest()
 
 
 def erase_personal_data(engine, identity: WorkspaceContext, request_id: UUID) -> dict:
@@ -148,6 +156,7 @@ def preview_personal_deletion(engine, identity: WorkspaceContext) -> dict:
         return {
             "schema_version": "cr-personal-deletion-preview-v1",
             "scope": "current_user_in_current_workspace",
+            "scope_binding": personal_deletion_scope_binding(identity),
             "snapshot_at": snapshot_at.isoformat(),
             "counts": counts,
             "blockers": blockers,

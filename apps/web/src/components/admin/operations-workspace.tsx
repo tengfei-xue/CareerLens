@@ -6,11 +6,11 @@ import PageHeader, { Panel } from "../ui/page-header";
 import StatusLabel from "../ui/status";
 import Icon from "../ui/icon";
 
-export type OperationsView = "overview" | "services" | "connections" | "exceptions" | "audit";
-const TITLES: Record<OperationsView, string> = { overview: "运行管理", services: "服务与队列", connections: "采集连接", exceptions: "异常记录", audit: "访问审计" };
+export type OperationsView = "overview" | "services" | "connections" | "exceptions";
+const TITLES: Record<OperationsView, string> = { overview: "运行管理", services: "服务与队列", connections: "采集连接", exceptions: "异常记录" };
 const DESCRIPTIONS: Record<OperationsView, string> = {
   overview: "服务、任务投递与外部连接的运行情况", services: "查看服务连通性、任务状态与持久化投递记录",
-  connections: "查看招聘平台与学习资料检索的接入情况", exceptions: "查看当前运行风险与近 24 小时失败汇总", audit: "查看管理员访问记录的接入情况",
+  connections: "查看招聘平台与学习资料检索的接入情况", exceptions: "查看当前运行风险与近 24 小时失败汇总",
 };
 type Detail = { title: string; body: string };
 const SERVICES = [
@@ -86,7 +86,6 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
         {exceptions.length ? <div className="admin-exceptions">{exceptions.map((item) => <div className="admin-exception" key={item.name}><Icon name="warning" size={19} /><div><h3>{item.name}<span>{item.count}</span></h3><p>{item.note}</p></div></div>)}</div>
           : <div className="admin-empty"><Icon name="check" size={28} /><strong>当前统计范围内暂无异常</strong><p>工作器心跳尚未接入，不代表所有工作器健康。</p></div>}
       </Panel> : null}
-      {view === "audit" ? <Panel title="访问审计"><div className="admin-empty"><Icon name="lock" size={28} /><strong>访问审计尚未接入</strong><p>当前服务没有持久化管理员访问日志，无法显示历史记录。</p></div></Panel> : null}
     </> : null}
     <dialog ref={dialog} className="admin-inspection-dialog" aria-labelledby="admin-inspection-title" onClose={() => setDetail(null)}>
       <div><h2 id="admin-inspection-title">{detail?.title}</h2><button className="btn btn-icon" type="button" aria-label="关闭检查说明" onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>

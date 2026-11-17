@@ -10,7 +10,7 @@ export type OperationsSnapshot = {
   ingestion: { sources: number; versions: number; indexing: number; failed: number };
   services: { api: "ready"; database: "ready"; redis: "ready" | "unavailable"; worker_heartbeat: "unknown" };
   connections: { recruitment: "not_configured"; learning_search: "not_configured" };
-  access_audit: "not_configured";
+  access_audit: "ready" | "not_configured";
 };
 export class OperationsApiError extends Error {
   readonly status: number;
@@ -57,8 +57,32 @@ export async function fetchOperations(signal?: AbortSignal): Promise<OperationsS
       Number(outbox.claimed) + Number(outbox.expired_claims) + Number(outbox.retry_wait) + Number(outbox.ready) !== outbox.pending) throw invalid();
   if (!object(body.services) || body.services.api !== "ready" || body.services.database !== "ready" ||
       !["ready", "unavailable"].includes(String(body.services.redis)) || body.services.worker_heartbeat !== "unknown" ||
-      !object(body.connections) || body.connections.recruitment !== "not_configured" || body.connections.learning_search !== "not_configured" || body.access_audit !== "not_configured") throw invalid();
+      !object(body.connections) || body.connections.recruitment !== "not_configured" || body.connections.learning_search !== "not_configured" || !["ready", "not_configured"].includes(String(body.access_audit))) throw invalid();
   return body as unknown as OperationsSnapshot;
+}
+export type AuditAction = "operations_view" | "audit_view";
+export type AuditDecision = "allowed" | "denied";
+export type AuditEvent = { id: string; created_at: string; action: AuditAction; decision: AuditDecision; role_at_access: "owner" | "admin" | "member"; is_self: boolean };
+export type AccessAudit = { schema_version: "cr-access-audit-v1"; scope: "current_workspace"; identity_mode: "controlled_local"; checked_at: string; items: AuditEvent[]; next_cursor: string | null };
+export async function fetchAccessAudit(options: { cursor?: string; decision?: AuditDecision; action?: AuditAction } = {}, signal?: AbortSignal): Promise<AccessAudit> {
+  const query = new URLSearchParams({ limit: "25" });
+  if (options.cursor) query.set("cursor", options.cursor);
+  if (options.decision) query.set("decision", options.decision);
+  if (options.action) query.set("action", options.action);
+  const body = await read("/v1/admin/access-audit?" + query, signal);
+  const invalid = () => new OperationsApiError(0);
+  if (!object(body) || body.schema_version !== "cr-access-audit-v1" || body.scope !== "current_workspace" ||
+      body.identity_mode !== "controlled_local" || !date(body.checked_at) || !Array.isArray(body.items) || body.items.length > 25 ||
+      (body.next_cursor !== null && (typeof body.next_cursor !== "string" || !body.next_cursor.length || body.next_cursor.length > 512))) throw invalid();
+  const ids = new Set<string>();
+  for (const item of body.items) {
+    if (!object(item) || typeof item.id !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(item.id) || ids.has(item.id) ||
+        !date(item.created_at) || !["operations_view", "audit_view"].includes(String(item.action)) ||
+        !["allowed", "denied"].includes(String(item.decision)) || !["owner", "admin", "member"].includes(String(item.role_at_access)) ||
+        (item.decision === "denied") !== (item.role_at_access === "member") || typeof item.is_self !== "boolean") throw invalid();
+    ids.add(item.id);
+  }
+  return body as unknown as AccessAudit;
 }
 export function operationsErrorMessage(error: unknown): string {
   if (error instanceof OperationsApiError) {

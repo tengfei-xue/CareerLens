@@ -13,6 +13,7 @@ function failure(cause: unknown): string {
     ROLE_DISCOVERY_TARGET_UNSUPPORTED: "当前来源主要覆盖技术岗位，暂时没有适合此求职方向的推荐。",
     ROLE_DISCOVERY_RATE_LIMITED: "来源请求较频繁，请稍后再试。",
     ROLE_DISCOVERY_CANDIDATE_NOT_FOUND: "此岗位已不在最新来源中，请刷新推荐或查看招聘原页。",
+    ROLE_DISCOVERY_CANDIDATE_CHANGED: "招聘原文已更新，请关闭详情并更新推荐，核对新内容后再加入。",
   };
   return cause instanceof RoleApiError && cause.code && messages[cause.code]
     ? messages[cause.code]! : "暂时无法读取招聘来源，请稍后重试。";
@@ -61,11 +62,11 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
     const requestId = identities.current.get(item.provider_id) ?? crypto.randomUUID();
     identities.current.set(item.provider_id, requestId);
     try {
-      const role = await saveDiscoveredRole(item.provider_id, requestId);
+      const role = await saveDiscoveredRole(item.provider_id, requestId, item.candidate_sha256);
       setSaved((previous) => ({ ...previous, [item.provider_id]: role }));
       onSaved();
     } catch (cause) {
-      setSaveError(cause instanceof RoleApiError && cause.code === "ROLE_DISCOVERY_CANDIDATE_NOT_FOUND"
+      setSaveError(cause instanceof RoleApiError && ["ROLE_DISCOVERY_CANDIDATE_NOT_FOUND", "ROLE_DISCOVERY_CANDIDATE_CHANGED"].includes(cause.code ?? "")
         ? failure(cause) : "保存结果尚未确认，请重试。重复保存不会覆盖已有岗位。");
     } finally { saveBusy.current = false; setSaving(null); }
   }

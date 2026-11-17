@@ -298,7 +298,7 @@ export async function saveRole(input: SaveRoleInput): Promise<RoleRecord> {
 }
 
 export type DiscoveredRole = {
-  provider: "jobicy"; provider_id: string; source_url: string;
+  provider: "jobicy"; provider_id: string; source_url: string; candidate_sha256: string;
   title: string; company: string; location: string; description: string;
   published_at: string; fetched_at: string; availability: "listed_at_fetch";
   recommendation_reasons: string[]; comparison: RoleProfileComparison;
@@ -330,6 +330,7 @@ export async function discoverRoles(): Promise<RoleDiscovery> {
     const summary = record(comparison.summary);
     if (item.provider !== "jobicy" || typeof item.provider_id !== "string" ||
         !/^[1-9][0-9]{0,11}$/.test(item.provider_id) || ids.has(item.provider_id) ||
+        typeof item.candidate_sha256 !== "string" || !SHA256.test(item.candidate_sha256) ||
         typeof item.source_url !== "string" ||
         !new RegExp("^https://jobicy\\.com/jobs/" + item.provider_id + "-[a-zA-Z0-9-]+$").test(item.source_url) ||
         !nonempty(item.title, 120) || !nonempty(item.company, 120) || !nonempty(item.location, 120) ||
@@ -372,11 +373,11 @@ export async function discoverRoles(): Promise<RoleDiscovery> {
   return data as unknown as RoleDiscovery;
 }
 
-export async function saveDiscoveredRole(providerId: string, requestId: string): Promise<RoleRecord> {
-  if (!/^[1-9][0-9]{0,11}$/.test(providerId) || !UUID.test(requestId)) throw new Error("岗位保存参数无效");
+export async function saveDiscoveredRole(providerId: string, requestId: string, candidateSha256: string): Promise<RoleRecord> {
+  if (!/^[1-9][0-9]{0,11}$/.test(providerId) || !UUID.test(requestId) || !SHA256.test(candidateSha256)) throw new Error("岗位保存参数无效");
   return role(await request("/v1/roles/discover/save", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider_id: providerId, request_id: requestId }),
+    body: JSON.stringify({ provider_id: providerId, request_id: requestId, candidate_sha256: candidateSha256 }),
     signal: AbortSignal.timeout(25000),
   }));
 }

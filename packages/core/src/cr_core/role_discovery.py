@@ -36,6 +36,17 @@ class RoleDiscoveryError(ValueError):
         super().__init__(code)
 
 
+def candidate_digest(candidate: dict) -> str:
+    content = {
+        key: candidate[key] for key in ("source_url", "title", "company", "location", "description")
+    }
+    return hashlib.sha256(
+        json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    ).hexdigest()
+
+
 def _matches(text: str, term: str) -> bool:
     return re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text.lower()) is not None
 
@@ -213,6 +224,7 @@ class JobicyDiscovery:
                 {
                     **job,
                     "provider": "jobicy",
+                    "candidate_sha256": candidate_digest(job),
                     "fetched_at": checked_at,
                     "availability": "listed_at_fetch",
                     "recommendation_reasons": related,

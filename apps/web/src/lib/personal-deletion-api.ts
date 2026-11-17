@@ -29,6 +29,12 @@ export type PersonalDeletionPreview = {
   memory_availability: "installed" | "not_installed";
   excluded_data: string[];
 };
+export type PersonalDeletionReceipt = {
+  request_id: string;
+  state: "completed";
+  requested_at: string;
+  completed_at: string;
+};
 
 export class PersonalDeletionApiError extends Error {
   readonly status: number;
@@ -85,6 +91,58 @@ export async function requestDeletionPreview(signal?: AbortSignal): Promise<Pers
   if (needs.some(([count, blocker]) => Boolean(count) !== blockers.includes(blocker)) ||
       (data.memory_availability === "not_installed" && counts.memories !== 0)) throw invalid();
   return data as PersonalDeletionPreview;
+}
+
+export async function requestPersonalDeletion(requestId: string, signal?: AbortSignal): Promise<PersonalDeletionReceipt> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
+    throw new PersonalDeletionApiError(0, "INVALID_REQUEST_ID");
+  }
+  const timeout = AbortSignal.timeout(20000);
+  const response = await fetch(ORIGIN + "/v1/privacy/deletion", {
+    method: "POST", cache: "no-store", credentials: "omit",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: requestId }),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  let data: unknown;
+  try {
+    if (response.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") throw new Error();
+    const body = await response.text();
+    if (body.length > 32768) throw new Error();
+    data = JSON.parse(body);
+  } catch { throw new PersonalDeletionApiError(response.status, "INVALID_RECEIPT"); }
+  if (!response.ok) {
+    let code = "";
+    if (object(data) && object(data.error) && typeof data.error.code === "string" && /^[A-Z_]{1,80}$/.test(data.error.code)) code = data.error.code;
+    throw new PersonalDeletionApiError(response.status, code);
+  }
+  if (!object(data) || data.request_id !== requestId.toLowerCase() || data.state !== "completed" ||
+      typeof data.requested_at !== "string" || !Number.isFinite(Date.parse(data.requested_at)) ||
+      typeof data.completed_at !== "string" || !Number.isFinite(Date.parse(data.completed_at)) ||
+      !/(Z|[+-]\d{2}:\d{2})$/.test(data.requested_at) || !/(Z|[+-]\d{2}:\d{2})$/.test(data.completed_at) ||
+      Date.parse(data.completed_at) < Date.parse(data.requested_at)) {
+    throw new PersonalDeletionApiError(0, "INVALID_RECEIPT");
+  }
+  return data as PersonalDeletionReceipt;
+}
+
+export function personalDeletionSubmissionErrorMessage(cause: unknown): string {
+  if (cause instanceof PersonalDeletionApiError) {
+    const blockers: Record<string, string> = {
+      TASKS_MUST_STOP: "还有未结束的准备任务。请先结束任务，再使用原请求重试。",
+      MODEL_REQUEST_IN_FLIGHT: "模型仍在处理请求。请等待请求结束后使用原请求重试。",
+      MODEL_USAGE_REQUIRES_RECONCILIATION: "模型用量尚未确认，暂时不能删除。",
+      LINKED_SOURCES_REQUIRE_OWNERSHIP_REVIEW: "背景关联的资料归属尚未核对，暂时不能删除。",
+      BACKGROUND_WORK_MUST_FINISH: "后台仍在处理任务，请等待完成后使用原请求重试。",
+      LINKED_RECORDS_REQUIRE_OWNERSHIP_REVIEW: "关联记录需要先完成归属核对。",
+    };
+    if (blockers[cause.code]) return blockers[cause.code];
+    if (cause.code === "PERSONAL_DELETION_UNAVAILABLE") return "删除服务暂时不可用。数据未确认删除，请稍后重试。";
+    if (cause.code === "PERSONAL_DELETION_BUSY") return "数据正在变更或已有删除请求处理中，请稍后重试。";
+    if (cause.status === 429) return "已有删除请求正在处理，请稍后重试。";
+    if (cause.status === 403) return "当前工作区访问未获允许，请检查本机身份与访问地址。";
+  }
+  return "暂时无法确认删除结果。请保留此页面，使用原请求重试核对；确认前不要重新创建删除请求。";
 }
 
 export function personalDeletionErrorMessage(cause: unknown): string {

@@ -88,7 +88,7 @@ export default function SideDrawer({ open, title, caption, children, footer, onC
   );
 }
 
-export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = "取消", danger = false, busy = false, onConfirm, onClose }: {
+export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = "取消", danger = false, busy = false, confirmDisabled = false, onConfirm, onClose }: {
   open: boolean;
   title: ReactNode;
   children: ReactNode;
@@ -96,6 +96,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
   cancelLabel?: ReactNode;
   danger?: boolean;
   busy?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -115,7 +116,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
             className={`btn ${danger ? "btn-danger-solid" : "btn-primary"}`}
             type="button"
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
           >
             {busy ? <><span className="spinner" aria-hidden="true" />处理中…</> : confirmLabel}
           </button>

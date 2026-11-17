@@ -26,6 +26,7 @@ from cr_core.memory.service import (
     select_facts,
 )
 from cr_core.operations import get_operations_access, get_operations_snapshot
+from cr_core.personal_deletion import PersonalDeletionError, preview_personal_deletion
 from cr_core.personal_export import PersonalExportError, export_personal_data
 from cr_core.preferences import (
     PreferenceConflict,
@@ -261,6 +262,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
     resume_slots = asyncio.Semaphore(2)
     personal_export_slots = asyncio.Semaphore(1)
+    personal_deletion_preview_slots = asyncio.Semaphore(1)
     operations_slots = asyncio.Semaphore(2)
     learning_search_slots = asyncio.Semaphore(2)
     role_discovery_slots = asyncio.Semaphore(2)
@@ -355,6 +357,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         code = str(exc) if str(exc) in statuses else "personal_export_unavailable"
         status, message = statuses[code]
         return error(request, status, code.upper(), message)
+
+    @app.exception_handler(PersonalDeletionError)
+    async def personal_deletion_error(request: Request, exc: PersonalDeletionError):
+        code = str(exc)
+        if code not in {
+            "personal_deletion_preview_timeout",
+            "personal_deletion_preview_unavailable",
+        }:
+            code = "personal_deletion_preview_unavailable"
+        return error(request, 503, code.upper(), "Deletion impact could not be checked")
 
     @app.exception_handler(LearningDiscoveryError)
     async def learning_discovery_error(request: Request, exc: LearningDiscoveryError):
@@ -740,6 +752,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(apply_plan_preview, engine, controlled_identity(), payload)
+
+    @app.post("/v1/privacy/deletion/preview")
+    async def preview_personal_data_deletion(
+        request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        if personal_deletion_preview_slots.locked():
+            response = error(
+                request, 429, "PERSONAL_DELETION_PREVIEW_BUSY", "An impact check is in progress"
+            )
+            response.headers["Retry-After"] = "3"
+            return response
+        async with personal_deletion_preview_slots:
+            return await run_in_threadpool(preview_personal_deletion, engine, identity)
 
     @app.post("/v1/privacy/export", response_class=Response)
     async def download_personal_data(

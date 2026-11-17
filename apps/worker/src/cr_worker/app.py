@@ -1,6 +1,8 @@
 from celery import Celery
 from cr_core.config import get_settings
 
+from cr_worker.presence import TaskWorkerPresence
+
 settings = get_settings()
 app = Celery(
     "cr",
@@ -24,3 +26,4 @@ app.conf.update(
     task_soft_time_limit=1170,
     worker_hijack_root_logger=False,
 )
+app.steps["consumer"].add(TaskWorkerPresence)

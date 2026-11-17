@@ -26,6 +26,7 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
   const [storageError, setStorageError] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [choice, setChoice] = useState<ModelRecoveryAttempt | null>(null);
+  const [repairStorage, setRepairStorage] = useState(false);
   const mounted = useRef(false);
   const epoch = useRef(0);
   const submitting = useRef(false);
@@ -70,13 +71,34 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
       setMessage("恢复请求已确认。系统会复用已保存的分析结果，重新核对资料并尝试发布；最终结果请查看任务进展。");
     } catch (failure) {
       if (!mounted.current) return;
-      setMessage(failure instanceof ApiError && [403, 404, 409, 422].includes(failure.status)
+      if (failure instanceof ApiError && failure.code === "RESUME_GENERATION_CONFLICT") {
+        // This exact key was authoritatively rejected for the displayed cycle.
+        // Unknown network outcomes must retain their original key instead.
+        try { sessionStorage.removeItem(recoveryStorageKey(taskId)); setPending(null); }
+        catch { setStorageError(true); }
+        setMessage("这项旧请求不适用于当前恢复轮次，已停止重试。请核对最新状态；如仍需恢复，请重新确认操作。");
+      } else setMessage(failure instanceof ApiError && [403, 404, 409, 422].includes(failure.status)
         ? "服务端未接受本次操作。请读取最新状态；原请求编号已保留，核对时不会新建恢复请求。"
         : "恢复结果暂未确认。请使用原请求核对结果，避免另建任务或重复生成分析。");
     } finally {
       submitting.current = false;
       if (mounted.current) { setBusy(false); void load(); onRefresh(); }
     }
+  }
+
+  function repairLocalRecord() {
+    if (busy || unavailable || loading || !state || state.run_id !== runId) return;
+    try {
+      const probe = `${recoveryStorageKey(taskId)}:probe`;
+      sessionStorage.setItem(probe, "1");
+      sessionStorage.removeItem(probe);
+      sessionStorage.removeItem(recoveryStorageKey(taskId));
+      setPending(null);
+      setStorageError(false);
+      setRepairStorage(false);
+      setMessage("本地恢复记录已清理，正在重新核对服务端状态。本次操作没有提交恢复请求。");
+      void load();
+    } catch { setStorageError(true); setRepairStorage(false); }
   }
 
   if (state?.reason === "unsupported" && !pending && !error && !storageError) return null;
@@ -92,6 +114,7 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
           if (state.run_id && state.resume_no !== null) setChoice({ taskId, runId: state.run_id, resumeNo: state.resume_no, requestId: crypto.randomUUID() });
         }}>重新核对并发布成果</button> : null}
       <button className="btn btn-secondary btn-sm" type="button" disabled={busy || loading} onClick={() => void load()}>核对恢复条件</button>
+      {storageError ? <button className="btn btn-secondary btn-sm" type="button" disabled={busy || unavailable || loading || !state || state.run_id !== runId} onClick={() => setRepairStorage(true)}>修复本地恢复记录</button> : null}
     </div>
     {message ? <p ref={result} tabIndex={-1} role="status">{message}</p> : null}
     <ConfirmDialog open={!!choice} title="重新核对并发布成果？" confirmLabel="确认恢复发布" onClose={() => setChoice(null)}
@@ -99,6 +122,11 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
       onConfirm={() => { if (choice) void submit(choice); }}>
       <p>保留原任务与分析结果，重新检查引用资料和访问权限，通过后发布成果。本次恢复不会重新调用模型生成内容。</p>
       <p className="tiny muted">如果资料仍不可用，任务会保留结果并再次等待处理。恢复请求被接受不代表成果已经发布。</p>
+    </ConfirmDialog>
+    <ConfirmDialog open={repairStorage} title="清理本标签页的恢复记录？" confirmLabel="清理并重新核对" onClose={() => setRepairStorage(false)}
+      confirmDisabled={busy || unavailable || loading || !state || state.run_id !== runId} onConfirm={repairLocalRecord}>
+      <p>只清理无法读取的本地编号，不撤销服务端已经接受的请求，也不会删除分析结果或自动恢复任务。</p>
+      <p>清理后先核对当前状态；如果服务端仍允许恢复，需要你再次确认。浏览器存储仍不可用时会继续阻止提交。</p>
     </ConfirmDialog>
   </section>;
 }

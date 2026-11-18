@@ -18,26 +18,31 @@ export default function RolePreparationPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const [savedRoles, preparationContext] = await Promise.all([
-        fetchRoles(),
-        fetchRolePreparationContext(roleId),
-      ]);
-      setRoles(savedRoles);
+    const [rolesResult, contextResult] = await Promise.allSettled([
+      fetchRoles(),
+      fetchRolePreparationContext(roleId),
+    ]);
+    if (rolesResult.status === "fulfilled") {
+      setRoles(rolesResult.value);
       setRolesError(false);
-      setContext(preparationContext);
-    } catch (cause) {
+    } else {
+      setRolesError(true);
+    }
+    if (contextResult.status === "fulfilled") {
+      setContext(contextResult.value);
+    } else {
+      const cause = contextResult.reason;
+      setContext(null);
       if (cause instanceof RoleApiError && cause.status === 409) {
         setContext(null);
         setError("profile");
       } else if (cause instanceof RoleApiError && cause.status === 404) {
-        setContext(null);
         setError("role");
       } else {
-        setRolesError(true);
         setError("service");
       }
-    } finally { setLoading(false); }
+    }
+    setLoading(false);
   }, [roleId]);
   useEffect(() => { void load(); }, [load]);
   const role = context?.role ?? null;

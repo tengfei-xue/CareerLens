@@ -10,11 +10,11 @@ export type PreparationReportItem = {
   related_background: { id: string; title: string }[];
   answer_status?: "has_experience" | "no_experience" | "unsure" | "skipped";
   actions: string[]; citation_ids: string[];
-  material_status: "keyword_related" | "not_found";
+  material_status: "keyword_related" | "model_referenced" | "not_found";
 };
 export type PreparationReport = {
   schema_version: "interview-preparation-report-v1";
-  method: "local-requirement-outline-v1";
+  method: "local-requirement-outline-v1" | "model-requirement-actions-v1";
   draft_id: string; draft_digest: string;
   sections: { kind: PreparationOutputKind; items: PreparationReportItem[] }[];
   limitations: string[];
@@ -30,7 +30,8 @@ function texts(value: unknown): value is string[] { return Array.isArray(value) 
 
 export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlySet<string>): PreparationReport {
   const data = record(value);
-  if (data.schema_version !== "interview-preparation-report-v1" || data.method !== "local-requirement-outline-v1" ||
+  if (data.schema_version !== "interview-preparation-report-v1" ||
+      (data.method !== "local-requirement-outline-v1" && data.method !== "model-requirement-actions-v1") ||
       !text(data.draft_id) || !uuid.test(data.draft_id) || !text(data.draft_digest) || !/^[0-9a-f]{64}$/.test(data.draft_digest) ||
       !Array.isArray(data.sections) || data.sections.length < 1 || data.sections.length > 3 ||
       !texts(data.limitations) || !data.limitations.length) throw new Error("Invalid preparation report");
@@ -50,7 +51,9 @@ export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlyS
           !Array.isArray(item.related_background) || !texts(item.actions) || !item.actions.length ||
           !texts(item.citation_ids) || new Set(item.citation_ids).size !== item.citation_ids.length ||
           !item.citation_ids.every((id) => uuid.test(id) && verifiedChunks.has(id)) ||
-          item.material_status !== (item.citation_ids.length ? "keyword_related" : "not_found") ||
+          item.material_status !== (item.citation_ids.length
+            ? data.method === "model-requirement-actions-v1" ? "model_referenced" : "keyword_related"
+            : "not_found") ||
           (item.related_background.length > 0) !== (item.background_status === "related_background"))
         throw new Error("Invalid preparation item");
       const related = item.related_background.map((rawLink) => {

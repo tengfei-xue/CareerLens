@@ -500,6 +500,13 @@ def resume_task(
             # New deliveries are owner-bound by the database. Reject before
             # state writes rather than leaking an integrity error for legacy runs.
             raise ResearchTaskError("task_not_found")
+        pending_answers = session.scalar(
+            text("""SELECT EXISTS(SELECT 1 FROM task_user_questions
+                WHERE workspace_id=:w AND run_id=:r AND submitted_at IS NULL)"""),
+            {"w": identity.workspace_id, "r": row.current_run_id},
+        )
+        if pending_answers:
+            raise ResearchTaskError("interaction_answers_required")
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
             # Read inside the current transaction: a nested session would need a
             # second pooled connection while this transaction holds row locks.

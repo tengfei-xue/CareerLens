@@ -8,6 +8,7 @@ export type PreparationReportItem = {
   requirement_line: number; requirement: string;
   background_status: "related_background" | "not_mentioned";
   related_background: { id: string; title: string }[];
+  answer_status?: "has_experience" | "no_experience" | "unsure" | "skipped";
   actions: string[]; citation_ids: string[];
   material_status: "keyword_related" | "not_found";
 };
@@ -44,6 +45,8 @@ export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlyS
       const item = record(rawItem);
       if (!Number.isSafeInteger(item.requirement_line) || (item.requirement_line as number) < 1 || !text(item.requirement) ||
           !["related_background", "not_mentioned"].includes(String(item.background_status)) ||
+          (item.answer_status !== undefined &&
+            (!["has_experience", "no_experience", "unsure", "skipped"].includes(String(item.answer_status)) || item.background_status !== "not_mentioned")) ||
           !Array.isArray(item.related_background) || !texts(item.actions) || !item.actions.length ||
           !texts(item.citation_ids) || new Set(item.citation_ids).size !== item.citation_ids.length ||
           !item.citation_ids.every((id) => uuid.test(id) && verifiedChunks.has(id)) ||
@@ -58,10 +61,11 @@ export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlyS
       return { requirement_line: item.requirement_line as number, requirement: item.requirement,
         background_status: item.background_status as PreparationReportItem["background_status"],
         related_background: related, actions: item.actions, citation_ids: item.citation_ids,
+        ...(item.answer_status !== undefined ? { answer_status: item.answer_status as PreparationReportItem["answer_status"] } : {}),
         material_status: item.material_status as PreparationReportItem["material_status"] };
     });
     const lines = items.map((item) => item.requirement_line);
-    const signature = JSON.stringify(items.map((item) => [item.requirement_line, item.requirement, item.background_status, item.related_background]));
+    const signature = JSON.stringify(items.map((item) => [item.requirement_line, item.requirement, item.background_status, item.related_background, item.answer_status]));
     if (new Set(lines).size !== lines.length || (expectedLines !== undefined && expectedLines !== signature))
       throw new Error("Inconsistent preparation coverage");
     expectedLines = signature;

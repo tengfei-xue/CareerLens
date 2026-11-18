@@ -37,11 +37,16 @@ class PreparationItem(Contract):
     background_status: Literal["related_background", "not_mentioned"]
     related_background: list[BackgroundLink]
     actions: list[str] = Field(min_length=1)
+    answer_status: Literal["has_experience", "no_experience", "unsure", "skipped"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     citation_ids: list[UUID]
     material_status: Literal["keyword_related", "not_found"]
 
     @model_validator(mode="after")
     def consistent_materials(self):
+        if self.answer_status is not None and self.background_status != "not_mentioned":
+            raise ValueError("answer must supplement missing background")
         if bool(self.citation_ids) != (self.material_status == "keyword_related"):
             raise ValueError("inconsistent material links")
         if len(self.citation_ids) != len(set(self.citation_ids)):

@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import type { ResearchReport } from "./research-api.ts";
-import { preparationOutputLabels } from "./preparation-report.ts";
+import { preparationOutputLabels, type PreparationReportItem } from "./preparation-report.ts";
 
 type Claim = ResearchReport["body_json"]["claims"][number];
 type Citation = ResearchReport["citations"][number];
@@ -92,7 +92,7 @@ export function exportReportMarkdown(report: ResearchReport): string {
         sections.push(`### ${item.requirement_line}. ${markdownInline(item.requirement)}`, "",
           item.background_status === "related_background"
             ? `关联经历：${item.related_background.map((entry) => markdownInline(entry.title)).join("、")}`
-            : "待补充：个人背景尚未提到，不代表不会。", "",
+            : preparationBackgroundText(item), "",
           ...item.actions.map((action) => `${section.kind === "interview_checklist" ? "- [ ]" : "-"} ${markdownInline(action)}`),
           "", item.citation_ids.length ? `关键词相关引用：${item.citation_ids.map((id) => markdownInline(id)).join("、")}` : "相关资料：待补充", "");
       }
@@ -150,10 +150,10 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
           createElement("div", { className: "preparation-requirement" },
             createElement("span", { className: "preparation-line" }, String(item.requirement_line).padStart(2, "0")),
             createElement("h3", null, item.requirement),
-            createElement("span", { className: `preparation-background ${item.background_status}` }, item.background_status === "related_background" ? "有关联经历" : "待补充")),
+            createElement("span", { className: `preparation-background ${item.background_status}` }, preparationBackgroundLabel(item))),
           createElement("div", { className: "preparation-item-body" },
             createElement("p", { className: "preparation-background-text" }, item.related_background.length
-              ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : "个人背景尚未提到此项，可补充经历或安排练习。"),
+              ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : preparationBackgroundText(item)),
             createElement("ol", { className: "preparation-actions" }, item.actions.map((action, index) => createElement("li", { key: index }, action))),
             createElement("div", { className: "preparation-materials" }, item.citation_ids.length
               ? [createElement("span", { key: "label" }, "关键词相关资料"), ...boundClaims.map((claim) => onOpenEvidence
@@ -161,6 +161,21 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
                 : createElement("a", { key: claim.id, href: `#claim-${report.body_json.claims.indexOf(claim) + 1}` }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`))]
               : createElement("span", null, "相关资料待补充")))));
     })))));
+}
+
+function preparationBackgroundLabel(item: PreparationReportItem): string {
+  if (item.answer_status) return { has_experience: "已补充经历", no_experience: "暂无相关经历", unsure: "暂不确定", skipped: "已暂时跳过" }[item.answer_status];
+  return item.background_status === "related_background" ? "有关联经历" : "待补充";
+}
+
+function preparationBackgroundText(item: PreparationReportItem): string {
+  if (item.answer_status) return {
+    has_experience: "你已为本次准备补充相关经历，下面的建议已纳入回答；这不代表能力已验证。",
+    no_experience: "你表示暂无相关经历，下面优先安排学习与实践。",
+    unsure: "你暂不确定是否有相关经历，可结合下面的建议回顾项目与工作。",
+    skipped: "你已暂时跳过此项，仍保留为待确认内容。",
+  }[item.answer_status];
+  return "待补充：个人背景尚未提到，不代表不会。";
 }
 
 function downloadMarkdown(report: ResearchReport): void {

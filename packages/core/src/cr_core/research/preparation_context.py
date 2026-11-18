@@ -109,6 +109,7 @@ def preparation_body(context: PreparationContext, claims, *, answers=None) -> di
             answer = (answers or {}).get(item["requirement_line"])
             if answer is None:
                 continue
+            item["answer_status"] = answer.status
             if answer.status == "has_experience":
                 action = f"你补充的经历：{answer.detail}。围绕自己的职责、技术选择与实际结果整理回答；这段自述不等于能力已验证。"
             elif answer.status == "no_experience":

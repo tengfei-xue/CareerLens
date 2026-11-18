@@ -1,7 +1,7 @@
 export const answerLabels = { has_experience: "有相关经历", no_experience: "暂无相关经历", unsure: "暂不确定", skipped: "暂时跳过" } as const;
 export type TaskAnswer = { question_id: string; status: keyof typeof answerLabels; detail: string };
 export type TaskQuestion = { id: string; requirement_line: number; requirement: string; prompt: string; reason: "background_not_mentioned"; can_skip: true };
-export type TaskInteraction = { task_id: string; run_id: string; task_version: number; available: boolean;
+export type TaskInteraction = { task_id: string; run_id: string; task_version: number; available: boolean; continuation?: "review_plan";
   interaction: null | { revision: number; questions_digest: string; questions: TaskQuestion[]; answers: TaskAnswer[]; submitted_at: string | null } };
 export type AnswerCommand = { run_id: string; expected_version: number; expected_revision: number; questions_digest: string; answers: TaskAnswer[] };
 export type SubmitAnswers = AnswerCommand & { request_id: string };
@@ -15,7 +15,9 @@ export function parseTaskInteraction(raw: unknown, taskId: string): TaskInteract
   const data = object(raw);
   if (!uuid(data.task_id) || data.task_id !== taskId || !uuid(data.run_id) || !positive(data.task_version) ||
       typeof data.available !== "boolean" || data.available !== (data.interaction !== null)) throw new Error("Invalid question binding");
-  if (!data.available) return { task_id: data.task_id, run_id: data.run_id, task_version: data.task_version, available: false, interaction: null };
+  if (data.continuation !== undefined && data.continuation !== "review_plan") throw new Error("Invalid continuation");
+  const continuation = data.continuation === "review_plan" ? { continuation: "review_plan" as const } : {};
+  if (!data.available) return { task_id: data.task_id, run_id: data.run_id, task_version: data.task_version, ...continuation, available: false, interaction: null };
   const i = object(data.interaction);
   if (!positive(i.revision) || i.revision > 100001 || typeof i.questions_digest !== "string" || !/^[0-9a-f]{64}$/.test(i.questions_digest) ||
       !Array.isArray(i.questions) || !i.questions.length || i.questions.length > 8 || !Array.isArray(i.answers) ||
@@ -38,7 +40,7 @@ export function parseTaskInteraction(raw: unknown, taskId: string): TaskInteract
     return { question_id: a.question_id, status: a.status as TaskAnswer["status"], detail: a.detail };
   });
   if (new Set(answers.map(a => a.question_id)).size !== answers.length || (i.submitted_at && answers.length !== questions.length)) throw new Error("Invalid answer coverage");
-  return { task_id: data.task_id, run_id: data.run_id, task_version: data.task_version, available: true,
+  return { task_id: data.task_id, run_id: data.run_id, task_version: data.task_version, ...continuation, available: true,
     interaction: { revision: i.revision, questions_digest: i.questions_digest, questions, answers, submitted_at: i.submitted_at as string | null } };
 }
 export function answerCommand(view: TaskInteraction, answers: TaskAnswer[]): AnswerCommand {
@@ -50,6 +52,11 @@ export function validateAnswerReceipt(raw: unknown, taskId: string, command: Sub
   const r = object(raw);
   if (r.task_id !== taskId || r.run_id !== command.run_id || r.request_id !== command.request_id ||
       r.expected_version !== command.expected_version || r.task_version !== command.expected_version + 1 ||
-      r.revision !== command.expected_revision + 1 || !uuid(r.event_id) || !positive(r.delivery_no)) throw new Error("Invalid continuation receipt");
+      r.revision !== command.expected_revision + 1) throw new Error("Invalid continuation receipt");
+  if (r.continuation === "review_plan") {
+    if (!positive(r.plan_revision) || r.plan_revision > 20 || typeof r.plan_digest !== "string" ||
+        !/^[0-9a-f]{64}$/.test(r.plan_digest) || r.event_id !== undefined || r.delivery_no !== undefined) throw new Error("Invalid plan receipt");
+  } else if (r.continuation !== undefined || !uuid(r.event_id) || !positive(r.delivery_no) ||
+      r.plan_revision !== undefined || r.plan_digest !== undefined) throw new Error("Invalid continuation receipt");
   return r;
 }

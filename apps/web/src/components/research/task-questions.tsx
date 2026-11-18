@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchTaskInteraction, saveTaskAnswerDraft, submitTaskAnswers } from "../../lib/research-api";
 import { answerCommand, answerLabels, type TaskAnswer, type TaskInteraction, type SubmitAnswers } from "../../lib/task-interaction";
 
-export default function TaskQuestions({ taskId, runId, onContinued, onLoaded }: {
-  taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void;
+export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
+  taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void; review?: boolean;
 }) {
   const [view, setView] = useState<TaskInteraction | null>(null);
   const [answers, setAnswers] = useState<TaskAnswer[]>([]);
@@ -23,12 +23,13 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded }: 
       const data = await fetchTaskInteraction(taskId);
       if (!active.current) return;
       if (data.run_id !== runId) throw new Error("Run changed");
+      if (review !== (data.continuation === "review_plan")) throw new Error("Continuation changed");
       setView(data); setAnswers(data.interaction?.answers ?? []); setDirty(false);
       onLoaded(data);
-      if (data.interaction?.submitted_at) { setAttempt(null); setNotice("回答已提交，任务已安排继续执行。"); onContinued(); }
+      if (data.interaction?.submitted_at) { setAttempt(null); setNotice(review ? "回答已保存，请审阅新版方案。" : "回答已提交，任务已安排继续执行。"); onContinued(); }
     } catch { if (active.current) setError("暂时无法读取补充问题。请重新查询，已有回答不会自动提交。"); }
     finally { lock.current = false; if (active.current) setBusy(false); }
-  }, [taskId, runId, onContinued, onLoaded]);
+  }, [taskId, runId, onContinued, onLoaded, review]);
   useEffect(() => { active.current = true; void load(); return () => { active.current = false; }; }, [load]);
   useEffect(() => {
     const protect = (event: BeforeUnloadEvent) => { if (dirty || attempt) { event.preventDefault(); event.returnValue = ""; } };
@@ -58,9 +59,10 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded }: 
       if (submit) {
         const command = attempt ?? { ...answerCommand(view, answers), request_id: crypto.randomUUID() };
         setAttempt(command);
-        await submitTaskAnswers(taskId, command);
+        const receipt = await submitTaskAnswers(taskId, command);
+        if (review !== (receipt.continuation === "review_plan")) throw new Error("Continuation changed");
         if (!active.current) return;
-        setAttempt(null); setDirty(false); setNotice("回答已提交，任务已安排继续执行。");
+        setAttempt(null); setDirty(false); setNotice(review ? "回答已保存，请审阅新版方案。" : "回答已提交，任务已安排继续执行。");
         setView({ ...view, interaction: view.interaction ? { ...view.interaction, submitted_at: new Date().toISOString() } : null });
         onContinued();
       } else {
@@ -105,10 +107,10 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded }: 
           </label> : null}
         </fieldset></li>;
       })}</ol>
-      <div className="question-footer"><p>回答仅用于本次准备，不会自动改写个人背景。{dirty ? " 当前有未保存的修改。" : ""}</p>
+      <div className="question-footer"><p>回答仅用于本次准备，不会自动改写个人背景。{review ? " 审阅并确认新版方案后，回答才会发给 DeepSeek。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
         <div className="page-actions">
           <button className="btn btn-secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</button>
-          <button className="btn btn-primary" type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对并继续" : "提交回答，继续执行"}</button>
+          <button className="btn btn-primary" type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : review ? "提交回答并审阅方案" : "提交回答，继续执行"}</button>
         </div>
         {invalidDraft ? <p className="tiny muted">选择“有相关经历”后，请先写下实际经历再保存。</p> : null}
       </div>

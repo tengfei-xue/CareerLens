@@ -48,8 +48,8 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
   if (loading) return <><PageHeader title="任务方案" /><LoadingRegion label="正在读取任务方案…" /></>;
   if (error) return <><PageHeader title="任务方案" /><ErrorNotice title="读取未完成" actions={<>
     <button className="btn btn-secondary" onClick={() => void load()}>重试</button><Link href="/research/history">返回准备任务</Link></>}>{error}</ErrorNotice></>;
-  if (plan?.snapshot.preparation) return <PreparationPlanReview key={plan.task_id} initialPlan={plan} onTrack={track} />;
-  if (modelPlan?.snapshot.preparation) return <PreparationPlanReview key={modelPlan.task_id} initialPlan={modelPlan} onTrack={track} />;
+  if (plan?.snapshot.preparation) return <PreparationPlanReview key={plan.task_id} initialPlan={plan} onTrack={track} onAnswersSaved={load} />;
+  if (modelPlan?.snapshot.preparation) return <PreparationPlanReview key={`${modelPlan.task_id}:${modelPlan.digest}`} initialPlan={modelPlan} onTrack={track} onAnswersSaved={load} />;
   if (modelPlan) return <><PageHeader title="任务方案" subtitle="已保存的模型任务方案与处理说明" /><TaskTabs taskId={taskId} reportAvailable={shouldLoadTaskReport(modelPlan.task_status)} /><ModelPlanView plan={modelPlan} /></>;
   return (
     <>

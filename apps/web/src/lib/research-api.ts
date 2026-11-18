@@ -1,5 +1,5 @@
 import type { PreparationDeliverable } from "./roles-api";
-import { parseTaskInteraction, validateAnswerReceipt, type AnswerCommand, type SubmitAnswers } from "./task-interaction.ts";
+import { parseTaskInteraction, validateAnswerReceipt, type AnswerCommand, type SubmitAnswers, type TaskInteraction } from "./task-interaction.ts";
 import { parseTaskActivity } from "./task-activity.ts";
 import { parsePreparationReport, type PreparationReport } from "./preparation-report.ts";
 import { parseModelRecovery, parseRecoveryAttempt, parseRecoveryReceipt, type ModelRecoveryAttempt } from "./model-recovery.ts";
@@ -235,7 +235,7 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
     claim.citation_ids.includes(citation.chunk_id))).map((citation) => citation.chunk_id));
   const preparation = body.preparation === undefined ? undefined : parsePreparationReport(body.preparation, verifiedChunks);
   if (preparation && (preparation.method === "model-requirement-actions-v1"
-    ? body.adapter !== "deepseek-strict-preparation-report-v3" || !publication
+    ? !["deepseek-strict-preparation-report-v3", "deepseek-strict-preparation-report-v4"].includes(body.adapter) || !publication
     : body.adapter !== "deterministic-copy-v1" || publication)) throw new Error("Invalid preparation adapter");
   return { body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
     claims, unknowns: body.unknowns, ...(preparation ? { preparation } : {}) }, ...(publication ? { publication } : {}), citations };
@@ -251,8 +251,8 @@ export type ModelPlanConsent = {
     model: "deepseek-flash";
     endpoint_id: "deepseek-beta-chat-completions";
     graph_version: "research-model-v2";
-    payload_version: "profile-report-payload-v2" | "preparation-report-payload-v3";
-    adapter_version: "deepseek-strict-profile-report-v2" | "deepseek-strict-preparation-report-v3";
+    payload_version: "profile-report-payload-v2" | "preparation-report-payload-v3" | "preparation-report-payload-v4";
+    adapter_version: "deepseek-strict-profile-report-v2" | "deepseek-strict-preparation-report-v3" | "deepseek-strict-preparation-report-v4";
     report_schema: "research-report-v1";
   };
   limits: {
@@ -308,6 +308,7 @@ export type ModelPlan = {
     request: ProfileInput;
     plan: ModelPlanRevision;
     preparation?: PreparationBinding;
+    answer_round?: Pick<NonNullable<TaskInteraction["interaction"]>, "questions" | "answers">;
   };
   digest: string;
   history: Array<{
@@ -365,7 +366,8 @@ function modelPlan(value: unknown): ModelPlan {
       processing.endpoint_id !== "deepseek-beta-chat-completions" ||
       processing.graph_version !== "research-model-v2" ||
       !([["profile-report-payload-v2", "deepseek-strict-profile-report-v2"],
-        ["preparation-report-payload-v3", "deepseek-strict-preparation-report-v3"]] as unknown[][])
+        ["preparation-report-payload-v3", "deepseek-strict-preparation-report-v3"],
+        ["preparation-report-payload-v4", "deepseek-strict-preparation-report-v4"]] as unknown[][])
         .some(([payload, adapter]) => processing.payload_version === payload && processing.adapter_version === adapter) ||
       processing.report_schema !== "research-report-v1" || pricing.currency !== "CNY" ||
       pricing.rounding_rule !== "ceil_total_v1") {
@@ -436,7 +438,20 @@ function modelPlan(value: unknown): ModelPlan {
   const parsedPlan: ModelPlanRevision = { revision, status: planStatus, content, model_consent: parsedConsent };
   const request = profileInput(snapshot.request);
   const preparation = snapshot.preparation === undefined ? undefined : preparationBinding(snapshot.preparation, request, content);
-  if (adapterVersion === "deepseek-strict-preparation-report-v3" && !preparation) throw new Error("Invalid response");
+  if (adapterVersion !== "deepseek-strict-profile-report-v2" && !preparation) throw new Error("Invalid response");
+  let answer_round: ModelPlan["snapshot"]["answer_round"];
+  if (snapshot.answer_round !== undefined) {
+    const round = record(snapshot.answer_round);
+    if (adapterVersion !== "deepseek-strict-preparation-report-v4" || round.schema_version !== "preparation-answer-round-v1" ||
+        !string(round.round_id) || !UUID.test(round.round_id)) throw new Error("Invalid answer round");
+    sha256(round.answers_digest);
+    const parsed = parseTaskInteraction({ task_id: d.task_id, run_id: d.run_id, task_version: 1, available: true,
+      interaction: { revision: 1, questions_digest: round.questions_digest, questions: round.questions, answers: round.answers, submitted_at: null },
+    }, d.task_id).interaction!;
+    if (parsed.questions.some((q, i) => q.id !== parsed.answers[i]?.question_id) ||
+        new Set(parsed.questions.map(q => q.requirement_line)).size !== parsed.questions.length) throw new Error("Invalid answer round binding");
+    answer_round = { questions: parsed.questions, answers: parsed.answers };
+  }
   const history = (d.history ?? []).map((raw: unknown) => {
     const event = record(raw);
     const payload = record(event.payload);
@@ -462,7 +477,7 @@ function modelPlan(value: unknown): ModelPlan {
     run_status: d.run_status,
     revision,
     plan_status: planStatus,
-    snapshot: { schema_version: "profile-plan-v2", request, plan: parsedPlan, ...(preparation ? { preparation } : {}) },
+    snapshot: { schema_version: "profile-plan-v2", request, plan: parsedPlan, ...(preparation ? { preparation } : {}), ...(answer_round ? { answer_round } : {}) },
     digest: sha256(d.digest),
     history,
   };

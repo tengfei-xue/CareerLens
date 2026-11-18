@@ -251,8 +251,8 @@ export type ModelPlanConsent = {
     model: "deepseek-flash";
     endpoint_id: "deepseek-beta-chat-completions";
     graph_version: "research-model-v2";
-    payload_version: "profile-report-payload-v2";
-    adapter_version: "deepseek-strict-profile-report-v2";
+    payload_version: "profile-report-payload-v2" | "preparation-report-payload-v3";
+    adapter_version: "deepseek-strict-profile-report-v2" | "deepseek-strict-preparation-report-v3";
     report_schema: "research-report-v1";
   };
   limits: {
@@ -307,6 +307,7 @@ export type ModelPlan = {
     schema_version: "profile-plan-v2";
     request: ProfileInput;
     plan: ModelPlanRevision;
+    preparation?: PreparationBinding;
   };
   digest: string;
   history: Array<{
@@ -351,7 +352,7 @@ function modelPlan(value: unknown): ModelPlan {
   if (!string(d.task_id) || !UUID.test(d.task_id) || !string(d.run_id) || !UUID.test(d.run_id) ||
       !string(d.task_status) || !TASK_STATUSES.has(d.task_status) || !string(d.run_status) ||
       !TASK_STATUSES.has(d.run_status) || snapshot.schema_version !== "profile-plan-v2" ||
-      d.revision !== plan.revision || d.plan_status !== plan.status || !Array.isArray(d.history)) {
+      d.revision !== plan.revision || d.plan_status !== plan.status || (d.history !== undefined && !Array.isArray(d.history))) {
     throw new Error("Invalid response");
   }
   const revision = safeInteger(d.revision, 1, 20);
@@ -363,8 +364,9 @@ function modelPlan(value: unknown): ModelPlan {
       processing.provider !== "deepseek" || processing.model !== "deepseek-flash" ||
       processing.endpoint_id !== "deepseek-beta-chat-completions" ||
       processing.graph_version !== "research-model-v2" ||
-      processing.payload_version !== "profile-report-payload-v2" ||
-      processing.adapter_version !== "deepseek-strict-profile-report-v2" ||
+      !([["profile-report-payload-v2", "deepseek-strict-profile-report-v2"],
+        ["preparation-report-payload-v3", "deepseek-strict-preparation-report-v3"]] as unknown[][])
+        .some(([payload, adapter]) => processing.payload_version === payload && processing.adapter_version === adapter) ||
       processing.report_schema !== "research-report-v1" || pricing.currency !== "CNY" ||
       pricing.rounding_rule !== "ceil_total_v1") {
     throw new Error("Invalid response");
@@ -402,6 +404,8 @@ function modelPlan(value: unknown): ModelPlan {
       parsedLimits.output_ceiling > parsedPricing.billing_output_ceiling) {
     throw new Error("Invalid response");
   }
+  const payloadVersion = processing.payload_version as ModelPlanConsent["processing"]["payload_version"];
+  const adapterVersion = processing.adapter_version as ModelPlanConsent["processing"]["adapter_version"];
   const parsedConsent: ModelPlanConsent = {
     consent_version: "model-consent-v1",
     purpose: "bounded_job_report",
@@ -411,8 +415,8 @@ function modelPlan(value: unknown): ModelPlan {
       model: "deepseek-flash",
       endpoint_id: "deepseek-beta-chat-completions",
       graph_version: "research-model-v2",
-      payload_version: "profile-report-payload-v2",
-      adapter_version: "deepseek-strict-profile-report-v2",
+      payload_version: payloadVersion,
+      adapter_version: adapterVersion,
       report_schema: "research-report-v1",
     },
     limits: parsedLimits,
@@ -431,7 +435,9 @@ function modelPlan(value: unknown): ModelPlan {
   const content = planContent(plan.content);
   const parsedPlan: ModelPlanRevision = { revision, status: planStatus, content, model_consent: parsedConsent };
   const request = profileInput(snapshot.request);
-  const history = d.history.map((raw) => {
+  const preparation = snapshot.preparation === undefined ? undefined : preparationBinding(snapshot.preparation, request, content);
+  if (adapterVersion === "deepseek-strict-preparation-report-v3" && !preparation) throw new Error("Invalid response");
+  const history = (d.history ?? []).map((raw: unknown) => {
     const event = record(raw);
     const payload = record(event.payload);
     if (!string(event.event_type) || !event.event_type.startsWith("plan_") || !string(event.created_at)) {
@@ -456,7 +462,7 @@ function modelPlan(value: unknown): ModelPlan {
     run_status: d.run_status,
     revision,
     plan_status: planStatus,
-    snapshot: { schema_version: "profile-plan-v2", request, plan: parsedPlan },
+    snapshot: { schema_version: "profile-plan-v2", request, plan: parsedPlan, ...(preparation ? { preparation } : {}) },
     digest: sha256(d.digest),
     history,
   };
@@ -468,6 +474,12 @@ function certificateString(value: unknown): string {
 
 export async function fetchModelPlan(taskId: string): Promise<ModelPlan> {
   return modelPlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/model-plan`));
+}
+
+export async function decideModelPlan(taskId: string, revision: number, digest: string,
+  decision: "confirmed" | "rejected"): Promise<ModelPlan> {
+  return modelPlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/model-plan/decision`,
+    jsonPost({ revision, digest, decision })));
 }
 
 export type PlanBudget = { max_rounds: number; max_results: number; timeout_seconds: number };
@@ -559,8 +571,9 @@ function profilePlan(value: unknown): ProfilePlan {
     snapshot: { schema_version: s.schema_version, request, plan, ...(preparation ? { preparation } : {}) },
     ...(Array.isArray(d.history) ? { history: d.history.map(planRevision) } : {}) };
 }
-function preparationBinding(value: unknown, request: ProfileInput, plan: PlanRevision): PreparationBinding {
+function preparationBinding(value: unknown, request: ProfileInput, plan: PlanRevision | PlanContent): PreparationBinding {
   const p = record(value);
+  const content = "content" in plan ? plan.content : plan;
   if (p.retrieval_strategy !== "published-keyword-v1" ||
       !string(p.draft_id) || !UUID.test(p.draft_id) || !string(p.role_id) || !UUID.test(p.role_id) ||
       !string(p.profile_version_id) || !UUID.test(p.profile_version_id) ||
@@ -572,10 +585,10 @@ function preparationBinding(value: unknown, request: ProfileInput, plan: PlanRev
   if (!sourceIds.every((id) => UUID.test(id)) || new Set(sourceIds).size !== sourceIds.length ||
       sourceIds.length !== request.source_urls.length ||
       request.budget.timeout_seconds !== p.time_budget_seconds ||
-      request.budget.max_rounds !== plan.content.budget.max_rounds ||
-      request.budget.max_results !== plan.content.budget.max_results ||
-      request.budget.timeout_seconds !== plan.content.budget.timeout_seconds ||
-      JSON.stringify(request.source_urls) !== JSON.stringify(plan.content.source_urls)) throw new Error("Invalid response");
+      request.budget.max_rounds !== content.budget.max_rounds ||
+      request.budget.max_results !== content.budget.max_results ||
+      request.budget.timeout_seconds !== content.budget.timeout_seconds ||
+      JSON.stringify(request.source_urls) !== JSON.stringify(content.source_urls)) throw new Error("Invalid response");
   return { retrieval_strategy: "published-keyword-v1", draft_id: p.draft_id, draft_digest: sha256(p.draft_digest),
     role_id: p.role_id, role_revision: integer(p.role_revision, 1, 100000),
     profile_version_id: p.profile_version_id, profile_revision: integer(p.profile_revision, 1, 100000),
@@ -592,8 +605,10 @@ export async function createProfilePlan(taskId: string, input: ProfileInput): Pr
 export async function fetchProfilePlan(taskId: string): Promise<ProfilePlan> {
   return profilePlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`));
 }
-export async function convertPreparationPlan(id: string, digest: string): Promise<ProfilePlan> {
-  const result = profilePlan(await request(`/v1/interview-preparation-plans/${encodeURIComponent(id)}/research-plan`, jsonPost({ digest })));
+export async function convertPreparationPlan(id: string, digest: string): Promise<ProfilePlan | ModelPlan> {
+  const raw = await request(`/v1/interview-preparation-plans/${encodeURIComponent(id)}/research-plan`, jsonPost({ digest }));
+  const document = record(raw);
+  const result = record(document.snapshot).schema_version === "profile-plan-v2" ? modelPlan(raw) : profilePlan(raw);
   if (!UUID.test(result.task_id) || !UUID.test(result.run_id) ||
       result.snapshot.preparation?.draft_id !== id || result.snapshot.preparation.draft_digest !== digest) {
     throw new Error("Invalid response");

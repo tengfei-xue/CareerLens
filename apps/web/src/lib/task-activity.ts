@@ -31,6 +31,19 @@ export type TaskActivityPage = {
   next_before: number | null;
 };
 
+export type ActivityFilter = "all" | "plan" | "execution" | "input" | "outcome";
+
+const ACTIVITY_FILTER_EVENTS: Record<Exclude<ActivityFilter, "all">, ReadonlySet<TaskActivityEvent["event_type"]>> = {
+  plan: new Set(["plan_pending_confirmation", "plan_confirmed", "plan_rejected"]),
+  execution: new Set(["queued", "running", "resumed", "paused", "cancel_requested", "pause_requested"]),
+  input: new Set(["questions_pending", "answers_submitted"]),
+  outcome: new Set(["failed", "cancelled", "succeeded", "partial", "model_publish_blocked", "model_publish_resumed"]),
+};
+
+export function matchesActivityFilter(event: TaskActivityEvent, filter: ActivityFilter): boolean {
+  return filter === "all" || ACTIVITY_FILTER_EVENTS[filter].has(event.event_type);
+}
+
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid task activity");
   return value as Record<string, unknown>;

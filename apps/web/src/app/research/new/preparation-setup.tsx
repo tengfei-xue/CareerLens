@@ -180,7 +180,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           }} /><span><strong>{seconds / 60} 分钟</strong><small>{seconds === 600 ? "较短任务" : "较长任务"}</small></span></label>)}</div>
         {preferenceWarning ? <p className="setup-field-hint" role="status">默认时长读取失败，请确认当前选择。</p> : null}
       </fieldset>
-      <p className="setup-capability-note"><Icon name="info" size={14} />当前执行仅整理已发布资料的相关摘录，尚不能生成上述完整面试产出。选择会随方案保存。</p>
+      <p className="setup-capability-note"><Icon name="info" size={14} />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
       {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}>{error}</ErrorNotice> : null}
       {receipt ? <p className="setup-draft-status" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
         <Link href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}

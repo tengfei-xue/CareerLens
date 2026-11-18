@@ -22,6 +22,8 @@ ACTIVITY_TYPES = (
     "plan_pending_confirmation",
     "plan_confirmed",
     "plan_rejected",
+    "questions_pending",
+    "answers_submitted",
     "model_publish_blocked",
     "model_publish_resumed",
 )

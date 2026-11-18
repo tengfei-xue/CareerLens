@@ -12,6 +12,8 @@ export const ACTIVITY_LABELS = {
   plan_pending_confirmation: "方案等待确认",
   plan_confirmed: "方案已确认",
   plan_rejected: "方案已取消",
+  questions_pending: "等待你补充相关经历",
+  answers_submitted: "已收到回答，已安排继续执行",
   model_publish_blocked: "成果发布受阻",
   model_publish_resumed: "已安排继续处理成果",
 } as const;

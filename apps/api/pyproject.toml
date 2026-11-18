@@ -3,7 +3,13 @@ name = "cr-api"
 version = "0.1.0"
 description = "CR FastAPI transport layer"
 requires-python = "==3.13.*"
-dependencies = ["cr-core", "fastapi==0.146.0", "uvicorn==0.54.0"]
+dependencies = [
+    "cr-core",
+    "fastapi==0.146.0",
+    "httpx==0.28.1",
+    "pyjwt[crypto]==2.12.1",
+    "uvicorn==0.54.0",
+]
 
 [tool.uv.sources]
 cr-core = { workspace = true }

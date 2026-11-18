@@ -1,7 +1,7 @@
 const ORIGIN = "http://127.0.0.1:8000";
 const COUNT_KEYS = [
   "profile_versions", "role_versions", "preparation_drafts", "saved_resources",
-  "preferences", "preparation_schedules", "tasks", "runs", "reports", "task_events",
+  "preferences", "preparation_schedules", "tasks", "task_answers", "runs", "reports", "task_events",
   "checkpoints", "model_runs", "active_tasks", "active_model_requests",
   "unresolved_model_usage", "linked_source_versions", "research_outbox_events",
   "tool_operations", "model_run_consents", "model_run_evidence_seals",

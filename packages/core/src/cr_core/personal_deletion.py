@@ -82,6 +82,7 @@ _COUNTS = {
     "preferences": f"SELECT count(*) FROM user_preferences WHERE {_OWNED}",
     "preparation_schedules": f"SELECT count(*) FROM preparation_schedules WHERE {_OWNED}",
     "tasks": f"SELECT count(*) FROM research_tasks WHERE {_OWNED}",
+    "task_answers": f"SELECT count(*) FROM task_user_questions WHERE {_OWNED}",
     "runs": f"SELECT count(*) FROM research_runs WHERE workspace_id=:workspace AND task_id IN ({_TASKS})",
     "reports": f"SELECT count(*) FROM research_reports WHERE workspace_id=:workspace AND task_id IN ({_TASKS})",
     "task_events": f"SELECT count(*) FROM research_task_events WHERE workspace_id=:workspace AND task_id IN ({_TASKS})",

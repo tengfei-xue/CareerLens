@@ -332,12 +332,18 @@ class PreparedProfileReport:
     payload_sha256: str
 
 
-def _envelope(document: dict[str, Any], config: GenerationConfig) -> bytes:
+def _envelope(
+    document: dict[str, Any],
+    config: GenerationConfig,
+    *,
+    system_prompt: str = PROFILE_SYSTEM_PROMPT,
+    report_type: type[ModelReport] = ModelReport,
+) -> bytes:
     return _json(
         {
             "model": config.model,
             "messages": [
-                {"role": "system", "content": PROFILE_SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": _json(document).decode()},
             ],
             "tools": [
@@ -347,7 +353,7 @@ def _envelope(document: dict[str, Any], config: GenerationConfig) -> bytes:
                         "name": TOOL_NAME,
                         "description": "Return evidence-bounded research claims and unknowns as data.",
                         "strict": True,
-                        "parameters": report_tool_schema(),
+                        "parameters": report_tool_schema(report_type=report_type),
                     },
                 }
             ],

@@ -26,6 +26,17 @@ UuidText = Annotated[
     ),
 ]
 CATEGORIES = ["profile_facts", "job_description", "research_questions", "sealed_source_evidence"]
+PayloadVersion = Literal["profile-report-payload-v2", "preparation-report-payload-v3"]
+AdapterVersion = Literal[
+    "deepseek-strict-profile-report-v2", "deepseek-strict-preparation-report-v3"
+]
+
+
+def _adapter_pair(payload: str, adapter: str) -> bool:
+    return (payload, adapter) in {
+        ("profile-report-payload-v2", "deepseek-strict-profile-report-v2"),
+        ("preparation-report-payload-v3", "deepseek-strict-preparation-report-v3"),
+    }
 
 
 def _version(value: str) -> str:
@@ -63,11 +74,17 @@ class ModelProcessing(PlanningModel):
     model: Literal["deepseek-flash"]
     endpoint_id: Literal["deepseek-beta-chat-completions"]
     graph_version: Literal["research-model-v2"]
-    payload_version: Literal["profile-report-payload-v2"]
-    adapter_version: Literal["deepseek-strict-profile-report-v2"]
+    payload_version: PayloadVersion
+    adapter_version: AdapterVersion
     prompt_sha256: Sha
     tool_schema_sha256: Sha
     report_schema: Literal["research-report-v1"]
+
+    @model_validator(mode="after")
+    def check_adapter_pair(self):
+        if not _adapter_pair(self.payload_version, self.adapter_version):
+            raise ValueError("model_config_invalid")
+        return self
 
 
 class ModelLimits(PlanningModel):
@@ -130,7 +147,7 @@ class ConsentConfig(PlanningModel):
     config_version: Literal["model-config-v3"]
     provider: Literal["deepseek"]
     model: Literal["deepseek-flash"]
-    adapter_version: Literal["deepseek-strict-profile-report-v2"]
+    adapter_version: AdapterVersion
     report_schema: Literal["research-report-v1"]
     prompt_version: Sha
     schema_sha256: Sha
@@ -148,7 +165,7 @@ class ConsentConfig(PlanningModel):
     max_requests: One
     max_input_bytes: Annotated[int, Field(ge=1, le=131072)]
     max_output_tokens: Annotated[int, Field(ge=1, le=4096)]
-    payload_version: Literal["profile-report-payload-v2"]
+    payload_version: PayloadVersion
     payload_builder_sha256: Sha
     consent_version: Literal["model-consent-v1"]
     data_categories: list[str]
@@ -156,7 +173,8 @@ class ConsentConfig(PlanningModel):
     @model_validator(mode="after")
     def check_limits(self):
         if (
-            self.data_categories != CATEGORIES
+            not _adapter_pair(self.payload_version, self.adapter_version)
+            or self.data_categories != CATEGORIES
             or self.max_output_tokens != self.max_tokens
             or self.max_input_bytes != self.max_request_bytes
             or self.connect_timeout_ms > self.total_timeout_ms
@@ -227,6 +245,12 @@ class ModelPlanSnapshot(PlanningModel):
 
     @model_validator(mode="after")
     def bound_preparation(self):
+        if (
+            self.plan.model_consent.processing.adapter_version
+            == "deepseek-strict-preparation-report-v3"
+            and self.preparation is None
+        ):
+            raise ValueError("Preparation adapter requires a reviewed preparation binding")
         if self.preparation is not None and (
             self.request.budget != self.plan.content.budget
             or self.plan.content.budget.timeout_seconds != self.preparation.time_budget_seconds

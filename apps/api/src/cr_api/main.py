@@ -45,6 +45,7 @@ from cr_core.preparation import (
     get_role_profile_comparison,
 )
 from cr_core.preparation_execution import ConvertPreparationPlan, convert_preparation_plan
+from cr_core.preparation_model_policy import load_preparation_model_policy
 from cr_core.preparation_plans import (
     CreatePreparationPlan,
     PreparationPlanError,
@@ -74,7 +75,7 @@ from cr_core.profile import (
 )
 from cr_core.research.activity import MAX_SEQUENCE, list_task_activity
 from cr_core.research.catalog import list_task_catalog
-from cr_core.research.model_plans import get_model_plan
+from cr_core.research.model_plans import ModelPlanError, decide_model_plan, get_model_plan
 from cr_core.research.model_resume import get_model_publish_recovery, resume_model_publish
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
@@ -466,6 +467,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(ResearchTaskError)
     async def plan_error(request: Request, exc: ResearchTaskError):
         messages = {
+            "preparation_model_unavailable": (503, "Model preparation is unavailable"),
+            "model_authorization_not_found": (403, "Model authorization is unavailable"),
+            "model_quota_exceeded": (409, "Model allowance is insufficient"),
+            "plan_authorization_denied": (403, "Plan authorization was denied"),
+            "model_consent_invalid": (409, "Model consent changed; review the plan again"),
             "plan_not_found": (404, "Research plan not found"),
             "task_not_found": (404, "Research task not found"),
             "task_id_conflict": (409, "Task id conflicts with an existing request"),
@@ -1190,8 +1196,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
+        policy = await run_in_threadpool(load_preparation_model_policy, settings)
+        if policy is None:
+            raise ModelPlanError("preparation_model_unavailable")
+        options = {
+            "model_account_id": policy.account_id,
+            "model_config": policy.config,
+            "model_quota": policy.quota,
+        }
         return await run_in_threadpool(
-            convert_preparation_plan, engine, controlled_identity(), plan_id, payload.digest
+            convert_preparation_plan,
+            engine,
+            controlled_identity(),
+            plan_id,
+            payload.digest,
+            **options,
         )
 
     @app.post("/v1/research-plans", status_code=201)
@@ -1212,6 +1231,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_model_plan(task_id: UUID, request: Request):
         require_local_host(request)
         return await run_in_threadpool(get_model_plan, engine, controlled_identity(), task_id)
+
+    @app.post("/v1/research-tasks/{task_id}/model-plan/decision")
+    async def decide_preparation_model_plan(
+        task_id: UUID,
+        payload: DecideProfilePlan,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity()
+        policy = await run_in_threadpool(load_preparation_model_policy, settings)
+        if payload.decision == "confirmed" and policy is None:
+            raise ModelPlanError("preparation_model_unavailable")
+        return await run_in_threadpool(
+            decide_model_plan,
+            engine,
+            identity,
+            task_id,
+            payload.revision,
+            payload.digest,
+            payload.decision,
+            policy.config if policy is not None else None,
+        )
 
     @app.post("/v1/research-tasks/{task_id}/plan")
     async def edit_profile_plan(

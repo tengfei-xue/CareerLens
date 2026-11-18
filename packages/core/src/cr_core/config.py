@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     memory_api_enabled: bool = False
     research_workspace_id: str | None = None
     research_actor_id: str | None = None
+    preparation_model_policy_file: str | None = None
 
 
 @lru_cache

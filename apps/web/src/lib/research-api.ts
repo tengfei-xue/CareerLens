@@ -1,4 +1,5 @@
 import type { PreparationDeliverable } from "./roles-api";
+import { parseTaskInteraction, validateAnswerReceipt, type AnswerCommand, type SubmitAnswers } from "./task-interaction.ts";
 import { parseTaskActivity } from "./task-activity.ts";
 import { parsePreparationReport, type PreparationReport } from "./preparation-report.ts";
 import { parseModelRecovery, parseRecoveryAttempt, parseRecoveryReceipt, type ModelRecoveryAttempt } from "./model-recovery.ts";
@@ -106,6 +107,20 @@ export async function resumeResearchTask(taskId: string, expectedVersion: number
 
 export async function fetchModelRecovery(taskId: string) {
   return parseModelRecovery(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/model-publish-recovery`), taskId);
+}
+
+export async function fetchTaskInteraction(taskId: string) {
+  return parseTaskInteraction(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/interaction`), taskId);
+}
+export async function saveTaskAnswerDraft(taskId: string, command: AnswerCommand) {
+  return parseTaskInteraction(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/interaction/draft`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command),
+  }), taskId);
+}
+export async function submitTaskAnswers(taskId: string, command: SubmitAnswers) {
+  return validateAnswerReceipt(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/interaction/submit`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command),
+  }), taskId, command);
 }
 
 export async function recoverModelPublication(attempt: ModelRecoveryAttempt) {

@@ -1,0 +1,119 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, fetchTaskInteraction, saveTaskAnswerDraft, submitTaskAnswers } from "../../lib/research-api";
+import { answerCommand, answerLabels, type TaskAnswer, type TaskInteraction, type SubmitAnswers } from "../../lib/task-interaction";
+
+export default function TaskQuestions({ taskId, runId, onContinued }: {
+  taskId: string; runId: string | null; onContinued: () => void;
+}) {
+  const [view, setView] = useState<TaskInteraction | null>(null);
+  const [answers, setAnswers] = useState<TaskAnswer[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [attempt, setAttempt] = useState<SubmitAnswers | null>(null);
+  const lock = useRef(false);
+  const active = useRef(true);
+  const load = useCallback(async () => {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    try {
+      const data = await fetchTaskInteraction(taskId);
+      if (!active.current) return;
+      if (data.run_id !== runId) throw new Error("Run changed");
+      setView(data); setAnswers(data.interaction?.answers ?? []); setDirty(false);
+      if (data.interaction?.submitted_at) { setAttempt(null); setNotice("回答已提交，任务已安排继续执行。"); onContinued(); }
+    } catch { if (active.current) setError("暂时无法读取补充问题。请重新查询，已有回答不会自动提交。"); }
+    finally { lock.current = false; if (active.current) setBusy(false); }
+  }, [taskId, runId, onContinued]);
+  useEffect(() => { active.current = true; void load(); return () => { active.current = false; }; }, [load]);
+  useEffect(() => {
+    const protect = (event: BeforeUnloadEvent) => { if (dirty || attempt) { event.preventDefault(); event.returnValue = ""; } };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [dirty, attempt]);
+  const interaction = view?.interaction;
+  const pending = interaction && !interaction.submitted_at;
+  const incomplete = interaction?.questions.some(q => {
+    const a = answers.find(a => a.question_id === q.id);
+    return !a || (a.status === "has_experience" && !a.detail.trim());
+  }) ?? true;
+  const invalidDraft = answers.some(a => a.status === "has_experience" && !a.detail.trim());
+  function change(id: string, values: Partial<TaskAnswer>) {
+    setAnswers(previous => {
+      const old = previous.find(a => a.question_id === id);
+      const next = { question_id: id, status: old?.status ?? "unsure", detail: old?.detail ?? "", ...values };
+      if (next.status === "skipped") next.detail = "";
+      return [...previous.filter(a => a.question_id !== id), next];
+    });
+    setDirty(true); setNotice(""); setError("");
+  }
+  async function save(submit: boolean) {
+    if (!view || lock.current) return;
+    lock.current = true; setBusy(true); setError(""); setNotice("");
+    try {
+      if (submit) {
+        const command = attempt ?? { ...answerCommand(view, answers), request_id: crypto.randomUUID() };
+        setAttempt(command);
+        await submitTaskAnswers(taskId, command);
+        if (!active.current) return;
+        setAttempt(null); setDirty(false); setNotice("回答已提交，任务已安排继续执行。");
+        setView({ ...view, interaction: view.interaction ? { ...view.interaction, submitted_at: new Date().toISOString() } : null });
+        onContinued();
+      } else {
+        const saved = await saveTaskAnswerDraft(taskId, answerCommand(view, answers));
+        if (!active.current) return;
+        setView(saved); setAnswers(saved.interaction?.answers ?? []); setDirty(false); setNotice("草稿已保存，可稍后回到这项任务继续填写。");
+      }
+    } catch (reason) {
+      if (!active.current) return;
+      if (reason instanceof ApiError && [409, 422, 404].includes(reason.status)) {
+        setAttempt(null);
+        setError(reason.status === 409 ? "任务或回答已发生变化。请先重新查询；当前填写内容仍保留在页面。" : "回答未被接受，请检查内容或重新查询任务。");
+      } else setError(submit ? "尚未确认提交结果。可使用原请求核对，或重新查询服务端状态；请勿重复创建任务。" : "尚未确认草稿保存结果。当前填写内容仍保留，请重新查询后核对。");
+    } finally { lock.current = false; if (active.current) setBusy(false); }
+  }
+  return <section className="task-questions panel" aria-labelledby="questions-heading" aria-busy={busy}>
+    <div className="questions-intro">
+      <div><span className="page-eyebrow">需要你补充</span><h2 id="questions-heading">补充一点实际经历，让准备更贴合你</h2>
+        <p>以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。</p></div>
+      {interaction ? <span className="questions-count">{answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / {interaction.questions.length} 项已填写</span> : null}
+    </div>
+    {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
+    {notice ? <p className="notice" role="status">{notice}</p> : null}
+    {!view && busy ? <p className="panel-empty">正在读取本次需要补充的问题…</p> : null}
+    {view && !interaction ? <p className="panel-empty">当前没有可填写的补充问题。可重新查询任务状态，或查看任务方案。</p> : null}
+    {pending ? <form onSubmit={event => { event.preventDefault(); if (!incomplete) void save(true); }}>
+      <ol className="question-list">{interaction.questions.map((q, index) => {
+        const answer = answers.find(a => a.question_id === q.id);
+        return <li key={q.id}><fieldset disabled={busy || Boolean(attempt)}>
+          <legend><span className="question-number">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
+          <p className="question-prompt">{q.prompt}</p>
+          <div className="answer-options">{Object.entries(answerLabels).map(([value, label]) => <label key={value}>
+            <input type="radio" name={`answer-${q.id}`} value={value} checked={answer?.status === value}
+              onChange={() => change(q.id, { status: value as TaskAnswer["status"] })} />{label}
+          </label>)}</div>
+          {answer && answer.status !== "skipped" ? <label className="answer-detail">
+            {answer.status === "has_experience" ? "你实际做过什么？" : "补充说明（可选）"}
+            <textarea rows={4} maxLength={4000} value={answer.detail} required={answer.status === "has_experience"}
+              placeholder="可以描述项目背景、你负责的部分和实际结果，无需组织成完整面试回答。"
+              onChange={event => change(q.id, { detail: event.target.value })} />
+            <span className="tiny muted">{answer.detail.length} / 4000</span>
+          </label> : null}
+        </fieldset></li>;
+      })}</ol>
+      <div className="question-footer"><p>回答仅用于本次准备，不会自动改写个人背景。{dirty ? " 当前有未保存的修改。" : ""}</p>
+        <div className="page-actions">
+          <button className="btn btn-secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</button>
+          <button className="btn btn-primary" type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对并继续" : "提交回答，继续执行"}</button>
+        </div>
+        {invalidDraft ? <p className="tiny muted">选择“有相关经历”后，请先写下实际经历再保存。</p> : null}
+      </div>
+    </form> : null}
+    <button type="button" className="link-action questions-refresh" disabled={busy} onClick={() => {
+      if (!dirty || window.confirm("重新查询会替换当前未保存的回答，是否继续？")) void load();
+    }}>重新查询补充状态</button>
+  </section>;
+}

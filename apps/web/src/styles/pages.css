@@ -2124,3 +2124,32 @@
 .resume-error button { margin-top: 12px; }
 .resume-import-summary, .resume-warning { padding: 12px 0; border-top: 1px solid var(--line); }
 @media (max-width: 480px) { .resume-pair { grid-template-columns: 1fr; } }
+
+/* S08: real questions stay in the task workspace, above execution details. */
+.task-questions { padding: 24px; min-width: 0; }
+.questions-intro { display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; }
+.questions-intro h2 { font-size: 20px; line-height: 1.4; margin: 8px 0; }
+.questions-intro p, .question-prompt { color: var(--ink-secondary); font-size: 14px; line-height: 1.7; }
+.questions-count { flex-shrink: 0; font-size: 13px; color: var(--action); padding-top: 8px; font-variant-numeric: tabular-nums; }
+.question-list { list-style: none; margin: 24px 0 0; padding: 0; }
+.question-list > li { border-top: 1px solid var(--line); padding: 24px 0; }
+.question-list fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.question-list legend { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.6; }
+.question-number { color: var(--action); font-size: 13px; font-variant-numeric: tabular-nums; margin-right: 12px; }
+.question-prompt { margin: 12px 0; max-width: 76ch; overflow-wrap: anywhere; }
+.answer-options { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0; }
+.answer-options label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; font-size: 14px; cursor: pointer; }
+.answer-options input { width: 16px; height: 16px; accent-color: var(--action); }
+.answer-detail { display: grid; gap: 8px; font-size: 14px; font-weight: 500; max-width: 800px; }
+.answer-detail textarea { width: 100%; min-height: 112px; resize: vertical; padding: 12px; font: inherit; line-height: 1.7; color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-control); }
+.answer-detail .tiny { text-align: right; font-weight: 400; }
+.question-footer { border-top: 1px solid var(--line); padding-top: 20px; display: grid; gap: 12px; }
+.question-footer > p { color: var(--ink-secondary); font-size: 13px; line-height: 1.6; margin: 0; }
+.questions-refresh { display: inline-block; margin-top: 16px; min-height: 44px; }
+@media (max-width: 640px) {
+  .task-questions { padding: 16px; }
+  .questions-intro { flex-direction: column; gap: 4px; }
+  .answer-options { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  .question-footer .page-actions { flex-direction: column; align-items: stretch; }
+  .question-footer .btn { justify-content: center; min-height: 44px; }
+}

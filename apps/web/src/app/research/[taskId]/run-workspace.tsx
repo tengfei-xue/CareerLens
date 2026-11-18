@@ -20,6 +20,7 @@ import { Panel } from "../../../components/ui/page-header";
 import TaskTabs from "../../../components/research/task-tabs";
 import TaskActivity from "../../../components/research/task-activity";
 import TaskControls from "../../../components/research/task-controls";
+import TaskQuestions from "../../../components/research/task-questions";
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
@@ -132,6 +133,9 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     setPollingPaused(document.hidden);
     void poll(id, current);
   }, [poll]);
+  const onAnswersContinued = useCallback(() => {
+    if (validId) startPolling(validId);
+  }, [startPolling, validId]);
 
   useEffect(() => {
     let active = true;
@@ -220,6 +224,9 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
       <div className="run-layout">
         <div className="run-main">
+          {status?.status === "waiting_user" && !needsDecision ?
+            <TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
+              runId={status.current_run_id} onContinued={onAnswersContinued} /> : null}
           <Panel title="本次准备" caption="任务目标与已保存的方案范围">
             <p className="run-scope-goal">{status?.goal ?? "正在读取准备目标…"}</p>
             <div className="run-scope-grid">
@@ -236,11 +243,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
               <Link className="link-action" href="/research/new">设置另一项准备</Link>
             </div>
           </Panel>
-
-          {status?.status === "waiting_user" && !needsDecision ? <div className="notice" role="status">
-            当前任务需要你的处理，尚未核对到待确认方案。本页不会猜测需要补充的内容。
-            <Link className="link-action" href={`/research/${validId}/plan`}>查看任务方案</Link>
-          </div> : null}
 
           <Panel title="执行阶段" caption="按服务端状态推导，不是事件流">
             <div className="stage-trail">

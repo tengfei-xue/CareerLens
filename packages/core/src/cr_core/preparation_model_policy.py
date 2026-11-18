@@ -9,6 +9,13 @@ from cr_core.config import Settings
 from cr_core.research.model_planning import ConsentConfig, ModelQuota
 from cr_core.research.model_plans import ModelPlanError
 from cr_core.research.preparation_adapter import ADAPTER_VERSION, preparation_artifact_hashes
+from cr_core.research.preparation_answer_adapter import ADAPTER_VERSION as ANSWER_ADAPTER_VERSION
+from cr_core.research.preparation_answer_adapter import answer_artifact_hashes
+
+PREPARATION_ADAPTER_ARTIFACTS = {
+    ADAPTER_VERSION: preparation_artifact_hashes,
+    ANSWER_ADAPTER_VERSION: answer_artifact_hashes,
+}
 
 
 class PreparationModelPolicy(BaseModel):
@@ -27,9 +34,9 @@ def load_preparation_model_policy(settings: Settings) -> PreparationModelPolicy 
         if len(content) > 65536:
             raise ValueError("policy_too_large")
         policy = PreparationModelPolicy.model_validate_json(content)
-        if policy.config.adapter_version != ADAPTER_VERSION or any(
-            getattr(policy.config, key) != digest
-            for key, digest in preparation_artifact_hashes().items()
+        artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)
+        if artifact_hashes is None or any(
+            getattr(policy.config, key) != digest for key, digest in artifact_hashes().items()
         ):
             raise ValueError("policy_artifacts_changed")
         return policy

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
 from cr_core.preparation import _profile_entries
+from cr_core.preparation_model_policy import PREPARATION_ADAPTER_ARTIFACTS
 from cr_core.preparation_plans import PreparationPlanError, _digest, _view
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, ModelQuota
 from cr_core.research.model_plans import _create_model_plan_in_session
@@ -22,7 +23,6 @@ from cr_core.research.planning import (
 )
 from cr_core.research.plans import _create_plan_in_session, _row
 from cr_core.research.plans import _view as plan_view
-from cr_core.research.preparation_adapter import ADAPTER_VERSION
 from cr_core.sources.acquire import normalize_public_markdown_urls, validate_url
 from cr_core.sources.keywords import tokenize
 from cr_core.sources.snapshot import SourceError
@@ -149,7 +149,7 @@ def convert_preparation_plan(
     if model_requested and (
         not isinstance(model_account_id, UUID)
         or not isinstance(model_config, ConsentConfig)
-        or model_config.adapter_version != ADAPTER_VERSION
+        or model_config.adapter_version not in PREPARATION_ADAPTER_ARTIFACTS
         or not isinstance(model_quota, ModelQuota)
     ):
         raise PreparationPlanError("preparation_model_config_invalid")

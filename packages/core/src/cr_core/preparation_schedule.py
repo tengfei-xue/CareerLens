@@ -131,8 +131,12 @@ def preview_schedule(
     for item in items:
         if not item.protected and (item.scheduled_date is None or item.scheduled_date >= today):
             movable.append(item)
-        elif item.scheduled_date is not None and item.status not in {"skipped", "removed"}:
-            # Count completed work and earlier days in this week against its budget.
+        elif (
+            item.scheduled_date is not None
+            and item.status not in {"skipped", "removed"}
+            and (item.scheduled_date >= today or item.status == "completed")
+        ):
+            # Preserve missed dates without charging time the user did not spend.
             reserve(item.scheduled_date, item.estimated_minutes)
     conflicts = []
     for day in days:

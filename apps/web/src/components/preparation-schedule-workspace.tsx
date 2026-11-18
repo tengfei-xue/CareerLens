@@ -90,7 +90,7 @@ export default function PreparationScheduleWorkspace() {
   const week = plan ? scheduleWeek(plan.today) : null;
   const visible = (plan?.items ?? []).filter((item) => tab === "all" || (tab === "today" ? item.scheduled_date === plan?.today : tab === "week" ? item.scheduled_date && week && item.scheduled_date >= week.start && item.scheduled_date <= week.end : (!item.scheduled_date || item.scheduled_date < plan!.today) && !["completed", "skipped"].includes(item.status)))
     .sort((a, b) => (a.scheduled_date ?? "9999").localeCompare(b.scheduled_date ?? "9999") || a.priority - b.priority);
-  const plannedMinutes = (plan?.items ?? []).filter((i) => i.scheduled_date && week && i.scheduled_date >= week.start && i.scheduled_date <= week.end && i.status !== "skipped").reduce((sum, i) => sum + i.estimated_minutes, 0);
+  const plannedMinutes = (plan?.items ?? []).filter((i) => i.scheduled_date && week && i.scheduled_date >= week.start && i.scheduled_date <= week.end && i.status !== "skipped" && (i.scheduled_date >= plan!.today || i.status === "completed")).reduce((sum, i) => sum + i.estimated_minutes, 0);
   const pending = (plan?.items ?? []).filter((i) => (!i.scheduled_date || i.scheduled_date < plan!.today) && !["completed", "skipped"].includes(i.status)).length;
   const config = plan?.availability;
   const invalidAvailability = availabilityProblem(availability);

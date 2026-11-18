@@ -95,7 +95,23 @@ export default function PreparationScheduleWorkspace() {
   const config = plan?.availability;
   const invalidAvailability = availabilityProblem(availability);
   const invalidEdit = editing && (!editing.title.trim() || !Number.isInteger(editing.estimated_minutes) || editing.estimated_minutes < 15 || editing.estimated_minutes > 480 || editing.scheduled_date !== "" && !validDay(editing.scheduled_date)) ? "请填写具体行动、15 至 480 的整数分钟，以及有效日期（可留空）。" : "";
-  const updateAvailability = (value: Availability) => { setAvailability(value); setPreview(null); };
+  const updateAvailability = (value: Availability) => {
+    if (mutationActive.current) return;
+    setAvailability(value); setPreview(null);
+  };
+  async function requestPreview(value: Availability) {
+    if (!plan || mutationActive.current || availabilityProblem(value)) return;
+    mutationActive.current = true;
+    requestVersion.current += 1;
+    setBusy(true); setError(""); setNotice(""); setPreview(null);
+    try { setPreview(await previewSchedule(plan.revision, value)); }
+    catch (e) { setError(e instanceof Error ? e.message : "预览失败"); }
+    finally { mutationActive.current = false; setBusy(false); }
+  }
+  function openPreview(value: Availability) {
+    updateAvailability(value);
+    void requestPreview(value);
+  }
   return <div className="schedule-workspace">
     <PageHeader title="准备计划" subtitle="根据你的可投入时间持续安排，按练习进展调整。" actions={<button className="btn btn-primary" disabled={!plan || busy} onClick={() => edit()}>添加行动</button>} />
     {error ? <ErrorNotice title="计划暂未更新" actions={<button className="btn btn-secondary btn-sm" onClick={() => void reload()} disabled={busy}>重新读取</button>}>{error}</ErrorNotice> : null}
@@ -115,6 +131,11 @@ export default function PreparationScheduleWorkspace() {
         event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
       }}>{[["today", "今天"], ["week", "本周"], ["pending", `待安排${pending ? ` ${pending}` : ""}`], ["all", "全部"]].map(([value, label]) => <button key={value} id={`schedule-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls="schedule-actions" tabIndex={tab === value ? 0 : -1} className={`tab${tab === value ? " is-active" : ""}`} onClick={() => selectTab(value!)}>{label}</button>)}</div><span className="tiny muted">{plan.today} · {plan.timezone}</span></div>
       <section className="panel" id="schedule-actions" role="tabpanel" aria-labelledby={`schedule-tab-${tab}`}>
+        {tab === "pending" && pending > 0 ? <div className="schedule-summary">
+          <strong>{pending} 项待安排</strong>
+          <p>可为尚未接受的系统建议重新排期。已接受和手动调整的练习保留原安排。</p>
+          <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => config ? openPreview(config) : updateAvailability(initialAvailability(plan.today))}>{config ? "预览新安排" : "设置可投入时间"}</button>
+        </div> : null}
         {visible.length ? <div className="schedule-list">{visible.map((item) => <article className={`schedule-row${item.status === "completed" ? " is-done" : ""}`} key={item.id}>
           <div className="schedule-date"><strong>{item.scheduled_date?.slice(5).replace("-", " / ") ?? "未安排"}</strong><span>{item.estimated_minutes} 分钟</span></div>
           <div className="schedule-action"><div><span className={`state ${item.status === "completed" ? "green" : "gray"}`}>{statuses[item.status]}</span><span className="tiny muted">{item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规"} · {item.origin === "report" ? "来自成果" : "自己添加"}{item.user_override && item.origin === "report" ? " · 已手动调整" : ""}</span></div><h2>{item.title}</h2>
@@ -134,7 +155,7 @@ export default function PreparationScheduleWorkspace() {
       </Panel>
       {local.length ? <Panel title="此浏览器的旧清单" caption="原内容会保留。逐项导入后在工作区保存，已完成记录需你再次确认。"><ul className="schedule-legacy">{local.map((item) => <li key={item.id}><span>{item.text}{item.done ? " · 本机标记已完成" : ""}</span><button className="link-action" disabled={busy || plan.items.some((i) => i.id === item.id)} onClick={() => void mutate(() => addScheduleItem(plan.revision, { id: item.id, title: item.text, estimated_minutes: 30, priority: 2, scheduled_date: null }), "已导入行动，原浏览器记录已保留。")}>{plan.items.some((i) => i.id === item.id) ? "已导入" : "导入到计划"}</button></li>)}</ul></Panel> : null}
     </> : null}
-    <SideDrawer open={!!availability} title="调整时间与安排" caption="设置你的学习与练习时间，独立于单次 Agent 执行预算。" onClose={() => { if (!busy) { setAvailability(null); setPreview(null); } }} footer={<><button className="btn btn-secondary" disabled={busy} onClick={() => { setAvailability(null); setPreview(null); }}>取消</button>{preview ? <button className="btn btn-primary" disabled={busy} onClick={async () => { if (await mutate(() => applySchedule(preview), "准备安排已更新。")) setAvailability(null); }}>确认保存安排</button> : <button className="btn btn-primary" disabled={busy || !!invalidAvailability} onClick={async () => { if (!availability || !plan || invalidAvailability) return; setBusy(true); setError(""); try { setPreview(await previewSchedule(plan.revision, availability)); } catch (e) { setError(e instanceof Error ? e.message : "预览失败"); } finally { setBusy(false); } }}>预览安排</button>}</>}>
+    <SideDrawer open={!!availability} title="调整时间与安排" caption="设置你的学习与练习时间，独立于单次 Agent 执行预算。" onClose={() => { if (!busy) { setAvailability(null); setPreview(null); } }} footer={<><button className="btn btn-secondary" disabled={busy} onClick={() => { setAvailability(null); setPreview(null); }}>取消</button>{preview ? <button className="btn btn-primary" disabled={busy} onClick={async () => { if (await mutate(() => applySchedule(preview), "准备安排已更新。")) setAvailability(null); }}>确认保存安排</button> : <button className="btn btn-primary" disabled={busy || !!invalidAvailability} onClick={() => { if (availability) void requestPreview(availability); }}>{busy ? "正在预览…" : "预览安排"}</button>}</>}>
       {availability ? <div className="schedule-form">{([["start_date", "准备开始日期"], ["target_date", "目标日期"]] as const).map(([key, label]) => <label className="field" key={key}><span>{label}</span><input className="control" type="date" value={availability[key]} onChange={(e) => updateAvailability({ ...availability, [key]: e.target.value })} /></label>)}{([["daily_minutes", "每天最多投入（分钟）", 480], ["weekly_minutes", "每周最多投入（分钟）", 3360]] as const).map(([key, label, max]) => <label className="field" key={key}><span>{label}</span><input className="control" type="number" min={15} max={max} value={availability[key]} onChange={(e) => updateAvailability({ ...availability, [key]: Number(e.target.value) })} /></label>)}<fieldset><legend>通常方便的日子</legend><div className="schedule-weekdays">{weekdays.map((label, index) => <label key={label}><input type="checkbox" checked={availability.preferred_weekdays.includes(index + 1)} onChange={(e) => updateAvailability({ ...availability, preferred_weekdays: e.target.checked ? [...availability.preferred_weekdays, index + 1].sort() : availability.preferred_weekdays.filter((d) => d !== index + 1) })} />{label}</label>)}</div></fieldset><label className="field"><span>计划时区</span><select className="control" value={availability.timezone} onChange={(e) => updateAvailability({ ...availability, timezone: e.target.value as Availability["timezone"] })}>{TIMEZONES.map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}</select></label></div> : null}
       {preview ? <section className="schedule-preview"><h3>安排预览</h3><p>{preview.changes.length} 项建议调整 · {preview.unscheduled.length} 项尚未排入 · 已接受与手动调整的行动保留</p><ul>{preview.changes.map((change) => <li key={change.item_id}><strong>{preview.items.find((i) => i.id === change.item_id)?.title}</strong><span>{change.previous_date ?? "未安排"} → {change.proposed_date ?? "暂不安排"}</span></li>)}</ul>{preview.unscheduled.map((item) => <p key={item.item_id}>{preview.items.find((i) => i.id === item.item_id)?.title}：{reasons[item.reason]}</p>)}{preview.conflicts.map((conflict, index) => <p key={index}>{conflict.day}：{reasons[conflict.reason]}</p>)}</section> : null}
       {invalidAvailability ? <p role="alert">{invalidAvailability}</p> : null}

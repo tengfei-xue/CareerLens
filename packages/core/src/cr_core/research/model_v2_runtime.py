@@ -49,6 +49,14 @@ from cr_core.research.preparation_adapter import (
     draft_preparation_report,
     prepare_preparation_report,
 )
+from cr_core.research.preparation_answer_adapter import (
+    ADAPTER_VERSION as ANSWER_ADAPTER,
+)
+from cr_core.research.preparation_answer_adapter import (
+    PreparedAnsweredReport,
+    draft_answered_report,
+    prepare_answered_report,
+)
 from cr_core.research.preparation_context import load_preparation_context
 from cr_core.research.report import ReportDraft, ReportError, load_published_report
 from cr_core.research.tasks import ResearchTaskError, RunLease, assert_run_continues
@@ -335,10 +343,15 @@ def _prepare(
     config = dict(config) if config is not None else _authorization_config(engine, identity, lease)
     generation_config = _generation_config(config)
     budget = _generation_budget(snapshot)
-    if config["adapter_version"] == PREPARATION_ADAPTER:
+    if config["adapter_version"] in {PREPARATION_ADAPTER, ANSWER_ADAPTER}:
         with workspace_session(engine, identity, read_only=True) as session:
             context = load_preparation_context(session, identity, snapshot)
-        prepared_report = prepare_preparation_report(
+        builder = (
+            prepare_answered_report
+            if config["adapter_version"] == ANSWER_ADAPTER
+            else prepare_preparation_report
+        )
+        prepared_report = builder(
             snapshot, references, generation_config, budget, context, authorization_config=config
         )
     else:
@@ -417,7 +430,10 @@ async def execute_v2_once(
         remaining = permit.network_deadline.timestamp() - time.time()
         async with asyncio.timeout(max(0.0, remaining)):
             body = await transport.send(prepared.payload, generation_config)
-        if isinstance(prepared_report, PreparedPreparationReport):
+        if isinstance(prepared_report, PreparedAnsweredReport):
+            result = decode_preparation_report(body, generation_config)
+            draft = draft_answered_report(prepared_report, result, restore_quote)
+        elif isinstance(prepared_report, PreparedPreparationReport):
             result = decode_preparation_report(body, generation_config)
             draft = draft_preparation_report(prepared_report, result, restore_quote)
         else:

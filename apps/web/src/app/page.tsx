@@ -42,9 +42,9 @@ function when(value: string): string {
 const journey = [
   { label: "个人背景", href: "/profile", icon: "person" },
   { label: "目标岗位", href: "/roles", icon: "briefcase" },
-  { label: "分析差距", href: "/roles/compare", icon: "briefcase" },
-  { label: "准备材料", href: "/sources", icon: "file" },
-  { label: "持续练习与复盘", href: "/preparation", icon: "clock" },
+  { label: "岗位匹配", href: "/roles", icon: "briefcase" },
+  { label: "学习资料", href: "/sources", icon: "file" },
+  { label: "准备计划", href: "/preparation", icon: "clock" },
 ];
 
 export default function OverviewPage() {
@@ -81,7 +81,7 @@ export default function OverviewPage() {
           <p className="page-subtitle">查看正在推进的面试准备，并安排下一步行动。</p>
         </div>
         <div className="page-actions">
-          <Link className="btn btn-primary" href="/research/new">开始准备</Link>
+          <Link className="btn btn-primary" href="/research/new">新建准备</Link>
         </div>
       </header>
 

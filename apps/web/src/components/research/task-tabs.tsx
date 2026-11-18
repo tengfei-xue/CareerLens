@@ -8,7 +8,7 @@ const TABS = [
   { suffix: "", label: "任务进展" },
   { suffix: "/plan", label: "任务方案" },
   { suffix: "/report", label: "准备成果" },
-  { suffix: "/sources", label: "引用出处" },
+  { suffix: "/sources", label: "相关资料" },
 ];
 
 export default function TaskTabs({ taskId, reportAvailable = false }: { taskId: string; reportAvailable?: boolean }) {

@@ -66,7 +66,7 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
     {
       key: "report",
       title: "整理准备成果",
-      note: reportAvailable ? (value === "partial" ? "准备成果已生成，但只覆盖可用资料。" : "准备成果与引用出处已生成。") : failed ? "本次没有生成准备成果。" : "准备成果只在完成或部分完成时生成。",
+      note: reportAvailable ? (value === "partial" ? "准备成果已生成，但只覆盖可用资料。" : "准备成果与相关资料已生成。") : failed ? "本次没有生成准备成果。" : "准备成果只在完成或部分完成时生成。",
       state: reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
   ];
@@ -242,7 +242,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
             <div className="run-next-actions">
               {needsDecision ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/plan`}>审阅并确认方案</Link> : null}
               {reportAvailable ? <Link className="btn btn-primary btn-sm" href={`/research/${validId}/report`}>查看准备成果</Link> : null}
-              {reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/sources`}>核对引用出处</Link> : null}
+              {reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
               {terminal && !reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/recovery`}>查看中断与恢复</Link> : null}
               <Link className="link-action" href="/research/new">设置另一项准备</Link>
             </div>

@@ -95,7 +95,7 @@ export default function SavedResourcesPage() {
   const allCount = categories.reduce((sum, item) => sum + item.count, 0);
 
   return <>
-    <PageHeader title="学习资料" subtitle="保存对你有用的链接和笔记，按准备方向整理。" actions={
+    <PageHeader title="我的收藏" subtitle="保存对你有用的链接和笔记，按准备方向整理。" actions={
       <button className="btn btn-primary" type="button" onClick={() => open()}>添加资料</button>
     } />
     <LibraryTabs saved />

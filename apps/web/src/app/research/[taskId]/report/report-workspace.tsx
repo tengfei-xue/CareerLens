@@ -100,7 +100,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
       <SideDrawer
         open={Boolean(claim)}
-        title={claim ? `引用出处 · ${evidence.length} 条` : "引用出处"}
+        title={claim ? `相关资料 · ${evidence.length} 条` : "相关资料"}
         caption="查看与这条内容绑定的资料原文与保存版本"
         onClose={() => setOpenClaim(null)}
         labelledBy="evidence-title"

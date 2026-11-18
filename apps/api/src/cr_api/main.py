@@ -87,6 +87,12 @@ from cr_core.research.tasks import (
     request_pause,
     resume_task,
 )
+from cr_core.research.user_interaction import (
+    SaveTaskAnswers,
+    SubmitTaskAnswers,
+    get_task_interaction,
+    save_task_answers,
+)
 from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
 from cr_core.resume_profile import ConfirmResume, confirm_resume
 from cr_core.role_discovery import (
@@ -358,7 +364,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             or request.url.path.startswith(
                 ("/v1/privacy/", "/v1/admin/", "/v1/learning-resources/", "/v1/roles/")
             )
-            or request.url.path.endswith("/model-publish-recovery")
+            or request.url.path.endswith(
+                (
+                    "/model-publish-recovery",
+                    "/interaction",
+                    "/interaction/draft",
+                    "/interaction/submit",
+                )
+            )
         ):
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
@@ -1491,6 +1504,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if exc.code == "task_not_found":
                 return error(request, 404, "TASK_NOT_FOUND", "Task not found")
             raise
+
+    @app.get("/v1/research-tasks/{task_id}/interaction")
+    async def task_interaction(task_id: UUID, request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(get_task_interaction, engine, controlled_identity(), task_id)
+
+    async def write_task_answers(task_id, payload, request, origin, *, submit):
+        require_local_write_origin(request, origin)
+        try:
+            return await run_in_threadpool(
+                save_task_answers, engine, controlled_identity(), task_id, payload, submit=submit
+            )
+        except ResearchTaskError as exc:
+            status = 404 if exc.code in {"task_not_found", "interaction_not_found"} else 409
+            return error(request, status, exc.code.upper(), "Reload the current task questions")
+        except ValueError:
+            return error(request, 422, "INVALID_ANSWERS", "Check each answer before continuing")
+
+    @app.put("/v1/research-tasks/{task_id}/interaction/draft")
+    async def save_answers_draft(
+        task_id: UUID,
+        payload: SaveTaskAnswers,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        return await write_task_answers(task_id, payload, request, origin, submit=False)
+
+    @app.post("/v1/research-tasks/{task_id}/interaction/submit")
+    async def submit_answers(
+        task_id: UUID,
+        payload: SubmitTaskAnswers,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        return await write_task_answers(task_id, payload, request, origin, submit=True)
 
     @app.post("/v1/research-tasks/{task_id}/model-publish-recovery")
     async def recover_model_publish(

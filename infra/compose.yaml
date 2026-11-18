@@ -63,6 +63,7 @@ services:
     <<: *python
     environment:
       <<: *app-env
+      CR_ENVIRONMENT: ${CR_ENVIRONMENT:-local}
       CR_LOCAL_RESEARCH_API_ENABLED: ${CR_LOCAL_RESEARCH_API_ENABLED:-false}
       CR_RESEARCH_WORKSPACE_ID: ${CR_RESEARCH_WORKSPACE_ID:-}
       CR_RESEARCH_ACTOR_ID: ${CR_RESEARCH_ACTOR_ID:-}

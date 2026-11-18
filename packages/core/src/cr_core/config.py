@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,6 +18,7 @@ class Settings(BaseSettings):
     s3_secret_key: SecretStr
     s3_bucket: str = Field(default="cr-local-example", pattern=r"^[a-z0-9][a-z0-9-]{2,62}$")
     s3_region: str = "us-east-1"
+    environment: Literal["local", "production"] = "local"
     local_research_api_enabled: bool = False
     memory_api_enabled: bool = False
     research_workspace_id: str | None = None

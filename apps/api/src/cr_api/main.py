@@ -275,6 +275,8 @@ def redis_reachable(settings: Settings) -> bool:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    if settings.environment == "production":
+        raise RuntimeError("Production API requires OIDC authentication, which is not configured")
     engine = create_db_engine(settings)
     memory_engine = (
         create_db_engine(settings, pool_size=1, max_overflow=0)

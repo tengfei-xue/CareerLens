@@ -37,6 +37,7 @@ export default function PreparationScheduleWorkspace() {
   const [plan, setPlan] = useState<Schedule | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("week");
   const [local, setLocal] = useState<LocalItem[]>([]);
@@ -75,11 +76,11 @@ export default function PreparationScheduleWorkspace() {
     document.addEventListener("visibilitychange", refresh);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [busy, editing, availability, finishing, removing, reload]);
-  async function mutate(operation: () => Promise<Schedule>, message: string) {
+  async function mutate(operation: () => Promise<Schedule>, message: string, feedback = false) {
     if (mutationActive.current) return false;
     mutationActive.current = true; requestVersion.current += 1;
-    setBusy(true); setError(""); setNotice("");
-    try { setPlan(await operation()); setPreview(null); setNotice(message); return true; }
+    setBusy(true); setError(""); setNotice(""); setFeedbackSaved(false);
+    try { setPlan(await operation()); setPreview(null); setNotice(message); setFeedbackSaved(feedback); return true; }
     catch (e) { setPreview(null); setError(e instanceof Error ? e.message : "保存失败，请重新读取并核对"); return false; }
     finally { mutationActive.current = false; setBusy(false); }
   }
@@ -115,7 +116,7 @@ export default function PreparationScheduleWorkspace() {
   return <div className="schedule-workspace">
     <PageHeader title="准备计划" subtitle="根据你的可投入时间持续安排，按练习进展调整。" actions={<button className="btn btn-primary" disabled={!plan || busy} onClick={() => edit()}>添加行动</button>} />
     {error ? <ErrorNotice title="计划暂未更新" actions={<button className="btn btn-secondary btn-sm" onClick={() => void reload()} disabled={busy}>重新读取</button>}>{error}</ErrorNotice> : null}
-    {notice ? <p className="schedule-notice" role="status">{notice}</p> : null}
+    {notice ? <div className="schedule-notice"><span role="status">{notice}</span>{feedbackSaved && config && plan?.items.some((item) => item.status === "suggested" && !item.user_override) ? <> <button className="link-action" disabled={busy} onClick={() => openPreview(config)}>预览剩余安排</button></> : null}</div> : null}
     {!plan && !error ? <LoadingRegion label="正在读取准备计划…" /> : null}
     {plan ? <>
       {plan.capacity && plan.capacity.used >= 450 ? <p className="schedule-capacity" role="status">准备计划已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。</p> : null}
@@ -144,7 +145,7 @@ export default function PreparationScheduleWorkspace() {
           </div>
           <div className="schedule-row-actions">{item.status === "completed" || item.status === "skipped" ? <button className="link-action" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(plan.revision, item.id, "reopen"), "行动已重新打开。")}>重新打开</button> : <>
             {item.status === "suggested" ? <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(plan.revision, item.id, "accept"), "已接受建议，后续排程会保留这项安排。")}>接受建议</button> : null}
-            <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setFinishing(item); setNote(""); }}>完成</button><button className="link-action" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(plan.revision, item.id, "skip"), "已跳过。可重新预览剩余建议的安排。")}>跳过</button></>}
+            <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setFinishing(item); setNote(""); }}>完成</button><button className="link-action" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(plan.revision, item.id, "skip"), "已跳过。", true)}>跳过</button></>}
             <button className="link-action" disabled={busy} onClick={() => edit(item)}>调整</button><button className="link-action is-danger" disabled={busy} onClick={() => setRemoving(item)}>移除</button>
           </div>
         </article>)}</div> : <EmptyState title={tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : "这里还没有行动"}>从准备成果加入建议，或添加自己的练习；设置可投入时间后预览安排。</EmptyState>}
@@ -164,7 +165,7 @@ export default function PreparationScheduleWorkspace() {
     <SideDrawer open={!!editing} title={isNew ? "添加准备行动" : "调整行动"} onClose={() => { if (!busy) setEditing(null); }} footer={<button className="btn btn-primary" disabled={busy || !!invalidEdit || !editing} onClick={async () => { if (!editing || !plan || invalidEdit) return; const values = { title: editing.title, estimated_minutes: editing.estimated_minutes, priority: editing.priority, scheduled_date: editing.scheduled_date || null }; if (await mutate(() => isNew ? addScheduleItem(plan.revision, { ...values, id: editing.id }) : changeScheduleItem(plan.revision, editing.id, "edit", values), "行动已保存。")) setEditing(null); }}>保存行动</button>}>
       {editing ? <div className="schedule-form"><label className="field"><span id="schedule-action-label">具体行动</span><textarea aria-labelledby="schedule-action-label" className="control" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label><label className="field"><span>预计投入（分钟）</span><input className="control" type="number" min={15} max={480} value={editing.estimated_minutes} onChange={(e) => setEditing({ ...editing, estimated_minutes: Number(e.target.value) })} /></label><label className="field"><span>日期（可留空）</span><input className="control" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} /></label><label className="field"><span>优先级</span><select className="control" value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value) })}><option value={1}>优先</option><option value={2}>常规</option><option value={3}>稍后</option></select></label><p className="tiny muted">手动修改的安排会保留，自动排程不会覆盖。</p></div> : null}{invalidEdit ? <p role="alert">{invalidEdit}</p> : null}{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}
     </SideDrawer>
-    <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={async () => { if (finishing && plan && await mutate(() => changeScheduleItem(plan.revision, finishing.id, "complete", { completion_note: note }), "练习完成已记录。")) setFinishing(null); }}><p>{finishing?.title}</p><label className="field"><span id="schedule-reflection-label">练习收获或复盘（选填）</span><textarea aria-labelledby="schedule-reflection-label" className="control" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>
+    <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={async () => { if (finishing && plan && await mutate(() => changeScheduleItem(plan.revision, finishing.id, "complete", { completion_note: note }), "练习完成已记录。", true)) setFinishing(null); }}><p>{finishing?.title}</p><label className="field"><span id="schedule-reflection-label">练习收获或复盘（选填）</span><textarea aria-labelledby="schedule-reflection-label" className="control" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>
     <ConfirmDialog open={!!removing} title="移除这项行动？" confirmLabel="移除行动" danger busy={busy} onClose={() => setRemoving(null)} onConfirm={async () => { if (removing && plan && await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一成果不会重新添加。")) setRemoving(null); }}><p>{removing?.title}</p>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>
   </div>;
 }

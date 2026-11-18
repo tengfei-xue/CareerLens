@@ -107,8 +107,8 @@ def preview_schedule(
 ) -> SchedulePreview:
     """First fit by explicit priority, then UUID, within daily AND ISO-week budgets.
 
-    Only future, unaccepted report suggestions move. Past commitments remain
-    visible; completion always comes from the user, never from a generated report.
+    Only unaccepted report suggestions move. Missed suggestions keep their old
+    date if no new slot fits. Completion always comes from the user.
     Oversized actions stay unscheduled rather than silently splitting their meaning.
     """
     if len(items) > 500 or len({item.id for item in items}) != len(items):
@@ -129,7 +129,7 @@ def preview_schedule(
 
     movable = []
     for item in items:
-        if not item.protected and (item.scheduled_date is None or item.scheduled_date >= today):
+        if not item.protected:
             movable.append(item)
         elif (
             item.scheduled_date is not None
@@ -176,6 +176,8 @@ def preview_schedule(
                     else "insufficient_capacity",
                 )
             )
+            if item.scheduled_date is not None and item.scheduled_date < today:
+                continue
         replacements[item.id] = item.model_copy(update={"scheduled_date": proposed})
         if proposed != item.scheduled_date:
             changes.append(

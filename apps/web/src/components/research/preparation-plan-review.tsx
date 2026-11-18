@@ -6,17 +6,18 @@ import PreparationSteps from "./preparation-steps";
 import Icon from "../ui/icon";
 import PageHeader from "../ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../ui/states";
-import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt } from "../../lib/preparation-setup";
-import { ApiError, decideProfilePlan, fetchProfilePlan, type ProfilePlan } from "../../lib/research-api";
+import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt, type PreparationExecutionPlan } from "../../lib/preparation-setup";
+import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan } from "../../lib/research-api";
 import { fetchPreparationPlan, type PreparationPlanReceipt } from "../../lib/roles-api";
 
 function message(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) return "方案版本或状态已变化，请重新读取并审阅后再确认。";
   if (error instanceof ApiError && error.status === 404) return "当前方案已不可用，请返回准备任务检查。";
+  if (error instanceof ApiError && error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，方案已保留，请稍后重试。";
   return "暂时无法读取当前方案，请检查连接后重试。";
 }
 
-export default function PreparationPlanReview({ initialPlan, onTrack }: { initialPlan: ProfilePlan; onTrack: (id: string) => void }) {
+export default function PreparationPlanReview({ initialPlan, onTrack }: { initialPlan: PreparationExecutionPlan; onTrack: (id: string) => void }) {
   const [plan, setPlan] = useState(initialPlan);
   const [draft, setDraft] = useState<PreparationPlanReceipt | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,6 +33,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
   const uncertainAttempt = useRef<ConfirmationAttempt | null>(null);
   const dialog = useRef<HTMLDialogElement | null>(null);
   const binding = plan.snapshot.preparation!;
+  const modelConsent = plan.snapshot.schema_version === "profile-plan-v2" ? plan.snapshot.plan.model_consent : null;
   const pending = plan.snapshot.plan.status === "pending_confirmation";
   const confirmed = plan.snapshot.plan.status === "confirmed";
   const consentKey = `${plan.snapshot.plan.revision}:${plan.digest}`;
@@ -62,7 +64,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
 
   async function readCurrent(trackConfirmed = false) {
     const epoch = ++readEpoch.current;
-    const current = await fetchProfilePlan(plan.task_id);
+    const current = await (modelConsent ? fetchModelPlan(plan.task_id) : fetchProfilePlan(plan.task_id));
     if (current.task_id !== plan.task_id || !current.snapshot.preparation) throw new Error("方案身份不一致");
     const saved = await fetchPreparationPlan(current.snapshot.preparation.draft_id);
     assertPreparationDraft(current, saved);
@@ -85,7 +87,8 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
     if (busyRef.current || !pending || !draft || consent !== consentKey || unknown || loading) return;
     busyRef.current = true; setBusy(true); setError(null);
     try {
-      const result = await decideProfilePlan(plan.task_id, plan.snapshot.plan.revision, plan.digest, "confirmed");
+      const decide = modelConsent ? decideModelPlan : decideProfilePlan;
+      const result = await decide(plan.task_id, plan.snapshot.plan.revision, plan.digest, "confirmed");
       assertPreparationDraft(result, draft);
       if (result.task_id !== plan.task_id || result.snapshot.plan.revision !== plan.snapshot.plan.revision ||
           result.digest !== plan.digest || result.snapshot.plan.status !== "confirmed") throw new Error("确认结果不一致");
@@ -126,12 +129,13 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
       <table className="review-arrangement"><thead><tr><th scope="col">准备重点</th><th scope="col">本次将处理</th><th scope="col">当前可生成内容</th></tr></thead>
         <tbody>{visible.map((item) => <tr key={item.line}><td data-label="准备重点"><strong>{item.role_requirement}</strong>
           <small>{item.status === "related_background" ? `相关经历：${item.related_background.map((entry) => entry.title).join("、")}` : "背景暂未提到，保留为待了解内容"}</small></td>
-          <td data-label="本次将处理">对照已保存的背景，关联资料并整理练习步骤</td><td data-label="当前可生成内容">所选准备提纲与相关原文</td></tr>)}</tbody></table>
+          <td data-label="本次将处理">{modelConsent ? "结合个人背景、岗位要求与资料，生成针对性的准备建议" : "对照已保存的背景，关联资料并整理练习步骤"}</td><td data-label="当前可生成内容">{modelConsent ? "所选准备建议、练习清单与参考资料" : "所选准备提纲与相关原文"}</td></tr>)}</tbody></table>
       {focus.length > 4 ? <button className="link-action review-expand" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项安排`}</button> : null}
       <div className="review-settings-summary"><div><Icon name="file" size={17} /><span><small>选择的产出</small><strong>{selectedNames.join("、")}</strong></span></div>
         <div><Icon name="clock" size={17} /><span><small>本次任务时长上限</small><strong>{binding.time_budget_seconds / 60} 分钟</strong></span></div>
         {pending ? <Link href={editHref} className="review-edit">修改设置<Icon name="chevron" size={13} /></Link> : null}</div>
-      <p className="review-limit-note"><Icon name="info" size={15} />本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。</p>
+      <p className="review-limit-note"><Icon name="info" size={15} />{modelConsent ? "本次由 AI 结合个人背景生成面试准备建议，不作为能力测评。背景未提到不代表你不会，建议与参考资料需自行核对。" : "本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。"}</p>
+      {modelConsent ? <p className="review-limit-note">DeepSeek · {modelConsent.processing.model} · 最多 {modelConsent.limits.request_limit} 次模型请求 · 费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}</p> : null}
       <details className="review-source-details"><summary>查看本次使用的资料与版本</summary>
         <p>{binding.background_fragments_total && binding.background_fragments_total > plan.snapshot.request.profile.length
           ? `已保存的完整背景参与岗位对照。本次提问从 ${binding.background_fragments_total} 段背景中，按岗位关键词选取 ${plan.snapshot.request.profile.length} 段；未选片段仍保留在个人背景。`
@@ -156,12 +160,13 @@ export default function PreparationPlanReview({ initialPlan, onTrack }: { initia
     <dialog className="preparation-disclosure" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
       <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><button className="btn btn-icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></button></div>
-      <p>用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。</p>
+      <p>{modelConsent ? "用于结合你的个人背景与目标岗位，生成所选的面试准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
       <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段、准备问题和选定的公开资料。</dd>
-        <dt>处理方式</dt><dd>当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。</dd>
+        <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景、岗位描述、准备问题及选定资料的摘录将发送至 DeepSeek（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
         <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>
         <dt>保存与确认</dt><dd>任务方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>
-        <dt>当前限制</dt><dd>当前按本地规则生成提纲，不进行模型分析或能力测评，没有模型计费或已发布服务条款。此勾选仅表示你同意按上述方式执行本次任务。</dd></dl>
+        {modelConsent ? <><dt>费用与授权有效期</dt><dd>费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}，实际费用取决于使用量。授权有效期：<time dateTime={modelConsent.valid_from}>{new Date(modelConsent.valid_from).toLocaleString("zh-CN")}</time> 至 <time dateTime={modelConsent.expires_at}>{new Date(modelConsent.expires_at).toLocaleString("zh-CN")}</time>。</dd></> : null}
+        <dt>当前限制</dt><dd>{modelConsent ? "AI 可能给出不准确或不适合的建议，不能据此认定你已掌握某项技能。此勾选仅授权本版任务的数据处理与上述费用上限。" : "当前按本地规则生成提纲，不进行模型分析或能力测评，没有模型计费或已发布服务条款。此勾选仅表示你同意按上述方式执行本次任务。"}</dd></dl>
       <button className="btn btn-secondary" type="button" onClick={() => setDisclosure(false)}>关闭说明</button>
     </dialog>
   </div>;

@@ -17,6 +17,7 @@ import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContex
 
 function requestMessage(error: unknown): string {
   if (error instanceof RoleApiError || error instanceof ApiError) {
+    if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，准备草案与选择已保存。请稍后重试生成方案。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "当前资料库还没有可用于这个岗位的相关资料。草案已保存，可稍后重试；暂时无法生成执行方案。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
     if (error.status === 404) return "岗位或草案已不可用，请返回目标岗位重新选择。";

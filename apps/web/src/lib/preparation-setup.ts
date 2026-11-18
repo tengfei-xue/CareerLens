@@ -1,5 +1,5 @@
 import type { CreatePreparationPlanInput, PreparationDeliverable, PreparationPlanReceipt } from "./roles-api";
-import type { ProfilePlan } from "./research-api";
+import type { ModelPlan, ProfilePlan } from "./research-api";
 import type { StorageLike } from "./workspace-store";
 
 export const PREPARATION_SETUP_KEY = "cr.preparation-setup.v1";
@@ -42,7 +42,8 @@ export function resolvePreparationRequest(previous: SetupDraft["identity"], inpu
   const payloadKey = JSON.stringify(input);
   return previous?.payloadKey === payloadKey ? previous : { requestId: createId(), payloadKey };
 }
-export function assertPreparationDraft(plan: ProfilePlan, draft: PreparationPlanReceipt): void {
+export type PreparationExecutionPlan = ProfilePlan | ModelPlan;
+export function assertPreparationDraft(plan: PreparationExecutionPlan, draft: PreparationPlanReceipt): void {
   const b = plan.snapshot.preparation;
   const s = draft.snapshot;
   // The planning contract normalizes line endings; saved role versions keep them.
@@ -59,7 +60,7 @@ export function assertPreparationDraft(plan: ProfilePlan, draft: PreparationPlan
 }
 
 export type ConfirmationAttempt = { revision: number; digest: string };
-export function confirmationStillUnknown(attempt: ConfirmationAttempt | null, current: ProfilePlan): boolean {
+export function confirmationStillUnknown(attempt: ConfirmationAttempt | null, current: PreparationExecutionPlan): boolean {
   return Boolean(attempt && current.snapshot.plan.status === "pending_confirmation" &&
     current.snapshot.plan.revision === attempt.revision && current.digest === attempt.digest);
 }

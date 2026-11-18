@@ -52,7 +52,7 @@ function resource(value: unknown): SavedResource {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(ORIGIN + path, { cache: "no-store", signal: AbortSignal.timeout(8000), ...init });
+  const response = await fetch(ORIGIN + path, { cache: "no-store", credentials: "include", signal: AbortSignal.timeout(8000), ...init });
   if (!response.ok) {
     let code: string | null = null;
     try {

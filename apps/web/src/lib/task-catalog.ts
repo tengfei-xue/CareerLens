@@ -17,7 +17,7 @@ export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = ""
   if (query.trim()) params.set("query", query.trim());
   if (status) params.set("status", status);
   const response = await fetch(`http://127.0.0.1:8000/v1/${resultsOnly ? "research-results" : "research-tasks"}?${params}`, {
-    cache: "no-store", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
+    cache: "no-store", credentials: "include", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new ApiError(response.status);
   const data: unknown = await response.json();

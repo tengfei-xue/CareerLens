@@ -21,7 +21,7 @@ function base(value: unknown, roleId: string) {
 function text(value: unknown, max: number): value is string { return typeof value === "string" && value.length <= max; }
 async function request(path: string, signal: AbortSignal | undefined, body?: object): Promise<unknown> {
   const response = await fetch(ORIGIN + path, {
-    cache: "no-store", credentials: "omit", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
+    cache: "no-store", credentials: "include", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
     ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
   });
   if (!response.ok) throw new LearningApiError(response.status);

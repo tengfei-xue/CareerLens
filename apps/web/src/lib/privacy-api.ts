@@ -18,7 +18,7 @@ function object(value: unknown): value is Record<string, unknown> {
 export async function requestPersonalExport(signal?: AbortSignal): Promise<PersonalExport> {
   const timeout = AbortSignal.timeout(40000);
   const response = await fetch(ORIGIN + "/v1/privacy/export", {
-    method: "POST", cache: "no-store", credentials: "omit",
+    method: "POST", cache: "no-store", credentials: "include",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!response.ok) {

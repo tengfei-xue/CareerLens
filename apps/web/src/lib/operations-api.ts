@@ -25,7 +25,7 @@ function date(value: unknown): value is string {
 }
 async function read(path: string, signal?: AbortSignal): Promise<unknown> {
   const timeout = AbortSignal.timeout(20000);
-  const response = await fetch(API_ORIGIN + path, { cache: "no-store", credentials: "omit",
+  const response = await fetch(API_ORIGIN + path, { cache: "no-store", credentials: "include",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
   if (!response.ok) throw new OperationsApiError(response.status);
   return response.json();

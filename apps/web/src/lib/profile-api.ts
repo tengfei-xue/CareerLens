@@ -81,6 +81,7 @@ function profile(value: unknown): PersonalProfile {
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(`${API_ORIGIN}${path}`, {
     cache: "no-store",
+    credentials: "include",
     signal: AbortSignal.timeout(8000),
     ...init,
   });

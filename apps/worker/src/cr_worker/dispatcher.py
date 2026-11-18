@@ -40,30 +40,55 @@ def dispatcher_identity() -> WorkspaceContext:
         raise RuntimeError("Dispatcher workspace and actor configuration is required") from None
 
 
+def dispatcher_identities() -> tuple[WorkspaceContext, ...]:
+    """Parse the server-owned owner targets used for dispatch and recovery."""
+    raw = os.getenv("CR_DISPATCHER_TARGETS", "").strip()
+    if not raw:
+        return (dispatcher_identity(),)
+    targets = []
+    try:
+        for value in raw.split(","):
+            workspace, actor = value.strip().split(":", 1)
+            targets.append(WorkspaceContext(UUID(workspace), UUID(actor)))
+    except (ValueError, TypeError):
+        raise RuntimeError("CR_DISPATCHER_TARGETS must contain workspace:actor pairs") from None
+    if not targets or len(set(targets)) != len(targets):
+        raise RuntimeError("CR_DISPATCHER_TARGETS must contain unique targets")
+    return tuple(targets)
+
+
 def run_dispatch_loop(
-    engine, identity, owner, send, stop_event, *, poll_interval=1, enable_recovery=False
+    engine, identities, owner, send, stop_event, *, poll_interval=1, enable_recovery=False
 ):
-    next_recovery_scan = 0.0
+    if isinstance(identities, WorkspaceContext):
+        identities = (identities,)
+    if not identities:
+        raise RuntimeError("At least one dispatcher target is required")
+    next_recovery_scan = {identity: 0.0 for identity in identities}
+    target_index = 0
     while not stop_event.is_set():
+        dispatched = False
+        failed = False
+        identity = identities[target_index]
+        target_index = (target_index + 1) % len(identities)
         try:
             now = time.monotonic()
-            if enable_recovery and now >= next_recovery_scan:
-                next_recovery_scan = now + RECOVERY_SCAN_INTERVAL_SECONDS
+            if enable_recovery and now >= next_recovery_scan[identity]:
+                next_recovery_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
                 schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
             dispatched = dispatch_one(engine, identity, send, owner=owner)
         except Exception as exc:
+            failed = True
             logger.warning("outbox_dispatch_failed error_type=%s", type(exc).__name__)
-            stop_event.wait(ERROR_RETRY_SECONDS)
-            continue
-        if not dispatched:
-            stop_event.wait(poll_interval)
+        if not dispatched or failed:
+            stop_event.wait(ERROR_RETRY_SECONDS if failed else poll_interval)
 
 
 def main() -> None:
     from cr_worker.app import app as celery_app
 
     settings = get_settings()
-    identity = dispatcher_identity()
+    identities = dispatcher_identities()
     engine = create_db_engine(settings)
     stop_event = threading.Event()
 
@@ -85,7 +110,7 @@ def main() -> None:
     try:
         run_dispatch_loop(
             engine,
-            identity,
+            identities,
             owner,
             send,
             stop_event,

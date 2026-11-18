@@ -283,7 +283,7 @@ def redis_reachable(settings: Settings) -> bool:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    if settings.environment == "production":
+    if settings.environment == "production" and not settings.oidc_issuer:
         raise RuntimeError("Production API requires OIDC authentication, which is not configured")
     oidc_enabled = bool(settings.oidc_issuer)
     if oidc_enabled and (settings.local_research_api_enabled or not settings.oidc_memberships):
@@ -379,13 +379,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     except (ValueError, TypeError):
         identity_ready = False
-    if settings.local_research_api_enabled and identity_ready:
+    if oidc_enabled or (settings.local_research_api_enabled and identity_ready):
         app.add_middleware(
             CORSMiddleware,
-            allow_origins=[LOCAL_WEB_ORIGIN],
+            allow_origins=[settings.web_origin if oidc_enabled else LOCAL_WEB_ORIGIN],
             allow_methods=["GET", "POST", "PUT", "DELETE"],
             allow_headers=["Content-Type"],
-            allow_credentials=False,
+            allow_credentials=oidc_enabled,
         )
 
     def require_local_host(request: Request) -> None:

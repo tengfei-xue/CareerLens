@@ -53,7 +53,7 @@ function object(value: unknown): value is Record<string, unknown> {
 export async function requestDeletionPreview(signal?: AbortSignal): Promise<PersonalDeletionPreview> {
   const timeout = AbortSignal.timeout(15000);
   const response = await fetch(ORIGIN + "/v1/privacy/deletion/preview", {
-    method: "POST", cache: "no-store", credentials: "omit",
+    method: "POST", cache: "no-store", credentials: "include",
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!response.ok) {
@@ -101,7 +101,7 @@ export async function requestPersonalDeletion(requestId: string, scopeBinding: s
   }
   const timeout = AbortSignal.timeout(20000);
   const response = await fetch(ORIGIN + "/v1/privacy/deletion", {
-    method: "POST", cache: "no-store", credentials: "omit",
+    method: "POST", cache: "no-store", credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ request_id: requestId, scope_binding: scopeBinding }),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,

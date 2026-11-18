@@ -32,7 +32,7 @@ function parse(value: unknown): Preferences {
   return { revision: d.revision, time_budget_seconds: d.time_budget_seconds, timezone: d.timezone, updated_at: d.updated_at };
 }
 async function request(init?: RequestInit): Promise<Preferences> {
-  const response = await fetch(ORIGIN + "/v1/preferences", { cache: "no-store", signal: AbortSignal.timeout(8000), ...init });
+  const response = await fetch(ORIGIN + "/v1/preferences", { cache: "no-store", credentials: "include", signal: AbortSignal.timeout(8000), ...init });
   if (!response.ok) throw new PreferencesApiError(response.status);
   return parse(await response.json());
 }

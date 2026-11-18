@@ -35,7 +35,7 @@ export class ScheduleApiError extends Error {
   constructor(status: number, code?: string) { super(code === "SCHEDULE_ITEM_LIMIT" ? "准备计划已达到 500 条记录上限（包含已移除记录）。现有行动仍可调整。" : status === 409 ? "计划已发生变化，请重新读取后再操作。" : "准备计划暂时无法保存，请检查连接后重新读取，核对操作是否已生效。"); this.status = status; }
 }
 async function request(path = "", method = "GET", body?: unknown): Promise<unknown> {
-  const response = await fetch(ORIGIN + "/v1/preparation-schedule" + path, { method, cache: "no-store", signal: AbortSignal.timeout(10000), ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
+  const response = await fetch(ORIGIN + "/v1/preparation-schedule" + path, { method, cache: "no-store", credentials: "include", signal: AbortSignal.timeout(10000), ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const code = record(body) && record(body.error) && typeof body.error.code === "string" ? body.error.code : undefined;

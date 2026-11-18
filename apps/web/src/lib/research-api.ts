@@ -234,7 +234,9 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
     claim.id === citation.claim_id && claim.type === "fact" && claim.review_status === "verified" &&
     claim.citation_ids.includes(citation.chunk_id))).map((citation) => citation.chunk_id));
   const preparation = body.preparation === undefined ? undefined : parsePreparationReport(body.preparation, verifiedChunks);
-  if (preparation && (body.adapter !== "deterministic-copy-v1" || publication)) throw new Error("Invalid preparation adapter");
+  if (preparation && (preparation.method === "model-requirement-actions-v1"
+    ? body.adapter !== "deepseek-strict-preparation-report-v3" || !publication
+    : body.adapter !== "deterministic-copy-v1" || publication)) throw new Error("Invalid preparation adapter");
   return { body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
     claims, unknowns: body.unknowns, ...(preparation ? { preparation } : {}) }, ...(publication ? { publication } : {}), citations };
 }

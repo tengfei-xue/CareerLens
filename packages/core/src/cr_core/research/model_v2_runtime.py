@@ -40,6 +40,16 @@ from cr_core.research.model_v2 import (
     read_evidence_seal,
     seal_evidence,
 )
+from cr_core.research.preparation_adapter import (
+    ADAPTER_VERSION as PREPARATION_ADAPTER,
+)
+from cr_core.research.preparation_adapter import (
+    PreparedPreparationReport,
+    decode_preparation_report,
+    draft_preparation_report,
+    prepare_preparation_report,
+)
+from cr_core.research.preparation_context import load_preparation_context
 from cr_core.research.report import ReportDraft, ReportError, load_published_report
 from cr_core.research.tasks import ResearchTaskError, RunLease, assert_run_continues
 from cr_core.sources.publication import SnapshotObjects
@@ -325,7 +335,14 @@ def _prepare(
     config = dict(config) if config is not None else _authorization_config(engine, identity, lease)
     generation_config = _generation_config(config)
     budget = _generation_budget(snapshot)
-    prepared_report = prepare_profile_report(snapshot, references, generation_config, budget)
+    if config["adapter_version"] == PREPARATION_ADAPTER:
+        with workspace_session(engine, identity, read_only=True) as session:
+            context = load_preparation_context(session, identity, snapshot)
+        prepared_report = prepare_preparation_report(
+            snapshot, references, generation_config, budget, context, authorization_config=config
+        )
+    else:
+        prepared_report = prepare_profile_report(snapshot, references, generation_config, budget)
     _, items = evidence_items(engine, identity, references)
     binding = _account_binding(
         engine, identity, lease, config, prepared_report.payload, tuple(items)
@@ -400,8 +417,12 @@ async def execute_v2_once(
         remaining = permit.network_deadline.timestamp() - time.time()
         async with asyncio.timeout(max(0.0, remaining)):
             body = await transport.send(prepared.payload, generation_config)
-        result = decode_profile_report(body, generation_config)
-        draft = profile_report_draft(prepared_report, result, restore_quote)
+        if isinstance(prepared_report, PreparedPreparationReport):
+            result = decode_preparation_report(body, generation_config)
+            draft = draft_preparation_report(prepared_report, result, restore_quote)
+        else:
+            result = decode_profile_report(body, generation_config)
+            draft = profile_report_draft(prepared_report, result, restore_quote)
         finish_operation(
             engine,
             identity,

@@ -80,7 +80,16 @@ export default function PreparationScheduleWorkspace() {
     if (mutationActive.current) return false;
     mutationActive.current = true; requestVersion.current += 1;
     setBusy(true); setError(""); setNotice(""); setFeedbackSaved(false);
-    try { setPlan(await operation()); setPreview(null); setNotice(message); setFeedbackSaved(feedback); return true; }
+    try {
+      const next = await operation();
+      setPlan(next); setPreview(null); setNotice(message); setFeedbackSaved(feedback);
+      if (feedback && next.availability && next.items.some((item) => item.status === "suggested" && !item.user_override)) {
+        setAvailability(next.availability);
+        try { setPreview(await previewSchedule(next.revision, next.availability)); }
+        catch { setError("练习记录已保存，剩余安排暂时无法预览。你可以稍后重新预览。"); }
+      }
+      return true;
+    }
     catch (e) { setPreview(null); setError(e instanceof Error ? e.message : "保存失败，请重新读取并核对"); return false; }
     finally { mutationActive.current = false; setBusy(false); }
   }

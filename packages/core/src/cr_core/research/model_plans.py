@@ -256,6 +256,9 @@ def _create_model_plan_in_session(
         {"workspace": identity.workspace_id, "task": task_id, "run": run_id},
     )
     _event(session, identity, task_id, run_id, 1, digest, "pending_confirmation")
+    from cr_core.research.user_interaction import seed_model_preparation_questions
+
+    seed_model_preparation_questions(session, identity, task_id, run_id, snapshot)
     return _view(
         {
             "task_id": task_id,

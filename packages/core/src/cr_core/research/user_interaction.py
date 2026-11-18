@@ -8,7 +8,9 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
+from cr_core.research.answer_round import freeze_answer_round
 from cr_core.research.ledger_json import canonical_sha256
+from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
 from cr_core.research.planning import execution_plan
 from cr_core.research.preparation_context import load_preparation_context
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, _append_research_delivery
@@ -66,7 +68,7 @@ def _questions(session, identity, run_id):
 
 
 def _projection(task_id, task, questions):
-    return {
+    result = {
         "task_id": task_id,
         "run_id": task.current_run_id,
         "task_version": task.version,
@@ -81,6 +83,48 @@ def _projection(task_id, task, questions):
             "submitted_at": questions["submitted_at"],
         },
     }
+    if _model_preparation(task) is not None:
+        result["continuation"] = "review_plan"
+    return result
+
+
+def _model_preparation(task):
+    if task.input_snapshot.get("schema_version") != "profile-plan-v2":
+        return None
+    plan = ModelPlanSnapshot.model_validate(task.input_snapshot)
+    if (
+        plan.plan.model_consent.processing.adapter_version
+        != "deepseek-strict-preparation-report-v4"
+    ):
+        return None
+    return plan
+
+
+def seed_model_preparation_questions(session, identity, task_id, run_id, snapshot):
+    """Create questions with a pending plan; no model authorization or delivery."""
+    if (
+        snapshot.plan.model_consent.processing.adapter_version
+        != "deepseek-strict-preparation-report-v4"
+    ):
+        return
+    context = load_preparation_context(session, identity, snapshot)
+    questions = questions_for_focus(list(context.focus))
+    if not questions:
+        return
+    session.execute(
+        text("""INSERT INTO task_user_questions
+        (workspace_id,owner_id,task_id,run_id,plan_digest,questions_json)
+        VALUES(:w,:a,:t,:r,:digest,CAST(:questions AS jsonb))"""),
+        {
+            "w": identity.workspace_id,
+            "a": identity.actor_id,
+            "t": task_id,
+            "r": run_id,
+            "digest": snapshot.preparation.draft_digest,
+            "questions": json.dumps([q.model_dump() for q in questions], ensure_ascii=False),
+        },
+    )
+    _event(session, identity, task_id, run_id, "questions_pending", {"count": len(questions)})
 
 
 def get_task_interaction(engine, identity, task_id):
@@ -178,6 +222,7 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
         raise ValueError("submission_request_required")
     with workspace_session(engine, identity) as session:
         task = _task(session, identity, task_id, lock=True)
+        model_plan = _model_preparation(task)
         if task.current_run_id != request.run_id:
             raise ResearchTaskError("interaction_run_conflict")
         stored = _questions(session, identity, request.run_id)
@@ -226,6 +271,19 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
             raise ResearchTaskError("interaction_not_waiting")
         if task.graph_version != "research-v1" or task.task_model or task.run_model:
             raise ResearchTaskError("interaction_graph_unsupported")
+        if model_plan is not None and (
+            model_plan.plan.status != "pending_confirmation" or model_plan.answer_round is not None
+        ):
+            raise ResearchTaskError("interaction_already_submitted")
+        frozen = None
+        if submit and model_plan is not None:
+            context = load_preparation_context(session, identity, model_plan)
+            frozen = freeze_answer_round(request.request_id, questions, request.answers)
+            frozen.answers_for_focus(context.focus)
+            if stored["plan_digest"] != model_plan.preparation.draft_digest:
+                raise ResearchTaskError("interaction_questions_conflict")
+            if model_plan.plan.revision >= 20:
+                raise ResearchTaskError("plan_revision_limit")
         params = {
             "w": identity.workspace_id,
             "r": request.run_id,
@@ -242,6 +300,47 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
         )
         if not submit:
             return _projection(task_id, task, _questions(session, identity, request.run_id))
+        if model_plan is not None:
+            from cr_core.research.model_plans import _event as plan_event
+
+            model_plan.answer_round = frozen
+            model_plan.plan.revision += 1
+            digest = model_plan_digest(model_plan)
+            session.execute(
+                text("""UPDATE research_runs SET input_snapshot=CAST(:snapshot AS jsonb)
+                WHERE workspace_id=:w AND id=:r"""),
+                {
+                    **params,
+                    "snapshot": model_plan.model_dump_json(),
+                },
+            )
+            session.execute(
+                text("""UPDATE research_tasks SET version=version+1,updated_at=now()
+                WHERE workspace_id=:w AND id=:t"""),
+                params,
+            )
+            plan_event(
+                session,
+                identity,
+                task_id,
+                request.run_id,
+                model_plan.plan.revision,
+                digest,
+                "pending_confirmation",
+            )
+            receipt = {
+                "task_id": str(task_id),
+                "run_id": str(request.run_id),
+                "request_id": str(request.request_id),
+                "revision": stored["revision"] + 1,
+                "expected_version": request.expected_version,
+                "task_version": task.version + 1,
+                "continuation": "review_plan",
+                "plan_revision": model_plan.plan.revision,
+                "plan_digest": digest,
+            }
+            _event(session, identity, task_id, request.run_id, "answers_submitted", receipt)
+            return receipt
         session.execute(
             text("""UPDATE research_runs SET status='queued',finished_at=NULL,error_code=NULL
             WHERE workspace_id=:w AND id=:r"""),

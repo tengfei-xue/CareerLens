@@ -277,6 +277,20 @@ def _execute_model_v2_claimed_run(
                 validate_recovery_bindings(engine, identity, lease, prior, existing_seal_id)
 
             def collect() -> tuple[EvidenceReference, ...]:
+                if snapshot.preparation is not None:
+                    with workspace_session(engine, identity, read_only=True) as session:
+                        load_preparation_context(session, identity, snapshot)
+                    source_version_ids = _frozen_preparation_sources(engine, identity, snapshot)
+                    return _retrieve_research_evidence(
+                        engine,
+                        identity,
+                        snapshot.plan.content.research_questions
+                        + snapshot.plan.content.gap_questions,
+                        None,
+                        top_k=lease.budget.get("max_results", 10),
+                        source_version_ids=tuple(source_version_ids),
+                        before_query=lambda: assert_run_continues(engine, identity, lease, started),
+                    )
                 model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
                 if not model_dir:
                     raise SourceError("model_unavailable")

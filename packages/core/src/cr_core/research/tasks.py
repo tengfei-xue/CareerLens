@@ -570,6 +570,7 @@ def fail_expired_run(
     identity: WorkspaceContext,
     run_id: UUID,
     *,
+    expected_task_id: UUID | None = None,
     expected_generation: int | None = None,
     expected_resume_no: int | None = None,
     expected_delivery_no: int | None = None,
@@ -588,9 +589,15 @@ def fail_expired_run(
             LEFT JOIN tool_attempts a ON a.workspace_id=o.workspace_id
                 AND a.operation_id=o.id AND a.attempt_no=1
             WHERE r.workspace_id=:workspace AND r.id=:run AND t.current_run_id=r.id
+              AND t.owner_id=:actor AND t.id=coalesce(CAST(:task AS uuid),t.id)
               AND r.status='running' AND r.lease_until<=now() FOR UPDATE OF t,r
             """),
-            {"workspace": identity.workspace_id, "run": run_id},
+            {
+                "workspace": identity.workspace_id,
+                "run": run_id,
+                "actor": identity.actor_id,
+                "task": expected_task_id,
+            },
         ).one_or_none()
         if row is None:
             return False
@@ -781,6 +788,10 @@ def claim_outbox(
             WHERE workspace_id=:workspace AND published_at IS NULL
               AND (claim_until IS NULL OR claim_until < now())
               AND next_attempt_at <= now()
+              AND EXISTS (SELECT 1 FROM research_tasks owner_task
+                  WHERE owner_task.workspace_id=research_outbox_events.workspace_id
+                    AND owner_task.id=research_outbox_events.task_id
+                    AND owner_task.owner_id=:actor)
               AND (event_type<>'research.run.delivery' OR EXISTS (
                   SELECT 1 FROM research_tasks t JOIN research_runs r
                     ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
@@ -1176,6 +1187,7 @@ def claim_run(
     run_id: UUID,
     owner: str,
     *,
+    expected_task_id: UUID | None = None,
     lease_seconds: int = 60,
     expected_generation: int | None = None,
     expected_resume_no: int = 0,
@@ -1190,14 +1202,21 @@ def claim_run(
     with workspace_session(engine, identity) as session:
         task = session.execute(
             text("""
-            SELECT t.current_run_id,t.owner_id,t.cancel_requested,t.pause_requested,
+            SELECT t.cancel_requested,t.pause_requested,
                 t.model_ledger_required task_model,r.model_ledger_required run_model,
                 r.graph_version,r.input_snapshot,r.status run_status,r.resume_no
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
-            WHERE t.workspace_id=:workspace AND t.current_run_id=:run FOR UPDATE OF t,r
+            WHERE t.workspace_id=:workspace AND t.current_run_id=:run
+              AND t.owner_id=:actor AND t.id=coalesce(CAST(:task AS uuid),t.id)
+            FOR UPDATE OF t,r
             """),
-            {"workspace": identity.workspace_id, "run": run_id},
+            {
+                "workspace": identity.workspace_id,
+                "run": run_id,
+                "actor": identity.actor_id,
+                "task": expected_task_id,
+            },
         ).one_or_none()
         if task is None or task.resume_no != expected_resume_no:
             raise FencedRunError()
@@ -1211,15 +1230,6 @@ def claim_run(
         ).scalar_one()
         if latest_delivery_no != expected_delivery_no:
             raise FencedRunError()
-        if (
-            task.input_snapshot.get("schema_version")
-            in {
-                "profile-plan-v1",
-                "profile-plan-v2",
-            }
-            and task.owner_id != identity.actor_id
-        ):
-            raise ResearchTaskError("plan_not_found")
         if task.input_snapshot.get("schema_version") == "profile-plan-v2":
             if task.input_snapshot.get("plan", {}).get("status") != "confirmed":
                 raise ResearchTaskError("plan_not_confirmed")
@@ -1263,15 +1273,11 @@ def claim_run(
             raise FencedRunError()
         # v2 snapshots are validated above; execution_plan only understands the
         # legacy profile-plan-v1 schema and must not reject a confirmed v2 run.
-        if row["input_snapshot"].get("schema_version") == "profile-plan-v2":
-            plan = None
-        else:
+        if row["input_snapshot"].get("schema_version") != "profile-plan-v2":
             try:
-                plan = execution_plan(row["input_snapshot"])
+                execution_plan(row["input_snapshot"])
             except ValueError:
                 raise ResearchTaskError("plan_not_confirmed") from None
-        if plan is not None and task.owner_id != identity.actor_id:
-            raise ResearchTaskError("plan_not_found")
         session.execute(
             text("""
             INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)

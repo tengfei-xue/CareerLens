@@ -75,6 +75,7 @@ def research_run(self, payload: dict) -> dict:
         raise ResearchTaskError("invalid_message")
     identity = WorkspaceContext(UUID(payload["workspace_id"]), UUID(payload["actor_id"]))
     run_id = UUID(payload["run_id"])
+    task_id = UUID(payload["task_id"])
     if int(payload["generation"]) < 1:
         raise ResearchTaskError("invalid_message")
     owner = f"{self.request.hostname or 'worker'}:{uuid4()}"
@@ -84,6 +85,7 @@ def research_run(self, payload: dict) -> dict:
             identity,
             run_id,
             owner,
+            expected_task_id=task_id,
             expected_generation=int(payload["generation"]),
             expected_resume_no=resume_no,
             expected_delivery_no=delivery_no,
@@ -96,11 +98,10 @@ def research_run(self, payload: dict) -> dict:
                 engine(),
                 identity,
                 run_id,
+                expected_task_id=task_id,
                 expected_generation=int(payload["generation"]),
                 expected_resume_no=resume_no,
                 expected_delivery_no=delivery_no,
             )
         raise
-    if lease.task_id != UUID(payload["task_id"]):
-        raise ResearchTaskError("message_run_mismatch")
     return execute_claimed_run(engine(), identity, lease)

@@ -41,13 +41,13 @@ class PreparationItem(Contract):
         default=None, exclude_if=lambda value: value is None
     )
     citation_ids: list[UUID]
-    material_status: Literal["keyword_related", "not_found"]
+    material_status: Literal["keyword_related", "model_referenced", "not_found"]
 
     @model_validator(mode="after")
     def consistent_materials(self):
         if self.answer_status is not None and self.background_status != "not_mentioned":
             raise ValueError("answer must supplement missing background")
-        if bool(self.citation_ids) != (self.material_status == "keyword_related"):
+        if bool(self.citation_ids) != (self.material_status != "not_found"):
             raise ValueError("inconsistent material links")
         if len(self.citation_ids) != len(set(self.citation_ids)):
             raise ValueError("duplicate material links")
@@ -61,7 +61,9 @@ class PreparationSection(Contract):
 
 class PreparationReport(Contract):
     schema_version: Literal["interview-preparation-report-v1"] = "interview-preparation-report-v1"
-    method: Literal["local-requirement-outline-v1"] = "local-requirement-outline-v1"
+    method: Literal["local-requirement-outline-v1", "model-requirement-actions-v1"] = (
+        "local-requirement-outline-v1"
+    )
     draft_id: UUID
     draft_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     sections: list[PreparationSection] = Field(min_length=1, max_length=3)
@@ -75,6 +77,17 @@ class PreparationReport(Contract):
         lines = [[item.requirement_line for item in section.items] for section in self.sections]
         if len(lines[0]) != len(set(lines[0])) or any(value != lines[0] for value in lines):
             raise ValueError("inconsistent requirement coverage")
+        expected = (
+            "keyword_related"
+            if self.method == "local-requirement-outline-v1"
+            else "model_referenced"
+        )
+        if any(
+            item.material_status not in {expected, "not_found"}
+            for section in self.sections
+            for item in section.items
+        ):
+            raise ValueError("inconsistent preparation method")
         return self
 
 

@@ -182,9 +182,9 @@ def _schema_fingerprint(error: ValidationError) -> str:
     return f"{len(details)}|" + "|".join(parts)[:512]
 
 
-def report_tool_schema() -> dict:
+def report_tool_schema(*, report_type: type[ModelReport] = ModelReport) -> dict:
     """Inline our bounded acyclic Pydantic schema without weakening constraints."""
-    schema = ModelReport.model_json_schema()
+    schema = report_type.model_json_schema()
     definitions = schema.pop("$defs", {})
 
     def inline(value):
@@ -281,7 +281,9 @@ def prepare_report(
     return PreparedReport(goal, references, payload)
 
 
-def decode_report(response: bytes, config: GenerationConfig) -> ModelReport:
+def decode_report(
+    response: bytes, config: GenerationConfig, *, report_type: type[ModelReport] = ModelReport
+) -> ModelReport:
     if not isinstance(response, bytes) or len(response) > config.max_response_bytes:
         response = None
         raise GenerationError("model_response_too_large", outcome="rejected")
@@ -331,7 +333,7 @@ def decode_report(response: bytes, config: GenerationConfig) -> ModelReport:
         failure_stage = "report_schema"
         schema_failure = None
         try:
-            result = ModelReport.model_validate(parsed_arguments)
+            result = report_type.model_validate(parsed_arguments)
         except ValidationError as schema_error:
             # Keep only the structural digest; the strict contract is unchanged
             # and the rejection still fails closed.

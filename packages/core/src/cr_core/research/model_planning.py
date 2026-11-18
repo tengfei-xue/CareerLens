@@ -9,6 +9,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
+from cr_core.research.answer_round import PreparationAnswerRound
 from cr_core.research.ledger_json import canonical_bytes, canonical_sha256
 from cr_core.research.planning import PlanContent, PlanningModel, PreparationBinding, ProfileInput
 
@@ -26,9 +27,13 @@ UuidText = Annotated[
     ),
 ]
 CATEGORIES = ["profile_facts", "job_description", "research_questions", "sealed_source_evidence"]
-PayloadVersion = Literal["profile-report-payload-v2", "preparation-report-payload-v3"]
+PayloadVersion = Literal[
+    "profile-report-payload-v2", "preparation-report-payload-v3", "preparation-report-payload-v4"
+]
 AdapterVersion = Literal[
-    "deepseek-strict-profile-report-v2", "deepseek-strict-preparation-report-v3"
+    "deepseek-strict-profile-report-v2",
+    "deepseek-strict-preparation-report-v3",
+    "deepseek-strict-preparation-report-v4",
 ]
 
 
@@ -36,6 +41,7 @@ def _adapter_pair(payload: str, adapter: str) -> bool:
     return (payload, adapter) in {
         ("profile-report-payload-v2", "deepseek-strict-profile-report-v2"),
         ("preparation-report-payload-v3", "deepseek-strict-preparation-report-v3"),
+        ("preparation-report-payload-v4", "deepseek-strict-preparation-report-v4"),
     }
 
 
@@ -242,15 +248,24 @@ class ModelPlanSnapshot(PlanningModel):
     request: ProfileInput
     plan: ModelPlanRevision
     preparation: PreparationBinding | None = Field(default=None, exclude_if=lambda v: v is None)
+    answer_round: PreparationAnswerRound | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def bound_preparation(self):
         if (
             self.plan.model_consent.processing.adapter_version
-            == "deepseek-strict-preparation-report-v3"
+            in {"deepseek-strict-preparation-report-v3", "deepseek-strict-preparation-report-v4"}
             and self.preparation is None
         ):
             raise ValueError("Preparation adapter requires a reviewed preparation binding")
+        if self.answer_round is not None and (
+            self.preparation is None
+            or self.plan.model_consent.processing.adapter_version
+            != "deepseek-strict-preparation-report-v4"
+        ):
+            raise ValueError("Answer round requires the preparation v4 adapter")
         if self.preparation is not None and (
             self.request.budget != self.plan.content.budget
             or self.plan.content.budget.timeout_seconds != self.preparation.time_budget_seconds
@@ -284,6 +299,8 @@ def model_plan_payload(snapshot: ModelPlanSnapshot) -> dict[str, object]:
     }
     if snapshot.preparation is not None:
         value["preparation"] = snapshot.preparation.model_dump(mode="json")
+    if snapshot.answer_round is not None:
+        value["answer_round"] = snapshot.answer_round.model_dump(mode="json")
     return value
 
 

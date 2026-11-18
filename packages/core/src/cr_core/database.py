@@ -3,7 +3,7 @@ from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
 
-BASELINE_REVISION = "0045_task_user_questions"
+BASELINE_REVISION = "0046_preparation_model_binding"
 
 
 def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: int = 5) -> Engine:

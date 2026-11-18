@@ -10,7 +10,7 @@ from uuid import UUID
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
 from cr_core.research.ledger_json import canonical_bytes, canonical_sha256
-from cr_core.research.planning import PlanContent, PlanningModel, ProfileInput
+from cr_core.research.planning import PlanContent, PlanningModel, PreparationBinding, ProfileInput
 
 MAX_INT = 2**63 - 1
 UInt = Annotated[int, Field(ge=0, le=MAX_INT)]
@@ -223,6 +223,22 @@ class ModelPlanSnapshot(PlanningModel):
     schema_version: Literal["profile-plan-v2"]
     request: ProfileInput
     plan: ModelPlanRevision
+    preparation: PreparationBinding | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def bound_preparation(self):
+        if self.preparation is not None and (
+            self.request.budget != self.plan.content.budget
+            or self.plan.content.budget.timeout_seconds != self.preparation.time_budget_seconds
+            or self.request.source_urls != self.plan.content.source_urls
+            or len(self.request.source_urls) != len(self.preparation.source_version_ids)
+            or (
+                self.preparation.background_fragments_total is not None
+                and self.preparation.background_fragments_total < len(self.request.profile)
+            )
+        ):
+            raise ValueError("Preparation choices must match the reviewed task")
+        return self
 
     @model_validator(mode="after")
     def check_json(self):
@@ -235,13 +251,16 @@ class ModelPlanSnapshot(PlanningModel):
 
 def model_plan_payload(snapshot: ModelPlanSnapshot) -> dict[str, object]:
     snapshot = ModelPlanSnapshot.model_validate(snapshot.model_dump())
-    return {
+    value = {
         "schema_version": snapshot.schema_version,
         "request": snapshot.request.model_dump(mode="json"),
         "revision": snapshot.plan.revision,
         "content": snapshot.plan.content.model_dump(mode="json"),
         "model_consent": snapshot.plan.model_consent.model_dump(mode="json"),
     }
+    if snapshot.preparation is not None:
+        value["preparation"] = snapshot.preparation.model_dump(mode="json")
+    return value
 
 
 def model_plan_digest(snapshot: ModelPlanSnapshot) -> str:

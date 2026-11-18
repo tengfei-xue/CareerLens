@@ -22,7 +22,7 @@ from cr_core.research.model_planning import (
     assemble_consent,
     model_plan_digest,
 )
-from cr_core.research.planning import PlanContent, ProfileInput, generate_plan
+from cr_core.research.planning import PlanContent, PreparationBinding, ProfileInput, generate_plan
 from cr_core.research.tasks import ResearchTaskError
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -88,12 +88,14 @@ def _snapshot(
     account: Mapping[str, object],
     config: ConsentConfig,
     quota: ModelQuota,
+    preparation: PreparationBinding | None = None,
 ) -> ModelPlanSnapshot:
     try:
         consent = assemble_consent(account, config, quota)
         return ModelPlanSnapshot(
             schema_version="profile-plan-v2",
             request=ProfileInput.model_validate(request.model_dump()),
+            preparation=preparation,
             plan=ModelPlanRevision(
                 revision=revision,
                 status="pending_confirmation",
@@ -183,6 +185,8 @@ def create_model_plan(
     account_id: UUID,
     config: ConsentConfig,
     quota: ModelQuota,
+    *,
+    preparation: PreparationBinding | None = None,
 ) -> dict:
     """Create a waiting_user v2 draft; this creates no consent, budget or outbox."""
     task_id = _uuid(task_id)
@@ -191,6 +195,8 @@ def create_model_plan(
         request = ProfileInput.model_validate(request.model_dump())
         config = ConsentConfig.model_validate(config.model_dump())
         quota = ModelQuota.model_validate(quota.model_dump())
+        if preparation is not None:
+            preparation = PreparationBinding.model_validate(preparation.model_dump())
     except ValueError:
         _fail("model_plan_invalid")
     run_id = uuid4()
@@ -220,10 +226,12 @@ def create_model_plan(
                 ):
                     _fail("task_id_conflict")
                 snapshot = ModelPlanSnapshot.model_validate(existing["input_snapshot"])
+                if snapshot.preparation != preparation:
+                    _fail("task_id_conflict")
                 return _view({**existing, "task_id": task_id}, snapshot)
             account = _account(session, identity, account_id)
             content = generate_plan(request)
-            snapshot = _snapshot(request, content, 1, account, config, quota)
+            snapshot = _snapshot(request, content, 1, account, config, quota, preparation)
             digest = model_plan_digest(snapshot)
             session.execute(
                 text("""
@@ -281,7 +289,7 @@ def create_model_plan(
         with workspace_session(engine, identity) as session:
             row = _row(session, identity, task_id)
             snapshot = ModelPlanSnapshot.model_validate(row["input_snapshot"])
-            if snapshot.request != request:
+            if snapshot.request != request or snapshot.preparation != preparation:
                 _fail("task_id_conflict")
             return _view({**row, "task_id": task_id}, snapshot)
 
@@ -338,7 +346,9 @@ def revise_model_plan(
         if current.plan.revision != revision:
             _fail("plan_version_conflict")
         account = _account(session, identity, account_id)
-        candidate = _snapshot(current.request, content, revision, account, config, quota)
+        candidate = _snapshot(
+            current.request, content, revision, account, config, quota, current.preparation
+        )
         if (
             current.plan.content == content
             and current.plan.model_consent == candidate.plan.model_consent
@@ -346,7 +356,9 @@ def revise_model_plan(
             return _view({**row, "task_id": task_id}, current)
         if revision >= 20:
             _fail("plan_revision_limit")
-        revised = _snapshot(current.request, content, revision + 1, account, config, quota)
+        revised = _snapshot(
+            current.request, content, revision + 1, account, config, quota, current.preparation
+        )
         digest = model_plan_digest(revised)
         session.execute(
             text("""

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchTaskInteraction, saveTaskAnswerDraft, submitTaskAnswers } from "../../lib/research-api";
 import { answerCommand, answerLabels, type TaskAnswer, type TaskInteraction, type SubmitAnswers } from "../../lib/task-interaction";
 
-export default function TaskQuestions({ taskId, runId, onContinued }: {
-  taskId: string; runId: string | null; onContinued: () => void;
+export default function TaskQuestions({ taskId, runId, onContinued, onLoaded }: {
+  taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void;
 }) {
   const [view, setView] = useState<TaskInteraction | null>(null);
   const [answers, setAnswers] = useState<TaskAnswer[]>([]);
@@ -24,10 +24,11 @@ export default function TaskQuestions({ taskId, runId, onContinued }: {
       if (!active.current) return;
       if (data.run_id !== runId) throw new Error("Run changed");
       setView(data); setAnswers(data.interaction?.answers ?? []); setDirty(false);
+      onLoaded(data);
       if (data.interaction?.submitted_at) { setAttempt(null); setNotice("回答已提交，任务已安排继续执行。"); onContinued(); }
     } catch { if (active.current) setError("暂时无法读取补充问题。请重新查询，已有回答不会自动提交。"); }
     finally { lock.current = false; if (active.current) setBusy(false); }
-  }, [taskId, runId, onContinued]);
+  }, [taskId, runId, onContinued, onLoaded]);
   useEffect(() => { active.current = true; void load(); return () => { active.current = false; }; }, [load]);
   useEffect(() => {
     const protect = (event: BeforeUnloadEvent) => { if (dirty || attempt) { event.preventDefault(); event.returnValue = ""; } };

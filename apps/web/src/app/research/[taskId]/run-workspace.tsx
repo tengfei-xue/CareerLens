@@ -8,7 +8,8 @@ import { fetchTaskProgress, isTerminalStatus, shouldResumePolling } from "../../
 import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
 import { summarizeStatus } from "../../../lib/task-summary";
 import { recordTask } from "../../../lib/task-ledger";
-import { taskPlanState } from "../../../lib/task-workspace";
+import { hasPendingTaskQuestions, taskPlanState } from "../../../lib/task-workspace";
+import type { TaskInteraction } from "../../../lib/task-interaction";
 import {
   ApiError, fetchModelPlan, fetchProfilePlan, fetchResearchStatus,
   type ModelPlan, type ProfilePlan, type ResearchStatus,
@@ -36,10 +37,10 @@ function failureMessage(error: unknown): string {
 
 type Stage = { key: string; title: string; note: string; state: "done" | "current" | "blocked" | "failed" | "upcoming" };
 
-function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, planState: ReturnType<typeof taskPlanState>): Stage[] {
+function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, planState: ReturnType<typeof taskPlanState>, questionsPending = false): Stage[] {
   const value = status?.status ?? "";
   const confirmed = planState === "confirmed";
-  const queued = ["queued", "running", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled", "paused"].includes(value);
+  const queued = questionsPending || ["queued", "running", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled", "paused"].includes(value);
   const running = ["running", "retry_wait"].includes(value);
   const waiting = value === "waiting_user";
   const failed = value === "failed" || value === "cancelled";
@@ -59,8 +60,8 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
     {
       key: "run",
       title: "查阅资料与整理内容",
-      note: running ? (status?.run_status ? `运行状态 ${status.run_status}。` : "执行进程正在工作。") : value === "reconciling" ? "模型结果待核对，系统不会自动重放。" : reportAvailable ? "执行已结束。" : failed ? "执行未完成。" : "等待执行开始。",
-      state: running ? "current" : value === "reconciling" ? "blocked" : reportAvailable ? "done" : failed ? "failed" : "upcoming",
+      note: questionsPending ? "等待你补充相关经历，提交后继续整理。" : running ? (status?.run_status ? `运行状态 ${status.run_status}。` : "执行进程正在工作。") : value === "reconciling" ? "模型结果待核对，系统不会自动重放。" : reportAvailable ? "执行已结束。" : failed ? "执行未完成。" : "等待执行开始。",
+      state: questionsPending ? "blocked" : running ? "current" : value === "reconciling" ? "blocked" : reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
     {
       key: "report",
@@ -73,6 +74,7 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
 
 export default function RunWorkspace({ taskId }: { taskId: string }) {
   const [status, setStatus] = useState<ResearchStatus | null>(null);
+  const [interaction, setInteraction] = useState<TaskInteraction | null>(null);
   const [plan, setPlan] = useState<ProfilePlan | null>(null);
   const [modelPlan, setModelPlan] = useState<ModelPlan | null>(null);
   const [planState, setPlanState] = useState<"idle" | "loading" | "available" | "unavailable" | "error">("idle");
@@ -181,9 +183,11 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const reportAvailable = terminal && Boolean(status) && (status!.status === "succeeded" || status!.status === "partial");
   const currentPlan = taskPlanState(validId, plan, modelPlan);
   const needsDecision = status?.status === "waiting_user" && currentPlan === "pending_confirmation";
+  const questionsPending = hasPendingTaskQuestions(validId, status, interaction);
   const summary = status ? needsDecision ? { ...summarizeStatus(status.status),
-    headline: "方案等待你确认", detail: "审阅当前任务方案，明确确认后才会开始执行。" } : summarizeStatus(status.status) : null;
-  const stages = stagesFor(status, reportAvailable, currentPlan);
+    headline: "方案等待你确认", detail: "审阅当前任务方案，明确确认后才会开始执行。" } : questionsPending ? { ...summarizeStatus(status.status),
+      headline: "等待你补充相关经历", detail: "完成下方问题后继续准备；也可以先保存草稿，稍后回来填写。" } : summarizeStatus(status.status) : null;
+  const stages = stagesFor(status, reportAvailable, currentPlan, questionsPending);
 
   return (
     <>
@@ -198,7 +202,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           {summary ? <p className="page-subtitle">{summary.detail}</p> : null}
         </div>
         <div className="page-actions">
-          {status ? <StatusLabel value={status.status} /> : null}
+          {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}
           {reportAvailable ? <Link className="btn btn-primary" href={`/research/${validId}/report`}>查看准备成果</Link> : null}
           {needsDecision ? <Link className="btn btn-primary" href={`/research/${validId}/plan`}>审阅并确认计划</Link> : null}
           {terminal && !reportAvailable ? <Link className="btn btn-secondary" href={`/research/${validId}/recovery`}>失败与恢复</Link> : null}
@@ -226,7 +230,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <div className="run-main">
           {status?.status === "waiting_user" && !needsDecision ?
             <TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
-              runId={status.current_run_id} onContinued={onAnswersContinued} /> : null}
+              runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /> : null}
           <Panel title="本次准备" caption="任务目标与已保存的方案范围">
             <p className="run-scope-goal">{status?.goal ?? "正在读取准备目标…"}</p>
             <div className="run-scope-grid">

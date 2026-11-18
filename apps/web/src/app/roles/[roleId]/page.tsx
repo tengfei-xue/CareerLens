@@ -4,56 +4,117 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import PageHeader from "../../../components/ui/page-header";
-import { Callout, EmptyState, ErrorNotice } from "../../../components/ui/states";
-import { RoleApiError, type RolePreparationContext, fetchRolePreparationContext } from "../../../lib/roles-api";
+import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
+import { RoleApiError, type RolePreparationContext, type RoleRecord, fetchRolePreparationContext, fetchRoles } from "../../../lib/roles-api";
 
 export default function RolePreparationPage() {
   const params = useParams<{ roleId: string }>();
   const roleId = params.roleId;
+  const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   const [context, setContext] = useState<RolePreparationContext | null>(null);
   const [loading, setLoading] = useState(true);
+  const [rolesError, setRolesError] = useState(false);
   const [error, setError] = useState<"profile" | "role" | "service" | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setContext(await fetchRolePreparationContext(roleId));
+      const [savedRoles, preparationContext] = await Promise.all([
+        fetchRoles(),
+        fetchRolePreparationContext(roleId),
+      ]);
+      setRoles(savedRoles);
+      setRolesError(false);
+      setContext(preparationContext);
     } catch (cause) {
-      setContext(null);
-      setError(cause instanceof RoleApiError && cause.status === 409 ? "profile" : cause instanceof RoleApiError && cause.status === 404 ? "role" : "service");
+      if (cause instanceof RoleApiError && cause.status === 409) {
+        setContext(null);
+        setError("profile");
+      } else if (cause instanceof RoleApiError && cause.status === 404) {
+        setContext(null);
+        setError("role");
+      } else {
+        setRolesError(true);
+        setError("service");
+      }
     } finally { setLoading(false); }
   }, [roleId]);
   useEffect(() => { void load(); }, [load]);
   const role = context?.role ?? null;
   const comparison = context?.comparison ?? null;
 
-  return <div className="role-preparation-page">
-    <PageHeader eyebrow={<Link href="/roles">目标岗位</Link>} title="岗位匹配与能力差距"
-      subtitle={role ? role.title + (role.company ? " · " + role.company : "") + " · 对照个人背景" : "查看岗位要求与已保存经历的对应情况。"}
-      actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>} />
-    {loading ? <div role="status">正在读取岗位与个人背景版本…</div> : null}
-    {!loading && error === "profile" ? <EmptyState title="先完善个人背景">保存个人经历后，系统才能将岗位要求与背景内容逐项对照。<Link className="btn btn-primary" href="/profile">完善个人背景</Link></EmptyState> : null}
-    {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用">岗位可能已归档或已删除。返回目标岗位列表重新选择。</ErrorNotice> : null}
-    {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位对照" actions={<button className="btn btn-secondary" type="button" onClick={() => void load()}>重试</button>}>当前内容没有被更新。请连接恢复后重试。</ErrorNotice> : null}
-    {!loading && role && comparison ? <>
-      <div className="role-comparison-context">
-        <div><span>岗位版本</span><strong>{comparison.role_revision}</strong></div>
-        <div><span>个人背景版本</span><strong>{comparison.profile_revision}</strong></div>
-        <div><span>找到相关经历</span><strong>{comparison.summary.related_background_count} / {comparison.summary.requirement_count}</strong></div>
-      </div>
-      <Callout tone="info" title="如何理解这份对照">“背景未提及”只表示当前保存的个人背景中没有找到相关内容，不代表你不具备这项能力。更新岗位或个人背景后，请重新读取对照。</Callout>
-      {comparison.requirements.length ? <section className="role-requirement-list" aria-label="岗位要求与个人背景逐项对照">
-        {comparison.requirements.map((item) => <article className="role-requirement-row" key={String(item.line) + item.text}>
-          <div className="role-requirement-copy"><span>岗位要求 {item.line}</span><p>{item.text}</p></div>
-          <div className={"role-requirement-match " + (item.status === "related_background" ? "is-related" : "is-unknown")}>
-            <strong>{item.status === "related_background" ? "找到相关经历" : "背景未提及"}</strong>
-            {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}><Link href="/profile">{entry.title}</Link></li>)}</ul> : <p>可补充个人背景后再次查看</p>}
+  return <div className="role-match-page">
+    <PageHeader eyebrow={<Link href="/roles">返回目标岗位</Link>} title="岗位匹配与能力差距"
+      subtitle="每个岗位分别与个人背景对照，帮助你确定下一步准备重点。" />
+    {loading ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
+    {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}>
+      保存工作、项目或学习经历后，系统才能逐项对照岗位要求。
+    </EmptyState> : null}
+    {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>
+      该岗位可能已归档或已删除，请从目标岗位列表重新选择。
+    </ErrorNotice> : null}
+    {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<button className="btn btn-secondary" type="button" onClick={() => void load()}>重试</button>}>
+      岗位或背景服务暂时无法连接。现有资料没有被更改。
+    </ErrorNotice> : null}
+    {!loading && role && comparison ? <div className="role-match-layout">
+      <nav className="role-match-index" aria-label="目标岗位">
+        <h2>目标岗位</h2>
+        {rolesError ? <p className="tiny muted">岗位列表暂不可用</p> : null}
+        {roles?.filter((item) => !item.archived).map((item) => <Link
+          className="role-match-index-item"
+          data-active={item.id === role.id ? "true" : "false"}
+          href={"/roles/" + encodeURIComponent(item.id)}
+          key={item.id}
+          aria-current={item.id === role.id ? "page" : undefined}
+        >
+          <strong>{item.title}</strong>
+          <span>{[item.company, item.location].filter(Boolean).join(" · ") || "公司与地点待补充"}</span>
+        </Link>)}
+        <Link className="role-match-add" href="/roles">管理目标岗位</Link>
+      </nav>
+
+      <section className="role-match-detail" aria-label="当前岗位匹配情况">
+        <header className="role-match-heading">
+          <div>
+            <h2>{role.title}{role.company ? " · " + role.company : ""}</h2>
+            <p>{role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位"}{role.location ? " · " + role.location : ""}</p>
           </div>
-        </article>)}
-      </section> : <EmptyState title="岗位原文尚无可对照要求">编辑岗位并补充逐行岗位要求，再重新查看。</EmptyState>}
-      <footer className="role-preparation-actions"><span>对照使用岗位版本 {comparison.role_revision} 与个人背景版本 {comparison.profile_revision}</span>
-        <Link className="btn btn-primary" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置本次面试准备</Link>
-      </footer>
-    </> : null}
+          <div className="role-match-heading-actions">
+            {role.source_url ? <a className="btn btn-secondary" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a> : null}
+            <Link className="btn btn-primary" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link>
+          </div>
+        </header>
+
+        <div className="role-comparison-context" aria-label="对照摘要">
+          <div><span>岗位版本</span><strong>{comparison.role_revision}</strong></div>
+          <div><span>个人背景版本</span><strong>{comparison.profile_revision}</strong></div>
+          <div><span>找到相关经历</span><strong>{comparison.summary.related_background_count} / {comparison.summary.requirement_count}</strong></div>
+        </div>
+        <Callout tone="info" title="背景未提及，不代表你不具备">
+          对照只使用当前保存的个人背景和岗位原文。补充个人背景后，重新打开本页查看更新后的匹配情况。
+        </Callout>
+
+        <div className="role-match-section-heading">
+          <h3>岗位要求与个人背景</h3>
+          {role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
+        </div>
+        {comparison.requirements.length ? <section className="role-requirement-list" aria-label="岗位要求与个人背景逐项对照">
+          {comparison.requirements.map((item) => <article className="role-requirement-row" key={String(item.line) + item.text}>
+            <div className="role-requirement-copy"><span>岗位要求 {item.line}</span><p>{item.text}</p></div>
+            <div className={"role-requirement-match " + (item.status === "related_background" ? "is-related" : "is-unknown")}>
+              <strong>{item.status === "related_background" ? "个人背景中找到相关经历" : "个人背景暂未提及"}</strong>
+              {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}><Link href="/profile">{entry.title}</Link></li>)}</ul> : <p>可补充个人背景后再次查看</p>}
+            </div>
+          </article>)}
+        </section> : <EmptyState title="岗位描述中暂未识别到逐项要求">
+          可编辑目标岗位，补充清晰的岗位职责和要求后再查看匹配。
+        </EmptyState>}
+
+        <footer className="role-preparation-actions">
+          <span>对照岗位版本 {comparison.role_revision} 与个人背景版本 {comparison.profile_revision}</span>
+          <Link className="btn btn-primary" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置本次面试准备</Link>
+        </footer>
+      </section>
+    </div> : null}
   </div>;
 }

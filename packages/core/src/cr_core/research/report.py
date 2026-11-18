@@ -12,7 +12,11 @@ from sqlalchemy import Engine, text
 
 from cr_core.research.catalog import uses_model_report
 from cr_core.research.planning import execution_plan
-from cr_core.research.preparation_context import load_preparation_context, preparation_body
+from cr_core.research.preparation_context import (
+    load_preparation_answers,
+    load_preparation_context,
+    preparation_body,
+)
 from cr_core.research.preparation_report import PreparationReport
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
 from cr_core.sources.retrieval import EvidenceReference
@@ -185,7 +189,10 @@ def persist_report(
                 raise ReportError("preparation_owner_mismatch")
             validate_preparation_draft(draft, lease.goal)
             context = load_preparation_context(session, identity, plan)
-            if draft.body.get("preparation") != preparation_body(context, draft.claims):
+            answers = load_preparation_answers(session, identity, lease.run_id, context)
+            if draft.body.get("preparation") != preparation_body(
+                context, draft.claims, answers=answers
+            ):
                 raise ReportError("preparation_report_mismatch")
         elif draft.body.get("preparation") is not None:
             raise ReportError("preparation_report_unbound")

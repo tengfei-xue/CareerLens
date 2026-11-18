@@ -40,7 +40,11 @@ from cr_core.research.model_v2_runtime import (
     validate_recovery_bindings,
 )
 from cr_core.research.planning import execution_plan
-from cr_core.research.preparation_context import load_preparation_context, preparation_body
+from cr_core.research.preparation_context import (
+    load_preparation_answers,
+    load_preparation_context,
+    preparation_body,
+)
 from cr_core.research.report import (
     ReportDraft,
     ReportOutcome,
@@ -57,6 +61,7 @@ from cr_core.research.tasks import (
     mark_run_finished,
     require_deterministic_run,
 )
+from cr_core.research.user_interaction import wait_for_preparation_answers
 from cr_core.sources.acquire import acquire_markdown, normalize_public_markdown_urls, validate_url
 from cr_core.sources.embedding import MAX_TOKENS, EmbeddingBackend, LocalEmbedding
 from cr_core.sources.hybrid import search_hybrid
@@ -524,9 +529,16 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         assert_run_continues(engine, identity, lease, started)
         preparation = plan is not None and plan.preparation is not None
         preparation_context = None
+        preparation_answers = {}
         if preparation:
+            waiting = wait_for_preparation_answers(engine, identity, lease)
+            if waiting is not None:
+                return {key: str(value) for key, value in waiting.items()}
             with workspace_session(engine, identity, read_only=True) as session:
                 preparation_context = load_preparation_context(session, identity, plan)
+                preparation_answers = load_preparation_answers(
+                    session, identity, lease.run_id, preparation_context
+                )
         if not preparation and not model_dir:
             raise SourceError("model_unavailable")
         backend = None if preparation else LocalEmbedding(Path(model_dir))
@@ -598,7 +610,9 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 return draft
             body = {
                 **draft.body,
-                "preparation": preparation_body(preparation_context, draft.claims),
+                "preparation": preparation_body(
+                    preparation_context, draft.claims, answers=preparation_answers
+                ),
             }
             return ReportDraft(body, draft.claims)
 

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
+import httpx
 from cr_core.access_audit import list_access_events, record_access_decision
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
@@ -118,6 +119,7 @@ from cr_core.tenancy import (
     WorkspaceContext,
     capture_personal_data_operation,
     personal_data_operation,
+    workspace_session,
 )
 from cr_core.worker_presence import read_worker_presence
 from fastapi import APIRouter, FastAPI, Header, Query, Request
@@ -125,6 +127,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 from redis import Redis
+from redis.asyncio import Redis as AsyncRedis
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
 from redis.retry import Retry
@@ -132,6 +135,11 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
+
+from cr_api.auth_identity import resolve_workspace_identity
+from cr_api.auth_routes import SESSION_COOKIE, auth_router
+from cr_api.auth_sessions import AuthSessions
+from cr_api.oidc import OIDCProvider
 
 logger = logging.getLogger("cr.api")
 
@@ -277,6 +285,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     if settings.environment == "production":
         raise RuntimeError("Production API requires OIDC authentication, which is not configured")
+    oidc_enabled = bool(settings.oidc_issuer)
+    if oidc_enabled and (settings.local_research_api_enabled or not settings.oidc_memberships):
+        raise ValueError("OIDC requires provisioned memberships and disables local identity")
     engine = create_db_engine(settings)
     memory_engine = (
         create_db_engine(settings, pool_size=1, max_overflow=0)
@@ -286,12 +297,56 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        yield
-        engine.dispose()
-        if memory_engine is not None:
-            memory_engine.dispose()
+        try:
+            yield
+        finally:
+            if oidc_enabled:
+                await auth_redis.aclose()
+                await oidc_client.aclose()
+            engine.dispose()
+            if memory_engine is not None:
+                memory_engine.dispose()
 
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
+    if oidc_enabled:
+        provider = OIDCProvider(
+            settings.oidc_issuer,
+            settings.oidc_client_id,
+            settings.oidc_client_secret.get_secret_value(),
+            settings.oidc_token_endpoint,
+            settings.oidc_jwks_uri,
+            f"{settings.web_origin}/auth/callback",
+        )
+        candidates = tuple(WorkspaceContext(*pair) for pair in settings.oidc_memberships)
+        if len(set(candidates)) != len(candidates):
+            raise ValueError("OIDC memberships must be unique")
+        auth_redis = AsyncRedis.from_url(
+            settings.redis_url.get_secret_value(),
+            socket_connect_timeout=2,
+            socket_timeout=2,
+            retry=Retry(NoBackoff(), 0),
+        )
+        sessions = AuthSessions(auth_redis)
+        oidc_client = httpx.AsyncClient(trust_env=False)
+
+        async def resolve_identity(subject):
+            return await run_in_threadpool(resolve_workspace_identity, engine, subject, candidates)
+
+        app.include_router(
+            auth_router(
+                provider,
+                settings.oidc_authorization_endpoint,
+                settings.web_origin,
+                sessions,
+                oidc_client,
+                resolve_identity,
+            )
+        )
+
+        def verify_membership(identity: WorkspaceContext) -> None:
+            with workspace_session(engine, identity, read_only=True):
+                pass
+
     resume_slots = asyncio.Semaphore(2)
     personal_export_slots = asyncio.Semaphore(1)
     personal_deletion_preview_slots = asyncio.Semaphore(1)
@@ -302,7 +357,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     role_discovery = JobicyDiscovery()
     next_learning_search = 0.0
 
-    def controlled_identity() -> WorkspaceContext:
+    def controlled_identity(request: Request) -> WorkspaceContext:
+        if oidc_enabled:
+            identity = getattr(request.state, "identity", None)
+            if identity is None:
+                raise HTTPException(status_code=401, detail="Login required")
+            return identity
         if not settings.local_research_api_enabled:
             raise HTTPException(status_code=404, detail="Not found")
         try:
@@ -329,10 +389,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     def require_local_host(request: Request) -> None:
+        if oidc_enabled:
+            return
         if request.url.hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise HTTPException(status_code=404, detail="Not found")
 
     def require_local_write_origin(request: Request, origin: str | None) -> None:
+        if oidc_enabled:
+            if origin != settings.web_origin:
+                raise HTTPException(status_code=403, detail="Request origin rejected")
+            return
         require_local_host(request)
         if origin != LOCAL_WEB_ORIGIN or request.headers.get("sec-fetch-site") not in {
             "same-site",
@@ -349,21 +415,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             headers={"X-Request-ID": request.state.request_id},
         )
 
+    async def authenticated_response(request: Request, call_next):
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and (
+            request.headers.get("origin") != settings.web_origin
+        ):
+            return error(request, 403, "ORIGIN_REJECTED", "Request origin rejected")
+        try:
+            identity = await sessions.get_identity(request.cookies.get(SESSION_COOKIE, ""))
+            if identity is None or identity not in candidates:
+                return error(request, 401, "LOGIN_REQUIRED", "Login required")
+            await run_in_threadpool(verify_membership, identity)
+        except PermissionError:
+            return error(request, 403, "ACCESS_DENIED", "No active workspace membership")
+        except (RedisError, SQLAlchemyError):
+            return error(request, 503, "AUTH_UNAVAILABLE", "Authentication temporarily unavailable")
+        request.state.identity = identity
+        return await call_next(request)
+
     @app.middleware("http")
     async def request_context(request: Request, call_next):
         try:
             request.state.request_id = str(UUID(request.headers.get("x-request-id", "")))
         except ValueError:
             request.state.request_id = str(uuid4())
+        protected = oidc_enabled and request.url.path.startswith("/v1/")
         try:
             with personal_data_operation():
-                response = await call_next(request)
+                response = (
+                    await authenticated_response(request, call_next)
+                    if protected
+                    else await call_next(request)
+                )
         except Exception:
             logger.error("request_failed request_id=%s", request.state.request_id)
             response = error(request, 500, "INTERNAL_ERROR", "Internal service error")
         response.headers["X-Request-ID"] = request.state.request_id
         if (
-            request.url.path == "/v1/roles"
+            protected
+            or request.url.path == "/v1/roles"
             or request.url.path.startswith(
                 ("/v1/privacy/", "/v1/admin/", "/v1/learning-resources/", "/v1/roles/")
             )
@@ -672,7 +761,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_memory(request)
         try:
             return await run_in_threadpool(
-                list_facts, memory_engine, controlled_identity(), page=page
+                list_facts, memory_engine, controlled_identity(request), page=page
             )
         except (HTTPException, MemoryError, PermissionError):
             raise
@@ -694,7 +783,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
-                create_fact, memory_engine, controlled_identity(), payload
+                create_fact, memory_engine, controlled_identity(request), payload
             )
         except (HTTPException, MemoryError, PermissionError):
             raise
@@ -716,7 +805,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
-                correct_fact, memory_engine, controlled_identity(), fact_id, payload
+                correct_fact, memory_engine, controlled_identity(request), fact_id, payload
             )
         except (HTTPException, MemoryError, PermissionError):
             raise
@@ -741,7 +830,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
-                decide_fact, memory_engine, controlled_identity(), fact_id, payload
+                decide_fact, memory_engine, controlled_identity(request), fact_id, payload
             )
         except (HTTPException, MemoryError, PermissionError):
             raise
@@ -763,7 +852,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
-                decide_fact, memory_engine, controlled_identity(), fact_id, payload, delete=True
+                decide_fact,
+                memory_engine,
+                controlled_identity(request),
+                fact_id,
+                payload,
+                delete=True,
             )
         except (HTTPException, MemoryError, PermissionError):
             raise
@@ -782,7 +876,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
-                select_facts, memory_engine, controlled_identity(), payload
+                select_facts, memory_engine, controlled_identity(request), payload
             )
         except (HTTPException, MemoryError, PermissionError):
             raise
@@ -801,14 +895,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/preparation-schedule")
     async def read_preparation_schedule(request: Request):
         require_local_host(request)
-        return await run_in_threadpool(get_schedule, engine, controlled_identity())
+        return await run_in_threadpool(get_schedule, engine, controlled_identity(request))
 
     @app.post("/v1/preparation-schedule/items")
     async def create_schedule_item(
         payload: AddManual, request: Request, origin: Annotated[str | None, Header()] = None
     ):
         require_local_write_origin(request, origin)
-        return await run_in_threadpool(add_manual_item, engine, controlled_identity(), payload)
+        return await run_in_threadpool(
+            add_manual_item, engine, controlled_identity(request), payload
+        )
 
     @app.patch("/v1/preparation-schedule/items/{item_id}")
     async def patch_schedule_item(
@@ -819,7 +915,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(
-            change_schedule_item, engine, controlled_identity(), item_id, payload
+            change_schedule_item, engine, controlled_identity(request), item_id, payload
         )
 
     @app.post("/v1/preparation-schedule/preview")
@@ -827,7 +923,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         payload: PreviewRequest, request: Request, origin: Annotated[str | None, Header()] = None
     ):
         require_local_write_origin(request, origin)
-        return await run_in_threadpool(preview_plan, engine, controlled_identity(), payload)
+        return await run_in_threadpool(preview_plan, engine, controlled_identity(request), payload)
 
     @app.post("/v1/preparation-schedule/import-report")
     async def import_preparation_report(
@@ -835,7 +931,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(
-            import_report_actions, engine, controlled_identity(), payload
+            import_report_actions, engine, controlled_identity(request), payload
         )
 
     @app.post("/v1/preparation-schedule/apply")
@@ -843,14 +939,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         payload: ApplyPreview, request: Request, origin: Annotated[str | None, Header()] = None
     ):
         require_local_write_origin(request, origin)
-        return await run_in_threadpool(apply_plan_preview, engine, controlled_identity(), payload)
+        return await run_in_threadpool(
+            apply_plan_preview, engine, controlled_identity(request), payload
+        )
 
     @app.post("/v1/privacy/deletion/preview")
     async def preview_personal_data_deletion(
         request: Request, origin: Annotated[str | None, Header()] = None
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         if personal_deletion_preview_slots.locked():
             response = error(
                 request, 429, "PERSONAL_DELETION_PREVIEW_BUSY", "An impact check is in progress"
@@ -867,7 +965,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         if payload.scope_binding != personal_deletion_scope_binding(identity):
             return error(
                 request, 409, "PERSONAL_DELETION_SCOPE_CHANGED", "Deletion scope has changed"
@@ -888,7 +986,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request, origin: Annotated[str | None, Header()] = None
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         # There are no client-selected identities, tables or export filters.
         # Do not queue unbounded snapshots while a download is being prepared.
         if personal_export_slots.locked():
@@ -908,7 +1006,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/preferences")
     async def read_preferences(request: Request):
         require_local_host(request)
-        return await run_in_threadpool(get_preferences, engine, controlled_identity())
+        return await run_in_threadpool(get_preferences, engine, controlled_identity(request))
 
     @app.put("/v1/preferences")
     async def put_preferences(
@@ -917,13 +1015,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        return await run_in_threadpool(save_preferences, engine, controlled_identity(), payload)
+        return await run_in_threadpool(
+            save_preferences, engine, controlled_identity(request), payload
+        )
 
     @app.get("/v1/learning-resources/context/{role_id}")
     async def learning_resource_context(role_id: UUID, request: Request):
         require_local_host(request)
         context = await run_in_threadpool(
-            get_role_preparation_context, engine, controlled_identity(), role_id
+            get_role_preparation_context, engine, controlled_identity(request), role_id
         )
         return {
             "provider": "github-public-repositories",
@@ -942,7 +1042,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         nonlocal next_learning_search
         require_local_write_origin(request, origin)
         context = await run_in_threadpool(
-            get_role_preparation_context, engine, controlled_identity(), payload.role_id
+            get_role_preparation_context, engine, controlled_identity(request), payload.role_id
         )
         topics = discovery_topics(context)
         topic = payload.topic or next(iter(topics), None)
@@ -977,7 +1077,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(
             list_saved_resources,
             engine,
-            controlled_identity(),
+            controlled_identity(request),
             query=q,
             category=category,
             kind=kind,
@@ -989,7 +1089,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_saved_resource(resource_id: UUID, request: Request):
         require_local_host(request)
         resource = await run_in_threadpool(
-            get_saved_resource, engine, controlled_identity(), resource_id
+            get_saved_resource, engine, controlled_identity(request), resource_id
         )
         if resource is None:
             raise HTTPException(status_code=404, detail="Not found")
@@ -1004,7 +1104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(
-            save_resource, engine, controlled_identity(), resource_id, payload
+            save_resource, engine, controlled_identity(request), resource_id, payload
         )
 
     @app.delete("/v1/saved-resources/{resource_id}", status_code=204)
@@ -1016,7 +1116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         await run_in_threadpool(
-            remove_resource, engine, controlled_identity(), resource_id, revision
+            remove_resource, engine, controlled_identity(request), resource_id, revision
         )
         return Response(status_code=204)
 
@@ -1027,7 +1127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        controlled_identity()
+        controlled_identity(request)
         content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
         expected = "application/pdf" if file_format == "pdf" else "text/plain"
         if content_type != expected:
@@ -1066,7 +1166,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        value = await run_in_threadpool(confirm_resume, engine, controlled_identity(), payload)
+        value = await run_in_threadpool(
+            confirm_resume, engine, controlled_identity(request), payload
+        )
         from fastapi.encoders import jsonable_encoder
 
         return JSONResponse(jsonable_encoder(value), headers={"Cache-Control": "no-store"})
@@ -1074,13 +1176,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/profile")
     async def read_profile(request: Request):
         require_local_host(request)
-        return await run_in_threadpool(get_profile, engine, controlled_identity())
+        return await run_in_threadpool(get_profile, engine, controlled_identity(request))
 
     @app.get("/v1/profile/changes")
     async def read_profile_changes(request: Request, limit: Annotated[int, Query(ge=1, le=20)] = 8):
         require_local_host(request)
         return await run_in_threadpool(
-            list_profile_changes, engine, controlled_identity(), limit=limit
+            list_profile_changes, engine, controlled_identity(request), limit=limit
         )
 
     @app.put("/v1/profile")
@@ -1090,12 +1192,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        return await run_in_threadpool(replace_profile, engine, controlled_identity(), payload)
+        return await run_in_threadpool(
+            replace_profile, engine, controlled_identity(request), payload
+        )
 
     @app.get("/v1/roles")
     async def read_roles(request: Request, archived: bool = False):
         require_local_host(request)
-        return await run_in_threadpool(list_roles, engine, controlled_identity(), archived=archived)
+        return await run_in_threadpool(
+            list_roles, engine, controlled_identity(request), archived=archived
+        )
 
     @app.post("/v1/roles/discover")
     async def discover_roles(
@@ -1103,7 +1209,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         if role_discovery_slots.locked():
             return error(request, 429, "ROLE_DISCOVERY_BUSY", "Role discovery is busy")
         async with role_discovery_slots:
@@ -1118,7 +1224,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         if role_discovery_slots.locked():
             return error(request, 429, "ROLE_DISCOVERY_BUSY", "Role discovery is busy")
         async with role_discovery_slots:
@@ -1143,7 +1249,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/roles/{role_id}")
     async def read_role(role_id: UUID, request: Request):
         require_local_host(request)
-        role = await run_in_threadpool(get_role, engine, controlled_identity(), role_id)
+        role = await run_in_threadpool(get_role, engine, controlled_identity(request), role_id)
         if role is None:
             raise HTTPException(status_code=404, detail="Not found")
         return role
@@ -1158,20 +1264,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_write_origin(request, origin)
         if payload.role_id != role_id:
             raise HTTPException(status_code=422, detail="Role id mismatch")
-        return await run_in_threadpool(save_role, engine, controlled_identity(), payload)
+        return await run_in_threadpool(save_role, engine, controlled_identity(request), payload)
 
     @app.get("/v1/roles/{role_id}/profile-comparison")
     async def compare_role_profile(role_id: UUID, request: Request):
         require_local_host(request)
         return await run_in_threadpool(
-            get_role_profile_comparison, engine, controlled_identity(), role_id
+            get_role_profile_comparison, engine, controlled_identity(request), role_id
         )
 
     @app.get("/v1/roles/{role_id}/preparation-context")
     async def role_preparation_context(role_id: UUID, request: Request):
         require_local_host(request)
         return await run_in_threadpool(
-            get_role_preparation_context, engine, controlled_identity(), role_id
+            get_role_preparation_context, engine, controlled_identity(request), role_id
         )
 
     @app.post("/v1/interview-preparation-plans", status_code=201)
@@ -1182,13 +1288,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(
-            create_preparation_plan, engine, controlled_identity(), payload
+            create_preparation_plan, engine, controlled_identity(request), payload
         )
 
     @app.get("/v1/interview-preparation-plans/{plan_id}")
     async def read_interview_preparation_plan(plan_id: UUID, request: Request):
         require_local_host(request)
-        return await run_in_threadpool(get_preparation_plan, engine, controlled_identity(), plan_id)
+        return await run_in_threadpool(
+            get_preparation_plan, engine, controlled_identity(request), plan_id
+        )
 
     @app.post("/v1/interview-preparation-plans/{plan_id}/research-plan", status_code=201)
     async def convert_interview_preparation_plan(
@@ -1209,7 +1317,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(
             convert_preparation_plan,
             engine,
-            controlled_identity(),
+            controlled_identity(request),
             plan_id,
             payload.digest,
             **options,
@@ -1221,18 +1329,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(
-            create_plan, engine, controlled_identity(), payload.task_id, payload.input
+            create_plan, engine, controlled_identity(request), payload.task_id, payload.input
         )
 
     @app.get("/v1/research-tasks/{task_id}/plan")
     async def read_profile_plan(task_id: UUID, request: Request):
         require_local_host(request)
-        return await run_in_threadpool(get_plan, engine, controlled_identity(), task_id)
+        return await run_in_threadpool(get_plan, engine, controlled_identity(request), task_id)
 
     @app.get("/v1/research-tasks/{task_id}/model-plan")
     async def read_model_plan(task_id: UUID, request: Request):
         require_local_host(request)
-        return await run_in_threadpool(get_model_plan, engine, controlled_identity(), task_id)
+        return await run_in_threadpool(
+            get_model_plan, engine, controlled_identity(request), task_id
+        )
 
     @app.post("/v1/research-tasks/{task_id}/model-plan/decision")
     async def decide_preparation_model_plan(
@@ -1242,7 +1352,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         policy = await run_in_threadpool(load_preparation_model_policy, settings)
         if payload.decision == "confirmed" and policy is None:
             raise ModelPlanError("preparation_model_unavailable")
@@ -1266,7 +1376,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         return await run_in_threadpool(
-            revise_plan, engine, controlled_identity(), task_id, payload.revision, payload.content
+            revise_plan,
+            engine,
+            controlled_identity(request),
+            task_id,
+            payload.revision,
+            payload.content,
         )
 
     @app.post("/v1/research-tasks/{task_id}/plan/decision")
@@ -1280,7 +1395,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(
             decide_plan,
             engine,
-            controlled_identity(),
+            controlled_identity(request),
             task_id,
             payload.revision,
             payload.digest,
@@ -1301,17 +1416,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/admin/access")
     async def admin_access(request: Request):
         require_admin_origin(request)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             access = await run_in_threadpool(get_operations_access, engine, identity)
         except SQLAlchemyError:
             return error(request, 503, "OPERATIONS_UNAVAILABLE", "Access check unavailable")
-        return {**access, "identity_mode": "controlled_local"}
+        return {**access, "identity_mode": "oidc" if oidc_enabled else "controlled_local"}
 
     @app.get("/v1/admin/operations")
     async def admin_operations(request: Request):
         require_admin_origin(request)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         if operations_slots.locked():
             response = error(request, 429, "OPERATIONS_BUSY", "Operations check is busy")
             response.headers["Retry-After"] = "3"
@@ -1335,7 +1450,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return {
             **snapshot,
-            "identity_mode": "controlled_local",
+            "identity_mode": "oidc" if oidc_enabled else "controlled_local",
             "services": {
                 "api": "ready",
                 "database": "ready",
@@ -1359,7 +1474,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         action: Literal["operations_view", "audit_view"] | None = None,
     ):
         require_admin_origin(request)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         if operations_slots.locked():
             response = error(request, 429, "OPERATIONS_BUSY", "Operations check is busy")
             response.headers["Retry-After"] = "3"
@@ -1383,7 +1498,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return error(request, 503, "OPERATIONS_UNAVAILABLE", "Access audit unavailable")
             except ValueError:
                 return error(request, 422, "INVALID_AUDIT_QUERY", "Invalid access audit query")
-        return {**result, "identity_mode": "controlled_local"}
+        return {**result, "identity_mode": "oidc" if oidc_enabled else "controlled_local"}
 
     @app.get("/health/ready", response_model=Health, responses={503: {"model": ErrorResponse}})
     async def ready(request: Request):
@@ -1406,7 +1521,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             handle = await run_in_threadpool(
                 create_task,
@@ -1433,7 +1548,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     async def catalog_response(request, limit, cursor, query, status, *, results_only=False):
         require_local_host(request)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             return await run_in_threadpool(
                 list_task_catalog,
@@ -1473,7 +1588,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/research-tasks/{task_id}")
     async def research_task_status(task_id: UUID, request: Request):
         require_local_host(request)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             return await run_in_threadpool(get_task, engine, identity, task_id)
         except ResearchTaskError as exc:
@@ -1489,7 +1604,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         operation = request_pause if payload.action == "pause" else request_cancel
         try:
             await run_in_threadpool(
@@ -1516,7 +1631,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             await run_in_threadpool(
                 resume_task, engine, identity, task_id, expected_version=payload.expected_version
@@ -1541,7 +1656,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/research-tasks/{task_id}/model-publish-recovery")
     async def model_publish_recovery(task_id: UUID, request: Request):
         require_local_host(request)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             return await run_in_threadpool(get_model_publish_recovery, engine, identity, task_id)
         except ResearchTaskError as exc:
@@ -1552,13 +1667,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/research-tasks/{task_id}/interaction")
     async def task_interaction(task_id: UUID, request: Request):
         require_local_host(request)
-        return await run_in_threadpool(get_task_interaction, engine, controlled_identity(), task_id)
+        return await run_in_threadpool(
+            get_task_interaction, engine, controlled_identity(request), task_id
+        )
 
     async def write_task_answers(task_id, payload, request, origin, *, submit):
         require_local_write_origin(request, origin)
         try:
             return await run_in_threadpool(
-                save_task_answers, engine, controlled_identity(), task_id, payload, submit=submit
+                save_task_answers,
+                engine,
+                controlled_identity(request),
+                task_id,
+                payload,
+                submit=submit,
             )
         except ResearchTaskError as exc:
             status = 404 if exc.code in {"task_not_found", "interaction_not_found"} else 409
@@ -1592,7 +1714,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             return await run_in_threadpool(
                 resume_model_publish,
@@ -1624,7 +1746,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         before: Annotated[int | None, Query(ge=1, le=MAX_SEQUENCE)] = None,
     ):
         require_local_host(request)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             return await run_in_threadpool(
                 list_task_activity, engine, identity, task_id, limit=limit, before=before
@@ -1639,7 +1761,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/research-tasks/{task_id}/report")
     async def research_task_report(task_id: UUID, request: Request):
         require_local_host(request)
-        identity = controlled_identity()
+        identity = controlled_identity(request)
         try:
             return await run_in_threadpool(load_task_report, engine, identity, task_id)
         except ReportError as exc:

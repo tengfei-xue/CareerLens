@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +20,14 @@ class Settings(BaseSettings):
     s3_bucket: str = Field(default="cr-local-example", pattern=r"^[a-z0-9][a-z0-9-]{2,62}$")
     s3_region: str = "us-east-1"
     environment: Literal["local", "production"] = "local"
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: SecretStr = SecretStr("")
+    oidc_authorization_endpoint: str = ""
+    oidc_token_endpoint: str = ""
+    oidc_jwks_uri: str = ""
+    web_origin: str = ""
+    oidc_memberships: list[tuple[UUID, UUID]] = Field(default_factory=list, max_length=32)
     local_research_api_enabled: bool = False
     memory_api_enabled: bool = False
     research_workspace_id: str | None = None

@@ -8,6 +8,10 @@ from sqlalchemy import text
 
 from cr_core.preparation import _profile_entries
 from cr_core.preparation_plans import PreparationPlanError, _digest, _view
+from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, ModelQuota
+from cr_core.research.model_plans import _create_model_plan_in_session
+from cr_core.research.model_plans import _row as model_plan_row
+from cr_core.research.model_plans import _view as model_plan_view
 from cr_core.research.planning import (
     PlanBudget,
     PlanRevision,
@@ -18,6 +22,7 @@ from cr_core.research.planning import (
 )
 from cr_core.research.plans import _create_plan_in_session, _row
 from cr_core.research.plans import _view as plan_view
+from cr_core.research.preparation_adapter import ADAPTER_VERSION
 from cr_core.sources.acquire import normalize_public_markdown_urls, validate_url
 from cr_core.sources.keywords import tokenize
 from cr_core.sources.snapshot import SourceError
@@ -128,7 +133,26 @@ def _profile_facts(content, role_text=""):
     return selected, total
 
 
-def convert_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID, digest: str):
+def convert_preparation_plan(
+    engine,
+    identity: WorkspaceContext,
+    plan_id: UUID,
+    digest: str,
+    *,
+    model_account_id: UUID | None = None,
+    model_config: ConsentConfig | None = None,
+    model_quota: ModelQuota | None = None,
+):
+    model_requested = any(
+        value is not None for value in (model_account_id, model_config, model_quota)
+    )
+    if model_requested and (
+        not isinstance(model_account_id, UUID)
+        or not isinstance(model_config, ConsentConfig)
+        or model_config.adapter_version != ADAPTER_VERSION
+        or not isinstance(model_quota, ModelQuota)
+    ):
+        raise PreparationPlanError("preparation_model_config_invalid")
     with workspace_session(engine, identity) as session:
         session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
@@ -154,19 +178,29 @@ def convert_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID, 
             NAMESPACE_URL, f"cr:preparation:{identity.workspace_id}:{identity.actor_id}:{plan_id}"
         )
         exists = session.scalar(
-            text("SELECT 1 FROM research_tasks WHERE workspace_id=:w AND id=:t"),
+            text("""SELECT r.input_snapshot->>'schema_version'
+                FROM research_tasks t JOIN research_runs r
+                ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                WHERE t.workspace_id=:w AND t.id=:t"""),
             {"w": identity.workspace_id, "t": task_id},
         )
         if exists:
-            current = _row(session, identity, task_id, lock=True)
-            snapshot = PlanSnapshot.model_validate(current["input_snapshot"])
+            is_model = exists == "profile-plan-v2"
+            read_row = model_plan_row if is_model else _row
+            current = read_row(session, identity, task_id, lock=True)
+            snapshot = (
+                ModelPlanSnapshot.model_validate(current["input_snapshot"])
+                if is_model
+                else PlanSnapshot.model_validate(current["input_snapshot"])
+            )
             if (
                 snapshot.preparation is None
                 or snapshot.preparation.draft_id != plan_id
                 or snapshot.preparation.draft_digest != digest
             ):
                 raise PreparationPlanError("preparation_plan_conflict")
-            return plan_view({**current, "task_id": task_id}, snapshot)
+            view = model_plan_view if is_model else plan_view
+            return view({**current, "task_id": task_id}, snapshot)
 
         params = {"w": identity.workspace_id, "a": identity.actor_id, "role": row["role_id"]}
         role = (
@@ -233,4 +267,15 @@ def convert_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID, 
             )
         except ValueError as exc:
             raise PreparationPlanError("preparation_background_unsupported") from exc
+        if model_requested:
+            return _create_model_plan_in_session(
+                session,
+                identity,
+                task_id,
+                snapshot.request,
+                model_account_id,
+                model_config,
+                model_quota,
+                preparation=snapshot.preparation,
+            )
         return _create_plan_in_session(session, identity, task_id, snapshot)

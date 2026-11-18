@@ -6,7 +6,7 @@ import re
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.preparation_report import PreparationFocus
@@ -20,6 +20,7 @@ from cr_core.sources.snapshot import Contract
 
 
 class PreparationAnswerRound(Contract):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True, hide_input_in_errors=True)
     schema_version: Literal["preparation-answer-round-v1"] = "preparation-answer-round-v1"
     round_id: UUID = Field(strict=False)
     questions_digest: str = Field(pattern=r"^[0-9a-f]{64}$")

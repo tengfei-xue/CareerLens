@@ -787,6 +787,7 @@ class TaskUserQuestions(Base):
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
     task_id: Mapped[UUID]
     run_id: Mapped[UUID] = mapped_column(primary_key=True)
+    batch_no: Mapped[int] = mapped_column(Integer, primary_key=True, server_default="1")
     owner_id: Mapped[UUID]
     revision: Mapped[int] = mapped_column(Integer, server_default="1")
     plan_digest: Mapped[str] = mapped_column(String(64))
@@ -808,6 +809,7 @@ class TaskUserQuestions(Base):
             name="fk_task_questions_owner",
         ),
         CheckConstraint("revision BETWEEN 1 AND 100001", name="ck_task_questions_revision"),
+        CheckConstraint("batch_no BETWEEN 1 AND 3", name="ck_task_user_questions_batch_no"),
         CheckConstraint("plan_digest ~ '^[0-9a-f]{64}$'", name="ck_task_questions_digest"),
         CheckConstraint(
             "jsonb_typeof(questions_json)='array' AND jsonb_array_length(questions_json) BETWEEN 1 AND 8",
@@ -821,6 +823,14 @@ class TaskUserQuestions(Base):
         CheckConstraint(
             "(submitted_at IS NULL)=(submitted_request_id IS NULL)",
             name="ck_task_questions_submission",
+        ),
+        Index(
+            "uq_task_user_questions_submitted_request",
+            "workspace_id",
+            "run_id",
+            "submitted_request_id",
+            unique=True,
+            postgresql_where=text("submitted_request_id IS NOT NULL"),
         ),
     )
 

@@ -88,11 +88,13 @@ def prepare_batched_preparation_report(
         or processing.tool_schema_sha256 != hashes["schema_sha256"]
         or snapshot.plan.model_consent.config_digest != canonical_sha256(authorization_config)
         or snapshot.answer_round is not None
-        or snapshot.answer_batches is None
     ):
         raise GenerationError("model_config_mismatch", outcome="not_sent")
     try:
-        batches = tuple(snapshot.answer_batches)
+        initial_questions = user_questions.questions_for_focus(list(context.focus))
+        if snapshot.answer_batches is None and initial_questions:
+            raise ValueError("answer_batches_invalid")
+        batches = tuple(snapshot.answer_batches or ())
         answers = answer_batches.answers_for_focus_batches(context.focus, batches)
     except ValueError:
         raise GenerationError("model_input_invalid", outcome="not_sent") from None

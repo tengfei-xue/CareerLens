@@ -71,7 +71,7 @@ def freeze_answer_batch(
 def validate_answer_batches(
     initial_questions: tuple[UserQuestion, ...], batches: tuple[PreparationAnswerBatch, ...]
 ) -> None:
-    if not batches or len(batches) > 3:
+    if len(batches) > 3 or bool(initial_questions) != bool(batches):
         raise ValueError("answer_batches_invalid")
     for index, batch in enumerate(batches):
         expected_no = index + 1
@@ -88,6 +88,8 @@ def validate_answer_batches(
         )
         if not expected or tuple(batch.questions) != expected:
             raise ValueError("answer_batches_invalid")
+    if not batches:
+        return
     last = batches[-1]
     if last.batch_no < 3 and follow_up_questions(
         tuple(last.questions), list(last.answers), batch_no=last.batch_no + 1

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
 import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "../../lib/preferences-api";
+import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
+import type { PreparationDeliverable } from "../../lib/roles-api";
 import PageHeader, { Panel } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import StatusLabel from "../ui/status";
@@ -26,6 +28,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [status, setStatus] = useState("");
+  const [roles, setRoles] = useState<RoleRecord[]>([]);
+  const [roleId, setRoleId] = useState("");
+  const [taskKind, setTaskKind] = useState<"" | CatalogItem["task_kind"]>("");
+  const [deliverable, setDeliverable] = useState<"" | PreparationDeliverable>("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
@@ -37,6 +45,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       .catch(() => { if (active) setTimezoneFallback(true); });
     return () => { active = false; };
   }, []);
+  useEffect(() => { void fetchRoles().then(setRoles).catch(() => setRoles([])); }, []);
   const load = useCallback(async (next?: string) => {
     if (next && busy.current) return;
     controller.current?.abort();
@@ -46,7 +55,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     busy.current = true; setLoading(true); setError(null);
     if (!next) { setRows([]); setCursor(null); }
     try {
-      const page = await fetchTaskCatalog({ resultsOnly, query: appliedQuery, status, cursor: next, signal: abort.signal });
+      const page = await fetchTaskCatalog({ resultsOnly, query: appliedQuery, status, roleId, taskKind,
+        deliverable, dateFrom, dateTo, timezone, cursor: next, signal: abort.signal });
       if (current !== generation.current) return;
       setRows((previous) => {
         const items = next ? [...previous, ...page.items] : page.items;
@@ -58,9 +68,14 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     } finally {
       if (current === generation.current) { setLoading(false); busy.current = false; }
     }
-  }, [resultsOnly, appliedQuery, status]);
+  }, [resultsOnly, appliedQuery, status, roleId, taskKind, deliverable, dateFrom, dateTo, timezone]);
   useEffect(() => { void load(); return () => { ++generation.current; controller.current?.abort(); }; }, [load]);
   function search(event: FormEvent) { event.preventDefault(); if (query.trim() === appliedQuery) void load(); else setAppliedQuery(query.trim()); }
+  const hasFilters = Boolean(appliedQuery || status || roleId || taskKind || deliverable || dateFrom || dateTo);
+  function clearFilters() {
+    setQuery(""); setAppliedQuery(""); setStatus(""); setRoleId(""); setTaskKind("");
+    setDeliverable(""); setDateFrom(""); setDateTo("");
+  }
   return (
     <>
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
@@ -72,6 +87,22 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <button className="btn btn-secondary btn-sm" type="submit">搜索</button>
           <FilterSelect label="按状态筛选" value={status} onChange={setStatus}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
+          <FilterSelect label="按岗位筛选" value={roleId} onChange={setRoleId}
+            options={[{ value: "", label: "全部岗位" }, ...roles.filter((role) => !role.archived)
+              .map((role) => ({ value: role.id, label: `${role.title}${role.company ? ` · ${role.company}` : ""}` }))]} />
+          <FilterSelect label="按任务类型筛选" value={taskKind} onChange={(value) => setTaskKind(value as typeof taskKind)} options={[
+            { value: "", label: "全部任务类型" }, { value: "interview_preparation", label: "面试准备" },
+            { value: "profile_report", label: "个人背景报告" }, { value: "source_research", label: "资料整理" },
+          ]} />
+          {resultsOnly ? <FilterSelect label="按成果类型筛选" value={deliverable} onChange={(value) => setDeliverable(value as typeof deliverable)} options={[
+            { value: "", label: "全部成果类型" }, { value: "gap_report", label: "能力差距分析" },
+            { value: "skill_recommendations", label: "技能提升建议" }, { value: "interview_checklist", label: "面试检查清单" },
+          ]} /> : null}
+          <label className="visually-hidden" htmlFor="catalog-date-from">开始日期</label>
+          <input id="catalog-date-from" className="filter-select" type="date" aria-label="开始日期" value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} />
+          <label className="visually-hidden" htmlFor="catalog-date-to">结束日期</label>
+          <input id="catalog-date-to" className="filter-select" type="date" aria-label="结束日期" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} />
+          {hasFilters ? <button className="btn btn-ghost btn-sm" type="button" onClick={clearFilters}>清除筛选</button> : null}
           <ToolbarSpacer />
           <button className="btn btn-secondary btn-sm" type="button" disabled={loading} onClick={() => void load()}>刷新</button>
         </Toolbar>
@@ -80,14 +111,16 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {error ? <ErrorNotice actions={<button type="button" className="btn btn-secondary" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</button>}>{error}</ErrorNotice> : null}
       <Panel>
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
-        {!loading && !error && !rows.length ? <EmptyState title={appliedQuery || status ? "没有符合条件的记录" : resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
+        {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
           actions={<Link className="btn btn-secondary" href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link>}>
-          {appliedQuery || status ? "试试其他关键词或清除筛选。" : resultsOnly ? "任务生成的内容会出现在这里；部分成果会保留其覆盖范围说明。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
+          {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "任务生成的内容会出现在这里；部分成果会保留其覆盖范围说明。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
         {rows.length ? <div className="table-wrap task-catalog-table"><table className="data">
           <thead><tr><th scope="col">{resultsOnly ? "准备成果" : "准备目标"}</th><th scope="col">状态</th><th scope="col">{resultsOnly ? "生成时间" : "创建时间"}</th><th scope="col">操作</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row.task_id}>
-            <td><Link className="row-title" href={`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`}>{row.goal}</Link><span className="row-sub mono">{row.task_id}</span></td>
+            <td><Link className="row-title" href={`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`}>{row.goal}</Link>
+              <span className="row-sub">{row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理"}</span>
+              <span className="row-sub mono">{row.task_id}</span></td>
             <td><StatusLabel value={row.status} />{resultsOnly && !row.report_available ? <span className="row-sub">成果暂不可读取</span> : null}</td>
             <td className="tiny muted">{formatPreferenceTime(resultsOnly ? row.completed_at : row.created_at, timezone)}</td>
             <td className="cell-actions">

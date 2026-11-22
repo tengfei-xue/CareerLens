@@ -2,6 +2,7 @@ import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -1554,7 +1555,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             task_id=handle.task_id, run_id=handle.run_id, generation=handle.generation
         )
 
-    async def catalog_response(request, limit, cursor, query, status, *, results_only=False):
+    async def catalog_response(
+        request,
+        limit,
+        cursor,
+        query,
+        status,
+        role_id,
+        task_kind,
+        deliverable,
+        date_from,
+        date_to,
+        timezone_name,
+        *,
+        results_only=False,
+    ):
         require_local_host(request)
         identity = controlled_identity(request)
         try:
@@ -1566,6 +1581,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 cursor=cursor,
                 query=query,
                 status=status,
+                role_id=role_id,
+                task_kind=task_kind,
+                deliverable=deliverable,
+                date_from=date_from,
+                date_to=date_to,
+                timezone_name=timezone_name,
                 results_only=results_only,
             )
         except ResearchTaskError as exc:
@@ -1580,8 +1601,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cursor: Annotated[str | None, Query(max_length=512)] = None,
         query: Annotated[str, Query(max_length=200)] = "",
         status: Annotated[str | None, Query(max_length=24)] = None,
+        role_id: UUID | None = None,
+        task_kind: Annotated[str | None, Query(max_length=32)] = None,
+        deliverable: Annotated[str | None, Query(max_length=32)] = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        timezone: Annotated[str, Query(max_length=64)] = "Asia/Shanghai",
     ):
-        return await catalog_response(request, limit, cursor, query, status)
+        return await catalog_response(
+            request,
+            limit,
+            cursor,
+            query,
+            status,
+            role_id,
+            task_kind,
+            deliverable,
+            date_from,
+            date_to,
+            timezone,
+        )
 
     @app.get("/v1/research-results")
     async def research_result_index(
@@ -1590,8 +1629,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cursor: Annotated[str | None, Query(max_length=512)] = None,
         query: Annotated[str, Query(max_length=200)] = "",
         status: Annotated[str | None, Query(max_length=24)] = None,
+        role_id: UUID | None = None,
+        task_kind: Annotated[str | None, Query(max_length=32)] = None,
+        deliverable: Annotated[str | None, Query(max_length=32)] = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        timezone: Annotated[str, Query(max_length=64)] = "Asia/Shanghai",
     ):
-        return await catalog_response(request, limit, cursor, query, status, results_only=True)
+        return await catalog_response(
+            request,
+            limit,
+            cursor,
+            query,
+            status,
+            role_id,
+            task_kind,
+            deliverable,
+            date_from,
+            date_to,
+            timezone,
+            results_only=True,
+        )
 
     @app.get("/v1/research-tasks/{task_id}")
     async def research_task_status(task_id: UUID, request: Request):

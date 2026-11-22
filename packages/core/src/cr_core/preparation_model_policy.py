@@ -11,10 +11,17 @@ from cr_core.research.model_plans import ModelPlanError
 from cr_core.research.preparation_adapter import ADAPTER_VERSION, preparation_artifact_hashes
 from cr_core.research.preparation_answer_adapter import ADAPTER_VERSION as ANSWER_ADAPTER_VERSION
 from cr_core.research.preparation_answer_adapter import answer_artifact_hashes
+from cr_core.research.preparation_batch_adapter import (
+    ADAPTER_VERSION as BATCH_ADAPTER_VERSION,
+)
+from cr_core.research.preparation_batch_adapter import (
+    answer_batch_artifact_hashes,
+)
 
 PREPARATION_ADAPTER_ARTIFACTS = {
     ADAPTER_VERSION: preparation_artifact_hashes,
     ANSWER_ADAPTER_VERSION: answer_artifact_hashes,
+    BATCH_ADAPTER_VERSION: answer_batch_artifact_hashes,
 }
 
 

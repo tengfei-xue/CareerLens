@@ -30,6 +30,9 @@ from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_inspection import existing_unknown_operation
 from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
 from cr_core.research.model_v2 import (
+    ADAPTER_VERSION as PROFILE_ADAPTER,
+)
+from cr_core.research.model_v2 import (
     PreparedProfileReport,
     build_model_v2_graph,
     checkpoint_state,
@@ -56,6 +59,14 @@ from cr_core.research.preparation_answer_adapter import (
     PreparedAnsweredReport,
     draft_answered_report,
     prepare_answered_report,
+)
+from cr_core.research.preparation_batch_adapter import (
+    ADAPTER_VERSION as BATCH_ANSWER_ADAPTER,
+)
+from cr_core.research.preparation_batch_adapter import (
+    PreparedBatchedPreparationReport,
+    draft_batched_preparation_report,
+    prepare_batched_preparation_report,
 )
 from cr_core.research.preparation_context import load_preparation_context
 from cr_core.research.report import ReportDraft, ReportError, load_published_report
@@ -341,16 +352,24 @@ def _prepare(
     config: dict[str, Any] | None = None,
 ) -> tuple[PreparedOperation, PreparedProfileReport, GenerationConfig, GenerationBudget]:
     config = dict(config) if config is not None else _authorization_config(engine, identity, lease)
+    adapter = config.get("adapter_version")
+    if adapter not in {
+        PROFILE_ADAPTER,
+        PREPARATION_ADAPTER,
+        ANSWER_ADAPTER,
+        BATCH_ANSWER_ADAPTER,
+    }:
+        raise GenerationError("model_config_mismatch", outcome="not_sent")
     generation_config = _generation_config(config)
     budget = _generation_budget(snapshot)
-    if config["adapter_version"] in {PREPARATION_ADAPTER, ANSWER_ADAPTER}:
+    if adapter in {PREPARATION_ADAPTER, ANSWER_ADAPTER, BATCH_ANSWER_ADAPTER}:
         with workspace_session(engine, identity, read_only=True) as session:
             context = load_preparation_context(session, identity, snapshot)
-        builder = (
-            prepare_answered_report
-            if config["adapter_version"] == ANSWER_ADAPTER
-            else prepare_preparation_report
-        )
+        builder = {
+            PREPARATION_ADAPTER: prepare_preparation_report,
+            ANSWER_ADAPTER: prepare_answered_report,
+            BATCH_ANSWER_ADAPTER: prepare_batched_preparation_report,
+        }[adapter]
         prepared_report = builder(
             snapshot, references, generation_config, budget, context, authorization_config=config
         )
@@ -404,6 +423,13 @@ async def execute_v2_once(
     *,
     restore_quote,
 ) -> ReportDraft:
+    if type(prepared_report) not in {
+        PreparedBatchedPreparationReport,
+        PreparedAnsweredReport,
+        PreparedPreparationReport,
+        PreparedProfileReport,
+    }:
+        raise GenerationError("model_config_mismatch", outcome="not_sent")
     permit = start_operation(engine, identity, lease, prepared.operation_id, prepared=prepared)
     try:
         if permit.payload_sha256 != payload_sha256(prepared.payload):
@@ -430,15 +456,20 @@ async def execute_v2_once(
         remaining = permit.network_deadline.timestamp() - time.time()
         async with asyncio.timeout(max(0.0, remaining)):
             body = await transport.send(prepared.payload, generation_config)
-        if isinstance(prepared_report, PreparedAnsweredReport):
+        if type(prepared_report) is PreparedBatchedPreparationReport:
+            result = decode_preparation_report(body, generation_config)
+            draft = draft_batched_preparation_report(prepared_report, result, restore_quote)
+        elif type(prepared_report) is PreparedAnsweredReport:
             result = decode_preparation_report(body, generation_config)
             draft = draft_answered_report(prepared_report, result, restore_quote)
-        elif isinstance(prepared_report, PreparedPreparationReport):
+        elif type(prepared_report) is PreparedPreparationReport:
             result = decode_preparation_report(body, generation_config)
             draft = draft_preparation_report(prepared_report, result, restore_quote)
-        else:
+        elif type(prepared_report) is PreparedProfileReport:
             result = decode_profile_report(body, generation_config)
             draft = profile_report_draft(prepared_report, result, restore_quote)
+        else:
+            raise GenerationError("model_config_mismatch", outcome="not_sent")
         finish_operation(
             engine,
             identity,

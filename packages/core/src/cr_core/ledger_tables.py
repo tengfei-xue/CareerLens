@@ -231,7 +231,13 @@ def ledger_tables(metadata):
             "AND operation_config_json->>'payload_version'='profile-report-payload-v2') "
             "OR (adapter_version='deepseek-strict-preparation-report-v3' "
             "AND operation_config_json->>'config_version'='model-config-v3' "
-            "AND operation_config_json->>'payload_version'='preparation-report-payload-v3'))",
+            "AND operation_config_json->>'payload_version'='preparation-report-payload-v3') "
+            "OR (adapter_version='deepseek-strict-preparation-report-v4' "
+            "AND operation_config_json->>'config_version'='model-config-v3' "
+            "AND operation_config_json->>'payload_version'='preparation-report-payload-v4') "
+            "OR (adapter_version='deepseek-strict-preparation-report-v5' "
+            "AND operation_config_json->>'config_version'='model-config-v3' "
+            "AND operation_config_json->>'payload_version'='preparation-report-payload-v5'))",
             "ck_model_operation_identity",
         ),
         check(

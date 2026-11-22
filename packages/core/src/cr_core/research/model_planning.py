@@ -9,11 +9,8 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
-from cr_core.research.answer_round import (
-    PreparationAnswerBatch,
-    PreparationAnswerRound,
-    validate_answer_batches,
-)
+from cr_core.research.answer_batches import PreparationAnswerBatch, validate_answer_batches
+from cr_core.research.answer_round import PreparationAnswerRound
 from cr_core.research.ledger_json import canonical_bytes, canonical_sha256
 from cr_core.research.planning import PlanContent, PlanningModel, PreparationBinding, ProfileInput
 

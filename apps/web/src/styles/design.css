@@ -1973,18 +1973,7 @@ blockquote pre {
 .legacy-route-notice h1 { margin: 0; color: var(--ink); font-size: 26px; }
 .legacy-route-notice p { margin: 12px 0 20px; color: var(--secondary); line-height: 1.7; }
 
-.role-comparison-context {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 20px;
-}
-.role-comparison-context div { display: grid; gap: 4px; min-width: 140px; }
-.role-comparison-context span, .role-requirement-copy > span { color: var(--secondary); font-size: 13px; }
-.role-comparison-context strong { color: var(--ink); font-size: 16px; }
+.role-requirement-copy > span { color: var(--secondary); font-size: 13px; }
 .recovery-notice { flex-direction: column; align-items: flex-start; gap: 6px; }
 .recovery-notice > strong { flex: none; }
 .recovery-notice > p { margin: 0; }
@@ -2000,8 +1989,6 @@ blockquote pre {
 .role-requirement-match p { margin: 6px 0 0; color: var(--secondary); font-size: 13px; }
 .role-requirement-match ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
 .role-requirement-match a { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
-.role-preparation-actions { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 20px; }
-.role-preparation-actions > span { color: var(--secondary); font-size: 13px; }
 .role-comparison-loading { min-height: 140px; display: grid; place-items: center; color: var(--secondary); }
 
 @media (max-width: 680px) {
@@ -2015,12 +2002,9 @@ blockquote pre {
   .role-match-heading-actions { justify-content: flex-start; }
   .role-match-heading-actions .btn { flex: 1; justify-content: center; }
   .role-match-section-heading { align-items: flex-start; flex-direction: column; gap: 7px; }
-  .role-comparison-context { gap: 14px 20px; }
   .role-preparation-page > .callout { flex-direction: column; gap: 6px; }
   .role-requirement-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .role-requirement-match { margin-left: 2px; }
-  .role-preparation-actions { align-items: stretch; flex-direction: column; }
-  .role-preparation-actions .btn { justify-content: center; }
 }
 
 .matrix-table th:first-child,

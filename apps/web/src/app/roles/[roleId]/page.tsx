@@ -90,11 +90,6 @@ export default function RolePreparationPage() {
           </div>
         </header>
 
-        <div className="role-comparison-context" aria-label="对照摘要">
-          <div><span>岗位版本</span><strong>{comparison.role_revision}</strong></div>
-          <div><span>个人背景版本</span><strong>{comparison.profile_revision}</strong></div>
-          <div><span>找到相关经历</span><strong>{comparison.summary.related_background_count} / {comparison.summary.requirement_count}</strong></div>
-        </div>
         <Callout tone="info" title="背景未提及，不代表你不具备">
           对照只使用当前保存的个人背景和岗位原文。补充个人背景后，重新打开本页查看更新后的匹配情况。
         </Callout>
@@ -115,10 +110,6 @@ export default function RolePreparationPage() {
           可编辑目标岗位，补充清晰的岗位职责和要求后再查看匹配。
         </EmptyState>}
 
-        <footer className="role-preparation-actions">
-          <span>对照岗位版本 {comparison.role_revision} 与个人背景版本 {comparison.profile_revision}</span>
-          <Link className="btn btn-primary" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置本次面试准备</Link>
-        </footer>
       </section>
     </div> : null}
   </div>;

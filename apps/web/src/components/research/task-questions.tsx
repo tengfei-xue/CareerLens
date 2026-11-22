@@ -23,7 +23,6 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       const data = await fetchTaskInteraction(taskId);
       if (!active.current) return;
       if (data.run_id !== runId) throw new Error("Run changed");
-      if (review !== (data.continuation === "review_plan")) throw new Error("Continuation changed");
       setView(data); setAnswers(data.interaction?.answers ?? []); setDirty(false);
       onLoaded(data);
       if (data.interaction?.submitted_at) { setAttempt(null); setNotice(review ? "回答已保存，请审阅新版方案。" : "回答已提交，任务已安排继续执行。"); onContinued(); }
@@ -60,10 +59,30 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
         const command = attempt ?? { ...answerCommand(view, answers), request_id: crypto.randomUUID() };
         setAttempt(command);
         const receipt = await submitTaskAnswers(taskId, command);
-        if (review !== (receipt.continuation === "review_plan")) throw new Error("Continuation changed");
         if (!active.current) return;
-        setAttempt(null); setDirty(false); setNotice(review ? "回答已保存，请审阅新版方案。" : "回答已提交，任务已安排继续执行。");
-        setView({ ...view, interaction: view.interaction ? { ...view.interaction, submitted_at: new Date().toISOString() } : null });
+        setAttempt(null); setDirty(false);
+        setView({ ...view, interaction: view.interaction ? {
+          ...view.interaction, submitted_at: new Date().toISOString(),
+          ...(view.interaction.batch_no === undefined ? {} : { completed_batches: view.interaction.batch_no }),
+        } : null });
+        if (receipt.continuation === "answer_questions") {
+          setNotice(`第 ${receipt.next_batch_no - 1} 批已提交，正在读取第 ${receipt.next_batch_no} 批问题。`);
+          try {
+            const next = await fetchTaskInteraction(taskId);
+            if (next.run_id !== runId || next.interaction?.batch_no !== receipt.next_batch_no) {
+              throw new Error("Next batch changed");
+            }
+            if (!active.current) return;
+            setView(next); setAnswers(next.interaction?.answers ?? []); onLoaded(next);
+            setNotice(`第 ${receipt.next_batch_no - 1} 批已提交。请继续补充第 ${receipt.next_batch_no} 批经历细节。`);
+          } catch {
+            if (active.current) setError("本批回答已提交，但下一批问题暂时无法读取。请使用“重新查询补充状态”，不要重复填写本批。");
+          }
+        } else {
+          setNotice(receipt.continuation === "review_plan"
+            ? "全部补充回答已保存，请审阅新版方案。"
+            : "回答已提交，任务已安排继续执行。");
+        }
         onContinued();
       } else {
         const saved = await saveTaskAnswerDraft(taskId, answerCommand(view, answers));
@@ -78,11 +97,17 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       } else setError(submit ? "尚未确认提交结果。可使用原请求核对，或重新查询服务端状态；请勿重复创建任务。" : "尚未确认草稿保存结果。当前填写内容仍保留，请重新查询后核对。");
     } finally { lock.current = false; if (active.current) setBusy(false); }
   }
+  const batchProgress = interaction?.batch_no === undefined ? null :
+    `第 ${interaction.batch_no} / ${interaction.max_batches} 批 · 已完成 ${interaction.completed_batches} 批`;
+  const followUp = interaction?.batch_no !== undefined && interaction.batch_no > 1;
+  const submitLabel = batchProgress
+    ? interaction?.batch_no === interaction?.max_batches ? "提交本批并审阅方案" : "提交本批并继续"
+    : review ? "提交回答并审阅方案" : "提交回答，继续执行";
   return <section className="task-questions panel" aria-labelledby="questions-heading" aria-busy={busy}>
     <div className="questions-intro">
-      <div><span className="page-eyebrow">需要你补充</span><h2 id="questions-heading">补充一点实际经历，让准备更贴合你</h2>
-        <p>以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。</p></div>
-      {interaction ? <span className="questions-count">{answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / {interaction.questions.length} 项已填写</span> : null}
+      <div><span className="page-eyebrow">需要你补充</span><h2 id="questions-heading">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
+        <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p></div>
+      {interaction ? <span className="questions-count">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}
     </div>
     {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
     {notice ? <p className="notice" role="status">{notice}</p> : null}
@@ -110,7 +135,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       <div className="question-footer"><p>回答仅用于本次准备，不会自动改写个人背景。{review ? " 审阅并确认新版方案后，回答才会发给 DeepSeek。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
         <div className="page-actions">
           <button className="btn btn-secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</button>
-          <button className="btn btn-primary" type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : review ? "提交回答并审阅方案" : "提交回答，继续执行"}</button>
+          <button className="btn btn-primary" type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</button>
         </div>
         {invalidDraft ? <p className="tiny muted">选择“有相关经历”后，请先写下实际经历再保存。</p> : null}
       </div>

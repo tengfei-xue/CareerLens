@@ -8,8 +8,8 @@ import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice } from "../../components/ui/states";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
-import { fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type RoleRecord } from "../../lib/roles-api";
-import { fetchProfile, type PersonalProfile } from "../../lib/profile-api";
+import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, type RoleRecord } from "../../lib/roles-api";
+import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileSnapshot } from "../../lib/profile-api";
 
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
@@ -29,6 +29,10 @@ export default function RolesPage() {
   const [profile, setProfile] = useState<PersonalProfile | null>(null);
   const [profileReady, setProfileReady] = useState(false);
   const [profileUnavailable, setProfileUnavailable] = useState(false);
+  const [jobIntent, setJobIntent] = useState<JobIntentSuggestion | null>(null);
+  const [jobIntentReady, setJobIntentReady] = useState(false);
+  const [jobIntentError, setJobIntentError] = useState(false);
+  const [jobIntentRefresh, setJobIntentRefresh] = useState(0);
   const [tab, setTab] = useState<Tab>("recommended");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -54,9 +58,48 @@ export default function RolesPage() {
   useEffect(() => {
     let active = true;
     setLegacy(readRoles());
-    void fetchProfile().then((snapshot) => { if (active) setProfile(snapshot.content); }).catch(() => { if (active) setProfileUnavailable(true); }).finally(() => { if (active) setProfileReady(true); });
+    setProfileReady(false);
+    setJobIntentReady(false);
+    setJobIntentError(false);
+    void (async () => {
+      let profileSnapshot: ProfileSnapshot | null = null;
+      let suggestion: JobIntentSuggestion | null = null;
+      let profileFailed = false;
+      let intentFailed = false;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const [profileResult, intentResult] = await Promise.allSettled([
+          fetchProfile(),
+          fetchJobIntent(),
+        ]);
+        if (profileResult.status === "fulfilled") profileSnapshot = profileResult.value;
+        else {
+          profileSnapshot = null;
+          suggestion = null;
+          profileFailed = true;
+          break;
+        }
+        if (intentResult.status === "rejected") {
+          suggestion = null;
+          intentFailed = true;
+          break;
+        }
+        if (profileSnapshot.revision === intentResult.value.profile_revision) {
+          suggestion = intentResult.value;
+          break;
+        }
+        suggestion = null;
+      }
+      if (active) {
+        setProfile(profileSnapshot?.content ?? null);
+        setProfileUnavailable(profileFailed);
+        setJobIntent(suggestion);
+        setJobIntentError(intentFailed || !suggestion);
+        setProfileReady(true);
+        setJobIntentReady(true);
+      }
+    })();
     return () => { active = false; };
-  }, []);
+  }, [jobIntentRefresh]);
 
   useEffect(() => {
     let active = true;
@@ -219,7 +262,59 @@ export default function RolesPage() {
     } finally { busy.current = false; setSaving(false); }
   }
 
+  async function confirmJobIntent(direction: string): Promise<{ ok: true } | { ok: false; message: string }> {
+    const target = direction.trim();
+    if (!target) return { ok: false, message: "请选择或填写一个求职方向。" };
+
+    let latest: ProfileSnapshot;
+    try {
+      latest = await fetchProfile();
+    } catch {
+      return { ok: false, message: "暂时无法读取最新个人背景，尚未保存方向。请检查连接后重试。" };
+    }
+
+    try {
+      const current = latest.content ?? EMPTY_PROFILE;
+      if (current.basics.target.trim() === target) {
+        setProfile(current);
+        setProfileUnavailable(false);
+        setProfileReady(true);
+        setJobIntent({
+          schema_version: "job-intent-suggestion-v1",
+          profile_revision: latest.revision,
+          status: "confirmed",
+          target,
+          candidates: [],
+        });
+        return { ok: true };
+      }
+      const snapshot = await saveProfile(latest.revision, {
+        ...current,
+        basics: { ...current.basics, target },
+      }, crypto.randomUUID());
+      if (!snapshot.content) throw new Error("保存结果缺少个人背景");
+      setProfile(snapshot.content);
+      setProfileUnavailable(false);
+      setProfileReady(true);
+      setJobIntent({
+        schema_version: "job-intent-suggestion-v1",
+        profile_revision: snapshot.revision,
+        status: "confirmed",
+        target,
+        candidates: [],
+      });
+      return { ok: true };
+    } catch (cause) {
+      if (cause instanceof ProfileApiError && cause.status === 409) {
+        return { ok: false, message: "个人背景已在其他位置更新。本次方向尚未覆盖任何字段；再次确认时会先读取最新版本并保留其他内容。" };
+      }
+      return { ok: false, message: "求职方向暂未保存。请检查服务连接后重试。" };
+    }
+  }
+
   const target = profile?.basics.target.trim();
+  const confirmedTarget = jobIntent?.status === "confirmed" ? jobIntent.target ?? "" : "";
+  const displayedTarget = confirmedTarget || target;
   const background = profile?.basics.summary.trim() || profile?.work[0]?.description.trim();
 
   return (
@@ -231,7 +326,7 @@ export default function RolesPage() {
       <section className="career-intent" aria-label="求职方向">
         <div className="career-intent-main">
           <span className="career-intent-label">求职方向</span>
-          <strong>{profileReady ? (profileUnavailable ? "个人背景暂不可用" : target || "尚未设置") : "正在读取个人背景…"}</strong>
+          <strong>{profileReady ? (profileUnavailable ? "个人背景暂不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "等待你确认系统建议" : "尚未设置")) : "正在读取个人背景…"}</strong>
           <span className="career-intent-separator" aria-hidden="true">/</span>
           <span>{profileReady ? (profile?.basics.city || "城市未设置") : ""}</span>
         </div>
@@ -247,7 +342,17 @@ export default function RolesPage() {
       </div>
 
       {tab === "recommended" ? (
-        <RoleRecommendations ready={profileReady} target={target ?? ""} onAdd={() => openDraft()} onSaved={() => setRefresh((value) => value + 1)} />
+        <RoleRecommendations
+          ready={profileReady}
+          target={confirmedTarget}
+          intent={jobIntent}
+          intentReady={jobIntentReady}
+          intentError={jobIntentError}
+          onConfirmTarget={confirmJobIntent}
+          onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
+          onAdd={() => openDraft()}
+          onSaved={() => setRefresh((value) => value + 1)}
+        />
       ) : (
         <section className="saved-roles-section" aria-labelledby="saved-roles-title">
           <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<label className="role-search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />

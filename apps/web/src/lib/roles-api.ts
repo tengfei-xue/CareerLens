@@ -22,6 +22,25 @@ export type SaveRoleInput = Omit<RoleRecord, "revision" | "content_sha256" | "cr
 
 export type ParsedRole = { title: string; company: string | null; location: string | null; description: string };
 
+export type JobIntentEvidence = {
+  section: "basics" | "work" | "projects" | "learning";
+  title: string;
+  matched_terms: string[];
+};
+
+export type JobIntentCandidate = {
+  target: string;
+  evidence: JobIntentEvidence[];
+};
+
+export type JobIntentSuggestion = {
+  schema_version: "job-intent-suggestion-v1";
+  profile_revision: number;
+  status: "confirmed" | "suggested" | "insufficient";
+  target: string | null;
+  candidates: JobIntentCandidate[];
+};
+
 export class RoleApiError extends Error {
   readonly status: number;
   readonly code: string | null;
@@ -99,6 +118,61 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     throw new RoleApiError(response.status, code);
   }
   return response.json();
+}
+
+export async function fetchJobIntent(): Promise<JobIntentSuggestion> {
+  const data = record(await request("/v1/profile/job-intent"));
+  if (data.schema_version !== "job-intent-suggestion-v1" ||
+      !Number.isSafeInteger(data.profile_revision) || (data.profile_revision as number) < 0 ||
+      !["confirmed", "suggested", "insufficient"].includes(String(data.status)) ||
+      !(data.target === null || typeof data.target === "string" && data.target.trim().length > 0) ||
+      !Array.isArray(data.candidates)) {
+    throw new Error("求职方向建议格式无法识别");
+  }
+
+  const candidates = data.candidates.map((raw) => {
+    const candidate = record(raw);
+    if (typeof candidate.target !== "string" || !candidate.target.trim() || !Array.isArray(candidate.evidence) ||
+        candidate.evidence.length === 0) {
+      throw new Error("求职方向候选格式无法识别");
+    }
+    const evidence = candidate.evidence.map((rawEvidence) => {
+      const item = record(rawEvidence);
+      if (!["basics", "work", "projects", "learning"].includes(String(item.section)) ||
+          typeof item.title !== "string" || !item.title.trim() ||
+          !Array.isArray(item.matched_terms) ||
+          !item.matched_terms.every((term) => typeof term === "string" && term.trim().length > 0)) {
+        throw new Error("求职方向依据格式无法识别");
+      }
+      return {
+        section: item.section as JobIntentEvidence["section"],
+        title: item.title,
+        matched_terms: item.matched_terms as string[],
+      };
+    });
+    return { target: candidate.target, evidence };
+  });
+  if (new Set(candidates.map((candidate) => candidate.target.trim().toLocaleLowerCase())).size !== candidates.length) {
+    throw new Error("求职方向候选存在重复项");
+  }
+
+  if (data.status === "confirmed") {
+    if (typeof data.target !== "string" || candidates.length !== 0) throw new Error("已确认求职方向格式不一致");
+  } else if (data.target !== null) {
+    throw new Error("待确认求职方向不能包含目标");
+  } else if (data.status === "suggested" && candidates.length === 0) {
+    throw new Error("求职方向建议缺少候选");
+  } else if (data.status === "insufficient" && candidates.length !== 0) {
+    throw new Error("求职方向依据不足时不能包含候选");
+  }
+
+  return {
+    schema_version: "job-intent-suggestion-v1",
+    profile_revision: data.profile_revision as number,
+    status: data.status as JobIntentSuggestion["status"],
+    target: data.target as string | null,
+    candidates,
+  };
 }
 
 export async function fetchRoles(archived = false): Promise<RoleRecord[]> {

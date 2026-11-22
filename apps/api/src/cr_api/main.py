@@ -9,6 +9,7 @@ import httpx
 from cr_core.access_audit import list_access_events, record_access_decision
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
+from cr_core.job_intent import derive_job_intent
 from cr_core.learning_discovery import (
     LearningDiscoveryError,
     discovery_topics,
@@ -1177,6 +1178,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_profile(request: Request):
         require_local_host(request)
         return await run_in_threadpool(get_profile, engine, controlled_identity(request))
+
+    @app.get("/v1/profile/job-intent")
+    async def read_profile_job_intent(request: Request):
+        require_local_host(request)
+        profile = await run_in_threadpool(get_profile, engine, controlled_identity(request))
+        result = derive_job_intent(profile)
+        return JSONResponse(content=result, headers={"Cache-Control": "private, no-store"})
 
     @app.get("/v1/profile/changes")
     async def read_profile_changes(request: Request, limit: Annotated[int, Query(ge=1, le=20)] = 8):

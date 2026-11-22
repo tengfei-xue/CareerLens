@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { SectionHead } from "./ui/page-header";
 import SideDrawer from "./ui/overlays";
 import { EmptyState, ErrorNotice } from "./ui/states";
-import { discoverRoles, fetchRoles, RoleApiError, saveDiscoveredRole, type DiscoveredRole, type RoleDiscovery, type RoleRecord } from "../lib/roles-api";
+import { TextField } from "./ui/form";
+import { discoverRoles, fetchRoles, RoleApiError, saveDiscoveredRole, type DiscoveredRole, type JobIntentSuggestion, type RoleDiscovery, type RoleRecord } from "../lib/roles-api";
 
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
@@ -19,8 +20,18 @@ function failure(cause: unknown): string {
     ? messages[cause.code]! : "暂时无法读取招聘来源，请稍后重试。";
 }
 
-export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
-  ready: boolean; target: string; onAdd: () => void; onSaved: () => void;
+export default function RoleRecommendations({
+  ready, target, intent, intentReady, intentError, onConfirmTarget, onRetryIntent, onAdd, onSaved,
+}: {
+  ready: boolean;
+  target: string;
+  intent: JobIntentSuggestion | null;
+  intentReady: boolean;
+  intentError: boolean;
+  onConfirmTarget: (target: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  onRetryIntent: () => void;
+  onAdd: () => void;
+  onSaved: () => void;
 }) {
   const [result, setResult] = useState<RoleDiscovery | null>(null);
   const [loading, setLoading] = useState(false);
@@ -34,8 +45,20 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
   const [knownError, setKnownError] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [direction, setDirection] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
+
+  useEffect(() => {
+    if (intent?.status !== "suggested") {
+      setDirection("");
+      return;
+    }
+    setDirection((current) => intent.candidates.some((candidate) => candidate.target === current)
+      ? current : intent.candidates[0]?.target ?? "");
+  }, [intent]);
 
   useEffect(() => {
     let active = true;
@@ -46,7 +69,7 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
   }, [refresh]);
 
   useEffect(() => {
-    if (!ready || !target) return;
+    if (!ready || !intentReady || intent?.status !== "confirmed" || !target) return;
     let active = true;
     setLoading(true); setError(null);
     void discoverRoles().then((data) => {
@@ -54,7 +77,21 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
     }).catch((cause) => { if (active) setError(failure(cause)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [ready, target, refresh]);
+  }, [ready, intentReady, intent?.status, target, refresh]);
+
+  async function confirmDirection() {
+    const selected = direction.trim();
+    if (!selected || confirming) return;
+    setConfirming(true);
+    setConfirmation(null);
+    const result = await onConfirmTarget(selected);
+    if (result.ok) {
+      setConfirmation({ tone: "success", message: "求职方向已确认，正在开始岗位推荐。" });
+    } else {
+      setConfirmation({ tone: "error", message: result.message });
+    }
+    setConfirming(false);
+  }
 
   async function save(item: DiscoveredRole) {
     if (saveBusy.current) return;
@@ -89,7 +126,7 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
   return <section className="recommendation-section" aria-labelledby="recommendation-title">
     <SectionHead title={<span id="recommendation-title">为你推荐的岗位</span>}
       note="先按求职方向筛选，再对照你的个人背景整理准备重点。"
-      action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !target || loading} onClick={() => setRefresh((value) => value + 1)}>{loading ? "正在更新…" : "更新推荐"}</button>} />
+      action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || loading} onClick={() => setRefresh((value) => value + 1)}>{loading ? "正在更新…" : "更新推荐"}</button>} />
     <div className="role-discovery-scope">
       <div><strong>Jobicy · 国际远程技术岗位</strong><span>保留岗位原始地区限制，尚未按你的城市或工作许可筛选。</span></div>
       <p>BOSS直聘、牛客自动推荐尚未连接。<button className="link-action" type="button" onClick={onAdd}>添加招聘链接或手动填写</button></p>
@@ -99,7 +136,51 @@ export default function RoleRecommendations({ ready, target, onAdd, onSaved }: {
     {error ? <ErrorNotice title={result ? "本次更新未完成，以下保留上次结果" : "推荐岗位暂不可用"}>{error}</ErrorNotice> : null}
     {saveError ? <p className="field-error" role="alert">{saveError}</p> : null}
     {knownError ? <p role="status">暂时无法核对已收藏岗位，可更新推荐后重试。重复加入不会覆盖已有岗位。</p> : null}
-    {!ready ? <p role="status">等待个人背景读取完成…</p> : !target ? <EmptyState title="先设置求职方向" actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}>保存求职方向和个人经历后，系统会自动获取相关岗位。</EmptyState> : null}
+    {!ready ? <p role="status">等待个人背景读取完成…</p> : !intentReady ? <p role="status">正在根据个人背景整理求职方向…</p> : intentError ? <ErrorNotice
+      title="暂时无法读取求职方向"
+      actions={<><button className="btn btn-secondary" type="button" onClick={onRetryIntent}>重新读取</button><Link className="btn btn-secondary" href="/profile">查看个人背景</Link></>}
+    >系统不会在方向确认前请求岗位推荐。你仍可通过上方按钮添加招聘链接或手动填写岗位。</ErrorNotice> : intent?.status === "suggested" ? <section className="saved-roles-section" aria-labelledby="job-intent-suggestion-title">
+      <SectionHead title={<span id="job-intent-suggestion-title">确认求职方向</span>} note="系统根据已保存的经历整理出以下方向。你可以选择建议、修改名称，确认后再开始岗位推荐。" />
+      <div className="job-intent-confirm">
+        <div className="job-intent-candidates" role="group" aria-label="系统整理的求职方向建议">
+          {intent.candidates.map((candidate, index) => <button
+            key={`${candidate.target}-${index}`}
+            className="btn btn-secondary"
+            type="button"
+            aria-pressed={direction === candidate.target}
+            onClick={() => { setDirection(candidate.target); setConfirmation(null); }}
+          >
+            建议 {index + 1} · {candidate.target}
+          </button>)}
+        </div>
+        <TextField
+          label="确认求职方向"
+          maxLength={160}
+          value={direction}
+          onChange={(event) => { setDirection(event.target.value); setConfirmation(null); }}
+          placeholder="例如：后端工程师"
+        />
+        <div className="job-intent-evidence">
+          {intent.candidates.map((candidate) => <div key={`evidence-${candidate.target}`}>
+            <strong>{candidate.target}</strong>
+            <ul>
+              {candidate.evidence.map((evidence, index) => <li key={`${evidence.section}-${evidence.title}-${index}`}>
+                {evidence.section === "basics" ? "基本信息" : evidence.section === "work" ? "工作经历" : evidence.section === "projects" ? "项目经历" : "学习经历"} · {evidence.title}
+                {evidence.matched_terms.length ? <span className="muted">（{evidence.matched_terms.join("、")}）</span> : null}
+              </li>)}
+            </ul>
+          </div>)}
+        </div>
+        {confirmation ? <p className={confirmation.tone === "error" ? "field-error" : undefined} role={confirmation.tone === "error" ? "alert" : "status"}>{confirmation.message}</p> : null}
+        <div className="job-intent-actions">
+          <button className="btn btn-primary" type="button" disabled={!direction.trim() || confirming} onClick={() => void confirmDirection()}>{confirming ? "正在确认…" : "确认并推荐岗位"}</button>
+          <Link className="link-action" href="/profile">回到个人背景调整经历</Link>
+        </div>
+      </div>
+    </section> : intent?.status === "insufficient" ? <EmptyState
+      title="还不能可靠判断求职方向"
+      actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}
+    >请补充求职目标、工作或项目经历。系统不会在依据不足时猜测方向，也不会提前发起岗位推荐。</EmptyState> : <p role="status">已确认求职方向，正在启动岗位推荐…</p>}
     {result ? <>
       <div className="role-discovery-filters">
         <label className="role-search"><input type="search" aria-label="搜索推荐岗位或公司" placeholder="搜索岗位或公司" value={query} onChange={(event) => setQuery(event.target.value)} /></label>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from uuid import UUID
 
 from sqlalchemy import Engine, text
@@ -16,6 +17,50 @@ class PreparationError(ValueError):
     def __init__(self, code: str):
         self.code = code
         super().__init__(code)
+
+
+_REQUIREMENT_HEADINGS = frozenset(
+    {
+        "岗位职责",
+        "工作职责",
+        "工作内容",
+        "任职要求",
+        "任职资格",
+        "岗位要求",
+        "职位要求",
+        "职位资格",
+        "requirements",
+        "qualifications",
+        "responsibilities",
+        "what you will do",
+        "what you will be doing",
+    }
+)
+_NON_REQUIREMENT_HEADINGS = frozenset(
+    {
+        "公司介绍",
+        "公司简介",
+        "企业介绍",
+        "企业简介",
+        "关于我们",
+        "团队介绍",
+        "企业文化",
+        "福利",
+        "福利待遇",
+        "薪酬福利",
+        "薪资福利",
+        "company introduction",
+        "company overview",
+        "about us",
+        "about the company",
+        "our company",
+        "team introduction",
+        "benefits",
+        "what we offer",
+        "compensation",
+        "perks",
+    }
+)
 
 
 def _digest(value: object) -> str:
@@ -60,8 +105,24 @@ def _profile_entries(content: object) -> list[dict[str, str]]:
 
 
 def _requirements(description: str) -> list[str]:
-    lines = [line.strip(" \t-*•") for line in description.splitlines()]
-    return list(dict.fromkeys(line for line in lines if line))
+    lines = []
+    include_section = True
+    for raw_line in description.splitlines():
+        heading = re.sub(r"^\s*#+\s*", "", raw_line).strip(" \t-*•")
+        heading = re.sub(r"[:：]+$", "", heading).strip().casefold()
+        if heading in _REQUIREMENT_HEADINGS:
+            include_section = True
+            continue
+        if heading in _NON_REQUIREMENT_HEADINGS:
+            include_section = False
+            continue
+        if not include_section:
+            continue
+        line = raw_line.strip(" \t-*•")
+        line = re.sub(r"^\d+[.)、]\s*", "", line).strip()
+        if line:
+            lines.append(line)
+    return list(dict.fromkeys(lines))
 
 
 def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[str, object]:

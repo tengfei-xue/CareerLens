@@ -18,7 +18,7 @@ class UserQuestion(Contract):
     requirement_line: int = Field(ge=1)
     requirement: str = Field(min_length=1, max_length=12000)
     prompt: str = Field(min_length=1, max_length=12500)
-    reason: Literal["background_not_mentioned"] = "background_not_mentioned"
+    reason: Literal["background_not_mentioned", "background_follow_up"] = "background_not_mentioned"
     can_skip: Literal[True] = True
 
 
@@ -65,6 +65,36 @@ def questions_for_focus(focus: list[PreparationFocus]) -> tuple[UserQuestion, ..
         if len(questions) == MAX_QUESTIONS:
             break
     return tuple(questions)
+
+
+def follow_up_questions(
+    questions: tuple[UserQuestion, ...], answers: list[UserAnswer], *, batch_no: int
+) -> tuple[UserQuestion, ...]:
+    """Ask bounded, progressively specific follow-ups for self-reported experience."""
+    if batch_no < 2:
+        raise ValueError("invalid_question_batch")
+    if batch_no > 3:
+        return ()
+    ordered = validate_answers(questions, answers, final=True)
+    prompts = {
+        2: "你在这段经历中具体承担了哪些职责，又采取了哪些行动？",
+        3: "这项工作带来了什么结果？如有数字或可展示成果，也请一并说明。",
+    }
+    result = []
+    for question, answer in zip(questions, ordered, strict=True):
+        if answer.status != "has_experience":
+            continue
+        identity = f"background-follow-up-v1:{batch_no}:{question.id}:{question.requirement}"
+        result.append(
+            UserQuestion(
+                id=hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24],
+                requirement_line=question.requirement_line,
+                requirement=question.requirement,
+                prompt=prompts[batch_no],
+                reason="background_follow_up",
+            )
+        )
+    return tuple(result)
 
 
 def validate_answers(

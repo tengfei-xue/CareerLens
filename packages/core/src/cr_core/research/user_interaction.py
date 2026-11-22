@@ -8,6 +8,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
+from cr_core.research.answer_batches import (
+    answers_for_focus_batches,
+    freeze_answer_batch,
+)
 from cr_core.research.answer_round import freeze_answer_round
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
@@ -17,6 +21,7 @@ from cr_core.research.tasks import FencedRunError, ResearchTaskError, _append_re
 from cr_core.research.user_questions import (
     UserAnswer,
     UserQuestion,
+    follow_up_questions,
     questions_for_focus,
     validate_answers,
 )
@@ -28,6 +33,7 @@ class SaveTaskAnswers(BaseModel):
     run_id: UUID = Field(strict=False)
     expected_version: int = Field(ge=1, le=2147483647)
     expected_revision: int = Field(ge=1, lt=100001)
+    batch_no: int = Field(default=1, ge=1, le=3)
     questions_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     answers: list[UserAnswer] = Field(max_length=8)
 
@@ -55,19 +61,31 @@ def _task(session, identity, task_id, *, lock=False):
     return row
 
 
-def _questions(session, identity, run_id):
+def _questions(session, identity, run_id, batch_no=1):
     return (
         session.execute(
             text("""SELECT * FROM task_user_questions WHERE workspace_id=:w
-            AND owner_id=:a AND run_id=:r"""),
-            {"w": identity.workspace_id, "a": identity.actor_id, "r": run_id},
+            AND owner_id=:a AND run_id=:r AND batch_no=:n"""),
+            {"w": identity.workspace_id, "a": identity.actor_id, "r": run_id, "n": batch_no},
         )
         .mappings()
         .one_or_none()
     )
 
 
-def _projection(task_id, task, questions):
+def _question_batches(session, identity, run_id):
+    return (
+        session.execute(
+            text("""SELECT * FROM task_user_questions WHERE workspace_id=:w
+            AND owner_id=:a AND run_id=:r ORDER BY batch_no"""),
+            {"w": identity.workspace_id, "a": identity.actor_id, "r": run_id},
+        )
+        .mappings()
+        .all()
+    )
+
+
+def _projection(task_id, task, questions, *, completed_batches=None):
     result = {
         "task_id": task_id,
         "run_id": task.current_run_id,
@@ -81,6 +99,15 @@ def _projection(task_id, task, questions):
             "questions": questions["questions_json"],
             "answers": questions["answers_json"],
             "submitted_at": questions["submitted_at"],
+            **(
+                {
+                    "batch_no": questions["batch_no"],
+                    "completed_batches": completed_batches,
+                    "max_batches": 3,
+                }
+                if completed_batches is not None
+                else {}
+            ),
         },
     }
     if _model_preparation(task) is not None:
@@ -92,20 +119,33 @@ def _model_preparation(task):
     if task.input_snapshot.get("schema_version") != "profile-plan-v2":
         return None
     plan = ModelPlanSnapshot.model_validate(task.input_snapshot)
-    if (
-        plan.plan.model_consent.processing.adapter_version
-        != "deepseek-strict-preparation-report-v4"
-    ):
+    if plan.plan.model_consent.processing.adapter_version not in {
+        "deepseek-strict-preparation-report-v4",
+        "deepseek-strict-preparation-report-v5",
+    }:
         return None
     return plan
 
 
+def _interaction_projection(session, identity, task_id, task, model_plan):
+    rows = _question_batches(session, identity, task.current_run_id)
+    if model_plan is not None and (
+        model_plan.plan.model_consent.processing.adapter_version
+        == "deepseek-strict-preparation-report-v5"
+    ):
+        pending = next((row for row in rows if row["submitted_at"] is None), None)
+        current = pending or (rows[-1] if rows else None)
+        completed = sum(row["submitted_at"] is not None for row in rows)
+        return _projection(task_id, task, current, completed_batches=completed)
+    return _projection(task_id, task, _questions(session, identity, task.current_run_id))
+
+
 def seed_model_preparation_questions(session, identity, task_id, run_id, snapshot):
     """Create questions with a pending plan; no model authorization or delivery."""
-    if (
-        snapshot.plan.model_consent.processing.adapter_version
-        != "deepseek-strict-preparation-report-v4"
-    ):
+    if snapshot.plan.model_consent.processing.adapter_version not in {
+        "deepseek-strict-preparation-report-v4",
+        "deepseek-strict-preparation-report-v5",
+    }:
         return
     context = load_preparation_context(session, identity, snapshot)
     questions = questions_for_focus(list(context.focus))
@@ -130,7 +170,7 @@ def seed_model_preparation_questions(session, identity, task_id, run_id, snapsho
 def get_task_interaction(engine, identity, task_id):
     with workspace_session(engine, identity, read_only=True) as session:
         task = _task(session, identity, task_id)
-        return _projection(task_id, task, _questions(session, identity, task.current_run_id))
+        return _interaction_projection(session, identity, task_id, task, _model_preparation(task))
 
 
 def _event(session, identity, task_id, run_id, kind, payload):
@@ -225,7 +265,7 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
         model_plan = _model_preparation(task)
         if task.current_run_id != request.run_id:
             raise ResearchTaskError("interaction_run_conflict")
-        stored = _questions(session, identity, request.run_id)
+        stored = _questions(session, identity, request.run_id, request.batch_no)
         if stored is None:
             raise ResearchTaskError("interaction_not_found")
         questions = tuple(UserQuestion.model_validate(q) for q in stored["questions_json"])
@@ -271,12 +311,32 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
             raise ResearchTaskError("interaction_not_waiting")
         if task.graph_version != "research-v1" or task.task_model or task.run_model:
             raise ResearchTaskError("interaction_graph_unsupported")
+        batch_mode = (
+            model_plan is not None
+            and model_plan.plan.model_consent.processing.adapter_version
+            == "deepseek-strict-preparation-report-v5"
+        )
         if model_plan is not None and (
-            model_plan.plan.status != "pending_confirmation" or model_plan.answer_round is not None
+            model_plan.plan.status != "pending_confirmation"
+            or (batch_mode and model_plan.answer_batches is not None)
+            or (not batch_mode and model_plan.answer_round is not None)
         ):
             raise ResearchTaskError("interaction_already_submitted")
         frozen = None
-        if submit and model_plan is not None:
+        if submit and batch_mode:
+            context = load_preparation_context(session, identity, model_plan)
+            rows = _question_batches(session, identity, request.run_id)
+            pending = next((row for row in rows if row["submitted_at"] is None), None)
+            if pending is None or pending["batch_no"] != request.batch_no:
+                raise ResearchTaskError("interaction_batch_conflict")
+            if stored["plan_digest"] != model_plan.preparation.draft_digest:
+                raise ResearchTaskError("interaction_questions_conflict")
+            if model_plan.plan.revision >= 20:
+                raise ResearchTaskError("plan_revision_limit")
+            frozen = freeze_answer_batch(
+                request.request_id, request.batch_no, questions, request.answers
+            )
+        elif submit and model_plan is not None:
             context = load_preparation_context(session, identity, model_plan)
             frozen = freeze_answer_round(request.request_id, questions, request.answers)
             frozen.answers_for_focus(context.focus)
@@ -295,11 +355,117 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
             text("""UPDATE task_user_questions SET answers_json=CAST(:answers AS jsonb),
             revision=revision+1,updated_at=now(),submitted_request_id=:key,
             submitted_at=CASE WHEN CAST(:key AS uuid) IS NULL THEN NULL ELSE now() END
-            WHERE workspace_id=:w AND run_id=:r"""),
-            params,
+            WHERE workspace_id=:w AND run_id=:r AND batch_no=:n"""),
+            {**params, "n": request.batch_no},
         )
         if not submit:
-            return _projection(task_id, task, _questions(session, identity, request.run_id))
+            return _interaction_projection(session, identity, task_id, task, model_plan)
+        if batch_mode:
+            frozen_batches = tuple(
+                freeze_answer_batch(
+                    row["submitted_request_id"],
+                    row["batch_no"],
+                    tuple(UserQuestion.model_validate(q) for q in row["questions_json"]),
+                    [UserAnswer.model_validate(a) for a in row["answers_json"]],
+                )
+                for row in rows
+                if row["submitted_at"] is not None and row["batch_no"] < request.batch_no
+            ) + (frozen,)
+            follow_up_no = request.batch_no + 1
+            next_questions = (
+                follow_up_questions(questions, request.answers, batch_no=follow_up_no)
+                if follow_up_no <= 3
+                else ()
+            )
+            if next_questions:
+                session.execute(
+                    text("""INSERT INTO task_user_questions
+                    (workspace_id,owner_id,task_id,run_id,batch_no,plan_digest,questions_json)
+                    VALUES(:w,:a,:t,:r,:n,:digest,CAST(:questions AS jsonb))"""),
+                    {
+                        "w": identity.workspace_id,
+                        "a": identity.actor_id,
+                        "t": task_id,
+                        "r": request.run_id,
+                        "n": follow_up_no,
+                        "digest": model_plan.preparation.draft_digest,
+                        "questions": json.dumps(
+                            [q.model_dump(mode="json") for q in next_questions],
+                            ensure_ascii=False,
+                        ),
+                    },
+                )
+                session.execute(
+                    text("""UPDATE research_tasks SET version=version+1,updated_at=now()
+                    WHERE workspace_id=:w AND id=:t"""),
+                    params,
+                )
+                receipt = {
+                    "task_id": str(task_id),
+                    "run_id": str(request.run_id),
+                    "request_id": str(request.request_id),
+                    "revision": stored["revision"] + 1,
+                    "expected_version": request.expected_version,
+                    "task_version": task.version + 1,
+                    "continuation": "answer_questions",
+                    "next_batch_no": follow_up_no,
+                }
+                _event(
+                    session,
+                    identity,
+                    task_id,
+                    request.run_id,
+                    "answers_submitted",
+                    receipt,
+                )
+                _event(
+                    session,
+                    identity,
+                    task_id,
+                    request.run_id,
+                    "questions_pending",
+                    {"count": len(next_questions), "batch_no": follow_up_no},
+                )
+                return receipt
+
+            model_plan.answer_batches = list(frozen_batches)
+            answers_for_focus_batches(context.focus, tuple(frozen_batches))
+            model_plan.plan.revision += 1
+            digest = model_plan_digest(model_plan)
+            session.execute(
+                text("""UPDATE research_runs SET input_snapshot=CAST(:snapshot AS jsonb)
+                WHERE workspace_id=:w AND id=:r"""),
+                {**params, "snapshot": model_plan.model_dump_json()},
+            )
+            session.execute(
+                text("""UPDATE research_tasks SET version=version+1,updated_at=now()
+                WHERE workspace_id=:w AND id=:t"""),
+                params,
+            )
+            from cr_core.research.model_plans import _event as plan_event
+
+            plan_event(
+                session,
+                identity,
+                task_id,
+                request.run_id,
+                model_plan.plan.revision,
+                digest,
+                "pending_confirmation",
+            )
+            receipt = {
+                "task_id": str(task_id),
+                "run_id": str(request.run_id),
+                "request_id": str(request.request_id),
+                "revision": stored["revision"] + 1,
+                "expected_version": request.expected_version,
+                "task_version": task.version + 1,
+                "continuation": "review_plan",
+                "plan_revision": model_plan.plan.revision,
+                "plan_digest": digest,
+            }
+            _event(session, identity, task_id, request.run_id, "answers_submitted", receipt)
+            return receipt
         if model_plan is not None:
             from cr_core.research.model_plans import _event as plan_event
 

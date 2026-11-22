@@ -9,7 +9,11 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
-from cr_core.research.answer_round import PreparationAnswerRound
+from cr_core.research.answer_round import (
+    PreparationAnswerBatch,
+    PreparationAnswerRound,
+    validate_answer_batches,
+)
 from cr_core.research.ledger_json import canonical_bytes, canonical_sha256
 from cr_core.research.planning import PlanContent, PlanningModel, PreparationBinding, ProfileInput
 
@@ -28,12 +32,16 @@ UuidText = Annotated[
 ]
 CATEGORIES = ["profile_facts", "job_description", "research_questions", "sealed_source_evidence"]
 PayloadVersion = Literal[
-    "profile-report-payload-v2", "preparation-report-payload-v3", "preparation-report-payload-v4"
+    "profile-report-payload-v2",
+    "preparation-report-payload-v3",
+    "preparation-report-payload-v4",
+    "preparation-report-payload-v5",
 ]
 AdapterVersion = Literal[
     "deepseek-strict-profile-report-v2",
     "deepseek-strict-preparation-report-v3",
     "deepseek-strict-preparation-report-v4",
+    "deepseek-strict-preparation-report-v5",
 ]
 
 
@@ -42,6 +50,7 @@ def _adapter_pair(payload: str, adapter: str) -> bool:
         ("profile-report-payload-v2", "deepseek-strict-profile-report-v2"),
         ("preparation-report-payload-v3", "deepseek-strict-preparation-report-v3"),
         ("preparation-report-payload-v4", "deepseek-strict-preparation-report-v4"),
+        ("preparation-report-payload-v5", "deepseek-strict-preparation-report-v5"),
     }
 
 
@@ -251,12 +260,19 @@ class ModelPlanSnapshot(PlanningModel):
     answer_round: PreparationAnswerRound | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
+    answer_batches: list[PreparationAnswerBatch] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def bound_preparation(self):
         if (
             self.plan.model_consent.processing.adapter_version
-            in {"deepseek-strict-preparation-report-v3", "deepseek-strict-preparation-report-v4"}
+            in {
+                "deepseek-strict-preparation-report-v3",
+                "deepseek-strict-preparation-report-v4",
+                "deepseek-strict-preparation-report-v5",
+            }
             and self.preparation is None
         ):
             raise ValueError("Preparation adapter requires a reviewed preparation binding")
@@ -264,8 +280,23 @@ class ModelPlanSnapshot(PlanningModel):
             self.preparation is None
             or self.plan.model_consent.processing.adapter_version
             != "deepseek-strict-preparation-report-v4"
+            or self.answer_batches is not None
         ):
             raise ValueError("Answer round requires the preparation v4 adapter")
+        if self.answer_batches is not None:
+            if (
+                self.preparation is None
+                or self.plan.model_consent.processing.adapter_version
+                != "deepseek-strict-preparation-report-v5"
+                or self.answer_round is not None
+            ):
+                raise ValueError("Answer batches require the preparation v5 adapter")
+            try:
+                validate_answer_batches(
+                    tuple(self.answer_batches[0].questions), tuple(self.answer_batches)
+                )
+            except (IndexError, ValueError):
+                raise ValueError("model_answer_batches_invalid") from None
         if self.preparation is not None and (
             self.request.budget != self.plan.content.budget
             or self.plan.content.budget.timeout_seconds != self.preparation.time_budget_seconds
@@ -301,6 +332,10 @@ def model_plan_payload(snapshot: ModelPlanSnapshot) -> dict[str, object]:
         value["preparation"] = snapshot.preparation.model_dump(mode="json")
     if snapshot.answer_round is not None:
         value["answer_round"] = snapshot.answer_round.model_dump(mode="json")
+    if snapshot.answer_batches is not None:
+        value["answer_batches"] = [
+            batch.model_dump(mode="json") for batch in snapshot.answer_batches
+        ]
     return value
 
 

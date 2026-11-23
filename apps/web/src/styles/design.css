@@ -1989,6 +1989,11 @@ blockquote pre {
 .role-requirement-match p { margin: 6px 0 0; color: var(--secondary); font-size: 13px; }
 .role-requirement-match ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
 .role-requirement-match a { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
+.role-requirement-match { overflow-wrap: anywhere; }
+.role-preparation-focus { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.role-preparation-focus h3 { margin: 0; font-size: 16px; }
+.role-preparation-focus ul { margin: 8px 0; padding-inline-start: 20px; }
+.role-preparation-focus a { color: var(--action); text-underline-offset: 3px; }
 .role-comparison-loading { min-height: 140px; display: grid; place-items: center; color: var(--secondary); }
 
 @media (max-width: 680px) {

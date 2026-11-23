@@ -209,7 +209,7 @@ export type RoleProfileComparison = {
   role_sha256: string;
   profile_revision: number;
   profile_sha256: string | null;
-  requirements: Array<{ line: number; text: string; status: "related_background" | "not_mentioned"; profile_entries: Array<{ id: string; title: string }> }>;
+  requirements: Array<{ line: number; text: string; status: "related_background" | "not_mentioned"; profile_entries: Array<{ id: string; title: string }>; skill_coverage?: Array<{ name: string; mentioned: boolean }> }>;
   summary: { requirement_count: number; related_background_count: number; not_mentioned_count: number };
   comparison_sha256: string;
   interpretation: "not_mentioned_means_unknown";
@@ -265,6 +265,15 @@ function nonempty(value: unknown, max: number): value is string {
 }
 function revision(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= 100000;
+}
+function validSkillCoverage(requirements: unknown[]): boolean {
+  return requirements.every((raw) => {
+    const { skill_coverage: coverage } = record(raw);
+    return coverage === undefined || Array.isArray(coverage) && coverage.every((rawSkill) => {
+      const skill = record(rawSkill);
+      return nonempty(skill.name, 120) && typeof skill.mentioned === "boolean";
+    });
+  });
 }
 function preparationPlan(value: unknown): PreparationPlanReceipt {
   const data = record(value);
@@ -343,7 +352,7 @@ export async function fetchRolePreparationContext(id: string): Promise<RolePrepa
       comparison.profile_sha256 !== profile.content_sha256 ||
       comparison.schema_version !== "role-profile-comparison-v1" ||
       comparison.interpretation !== "not_mentioned_means_unknown" ||
-      !Array.isArray(comparison.requirements)) {
+      !Array.isArray(comparison.requirements) || !validSkillCoverage(comparison.requirements)) {
     throw new Error("岗位准备上下文版本不一致");
   }
   return {
@@ -357,7 +366,8 @@ export async function fetchRoleProfileComparison(id: string): Promise<RoleProfil
   const data = record(await request("/v1/roles/" + encodeURIComponent(id) + "/profile-comparison"));
   if (data.schema_version !== "role-profile-comparison-v1" || data.role_id !== id ||
       !Number.isSafeInteger(data.role_revision) || !Number.isSafeInteger(data.profile_revision) ||
-      !Array.isArray(data.requirements) || data.interpretation !== "not_mentioned_means_unknown") {
+      !Array.isArray(data.requirements) || !validSkillCoverage(data.requirements) ||
+      data.interpretation !== "not_mentioned_means_unknown") {
     throw new Error("岗位背景对照数据格式无法识别");
   }
   return data as unknown as RoleProfileComparison;
@@ -544,7 +554,8 @@ export async function discoverRoles(): Promise<RoleDiscovery> {
         typeof comparison.profile_sha256 !== "string" || !SHA256.test(comparison.profile_sha256) ||
         typeof comparison.comparison_sha256 !== "string" || !SHA256.test(comparison.comparison_sha256) ||
         !Array.isArray(comparison.requirements) || comparison.requirements.length > 12000 ||
-        summary.requirement_count !== comparison.requirements.length) {
+        summary.requirement_count !== comparison.requirements.length ||
+        !validSkillCoverage(comparison.requirements)) {
       throw new Error("推荐岗位或背景对照格式无法识别");
     }
     ids.add(item.provider_id);

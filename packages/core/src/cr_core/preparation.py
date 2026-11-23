@@ -164,8 +164,12 @@ def _requirements(description: str) -> list[str]:
     return list(dict.fromkeys(lines))
 
 
-def _recognized_skills(text: str) -> set[str]:
-    return {_SKILL_CANONICAL[match.group().casefold()] for match in _SKILL_PATTERN.finditer(text)}
+def _recognized_skills(text: str) -> dict[str, str]:
+    skills: dict[str, str] = {}
+    for match in _SKILL_PATTERN.finditer(text):
+        name = match.group()
+        skills.setdefault(_SKILL_CANONICAL[name.casefold()], name)
+    return skills
 
 
 def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[str, object]:
@@ -181,6 +185,7 @@ def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[st
         )
         for entry in profile_entries
     ]
+    mentioned_skills = {skill for _, entry_skills, _ in indexed for skill in entry_skills}
     requirements = []
     for line_number, text_value in enumerate(_requirements(str(role["description"])), 1):
         skills = _recognized_skills(text_value)
@@ -189,7 +194,7 @@ def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[st
             entry
             for entry, entry_skills, entry_terms in indexed
             if (
-                bool(skills.intersection(entry_skills))
+                not skills.keys().isdisjoint(entry_skills)
                 if skills
                 else terms and len(terms.intersection(entry_terms)) >= max(1, min(2, len(terms)))
             )
@@ -199,6 +204,10 @@ def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[st
                 "line": line_number,
                 "text": text_value,
                 "status": "related_background" if matches else "not_mentioned",
+                "skill_coverage": [
+                    {"name": name, "mentioned": skill in mentioned_skills}
+                    for skill, name in skills.items()
+                ],
                 "profile_entries": [
                     {"id": entry["id"], "title": entry["title"]} for entry in matches
                 ],

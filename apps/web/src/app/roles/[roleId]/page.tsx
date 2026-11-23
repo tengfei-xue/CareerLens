@@ -47,6 +47,11 @@ export default function RolePreparationPage() {
   useEffect(() => { void load(); }, [load]);
   const role = context?.role ?? null;
   const comparison = context?.comparison ?? null;
+  const focus = (comparison?.requirements ?? []).flatMap((item) => {
+    const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name);
+    return unmentioned?.length ? [{ line: item.line, text: unmentioned.join("、") }]
+      : item.status === "not_mentioned" ? [{ line: item.line, text: item.text }] : [];
+  }).slice(0, 3);
 
   return <div className="role-match-page">
     <PageHeader eyebrow={<Link href="/roles">返回目标岗位</Link>} title="岗位匹配与能力差距"
@@ -99,17 +104,28 @@ export default function RolePreparationPage() {
           {role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
         </div>
         {comparison.requirements.length ? <section className="role-requirement-list" aria-label="岗位要求与个人背景逐项对照">
-          {comparison.requirements.map((item) => <article className="role-requirement-row" key={String(item.line) + item.text}>
-            <div className="role-requirement-copy"><span>岗位要求 {item.line}</span><p>{item.text}</p></div>
-            <div className={"role-requirement-match " + (item.status === "related_background" ? "is-related" : "is-unknown")}>
-              <strong>{item.status === "related_background" ? "个人背景中找到相关经历" : "个人背景暂未提及"}</strong>
-              {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}><Link href="/profile">{entry.title}</Link></li>)}</ul> : <p>可补充个人背景后再次查看</p>}
-            </div>
-          </article>)}
+          {comparison.requirements.map((item) => {
+            const mentioned = item.skill_coverage?.filter((skill) => skill.mentioned).map((skill) => skill.name) ?? [];
+            const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name) ?? [];
+            return <article className="role-requirement-row" key={item.line}>
+              <div className="role-requirement-copy"><span>岗位要求 {item.line}</span><p>{item.text}</p></div>
+              <div className={"role-requirement-match " + (item.status === "related_background" ? "is-related" : "is-unknown")}>
+                <strong>{mentioned.length && unmentioned.length ? "个人背景提及部分要求" : item.status === "related_background" ? "个人背景中找到相关经历" : "个人背景暂未提及"}</strong>
+                {mentioned.length ? <p>已提及：{mentioned.join("、")}</p> : null}
+                {unmentioned.length ? <p>未提及：{unmentioned.join("、")}</p> : null}
+                {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}><Link href="/profile">{entry.title}</Link></li>)}</ul> : <p>可补充个人背景后再次查看</p>}
+              </div>
+            </article>;
+          })}
         </section> : <EmptyState title="岗位描述中暂未识别到逐项要求">
           可编辑目标岗位，补充清晰的岗位职责和要求后再查看匹配。
         </EmptyState>}
 
+        {focus.length ? <section className="role-preparation-focus" aria-labelledby="role-preparation-focus-title">
+          <h3 id="role-preparation-focus-title">本次建议准备重点</h3>
+          <ul>{focus.map((item) => <li key={item.line}>核对可用于说明「{item.text}」的经历</li>)}</ul>
+          <Link href="/profile">补充个人背景</Link>
+        </section> : null}
       </section>
     </div> : null}
   </div>;

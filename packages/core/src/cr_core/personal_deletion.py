@@ -79,6 +79,9 @@ _COUNTS = {
     "role_versions": f"SELECT count(*) FROM role_versions WHERE {_OWNED}",
     "preparation_drafts": f"SELECT count(*) FROM interview_preparation_plans WHERE {_OWNED}",
     "saved_resources": f"SELECT count(*) FROM saved_resources WHERE {_OWNED}",
+    "job_postings": f"SELECT count(*) FROM job_postings WHERE {_OWNED}",
+    "job_discovery_runs": f"SELECT count(*) FROM job_discovery_runs WHERE {_OWNED}",
+    "active_job_discovery_runs": f"SELECT count(*) FROM job_discovery_runs WHERE {_OWNED} AND status IN ('queued','running')",
     "preferences": f"SELECT count(*) FROM user_preferences WHERE {_OWNED}",
     "preparation_schedules": f"SELECT count(*) FROM preparation_schedules WHERE {_OWNED}",
     "tasks": f"SELECT count(*) FROM research_tasks WHERE {_OWNED}",
@@ -152,7 +155,11 @@ def preview_personal_deletion(engine, identity: WorkspaceContext) -> dict:
             blockers.append("model_usage_requires_reconciliation")
         if counts["linked_source_versions"]:
             blockers.append("linked_sources_require_ownership_review")
-        if counts["live_run_leases"] or counts["live_outbox_claims"]:
+        if (
+            counts["live_run_leases"]
+            or counts["live_outbox_claims"]
+            or counts["active_job_discovery_runs"]
+        ):
             blockers.append("background_work_must_finish")
         return {
             "schema_version": "cr-personal-deletion-preview-v1",

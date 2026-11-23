@@ -116,6 +116,12 @@ from cr_core.saved_resources import (
     save_resource,
 )
 from cr_core.sources.acquire import normalize_public_markdown_urls
+from cr_core.sources.jobs.storage import (
+    JobDiscoveryError,
+    create_discovery_run,
+    get_discovery_run,
+    get_job_discovery_snapshot,
+)
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import (
     WorkspaceContext,
@@ -151,6 +157,21 @@ class SaveDiscoveredRole(BaseModel):
     request_id: UUID = Field(strict=False)
     provider_id: str = Field(pattern=r"^[1-9][0-9]{0,11}$")
     candidate_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class CreateJobDiscovery(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    request_id: UUID = Field(strict=False)
+    query: StrictStr = Field(min_length=1, max_length=120)
+    city: StrictStr | None = Field(default=None, max_length=120)
+    limit: StrictInt = Field(default=20, ge=1, le=100)
+
+    @field_validator("query", "city")
+    @classmethod
+    def text_must_not_be_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("value must contain non-whitespace characters")
+        return value
 
 
 class PersonalDeletionRequest(BaseModel):
@@ -456,7 +477,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             protected
             or request.url.path == "/v1/roles"
             or request.url.path.startswith(
-                ("/v1/privacy/", "/v1/admin/", "/v1/learning-resources/", "/v1/roles/")
+                (
+                    "/v1/privacy/",
+                    "/v1/admin/",
+                    "/v1/learning-resources/",
+                    "/v1/roles/",
+                    "/v1/workspaces/",
+                )
             )
             or request.url.path.endswith(
                 (
@@ -624,6 +651,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response = error(request, status, exc.code.upper(), "Role discovery could not be completed")
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(JobDiscoveryError)
+    async def job_discovery_error(request: Request, exc: JobDiscoveryError):
+        status = (
+            404
+            if exc.code == "run_not_found"
+            else 409
+            if exc.code.endswith(("conflict", "required", "limit", "query"))
+            else 503
+        )
+        return error(request, status, exc.code.upper(), "Job discovery could not be completed")
 
     @app.exception_handler(RoleError)
     async def role_error(request: Request, exc: RoleError):
@@ -1214,6 +1252,51 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(
             list_roles, engine, controlled_identity(request), archived=archived
         )
+
+    @app.post("/v1/workspaces/{workspace_id}/jobs/discover", status_code=202)
+    async def create_job_discovery(
+        workspace_id: UUID,
+        payload: CreateJobDiscovery,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        if workspace_id != identity.workspace_id:
+            return error(request, 404, "WORKSPACE_NOT_FOUND", "Workspace not found")
+        result = await run_in_threadpool(
+            create_discovery_run,
+            engine,
+            identity,
+            payload.request_id,
+            query=payload.query,
+            city=payload.city,
+            limit=payload.limit,
+        )
+        return JSONResponse(
+            status_code=202,
+            content=result,
+            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
+    @app.get("/v1/workspaces/{workspace_id}/jobs")
+    async def list_job_discovery(workspace_id: UUID, request: Request):
+        require_local_host(request)
+        identity = controlled_identity(request)
+        if workspace_id != identity.workspace_id:
+            return error(request, 404, "WORKSPACE_NOT_FOUND", "Workspace not found")
+        return await run_in_threadpool(get_job_discovery_snapshot, engine, identity)
+
+    @app.get("/v1/workspaces/{workspace_id}/jobs/discovery-runs/{run_id}")
+    async def read_job_discovery_run(workspace_id: UUID, run_id: UUID, request: Request):
+        require_local_host(request)
+        identity = controlled_identity(request)
+        if workspace_id != identity.workspace_id:
+            return error(request, 404, "WORKSPACE_NOT_FOUND", "Workspace not found")
+        result = await run_in_threadpool(get_discovery_run, engine, identity, run_id)
+        if result is None:
+            return error(request, 404, "JOB_DISCOVERY_RUN_NOT_FOUND", "Discovery run not found")
+        return result
 
     @app.post("/v1/roles/discover")
     async def discover_roles(

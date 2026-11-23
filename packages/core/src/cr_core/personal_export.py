@@ -60,6 +60,19 @@ _SECTIONS = {
                archived,description,content_sha256,created_at FROM role_versions
         WHERE workspace_id=:workspace AND owner_id=:actor ORDER BY role_id,revision
     """,
+    "job_postings": """
+        SELECT platform,platform_job_id,title,company,city,salary,requirements,duties,career,
+               source_url,fetched_at,deliver_end,status,created_at,updated_at
+        FROM job_postings WHERE workspace_id=:workspace AND owner_id=:actor
+        ORDER BY platform,platform_job_id
+    """,
+    "job_discovery_runs": """
+        SELECT id,request_id,platform,query,city,result_limit,status,error_code,
+               scanned_count,skipped_count,discovered_count,attempts,
+               created_at,started_at,finished_at,updated_at
+        FROM job_discovery_runs WHERE workspace_id=:workspace AND owner_id=:actor
+        ORDER BY created_at,id
+    """,
     "preparation_drafts": """
         SELECT id,role_id,role_revision,profile_version_id,profile_revision,
                snapshot_json AS snapshot,snapshot_sha256,created_at

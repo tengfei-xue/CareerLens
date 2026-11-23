@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
 from cr_core.research.tasks import dispatch_one, schedule_expired_research_deliveries
+from cr_core.sources.jobs.storage import dispatch_one_discovery
 from cr_core.tenancy import WorkspaceContext
 
 logger = logging.getLogger("cr.worker.dispatcher")
@@ -58,7 +59,15 @@ def dispatcher_identities() -> tuple[WorkspaceContext, ...]:
 
 
 def run_dispatch_loop(
-    engine, identities, owner, send, stop_event, *, poll_interval=1, enable_recovery=False
+    engine,
+    identities,
+    owner,
+    send,
+    stop_event,
+    *,
+    send_discovery=None,
+    poll_interval=1,
+    enable_recovery=False,
 ):
     if isinstance(identities, WorkspaceContext):
         identities = (identities,)
@@ -77,6 +86,13 @@ def run_dispatch_loop(
                 next_recovery_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
                 schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
             dispatched = dispatch_one(engine, identity, send, owner=owner)
+            job_dispatched = dispatch_one_discovery(
+                engine,
+                identity,
+                send_discovery or send,
+                owner=owner,
+            )
+            dispatched = dispatched or job_dispatched
         except Exception as exc:
             failed = True
             logger.warning("outbox_dispatch_failed error_type=%s", type(exc).__name__)
@@ -106,6 +122,14 @@ def main() -> None:
             retry=False,
         )
 
+    def send_discovery(payload):
+        celery_app.send_task(
+            "cr.jobs.discover",
+            args=[payload],
+            queue="cr-infrastructure",
+            retry=False,
+        )
+
     owner = f"{socket.gethostname()}:{uuid4()}"
     try:
         run_dispatch_loop(
@@ -115,6 +139,7 @@ def main() -> None:
             send,
             stop_event,
             poll_interval=POLL_INTERVAL_SECONDS,
+            send_discovery=send_discovery,
             enable_recovery=recovery_enabled(),
         )
     finally:

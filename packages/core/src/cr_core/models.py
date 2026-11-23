@@ -428,6 +428,122 @@ class RoleVersion(Base):
     )
 
 
+class JobPosting(Base):
+    __tablename__ = "job_postings"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column()
+    owner_id: Mapped[UUID] = mapped_column()
+    platform: Mapped[str] = mapped_column(String(24))
+    platform_job_id: Mapped[int] = mapped_column(BigInteger)
+    title: Mapped[str] = mapped_column(String(120))
+    company: Mapped[str] = mapped_column(String(120))
+    city: Mapped[str] = mapped_column(String(500))
+    salary: Mapped[str | None] = mapped_column(String(120))
+    requirements: Mapped[str] = mapped_column(Text)
+    duties: Mapped[str] = mapped_column(Text)
+    career: Mapped[str | None] = mapped_column(String(120))
+    source_url: Mapped[str] = mapped_column(Text)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    deliver_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id",
+            "owner_id",
+            "platform",
+            "platform_job_id",
+            name="uq_job_postings_owner_platform_id",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_job_postings_owner",
+        ),
+        CheckConstraint("platform = 'nowcoder'", name="ck_job_postings_platform"),
+        CheckConstraint("platform_job_id > 0", name="ck_job_postings_platform_job_id"),
+        CheckConstraint(
+            "btrim(title) <> '' AND btrim(company) <> ''", name="ck_job_postings_identity"
+        ),
+        CheckConstraint("length(city) <= 500", name="ck_job_postings_city"),
+        CheckConstraint(
+            "btrim(requirements) <> '' AND length(requirements) <= 12000",
+            name="ck_job_postings_requirements",
+        ),
+        CheckConstraint(
+            "btrim(duties) <> '' AND length(duties) <= 12000", name="ck_job_postings_duties"
+        ),
+        CheckConstraint(
+            "source_url ~ '^https://www\\.nowcoder\\.com/jobs/detail/[1-9][0-9]{0,11}$'",
+            name="ck_job_postings_source_url",
+        ),
+        CheckConstraint("status IN ('active','expired','unknown')", name="ck_job_postings_status"),
+        Index("ix_job_postings_owner_fetched", "workspace_id", "owner_id", "fetched_at", "id"),
+    )
+
+
+class JobDiscoveryRun(Base):
+    __tablename__ = "job_discovery_runs"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column()
+    owner_id: Mapped[UUID] = mapped_column()
+    request_id: Mapped[UUID] = mapped_column()
+    platform: Mapped[str] = mapped_column(String(24), server_default="nowcoder")
+    query: Mapped[str] = mapped_column(String(120))
+    city: Mapped[str | None] = mapped_column(String(120))
+    result_limit: Mapped[int] = mapped_column(Integer)
+    input_sha256: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16))
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    scanned_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    skipped_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    discovered_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    lease_owner: Mapped[str | None] = mapped_column(String(160))
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "owner_id", "request_id", name="uq_job_discovery_runs_request"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_job_discovery_runs_owner",
+        ),
+        CheckConstraint("platform = 'nowcoder'", name="ck_job_discovery_runs_platform"),
+        CheckConstraint("btrim(query) <> ''", name="ck_job_discovery_runs_query"),
+        CheckConstraint("result_limit BETWEEN 1 AND 100", name="ck_job_discovery_runs_limit"),
+        CheckConstraint("input_sha256 ~ '^[0-9a-f]{64}$'", name="ck_job_discovery_runs_digest"),
+        CheckConstraint(
+            "status IN ('queued','running','succeeded','partial','failed')",
+            name="ck_job_discovery_runs_status",
+        ),
+        CheckConstraint(
+            "scanned_count >= 0 AND skipped_count >= 0 AND discovered_count >= 0 AND attempts >= 0",
+            name="ck_job_discovery_runs_counts",
+        ),
+        Index(
+            "ix_job_discovery_runs_owner_created",
+            "workspace_id",
+            "owner_id",
+            "created_at",
+            "id",
+        ),
+        Index(
+            "ix_job_discovery_runs_dispatch",
+            "created_at",
+            "id",
+            postgresql_where=text("status='queued'"),
+        ),
+    )
+
+
 class PreparationSchedule(Base):
     __tablename__ = "preparation_schedules"
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)

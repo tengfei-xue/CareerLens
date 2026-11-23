@@ -1,0 +1,481 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from cr_core.sources.jobs.model import DiscoveryBatch
+from cr_core.tenancy import WorkspaceContext, personal_data_operation, workspace_session
+
+_LEASE_SECONDS = 1500
+_DISPATCH_LEASE_SECONDS = 30
+_ERROR_CODES = frozenset(
+    {
+        "source_unavailable",
+        "source_timeout",
+        "source_rate_limited",
+        "invalid_sitemap",
+        "empty_sitemap",
+        "robots_unavailable",
+        "robots_disallowed",
+        "unsafe_address",
+        "redirect_denied",
+        "invalid_content_type",
+        "response_too_large",
+    }
+)
+
+
+class JobDiscoveryError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def _input_digest(query: str, city: str | None, limit: int) -> str:
+    encoded = json.dumps(
+        {"platform": "nowcoder", "query": query, "city": city, "limit": limit},
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _run_view(row) -> dict:
+    result = dict(row)
+    for key in ("id", "workspace_id", "owner_id", "request_id"):
+        result[key] = str(result[key])
+    for key in ("created_at", "started_at", "finished_at", "updated_at"):
+        value = result[key]
+        result[key] = value.isoformat() if value is not None else None
+    return result
+
+
+@personal_data_operation()
+def create_discovery_run(
+    engine: Engine,
+    identity: WorkspaceContext,
+    request_id: UUID,
+    *,
+    query: str,
+    city: str | None,
+    limit: int,
+) -> dict:
+    query = query.strip() if isinstance(query, str) else ""
+    city = city.strip() if isinstance(city, str) else None
+    if not query or len(query) > 120 or (city is not None and (not city or len(city) > 120)):
+        raise JobDiscoveryError("invalid_query")
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise JobDiscoveryError("invalid_limit")
+    digest = _input_digest(query, city, limit)
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text("""
+            INSERT INTO job_discovery_runs
+                (id,workspace_id,owner_id,request_id,query,city,result_limit,input_sha256,status)
+            VALUES (:id,:workspace,:owner,:request,:query,:city,:limit,:digest,'queued')
+            ON CONFLICT (workspace_id,owner_id,request_id) DO NOTHING
+            RETURNING id,workspace_id,owner_id,request_id,platform,query,city,result_limit,
+                status,error_code,scanned_count,skipped_count,discovered_count,attempts,
+                created_at,started_at,finished_at,updated_at
+            """),
+                {
+                    "id": uuid4(),
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "request": request_id,
+                    "query": query,
+                    "city": city,
+                    "limit": limit,
+                    "digest": digest,
+                },
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            row = (
+                session.execute(
+                    text("""
+                SELECT id,workspace_id,owner_id,request_id,platform,query,city,result_limit,
+                    status,error_code,scanned_count,skipped_count,discovered_count,attempts,
+                    created_at,started_at,finished_at,updated_at,input_sha256
+                FROM job_discovery_runs
+                WHERE workspace_id=:workspace AND owner_id=:owner AND request_id=:request
+                """),
+                    {
+                        "workspace": identity.workspace_id,
+                        "owner": identity.actor_id,
+                        "request": request_id,
+                    },
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if row is None:
+                raise JobDiscoveryError("request_conflict")
+            if row["input_sha256"] != digest:
+                raise JobDiscoveryError("request_id_conflict")
+            if row["status"] == "queued" and row.get("published_at") is None:
+                session.execute(
+                    text(
+                        "UPDATE job_discovery_runs SET lease_owner=NULL,lease_until=NULL WHERE id=:id"
+                    ),
+                    {"id": row["id"]},
+                )
+        return _run_view(row)
+
+
+@personal_data_operation()
+def dispatch_one_discovery(engine: Engine, identity: WorkspaceContext, send, *, owner: str) -> bool:
+    if not owner or len(owner) > 160:
+        raise ValueError("invalid dispatcher owner")
+    message = None
+    run_id = None
+    with workspace_session(engine, identity) as session:
+        session.execute(
+            text("""
+            UPDATE job_discovery_runs
+            SET status='queued',published_at=NULL,lease_owner=NULL,lease_until=NULL,
+                error_code='worker_lease_expired',updated_at=transaction_timestamp()
+            WHERE workspace_id=:workspace AND owner_id=:owner AND status='running'
+              AND lease_until<=transaction_timestamp()
+            """),
+            {"workspace": identity.workspace_id, "owner": identity.actor_id},
+        )
+        row = session.execute(
+            text("""
+            SELECT id FROM job_discovery_runs
+            WHERE workspace_id=:workspace AND owner_id=:owner AND status='queued'
+              AND (published_at IS NULL OR published_at<transaction_timestamp()-interval '60 seconds')
+              AND (lease_until IS NULL OR lease_until<=transaction_timestamp())
+            ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1
+            """),
+            {"workspace": identity.workspace_id, "owner": identity.actor_id},
+        ).first()
+        if row is None:
+            return False
+        run_id = row.id
+        session.execute(
+            text("""
+            UPDATE job_discovery_runs
+            SET lease_owner=:dispatcher,lease_until=transaction_timestamp()+make_interval(secs=>:lease),
+                updated_at=transaction_timestamp()
+            WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+            """),
+            {
+                "dispatcher": owner,
+                "lease": _DISPATCH_LEASE_SECONDS,
+                "workspace": identity.workspace_id,
+                "owner": identity.actor_id,
+                "id": run_id,
+            },
+        )
+        message = {
+            "workspace_id": str(identity.workspace_id),
+            "actor_id": str(identity.actor_id),
+            "run_id": str(run_id),
+        }
+    try:
+        send(message)
+    except Exception:
+        with workspace_session(engine, identity) as session:
+            session.execute(
+                text("""
+                UPDATE job_discovery_runs
+                SET lease_owner=NULL,lease_until=NULL,error_code='dispatch_unavailable',
+                    updated_at=transaction_timestamp()
+                WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+                  AND status='queued' AND lease_owner=:dispatcher
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "id": run_id,
+                    "dispatcher": owner,
+                },
+            )
+        return False
+    with workspace_session(engine, identity) as session:
+        session.execute(
+            text("""
+            UPDATE job_discovery_runs
+            SET published_at=transaction_timestamp(),lease_owner=NULL,lease_until=NULL,
+                error_code=NULL,updated_at=transaction_timestamp()
+            WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+              AND status='queued' AND lease_owner=:dispatcher
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "owner": identity.actor_id,
+                "id": run_id,
+                "dispatcher": owner,
+            },
+        )
+    return True
+
+
+@personal_data_operation()
+def claim_discovery_run(
+    engine: Engine, identity: WorkspaceContext, run_id: UUID, lease_owner: str
+) -> dict | None:
+    if not lease_owner or len(lease_owner) > 160:
+        raise ValueError("invalid worker lease owner")
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text("""
+            UPDATE job_discovery_runs
+            SET status='running',lease_owner=:worker,
+                lease_until=transaction_timestamp()+make_interval(secs=>:lease),
+                attempts=attempts+1,started_at=coalesce(started_at,transaction_timestamp()),
+                error_code=NULL,updated_at=transaction_timestamp()
+            WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id AND status='queued'
+              AND (lease_until IS NULL OR lease_until<=transaction_timestamp())
+            RETURNING id,query,city,result_limit,attempts
+            """),
+                {
+                    "worker": lease_owner,
+                    "lease": _LEASE_SECONDS,
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "id": run_id,
+                },
+            )
+            .mappings()
+            .first()
+        )
+        return dict(row) if row is not None else None
+
+
+@personal_data_operation()
+def complete_discovery_run(
+    engine: Engine,
+    identity: WorkspaceContext,
+    run_id: UUID,
+    lease_owner: str,
+    batch: DiscoveryBatch,
+) -> dict:
+    if len(batch.records) > 100 or batch.scanned_count < 0 or batch.skipped_count < 0:
+        raise JobDiscoveryError("invalid_result")
+    status = "partial" if batch.partial or batch.skipped_count else "succeeded"
+    with workspace_session(engine, identity) as session:
+        active = session.execute(
+            text("""
+            SELECT id FROM job_discovery_runs
+            WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+              AND status='running' AND lease_owner=:worker
+              AND lease_until>transaction_timestamp() FOR UPDATE
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "owner": identity.actor_id,
+                "id": run_id,
+                "worker": lease_owner,
+            },
+        ).first()
+        if active is None:
+            raise JobDiscoveryError("run_lease_lost")
+        now = datetime.now(UTC)
+        for record in batch.records:
+            if record.platform != "nowcoder" or record.fetched_at.tzinfo is None:
+                raise JobDiscoveryError("invalid_result")
+            session.execute(
+                text("""
+                INSERT INTO job_postings
+                    (id,workspace_id,owner_id,platform,platform_job_id,title,company,city,salary,
+                     requirements,duties,career,source_url,fetched_at,deliver_end,status,updated_at)
+                VALUES (:id,:workspace,:owner,:platform,:platform_job_id,:title,:company,:city,
+                        :salary,:requirements,:duties,:career,:source_url,:fetched_at,:deliver_end,
+                        :status,:now)
+                ON CONFLICT (workspace_id,owner_id,platform,platform_job_id) DO UPDATE SET
+                    title=EXCLUDED.title,company=EXCLUDED.company,city=EXCLUDED.city,
+                    salary=EXCLUDED.salary,requirements=EXCLUDED.requirements,duties=EXCLUDED.duties,
+                    career=EXCLUDED.career,source_url=EXCLUDED.source_url,
+                    fetched_at=EXCLUDED.fetched_at,deliver_end=EXCLUDED.deliver_end,
+                    status=EXCLUDED.status,updated_at=EXCLUDED.updated_at
+                """),
+                {
+                    "id": uuid4(),
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "platform": record.platform,
+                    "platform_job_id": record.platform_job_id,
+                    "title": record.title,
+                    "company": record.company,
+                    "city": record.city,
+                    "salary": record.salary,
+                    "requirements": record.requirements,
+                    "duties": record.duties,
+                    "career": record.career,
+                    "source_url": record.source_url,
+                    "fetched_at": record.fetched_at,
+                    "deliver_end": record.deliver_end,
+                    "status": record.status.value,
+                    "now": now,
+                },
+            )
+        row = (
+            session.execute(
+                text("""
+            UPDATE job_discovery_runs SET status=:status,error_code=NULL,
+                scanned_count=:scanned,skipped_count=:skipped,discovered_count=:discovered,
+                lease_owner=NULL,lease_until=NULL,finished_at=transaction_timestamp(),
+                updated_at=transaction_timestamp()
+            WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+            RETURNING id,workspace_id,owner_id,request_id,platform,query,city,result_limit,
+                status,error_code,scanned_count,skipped_count,discovered_count,attempts,
+                created_at,started_at,finished_at,updated_at
+            """),
+                {
+                    "status": status,
+                    "scanned": batch.scanned_count,
+                    "skipped": batch.skipped_count,
+                    "discovered": len(batch.records),
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "id": run_id,
+                },
+            )
+            .mappings()
+            .one()
+        )
+        return _run_view(row)
+
+
+@personal_data_operation()
+def fail_discovery_run(
+    engine: Engine,
+    identity: WorkspaceContext,
+    run_id: UUID,
+    lease_owner: str,
+    error_code: str,
+) -> dict:
+    safe_code = error_code if error_code in _ERROR_CODES else "source_unavailable"
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text("""
+            UPDATE job_discovery_runs SET status='failed',error_code=:error,
+                lease_owner=NULL,lease_until=NULL,finished_at=transaction_timestamp(),
+                updated_at=transaction_timestamp()
+            WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+              AND status='running' AND lease_owner=:worker
+            RETURNING id,workspace_id,owner_id,request_id,platform,query,city,result_limit,
+                status,error_code,scanned_count,skipped_count,discovered_count,attempts,
+                created_at,started_at,finished_at,updated_at
+            """),
+                {
+                    "error": safe_code,
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "id": run_id,
+                    "worker": lease_owner,
+                },
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            raise JobDiscoveryError("run_lease_lost")
+        return _run_view(row)
+
+
+@personal_data_operation()
+def get_discovery_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> dict | None:
+    with workspace_session(engine, identity, read_only=True) as session:
+        row = (
+            session.execute(
+                text("""
+            SELECT id,workspace_id,owner_id,request_id,platform,query,city,result_limit,status,
+                error_code,scanned_count,skipped_count,discovered_count,attempts,created_at,
+                started_at,finished_at,updated_at
+            FROM job_discovery_runs
+            WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+            """),
+                {"workspace": identity.workspace_id, "owner": identity.actor_id, "id": run_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        return _run_view(row) if row is not None else None
+
+
+@personal_data_operation()
+def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> dict:
+    with workspace_session(engine, identity, read_only=True) as session:
+        latest_run = (
+            session.execute(
+                text("""
+            SELECT id,workspace_id,owner_id,request_id,status,error_code,
+                scanned_count,skipped_count,discovered_count,
+                created_at,started_at,finished_at,updated_at
+            FROM job_discovery_runs
+            WHERE workspace_id=:workspace AND owner_id=:owner
+            ORDER BY created_at DESC,id DESC LIMIT 1
+            """),
+                {"workspace": identity.workspace_id, "owner": identity.actor_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        last_success = session.scalar(
+            text("""
+            SELECT max(finished_at) FROM job_discovery_runs
+            WHERE workspace_id=:workspace AND owner_id=:owner AND status='succeeded'
+            """),
+            {"workspace": identity.workspace_id, "owner": identity.actor_id},
+        )
+        records = (
+            session.execute(
+                text("""
+            SELECT platform,platform_job_id,title,company,city,salary,requirements,duties,career,
+                source_url,fetched_at,deliver_end,status,created_at,updated_at
+            FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner
+              AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
+            ORDER BY fetched_at DESC,platform_job_id LIMIT 100
+            """),
+                {"workspace": identity.workspace_id, "owner": identity.actor_id},
+            )
+            .mappings()
+            .all()
+        )
+        newest = _run_view(latest_run) if latest_run is not None else None
+        return {
+            "schema_version": "job-discovery-snapshot-v1",
+            "platforms": [
+                {
+                    "platform": "nowcoder",
+                    "status": (
+                        "temporarily_unavailable"
+                        if newest and newest["status"] in {"failed", "partial"}
+                        else "available"
+                        if last_success is not None
+                        else "temporarily_unavailable"
+                        if newest and newest["status"] == "failed"
+                        else "user_action_required"
+                    ),
+                    "error_code": newest["error_code"] if newest else None,
+                    "last_success_at": last_success.isoformat() if last_success else None,
+                    "latest_run": newest,
+                    "records": [
+                        {
+                            **dict(record),
+                            "fetched_at": record["fetched_at"].isoformat(),
+                            "deliver_end": (
+                                record["deliver_end"].isoformat() if record["deliver_end"] else None
+                            ),
+                            "created_at": record["created_at"].isoformat(),
+                            "updated_at": record["updated_at"].isoformat(),
+                        }
+                        for record in records
+                    ],
+                }
+            ],
+        }

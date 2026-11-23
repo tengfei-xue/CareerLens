@@ -4,7 +4,14 @@ from uuid import UUID, uuid4
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
 from cr_core.research.tasks import ResearchTaskError, claim_run, fail_expired_run
-from cr_core.tenancy import WorkspaceContext, require_application_role
+from cr_core.sources.jobs.nowcoder import NowcoderJobAdapter, PlatformUnavailable
+from cr_core.sources.jobs.storage import (
+    JobDiscoveryError,
+    claim_discovery_run,
+    complete_discovery_run,
+    fail_discovery_run,
+)
+from cr_core.tenancy import WorkspaceContext, personal_data_operation, require_application_role
 from sqlalchemy import text
 
 from cr_worker.app import app
@@ -105,3 +112,42 @@ def research_run(self, payload: dict) -> dict:
             )
         raise
     return execute_claimed_run(engine(), identity, lease)
+
+
+@app.task(
+    bind=True,
+    name="cr.jobs.discover",
+    acks_late=True,
+    reject_on_worker_lost=True,
+    max_retries=0,
+)
+@personal_data_operation()
+def discover_jobs(self, payload: dict) -> dict:
+    """Run one durable public-job discovery; PostgreSQL owns the status."""
+    import asyncio
+
+    if not isinstance(payload, dict) or set(payload) != {"workspace_id", "actor_id", "run_id"}:
+        raise JobDiscoveryError("invalid_message")
+    try:
+        identity = WorkspaceContext(UUID(payload["workspace_id"]), UUID(payload["actor_id"]))
+        run_id = UUID(payload["run_id"])
+    except (TypeError, ValueError):
+        raise JobDiscoveryError("invalid_message") from None
+    lease_owner = f"{self.request.hostname or 'worker'}:{uuid4()}"
+    run = claim_discovery_run(engine(), identity, run_id, lease_owner)
+    if run is None:
+        return {"run_id": str(run_id), "status": "not_claimed"}
+    try:
+        batch = asyncio.run(
+            NowcoderJobAdapter().discover(run["query"], run["city"], run["result_limit"])
+        )
+        result = complete_discovery_run(engine(), identity, run_id, lease_owner, batch)
+        return {"run_id": str(run_id), "status": result["status"]}
+    except PlatformUnavailable as exc:
+        result = fail_discovery_run(engine(), identity, run_id, lease_owner, exc.reason)
+        return {"run_id": str(run_id), "status": result["status"], "error": result["error_code"]}
+    except JobDiscoveryError:
+        raise
+    except Exception:
+        fail_discovery_run(engine(), identity, run_id, lease_owner, "source_unavailable")
+        raise

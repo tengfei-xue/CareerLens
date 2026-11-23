@@ -31,8 +31,23 @@ function discoveryFailure(code: string | null): string {
     robots_disallowed: "牛客页面规则不允许读取这类内容。",
     invalid_sitemap: "牛客岗位目录暂时无法识别。",
     empty_sitemap: "牛客暂未提供可读取的岗位目录。",
+    unsupported_city: "BOSS直聘暂不支持这个城市代码。",
+    security_check_required: "BOSS直聘本次安全校验未通过，请稍后重试。",
+    access_denied: "BOSS直聘拒绝了本次读取，请稍后重试或改用链接导入。",
+    verification_required: "BOSS直聘要求人工验证，本轮查找已停止。",
+    no_search_results: "BOSS直聘本次没有返回岗位。",
+    browser_collector_missing: "采集环境缺少浏览器组件，请联系管理员。",
   };
-  return code ? messages[code] ?? "这次牛客岗位查找没有完成。" : "这次牛客岗位查找没有完成。";
+  return code ? messages[code] ?? "这次岗位查找没有完成。" : "这次岗位查找没有完成。";
+}
+
+const ZHIPIN_SUPPORTED_CITIES = [
+  "北京", "上海", "深圳", "广州", "杭州", "成都", "南京", "武汉", "西安", "重庆",
+  "苏州", "厦门", "长沙", "郑州", "天津", "合肥", "济南", "青岛", "大连", "宁波",
+];
+
+function zhipinSupportedCity(city: string): boolean {
+  return ZHIPIN_SUPPORTED_CITIES.includes(city.trim()) || /^[1-9][0-9]{3,8}$/.test(city.trim());
 }
 
 export default function RoleRecommendations({
@@ -68,6 +83,10 @@ export default function RoleRecommendations({
   const [nowcoderError, setNowcoderError] = useState<string | null>(null);
   const [nowcoderLoading, setNowcoderLoading] = useState(false);
   const [nowcoderRefresh, setNowcoderRefresh] = useState(0);
+  const [zhipin, setZhipin] = useState<JobDiscoveryPlatform | null>(null);
+  const [zhipinError, setZhipinError] = useState<string | null>(null);
+  const [zhipinLoading, setZhipinLoading] = useState(false);
+  const [zhipinRefresh, setZhipinRefresh] = useState(0);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
 
@@ -168,6 +187,76 @@ export default function RoleRecommendations({
     return () => { active = false; };
   }, [ready, intentReady, intent?.status, target, city, nowcoderRefresh]);
 
+  useEffect(() => {
+    if (!ready || !intentReady || intent?.status !== "confirmed" || !target) return;
+    let active = true;
+    const searchCity = city.trim() || null;
+    const setRun = (run: JobDiscoveryRun) => {
+      setZhipin((current) => current ? { ...current, latest_run: run } : current);
+    };
+    async function pollZhipin(runId: string) {
+      const startedAt = Date.now();
+      const deadline = startedAt + 25 * 60 * 1000;
+      while (active && Date.now() < deadline) {
+        const delay = Date.now() - startedAt < 90_000 ? 3000 : 10000;
+        await new Promise((resolve) => window.setTimeout(resolve, delay));
+        if (!active) return;
+        const run = await fetchJobDiscoveryRun(runId);
+        setRun(run);
+        if (!["queued", "running"].includes(run.status)) {
+          const latest = await fetchJobDiscovery();
+          if (active) setZhipin(latest.platforms.find((item) => item.platform === "zhipin") ?? null);
+          return;
+        }
+      }
+    }
+    async function loadZhipin() {
+      setZhipinLoading(true);
+      setZhipinError(null);
+      try {
+        const snapshot = await fetchJobDiscovery();
+        if (!active) return;
+        const platform = snapshot.platforms.find((item) => item.platform === "zhipin") ?? null;
+        setZhipin(platform);
+        const latest = platform?.latest_run ?? null;
+        if (latest && ["queued", "running"].includes(latest.status)) {
+          await pollZhipin(latest.id);
+          return;
+        }
+        const previousSuccess = platform?.last_success_run ?? null;
+        const matches = previousSuccess?.query === target && previousSuccess.city === searchCity;
+        const recent = matches && previousSuccess !== null &&
+          Date.now() - Date.parse(previousSuccess.updated_at) < 24 * 60 * 60 * 1000;
+        const latestFailedForCurrentSearch = latest?.query === target && latest.city === searchCity &&
+          ["failed", "partial"].includes(latest.status);
+        if (recent && zhipinRefresh === 0) return;
+        if (latestFailedForCurrentSearch && zhipinRefresh === 0) return;
+        if (searchCity && !zhipinSupportedCity(searchCity) && zhipinRefresh === 0) return;
+
+        const started = await createJobDiscovery(target, searchCity, "zhipin");
+        setRun(started);
+        await pollZhipin(started.id);
+      } catch (cause) {
+        if (cause instanceof RoleApiError && cause.code === "DISCOVERY_IN_PROGRESS") {
+          try {
+            const latest = await fetchJobDiscovery();
+            const platform = latest.platforms.find((item) => item.platform === "zhipin") ?? null;
+            if (active) setZhipin(platform);
+            if (active && platform?.latest_run && ["queued", "running"].includes(platform.latest_run.status)) {
+              await pollZhipin(platform.latest_run.id);
+            }
+            return;
+          } catch { /* Show the regular status error if the active run cannot be read. */ }
+        }
+        if (active) setZhipinError("暂时无法读取 BOSS直聘岗位状态。已保存的岗位仍可使用，你也可以稍后重试或手动添加岗位。");
+      } finally {
+        if (active) setZhipinLoading(false);
+      }
+    }
+    void loadZhipin();
+    return () => { active = false; };
+  }, [ready, intentReady, intent?.status, target, city, zhipinRefresh]);
+
   async function confirmDirection() {
     const selected = direction.trim();
     if (!selected || confirming) return;
@@ -216,16 +305,24 @@ export default function RoleRecommendations({
   const locations = [...new Set(result?.items.map((item) => item.location) ?? [])].sort();
   const nowcoderRecords = nowcoder?.records.filter((item) => (!location || item.city === location) &&
     (!needle || `${item.title} ${item.company ?? ""} ${item.career ?? ""}`.toLocaleLowerCase().includes(needle))) ?? [];
+  const zhipinRecords = zhipin?.records.filter((item) => (!location || item.city === location) &&
+    (!needle || `${item.title} ${item.company ?? ""} ${item.career ?? ""}`.toLocaleLowerCase().includes(needle))) ?? [];
   const latestRun = nowcoder?.latest_run ?? null;
   const currentRunActive = latestRun !== null && ["queued", "running"].includes(latestRun.status);
   const nowcoderStatus = nowcoderLoading || currentRunActive ? "正在查找" :
     nowcoder?.status === "available" ? "已连接" :
     nowcoder?.status === "temporarily_unavailable" ? "暂时不可用" : "等待查找";
+  const zhipinLatestRun = zhipin?.latest_run ?? null;
+  const zhipinRunActive = zhipinLatestRun !== null && ["queued", "running"].includes(zhipinLatestRun.status);
+  const cityUsable = !city.trim() || zhipinSupportedCity(city);
+  const zhipinStatus = zhipinLoading || zhipinRunActive ? "正在查找" :
+    zhipin?.status === "available" ? "已连接" :
+    zhipin?.status === "temporarily_unavailable" ? "暂时不可用" : "等待查找";
 
   return <section className="recommendation-section" aria-labelledby="recommendation-title">
     <SectionHead title={<span id="recommendation-title">为你推荐的岗位</span>}
       note="先按求职方向筛选，再对照你的个人背景整理准备重点。"
-      action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || loading || nowcoderLoading} onClick={() => { setRefresh((value) => value + 1); setNowcoderRefresh((value) => value + 1); }}>{loading || nowcoderLoading ? "正在更新…" : "更新推荐"}</button>} />
+      action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || loading || nowcoderLoading || zhipinLoading} onClick={() => { setRefresh((value) => value + 1); setNowcoderRefresh((value) => value + 1); setZhipinRefresh((value) => value + 1); }}>{loading || nowcoderLoading || zhipinLoading ? "正在更新…" : "更新推荐"}</button>} />
     <div className="role-discovery-scope">
       <div><strong>Jobicy · 国际远程技术岗位</strong><span>保留岗位原始地区限制，尚未按你的城市或工作许可筛选。</span></div>
       <p><button className="link-action" type="button" onClick={onAdd}>添加招聘链接或手动填写</button></p>
@@ -235,15 +332,21 @@ export default function RoleRecommendations({
         <div><strong>牛客</strong><span>公开岗位自动查找</span></div>
         <div><strong>{nowcoderStatus}</strong><small>{nowcoder?.last_success_at ? `上次成功：${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")}` : "尚无成功查找记录"}</small></div>
       </div>
-      <div className="role-platform-status" data-state="not-connected">
-        <div><strong>BOSS直聘</strong><span>自动推荐暂未接入</span></div>
-        <div><button className="link-action" type="button" onClick={onAdd}>粘贴岗位链接</button></div>
+      <div className="role-platform-status" data-state={zhipin?.status ?? (cityUsable ? "user_action_required" : "not-connected")}>
+        <div><strong>BOSS直聘</strong><span>{cityUsable ? "公开岗位浏览器采集" : "该城市暂不支持自动查找"}</span></div>
+        <div>
+          {cityUsable ? <>
+            <strong>{zhipinStatus}</strong>
+            <small>{zhipin?.last_success_at ? `上次成功：${new Date(zhipin.last_success_at).toLocaleString("zh-CN")}` : "尚无成功查找记录"}</small>
+          </> : <button className="link-action" type="button" onClick={onAdd}>粘贴岗位链接</button>}
+        </div>
       </div>
     </div>
     {result ? <p className="role-discovery-freshness">来源获取于 {new Date(result.checked_at).toLocaleString("zh-CN")} · 来源每小时缓存 · 当前仅覆盖该来源的部分公开岗位</p> : null}
     {loading ? <p className="role-list-loading" role="status">正在获取公开岗位并对照个人背景…</p> : null}
     {error ? <ErrorNotice title={result ? "Jobicy 本次更新未完成，以下保留上次结果" : "Jobicy 岗位暂不可用"}>{error}</ErrorNotice> : null}
     {nowcoderError ? <ErrorNotice title="牛客岗位状态暂不可用" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重试</button>}>{nowcoderError}</ErrorNotice> : null}
+    {zhipinError ? <ErrorNotice title="BOSS直聘岗位状态暂不可用" actions={<button className="btn btn-secondary" type="button" onClick={() => setZhipinRefresh((value) => value + 1)}>重试</button>}>{zhipinError}</ErrorNotice> : null}
     {latestRun?.status === "partial" ? <p className="role-discovery-freshness" role="status">本次查找部分完成：已读取 {latestRun.scanned_count} 条，跳过 {latestRun.skipped_count} 条异常页面；其余岗位仍可查看。</p> : null}
     {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
     {saveError ? <p className="field-error" role="alert">{saveError}</p> : null}
@@ -336,6 +439,35 @@ export default function RoleRecommendations({
       >系统会保留用户添加的岗位；也可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
       {nowcoder?.last_success_at ? <p className="local-storage-note">岗位来自最近一次成功查找。职位状态和完整信息请以牛客招聘原页为准。</p> : null}
     </section>
+    {cityUsable ? <section className="nowcoder-recommendations" aria-labelledby="zhipin-recommendations-title">
+      <SectionHead title={<span id="zhipin-recommendations-title">BOSS直聘公开岗位</span>}
+        note={target ? `按“${target}”${city ? ` · ${city}` : ""}通过本机浏览器读取公开岗位列表。` : "确认求职方向后，系统会通过本机浏览器查找公开岗位。"}
+        action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || zhipinLoading || zhipinRunActive} onClick={() => setZhipinRefresh((value) => value + 1)}>
+          {zhipinLoading ? "正在查找…" : zhipinRunActive ? "检查进度" : "重新查找"}
+        </button>} />
+      {zhipinLoading || zhipinRunActive ? <p className="role-list-loading" role="status">
+        {zhipinLoading ? "BOSS直聘岗位正在后台查找，结果会在完成后自动更新。" : "BOSS直聘岗位仍在后台查找，你可以点击检查进度。"}
+      </p> : null}
+      {zhipinLatestRun?.status === "partial" ? <p className="role-discovery-freshness" role="status">本次查找部分完成：已读取 {zhipinLatestRun.scanned_count} 条，跳过 {zhipinLatestRun.skipped_count} 条异常数据；其余岗位仍可查看。</p> : null}
+      {zhipinLatestRun?.status === "failed" ? <ErrorNotice title="BOSS直聘本次查找未完成" actions={<button className="btn btn-secondary" type="button" onClick={() => setZhipinRefresh((value) => value + 1)}>重新查找</button>}>{discoveryFailure(zhipinLatestRun.error_code)}{zhipin?.last_success_at ? ` 已保留 ${new Date(zhipin.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
+      {zhipin && zhipin.last_success_run && (zhipin.last_success_run.query !== target || zhipin.last_success_run.city !== (city.trim() || null)) ? <p className="local-storage-note">当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
+      {zhipinRecords.length ? <ul className="nowcoder-job-list">{zhipinRecords.map((item) => (
+        <li className="nowcoder-job-row" key={`${item.platform}:${item.platform_job_id}`}>
+          <div className="nowcoder-job-main">
+            <a className="role-discovery-title" href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
+            <span>{item.company || "公司信息未提供"} · {item.city || "城市未注明"}</span>
+            <small>来源：BOSS直聘公开岗位 · 系统发现 · 更新于 {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</small>
+            <details><summary>查看岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
+          </div>
+          <div className="nowcoder-job-match"><strong>匹配方向：{zhipin?.last_success_run?.query || target || "未记录"}</strong><span>薪酬：{item.salary || "招聘方未公开"}</span></div>
+          <div className="role-discovery-row-actions"><button className="btn btn-secondary btn-sm" type="button" onClick={onAdd}>从原页保存岗位</button></div>
+        </li>
+      ))}</ul> : zhipin && !zhipinLoading && !zhipinRunActive ? <EmptyState
+        title={zhipin.latest_run?.status === "failed" ? "暂时没有可显示的 BOSS直聘岗位" : "当前方向还没有匹配岗位"}
+        actions={<button className="btn btn-secondary" type="button" onClick={onAdd}>添加心仪岗位</button>}
+      >也可以粘贴 BOSS直聘岗位链接，或手动填写岗位信息。</EmptyState> : null}
+      {zhipin?.last_success_at ? <p className="local-storage-note">岗位来自最近一次成功查找，通过本机浏览器读取公开列表。职位状态和完整信息请以 BOSS直聘原页为准。</p> : null}
+    </section> : null}
     <SideDrawer open={Boolean(selected)} title={selected?.title ?? "岗位详情"} caption={selected ? `${selected.company} · ${selected.location}` : undefined} labelledBy="discovery-drawer-title" onClose={() => { if (!saveBusy.current) setSelected(null); }}
       footer={selected ? actions(selected) : undefined}>
       {selected ? <div className="role-discovery-detail">

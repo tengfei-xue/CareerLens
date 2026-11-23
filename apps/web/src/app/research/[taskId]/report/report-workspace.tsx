@@ -130,7 +130,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
                   <a className="link-action" href={link.href} target="_blank" rel="noopener noreferrer">
                     {link.value}<Icon name="external" size={12} />
                   </a>
-                ) : null;
+                ) : <p className="tiny muted">没有可打开的原文链接</p>;
               })()}
             </li>
           ))}

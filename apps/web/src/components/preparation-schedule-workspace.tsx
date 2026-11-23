@@ -52,7 +52,7 @@ export default function PreparationScheduleWorkspace() {
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [preview, setPreview] = useState<SchedulePreview | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
-  const [isNew, setIsNew] = useState(false);
+  const [editingOriginal, setEditingOriginal] = useState<ScheduleItem>();
   const [finishing, setFinishing] = useState<ScheduleItem | null>(null);
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
@@ -102,7 +102,7 @@ export default function PreparationScheduleWorkspace() {
             setFeedbackSaved(false);
           }
         }
-        catch { setError("练习记录已保存，剩余安排暂时无法预览。你可以稍后重新预览。"); }
+        catch { setError(message + "剩余安排暂时无法预览。你可以稍后重新预览。"); }
       }
       return true;
     }
@@ -111,7 +111,25 @@ export default function PreparationScheduleWorkspace() {
   }
   function edit(item?: ScheduleItem) {
     setError("");
-    setIsNew(!item); setEditing({ id: item?.id ?? crypto.randomUUID(), title: item?.title ?? "", estimated_minutes: item?.estimated_minutes ?? 30, priority: item?.priority ?? 2, scheduled_date: item?.scheduled_date ?? "" });
+    setEditingOriginal(item); setEditing({ id: item?.id ?? crypto.randomUUID(), title: item?.title ?? "", estimated_minutes: item?.estimated_minutes ?? 30, priority: item?.priority ?? 2, scheduled_date: item?.scheduled_date ?? "" });
+  }
+  const editValues = editing ? { title: editing.title, estimated_minutes: editing.estimated_minutes, priority: editing.priority, scheduled_date: editing.scheduled_date || null } : null;
+  const editChanges = editValues && editingOriginal ? Object.fromEntries(
+    (Object.keys(editValues) as (keyof typeof editValues)[])
+      .filter((key) => editValues[key] !== editingOriginal[key])
+      .map((key) => [key, editValues[key]])
+  ) : null;
+  const priorityOnly = !!editChanges && Object.keys(editChanges).length === 1 && "priority" in editChanges;
+  async function saveEdit() {
+    if (!editing || !editValues || !plan || invalidEdit) return;
+    if (editingOriginal && (!editChanges || !Object.keys(editChanges).length)) return;
+    const replan = priorityOnly && editingOriginal?.status === "suggested" && !editingOriginal.user_override;
+    const saved = await mutate(
+      () => editChanges ? changeScheduleItem(plan.revision, editing.id, "edit", editChanges) : addScheduleItem(plan.revision, { ...editValues, id: editing.id }),
+      priorityOnly ? "优先级已更新。" : "行动已保存。",
+      replan,
+    );
+    if (saved) setEditing(null);
   }
   const week = plan ? scheduleWeek(plan.today) : null;
   const visible = (plan?.items ?? []).filter(({ scheduled_date: date, status }) => {
@@ -198,8 +216,8 @@ export default function PreparationScheduleWorkspace() {
       {invalidAvailability ? <p role="alert">{invalidAvailability}</p> : null}
       {error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}
     </SideDrawer>
-    <SideDrawer open={!!editing} title={isNew ? "添加准备行动" : "调整行动"} onClose={() => { if (!busy) setEditing(null); }} footer={<button className="btn btn-primary" disabled={busy || !!invalidEdit || !editing} onClick={async () => { if (!editing || !plan || invalidEdit) return; const values = { title: editing.title, estimated_minutes: editing.estimated_minutes, priority: editing.priority, scheduled_date: editing.scheduled_date || null }; if (await mutate(() => isNew ? addScheduleItem(plan.revision, { ...values, id: editing.id }) : changeScheduleItem(plan.revision, editing.id, "edit", values), "行动已保存。")) setEditing(null); }}>保存行动</button>}>
-      {editing ? <div className="schedule-form"><label className="field"><span id="schedule-action-label">具体行动</span><textarea aria-labelledby="schedule-action-label" className="control" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label><label className="field"><span>预计投入（分钟）</span><input className="control" type="number" min={15} max={480} value={editing.estimated_minutes} onChange={(e) => setEditing({ ...editing, estimated_minutes: Number(e.target.value) })} /></label><label className="field"><span>日期（可留空）</span><input className="control" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} /></label><label className="field"><span>优先级</span><select className="control" value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value) })}><option value={1}>优先</option><option value={2}>常规</option><option value={3}>稍后</option></select></label><p className="tiny muted">手动修改的安排会保留，自动排程不会覆盖。</p></div> : null}{invalidEdit ? <p role="alert">{invalidEdit}</p> : null}{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}
+    <SideDrawer open={!!editing} title={editingOriginal ? "调整行动" : "添加准备行动"} onClose={() => { if (!busy) setEditing(null); }} footer={<button className="btn btn-primary" disabled={busy || !!invalidEdit || !editing || (!!editChanges && Object.keys(editChanges).length === 0)} onClick={() => void saveEdit()}>保存行动</button>}>
+      {editing ? <div className="schedule-form"><label className="field"><span id="schedule-action-label">具体行动</span><textarea aria-labelledby="schedule-action-label" className="control" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label><label className="field"><span>预计投入（分钟）</span><input className="control" type="number" min={15} max={480} value={editing.estimated_minutes} onChange={(e) => setEditing({ ...editing, estimated_minutes: Number(e.target.value) })} /></label><label className="field"><span>日期（可留空）</span><input className="control" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} /></label><label className="field"><span id="schedule-priority-label">优先级</span><select aria-labelledby="schedule-priority-label" className="control" value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value) })}><option value={1}>优先</option><option value={2}>常规</option><option value={3}>稍后</option></select></label><p className="tiny muted">手动修改的安排会保留，自动排程不会覆盖。</p></div> : null}{invalidEdit ? <p role="alert">{invalidEdit}</p> : null}{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}
     </SideDrawer>
     <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={async () => { if (finishing && plan && await mutate(() => changeScheduleItem(plan.revision, finishing.id, "complete", { completion_note: note }), "练习完成已记录。", true)) setFinishing(null); }}><p>{finishing?.title}</p><label className="field"><span id="schedule-reflection-label">练习收获或复盘（选填）</span><textarea aria-labelledby="schedule-reflection-label" className="control" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>
     <ConfirmDialog open={!!removing} title="移除这项行动？" confirmLabel="移除行动" danger busy={busy} onClose={() => setRemoving(null)} onConfirm={async () => { if (removing && plan && await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一成果不会重新添加。")) setRemoving(null); }}><p>{removing?.title}</p>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>

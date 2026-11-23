@@ -213,7 +213,8 @@ def change_schedule_item(
                 updates = payload.model_dump(
                     include=payload.model_fields_set - {"action", "expected_revision"}
                 )
-                updates["user_override"] = True
+                if set(updates) != {"priority"}:
+                    updates["user_override"] = True
                 if "title" in updates and not updates["title"].strip():
                     raise ScheduleError("schedule_empty_title")
             elif payload.action == "accept":

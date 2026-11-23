@@ -129,7 +129,7 @@ def _model_preparation(task):
 
 def _interaction_projection(session, identity, task_id, task, model_plan):
     rows = _question_batches(session, identity, task.current_run_id)
-    if model_plan is not None and (
+    if model_plan is None or (
         model_plan.plan.model_consent.processing.adapter_version
         == "deepseek-strict-preparation-report-v5"
     ):
@@ -360,17 +360,7 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
         )
         if not submit:
             return _interaction_projection(session, identity, task_id, task, model_plan)
-        if batch_mode:
-            frozen_batches = tuple(
-                freeze_answer_batch(
-                    row["submitted_request_id"],
-                    row["batch_no"],
-                    tuple(UserQuestion.model_validate(q) for q in row["questions_json"]),
-                    [UserAnswer.model_validate(a) for a in row["answers_json"]],
-                )
-                for row in rows
-                if row["submitted_at"] is not None and row["batch_no"] < request.batch_no
-            ) + (frozen,)
+        if model_plan is None or batch_mode:
             follow_up_no = request.batch_no + 1
             next_questions = (
                 follow_up_questions(questions, request.answers, batch_no=follow_up_no)
@@ -388,7 +378,7 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
                         "t": task_id,
                         "r": request.run_id,
                         "n": follow_up_no,
-                        "digest": model_plan.preparation.draft_digest,
+                        "digest": stored["plan_digest"],
                         "questions": json.dumps(
                             [q.model_dump(mode="json") for q in next_questions],
                             ensure_ascii=False,
@@ -428,6 +418,17 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
                 )
                 return receipt
 
+        if batch_mode:
+            frozen_batches = tuple(
+                freeze_answer_batch(
+                    row["submitted_request_id"],
+                    row["batch_no"],
+                    tuple(UserQuestion.model_validate(q) for q in row["questions_json"]),
+                    [UserAnswer.model_validate(a) for a in row["answers_json"]],
+                )
+                for row in rows
+                if row["submitted_at"] is not None and row["batch_no"] < request.batch_no
+            ) + (frozen,)
             model_plan.answer_batches = list(frozen_batches)
             answers_for_focus_batches(context.focus, tuple(frozen_batches))
             model_plan.plan.revision += 1

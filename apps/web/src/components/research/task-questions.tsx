@@ -101,7 +101,9 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
     `第 ${interaction.batch_no} / ${interaction.max_batches} 批 · 已完成 ${interaction.completed_batches} 批`;
   const followUp = interaction?.batch_no !== undefined && interaction.batch_no > 1;
   const submitLabel = batchProgress
-    ? interaction?.batch_no === interaction?.max_batches ? "提交本批并审阅方案" : "提交本批并继续"
+    ? interaction?.batch_no === interaction?.max_batches
+      ? review ? "提交本批并审阅方案" : "提交回答，继续执行"
+      : "提交本批并继续"
     : review ? "提交回答并审阅方案" : "提交回答，继续执行";
   return <section className="task-questions panel" aria-labelledby="questions-heading" aria-busy={busy}>
     <div className="questions-intro">

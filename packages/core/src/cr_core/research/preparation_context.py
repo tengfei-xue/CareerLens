@@ -13,6 +13,7 @@ from cr_core.research.tasks import ResearchTaskError
 from cr_core.research.user_questions import (
     UserAnswer,
     UserQuestion,
+    follow_up_questions,
     questions_for_focus,
     validate_answers,
 )
@@ -64,26 +65,36 @@ def load_preparation_context(session, identity, plan: PlanSnapshot) -> Preparati
     return PreparationContext(binding, focus)
 
 
-def load_preparation_answers(session, identity, run_id, context: PreparationContext) -> dict:
-    row = session.execute(
-        text("""SELECT plan_digest,questions_json,answers_json,submitted_at FROM task_user_questions
-            WHERE workspace_id=:w AND owner_id=:a AND run_id=:r"""),
+def load_preparation_answers(
+    session, identity, run_id, context: PreparationContext
+) -> dict[int, list[UserAnswer]]:
+    rows = session.execute(
+        text("""SELECT batch_no,plan_digest,questions_json,answers_json,submitted_at
+            FROM task_user_questions WHERE workspace_id=:w AND owner_id=:a AND run_id=:r
+            ORDER BY batch_no"""),
         {"w": identity.workspace_id, "a": identity.actor_id, "r": run_id},
-    ).one_or_none()
-    if row is None:
-        return {}
-    if row.submitted_at is None:
-        raise ResearchTaskError("interaction_answers_required")
+    ).all()
     questions = questions_for_focus(list(context.focus))
-    if (
-        row.plan_digest != context.binding.draft_digest
-        or tuple(UserQuestion.model_validate(q) for q in row.questions_json) != questions
-    ):
-        raise ResearchTaskError("interaction_questions_conflict")
-    answers = validate_answers(
-        questions, [UserAnswer.model_validate(a) for a in row.answers_json], final=True
-    )
-    return {q.requirement_line: a for q, a in zip(questions, answers, strict=True)}
+    result: dict[int, list[UserAnswer]] = {}
+    for number, row in enumerate(rows, 1):
+        if row.submitted_at is None:
+            raise ResearchTaskError("interaction_answers_required")
+        if (
+            row.batch_no != number
+            or not questions
+            or row.plan_digest != context.binding.draft_digest
+            or tuple(UserQuestion.model_validate(q) for q in row.questions_json) != questions
+        ):
+            raise ResearchTaskError("interaction_questions_conflict")
+        answers = [UserAnswer.model_validate(a) for a in row.answers_json]
+        ordered = validate_answers(questions, answers, final=True)
+        for question, answer in zip(questions, ordered, strict=True):
+            result.setdefault(question.requirement_line, []).append(answer)
+        questions = follow_up_questions(questions, answers, batch_no=number + 1)
+    # A single historical submitted batch is a complete pre-upgrade interaction.
+    if len(rows) > 1 and questions:
+        raise ResearchTaskError("interaction_answers_required")
+    return result
 
 
 def preparation_body(context: PreparationContext, claims, *, answers=None) -> dict:
@@ -106,9 +117,10 @@ def preparation_body(context: PreparationContext, claims, *, answers=None) -> di
     ).model_dump(mode="json")
     for section in body["sections"]:
         for item in section["items"]:
-            answer = (answers or {}).get(item["requirement_line"])
-            if answer is None:
+            recorded = (answers or {}).get(item["requirement_line"])
+            if not recorded:
                 continue
+            answer, *followups = recorded
             item["answer_status"] = answer.status
             if answer.status == "has_experience":
                 action = f"你补充的经历：{answer.detail}。围绕自己的职责、技术选择与实际结果整理回答；这段自述不等于能力已验证。"
@@ -127,4 +139,8 @@ def preparation_body(context: PreparationContext, claims, *, answers=None) -> di
             ]
             if section["kind"] == "skill_recommendations":
                 item["actions"].insert(0, action)
+            for number, followup in enumerate(followups, 2):
+                if followup.detail:
+                    label = "职责与行动" if number == 2 else "实际结果"
+                    item["actions"].append(f"你补充的{label}：{followup.detail}")
     return body

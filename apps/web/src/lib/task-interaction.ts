@@ -89,7 +89,8 @@ export function validateAnswerReceipt(raw: unknown, taskId: string, command: Sub
         !/^[0-9a-f]{64}$/.test(r.plan_digest) || r.next_batch_no !== undefined ||
         r.event_id !== undefined || r.delivery_no !== undefined) throw new Error("Invalid plan receipt");
   } else if (r.continuation !== undefined || !uuid(r.event_id) || !positive(r.delivery_no) ||
-      r.plan_revision !== undefined || r.plan_digest !== undefined || r.next_batch_no !== undefined ||
-      command.batch_no !== undefined) throw new Error("Invalid continuation receipt");
+      r.plan_revision !== undefined || r.plan_digest !== undefined || r.next_batch_no !== undefined) {
+    throw new Error("Invalid continuation receipt");
+  }
   return r as AnswerReceipt;
 }

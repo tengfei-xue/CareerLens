@@ -51,6 +51,7 @@
   .settings-columns { grid-template-columns: 140px minmax(0, 1fr); gap: var(--space-4); }
   .settings-sheet { padding: var(--space-6); }
   .settings-row, .settings-data-use > div { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .settings-data-action { flex-direction: column; gap: var(--space-3); }
 }
 @media (max-width: 700px) {
   .settings-columns { grid-template-columns: minmax(0, 1fr); }
@@ -61,6 +62,5 @@
   .settings-radio-group label, .settings-sheet select { min-height: 44px; }
   .settings-actions .btn { flex: 1; }
   .settings-save-state { width: 100%; }
-  .settings-data-action { flex-direction: column; gap: var(--space-3); }
   .settings-local-row { gap: var(--space-2); }
 }

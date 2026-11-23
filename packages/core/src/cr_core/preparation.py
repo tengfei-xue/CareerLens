@@ -61,6 +61,45 @@ _NON_REQUIREMENT_HEADINGS = frozenset(
         "perks",
     }
 )
+_SKILL_ALIASES = {
+    "python": ("python", "python3"),
+    "javascript": ("javascript", "js"),
+    "java": ("java",),
+    "typescript": ("typescript", "ts"),
+    "kubernetes": ("kubernetes", "k8s"),
+    "postgresql": ("postgresql", "postgres"),
+    "mysql": ("mysql",),
+    "redis": ("redis",),
+    "docker": ("docker",),
+    "react": ("react",),
+    "nodejs": ("node.js", "nodejs"),
+    "golang": ("golang",),
+    "cpp": ("c++", "cpp"),
+    "csharp": ("c#", "csharp"),
+    "dotnet": (".net", "dotnet"),
+    "fastapi": ("fastapi",),
+    "django": ("django",),
+    "flask": ("flask",),
+    "spring": ("spring",),
+}
+_SKILL_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])(?:"
+    + "|".join(
+        re.escape(alias)
+        for alias in sorted(
+            (alias for aliases in _SKILL_ALIASES.values() for alias in aliases),
+            key=len,
+            reverse=True,
+        )
+    )
+    + r")(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+_SKILL_CANONICAL = {
+    alias.casefold(): canonical
+    for canonical, aliases in _SKILL_ALIASES.items()
+    for alias in aliases
+}
 
 
 def _digest(value: object) -> str:
@@ -125,22 +164,35 @@ def _requirements(description: str) -> list[str]:
     return list(dict.fromkeys(lines))
 
 
+def _recognized_skills(text: str) -> set[str]:
+    return {_SKILL_CANONICAL[match.group().casefold()] for match in _SKILL_PATTERN.finditer(text)}
+
+
 def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[str, object]:
     """Return traceable textual overlap; absence is explicitly not a skill verdict."""
     profile_entries = _profile_entries(
         profile.get("content") if isinstance(profile, dict) else None
     )
     indexed = [
-        (entry, {term for term in tokenize(entry["text"]) if len(term) >= 2})
+        (
+            entry,
+            _recognized_skills(entry["text"]),
+            {term for term in tokenize(entry["text"]) if len(term) >= 2},
+        )
         for entry in profile_entries
     ]
     requirements = []
     for line_number, text_value in enumerate(_requirements(str(role["description"])), 1):
+        skills = _recognized_skills(text_value)
         terms = {term for term in tokenize(text_value) if len(term) >= 2}
         matches = [
             entry
-            for entry, entry_terms in indexed
-            if terms and len(terms.intersection(entry_terms)) >= max(1, min(2, len(terms)))
+            for entry, entry_skills, entry_terms in indexed
+            if (
+                bool(skills.intersection(entry_skills))
+                if skills
+                else terms and len(terms.intersection(entry_terms)) >= max(1, min(2, len(terms)))
+            )
         ]
         requirements.append(
             {

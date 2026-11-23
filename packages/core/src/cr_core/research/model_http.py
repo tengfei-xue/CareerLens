@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import ssl
 
 import httpx
@@ -15,6 +16,7 @@ from cr_core.research.generation import (
 )
 
 SILICONFLOW_ENDPOINT = "https://api.siliconflow.cn/v1/chat/completions"
+logger = logging.getLogger(__name__)
 
 
 class DeepSeekHTTPTransport:
@@ -48,6 +50,8 @@ class DeepSeekHTTPTransport:
             write=min(config.io_timeout, config.total_timeout),
             pool=min(config.connect_timeout, config.total_timeout),
         )
+        stage = "before_headers"
+        provider = "siliconflow" if config.model == SILICONFLOW_MODEL else "deepseek"
         try:
             async with asyncio.timeout(config.total_timeout):
                 async with httpx.AsyncClient(
@@ -60,9 +64,7 @@ class DeepSeekHTTPTransport:
                 ) as client:
                     async with client.stream(
                         "POST",
-                        SILICONFLOW_ENDPOINT
-                        if config.model == SILICONFLOW_MODEL
-                        else DEEPSEEK_ENDPOINT,
+                        SILICONFLOW_ENDPOINT if provider == "siliconflow" else DEEPSEEK_ENDPOINT,
                         content=payload,
                         headers={
                             "Authorization": "Bearer " + key,
@@ -71,6 +73,7 @@ class DeepSeekHTTPTransport:
                             "Accept-Encoding": "identity",
                         },
                     ) as response:
+                        stage = "response_body"
                         if response.status_code != 200:
                             # Do not read/echo an error body or follow Location.
                             raise GenerationError(
@@ -103,7 +106,19 @@ class DeepSeekHTTPTransport:
                         return bytes(data)
         except GenerationError:
             raise
-        except (TimeoutError, httpx.TimeoutException):
+        except asyncio.CancelledError:
+            logger.warning("model_request_cancelled provider=%s stage=%s", provider, stage)
+            raise
+        except (TimeoutError, httpx.TimeoutException) as exc:
+            if isinstance(exc, httpx.ConnectTimeout):
+                stage = "connect"
+            elif isinstance(exc, httpx.PoolTimeout):
+                stage = "connection_pool"
+            elif isinstance(exc, httpx.WriteTimeout):
+                stage = "request_write"
+            elif isinstance(exc, httpx.ReadTimeout) and stage == "before_headers":
+                stage = "response_headers"
+            logger.warning("model_transport_timeout provider=%s stage=%s", provider, stage)
             # Even a connect timeout is conservatively unknown; no auto replay.
             raise GenerationError("model_timeout_unknown", outcome="unknown") from None
         except (httpx.HTTPError, OSError):

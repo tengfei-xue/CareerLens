@@ -5,6 +5,8 @@ COPY package.json package-lock.json .npmrc ./
 COPY npm-cache /npm-cache
 RUN npm ci --offline --cache /npm-cache
 COPY . .
+ARG NEXT_PUBLIC_API_ORIGIN
+ARG NEXT_PUBLIC_CR_AUTH_MODE
 RUN npm run build
 
 FROM node:24.21.0-bookworm-slim AS runtime

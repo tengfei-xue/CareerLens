@@ -12,6 +12,7 @@ from cr_core.sources.jobs.storage import (
     complete_discovery_run,
     fail_discovery_run,
 )
+from cr_core.sources.jobs.zhipin import ZhipinJobAdapter
 from cr_core.tenancy import WorkspaceContext, personal_data_operation, require_application_role
 from sqlalchemy import text
 
@@ -150,10 +151,9 @@ def discover_jobs(self, payload: dict) -> dict:
     run = claim_discovery_run(engine(), identity, run_id, lease_owner)
     if run is None:
         return {"run_id": str(run_id), "status": "not_claimed"}
+    adapter = ZhipinJobAdapter() if run["platform"] == "zhipin" else NowcoderJobAdapter()
     try:
-        batch = asyncio.run(
-            NowcoderJobAdapter().discover(run["query"], run["city"], run["result_limit"])
-        )
+        batch = asyncio.run(adapter.discover(run["query"], run["city"], run["result_limit"]))
         result = complete_discovery_run(engine(), identity, run_id, lease_owner, batch)
         return {"run_id": str(run_id), "status": result["status"]}
     except PlatformUnavailable as exc:

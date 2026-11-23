@@ -14,6 +14,7 @@ from cr_core.tenancy import WorkspaceContext, personal_data_operation, workspace
 
 _LEASE_SECONDS = 1500
 _DISPATCH_LEASE_SECONDS = 30
+_PLATFORMS = frozenset({"nowcoder", "zhipin"})
 _ERROR_CODES = frozenset(
     {
         "source_unavailable",
@@ -27,6 +28,14 @@ _ERROR_CODES = frozenset(
         "redirect_denied",
         "invalid_content_type",
         "response_too_large",
+        "unsupported_city",
+        "security_check_required",
+        "access_denied",
+        "verification_required",
+        "no_search_results",
+        "browser_collector_missing",
+        "worker_lease_expired",
+        "dispatch_unavailable",
     }
 )
 
@@ -82,9 +91,9 @@ def save_nowcoder_role(
     )
 
 
-def _input_digest(query: str, city: str | None, limit: int) -> str:
+def _input_digest(platform: str, query: str, city: str | None, limit: int) -> str:
     encoded = json.dumps(
-        {"platform": "nowcoder", "query": query, "city": city, "limit": limit},
+        {"platform": platform, "query": query, "city": city, "limit": limit},
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
@@ -111,14 +120,17 @@ def create_discovery_run(
     query: str,
     city: str | None,
     limit: int,
+    platform: str = "nowcoder",
 ) -> dict:
     query = query.strip() if isinstance(query, str) else ""
     city = city.strip() if isinstance(city, str) else None
+    if platform not in _PLATFORMS:
+        raise JobDiscoveryError("invalid_platform")
     if not query or len(query) > 120 or (city is not None and (not city or len(city) > 120)):
         raise JobDiscoveryError("invalid_query")
     if type(limit) is not int or not 1 <= limit <= 100:
         raise JobDiscoveryError("invalid_limit")
-    digest = _input_digest(query, city, limit)
+    digest = _input_digest(platform, query, city, limit)
     with workspace_session(engine, identity) as session:
         session.execute(
             text("""
@@ -130,8 +142,8 @@ def create_discovery_run(
             session.execute(
                 text("""
             INSERT INTO job_discovery_runs
-                (id,workspace_id,owner_id,request_id,query,city,result_limit,input_sha256,status)
-            VALUES (:id,:workspace,:owner,:request,:query,:city,:limit,:digest,'queued')
+                (id,workspace_id,owner_id,request_id,platform,query,city,result_limit,input_sha256,status)
+            VALUES (:id,:workspace,:owner,:request,:platform,:query,:city,:limit,:digest,'queued')
             ON CONFLICT (workspace_id,owner_id,request_id) DO NOTHING
             RETURNING id,workspace_id,owner_id,request_id,platform,query,city,result_limit,
                 status,error_code,scanned_count,skipped_count,discovered_count,attempts,
@@ -142,6 +154,7 @@ def create_discovery_run(
                     "workspace": identity.workspace_id,
                     "owner": identity.actor_id,
                     "request": request_id,
+                    "platform": platform,
                     "query": query,
                     "city": city,
                     "limit": limit,
@@ -315,7 +328,7 @@ def claim_discovery_run(
                 error_code=NULL,updated_at=transaction_timestamp()
             WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id AND status='queued'
               AND (lease_until IS NULL OR lease_until<=transaction_timestamp())
-            RETURNING id,query,city,result_limit,attempts
+            RETURNING id,platform,query,city,result_limit,attempts
             """),
                 {
                     "worker": lease_owner,
@@ -361,7 +374,7 @@ def complete_discovery_run(
             raise JobDiscoveryError("run_lease_lost")
         now = datetime.now(UTC)
         for record in batch.records:
-            if record.platform != "nowcoder" or record.fetched_at.tzinfo is None:
+            if record.platform not in _PLATFORMS or record.fetched_at.tzinfo is None:
                 raise JobDiscoveryError("invalid_result")
             session.execute(
                 text("""
@@ -487,98 +500,88 @@ def get_discovery_run(engine: Engine, identity: WorkspaceContext, run_id: UUID) 
 @personal_data_operation()
 def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> dict:
     with workspace_session(engine, identity, read_only=True) as session:
-        latest_run = (
+        runs = (
             session.execute(
                 text("""
-            SELECT id,workspace_id,owner_id,request_id,query,city,status,error_code,
+            SELECT id,workspace_id,owner_id,request_id,platform,query,city,status,error_code,
                 scanned_count,skipped_count,discovered_count,
                 created_at,started_at,finished_at,updated_at
             FROM job_discovery_runs
             WHERE workspace_id=:workspace AND owner_id=:owner
-            ORDER BY created_at DESC,id DESC LIMIT 1
+            ORDER BY created_at DESC,id DESC
             """),
                 {"workspace": identity.workspace_id, "owner": identity.actor_id},
             )
             .mappings()
-            .one_or_none()
+            .all()
         )
-        last_success_run = (
-            session.execute(
-                text("""
-            SELECT id,workspace_id,owner_id,request_id,query,city,status,error_code,
-                scanned_count,skipped_count,discovered_count,
-                created_at,started_at,finished_at,updated_at
-            FROM job_discovery_runs
-            WHERE workspace_id=:workspace AND owner_id=:owner AND status='succeeded'
-            ORDER BY finished_at DESC,id DESC LIMIT 1
-            """),
-                {"workspace": identity.workspace_id, "owner": identity.actor_id},
-            )
-            .mappings()
-            .one_or_none()
-        )
-        last_success = session.scalar(
-            text("""
-            SELECT max(finished_at) FROM job_discovery_runs
-            WHERE workspace_id=:workspace AND owner_id=:owner AND status='succeeded'
-            """),
-            {"workspace": identity.workspace_id, "owner": identity.actor_id},
-        )
-        records = (
+        postings = (
             session.execute(
                 text("""
             SELECT platform,platform_job_id,title,company,city,salary,requirements,duties,career,
                 source_url,fetched_at,deliver_end,status,created_at,updated_at
             FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner
-              AND fetched_at >= COALESCE(CAST(:success_started AS timestamptz), '-infinity')
               AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
             ORDER BY fetched_at DESC,platform_job_id LIMIT 100
             """),
-                {
-                    "workspace": identity.workspace_id,
-                    "owner": identity.actor_id,
-                    "success_started": (
-                        (last_success_run["started_at"] or last_success_run["created_at"])
-                        if last_success_run is not None
-                        else None
-                    ),
-                },
+                {"workspace": identity.workspace_id, "owner": identity.actor_id},
             )
             .mappings()
             .all()
         )
-        newest = _run_view(latest_run) if latest_run is not None else None
-        successful = _run_view(last_success_run) if last_success_run is not None else None
-        return {
-            "schema_version": "job-discovery-snapshot-v1",
-            "platforms": [
-                {
-                    "platform": "nowcoder",
-                    "status": (
-                        "temporarily_unavailable"
-                        if newest and newest["status"] in {"failed", "partial"}
-                        else "available"
-                        if last_success is not None
-                        else "temporarily_unavailable"
-                        if newest and newest["status"] == "failed"
-                        else "user_action_required"
-                    ),
-                    "error_code": newest["error_code"] if newest else None,
-                    "last_success_at": last_success.isoformat() if last_success else None,
-                    "last_success_run": successful,
-                    "latest_run": newest,
-                    "records": [
-                        {
-                            **dict(record),
-                            "fetched_at": record["fetched_at"].isoformat(),
-                            "deliver_end": (
-                                record["deliver_end"].isoformat() if record["deliver_end"] else None
-                            ),
-                            "created_at": record["created_at"].isoformat(),
-                            "updated_at": record["updated_at"].isoformat(),
-                        }
-                        for record in records
-                    ],
-                }
-            ],
-        }
+    platforms: list[dict] = []
+    for platform in sorted(_PLATFORMS):
+        platform_runs = [run for run in runs if run["platform"] == platform]
+        platform_postings = [posting for posting in postings if posting["platform"] == platform]
+        newest = _run_view(platform_runs[0]) if platform_runs else None
+        successful_row = next((run for run in platform_runs if run["status"] == "succeeded"), None)
+        successful = _run_view(successful_row) if successful_row is not None else None
+        last_success = (
+            max(run["finished_at"] for run in platform_runs if run["status"] == "succeeded")
+            if any(run["status"] == "succeeded" for run in platform_runs)
+            else None
+        )
+        success_started = (
+            (successful_row["started_at"] or successful_row["created_at"])
+            if successful_row is not None
+            else None
+        )
+        visible = [
+            posting
+            for posting in platform_postings
+            if success_started is None or posting["fetched_at"] >= success_started
+        ]
+        if any(run["status"] in {"failed", "partial"} for run in platform_runs):
+            status = "temporarily_unavailable"
+        elif last_success is not None:
+            status = "available"
+        elif newest is not None and newest["status"] == "failed":
+            status = "temporarily_unavailable"
+        else:
+            status = "user_action_required"
+        platforms.append(
+            {
+                "platform": platform,
+                "status": status,
+                "error_code": newest["error_code"] if newest else None,
+                "last_success_at": last_success.isoformat() if last_success else None,
+                "last_success_run": successful,
+                "latest_run": newest,
+                "records": [
+                    {
+                        **dict(record),
+                        "fetched_at": record["fetched_at"].isoformat(),
+                        "deliver_end": (
+                            record["deliver_end"].isoformat() if record["deliver_end"] else None
+                        ),
+                        "created_at": record["created_at"].isoformat(),
+                        "updated_at": record["updated_at"].isoformat(),
+                    }
+                    for record in visible
+                ],
+            }
+        )
+    return {
+        "schema_version": "job-discovery-snapshot-v1",
+        "platforms": platforms,
+    }

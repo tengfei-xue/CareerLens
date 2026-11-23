@@ -206,6 +206,7 @@ class CreateJobDiscovery(BaseModel):
     query: StrictStr = Field(min_length=1, max_length=120)
     city: StrictStr | None = Field(default=None, max_length=120)
     limit: StrictInt = Field(default=20, ge=1, le=100)
+    platform: Literal["nowcoder", "zhipin"] = "nowcoder"
 
     @field_validator("query", "city")
     @classmethod
@@ -737,7 +738,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             404
             if exc.code in {"run_not_found", "job_posting_not_found"}
             else 409
-            if exc.code.endswith(("conflict", "required", "limit", "query", "in_progress"))
+            if exc.code.endswith(
+                ("conflict", "required", "limit", "query", "in_progress", "platform")
+            )
             else 503
         )
         return error(request, status, exc.code.upper(), "Job discovery could not be completed")
@@ -1665,6 +1668,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             query=payload.query,
             city=payload.city,
             limit=payload.limit,
+            platform=payload.platform,
         )
         return JSONResponse(
             status_code=202,
@@ -1707,6 +1711,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             query=payload.query,
             city=payload.city,
             limit=payload.limit,
+            platform=payload.platform,
         )
         return JSONResponse(
             status_code=202,

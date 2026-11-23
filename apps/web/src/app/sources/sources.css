@@ -55,17 +55,13 @@
   .learning-resource-list .btn { margin-top: 14px; min-height: 44px; }
   .learning-result-summary { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
-@media (max-width: 1100px) {
-  .saved-workspace { grid-template-columns: 150px minmax(0, 1fr); }
-  .saved-table th:nth-child(2) { width: 22%; }
-  .saved-table th:last-child { width: 88px; }
-  .saved-table td, .saved-table th { padding: 14px 10px; }
-}
 @media (max-width: 640px) {
   .saved-toolbar .search { flex-basis: 100%; max-width: none; }
   .saved-toolbar { gap: 8px; }
   .saved-toolbar .filter-select { max-width: 42%; min-height: 44px; }
   .saved-toolbar .toolbar-spacer { display: none; }
+}
+@media (max-width: 1100px) {
   .saved-workspace { display: block; }
   .saved-categories { display: none; }
   .saved-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

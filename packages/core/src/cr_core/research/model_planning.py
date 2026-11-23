@@ -28,6 +28,13 @@ UuidText = Annotated[
     ),
 ]
 CATEGORIES = ["profile_facts", "job_description", "research_questions", "sealed_source_evidence"]
+ModelProvider = Literal["deepseek", "siliconflow"]
+ModelName = Literal["deepseek-flash", "deepseek-ai/DeepSeek-V4.1-Flash"]
+ModelEndpoint = Literal["deepseek-beta-chat-completions", "siliconflow-chat-completions"]
+_MODEL_ROUTES = {
+    ("deepseek", "deepseek-flash"): ("deepseek-beta-chat-completions", "disabled"),
+    ("siliconflow", "deepseek-ai/DeepSeek-V4.1-Flash"): ("siliconflow-chat-completions", "medium"),
+}
 PayloadVersion = Literal[
     "profile-report-payload-v2",
     "preparation-report-payload-v3",
@@ -82,9 +89,9 @@ Timestamp = Annotated[
 
 
 class ModelProcessing(PlanningModel):
-    provider: Literal["deepseek"]
-    model: Literal["deepseek-flash"]
-    endpoint_id: Literal["deepseek-beta-chat-completions"]
+    provider: ModelProvider
+    model: ModelName
+    endpoint_id: ModelEndpoint
     graph_version: Literal["research-model-v2"]
     payload_version: PayloadVersion
     adapter_version: AdapterVersion
@@ -94,7 +101,12 @@ class ModelProcessing(PlanningModel):
 
     @model_validator(mode="after")
     def check_adapter_pair(self):
-        if not _adapter_pair(self.payload_version, self.adapter_version):
+        if (
+            not _adapter_pair(self.payload_version, self.adapter_version)
+            or (self.provider, self.model) not in _MODEL_ROUTES
+            or self.endpoint_id != _MODEL_ROUTES[self.provider, self.model][0]
+            or (self.provider == "siliconflow" and self.payload_version == "profile-report-payload-v2")
+        ):
             raise ValueError("model_config_invalid")
         return self
 
@@ -157,13 +169,13 @@ class ConsentConfig(PlanningModel):
     """Metadata only. Operation SQL still rejects this new adapter in G1-A."""
 
     config_version: Literal["model-config-v3"]
-    provider: Literal["deepseek"]
-    model: Literal["deepseek-flash"]
+    provider: ModelProvider
+    model: ModelName
     adapter_version: AdapterVersion
     report_schema: Literal["research-report-v1"]
     prompt_version: Sha
     schema_sha256: Sha
-    thinking: Literal["disabled"]
+    thinking: Literal["disabled", "medium"]
     max_tokens: Annotated[int, Field(ge=1, le=4096)]
     max_request_bytes: Annotated[int, Field(ge=1024, le=131072)]
     max_response_bytes: Annotated[int, Field(ge=1024, le=262144)]
@@ -186,6 +198,9 @@ class ConsentConfig(PlanningModel):
     def check_limits(self):
         if (
             not _adapter_pair(self.payload_version, self.adapter_version)
+            or (self.provider, self.model) not in _MODEL_ROUTES
+            or self.thinking != _MODEL_ROUTES[self.provider, self.model][1]
+            or (self.provider == "siliconflow" and self.payload_version == "profile-report-payload-v2")
             or self.data_categories != CATEGORIES
             or self.max_output_tokens != self.max_tokens
             or self.max_input_bytes != self.max_request_bytes
@@ -194,6 +209,10 @@ class ConsentConfig(PlanningModel):
         ):
             raise ValueError("model_config_invalid")
         return self
+
+    @property
+    def endpoint_id(self) -> str:
+        return _MODEL_ROUTES[self.provider, self.model][0]
 
 
 def reserved_cost(input_tokens: int, output_tokens: int, price: ModelPrice) -> int:
@@ -359,8 +378,8 @@ class _AuthorizationIdentity(PlanningModel):
     authorized_by: UuidText
     authorization_version: Version
     authorization_evidence_sha256: Sha
-    provider: Literal["deepseek"]
-    model: Literal["deepseek-flash"]
+    provider: ModelProvider
+    model: ModelName
     currency: Literal["CNY"]
     pricing_version: Version
     pricing_sha256: Sha
@@ -374,6 +393,8 @@ class _AuthorizationIdentity(PlanningModel):
 
     @model_validator(mode="after")
     def check_window(self):
+        if (self.provider, self.model) not in _MODEL_ROUTES:
+            raise ValueError("model_authorization_invalid")
         if self.valid_from >= self.expires_at:
             raise ValueError("model_time_invalid")
         return self
@@ -406,6 +427,8 @@ def assemble_consent(
     config = ConsentConfig.model_validate(config.model_dump())
     quota = ModelQuota.model_validate(quota.model_dump())
     identity = _identity(account)
+    if (config.provider, config.model) != (identity.provider, identity.model):
+        raise ValueError("model_authorization_invalid")
     if any(getattr(quota, key) > getattr(identity, key) for key in ModelQuota.model_fields):
         raise ValueError("model_quota_invalid")
     price = account.get("pricing_json")
@@ -435,7 +458,7 @@ def assemble_consent(
             "processing": {
                 "provider": account["provider"],
                 "model": account["model"],
-                "endpoint_id": "deepseek-beta-chat-completions",
+                "endpoint_id": config.endpoint_id,
                 "graph_version": "research-model-v2",
                 "payload_version": config.payload_version,
                 "adapter_version": config.adapter_version,

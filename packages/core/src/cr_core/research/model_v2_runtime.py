@@ -28,7 +28,7 @@ from cr_core.research.ledger_coordinator import (
 )
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_inspection import existing_unknown_operation
-from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
+from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, model_plan_digest
 from cr_core.research.model_v2 import (
     ADAPTER_VERSION as PROFILE_ADAPTER,
 )
@@ -107,10 +107,11 @@ def _snapshot(lease: RunLease) -> ModelPlanSnapshot:
     return ModelPlanSnapshot.model_validate(lease.input_snapshot)
 
 
-def _model_api_key() -> SecretStr | None:
+def _model_api_key(provider: str) -> SecretStr | None:
     # Read only from the process environment. Never logged, never echoed, never
     # persisted. A missing key is fail-closed: the transport refuses to send.
-    value = os.environ.get("DEEPSEEK_API_KEY")
+    name = {"deepseek": "DEEPSEEK_API_KEY", "siliconflow": "SILICONFLOW_API_KEY"}[provider]
+    value = os.environ.get(name)
     if not value:
         return None
     return SecretStr(value)
@@ -123,7 +124,7 @@ def _generation_config(config: dict[str, Any]) -> GenerationConfig:
     allow_network = config["allow_network"] is True
     return GenerationConfig(
         allow_network=allow_network,
-        api_key=_model_api_key() if allow_network else None,
+        api_key=_model_api_key(config["provider"]) if allow_network else None,
         model=config["model"],
         max_tokens=config["max_tokens"],
         max_request_bytes=config["max_request_bytes"],
@@ -317,9 +318,9 @@ def _account_binding(
         "config_sha256": canonical_sha256(config),
         "payload_sha256": payload_sha256(payload),
         "evidence_sha256": canonical_sha256(list(evidence)),
-        "provider": "deepseek",
+        "provider": config["provider"],
         "model": config["model"],
-        "endpoint": "deepseek-beta-chat-completions",
+        "endpoint": ConsentConfig.model_validate(config).endpoint_id,
         "graph_version": "research-model-v2",
     }
 

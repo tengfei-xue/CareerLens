@@ -1,3 +1,4 @@
+import { API_CREDENTIALS } from "./api-credentials.ts";
 const API_ORIGIN = "http://127.0.0.1:8000";
 const STATUSES = new Set(["queued", "running", "waiting_user", "paused", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled"]);
 export type OperationsAccess = { allowed: boolean; scope: "current_workspace"; identity_mode: "controlled_local" };
@@ -25,7 +26,7 @@ function date(value: unknown): value is string {
 }
 async function read(path: string, signal?: AbortSignal): Promise<unknown> {
   const timeout = AbortSignal.timeout(20000);
-  const response = await fetch(API_ORIGIN + path, { cache: "no-store", credentials: "include",
+  const response = await fetch(API_ORIGIN + path, { cache: "no-store", credentials: API_CREDENTIALS,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
   if (!response.ok) throw new OperationsApiError(response.status);
   return response.json();

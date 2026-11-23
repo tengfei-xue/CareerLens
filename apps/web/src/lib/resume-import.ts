@@ -1,3 +1,4 @@
+import { API_CREDENTIALS } from "./api-credentials.ts";
 import type { PersonalProfile, ProfileEntry } from "./profile-api.ts";
 
 export type ResumeSection = "work" | "projects" | "learning" | "summary" | "unassigned";
@@ -29,7 +30,7 @@ export async function parseResume(file: File): Promise<ResumePreview> {
   if (!file.size) throw new Error(messages.RESUME_EMPTY);
   if (file.size > MAX_RESUME_BYTES) throw new Error(messages.RESUME_FILE_TOO_LARGE);
   const result = await fetch(`http://127.0.0.1:8000/v1/profile/parse-resume?file_format=${extension}`, {
-    credentials: "include",
+    credentials: API_CREDENTIALS,
     method: "POST", body: file, cache: "no-store", signal: AbortSignal.timeout(25000),
     headers: { "Content-Type": extension === "pdf" ? "application/pdf" : "text/plain" },
   });

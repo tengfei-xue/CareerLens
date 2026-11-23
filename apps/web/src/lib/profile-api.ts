@@ -1,3 +1,4 @@
+import { API_CREDENTIALS } from "./api-credentials.ts";
 const API_ORIGIN = "http://127.0.0.1:8000";
 
 export type ProfileEntry = {
@@ -81,7 +82,7 @@ function profile(value: unknown): PersonalProfile {
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(`${API_ORIGIN}${path}`, {
     cache: "no-store",
-    credentials: "include",
+    credentials: API_CREDENTIALS,
     signal: AbortSignal.timeout(8000),
     ...init,
   });

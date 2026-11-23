@@ -1,3 +1,4 @@
+import { API_CREDENTIALS } from "./api-credentials.ts";
 import type { ProfileFact } from "./research-api.ts";
 
 const ORIGIN = "http://127.0.0.1:8000";
@@ -57,7 +58,7 @@ function fact(value: unknown): MemoryFact {
 }
 async function request(path: string, body?: unknown): Promise<unknown> {
   const response = await fetch(ORIGIN + "/v1/memory/facts" + path, {
-    cache: "no-store", credentials: "include", signal: AbortSignal.timeout(8000),
+    cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000),
     ...(body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   if (!response.ok) throw new MemoryApiError(response.status);

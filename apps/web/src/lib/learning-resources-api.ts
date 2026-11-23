@@ -1,3 +1,4 @@
+import { API_CREDENTIALS } from "./api-credentials.ts";
 const ORIGIN = process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type LearningContext = { provider: "github-public-repositories"; role_id: string; role_revision: number; profile_revision: number; topics: string[] };
@@ -21,7 +22,7 @@ function base(value: unknown, roleId: string) {
 function text(value: unknown, max: number): value is string { return typeof value === "string" && value.length <= max; }
 async function request(path: string, signal: AbortSignal | undefined, body?: object): Promise<unknown> {
   const response = await fetch(ORIGIN + path, {
-    cache: "no-store", credentials: "include", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
+    cache: "no-store", credentials: API_CREDENTIALS, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
     ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
   });
   if (!response.ok) throw new LearningApiError(response.status);

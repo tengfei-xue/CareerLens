@@ -1,3 +1,4 @@
+import { API_CREDENTIALS } from "./api-credentials.ts";
 import type { PreparationDeliverable } from "./roles-api";
 import { parseTaskInteraction, validateAnswerReceipt, type AnswerCommand, type SubmitAnswers, type TaskAnswer, type TaskInteraction, type TaskQuestion } from "./task-interaction.ts";
 import { parseTaskActivity } from "./task-activity.ts";
@@ -73,7 +74,7 @@ export type ResearchReport = {
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(`${API_ORIGIN}${path}`, {
     signal: AbortSignal.timeout(init?.method === "POST" ? 6000 : 8000),
-    credentials: "include",
+    credentials: API_CREDENTIALS,
     ...init,
     cache: "no-store",
   });

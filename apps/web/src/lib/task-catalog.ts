@@ -1,3 +1,4 @@
+import { API_CREDENTIALS } from "./api-credentials.ts";
 import { ApiError } from "./research-api.ts";
 import type { PreparationDeliverable } from "./roles-api.ts";
 
@@ -33,7 +34,7 @@ export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = ""
   if (dateTo) params.set("date_to", dateTo);
   params.set("timezone", timezone);
   const response = await fetch(`http://127.0.0.1:8000/v1/${resultsOnly ? "research-results" : "research-tasks"}?${params}`, {
-    cache: "no-store", credentials: "include", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
+    cache: "no-store", credentials: API_CREDENTIALS, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new ApiError(response.status);
   const data: unknown = await response.json();

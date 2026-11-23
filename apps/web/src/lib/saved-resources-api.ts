@@ -1,3 +1,4 @@
+import { API_CREDENTIALS } from "./api-credentials.ts";
 const ORIGIN = "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -52,7 +53,7 @@ function resource(value: unknown): SavedResource {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(ORIGIN + path, { cache: "no-store", credentials: "include", signal: AbortSignal.timeout(8000), ...init });
+  const response = await fetch(ORIGIN + path, { cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000), ...init });
   if (!response.ok) {
     let code: string | null = null;
     try {

@@ -105,7 +105,10 @@ class ModelProcessing(PlanningModel):
             not _adapter_pair(self.payload_version, self.adapter_version)
             or (self.provider, self.model) not in _MODEL_ROUTES
             or self.endpoint_id != _MODEL_ROUTES[self.provider, self.model][0]
-            or (self.provider == "siliconflow" and self.payload_version == "profile-report-payload-v2")
+            or (
+                self.provider == "siliconflow"
+                and self.payload_version == "profile-report-payload-v2"
+            )
         ):
             raise ValueError("model_config_invalid")
         return self
@@ -200,7 +203,10 @@ class ConsentConfig(PlanningModel):
             not _adapter_pair(self.payload_version, self.adapter_version)
             or (self.provider, self.model) not in _MODEL_ROUTES
             or self.thinking != _MODEL_ROUTES[self.provider, self.model][1]
-            or (self.provider == "siliconflow" and self.payload_version == "profile-report-payload-v2")
+            or (
+                self.provider == "siliconflow"
+                and self.payload_version == "profile-report-payload-v2"
+            )
             or self.data_categories != CATEGORIES
             or self.max_output_tokens != self.max_tokens
             or self.max_input_bytes != self.max_request_bytes

@@ -1632,7 +1632,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "worker_heartbeat": worker_presence,
             },
             "connections": {
-                "recruitment": "jobicy_public_engineering",
+                "recruitment": "jobicy_and_nowcoder_public",
                 # Capability declaration, not a live provider health probe.
                 "learning_search": "github_public_repositories",
             },

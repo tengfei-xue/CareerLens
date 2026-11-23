@@ -13,6 +13,20 @@ const DESCRIPTIONS: Record<OperationsView, string> = {
   connections: "查看招聘平台与学习资料检索的接入情况", exceptions: "查看当前运行风险与近 24 小时失败汇总",
 };
 type Detail = { title: string; body: string };
+const RECRUITMENT: Record<OperationsSnapshot["connections"]["recruitment"], { label: string; body: string }> = {
+  not_configured: {
+    label: "未接入",
+    body: "用户可手动添加岗位或导入支持的公开链接。",
+  },
+  jobicy_public_engineering: {
+    label: "Jobicy 公开技术岗位",
+    body: "Jobicy 提供国际远程技术岗位。最新获取状态可在目标岗位页查看。",
+  },
+  jobicy_and_nowcoder_public: {
+    label: "牛客与 Jobicy",
+    body: "牛客按求职方向和城市查找公开岗位，Jobicy 提供国际远程技术岗位。最新获取状态可在目标岗位页查看。BOSS 直聘支持公开链接导入或手动填写，自动推荐尚未接入。",
+  },
+};
 const SERVICES = [
   { key: "api", title: "API 服务", body: "当前管理请求已成功返回。此结果仅代表本次请求，不代表所有服务持续可用。" },
   { key: "worker_heartbeat", title: "Agent 任务工作器", body: "检查当前任务消息服务的工作器存活标记。消费任务队列的工作器每 5 秒刷新一次，停止后最多 20 秒过期。检测到表示近期至少有一个工作器响应，不保证每项任务成功；未检测到时请检查工作器是否启动、队列是否正确。检查失败时无法判断在线状态，请检查消息服务后刷新。" },
@@ -77,7 +91,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
       </> : null}
       {view === "overview" || view === "connections" ? <Panel title="外部连接" bodyFull>
         <div className="admin-table-wrap"><table className="data admin-table"><thead><tr><th scope="col">连接名称</th><th scope="col">状态</th><th scope="col">最近检查</th><th scope="col">操作</th></tr></thead><tbody>
-          {[{ title: "招聘平台连接", label: snapshot.connections.recruitment === "jobicy_public_engineering" ? "Jobicy 公开技术岗位" : "未接入", body: snapshot.connections.recruitment === "jobicy_public_engineering" ? "已提供 Jobicy 国际远程技术岗位发现能力，按已保存求职方向筛选并在本地对照个人背景。这里只说明支持范围，尚未执行来源连通性检查；实际可用性以目标岗位页获取结果为准。BOSS直聘、牛客自动推荐尚未连接，仍可导入支持的公开链接或手动填写。地区与工作许可需以招聘原页为准。" : "当前服务版本未提供自动发现连接器。用户仍可添加招聘信息或导入支持的岗位链接。" },
+          {[{ title: "招聘平台连接", ...RECRUITMENT[snapshot.connections.recruitment] },
             { title: "学习资料检索连接", label: snapshot.connections.learning_search === "github_public_repositories" ? "GitHub 公开仓库" : "未接入", body: snapshot.connections.learning_search === "github_public_repositories" ? "已提供按岗位技术方向检索 GitHub 公开仓库的能力。这里只说明支持范围，尚未执行来源连通性检查；实际可用性以学习资料页的检索结果为准。暂不覆盖全网资料，也没有定时更新。" : "当前服务版本未提供公开资料检索能力。已有资料版本和引用仍会保留。" }].map((item) => <tr key={item.title}><td>{item.title}</td><td><StatusLabel label={item.label} tone="gray" /></td><td className="admin-time">—</td><td><button className="admin-text-button" type="button" aria-label={`查看${item.title}接入说明`} onClick={() => showDetail(item)}>查看接入说明</button></td></tr>)}
         </tbody></table></div>
         {view === "connections" ? <div className="admin-ingestion"><h3>已有资料处理</h3><p>已保存 {snapshot.ingestion.sources} 项资料、{snapshot.ingestion.versions} 个版本；正在解析 {snapshot.ingestion.indexing} 个版本。</p></div> : null}

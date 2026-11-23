@@ -107,8 +107,11 @@ export default function RoleRecommendations({
       setNowcoder((current) => current ? { ...current, latest_run: run } : current);
     };
     async function poll(runId: string) {
-      for (let attempt = 0; attempt < 30 && active; attempt += 1) {
-        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+      const startedAt = Date.now();
+      const deadline = startedAt + 25 * 60 * 1000;
+      while (active && Date.now() < deadline) {
+        const delay = Date.now() - startedAt < 90_000 ? 3000 : 10000;
+        await new Promise((resolve) => window.setTimeout(resolve, delay));
         if (!active) return;
         const run = await fetchJobDiscoveryRun(runId);
         setRun(run);
@@ -306,8 +309,12 @@ export default function RoleRecommendations({
     <section className="nowcoder-recommendations" aria-labelledby="nowcoder-recommendations-title">
       <SectionHead title={<span id="nowcoder-recommendations-title">牛客公开岗位</span>}
         note={target ? `按“${target}”${city ? ` · ${city}` : ""}查找，匹配理由以公开岗位信息为准。` : "确认求职方向后，系统会自动查找公开岗位。"}
-        action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || currentRunActive} onClick={() => setNowcoderRefresh((value) => value + 1)}>{currentRunActive ? "后台查找中…" : nowcoderLoading ? "正在查找…" : "重新查找"}</button>} />
-      {nowcoderLoading || currentRunActive ? <p className="role-list-loading" role="status">牛客岗位正在后台查找，结果会在完成后自动更新。</p> : null}
+        action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
+          {nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
+        </button>} />
+      {nowcoderLoading || currentRunActive ? <p className="role-list-loading" role="status">
+        {nowcoderLoading ? "牛客岗位正在后台查找，结果会在完成后自动更新。" : "牛客岗位仍在后台查找，你可以点击检查进度。"}
+      </p> : null}
       {!ready || !intentReady ? <p className="role-list-loading" role="status">正在读取个人背景和求职方向…</p> : null}
       {intent?.status === "suggested" ? <p className="local-storage-note">确认上方系统整理的求职方向后，将开始牛客岗位查找。</p> : null}
       {intent?.status === "insufficient" ? <p className="local-storage-note">补充个人背景并确认求职方向后，系统才能开始查找。</p> : null}

@@ -18,7 +18,7 @@ function isDisabled(error: unknown): boolean {
 
 function message(error: unknown) {
   if (error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError")) {
-    return "背景资料服务暂不可用。你仍可以在新建研究里手工填写事实。";
+    return "背景资料服务暂不可用。你仍可以在个人背景中补充经历。";
   }
   return error instanceof Error ? error.message : "背景资料服务暂不可用，请稍后刷新。";
 }
@@ -115,7 +115,7 @@ export default function MemoryPage() {
       const saved = editing ? await correctMemory(editing, content) : await saveMemory(id, content);
       setFacts((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)].slice(0, 20));
       reset();
-      setNotice("已确认并保存背景事实。下次研究时仍需主动选择。");
+      setNotice("已保存。需要复用时，请在任务中选择这条记忆。");
     });
   }
 
@@ -126,11 +126,11 @@ export default function MemoryPage() {
       if (action === "delete") {
         await deleteMemory(fact);
         setFacts((rows) => rows.filter((row) => row.id !== fact.id));
-        setNotice("已删除当前背景事实正文。已复制到研究中的资料和已有报告仍保留。");
+        setNotice("已删除这条记忆的正文。已有任务中的资料和报告仍保留。");
       } else {
         const changed = await invalidateMemory(fact);
         setFacts((rows) => rows.map((row) => (row.id === changed.id ? changed : row)));
-        setNotice("已失效；这条事实不能再用于新研究。你可以纠正并重新确认。");
+        setNotice("已失效。纠正并重新确认后才可再次选用。");
       }
       if (editing?.id === fact.id) reset();
       setDecision(null);
@@ -194,8 +194,8 @@ export default function MemoryPage() {
     <>
       <PageHeader
         title="长期记忆"
-        subtitle="保存你确认过的经历，新建研究时可选择其中几条复制使用"
-        actions={<Link className="btn btn-primary" href="/research/new">新建研究</Link>}
+        subtitle="保存已确认的经历，需要时可在后续任务中选用。"
+        actions={<Link className="btn btn-primary" href="/research/new">新建准备</Link>}
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
@@ -204,7 +204,7 @@ export default function MemoryPage() {
       {disabled ? (
         <Panel title="用户已确认的记忆">
           <EmptyState title="当前没有已确认的记忆" actions={<Link className="btn btn-primary" href="/profile">改用本机背景草稿</Link>}>
-            长期记忆接口在当前运行时未启用；个人背景页的草稿保存在本浏览器，并在新建研究时带入。
+            长期记忆当前不可用。你仍可在个人背景中维护经历。
           </EmptyState>
         </Panel>
       ) : null}
@@ -216,7 +216,7 @@ export default function MemoryPage() {
       ) : null}
 
       {!disabled ? (
-        <div className="two-col">
+        <div className="two-col memory-layout">
           <div>{editor}</div>
           <div>
             <Panel
@@ -225,7 +225,7 @@ export default function MemoryPage() {
               headAction={<button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新资料</button>}
             >
               {busy && !loaded ? <LoadingRegion label="正在读取记忆事实…" /> : null}
-              {!loaded && !busy ? <p className="panel-empty">暂时无法读取已保存的资料。你仍可以在新建研究里手工填写背景。</p> : null}
+              {!loaded && !busy ? <p className="panel-empty">暂时无法读取已保存的记忆，请刷新资料后重试。</p> : null}
               {loaded && !facts.length && !busy ? <p className="panel-empty">还没有保存的背景事实。</p> : null}
               <ul className="memory-list">
                 {facts.map((item) => (
@@ -250,8 +250,8 @@ export default function MemoryPage() {
                     {decision?.fact.id === item.id ? (
                       <div className="memory-decision" role="group" aria-label="确认资料变更">
                         <p>{decision.action === "delete"
-                          ? "删除将清除这条背景事实的当前正文和原文片段，不能撤销。已复制到研究中的资料、已有报告和备份不会被追溯删除。"
-                          : "失效后不再允许用于新研究；已确认的研究保持原样。"}</p>
+                          ? "这将永久删除当前记忆的正文与原文片段。已有任务中的资料、报告和备份仍保留。"
+                          : "失效后无法在新任务中选择这条记忆。已确认的任务仍保留原资料。"}</p>
                         <div className="row">
                           <button type="button" className={decision.action === "delete" ? "btn btn-danger btn-sm" : "btn btn-primary btn-sm"} disabled={busy} onClick={() => void decide()}>
                             {decision.action === "delete" ? "确认删除正文" : "确认失效"}
@@ -270,7 +270,7 @@ export default function MemoryPage() {
                 </nav>
               ) : null}
               <CapabilityGap>
-                记忆事实只能由你手动确认后保存；研究计划里通过选择器复制使用，不会被自动改写。
+                记忆由你确认后保存。需要时可在任务中手动选择。
               </CapabilityGap>
             </Panel>
           </div>

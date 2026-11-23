@@ -955,6 +955,10 @@ table.data td strong,
   align-items: start;
 }
 
+@media (max-width: 1000px) {
+  .memory-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);

@@ -530,7 +530,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             SELECT platform,platform_job_id,title,company,city,salary,requirements,duties,career,
                 source_url,fetched_at,deliver_end,status,created_at,updated_at
             FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner
-              AND (:success_started IS NULL OR fetched_at>=:success_started)
+              AND fetched_at >= COALESCE(CAST(:success_started AS timestamptz), '-infinity')
               AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
             ORDER BY fetched_at DESC,platform_job_id LIMIT 100
             """),

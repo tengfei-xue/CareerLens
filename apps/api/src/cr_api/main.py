@@ -693,6 +693,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             in {
                 "unsupported_url",
                 "invalid_url",
+                "robots_disallowed",
                 "job_details_not_found",
                 "not_html",
                 "unsafe_address",
@@ -705,6 +706,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         messages = {
             "unsupported_url": "Only public BOSS直聘 and 牛客 HTTPS job pages are supported",
             "invalid_url": "The recruitment URL is invalid",
+            "robots_disallowed": "The platform does not permit automated reading of this page; enter the job details manually",
+            "robots_unavailable": "The platform's access policy could not be verified; enter the job details manually",
             "redirect_denied": "The page redirected; open the latest recruitment link and try again",
             "job_unavailable": "This job page is unavailable or has expired",
             "job_details_not_found": "Could not identify job details; enter them manually",

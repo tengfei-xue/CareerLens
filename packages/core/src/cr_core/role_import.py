@@ -14,6 +14,10 @@ from cr_core.sources.snapshot import SourceError
 
 ALLOWED_HOSTS = frozenset({"www.zhipin.com", "www.nowcoder.com", "nowcoder.com"})
 MAX_RESPONSE_BYTES = 1_000_000
+MAX_ROBOTS_BYTES = 512_000
+USER_AGENT = "CR-PersonalAgent/0.1"
+ROBOTS_CACHE_SECONDS = 3600
+_robots_cache: dict[str, tuple[float, str]] = {}
 
 
 class RoleImportError(ValueError):
@@ -213,6 +217,116 @@ def _validate_url(url: str) -> tuple[str, str, str]:
     return host, addresses[0], parsed.path + (("?" + parsed.query) if parsed.query else "")
 
 
+def _robots_groups(document: str):
+    groups = []
+    agents = []
+    rules = []
+    has_rules = False
+    for raw in document.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line or ":" not in line:
+            continue
+        name, value = (part.strip() for part in line.split(":", 1))
+        name = name.lower()
+        if name == "user-agent" and value:
+            if has_rules:
+                groups.append((agents, rules))
+                agents, rules, has_rules = [], [], False
+            agents.append(value.lower())
+        elif name in {"allow", "disallow"} and agents:
+            has_rules = True
+            if value:
+                rules.append((name == "allow", value))
+    if agents:
+        groups.append((agents, rules))
+    return groups
+
+
+def _robots_allows(document: str, user_agent: str, target: str) -> bool:
+    agent = user_agent.split("/", 1)[0].lower()
+    groups = _robots_groups(document)
+    matching = [
+        (len(name), rules)
+        for names, rules in groups
+        for name in names
+        if name == "*" or name in agent
+    ]
+    if not matching:
+        return True
+    specificity = max(score for score, _ in matching)
+    candidates = []
+    for score, rules in matching:
+        if score != specificity:
+            continue
+        for allowed, pattern in rules:
+            terminal = pattern.endswith("$")
+            expression = "^" + re.escape(pattern[:-1] if terminal else pattern).replace(r"\*", ".*")
+            expression += "$" if terminal else ".*"
+            if re.match(expression, target):
+                rule_specificity = len(pattern.rstrip("$")) - pattern.count("*")
+                candidates.append((rule_specificity, allowed))
+    if not candidates:
+        return True
+    longest = max(score for score, _ in candidates)
+    return any(allowed for score, allowed in candidates if score == longest)
+
+
+def _read_robots(host: str, address: str) -> str:
+    cached = _robots_cache.get(host)
+    now = time.monotonic()
+    if cached and now - cached[0] < ROBOTS_CACHE_SECONDS:
+        return cached[1]
+    connection = http.client.HTTPSConnection(host, timeout=5)
+    raw_socket = socket.create_connection((address, 443), timeout=5)
+    response = None
+    try:
+        connection.sock = ssl.create_default_context().wrap_socket(raw_socket, server_hostname=host)
+        connection.sock.settimeout(5)
+        connection.request(
+            "GET",
+            "/robots.txt",
+            headers={
+                "Accept": "text/plain",
+                "Accept-Encoding": "identity",
+                "User-Agent": USER_AGENT,
+            },
+        )
+        response = connection.getresponse()
+        if 300 <= response.status < 400:
+            raise RoleImportError("robots_unavailable")
+        if response.status in {404, 410}:
+            document = ""
+        elif response.status != 200:
+            raise RoleImportError("robots_unavailable")
+        elif (
+            response.getheader("Content-Type", "").split(";", 1)[0].strip().lower() != "text/plain"
+        ):
+            raise RoleImportError("robots_unavailable")
+        elif response.getheader("Content-Encoding", "identity").lower() != "identity":
+            raise RoleImportError("robots_unavailable")
+        else:
+            size = response.getheader("Content-Length")
+            if size is not None and (
+                not re.fullmatch(r"[0-9]{1,12}", size) or int(size) > MAX_ROBOTS_BYTES
+            ):
+                raise RoleImportError("robots_unavailable")
+            body = response.read(MAX_ROBOTS_BYTES + 1)
+            if len(body) > MAX_ROBOTS_BYTES:
+                raise RoleImportError("robots_unavailable")
+            document = body.decode("utf-8", errors="strict")
+        _robots_cache[host] = (time.monotonic(), document)
+        return document
+    except RoleImportError:
+        raise
+    except (UnicodeDecodeError, OSError, http.client.HTTPException, ssl.SSLError) as exc:
+        raise RoleImportError("robots_unavailable") from exc
+    finally:
+        if response is not None:
+            response.close()
+        connection.close()
+        raw_socket.close()
+
+
 def _read_html(host: str, address: str, target: str) -> bytes:
     connection = http.client.HTTPSConnection(host, timeout=5)
     raw_socket = socket.create_connection((address, 443), timeout=5)
@@ -227,7 +341,7 @@ def _read_html(host: str, address: str, target: str) -> bytes:
             headers={
                 "Accept": "text/html",
                 "Accept-Encoding": "identity",
-                "User-Agent": "CR-PersonalAgent/0.1",
+                "User-Agent": USER_AGENT,
             },
         )
         response = connection.getresponse()
@@ -277,6 +391,8 @@ def _read_html(host: str, address: str, target: str) -> bytes:
 def parse_role_url(url: str) -> dict[str, str | None]:
     host, address, target = _validate_url(url)
     try:
+        if not _robots_allows(_read_robots(host, address), USER_AGENT, target):
+            raise RoleImportError("robots_disallowed")
         html = _read_html(host, address, target).decode("utf-8", errors="strict")
     except RoleImportError:
         raise

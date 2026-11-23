@@ -203,6 +203,8 @@ export default function RolesPage() {
     } catch (cause) {
       const reasons: Record<string, string> = {
         UNSUPPORTED_URL: "暂只支持 BOSS直聘、牛客的 HTTPS 公开岗位链接。",
+        ROBOTS_DISALLOWED: "招聘平台不允许自动读取此页面，请手动填写岗位信息。",
+        ROBOTS_UNAVAILABLE: "暂时无法核实招聘平台的页面访问规则，请手动填写岗位信息。",
         REDIRECT_DENIED: "页面发生跳转，请打开招聘页面后复制最终链接。",
         JOB_UNAVAILABLE: "岗位已下架或链接已失效。",
         SOURCE_TIMEOUT: "招聘页面读取超时。",

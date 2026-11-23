@@ -19,26 +19,20 @@ from dataclasses import dataclass
 from typing import Any
 
 BLOCKED_URL_PATTERNS: tuple[str, ...] = (
-    "*zhipin-security/*",
-    "*risk-detection*",
-    "*browser-check*",
-    "*sdk/patas*",
-    "*sdk/warlock*",
-    "*sdk/ka/*",
+    # Risk-control verdict pages only: when the site decides this session must
+    # stop, aborting the redirect surfaces a classified error. The site's own
+    # security scripts are allowed to run so its handshake completes normally.
     "*web/common/403*",
     "*web/common/nonsupport*",
     "*web/user/safe/verify*",
     "*web/passport/zp/403*",
     "*web/passport/zp/verify*",
-    "*web/passport/zp/security*",
     "*web/passport/cm/*",
 )
 SILENCED_URL_PATTERNS: tuple[str, ...] = (  # telemetry answered with 204
     "*logapi.zhipin.com/*",
     "*apm-fe.zhipin.com/*",
-    "*warlock.zhipin.com/*",
     "*shink.zhipin.com/*",
-    "*z.zhipin.com/*",
 )
 LIST_API = "/wapi/zpgeek/search/joblist.json"
 SEARCH_PAGE = "https://www.zhipin.com/web/geek/jobs"
@@ -108,8 +102,9 @@ async def collect_job_pages(
     partial = False
     launch_options: dict[str, Any] = {
         "headless": headless,
-        # pipe transport: no local TCP debugging port is ever opened.
-        "args": ["--remote-debugging-pipe", "--disable-blink-features=AutomationControlled"],
+        # Playwright always transports CDP over stdio pipes; no local TCP
+        # debugging port is ever opened, so page-level port probes cannot see it.
+        "args": ["--disable-blink-features=AutomationControlled"],
     }
     if browser_executable:
         launch_options["executable_path"] = browser_executable
@@ -128,11 +123,11 @@ async def collect_job_pages(
             await context.add_init_script(PAGE_GUARD_SCRIPT)
             page = await context.new_page()
             await context.route(
-                lambda url: any(url.match(pattern) for pattern in BLOCKED_URL_PATTERNS),
+                lambda url: any(pattern in url for pattern in BLOCKED_URL_PATTERNS),
                 lambda route: route.abort(),
             )
             await context.route(
-                lambda url: any(url.match(pattern) for pattern in SILENCED_URL_PATTERNS),
+                lambda url: any(pattern in url for pattern in SILENCED_URL_PATTERNS),
                 lambda route: route.fulfill(status=204, body=""),
             )
 
@@ -140,12 +135,22 @@ async def collect_job_pages(
             await page.goto(
                 search_url, timeout=navigation_timeout_ms, wait_until="domcontentloaded"
             )
-            try:
-                await page.wait_for_url(
-                    lambda url: "security" not in url and "verify" not in url,
-                    timeout=12000,
-                )
-            except Exception:
+            # The page drives its own token handshake (code 37 -> security page
+            # -> back). Wait until the token cookie lands; risk-control verdict
+            # pages end this run with a classified reason instead of bypasses.
+            token_ready = False
+            for _ in range(24):  # ~120s budget for the handshake round trips
+                cookies = {cookie["name"] for cookie in await context.cookies()}
+                if "__zp_stoken__" in cookies:
+                    token_ready = True
+                    break
+                current_url = page.url
+                if "403" in current_url:
+                    raise BrowserCollectorError("access_denied")
+                if "verify" in current_url:
+                    raise BrowserCollectorError("verification_required")
+                await page.wait_for_timeout(5000)
+            if not token_ready:
                 raise BrowserCollectorError("security_check_required")
 
             for index in range(pages):

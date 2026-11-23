@@ -7,10 +7,12 @@ import Icon from "../ui/icon";
 import PrimaryNav from "./primary-nav";
 import AccountMenu from "./account-menu";
 import AdminShell from "./admin-shell";
+import { PendingPlanNav } from "./pending-plan-nav";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const [navOpen, setNavOpen] = useState(false);
+  const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <small>Personal Agent</small>
           </span>
         </Link>
-        <PrimaryNav pathname={pathname} onNavigate={() => setNavOpen(false)} />
+        <PrimaryNav pathname={pathname} pendingPlanPath={pendingPlanPath} onNavigate={() => setNavOpen(false)} />
       </aside>
 
       <div className="main-column">
@@ -53,7 +55,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="content" id="workspace-content" tabIndex={-1} ref={mainRef}>
-          {children}
+          <PendingPlanNav.Provider value={setPendingPlanPath}>{children}</PendingPlanNav.Provider>
         </main>
       </div>
     </div>

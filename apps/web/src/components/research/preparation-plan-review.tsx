@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { usePendingPlanNav } from "../shell/pending-plan-nav";
 import PreparationSteps from "./preparation-steps";
 import TaskQuestions from "./task-questions";
 import { answerLabels, type TaskInteraction } from "../../lib/task-interaction";
@@ -42,6 +43,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const answerRound = plan.snapshot.schema_version === "profile-plan-v2" ? plan.snapshot.answer_round : undefined;
   const answerBatches = plan.snapshot.schema_version === "profile-plan-v2" ? plan.snapshot.answer_batches : undefined;
   const pending = plan.snapshot.plan.status === "pending_confirmation";
+  usePendingPlanNav(plan.task_id, pending);
   const adapterVersion = modelConsent?.processing.adapter_version;
   const providerName = modelConsent?.processing.provider === "siliconflow" ? "硅基流动" : "DeepSeek";
   const checkQuestions = pending && ((adapterVersion === "deepseek-strict-preparation-report-v4" && !answerRound) ||

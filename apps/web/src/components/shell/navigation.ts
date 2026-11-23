@@ -17,8 +17,8 @@ export const NAV_GROUPS = [
 export const SETTINGS: NavItem = { href: "/settings", label: "设置", icon: "gear" };
 export const PRIMARY_NAV = [NEW_PREPARATION, ...NAV_GROUPS.flatMap((group) => group.items), SETTINGS];
 
-export function currentNavItem(pathname: string): NavItem | undefined {
-  if (pathname === "/research/new" || /^\/research\/[^/]+\/plan$/.test(pathname)) return NEW_PREPARATION;
+export function currentNavItem(pathname: string, pendingPlanPath?: string | null): NavItem | undefined {
+  if (pathname === "/research/new" || (pathname === pendingPlanPath && /^\/research\/[^/]+\/plan$/.test(pathname))) return NEW_PREPARATION;
   if (/^\/research\/[^/]+\/(report|sources)(\/|$)/.test(pathname)) {
     return PRIMARY_NAV.find((item) => item.href === "/results");
   }

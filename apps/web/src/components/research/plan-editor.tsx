@@ -1,5 +1,7 @@
 "use client";
 
+import { usePendingPlanNav } from "../shell/pending-plan-nav";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import MemoryPicker from "./memory-picker";
@@ -88,6 +90,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
   }
 
   const pending = plan?.snapshot.plan.status === "pending_confirmation";
+  usePendingPlanNav(initialTaskId, reviewOnly && plan?.task_id === initialTaskId && pending);
   const dirty = !!plan && JSON.stringify(content) !== JSON.stringify(plan.snapshot.plan.content);
   const request = plan?.snapshot.request;
   const atLimit = !!plan && plan.snapshot.plan.revision >= 20;

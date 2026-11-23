@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PlanEditor from "../../../../components/research/plan-editor";
 import PreparationPlanReview from "../../../../components/research/preparation-plan-review";
 import TaskTabs from "../../../../components/research/task-tabs";
+import { usePendingPlanNav } from "../../../../components/shell/pending-plan-nav";
 import Icon from "../../../../components/ui/icon";
 import PageHeader from "../../../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
@@ -21,6 +22,8 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
   const [modelPlan, setModelPlan] = useState<ModelPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  usePendingPlanNav(taskId, !loading && !modelPlan?.snapshot.preparation &&
+    modelPlan?.snapshot.plan.status === "pending_confirmation");
   const readEpoch = useRef(0);
   const load = useCallback(async () => {
     const epoch = ++readEpoch.current;

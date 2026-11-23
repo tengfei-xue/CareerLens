@@ -7,8 +7,8 @@ import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, type NavItem } f
 
 export { currentNavItem, PRIMARY_NAV } from "./navigation";
 
-export default function PrimaryNav({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
-  const active = currentNavItem(pathname)?.href;
+export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { pathname: string; pendingPlanPath?: string | null; onNavigate?: () => void }) {
+  const active = currentNavItem(pathname, pendingPlanPath)?.href;
   function itemLink(item: NavItem, className = "nav-link") {
     return (
       <Link key={item.href} className={className} href={item.href} aria-label={item.label}

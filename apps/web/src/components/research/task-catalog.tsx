@@ -98,10 +98,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             { value: "", label: "全部成果类型" }, { value: "gap_report", label: "能力差距分析" },
             { value: "skill_recommendations", label: "技能提升建议" }, { value: "interview_checklist", label: "面试检查清单" },
           ]} /> : null}
-          <label className="visually-hidden" htmlFor="catalog-date-from">开始日期</label>
-          <input id="catalog-date-from" className="filter-select" type="date" aria-label="开始日期" value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} />
-          <label className="visually-hidden" htmlFor="catalog-date-to">结束日期</label>
-          <input id="catalog-date-to" className="filter-select" type="date" aria-label="结束日期" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} />
+          <div className="catalog-date-range" role="group" aria-label="日期范围">
+            <label className="visually-hidden" htmlFor="catalog-date-from">开始日期</label>
+            <input id="catalog-date-from" className="filter-select" type="date" aria-label="开始日期" value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} />
+            <label className="visually-hidden" htmlFor="catalog-date-to">结束日期</label>
+            <input id="catalog-date-to" className="filter-select" type="date" aria-label="结束日期" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} />
+          </div>
           {hasFilters ? <button className="btn btn-ghost btn-sm" type="button" onClick={clearFilters}>清除筛选</button> : null}
           <ToolbarSpacer />
           <button className="btn btn-secondary btn-sm" type="button" disabled={loading} onClick={() => void load()}>刷新</button>

@@ -18,6 +18,7 @@
 .task-recovery form { margin-top: 20px; }
 .task-catalog-table .row-title { color: var(--ink); text-decoration: none; }
 .task-catalog-table .row-title:hover { text-decoration: underline; }
+.catalog-date-range { display: flex; flex: none; align-items: center; gap: var(--space-2); }
 .tabs .tab[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; opacity: .7; }
 @media (min-width: 721px) {
   .rail { align-items: stretch; }

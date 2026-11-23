@@ -110,6 +110,7 @@ from cr_core.roles import RoleError, SaveUserRole, get_role, list_roles, save_ro
 from cr_core.saved_resources import (
     SavedResourceError,
     SaveResource,
+    active_saved_urls,
     get_saved_resource,
     list_saved_resources,
     remove_resource,
@@ -1102,8 +1103,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         nonlocal next_learning_search
         require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
         context = await run_in_threadpool(
-            get_role_preparation_context, engine, controlled_identity(request), payload.role_id
+            get_role_preparation_context, engine, identity, payload.role_id
         )
         topics = discovery_topics(context)
         topic = payload.topic or next(iter(topics), None)
@@ -1118,8 +1120,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         next_learning_search = time.monotonic() + 10
         async with learning_search_slots:
             result = await run_in_threadpool(search_learning_repositories, topic)
+        items = result["items"]
+        saved = await run_in_threadpool(
+            active_saved_urls, engine, identity, [item["url"] for item in items]
+        )
         return {
             **result,
+            "items": [{**item, "saved": item["url"] in saved} for item in items],
             "role_id": payload.role_id,
             "role_revision": context["role"]["revision"],
             "profile_revision": context["profile"]["revision"],

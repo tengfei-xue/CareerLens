@@ -203,6 +203,21 @@ def get_saved_resource(engine, identity: WorkspaceContext, resource_id: UUID) ->
         return _view(row) if row else None
 
 
+def active_saved_urls(engine, identity: WorkspaceContext, urls: list[str]) -> set[str]:
+    if not urls:
+        return set()
+    with workspace_session(engine, identity, read_only=True) as session:
+        return set(
+            session.scalars(
+                select(SavedResource.url).where(
+                    *_owned(identity),
+                    SavedResource.removed_at.is_(None),
+                    SavedResource.url.in_(urls),
+                )
+            )
+        )
+
+
 def _lock(session, identity):
     session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),

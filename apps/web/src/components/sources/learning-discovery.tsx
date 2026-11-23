@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import { discoverLearningResources, fetchLearningContext, learningErrorMessage, type LearningContext, type LearningResource, type LearningResults } from "../../lib/learning-resources-api";
-import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
+import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 
 export default function LearningDiscovery() {
@@ -17,7 +17,6 @@ export default function LearningDiscovery() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
-  const [saved, setSaved] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
@@ -55,14 +54,23 @@ export default function LearningDiscovery() {
     finally { if (!request.signal.aborted) { busy.current = false; setLoading(false); } }
   }
   async function save(item: LearningResource) {
-    if (saving) return;
+    if (saving || item.saved) return;
     setSaving(item.url); setNotice("");
     const id = saveIds.current.get(item.url) ?? crypto.randomUUID(); saveIds.current.set(item.url, id);
+    function markSaved(message: string) {
+      saveIds.current.delete(item.url);
+      setResults((current) => current && { ...current, items: current.items.map((candidate) =>
+        candidate.url === item.url ? { ...candidate, saved: true } : candidate) });
+      setNotice(message);
+    }
     try {
       await saveResource(id, { expected_revision: 0, title: item.title.slice(0,160), url: item.url, category: "开源资料",
         note: item.description, tags: results ? [results.topic] : [], source_id: null, source_version_id: null });
-      setSaved((current) => new Set([...current, item.url])); setNotice("已加入我的收藏。");
-    } catch (cause) { setNotice(resourceErrorMessage(cause)); }
+      markSaved("已加入我的收藏。");
+    } catch (cause) {
+      if (cause instanceof ResourceApiError && cause.code === "SAVED_RESOURCE_DUPLICATE_URL") markSaved("已在我的收藏中。");
+      else setNotice(resourceErrorMessage(cause));
+    }
     finally { setSaving(null); }
   }
 
@@ -97,8 +105,8 @@ export default function LearningDiscovery() {
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="learning-resource-title">{item.title}</a>
           <p>{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="learning-meta">{item.language ?? "未标注语言"} · 仓库更新 {item.updated_at.slice(0,10)}</span>
-        </div><button type="button" className="btn btn-secondary" disabled={saving !== null || saved.has(item.url)} onClick={() => void save(item)}>
-          {saved.has(item.url) ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</button></li>)}
+        </div><button type="button" className="btn btn-secondary" disabled={saving !== null || item.saved} onClick={() => void save(item)}>
+          {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</button></li>)}
       </ul>}
       <p className="learning-note">候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
     </div> : null}

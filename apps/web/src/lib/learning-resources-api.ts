@@ -1,7 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type LearningContext = { provider: "github-public-repositories"; role_id: string; role_revision: number; profile_revision: number; topics: string[] };
-export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string };
+export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
 export type LearningResults = Omit<LearningContext, "topics"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
 export class LearningApiError extends Error {
   readonly status: number;
@@ -44,8 +44,9 @@ export async function discoverLearningResources(roleId: string, topic: string, s
     if (!text(item.title, 201) || !/^[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(item.title) ||
         [".", ".."].includes(item.title.split("/")[1]!) || item.url !== "https://github.com/" + item.title ||
         !text(item.description, 600) || !(item.language === null || text(item.language, 80)) ||
-        !text(item.updated_at, 40) || !Number.isFinite(Date.parse(item.updated_at))) throw new Error("资料链接或内容无法识别");
-    return { title: item.title, url: item.url as string, description: item.description, language: item.language as string | null, updated_at: item.updated_at };
+        !text(item.updated_at, 40) || !Number.isFinite(Date.parse(item.updated_at)) ||
+        typeof item.saved !== "boolean") throw new Error("资料链接或内容无法识别");
+    return { title: item.title, url: item.url as string, description: item.description, language: item.language as string | null, updated_at: item.updated_at, saved: item.saved };
   });
   if (new Set(items.map((item) => item.url.toLowerCase())).size !== items.length) throw new Error("资料结果重复");
   return { provider: "github-public-repositories", role_id: roleId, role_revision: row.role_revision as number, profile_revision: row.profile_revision as number,

@@ -10,7 +10,8 @@ COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
 RUN uv venv && \
-    uv pip install --no-index --find-links=/wheels --require-hashes -r requirements.txt && \
+    uv pip install --no-index --find-links=/wheels setuptools==84.2.1 && \
+    uv pip install --no-index --find-links=/wheels --no-build-isolation-package jieba --require-hashes -r requirements.txt && \
     uv pip install --no-index --find-links=/wheels hatchling==1.32.4 && \
     uv pip install --no-index --find-links=/wheels --no-deps --no-build-isolation ./packages/core ./apps/api ./apps/worker
 COPY alembic.ini memory-alembic.ini ./

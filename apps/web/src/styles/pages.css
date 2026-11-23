@@ -1792,7 +1792,6 @@
 .nowcoder-job-main details p { margin:6px 0 0; white-space:pre-wrap; line-height:1.6; }
 .nowcoder-job-match { display:grid; gap:6px; color:var(--ink-secondary); font-size:var(--text-12); }
 .nowcoder-job-match strong { color:var(--ink); font-weight:var(--weight-section); }
-.nowcoder-job-row > .link-action { white-space:nowrap; font-size:var(--text-12); }
 .job-intent-confirm { display:grid; gap:18px; padding:18px; border:1px solid var(--line-strong); background:var(--paper); }
 .job-intent-candidates { display:flex; flex-wrap:wrap; gap:8px; }
 .job-intent-candidates .btn { justify-content:flex-start; text-align:left; }
@@ -1832,7 +1831,6 @@
   .role-discovery-row-actions { grid-column:1 / -1; justify-self:start; }
   .role-discovery-actions { flex-direction:row; align-items:center; flex-wrap:wrap; }
   .nowcoder-job-row { grid-template-columns:minmax(0,1fr) minmax(160px,.7fr); gap:12px 18px; }
-  .nowcoder-job-row > .link-action { grid-column:1 / -1; }
 }
 @media(max-width:600px) {
   .role-discovery-scope { flex-direction:column; padding:14px; gap:12px; }
@@ -1846,7 +1844,6 @@
   .role-discovery-list > li { grid-template-columns:minmax(0,1fr); padding:20px 12px; }
   .role-discovery-row-actions { grid-column:auto; }
   .nowcoder-job-row { grid-template-columns:minmax(0,1fr); padding:15px 12px; }
-  .nowcoder-job-row > .link-action { grid-column:auto; justify-self:start; min-height:44px; align-content:center; }
   .role-discovery-title, .role-discovery-reason button, .role-discovery-row-actions .btn { min-height:44px; }
   .job-intent-confirm { padding:14px; }
   .job-intent-actions > .btn { min-height:44px; }

@@ -121,6 +121,7 @@ from cr_core.sources.jobs.storage import (
     create_discovery_run,
     get_discovery_run,
     get_job_discovery_snapshot,
+    save_nowcoder_role,
 )
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import (
@@ -130,10 +131,18 @@ from cr_core.tenancy import (
     workspace_session,
 )
 from cr_core.worker_presence import read_worker_presence
-from fastapi import APIRouter, FastAPI, Header, Query, Request
+from fastapi import APIRouter, FastAPI, Header, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+    field_validator,
+)
 from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
 from redis.backoff import NoBackoff
@@ -172,6 +181,12 @@ class CreateJobDiscovery(BaseModel):
         if value is not None and not value.strip():
             raise ValueError("value must contain non-whitespace characters")
         return value
+
+
+class SaveNowcoderRole(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    request_id: UUID = Field(strict=False)
+    fetched_at: AwareDatetime = Field(strict=False)
 
 
 class PersonalDeletionRequest(BaseModel):
@@ -482,6 +497,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "/v1/admin/",
                     "/v1/learning-resources/",
                     "/v1/roles/",
+                    "/v1/jobs/",
                     "/v1/workspaces/",
                 )
             )
@@ -656,7 +672,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def job_discovery_error(request: Request, exc: JobDiscoveryError):
         status = (
             404
-            if exc.code == "run_not_found"
+            if exc.code in {"run_not_found", "job_posting_not_found"}
             else 409
             if exc.code.endswith(("conflict", "required", "limit", "query", "in_progress"))
             else 503
@@ -1342,6 +1358,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             content=result,
             headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
+    @app.post("/v1/jobs/nowcoder/{job_id}/save")
+    async def save_current_nowcoder_role(
+        job_id: Annotated[int, Path(ge=1, le=999999999999)],
+        payload: SaveNowcoderRole,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            save_nowcoder_role,
+            engine,
+            controlled_identity(request),
+            job_id,
+            payload.fetched_at,
+            payload.request_id,
         )
 
     @app.post("/v1/roles/discover")

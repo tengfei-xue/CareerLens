@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from cr_core.role_discovery import save_discovered_role
 from cr_core.sources.jobs.model import DiscoveryBatch
 from cr_core.tenancy import WorkspaceContext, personal_data_operation, workspace_session
 
@@ -34,6 +35,51 @@ class JobDiscoveryError(ValueError):
     def __init__(self, code: str):
         self.code = code
         super().__init__(code)
+
+
+@personal_data_operation()
+def save_nowcoder_role(
+    engine: Engine, identity: WorkspaceContext, job_id: int, fetched_at: datetime, request_id: UUID
+) -> dict:
+    with workspace_session(engine, identity, read_only=True) as session:
+        posting = (
+            session.execute(
+                text("""
+                SELECT title, company, city, requirements, duties, source_url, fetched_at
+                FROM job_postings
+                WHERE workspace_id=:workspace AND owner_id=:owner AND platform='nowcoder'
+                  AND platform_job_id=:job_id AND status <> 'expired'
+                  AND (deliver_end IS NULL OR deliver_end > transaction_timestamp())
+                """),
+                {"workspace": identity.workspace_id, "owner": identity.actor_id, "job_id": job_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+    if posting is None:
+        raise JobDiscoveryError("job_posting_not_found")
+    if posting["fetched_at"] != fetched_at:
+        raise JobDiscoveryError("job_posting_version_conflict")
+    requirements = posting["requirements"]
+    if len(requirements) <= 12000 - len("任职要求\n"):
+        requirements = "任职要求\n" + requirements
+    duties_heading = "\n\n岗位职责\n"
+    remaining = 12000 - len(requirements) - len(duties_heading)
+    description = requirements
+    if remaining > 0:
+        description += duties_heading + posting["duties"][:remaining]
+    return save_discovered_role(
+        engine,
+        identity,
+        {
+            "title": posting["title"],
+            "company": posting["company"],
+            "location": posting["city"][:120] or None,
+            "source_url": posting["source_url"],
+            "description": description,
+        },
+        request_id,
+    )
 
 
 def _input_digest(query: str, city: str | None, limit: int) -> str:

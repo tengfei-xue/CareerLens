@@ -6,7 +6,7 @@ import { SectionHead } from "./ui/page-header";
 import SideDrawer from "./ui/overlays";
 import { EmptyState, ErrorNotice } from "./ui/states";
 import { TextField } from "./ui/form";
-import { createJobDiscovery, discoverRoles, fetchJobDiscovery, fetchJobDiscoveryRun, fetchRoles, RoleApiError, saveDiscoveredRole, type DiscoveredRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type RoleDiscovery, type RoleRecord } from "../lib/roles-api";
+import { createJobDiscovery, discoverRoles, fetchJobDiscovery, fetchJobDiscoveryRun, fetchRoles, RoleApiError, saveDiscoveredRole, saveNowcoderRole, type DiscoveredRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type JobPostingRecommendation, type RoleDiscovery, type RoleRecord } from "../lib/roles-api";
 
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
@@ -15,6 +15,8 @@ function failure(cause: unknown): string {
     ROLE_DISCOVERY_RATE_LIMITED: "来源请求较频繁，请稍后再试。",
     ROLE_DISCOVERY_CANDIDATE_NOT_FOUND: "此岗位已不在最新来源中，请刷新推荐或查看招聘原页。",
     ROLE_DISCOVERY_CANDIDATE_CHANGED: "招聘原文已更新，请关闭详情并更新推荐，核对新内容后再加入。",
+    JOB_POSTING_NOT_FOUND: "这份牛客岗位已过期或不可读取，请更新推荐后再试。",
+    JOB_POSTING_VERSION_CONFLICT: "这份牛客岗位内容已更新，请刷新推荐后核对新内容。",
   };
   return cause instanceof RoleApiError && cause.code && messages[cause.code]
     ? messages[cause.code]! : "暂时无法读取招聘来源，请稍后重试。";
@@ -177,29 +179,32 @@ export default function RoleRecommendations({
     setConfirming(false);
   }
 
-  async function save(item: DiscoveredRole) {
+  async function save(item: DiscoveredRole | JobPostingRecommendation) {
     if (saveBusy.current) return;
-    saveBusy.current = true; setSaving(item.provider_id); setSaveError(null);
-    const requestId = identities.current.get(item.provider_id) ?? crypto.randomUUID();
-    identities.current.set(item.provider_id, requestId);
+    const key = item.source_url;
+    saveBusy.current = true; setSaving(key); setSaveError(null);
+    const requestId = identities.current.get(key) ?? crypto.randomUUID();
+    identities.current.set(key, requestId);
     try {
-      const role = await saveDiscoveredRole(item.provider_id, requestId, item.candidate_sha256);
-      setSaved((previous) => ({ ...previous, [item.provider_id]: role }));
+      const role = "platform_job_id" in item
+        ? await saveNowcoderRole(item, requestId)
+        : await saveDiscoveredRole(item.provider_id, requestId, item.candidate_sha256);
+      setSaved((previous) => ({ ...previous, [key]: role }));
       onSaved();
     } catch (cause) {
-      setSaveError(cause instanceof RoleApiError && ["ROLE_DISCOVERY_CANDIDATE_NOT_FOUND", "ROLE_DISCOVERY_CANDIDATE_CHANGED"].includes(cause.code ?? "")
+      setSaveError(cause instanceof RoleApiError && ["ROLE_DISCOVERY_CANDIDATE_NOT_FOUND", "ROLE_DISCOVERY_CANDIDATE_CHANGED", "JOB_POSTING_NOT_FOUND", "JOB_POSTING_VERSION_CONFLICT"].includes(cause.code ?? "")
         ? failure(cause) : "保存结果尚未确认，请重试。重复保存不会覆盖已有岗位。");
     } finally { saveBusy.current = false; setSaving(null); }
   }
 
-  function actions(item: DiscoveredRole) {
-    const record = saved[item.provider_id] ?? knownRoles.find((role) => role.source_url === item.source_url);
+  function actions(item: DiscoveredRole | JobPostingRecommendation) {
+    const record = saved[item.source_url] ?? knownRoles.find((role) => role.source_url === item.source_url);
     if (record?.archived) return <p className="role-discovery-saved" role="status">此岗位已归档，可在“我的岗位 → 已归档”恢复。</p>;
     return record ? <div className="role-discovery-actions">
       <span className="role-discovery-saved" role="status">已加入我的岗位</span>
       <Link className="link-action" href={"/roles/" + record.id}>查看能力差距</Link>
       <Link className="btn btn-primary btn-sm" href={"/research/new?roleId=" + record.id}>设置面试准备</Link>
-    </div> : <button className="btn btn-secondary btn-sm" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.provider_id ? "正在保存…" : "加入我的岗位"}</button>;
+    </div> : <button className="btn btn-secondary btn-sm" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</button>;
   }
 
   const needle = query.trim().toLocaleLowerCase();
@@ -234,7 +239,7 @@ export default function RoleRecommendations({
     </div>
     {result ? <p className="role-discovery-freshness">来源获取于 {new Date(result.checked_at).toLocaleString("zh-CN")} · 来源每小时缓存 · 当前仅覆盖该来源的部分公开岗位</p> : null}
     {loading ? <p className="role-list-loading" role="status">正在获取公开岗位并对照个人背景…</p> : null}
-    {error ? <ErrorNotice title={result ? "本次更新未完成，以下保留上次结果" : "推荐岗位暂不可用"}>{error}</ErrorNotice> : null}
+    {error ? <ErrorNotice title={result ? "Jobicy 本次更新未完成，以下保留上次结果" : "Jobicy 岗位暂不可用"}>{error}</ErrorNotice> : null}
     {nowcoderError ? <ErrorNotice title="牛客岗位状态暂不可用" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重试</button>}>{nowcoderError}</ErrorNotice> : null}
     {latestRun?.status === "partial" ? <p className="role-discovery-freshness" role="status">本次查找部分完成：已读取 {latestRun.scanned_count} 条，跳过 {latestRun.skipped_count} 条异常页面；其余岗位仍可查看。</p> : null}
     {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
@@ -316,7 +321,7 @@ export default function RoleRecommendations({
             <details><summary>查看岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
           </div>
           <div className="nowcoder-job-match"><strong>匹配方向：{nowcoder?.last_success_run?.query || target || "未记录"}</strong><span>薪酬：{item.salary || "招聘方未公开"}</span></div>
-          <a className="link-action" href={item.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a>
+          <div className="role-discovery-row-actions">{actions(item)}</div>
         </li>
       ))}</ul> : nowcoder && !nowcoderLoading && !currentRunActive ? <EmptyState
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}

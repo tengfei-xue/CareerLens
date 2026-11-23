@@ -420,7 +420,7 @@ export type JobPostingRecommendation = {
   source_url: string;
   fetched_at: string;
   deliver_end: string | null;
-  status: "active" | "expired";
+  status: "active" | "expired" | "unknown";
 };
 
 export type JobDiscoveryPlatform = {
@@ -456,21 +456,30 @@ function jobPosting(value: unknown): JobPostingRecommendation {
   if (data.platform !== "nowcoder" || !Number.isSafeInteger(data.platform_job_id) ||
       (data.platform_job_id as number) <= 0 || !nonempty(data.title, 120) ||
       !(data.company === null || typeof data.company === "string" && data.company.length <= 120) ||
-      !(data.city === null || typeof data.city === "string" && data.city.length <= 120) ||
+      !(data.city === null || typeof data.city === "string" && Array.from(data.city).length <= 500) ||
       !(data.salary === null || typeof data.salary === "string" && data.salary.length <= 120) ||
       typeof data.requirements !== "string" || data.requirements.length > 12000 ||
       typeof data.duties !== "string" || data.duties.length > 12000 ||
       !(data.career === null || typeof data.career === "string" && data.career.length <= 120) ||
       typeof data.source_url !== "string" || !timestamp(data.fetched_at) ||
       !(data.deliver_end === null || timestamp(data.deliver_end)) ||
-      !["active", "expired"].includes(String(data.status))) {
+      !["active", "expired", "unknown"].includes(String(data.status))) {
     throw new Error("岗位推荐格式无法识别");
   }
-  const source = new URL(data.source_url);
-  if (source.protocol !== "https:" || source.hostname !== "www.nowcoder.com" || source.username || source.password) {
+  if (data.source_url !== `https://www.nowcoder.com/jobs/detail/${data.platform_job_id}`) {
     throw new Error("岗位来源链接无法识别");
   }
   return data as unknown as JobPostingRecommendation;
+}
+
+export async function saveNowcoderRole(item: JobPostingRecommendation, requestId: string): Promise<RoleRecord> {
+  const result = role(await request(`/v1/jobs/nowcoder/${item.platform_job_id}/save`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: requestId, fetched_at: item.fetched_at }),
+  }));
+  if (result.source_url !== item.source_url) throw new Error("岗位保存结果与原岗位不一致");
+  return result;
 }
 
 export async function fetchJobDiscovery(): Promise<JobDiscoverySnapshot> {

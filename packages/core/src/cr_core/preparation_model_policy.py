@@ -41,6 +41,8 @@ def load_preparation_model_policy(settings: Settings) -> PreparationModelPolicy 
         if len(content) > 65536:
             raise ValueError("policy_too_large")
         policy = PreparationModelPolicy.model_validate_json(content)
+        if policy.config.provider != "siliconflow":
+            raise ValueError("policy_provider_retired")
         artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)
         if artifact_hashes is None or any(
             getattr(policy.config, key) != digest for key, digest in artifact_hashes().items()

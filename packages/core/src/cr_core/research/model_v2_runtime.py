@@ -108,10 +108,10 @@ def _snapshot(lease: RunLease) -> ModelPlanSnapshot:
 
 
 def _model_api_key(provider: str) -> SecretStr | None:
-    # Read only from the process environment. Never logged, never echoed, never
-    # persisted. A missing key is fail-closed: the transport refuses to send.
-    name = {"deepseek": "DEEPSEEK_API_KEY", "siliconflow": "SILICONFLOW_API_KEY"}[provider]
-    value = os.environ.get(name)
+    # Historical bindings remain readable, but cannot authorize a new request.
+    if provider != "siliconflow":
+        return None
+    value = os.environ.get("SILICONFLOW_API_KEY")
     if not value:
         return None
     return SecretStr(value)

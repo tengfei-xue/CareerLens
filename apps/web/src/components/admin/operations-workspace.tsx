@@ -24,7 +24,7 @@ const RECRUITMENT: Record<OperationsSnapshot["connections"]["recruitment"], { la
   },
   jobicy_and_nowcoder_public: {
     label: "牛客与 Jobicy",
-    body: "牛客按求职方向和城市查找公开岗位，Jobicy 提供国际远程技术岗位。最新获取状态可在目标岗位页查看。BOSS 直聘支持公开链接导入或手动填写，自动推荐尚未接入。",
+    body: "牛客按求职方向和城市查找公开岗位，Jobicy 提供国际远程技术岗位。最新获取状态可在目标岗位页查看。BOSS 直聘暂无授权数据源，不支持自动发现；仍支持公开链接导入或手动填写。",
   },
 };
 const SERVICES = [

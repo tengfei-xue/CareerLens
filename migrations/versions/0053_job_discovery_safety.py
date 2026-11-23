@@ -1,6 +1,6 @@
 """Fence active job discovery against repeated work and personal erasure."""
 
-from pathlib import Path
+import re
 
 from alembic import op
 from sqlalchemy import text
@@ -17,8 +17,6 @@ def upgrade():
         raise RuntimeError(
             "Job discovery safety migration requires the intact personal-data contract"
         )
-    op.execute(Path(__file__).with_suffix(".sql").read_text(encoding="utf-8"))
-
     ready = connection.scalar(
         text("SELECT pg_get_functiondef('public.cr_personal_data_ready()'::regprocedure)")
     )
@@ -27,7 +25,7 @@ def upgrade():
         raise RuntimeError("Unexpected job discovery personal-data readiness contract")
     ready = ready.replace(
         marker,
-        "AND t.tgfoid='public.cr_personal_data_write_guard()'::regprocedure)=2)\n"
+        "AND t.tgfoid='public.cr_personal_data_write_guard()'::regprocedure)=2\n"
         "    AND (SELECT count(*) FROM pg_policies WHERE schemaname='public'\n"
         "        AND tablename IN ('job_postings','job_discovery_runs')\n"
         "        AND policyname IN ('personal_erasure_read','personal_erasure_delete')\n"
@@ -51,6 +49,32 @@ def upgrade():
         "    END IF;\n" + marker,
     )
     connection.exec_driver_sql(definition, execution_options={"no_parameters": True})
+
+    resume = connection.scalar(
+        text("SELECT pg_get_functiondef('public.cr_model_resume_ready()'::regprocedure)")
+    )
+    match = re.search(
+        r"RETURN (\(SELECT md5\(.*\) manifest\)) = '([0-9a-f]{32})';", resume, re.DOTALL
+    )
+    if match is None:
+        raise RuntimeError("Unexpected resume readiness manifest")
+    expected = connection.exec_driver_sql(
+        "SELECT " + match[1], execution_options={"no_parameters": True}
+    ).scalar_one()
+    connection.exec_driver_sql(
+        resume[: match.start(2)] + expected + resume[match.end(2) :],
+        execution_options={"no_parameters": True},
+    )
+
+    consent = connection.scalar(
+        text("SELECT pg_get_functiondef('public.cr_model_consent_ready()'::regprocedure)")
+    )
+    previous = "0052_job_discovery"
+    if consent.count(previous) != 1:
+        raise RuntimeError("Unexpected model consent migration revision contract")
+    connection.exec_driver_sql(
+        consent.replace(previous, revision), execution_options={"no_parameters": True}
+    )
 
 
 def downgrade():

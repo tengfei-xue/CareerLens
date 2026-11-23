@@ -76,12 +76,10 @@ def create_discovery_run(
     with workspace_session(engine, identity) as session:
         session.execute(
             text("""
-            SELECT 1 FROM memberships
-            WHERE workspace_id=:workspace AND user_id=:owner
-            FOR UPDATE
+            SELECT pg_advisory_xact_lock(hashtextextended(:owner_key, 1397312841))
             """),
-            {"workspace": identity.workspace_id, "owner": identity.actor_id},
-        ).first()
+            {"owner_key": f"{identity.workspace_id}:{identity.actor_id}"},
+        )
         row = (
             session.execute(
                 text("""

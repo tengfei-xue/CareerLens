@@ -1,0 +1,15 @@
+services:
+  api:
+    environment:
+      CR_PREPARATION_MODEL_POLICY_FILE: /run/secrets/cr-preparation-model-policy.json
+    volumes:
+      - type: bind
+        source: ${CR_PREPARATION_MODEL_POLICY_HOST_PATH:?set the protected SiliconFlow policy path}
+        target: /run/secrets/cr-preparation-model-policy.json
+        read_only: true
+        bind:
+          create_host_path: false
+
+  worker:
+    environment:
+      SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:?set SILICONFLOW_API_KEY for the worker}

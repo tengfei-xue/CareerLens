@@ -25,9 +25,11 @@ from cr_core.sources.jobs.model import DiscoveryBatch, JobRecord, JobStatus
 
 NOWPICK_SITEMAP_URL = "https://www.nowcoder.com/sitemap/nowpick/sitemap.xml"
 DETAIL_URL = "https://www.nowcoder.com/jobs/detail/{job_id}"
-MAX_SITEMAP_PAGES = 20
+MAX_SITEMAP_PAGES = 5
 MAX_LISTINGS = 5000
 MAX_RESULTS = 100
+MAX_DETAIL_REQUESTS = 160
+MAX_DISCOVERY_SECONDS = 800
 REQUEST_TIMEOUT_SECONDS = 30
 DETAIL_INTERVAL_SECONDS = 5
 _STATE_RE = re.compile(r"window\.__INITIAL_STATE__\s*=\s*")
@@ -381,9 +383,17 @@ class NowcoderJobAdapter:
         records: list[JobRecord] = []
         scanned = 0
         skipped = 0
+        started_at = time.monotonic()
+        partial = False
         last_detail_request = 0.0
         for job_id in job_ids:
             if len(records) >= limit:
+                break
+            if (
+                scanned >= MAX_DETAIL_REQUESTS
+                or time.monotonic() - started_at >= MAX_DISCOVERY_SECONDS
+            ):
+                partial = True
                 break
             if last_detail_request:
                 elapsed = time.monotonic() - last_detail_request
@@ -405,4 +415,4 @@ class NowcoderJobAdapter:
             if city_key and city_key not in {value.casefold() for value in record.city.split("/")}:
                 continue
             records.append(record)
-        return DiscoveryBatch(tuple(records), scanned, skipped)
+        return DiscoveryBatch(tuple(records), scanned, skipped, partial)

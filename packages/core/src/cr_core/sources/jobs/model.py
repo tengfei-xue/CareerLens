@@ -31,3 +31,4 @@ class DiscoveryBatch:
     records: tuple[JobRecord, ...]
     scanned_count: int
     skipped_count: int
+    partial: bool = False

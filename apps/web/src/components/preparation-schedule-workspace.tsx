@@ -92,8 +92,16 @@ export default function PreparationScheduleWorkspace() {
       const next = await operation();
       setPlan(next); setPreview(null); setNotice(message); setFeedbackSaved(feedback);
       if (feedback && next.availability && next.items.some((item) => item.status === "suggested" && !item.user_override)) {
-        setAvailability(next.availability);
-        try { setPreview(await previewSchedule(next.revision, next.availability)); }
+        try {
+          const proposed = await previewSchedule(next.revision, next.availability);
+          if (proposed.changes.length || proposed.unscheduled.length || proposed.conflicts.length) {
+            setAvailability(next.availability);
+            setPreview(proposed);
+          } else {
+            setNotice(message + "剩余安排无需调整。");
+            setFeedbackSaved(false);
+          }
+        }
         catch { setError("练习记录已保存，剩余安排暂时无法预览。你可以稍后重新预览。"); }
       }
       return true;

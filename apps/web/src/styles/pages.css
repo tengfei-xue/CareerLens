@@ -1049,7 +1049,7 @@
 .task-activity-list .observation-body { min-width: 0; }
 .task-activity-list .observation-body strong { font-size: var(--text-13); font-weight: var(--weight-section); }
 @media (max-width: 640px) {
-  .task-activity-tools { align-items: flex-start; }
+  .task-activity-tools { flex-direction: column; align-items: stretch; }
   .task-activity-actions { width: 100%; align-items: end; }
   .task-activity-filter { flex: 1; }
   .task-activity-filter .control { width: 100%; }

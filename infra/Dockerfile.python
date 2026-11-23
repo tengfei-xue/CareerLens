@@ -2,15 +2,16 @@ FROM python:3.13.2-slim-bookworm@sha256:6b3223eb4d93718828223966ad316909c39813de
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_NO_DEV=1
 WORKDIR /app
 RUN pip install --no-cache-dir uv==0.11.14
-COPY pyproject.toml uv.lock .python-version ./
+COPY --chmod=0644 pyproject.toml uv.lock .python-version ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
 RUN uv sync --locked --no-dev --no-editable
-COPY alembic.ini memory-alembic.ini ./
+COPY --chmod=0644 alembic.ini memory-alembic.ini ./
 COPY migrations ./migrations
 COPY scripts ./scripts
-RUN groupadd --gid 10001 cr && useradd --uid 10001 --gid cr --no-create-home cr
+RUN chmod -R a+rX migrations scripts && \
+    groupadd --gid 10001 cr && useradd --uid 10001 --gid cr --no-create-home cr
 ENV PATH="/app/.venv/bin:$PATH"
 USER 10001:10001
 CMD ["uvicorn", "cr_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

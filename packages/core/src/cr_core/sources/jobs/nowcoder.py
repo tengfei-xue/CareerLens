@@ -96,14 +96,17 @@ def _valid_nowcoder_url(url: str) -> tuple[str, int] | None:
             or parsed.username is not None
             or parsed.password is not None
             or parsed.port is not None
-            or parsed.query
             or parsed.fragment
             or parsed.netloc != "www.nowcoder.com"
         ):
             return None
         detail = _DETAIL_PATH_RE.fullmatch(parsed.path)
         if detail:
+            if parsed.query not in {"", "urlSource=sitemap"}:
+                return None
             return "detail", int(detail.group(1))
+        if parsed.query:
+            return None
         if _SITEMAP_PATH_RE.fullmatch(parsed.path) or parsed.path == "/sitemap/nowpick/sitemap.xml":
             return "sitemap", 0
     except ValueError:

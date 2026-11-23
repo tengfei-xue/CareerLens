@@ -29,7 +29,7 @@ addopts = "-ra"
 markers = [
   "integration: requires the dedicated S1 infrastructure",
   "local_model: requires explicitly configured verified local model files; never downloads",
-  "live_source: accesses one fixed public GitHub raw commit only when CR_RUN_LIVE_SOURCE=1; default no network",
+  "live_source: accesses an explicitly opted-in public source only when CR_RUN_LIVE_SOURCE=1; default no network",
 ]
 
 [tool.ruff]

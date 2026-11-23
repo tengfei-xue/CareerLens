@@ -114,6 +114,9 @@ services:
     image: cr-s1-web:local
     build:
       context: ../apps/web
+      args:
+        NEXT_PUBLIC_API_ORIGIN: ${NEXT_PUBLIC_API_ORIGIN:-}
+        NEXT_PUBLIC_CR_AUTH_MODE: ${NEXT_PUBLIC_CR_AUTH_MODE:-}
     environment:
       CR_API_ORIGIN: http://api:8000
     ports: ["127.0.0.1:3000:3000"]

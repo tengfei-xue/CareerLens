@@ -1,7 +1,6 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
+import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import type { ProfileFact } from "./research-api.ts";
 
-const ORIGIN = "http://127.0.0.1:8000";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type MemoryFact = ProfileFact & {

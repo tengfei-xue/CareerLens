@@ -4,6 +4,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
+ARG NEXT_PUBLIC_API_ORIGIN
+ARG NEXT_PUBLIC_CR_AUTH_MODE
 RUN npm run build
 
 FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS runtime

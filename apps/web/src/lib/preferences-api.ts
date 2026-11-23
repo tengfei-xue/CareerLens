@@ -1,5 +1,4 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
-const ORIGIN = "http://127.0.0.1:8000";
+import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 export const TIMEZONES = [
   { value: "Asia/Shanghai", label: "中国标准时间 · 上海" },
   { value: "Asia/Hong_Kong", label: "香港时间" },

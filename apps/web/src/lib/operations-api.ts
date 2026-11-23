@@ -1,5 +1,4 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
-const API_ORIGIN = "http://127.0.0.1:8000";
+import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 const STATUSES = new Set(["queued", "running", "waiting_user", "paused", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled"]);
 export type OperationsAccess = { allowed: boolean; scope: "current_workspace"; identity_mode: "controlled_local" };
 export type OperationsSnapshot = {

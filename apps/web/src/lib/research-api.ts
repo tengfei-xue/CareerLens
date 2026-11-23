@@ -1,11 +1,10 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
+import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import type { PreparationDeliverable } from "./roles-api";
 import { parseTaskInteraction, validateAnswerReceipt, type AnswerCommand, type SubmitAnswers, type TaskAnswer, type TaskInteraction, type TaskQuestion } from "./task-interaction.ts";
 import { parseTaskActivity } from "./task-activity.ts";
 import { parsePreparationReport, type PreparationReport } from "./preparation-report.ts";
 import { parseModelRecovery, parseRecoveryAttempt, parseRecoveryReceipt, type ModelRecoveryAttempt } from "./model-recovery.ts";
 
-const API_ORIGIN = "http://127.0.0.1:8000";
 
 export class ApiError extends Error {
   readonly status: number;

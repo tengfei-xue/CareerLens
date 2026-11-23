@@ -1,5 +1,4 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
-const ORIGIN = process.env.NEXT_PUBLIC_API_ORIGIN ?? "http://127.0.0.1:8000";
+import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type LearningContext = { provider: "github-public-repositories"; role_id: string; role_revision: number; profile_revision: number; topics: string[] };
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string };

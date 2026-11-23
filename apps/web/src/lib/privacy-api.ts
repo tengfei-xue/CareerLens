@@ -1,5 +1,4 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
-const ORIGIN = "http://127.0.0.1:8000";
+import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const MAX_BYTES = 16 * 1024 * 1024;
 export type PersonalExport = { blob: Blob; filename: string };
 

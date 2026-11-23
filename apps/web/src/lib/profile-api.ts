@@ -1,5 +1,4 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
-const API_ORIGIN = "http://127.0.0.1:8000";
+import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 
 export type ProfileEntry = {
   id: string;

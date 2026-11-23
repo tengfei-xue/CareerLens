@@ -1,5 +1,4 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
-const ORIGIN = "http://127.0.0.1:8000";
+import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const COUNT_KEYS = [
   "profile_versions", "role_versions", "preparation_drafts", "saved_resources",
   "preferences", "preparation_schedules", "tasks", "task_answers", "runs", "reports", "task_events",

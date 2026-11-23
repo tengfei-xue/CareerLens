@@ -1,7 +1,6 @@
-import { API_CREDENTIALS } from "./api-credentials.ts";
+import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import { TIMEZONES, type DisplayTimezone } from "./preferences-api.ts";
 
-const ORIGIN = "http://127.0.0.1:8000";
 export type Availability = { timezone: DisplayTimezone; start_date: string; target_date: string; daily_minutes: number; weekly_minutes: number; preferred_weekdays: number[] };
 export type ScheduleItem = { id: string; title: string; instructions: string; estimated_minutes: number; priority: number; origin: "manual" | "report"; status: "suggested" | "accepted" | "completed" | "skipped"; scheduled_date: string | null; user_override: boolean; completion_note: string; completed_at: string | null; source_task_id: string | null; source_report_id: string | null };
 export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; capacity?: { limit: number; used: number; removed: number } };

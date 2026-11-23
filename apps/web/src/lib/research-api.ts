@@ -244,14 +244,15 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
 }
 
 export type ModelPlanLookupStatus = "pending_confirmation" | "confirmed" | "rejected";
+type ModelRoute =
+  | { provider: "deepseek"; model: "deepseek-flash"; endpoint_id: "deepseek-beta-chat-completions" }
+  | { provider: "siliconflow"; model: "deepseek-ai/DeepSeek-V4.1-Flash"; endpoint_id: "siliconflow-chat-completions" };
+
 export type ModelPlanConsent = {
   consent_version: "model-consent-v1";
   purpose: "bounded_job_report";
   data_categories: readonly string[];
-  processing: {
-    provider: "deepseek";
-    model: "deepseek-flash";
-    endpoint_id: "deepseek-beta-chat-completions";
+  processing: ModelRoute & {
     graph_version: "research-model-v2";
     payload_version: "profile-report-payload-v2" | "preparation-report-payload-v3" | "preparation-report-payload-v4" | "preparation-report-payload-v5";
     adapter_version: "deepseek-strict-profile-report-v2" | "deepseek-strict-preparation-report-v3" | "deepseek-strict-preparation-report-v4" | "deepseek-strict-preparation-report-v5";
@@ -395,12 +396,19 @@ function modelPlan(value: unknown): ModelPlan {
   }
   const revision = safeInteger(d.revision, 1, 20);
   const planStatus = modelPlanStatus(d.plan_status);
+  const { provider, model, endpoint_id } = processing;
+  let route: ModelRoute;
+  if (provider === "deepseek" && model === "deepseek-flash" && endpoint_id === "deepseek-beta-chat-completions") {
+    route = { provider, model, endpoint_id };
+  } else if (provider === "siliconflow" && model === "deepseek-ai/DeepSeek-V4.1-Flash" && endpoint_id === "siliconflow-chat-completions") {
+    route = { provider, model, endpoint_id };
+  } else {
+    throw new Error("Invalid response");
+  }
   if (certificateString(consent.consent_version) !== "model-consent-v1" ||
       certificateString(consent.purpose) !== "bounded_job_report" ||
       !Array.isArray(consent.data_categories) || consent.data_categories.length !== MODEL_PLAN_CATEGORIES.length ||
       !consent.data_categories.every((value, index) => value === MODEL_PLAN_CATEGORIES[index]) ||
-      processing.provider !== "deepseek" || processing.model !== "deepseek-flash" ||
-      processing.endpoint_id !== "deepseek-beta-chat-completions" ||
       processing.graph_version !== "research-model-v2" ||
       !([["profile-report-payload-v2", "deepseek-strict-profile-report-v2"],
         ["preparation-report-payload-v3", "deepseek-strict-preparation-report-v3"],
@@ -451,9 +459,7 @@ function modelPlan(value: unknown): ModelPlan {
     purpose: "bounded_job_report",
     data_categories: [...MODEL_PLAN_CATEGORIES],
     processing: {
-      provider: "deepseek",
-      model: "deepseek-flash",
-      endpoint_id: "deepseek-beta-chat-completions",
+      ...route,
       graph_version: "research-model-v2",
       payload_version: payloadVersion,
       adapter_version: adapterVersion,

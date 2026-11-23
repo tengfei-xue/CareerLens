@@ -43,6 +43,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const answerBatches = plan.snapshot.schema_version === "profile-plan-v2" ? plan.snapshot.answer_batches : undefined;
   const pending = plan.snapshot.plan.status === "pending_confirmation";
   const adapterVersion = modelConsent?.processing.adapter_version;
+  const providerName = modelConsent?.processing.provider === "siliconflow" ? "硅基流动" : "DeepSeek";
   const checkQuestions = pending && ((adapterVersion === "deepseek-strict-preparation-report-v4" && !answerRound) ||
     (adapterVersion === "deepseek-strict-preparation-report-v5" && !answerBatches));
   const needsQuestions = checkQuestions && interaction?.available !== false;
@@ -151,15 +152,15 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <div><Icon name="clock" size={17} /><span><small>本次任务时长上限</small><strong>{binding.time_budget_seconds / 60} 分钟</strong></span></div>
         {pending ? <Link href={editHref} className="review-edit">修改设置<Icon name="chevron" size={13} /></Link> : null}</div>
       <p className="review-limit-note"><Icon name="info" size={15} />{modelConsent ? "本次由 AI 结合个人背景生成面试准备建议，不作为能力测评。背景未提到不代表你不会，建议与参考资料需自行核对。" : "本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。"}</p>
-      {modelConsent ? <p className="review-limit-note">DeepSeek · {modelConsent.processing.model} · 最多 {modelConsent.limits.request_limit} 次模型请求 · 费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}</p> : null}
+      {modelConsent ? <p className="review-limit-note">{providerName} · {modelConsent.processing.model} · 最多 {modelConsent.limits.request_limit} 次模型请求 · 费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}</p> : null}
       {answerRound ? <details className="review-source-details" open><summary>查看已补充的经历（{answerRound.answers.length} 项）</summary>
-        <p>确认本版方案后，下列回答会随本次请求发送给 DeepSeek。</p>
+        <p>确认本版方案后，下列回答会随本次请求发送给 {providerName}。</p>
         <ol>{answerRound.questions.map((q, index) => {
           const answer = answerRound.answers[index];
           return <li key={q.id}><strong>{q.requirement}</strong><p>{answerLabels[answer.status]}{answer.detail ? `：${answer.detail}` : ""}</p></li>;
         })}</ol></details> : null}
       {answerBatches ? <details className="review-source-details" open><summary>查看已补充的经历（{supplementalAnswerCount} 项，{answerBatches.length} 批）</summary>
-        <p>确认本版方案后，下列全部批次回答会随本次请求发送给 DeepSeek。</p>
+        <p>确认本版方案后，下列全部批次回答会随本次请求发送给 {providerName}。</p>
         {answerBatches.map((batch) => <section key={batch.round_id}>
           <h3>第 {batch.batch_no} 批</h3>
           <ol>{batch.questions.map((q, index) => {
@@ -193,7 +194,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><button className="btn btn-icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></button></div>
       <p>{modelConsent ? "用于结合你的个人背景与目标岗位，生成所选的面试准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
       <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段、准备问题和选定的公开资料。</dd>
-        <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 DeepSeek（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
+        <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
         <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>
         <dt>保存与确认</dt><dd>任务方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>
         {modelConsent ? <><dt>费用与授权有效期</dt><dd>费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}，实际费用取决于使用量。授权有效期：<time dateTime={modelConsent.valid_from}>{new Date(modelConsent.valid_from).toLocaleString("zh-CN")}</time> 至 <time dateTime={modelConsent.expires_at}>{new Date(modelConsent.expires_at).toLocaleString("zh-CN")}</time>。</dd></> : null}

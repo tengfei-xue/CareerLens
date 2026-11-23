@@ -132,7 +132,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
           </label> : null}
         </fieldset></li>;
       })}</ol>
-      <div className="question-footer"><p>回答仅用于本次准备，不会自动改写个人背景。{review ? " 审阅并确认新版方案后，回答才会发给 DeepSeek。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
+      <div className="question-footer"><p>回答仅用于本次准备，不会自动改写个人背景。{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
         <div className="page-actions">
           <button className="btn btn-secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</button>
           <button className="btn btn-primary" type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</button>

@@ -35,13 +35,17 @@ class DeepSeekHTTPTransport:
 
     async def send(self, payload: bytes, config: GenerationConfig) -> bytes:
         if not config.allow_network:
+            payload = None
             raise GenerationError("model_network_disabled", outcome="not_sent")
         if config.api_key is None:
+            payload = None
             raise GenerationError("model_key_required", outcome="not_sent")
         key = config.api_key.get_secret_value()
         if not key or len(key) > 4096 or any(not 33 <= ord(char) <= 126 for char in key):
+            key = payload = None
             raise GenerationError("model_key_invalid", outcome="not_sent")
         if not isinstance(payload, bytes) or len(payload) > config.max_request_bytes:
+            key = payload = None
             raise GenerationError("model_input_too_large", outcome="not_sent")
         # Configurable limits are capped by the outer, absolute async deadline.
         timeout = httpx.Timeout(
@@ -52,6 +56,7 @@ class DeepSeekHTTPTransport:
         )
         stage = "before_headers"
         provider = "siliconflow" if config.model == SILICONFLOW_MODEL else "deepseek"
+        failure: GenerationError | asyncio.CancelledError
         try:
             async with asyncio.timeout(config.total_timeout):
                 async with httpx.AsyncClient(
@@ -104,11 +109,11 @@ class DeepSeekHTTPTransport:
                                 )
                             data.extend(chunk)
                         return bytes(data)
-        except GenerationError:
-            raise
+        except GenerationError as exc:
+            failure = GenerationError(exc.code, outcome=exc.outcome)
         except asyncio.CancelledError:
             logger.warning("model_request_cancelled provider=%s stage=%s", provider, stage)
-            raise
+            failure = asyncio.CancelledError()
         except (TimeoutError, httpx.TimeoutException) as exc:
             if isinstance(exc, httpx.ConnectTimeout):
                 stage = "connect"
@@ -120,6 +125,11 @@ class DeepSeekHTTPTransport:
                 stage = "response_headers"
             logger.warning("model_transport_timeout provider=%s stage=%s", provider, stage)
             # Even a connect timeout is conservatively unknown; no auto replay.
-            raise GenerationError("model_timeout_unknown", outcome="unknown") from None
+            failure = GenerationError("model_timeout_unknown", outcome="unknown")
         except (httpx.HTTPError, OSError):
-            raise GenerationError("model_result_unknown", outcome="unknown") from None
+            failure = GenerationError("model_result_unknown", outcome="unknown")
+        finally:
+            key = payload = client = response = data = chunk = content_type = length = None
+        # Raise outside the handler so the HTTP library's request and frames
+        # cannot be reached through the public exception's context.
+        raise failure from None

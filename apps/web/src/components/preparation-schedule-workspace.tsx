@@ -11,6 +11,14 @@ import { TIMEZONES } from "../lib/preferences-api";
 import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, validDay, type Availability, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 
 type Draft = { id: string; title: string; estimated_minutes: number; priority: number; scheduled_date: string };
+const scheduleTabs = [
+  { value: "today", label: "今天" },
+  { value: "week", label: "本周" },
+  { value: "future", label: "后续安排" },
+  { value: "pending", label: "待安排" },
+  { value: "all", label: "全部" },
+] as const;
+type ScheduleTab = (typeof scheduleTabs)[number]["value"];
 const weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const statuses = { suggested: "系统建议", accepted: "已安排", completed: "已完成", skipped: "已跳过" };
 const reasons: Record<string, string> = { exceeds_daily_budget: "超过单日可投入时间", insufficient_capacity: "准备期内时间不足", outside_preferred_days: "已有安排不在偏好日", daily_budget_exceeded: "已有安排超过单日预算", weekly_budget_exceeded: "已有安排超过本周预算" };
@@ -39,7 +47,7 @@ export default function PreparationScheduleWorkspace() {
   const [notice, setNotice] = useState("");
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState("week");
+  const [tab, setTab] = useState<ScheduleTab>("week");
   const [local, setLocal] = useState<LocalItem[]>([]);
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [preview, setPreview] = useState<SchedulePreview | null>(null);
@@ -61,8 +69,8 @@ export default function PreparationScheduleWorkspace() {
     void reload();
     return () => { requestVersion.current += 1; };
   }, [reload]);
-  useEffect(() => { setTab(requestedView && ["today", "week", "pending", "all"].includes(requestedView) ? requestedView : "week"); }, [requestedView]);
-  function selectTab(value: string) {
+  useEffect(() => { setTab(scheduleTabs.find(({ value }) => value === requestedView)?.value ?? "week"); }, [requestedView]);
+  function selectTab(value: ScheduleTab) {
     setTab(value);
     const url = new URL(window.location.href);
     url.searchParams.set("view", value);
@@ -98,7 +106,17 @@ export default function PreparationScheduleWorkspace() {
     setIsNew(!item); setEditing({ id: item?.id ?? crypto.randomUUID(), title: item?.title ?? "", estimated_minutes: item?.estimated_minutes ?? 30, priority: item?.priority ?? 2, scheduled_date: item?.scheduled_date ?? "" });
   }
   const week = plan ? scheduleWeek(plan.today) : null;
-  const visible = (plan?.items ?? []).filter((item) => tab === "all" || (tab === "today" ? item.scheduled_date === plan?.today : tab === "week" ? item.scheduled_date && week && item.scheduled_date >= week.start && item.scheduled_date <= week.end : (!item.scheduled_date || item.scheduled_date < plan!.today) && !["completed", "skipped"].includes(item.status)))
+  const visible = (plan?.items ?? []).filter(({ scheduled_date: date, status }) => {
+    if (!plan || !week) return false;
+    const open = status === "accepted" || status === "suggested";
+    switch (tab) {
+      case "all": return true;
+      case "today": return date === plan.today;
+      case "week": return !!date && date >= week.start && date <= week.end;
+      case "future": return open && !!date && date > week.end;
+      case "pending": return open && (!date || date < plan.today);
+    }
+  })
     .sort((a, b) => (a.scheduled_date ?? "9999").localeCompare(b.scheduled_date ?? "9999") || a.priority - b.priority);
   const plannedMinutes = (plan?.items ?? []).filter((i) => i.scheduled_date && week && i.scheduled_date >= week.start && i.scheduled_date <= week.end && i.status !== "skipped" && (i.scheduled_date >= plan!.today || i.status === "completed")).reduce((sum, i) => sum + i.estimated_minutes, 0);
   const pending = (plan?.items ?? []).filter((i) => (!i.scheduled_date || i.scheduled_date < plan!.today) && !["completed", "skipped"].includes(i.status)).length;
@@ -134,12 +152,13 @@ export default function PreparationScheduleWorkspace() {
         <button className="btn btn-secondary" disabled={busy} onClick={() => updateAvailability(config ?? initialAvailability(plan.today))}>调整时间与安排</button>
       </section>
       <div className="schedule-toolbar"><div className="tabs" role="tablist" aria-label="计划时间范围" onKeyDown={(event) => {
-        const values = ["today", "week", "pending", "all"];
-        const next = event.key === "Home" ? 0 : event.key === "End" ? 3 : event.key === "ArrowRight" ? (values.indexOf(tab) + 1) % 4 : event.key === "ArrowLeft" ? (values.indexOf(tab) + 3) % 4 : -1;
+        const count = scheduleTabs.length;
+        const current = scheduleTabs.findIndex(({ value }) => value === tab);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? count - 1 : event.key === "ArrowRight" ? (current + 1) % count : event.key === "ArrowLeft" ? (current + count - 1) % count : -1;
         if (next < 0) return;
-        event.preventDefault(); selectTab(values[next]!);
+        event.preventDefault(); selectTab(scheduleTabs[next]!.value);
         event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
-      }}>{[["today", "今天"], ["week", "本周"], ["pending", `待安排${pending ? ` ${pending}` : ""}`], ["all", "全部"]].map(([value, label]) => <button key={value} id={`schedule-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls="schedule-actions" tabIndex={tab === value ? 0 : -1} className={`tab${tab === value ? " is-active" : ""}`} onClick={() => selectTab(value!)}>{label}</button>)}</div><span className="tiny muted">{plan.today} · {plan.timezone}</span></div>
+      }}>{scheduleTabs.map(({ value, label }) => <button key={value} id={`schedule-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls="schedule-actions" tabIndex={tab === value ? 0 : -1} className={`tab${tab === value ? " is-active" : ""}`} onClick={() => selectTab(value)}>{label}{value === "pending" && pending > 0 ? ` ${pending}` : ""}</button>)}</div><span className="tiny muted">{plan.today} · {plan.timezone}</span></div>
       <section className="panel" id="schedule-actions" role="tabpanel" aria-labelledby={`schedule-tab-${tab}`}>
         {tab === "pending" && pending > 0 ? <div className="schedule-summary">
           <strong>{pending} 项待安排</strong>
@@ -157,8 +176,8 @@ export default function PreparationScheduleWorkspace() {
             <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => { setFinishing(item); setNote(""); }}>完成</button><button className="link-action" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(plan.revision, item.id, "skip"), "已跳过。", true)}>跳过</button></>}
             <button className="link-action" disabled={busy} onClick={() => edit(item)}>调整</button><button className="link-action is-danger" disabled={busy} onClick={() => setRemoving(item)}>移除</button>
           </div>
-        </article>)}</div> : <EmptyState title={tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : "这里还没有行动"}>从准备成果加入建议，或添加自己的练习；设置可投入时间后预览安排。</EmptyState>}
-        <div className="schedule-summary"><strong>本周已安排 {plannedMinutes} 分钟{config ? ` · 可投入 ${config.weekly_minutes} 分钟` : ""}</strong><p>{config && plannedMinutes > config.weekly_minutes ? "已有安排超出本周可投入时间，可手动调整；系统不会覆盖你的决定。" : "完成或跳过后可重新预览后续建议；已接受与手动修改的安排会保留。"}</p>{config ? <button className="link-action" disabled={busy} onClick={() => updateAvailability(config)}>更新后续建议</button> : null}</div>
+        </article>)}</div> : <EmptyState title={tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}>从准备成果加入建议，或添加自己的练习；设置可投入时间后预览安排。</EmptyState>}
+        <div className="schedule-summary"><strong>{tab === "future" ? `本周之后：${visible.length} 项行动 · 预计 ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟` : `本周已安排 ${plannedMinutes} 分钟${config ? ` · 可投入 ${config.weekly_minutes} 分钟` : ""}`}</strong><p>{tab !== "future" && config && plannedMinutes > config.weekly_minutes ? "已有安排超出本周可投入时间，可手动调整；系统不会覆盖你的决定。" : "完成或跳过后可重新预览后续建议；已接受与手动修改的安排会保留。"}</p>{config ? <button className="link-action" disabled={busy} onClick={() => updateAvailability(config)}>更新后续建议</button> : null}</div>
       </section>
       <Panel title="从成果加入行动" caption="导入岗位要求对应的准备建议。预计时长初始为 30 分钟，可逐项调整。" headAction={<Link className="section-link" href="/results">选择准备成果</Link>}>
         <p className="tiny muted">在准备成果中选择“加入准备计划”，再回到这里按可投入时间安排。已完成、跳过或移除的行动会保留你的决定。</p>

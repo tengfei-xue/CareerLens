@@ -121,7 +121,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             <td><Link className="row-title" href={`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`}>{row.goal}</Link>
               <span className="row-sub">{row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理"}</span>
               <span className="row-sub mono">{row.task_id}</span></td>
-            <td><StatusLabel value={row.status} />{resultsOnly && !row.report_available ? <span className="row-sub">成果暂不可读取</span> : null}</td>
+            <td><StatusLabel value={row.status} />{resultsOnly && row.report_available && row.report_revision !== null
+              ? <span className={`state ${row.status === "partial" ? "amber" : "green"}`}>v{row.report_revision} {row.status === "partial" ? "部分成果" : "已生成"}</span>
+              : resultsOnly && !row.report_available ? <span className="row-sub">成果暂不可读取</span> : null}</td>
             <td className="tiny muted">{formatPreferenceTime(resultsOnly ? row.completed_at : row.created_at, timezone)}</td>
             <td className="cell-actions">
               {row.report_available ? <Link href={`/research/${row.task_id}/report`}>阅读成果</Link> : null}

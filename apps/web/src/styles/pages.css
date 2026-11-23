@@ -2052,6 +2052,7 @@
 .overview-schedule-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line-quiet); }
 .overview-schedule-list a { font-size: var(--text-14); line-height: 1.65; overflow-wrap: anywhere; }
 .overview-schedule-list .tiny { grid-column: 2; }
+.overview-schedule-actions { grid-column: 2; display: flex; flex-wrap: wrap; gap: 12px; }
 .overview-schedule-links { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 6px 0; font-size: var(--text-14); }
 .overview-schedule-empty { font-size: var(--text-14); color: var(--ink-secondary); }
 .schedule-workspace { display: grid; gap: 24px; }

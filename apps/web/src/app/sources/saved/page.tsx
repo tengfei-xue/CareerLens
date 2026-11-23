@@ -8,7 +8,7 @@ import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/s
 import { FilterSelect, SearchInput } from "../../../components/ui/toolbar";
 import LibraryTabs from "../../../components/sources/library-tabs";
 import SavedList from "../../../components/sources/saved-list";
-import { fetchSavedResources, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
+import { fetchSavedResource, fetchSavedResources, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
   type ResourcePage, type SavedResource } from "../../../lib/saved-resources-api";
 import "../sources.css";
 
@@ -28,6 +28,10 @@ export default function SavedResourcesPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [latestVersion, setLatestVersion] = useState<SavedResource | null>(null);
+  const [conflictLoading, setConflictLoading] = useState(false);
+  const [conflictLoadError, setConflictLoadError] = useState<string | null>(null);
+  const [resourceRemoved, setResourceRemoved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<SavedResource | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -60,9 +64,40 @@ export default function SavedResourcesPage() {
       : { id: crypto.randomUUID(), revision: 0, title: "", url: "", category: category ?? "", note: "", tagsText: "",
         isLink, sourceId: null, sourceVersionId: null };
     original.current = JSON.stringify(next);
-    setError(null); setConflict(false); setDraft(next);
+    setError(null); setConflict(false); setLatestVersion(null); setConflictLoading(false);
+    setConflictLoadError(null); setResourceRemoved(false); setDraft(next);
   }
   function change(values: Partial<Draft>) { setDraft((current) => current ? { ...current, ...values } : current); }
+
+  async function readConflictVersion(id: string) {
+    setConflictLoading(true); setConflictLoadError(null); setResourceRemoved(false);
+    try {
+      const current = await fetchSavedResource(id);
+      setLatestVersion(current);
+    } catch (cause) {
+      if (cause instanceof ResourceApiError && cause.status === 404) setResourceRemoved(true);
+      else setConflictLoadError("暂时无法读取最新版本。你的草稿仍保留，稍后可重试。");
+    } finally { setConflictLoading(false); }
+  }
+
+  function draftFromResource(row: SavedResource): Draft {
+    return { id: row.id, revision: row.revision, title: row.title, url: row.url ?? "",
+      category: row.category, note: row.note, tagsText: row.tags.join("、"), isLink: row.url !== null,
+      sourceId: row.source_id, sourceVersionId: row.source_version_id };
+  }
+
+  function loadLatestVersion() {
+    if (!latestVersion || !draft || !window.confirm("载入最新版本会替换当前未保存的输入，确定继续吗？")) return;
+    const next = draftFromResource(latestVersion);
+    original.current = JSON.stringify(next);
+    setDraft(next); setConflict(false); setLatestVersion(null); setError(null); setNotice("已载入最新版本，请核对后保存。");
+  }
+
+  function keepDraftOnLatestVersion() {
+    if (!draft || !latestVersion) return;
+    setDraft({ ...draft, revision: latestVersion.revision });
+    setConflict(false); setLatestVersion(null); setError(null); setNotice("草稿仍保留；点击“保存资料”后才会提交修改。");
+  }
 
   async function save() {
     if (!draft || busy.current || conflict) return;
@@ -79,7 +114,11 @@ export default function SavedResourcesPage() {
       setDraft(null); setNotice("资料已保存至我的收藏。"); setOffset(0); setRefresh((value) => value + 1);
     } catch (cause) {
       setError(resourceErrorMessage(cause));
-      setConflict(cause instanceof ResourceApiError && cause.status === 409 && cause.code !== "SAVED_RESOURCE_DUPLICATE_URL");
+      const revisionConflict = cause instanceof ResourceApiError && cause.status === 409 &&
+        cause.code === "SAVED_RESOURCE_REVISION_CONFLICT";
+      setConflict(revisionConflict);
+      setLatestVersion(null); setConflictLoadError(null); setResourceRemoved(false);
+      if (revisionConflict) void readConflictVersion(draft.id);
     } finally { busy.current = false; setSaving(false); }
   }
   async function remove() {
@@ -138,7 +177,29 @@ export default function SavedResourcesPage() {
       footer={<><button className="btn btn-secondary" type="button" disabled={saving} onClick={closeDraft}>取消</button>
         <button className="btn btn-primary" type="submit" form="saved-resource-form" disabled={saving || conflict}>{saving ? "正在保存…" : "保存资料"}</button></>}>
       {draft ? <form id="saved-resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        {error ? <ErrorNotice title="资料尚未保存">{error}{conflict ? <p><button className="link-action" type="button" onClick={() => { setRefresh((value) => value + 1); setNotice("最新列表已重新读取；当前输入仍保留，请复制后再关闭并编辑最新资料。"); }}>刷新列表，保留输入</button></p> : null}</ErrorNotice> : null}
+        {error ? <ErrorNotice title="资料尚未保存">{error}</ErrorNotice> : null}
+        {conflict ? <section className="saved-conflict-review" aria-label="版本冲突恢复">
+          <h3>这份资料已在别处更新</h3>
+          <p>你的草稿保留在编辑框中。先核对最新已保存版本，再选择如何继续。</p>
+          {conflictLoading ? <p role="status">正在读取最新版本…</p> : null}
+          {conflictLoadError ? <p role="alert">{conflictLoadError} <button className="link-action" type="button" onClick={() => void readConflictVersion(draft.id)}>重试读取</button></p> : null}
+          {resourceRemoved ? <p role="alert">这份资料已从收藏中移除，当前草稿未丢失，也不能覆盖已移除的资料。</p> : null}
+          {latestVersion ? <>
+            <div className="saved-conflict-latest">
+              <strong>最新已保存版本 · 第 {latestVersion.revision} 版</strong>
+              <p><span>标题</span>{latestVersion.title}</p>
+              {latestVersion.url ? <p><span>链接</span><bdi>{latestVersion.url}</bdi></p> : null}
+              <p><span>分类</span>{latestVersion.category || "未分类"}</p>
+              <p><span>备注 / 笔记</span>{latestVersion.note || "无"}</p>
+              <p><span>标签</span>{latestVersion.tags.join("、") || "无"}</p>
+            </div>
+            <div className="saved-conflict-actions">
+              <button className="btn btn-secondary" type="button" disabled={saving} onClick={loadLatestVersion}>载入最新内容</button>
+              <button className="btn btn-primary" type="button" disabled={saving} onClick={keepDraftOnLatestVersion}>保留我的草稿并继续编辑</button>
+            </div>
+            <p className="tiny muted">选择保留草稿不会自动保存；下一次保存仍会检查最新版本。</p>
+          </> : null}
+        </section> : null}
         <fieldset disabled={saving} className="saved-fields">
           {!draft.revision ? <div className="saved-kind"><button className="btn btn-secondary" type="button" aria-pressed={draft.isLink} onClick={() => change({ isLink: true })}>粘贴链接</button>
             <button className="btn btn-secondary" type="button" aria-pressed={!draft.isLink} onClick={() => change({ isLink: false })}>写笔记</button></div> : null}

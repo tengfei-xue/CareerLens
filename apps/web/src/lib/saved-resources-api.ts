@@ -80,6 +80,12 @@ export async function fetchSavedResources(filters: ResourceFilters = {}): Promis
   });
   return { items: data.items.map(resource), total: data.total, limit: data.limit, offset: data.offset, categories };
 }
+export async function fetchSavedResource(id: string): Promise<SavedResource> {
+  if (!UUID.test(id)) throw new Error("收藏编号无效");
+  const data = resource(await (await request("/v1/saved-resources/" + id)).json());
+  if (data.id !== id) throw new Error("收藏数据格式无法识别");
+  return data;
+}
 export async function saveResource(id: string, input: SaveResourceInput): Promise<SavedResource> {
   if (!UUID.test(id)) throw new Error("收藏编号无效");
   return resource(await (await request("/v1/saved-resources/" + id, {

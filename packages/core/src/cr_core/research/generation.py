@@ -20,6 +20,7 @@ from cr_core.sources.snapshot import Contract
 
 DEEPSEEK_ENDPOINT = "https://api.deepseek.com/beta/chat/completions"
 MODEL = "deepseek-flash"
+SILICONFLOW_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash"
 TOOL_NAME = "submit_research_report"
 ADAPTER = "deepseek-strict-report-v1"
 
@@ -45,7 +46,7 @@ class GenerationConfig(Contract):
     # Only the real HTTP transport uses these. Construction never reads a key.
     allow_network: bool = False
     api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
-    model: Literal["deepseek-flash"] = MODEL
+    model: Literal["deepseek-flash", "deepseek-ai/DeepSeek-V4.1-Flash"] = MODEL
     max_tokens: int = Field(default=2048, ge=1, le=4096)
     max_request_bytes: int = Field(default=65_536, ge=1024, le=131_072)
     max_response_bytes: int = Field(default=131_072, ge=1024, le=262_144)
@@ -55,6 +56,14 @@ class GenerationConfig(Contract):
     connect_timeout: float = Field(default=5.0, gt=0, le=10)
     io_timeout: float = Field(default=10.0, gt=0, le=30)
     total_timeout: float = Field(default=30.0, gt=0, le=60)
+
+    def tool_options(self) -> dict:
+        if self.model == SILICONFLOW_MODEL:
+            return {"tool_choice": "auto", "enable_thinking": True, "reasoning_effort": "medium"}
+        return {
+            "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
+            "thinking": {"type": "disabled"},
+        }
 
 
 class GenerationBudget(Contract):
@@ -262,8 +271,7 @@ def prepare_report(
                         },
                     }
                 ],
-                "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
-                "thinking": {"type": "disabled"},
+                **config.tool_options(),
                 "stream": False,
                 "max_tokens": config.max_tokens,
             }

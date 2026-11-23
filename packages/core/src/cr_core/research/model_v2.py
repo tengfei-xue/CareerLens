@@ -357,8 +357,7 @@ def _envelope(
                     },
                 }
             ],
-            "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
-            "thinking": {"type": "disabled"},
+            **config.tool_options(),
             "stream": False,
             "max_tokens": config.max_tokens,
         }

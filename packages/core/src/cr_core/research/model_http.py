@@ -7,7 +7,14 @@ import ssl
 
 import httpx
 
-from cr_core.research.generation import DEEPSEEK_ENDPOINT, GenerationConfig, GenerationError
+from cr_core.research.generation import (
+    DEEPSEEK_ENDPOINT,
+    SILICONFLOW_MODEL,
+    GenerationConfig,
+    GenerationError,
+)
+
+SILICONFLOW_ENDPOINT = "https://api.siliconflow.cn/v1/chat/completions"
 
 
 class DeepSeekHTTPTransport:
@@ -53,7 +60,9 @@ class DeepSeekHTTPTransport:
                 ) as client:
                     async with client.stream(
                         "POST",
-                        DEEPSEEK_ENDPOINT,
+                        SILICONFLOW_ENDPOINT
+                        if config.model == SILICONFLOW_MODEL
+                        else DEEPSEEK_ENDPOINT,
                         content=payload,
                         headers={
                             "Authorization": "Bearer " + key,

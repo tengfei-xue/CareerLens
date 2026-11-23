@@ -417,14 +417,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     except (ValueError, TypeError):
         identity_ready = False
-    if oidc_enabled or (settings.local_research_api_enabled and identity_ready):
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=[settings.web_origin if oidc_enabled else LOCAL_WEB_ORIGIN],
-            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-            allow_headers=["Content-Type"],
-            allow_credentials=oidc_enabled,
-        )
 
     def require_local_host(request: Request) -> None:
         if oidc_enabled:
@@ -477,18 +469,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError:
             request.state.request_id = str(uuid4())
         protected = oidc_enabled and request.url.path.startswith("/v1/")
-        # Browser CORS preflight carries no session cookie. Leave it to CORS
-        # middleware; the actual credentialed request still needs a session.
-        preflight = (
-            request.method == "OPTIONS"
-            and "origin" in request.headers
-            and "access-control-request-method" in request.headers
-        )
         try:
             with personal_data_operation():
                 response = (
                     await authenticated_response(request, call_next)
-                    if protected and not preflight
+                    if protected
                     else await call_next(request)
                 )
         except Exception:
@@ -520,6 +505,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
         return response
+
+    # Wrap request_context so CORS handles preflight and decorates auth errors.
+    if oidc_enabled or (settings.local_research_api_enabled and identity_ready):
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=[settings.web_origin if oidc_enabled else LOCAL_WEB_ORIGIN],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+            allow_headers=["Content-Type"],
+            allow_credentials=oidc_enabled,
+        )
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):

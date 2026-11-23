@@ -1948,6 +1948,7 @@ blockquote pre {
     background: var(--paper);
     border-bottom: 1px solid var(--line);
   }
+  .topbar .top-actions { width: 100%; justify-content: space-between; }
   .topbar .mobile-nav-toggle { display: inline-flex; }
   .content { padding: var(--space-5) var(--space-4) var(--space-12); }
 }

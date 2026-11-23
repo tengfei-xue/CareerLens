@@ -1,8 +1,9 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 const STATUSES = new Set(["queued", "running", "waiting_user", "paused", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled"]);
-export type OperationsAccess = { allowed: boolean; scope: "current_workspace"; identity_mode: "controlled_local" };
+type IdentityMode = "controlled_local" | "oidc";
+export type OperationsAccess = { allowed: boolean; scope: "current_workspace"; identity_mode: IdentityMode };
 export type OperationsSnapshot = {
-  schema_version: "cr-operations-v1"; scope: "current_workspace"; identity_mode: "controlled_local";
+  schema_version: "cr-operations-v1"; scope: "current_workspace"; identity_mode: IdentityMode;
   checked_at: string; window_hours: 24;
   tasks: { total: number; counts: Record<string, number> };
   runs: { active_leases: number; expired_leases: number; failed_24h: number; reconciling: number; retry_wait: number };
@@ -19,6 +20,9 @@ export class OperationsApiError extends Error {
 function object(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
+function identityMode(value: unknown): value is IdentityMode {
+  return value === "controlled_local" || value === "oidc";
+}
 function count(value: unknown): value is number { return Number.isSafeInteger(value) && Number(value) >= 0; }
 function date(value: unknown): value is string {
   return typeof value === "string" && /(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
@@ -32,13 +36,13 @@ async function read(path: string, signal?: AbortSignal): Promise<unknown> {
 }
 export async function fetchOperationsAccess(signal?: AbortSignal): Promise<OperationsAccess> {
   const body = await read("/v1/admin/access", signal);
-  if (!object(body) || typeof body.allowed !== "boolean" || body.scope !== "current_workspace" || body.identity_mode !== "controlled_local") throw new OperationsApiError(0);
+  if (!object(body) || typeof body.allowed !== "boolean" || body.scope !== "current_workspace" || !identityMode(body.identity_mode)) throw new OperationsApiError(0);
   return { allowed: body.allowed, scope: body.scope, identity_mode: body.identity_mode };
 }
 export async function fetchOperations(signal?: AbortSignal): Promise<OperationsSnapshot> {
   const body = await read("/v1/admin/operations", signal);
   const invalid = () => new OperationsApiError(0);
-  if (!object(body) || body.schema_version !== "cr-operations-v1" || body.scope !== "current_workspace" || body.identity_mode !== "controlled_local" ||
+  if (!object(body) || body.schema_version !== "cr-operations-v1" || body.scope !== "current_workspace" || !identityMode(body.identity_mode) ||
       !date(body.checked_at) || body.window_hours !== 24 || !object(body.tasks) || !object(body.tasks.counts) || !count(body.tasks.total)) throw invalid();
   const counts = body.tasks.counts;
   if (Object.entries(counts).some(([key, value]) => !STATUSES.has(key) || !count(value)) ||
@@ -64,7 +68,7 @@ export async function fetchOperations(signal?: AbortSignal): Promise<OperationsS
 export type AuditAction = "operations_view" | "audit_view";
 export type AuditDecision = "allowed" | "denied";
 export type AuditEvent = { id: string; created_at: string; action: AuditAction; decision: AuditDecision; role_at_access: "owner" | "admin" | "member"; is_self: boolean };
-export type AccessAudit = { schema_version: "cr-access-audit-v1"; scope: "current_workspace"; identity_mode: "controlled_local"; checked_at: string; items: AuditEvent[]; next_cursor: string | null };
+export type AccessAudit = { schema_version: "cr-access-audit-v1"; scope: "current_workspace"; identity_mode: IdentityMode; checked_at: string; items: AuditEvent[]; next_cursor: string | null };
 export async function fetchAccessAudit(options: { cursor?: string; decision?: AuditDecision; action?: AuditAction } = {}, signal?: AbortSignal): Promise<AccessAudit> {
   const query = new URLSearchParams({ limit: "25" });
   if (options.cursor) query.set("cursor", options.cursor);
@@ -73,7 +77,7 @@ export async function fetchAccessAudit(options: { cursor?: string; decision?: Au
   const body = await read("/v1/admin/access-audit?" + query, signal);
   const invalid = () => new OperationsApiError(0);
   if (!object(body) || body.schema_version !== "cr-access-audit-v1" || body.scope !== "current_workspace" ||
-      body.identity_mode !== "controlled_local" || !date(body.checked_at) || !Array.isArray(body.items) || body.items.length > 25 ||
+      !identityMode(body.identity_mode) || !date(body.checked_at) || !Array.isArray(body.items) || body.items.length > 25 ||
       (body.next_cursor !== null && (typeof body.next_cursor !== "string" || !body.next_cursor.length || body.next_cursor.length > 512))) throw invalid();
   const ids = new Set<string>();
   for (const item of body.items) {

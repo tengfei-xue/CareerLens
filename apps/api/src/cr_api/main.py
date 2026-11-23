@@ -353,7 +353,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings.oidc_client_secret.get_secret_value(),
             settings.oidc_token_endpoint,
             settings.oidc_jwks_uri,
-            f"{settings.web_origin}/auth/callback",
+            settings.oidc_redirect_uri,
         )
         candidates = tuple(WorkspaceContext(*pair) for pair in settings.oidc_memberships)
         if len(set(candidates)) != len(candidates):
@@ -421,7 +421,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=[settings.web_origin if oidc_enabled else LOCAL_WEB_ORIGIN],
-            allow_methods=["GET", "POST", "PUT", "DELETE"],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
             allow_headers=["Content-Type"],
             allow_credentials=oidc_enabled,
         )
@@ -477,11 +477,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError:
             request.state.request_id = str(uuid4())
         protected = oidc_enabled and request.url.path.startswith("/v1/")
+        # Browser CORS preflight carries no session cookie. Leave it to CORS
+        # middleware; the actual credentialed request still needs a session.
+        preflight = (
+            request.method == "OPTIONS"
+            and "origin" in request.headers
+            and "access-control-request-method" in request.headers
+        )
         try:
             with personal_data_operation():
                 response = (
                     await authenticated_response(request, call_next)
-                    if protected
+                    if protected and not preflight
                     else await call_next(request)
                 )
         except Exception:

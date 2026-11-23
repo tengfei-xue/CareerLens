@@ -22,7 +22,7 @@ class OIDCProvider:
     redirect_uri: str
 
     def __post_init__(self):
-        for value in (self.issuer, self.token_endpoint, self.jwks_uri, self.redirect_uri):
+        for value in (self.issuer, self.token_endpoint, self.jwks_uri):
             url = urlsplit(value)
             if (
                 url.scheme != "https"
@@ -31,6 +31,13 @@ class OIDCProvider:
                 or url.fragment
             ):
                 raise ValueError("OIDC requires trusted HTTPS URLs")
+        callback = urlsplit(self.redirect_uri)
+        if (
+            not callback.hostname
+            or callback.username is not None
+            or self.redirect_uri != f"https://{callback.netloc}/auth/callback"
+        ):
+            raise ValueError("OIDC requires a trusted HTTPS /auth/callback URI")
         if not self.client_id or not self.client_secret:
             raise ValueError("OIDC requires a confidential client")
 

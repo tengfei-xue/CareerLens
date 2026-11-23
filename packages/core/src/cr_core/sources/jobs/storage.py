@@ -74,6 +74,14 @@ def create_discovery_run(
         raise JobDiscoveryError("invalid_limit")
     digest = _input_digest(query, city, limit)
     with workspace_session(engine, identity) as session:
+        session.execute(
+            text("""
+            SELECT 1 FROM memberships
+            WHERE workspace_id=:workspace AND user_id=:owner
+            FOR UPDATE
+            """),
+            {"workspace": identity.workspace_id, "owner": identity.actor_id},
+        ).first()
         row = (
             session.execute(
                 text("""
@@ -83,7 +91,7 @@ def create_discovery_run(
             ON CONFLICT (workspace_id,owner_id,request_id) DO NOTHING
             RETURNING id,workspace_id,owner_id,request_id,platform,query,city,result_limit,
                 status,error_code,scanned_count,skipped_count,discovered_count,attempts,
-                created_at,started_at,finished_at,updated_at
+                created_at,started_at,finished_at,updated_at,published_at
             """),
                 {
                     "id": uuid4(),
@@ -105,7 +113,7 @@ def create_discovery_run(
                     text("""
                 SELECT id,workspace_id,owner_id,request_id,platform,query,city,result_limit,
                     status,error_code,scanned_count,skipped_count,discovered_count,attempts,
-                    created_at,started_at,finished_at,updated_at,input_sha256
+                    created_at,started_at,finished_at,updated_at,input_sha256,published_at
                 FROM job_discovery_runs
                 WHERE workspace_id=:workspace AND owner_id=:owner AND request_id=:request
                 """),
@@ -125,10 +133,35 @@ def create_discovery_run(
             if row["status"] == "queued" and row.get("published_at") is None:
                 session.execute(
                     text(
-                        "UPDATE job_discovery_runs SET lease_owner=NULL,lease_until=NULL WHERE id=:id"
+                        """
+                        UPDATE job_discovery_runs
+                        SET lease_owner=NULL,lease_until=NULL
+                        WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+                          AND status='queued' AND published_at IS NULL
+                        """
                     ),
-                    {"id": row["id"]},
+                    {
+                        "workspace": identity.workspace_id,
+                        "owner": identity.actor_id,
+                        "id": row["id"],
+                    },
                 )
+        else:
+            active = session.execute(
+                text("""
+                SELECT id FROM job_discovery_runs
+                WHERE workspace_id=:workspace AND owner_id=:owner
+                  AND status IN ('queued','running') AND id<>:new_id
+                LIMIT 1
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "new_id": row["id"],
+                },
+            ).first()
+            if active is not None:
+                raise JobDiscoveryError("discovery_in_progress")
         return _run_view(row)
 
 
@@ -413,12 +446,27 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
         latest_run = (
             session.execute(
                 text("""
-            SELECT id,workspace_id,owner_id,request_id,status,error_code,
+            SELECT id,workspace_id,owner_id,request_id,query,city,status,error_code,
                 scanned_count,skipped_count,discovered_count,
                 created_at,started_at,finished_at,updated_at
             FROM job_discovery_runs
             WHERE workspace_id=:workspace AND owner_id=:owner
             ORDER BY created_at DESC,id DESC LIMIT 1
+            """),
+                {"workspace": identity.workspace_id, "owner": identity.actor_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        last_success_run = (
+            session.execute(
+                text("""
+            SELECT id,workspace_id,owner_id,request_id,query,city,status,error_code,
+                scanned_count,skipped_count,discovered_count,
+                created_at,started_at,finished_at,updated_at
+            FROM job_discovery_runs
+            WHERE workspace_id=:workspace AND owner_id=:owner AND status='succeeded'
+            ORDER BY finished_at DESC,id DESC LIMIT 1
             """),
                 {"workspace": identity.workspace_id, "owner": identity.actor_id},
             )
@@ -438,15 +486,25 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             SELECT platform,platform_job_id,title,company,city,salary,requirements,duties,career,
                 source_url,fetched_at,deliver_end,status,created_at,updated_at
             FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner
+              AND (:success_started IS NULL OR fetched_at>=:success_started)
               AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
             ORDER BY fetched_at DESC,platform_job_id LIMIT 100
             """),
-                {"workspace": identity.workspace_id, "owner": identity.actor_id},
+                {
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "success_started": (
+                        (last_success_run["started_at"] or last_success_run["created_at"])
+                        if last_success_run is not None
+                        else None
+                    ),
+                },
             )
             .mappings()
             .all()
         )
         newest = _run_view(latest_run) if latest_run is not None else None
+        successful = _run_view(last_success_run) if last_success_run is not None else None
         return {
             "schema_version": "job-discovery-snapshot-v1",
             "platforms": [
@@ -463,6 +521,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
                     ),
                     "error_code": newest["error_code"] if newest else None,
                     "last_success_at": last_success.isoformat() if last_success else None,
+                    "last_success_run": successful,
                     "latest_run": newest,
                     "records": [
                         {

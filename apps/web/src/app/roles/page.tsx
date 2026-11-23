@@ -347,6 +347,7 @@ export default function RolesPage() {
         <RoleRecommendations
           ready={profileReady}
           target={confirmedTarget}
+          city={profile?.basics.city ?? ""}
           intent={jobIntent}
           intentReady={jobIntentReady}
           intentError={jobIntentError}

@@ -658,7 +658,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             404
             if exc.code == "run_not_found"
             else 409
-            if exc.code.endswith(("conflict", "required", "limit", "query"))
+            if exc.code.endswith(("conflict", "required", "limit", "query", "in_progress"))
             else 503
         )
         return error(request, status, exc.code.upper(), "Job discovery could not be completed")
@@ -1297,6 +1297,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if result is None:
             return error(request, 404, "JOB_DISCOVERY_RUN_NOT_FOUND", "Discovery run not found")
         return result
+
+    @app.post("/v1/jobs/discover", status_code=202)
+    async def create_current_job_discovery(
+        payload: CreateJobDiscovery,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        result = await run_in_threadpool(
+            create_discovery_run,
+            engine,
+            identity,
+            payload.request_id,
+            query=payload.query,
+            city=payload.city,
+            limit=payload.limit,
+        )
+        return JSONResponse(
+            status_code=202,
+            content=result,
+            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
+    @app.get("/v1/jobs")
+    async def read_current_job_discovery(request: Request):
+        require_local_host(request)
+        result = await run_in_threadpool(
+            get_job_discovery_snapshot, engine, controlled_identity(request)
+        )
+        return JSONResponse(
+            content=result,
+            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
+    @app.get("/v1/jobs/discovery-runs/{run_id}")
+    async def read_current_job_discovery_run(run_id: UUID, request: Request):
+        require_local_host(request)
+        identity = controlled_identity(request)
+        result = await run_in_threadpool(get_discovery_run, engine, identity, run_id)
+        if result is None:
+            return error(request, 404, "JOB_DISCOVERY_RUN_NOT_FOUND", "Discovery run not found")
+        return JSONResponse(
+            content=result,
+            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+        )
 
     @app.post("/v1/roles/discover")
     async def discover_roles(

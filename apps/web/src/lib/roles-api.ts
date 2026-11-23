@@ -384,6 +384,129 @@ export type RoleDiscovery = {
   scope: "international_remote_engineering"; partial: true; items: DiscoveredRole[];
 };
 
+export type JobDiscoveryRun = {
+  id: string;
+  query: string;
+  city: string | null;
+  status: "queued" | "running" | "succeeded" | "partial" | "failed";
+  error_code: string | null;
+  scanned_count: number;
+  skipped_count: number;
+  discovered_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type JobPostingRecommendation = {
+  platform: "nowcoder";
+  platform_job_id: number;
+  title: string;
+  company: string | null;
+  city: string | null;
+  salary: string | null;
+  requirements: string;
+  duties: string;
+  career: string | null;
+  source_url: string;
+  fetched_at: string;
+  deliver_end: string | null;
+  status: "active" | "expired";
+};
+
+export type JobDiscoveryPlatform = {
+  platform: "nowcoder";
+  status: "available" | "temporarily_unavailable" | "user_action_required";
+  error_code: string | null;
+  last_success_at: string | null;
+  last_success_run: JobDiscoveryRun | null;
+  latest_run: JobDiscoveryRun | null;
+  records: JobPostingRecommendation[];
+};
+
+export type JobDiscoverySnapshot = {
+  schema_version: "job-discovery-snapshot-v1";
+  platforms: JobDiscoveryPlatform[];
+};
+
+function discoveryRun(value: unknown): JobDiscoveryRun {
+  const data = record(value);
+  if (typeof data.id !== "string" || !UUID.test(data.id) ||
+      !nonempty(data.query, 120) || !(data.city === null || typeof data.city === "string" && data.city.length <= 120) ||
+      !["queued", "running", "succeeded", "partial", "failed"].includes(String(data.status)) ||
+      !(data.error_code === null || typeof data.error_code === "string" && /^[a-z_]{1,64}$/.test(data.error_code)) ||
+      ![data.scanned_count, data.skipped_count, data.discovered_count].every((value) => Number.isSafeInteger(value) && (value as number) >= 0) ||
+      !timestamp(data.created_at) || !timestamp(data.updated_at)) {
+    throw new Error("岗位查找状态格式无法识别");
+  }
+  return data as unknown as JobDiscoveryRun;
+}
+
+function jobPosting(value: unknown): JobPostingRecommendation {
+  const data = record(value);
+  if (data.platform !== "nowcoder" || !Number.isSafeInteger(data.platform_job_id) ||
+      (data.platform_job_id as number) <= 0 || !nonempty(data.title, 120) ||
+      !(data.company === null || typeof data.company === "string" && data.company.length <= 120) ||
+      !(data.city === null || typeof data.city === "string" && data.city.length <= 120) ||
+      !(data.salary === null || typeof data.salary === "string" && data.salary.length <= 120) ||
+      typeof data.requirements !== "string" || data.requirements.length > 12000 ||
+      typeof data.duties !== "string" || data.duties.length > 12000 ||
+      !(data.career === null || typeof data.career === "string" && data.career.length <= 120) ||
+      typeof data.source_url !== "string" || !timestamp(data.fetched_at) ||
+      !(data.deliver_end === null || timestamp(data.deliver_end)) ||
+      !["active", "expired"].includes(String(data.status))) {
+    throw new Error("岗位推荐格式无法识别");
+  }
+  const source = new URL(data.source_url);
+  if (source.protocol !== "https:" || source.hostname !== "www.nowcoder.com" || source.username || source.password) {
+    throw new Error("岗位来源链接无法识别");
+  }
+  return data as unknown as JobPostingRecommendation;
+}
+
+export async function fetchJobDiscovery(): Promise<JobDiscoverySnapshot> {
+  const data = record(await request("/v1/jobs"));
+  if (data.schema_version !== "job-discovery-snapshot-v1" || !Array.isArray(data.platforms)) {
+    throw new Error("岗位推荐状态格式无法识别");
+  }
+  return {
+    schema_version: "job-discovery-snapshot-v1",
+    platforms: data.platforms.map((raw) => {
+      const platform = record(raw);
+      if (platform.platform !== "nowcoder" ||
+          !["available", "temporarily_unavailable", "user_action_required"].includes(String(platform.status)) ||
+          !(platform.error_code === null || typeof platform.error_code === "string" && /^[a-z_]{1,64}$/.test(platform.error_code)) ||
+          !(platform.last_success_at === null || timestamp(platform.last_success_at)) ||
+          !(platform.last_success_run === null || typeof platform.last_success_run === "object" && !Array.isArray(platform.last_success_run)) ||
+          !(platform.latest_run === null || typeof platform.latest_run === "object" && !Array.isArray(platform.latest_run)) ||
+          !Array.isArray(platform.records)) {
+        throw new Error("岗位平台状态格式无法识别");
+      }
+      return {
+        platform: "nowcoder",
+        status: platform.status as JobDiscoveryPlatform["status"],
+        error_code: platform.error_code as string | null,
+        last_success_at: platform.last_success_at as string | null,
+        last_success_run: platform.last_success_run === null ? null : discoveryRun(platform.last_success_run),
+        latest_run: platform.latest_run === null ? null : discoveryRun(platform.latest_run),
+        records: platform.records.map(jobPosting),
+      };
+    }),
+  };
+}
+
+export async function createJobDiscovery(query: string, city: string | null): Promise<JobDiscoveryRun> {
+  return discoveryRun(await request("/v1/jobs/discover", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: crypto.randomUUID(), query, city, limit: 30 }),
+  }));
+}
+
+export async function fetchJobDiscoveryRun(id: string): Promise<JobDiscoveryRun> {
+  if (!UUID.test(id)) throw new Error("岗位查找编号无法识别");
+  return discoveryRun(await request(`/v1/jobs/discovery-runs/${encodeURIComponent(id)}`));
+}
+
 function timestamp(value: unknown): value is string {
   return typeof value === "string" && value.length <= 40 && Number.isFinite(Date.parse(value));
 }

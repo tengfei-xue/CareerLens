@@ -6,7 +6,7 @@ import { SectionHead } from "./ui/page-header";
 import SideDrawer from "./ui/overlays";
 import { EmptyState, ErrorNotice } from "./ui/states";
 import { TextField } from "./ui/form";
-import { discoverRoles, fetchRoles, RoleApiError, saveDiscoveredRole, type DiscoveredRole, type JobIntentSuggestion, type RoleDiscovery, type RoleRecord } from "../lib/roles-api";
+import { createJobDiscovery, discoverRoles, fetchJobDiscovery, fetchJobDiscoveryRun, fetchRoles, RoleApiError, saveDiscoveredRole, type DiscoveredRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type RoleDiscovery, type RoleRecord } from "../lib/roles-api";
 
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
@@ -20,11 +20,25 @@ function failure(cause: unknown): string {
     ? messages[cause.code]! : "暂时无法读取招聘来源，请稍后重试。";
 }
 
+function discoveryFailure(code: string | null): string {
+  const messages: Record<string, string> = {
+    source_unavailable: "牛客公开岗位暂时无法读取。",
+    source_timeout: "读取牛客岗位超时。",
+    source_rate_limited: "牛客来源请求较频繁，请稍后重试。",
+    robots_unavailable: "暂时无法核实牛客页面访问规则。",
+    robots_disallowed: "牛客页面规则不允许读取这类内容。",
+    invalid_sitemap: "牛客岗位目录暂时无法识别。",
+    empty_sitemap: "牛客暂未提供可读取的岗位目录。",
+  };
+  return code ? messages[code] ?? "这次牛客岗位查找没有完成。" : "这次牛客岗位查找没有完成。";
+}
+
 export default function RoleRecommendations({
-  ready, target, intent, intentReady, intentError, onConfirmTarget, onRetryIntent, onAdd, onSaved,
+  ready, target, city, intent, intentReady, intentError, onConfirmTarget, onRetryIntent, onAdd, onSaved,
 }: {
   ready: boolean;
   target: string;
+  city: string;
   intent: JobIntentSuggestion | null;
   intentReady: boolean;
   intentError: boolean;
@@ -48,6 +62,10 @@ export default function RoleRecommendations({
   const [direction, setDirection] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [confirmation, setConfirmation] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [nowcoder, setNowcoder] = useState<JobDiscoveryPlatform | null>(null);
+  const [nowcoderError, setNowcoderError] = useState<string | null>(null);
+  const [nowcoderLoading, setNowcoderLoading] = useState(false);
+  const [nowcoderRefresh, setNowcoderRefresh] = useState(0);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
 
@@ -78,6 +96,72 @@ export default function RoleRecommendations({
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [ready, intentReady, intent?.status, target, refresh]);
+
+  useEffect(() => {
+    if (!ready || !intentReady || intent?.status !== "confirmed" || !target) return;
+    let active = true;
+    const searchCity = city.trim() || null;
+    const setRun = (run: JobDiscoveryRun) => {
+      setNowcoder((current) => current ? { ...current, latest_run: run } : current);
+    };
+    async function poll(runId: string) {
+      for (let attempt = 0; attempt < 30 && active; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        if (!active) return;
+        const run = await fetchJobDiscoveryRun(runId);
+        setRun(run);
+        if (!["queued", "running"].includes(run.status)) {
+          const latest = await fetchJobDiscovery();
+          if (active) setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
+          return;
+        }
+      }
+    }
+    async function load() {
+      setNowcoderLoading(true);
+      setNowcoderError(null);
+      try {
+        const snapshot = await fetchJobDiscovery();
+        if (!active) return;
+        const platform = snapshot.platforms.find((item) => item.platform === "nowcoder") ?? null;
+        setNowcoder(platform);
+        const latest = platform?.latest_run ?? null;
+        if (latest && ["queued", "running"].includes(latest.status)) {
+          await poll(latest.id);
+          return;
+        }
+        const previousSuccess = platform?.last_success_run ?? null;
+        const matches = previousSuccess?.query === target && previousSuccess.city === searchCity;
+        const recent = matches && previousSuccess !== null &&
+          Date.now() - Date.parse(previousSuccess.updated_at) < 24 * 60 * 60 * 1000;
+        const latestFailedForCurrentSearch = latest?.query === target && latest.city === searchCity &&
+          ["failed", "partial"].includes(latest.status);
+        if (recent && nowcoderRefresh === 0) return;
+        if (latestFailedForCurrentSearch && nowcoderRefresh === 0) return;
+
+        const started = await createJobDiscovery(target, searchCity);
+        setRun(started);
+        await poll(started.id);
+      } catch (cause) {
+        if (cause instanceof RoleApiError && cause.code === "DISCOVERY_IN_PROGRESS") {
+          try {
+            const latest = await fetchJobDiscovery();
+            const platform = latest.platforms.find((item) => item.platform === "nowcoder") ?? null;
+            if (active) setNowcoder(platform);
+            if (active && platform?.latest_run && ["queued", "running"].includes(platform.latest_run.status)) {
+              await poll(platform.latest_run.id);
+            }
+            return;
+          } catch { /* Show the regular status error if the active run cannot be read. */ }
+        }
+        if (active) setNowcoderError("暂时无法读取牛客岗位状态。已保存的岗位仍可使用，你也可以稍后重试或手动添加岗位。");
+      } finally {
+        if (active) setNowcoderLoading(false);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [ready, intentReady, intent?.status, target, city, nowcoderRefresh]);
 
   async function confirmDirection() {
     const selected = direction.trim();
@@ -122,18 +206,38 @@ export default function RoleRecommendations({
   const visible = result?.items.filter((item) => (!location || item.location === location) &&
     (!needle || `${item.title} ${item.company}`.toLocaleLowerCase().includes(needle))) ?? [];
   const locations = [...new Set(result?.items.map((item) => item.location) ?? [])].sort();
+  const nowcoderRecords = nowcoder?.records.filter((item) => (!location || item.city === location) &&
+    (!needle || `${item.title} ${item.company ?? ""} ${item.career ?? ""}`.toLocaleLowerCase().includes(needle))) ?? [];
+  const latestRun = nowcoder?.latest_run ?? null;
+  const currentRunActive = latestRun !== null && ["queued", "running"].includes(latestRun.status);
+  const nowcoderStatus = nowcoderLoading || currentRunActive ? "正在查找" :
+    nowcoder?.status === "available" ? "已连接" :
+    nowcoder?.status === "temporarily_unavailable" ? "暂时不可用" : "等待查找";
 
   return <section className="recommendation-section" aria-labelledby="recommendation-title">
     <SectionHead title={<span id="recommendation-title">为你推荐的岗位</span>}
       note="先按求职方向筛选，再对照你的个人背景整理准备重点。"
-      action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || loading} onClick={() => setRefresh((value) => value + 1)}>{loading ? "正在更新…" : "更新推荐"}</button>} />
+      action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || loading || nowcoderLoading} onClick={() => { setRefresh((value) => value + 1); setNowcoderRefresh((value) => value + 1); }}>{loading || nowcoderLoading ? "正在更新…" : "更新推荐"}</button>} />
     <div className="role-discovery-scope">
       <div><strong>Jobicy · 国际远程技术岗位</strong><span>保留岗位原始地区限制，尚未按你的城市或工作许可筛选。</span></div>
-      <p>BOSS直聘、牛客自动推荐尚未连接。<button className="link-action" type="button" onClick={onAdd}>添加招聘链接或手动填写</button></p>
+      <p><button className="link-action" type="button" onClick={onAdd}>添加招聘链接或手动填写</button></p>
+    </div>
+    <div className="role-platform-statuses" aria-label="招聘来源状态">
+      <div className="role-platform-status" data-state={nowcoder?.status ?? "user_action_required"}>
+        <div><strong>牛客</strong><span>公开岗位自动查找</span></div>
+        <div><strong>{nowcoderStatus}</strong><small>{nowcoder?.last_success_at ? `上次成功：${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")}` : "尚无成功查找记录"}</small></div>
+      </div>
+      <div className="role-platform-status" data-state="not-connected">
+        <div><strong>BOSS直聘</strong><span>自动推荐暂未接入</span></div>
+        <div><button className="link-action" type="button" onClick={onAdd}>粘贴岗位链接</button></div>
+      </div>
     </div>
     {result ? <p className="role-discovery-freshness">来源获取于 {new Date(result.checked_at).toLocaleString("zh-CN")} · 来源每小时缓存 · 当前仅覆盖该来源的部分公开岗位</p> : null}
     {loading ? <p className="role-list-loading" role="status">正在获取公开岗位并对照个人背景…</p> : null}
     {error ? <ErrorNotice title={result ? "本次更新未完成，以下保留上次结果" : "推荐岗位暂不可用"}>{error}</ErrorNotice> : null}
+    {nowcoderError ? <ErrorNotice title="牛客岗位状态暂不可用" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重试</button>}>{nowcoderError}</ErrorNotice> : null}
+    {latestRun?.status === "partial" ? <p className="role-discovery-freshness" role="status">本次查找部分完成：已读取 {latestRun.scanned_count} 条，跳过 {latestRun.skipped_count} 条异常页面；其余岗位仍可查看。</p> : null}
+    {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
     {saveError ? <p className="field-error" role="alert">{saveError}</p> : null}
     {knownError ? <p role="status">暂时无法核对已收藏岗位，可更新推荐后重试。重复加入不会覆盖已有岗位。</p> : null}
     {!ready ? <p role="status">等待个人背景读取完成…</p> : !intentReady ? <p role="status">正在根据个人背景整理求职方向…</p> : intentError ? <ErrorNotice
@@ -180,7 +284,7 @@ export default function RoleRecommendations({
     </section> : intent?.status === "insufficient" ? <EmptyState
       title="还不能可靠判断求职方向"
       actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}
-    >请补充求职目标、工作或项目经历。系统不会在依据不足时猜测方向，也不会提前发起岗位推荐。</EmptyState> : <p role="status">已确认求职方向，正在启动岗位推荐…</p>}
+    >请补充求职目标、工作或项目经历。系统不会在依据不足时猜测方向，也不会提前发起岗位推荐。</EmptyState> : null}
     {result ? <>
       <div className="role-discovery-filters">
         <label className="role-search"><input type="search" aria-label="搜索推荐岗位或公司" placeholder="搜索岗位或公司" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
@@ -191,9 +295,35 @@ export default function RoleRecommendations({
         <div className="role-discovery-job"><button className="role-discovery-title" type="button" onClick={() => { setSelected(item); setSaveError(null); }}>{item.title}</button><span>{item.company} · {item.location}</span><small>来源：<a href={item.source_url} target="_blank" rel="noreferrer">Jobicy · 查看招聘原页 ↗</a> · 发布于 {new Date(item.published_at).toLocaleDateString("zh-CN")}</small></div>
         <div className="role-discovery-reason"><span>符合你的{item.recommendation_reasons.join("、")}方向</span><p>{item.comparison.summary.related_background_count} 项要求有相关背景 · {item.comparison.summary.not_mentioned_count} 项个人背景未提及</p><button type="button" className="link-action" onClick={() => { setSelected(item); setSaveError(null); }}>查看岗位与背景对照</button></div>
         <div className="role-discovery-row-actions">{actions(item)}</div>
-      </li>)}</ul> : <EmptyState title={result.items.length ? "没有匹配筛选的岗位" : "此来源暂无符合方向的岗位"} actions={result.items.length ? <button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setLocation(""); }}>清除筛选</button> : <button className="btn btn-secondary" type="button" onClick={onAdd}>添加心仪岗位</button>}>你仍可添加其他招聘平台上找到的岗位。</EmptyState>}
+      </li>)}</ul> : result.items.length ? <EmptyState title="没有匹配筛选的岗位" actions={<button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setLocation(""); }}>清除筛选</button>}>试试其他岗位名称或地区。</EmptyState> : nowcoderRecords.length ? <p className="role-source-empty-note">Jobicy 暂无符合方向的岗位，下面显示牛客公开岗位。</p> : <EmptyState title="此来源暂无符合方向的岗位" actions={<button className="btn btn-secondary" type="button" onClick={onAdd}>添加心仪岗位</button>}>你仍可添加其他招聘平台上找到的岗位。</EmptyState>}
       <p className="local-storage-note">背景对照依据已保存文字中的关键词，不代表能力评估。“未提及”表示待确认；招聘状态请以原页为准。</p>
     </> : null}
+    <section className="nowcoder-recommendations" aria-labelledby="nowcoder-recommendations-title">
+      <SectionHead title={<span id="nowcoder-recommendations-title">牛客公开岗位</span>}
+        note={target ? `按“${target}”${city ? ` · ${city}` : ""}查找，匹配理由以公开岗位信息为准。` : "确认求职方向后，系统会自动查找公开岗位。"}
+        action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || currentRunActive} onClick={() => setNowcoderRefresh((value) => value + 1)}>{currentRunActive ? "后台查找中…" : nowcoderLoading ? "正在查找…" : "重新查找"}</button>} />
+      {nowcoderLoading || currentRunActive ? <p className="role-list-loading" role="status">牛客岗位正在后台查找，结果会在完成后自动更新。</p> : null}
+      {!ready || !intentReady ? <p className="role-list-loading" role="status">正在读取个人背景和求职方向…</p> : null}
+      {intent?.status === "suggested" ? <p className="local-storage-note">确认上方系统整理的求职方向后，将开始牛客岗位查找。</p> : null}
+      {intent?.status === "insufficient" ? <p className="local-storage-note">补充个人背景并确认求职方向后，系统才能开始查找。</p> : null}
+      {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className="local-storage-note">当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
+      {nowcoderRecords.length ? <ul className="nowcoder-job-list">{nowcoderRecords.map((item) => (
+        <li className="nowcoder-job-row" key={`${item.platform}:${item.platform_job_id}`}>
+          <div className="nowcoder-job-main">
+            <a className="role-discovery-title" href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
+            <span>{item.company || "公司信息未提供"} · {item.city || "城市未注明"}</span>
+            <small>来源：牛客公开招聘 · 系统发现 · 更新于 {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</small>
+            <details><summary>查看岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
+          </div>
+          <div className="nowcoder-job-match"><strong>匹配方向：{nowcoder?.last_success_run?.query || target || "未记录"}</strong><span>薪酬：{item.salary || "招聘方未公开"}</span></div>
+          <a className="link-action" href={item.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a>
+        </li>
+      ))}</ul> : nowcoder && !nowcoderLoading && !currentRunActive ? <EmptyState
+        title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}
+        actions={<button className="btn btn-secondary" type="button" onClick={onAdd}>添加心仪岗位</button>}
+      >系统会保留用户添加的岗位；也可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
+      {nowcoder?.last_success_at ? <p className="local-storage-note">岗位来自最近一次成功查找。职位状态和完整信息请以牛客招聘原页为准。</p> : null}
+    </section>
     <SideDrawer open={Boolean(selected)} title={selected?.title ?? "岗位详情"} caption={selected ? `${selected.company} · ${selected.location}` : undefined} labelledBy="discovery-drawer-title" onClose={() => { if (!saveBusy.current) setSelected(null); }}
       footer={selected ? actions(selected) : undefined}>
       {selected ? <div className="role-discovery-detail">

@@ -123,7 +123,8 @@ def ledger_tables(metadata):
         fk(["workspace_id", "authorized_by"], "memberships", ["workspace_id", "user_id"]),
         UniqueConstraint("workspace_id", "authorization_version"),
         check(
-            "provider='deepseek' AND model='deepseek-flash' AND currency='CNY' "
+            "((provider='deepseek' AND model='deepseek-flash') OR "
+            "(provider='siliconflow' AND model='deepseek-ai/DeepSeek-V4.1-Flash')) AND currency='CNY' "
             "AND btrim(authorization_version)<>'' AND btrim(pricing_version)<>'' "
             "AND expires_at>valid_from AND authorized_at<=expires_at",
             "ck_model_account_identity",
@@ -220,7 +221,10 @@ def ledger_tables(metadata):
         UniqueConstraint("workspace_id", "id", "account_id"),
         check(
             "operation_slot='report.generate.v1' AND classification='paid_model' "
-            "AND provider='deepseek' AND model='deepseek-flash' "
+            "AND ((provider='deepseek' AND model='deepseek-flash') OR "
+            "(provider='siliconflow' AND model='deepseek-ai/DeepSeek-V4.1-Flash' "
+            "AND adapter_version IN ('deepseek-strict-preparation-report-v3',"
+            "'deepseek-strict-preparation-report-v4','deepseek-strict-preparation-report-v5'))) "
             "AND report_schema='research-report-v1' "
             "AND payload_bytes BETWEEN 1 AND 131072 AND plan_revision>0 AND version>0 "
             "AND payload_sha256 ~ '^[0-9a-f]{64}$' AND config_sha256 ~ '^[0-9a-f]{64}$' "

@@ -188,6 +188,25 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     headline: "方案等待你确认", detail: "审阅当前任务方案，明确确认后才会开始执行。" } : questionsPending ? { ...summarizeStatus(status.status),
       headline: "等待你补充相关经历", detail: "完成下方问题后继续准备；也可以先保存草稿，稍后回来填写。" } : summarizeStatus(status.status) : null;
   const stages = stagesFor(status, reportAvailable, currentPlan, questionsPending);
+  const showProgressFirst = status?.status === "running";
+  const scope = (
+    <Panel title="本次准备" caption="任务目标与已保存的方案范围">
+      <p className="run-scope-goal">{status?.goal ?? "正在读取准备目标…"}</p>
+      <div className="run-scope-grid">
+        <div><span>任务方案</span><strong>{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong></div>
+        <div><span>资料数量</span><strong>{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "未知"}</strong></div>
+        <div><span>结果上限</span><strong>{plan ? plan.snapshot.request.budget.max_results : "未知"}</strong></div>
+        <div><span>任务时长上限</span><strong>{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "未知"}</strong></div>
+      </div>
+      <div className="run-next-actions">
+        {needsDecision ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/plan`}>审阅并确认方案</Link> : null}
+        {reportAvailable ? <Link className="btn btn-primary btn-sm" href={`/research/${validId}/report`}>查看准备成果</Link> : null}
+        {reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
+        {terminal && !reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/recovery`}>查看中断与恢复</Link> : null}
+        <Link className="link-action" href="/research/new">设置另一项准备</Link>
+      </div>
+    </Panel>
+  );
 
   return (
     <>
@@ -231,22 +250,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           {status?.status === "waiting_user" && !needsDecision ?
             <TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
               runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /> : null}
-          <Panel title="本次准备" caption="任务目标与已保存的方案范围">
-            <p className="run-scope-goal">{status?.goal ?? "正在读取准备目标…"}</p>
-            <div className="run-scope-grid">
-              <div><span>任务方案</span><strong>{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong></div>
-              <div><span>资料数量</span><strong>{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "未知"}</strong></div>
-              <div><span>结果上限</span><strong>{plan ? plan.snapshot.request.budget.max_results : "未知"}</strong></div>
-              <div><span>任务时长上限</span><strong>{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "未知"}</strong></div>
-            </div>
-            <div className="run-next-actions">
-              {needsDecision ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/plan`}>审阅并确认方案</Link> : null}
-              {reportAvailable ? <Link className="btn btn-primary btn-sm" href={`/research/${validId}/report`}>查看准备成果</Link> : null}
-              {reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
-              {terminal && !reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/recovery`}>查看中断与恢复</Link> : null}
-              <Link className="link-action" href="/research/new">设置另一项准备</Link>
-            </div>
-          </Panel>
+          {showProgressFirst ? null : scope}
 
           <Panel title="执行阶段" caption="按服务端状态推导，不是事件流">
             <div className="stage-trail">
@@ -261,6 +265,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           </Panel>
 
           <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
+          {showProgressFirst ? scope : null}
 
           {modelPlan ? (
             <details className="disclosure plan-details">

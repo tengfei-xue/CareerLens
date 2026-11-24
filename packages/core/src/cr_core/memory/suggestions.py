@@ -210,6 +210,7 @@ def accept_suggestion(
                     "evidence_status": "self_reported",
                     "expires_at": None,
                 },
+                provenance_kind=row["source"],
             )
     except IntegrityError as exc:
         if getattr(exc.orig, "sqlstate", None) == "23505":

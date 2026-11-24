@@ -97,14 +97,14 @@ def _content(request):
     }
 
 
-def _insert_fact(session, identity, identifier, values):
+def _insert_fact(session, identity, identifier, values, *, provenance_kind="user_entered"):
     session.execute(
         insert(facts)
         .values(
             id=identifier,
             workspace_id=identity.workspace_id,
             owner_id=identity.actor_id,
-            provenance_kind="user_entered",
+            provenance_kind=provenance_kind,
             confirmed_by=identity.actor_id,
             confirmed_at=text("now()"),
             **values,

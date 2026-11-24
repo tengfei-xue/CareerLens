@@ -2,12 +2,21 @@ import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import type { ProfileFact } from "./research-api.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PROVENANCE_KINDS = [
+  "user_entered",
+  "profile_target",
+  "profile_work",
+  "profile_project",
+  "profile_learning",
+  "task_answer",
+] as const;
+type MemoryProvenanceKind = (typeof PROVENANCE_KINDS)[number];
 
 export type MemoryFact = ProfileFact & {
   id: string;
   revision: number;
   status: "active" | "invalidated";
-  provenance_kind: "user_entered";
+  provenance_kind: MemoryProvenanceKind;
   confirmed_at: string;
   created_at: string;
   updated_at: string;
@@ -42,6 +51,9 @@ function timestamp(value: unknown): value is string {
 function revision(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 1;
 }
+function provenanceKind(value: unknown): value is MemoryProvenanceKind {
+  return typeof value === "string" && PROVENANCE_KINDS.some((kind) => kind === value);
+}
 function profile(value: unknown): ProfileFact {
   const row = object(value);
   if (typeof row.statement !== "string" || !row.statement.trim() || row.statement.length > 500 ||
@@ -54,11 +66,12 @@ function profile(value: unknown): ProfileFact {
 function fact(value: unknown): MemoryFact {
   const row = object(value);
   const content = profile(row);
+  const provenance = provenanceKind(row.provenance_kind) ? row.provenance_kind : null;
   if (typeof row.id !== "string" || !UUID.test(row.id) || !revision(row.revision) ||
-      !(row.status === "active" || row.status === "invalidated") || row.provenance_kind !== "user_entered" ||
+      !(row.status === "active" || row.status === "invalidated") || provenance === null ||
       !timestamp(row.confirmed_at) || !timestamp(row.created_at) || !timestamp(row.updated_at) ||
       !(row.expires_at === null || timestamp(row.expires_at))) throw new Error("Invalid Memory response");
-  return { ...content, id: row.id, revision: row.revision, status: row.status, provenance_kind: row.provenance_kind,
+  return { ...content, id: row.id, revision: row.revision, status: row.status, provenance_kind: provenance,
     confirmed_at: row.confirmed_at, created_at: row.created_at, updated_at: row.updated_at, expires_at: row.expires_at };
 }
 async function send(path: string, body?: unknown, resource = "/facts", method = "POST"): Promise<Response> {

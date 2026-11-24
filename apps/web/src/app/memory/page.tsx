@@ -20,6 +20,14 @@ const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
   profile_learning: "个人背景 · 学习经历",
   task_answer: "任务经历 · 已提交的回答",
 };
+const FACT_PROVENANCE: Record<MemoryFact["provenance_kind"], string> = {
+  user_entered: "手动录入",
+  profile_target: "个人背景 · 求职方向",
+  profile_work: "个人背景 · 工作经历",
+  profile_project: "个人背景 · 项目经历",
+  profile_learning: "个人背景 · 学习经历",
+  task_answer: "任务经历 · 已提交的回答",
+};
 
 function isDisabled(error: unknown): boolean {
   return error instanceof MemoryApiError && (error.status === 404 || error.status === 501);
@@ -312,6 +320,7 @@ export default function MemoryPage() {
                         tone={factState(item) === "有效" ? "green" : factState(item) === "已过期" ? "amber" : "gray"}
                       />
                       <span className="tiny muted">{item.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
+                      <span className="tiny muted" title={item.provenance_kind}>来源：{FACT_PROVENANCE[item.provenance_kind]}</span>
                       <span className="tiny muted">版本 {item.revision}</span>
                       <span className="tiny muted" title={`确认于 ${date(item.confirmed_at)}`}>更新于 {date(item.updated_at)}</span>
                       {item.expires_at ? <span className="tiny muted">到期 {date(item.expires_at)}</span> : null}

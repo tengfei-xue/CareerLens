@@ -66,7 +66,11 @@ from cr_core.preparation import (
     get_role_preparation_context,
     get_role_profile_comparison,
 )
-from cr_core.preparation_execution import ConvertPreparationPlan, convert_preparation_plan
+from cr_core.preparation_execution import (
+    ConvertPreparationPlan,
+    PreparationSourceMissing,
+    convert_preparation_plan,
+)
 from cr_core.preparation_model_policy import load_preparation_model_policy
 from cr_core.preparation_plans import (
     CreatePreparationPlan,
@@ -150,6 +154,7 @@ from cr_core.sources.jobs.storage import (
     save_nowcoder_role,
 )
 from cr_core.sources.snapshot import SourceError
+from cr_core.storage import storage_client
 from cr_core.tenancy import (
     WorkspaceContext,
     capture_personal_data_operation,
@@ -440,6 +445,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     personal_deletion_slots = asyncio.Semaphore(1)
     operations_slots = asyncio.Semaphore(2)
     learning_search_slots = asyncio.Semaphore(2)
+    preparation_source_slots = asyncio.Semaphore(1)
     role_discovery_slots = asyncio.Semaphore(2)
     role_discovery = JobicyDiscovery()
     next_learning_search = 0.0
@@ -1824,15 +1830,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "model_config": policy.config,
             "model_quota": policy.quota,
         }
-        return await run_in_threadpool(
-            convert_preparation_plan,
-            engine,
-            controlled_identity(request),
-            plan_id,
-            payload.digest,
-            memory_enabled=memory_engine is not None,
-            **options,
-        )
+        identity = controlled_identity(request)
+
+        async def convert():
+            return await run_in_threadpool(
+                convert_preparation_plan,
+                engine,
+                identity,
+                plan_id,
+                payload.digest,
+                memory_enabled=memory_engine is not None,
+                **options,
+            )
+
+        try:
+            return await convert()
+        except PreparationSourceMissing as missing:
+            if missing.topic is None or preparation_source_slots.locked():
+                raise
+            topic = missing.topic
+        async with preparation_source_slots:
+
+            def publish():
+                from cr_core.learning_publication import publish_learning_document
+                from cr_core.sources.publication import SnapshotObjects
+
+                client = storage_client(settings)
+                try:
+                    publish_learning_document(
+                        engine, identity, SnapshotObjects(client, settings.s3_bucket), topic
+                    )
+                finally:
+                    client.close()
+
+            try:
+                await run_in_threadpool(publish)
+            except SourceError as exc:
+                logger.warning("Preparation source publication failed: %s", exc.code)
+                raise PreparationPlanError("no_relevant_published_source") from None
+        return await convert()
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

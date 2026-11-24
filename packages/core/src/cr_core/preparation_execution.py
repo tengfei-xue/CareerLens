@@ -7,6 +7,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
+from cr_core.learning_catalog import LEARNING_DOCUMENTS
 from cr_core.learning_discovery import TOPICS
 from cr_core.memory.service import MemoryError, select_fact_copies
 from cr_core.preparation import _profile_entries
@@ -42,6 +43,12 @@ class ConvertPreparationPlan(BaseModel):
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class PreparationSourceMissing(PreparationPlanError):
+    def __init__(self, topic: str | None):
+        super().__init__("no_relevant_published_source")
+        self.topic = topic
+
+
 def _select_sources(session, identity, role):
     # Role terms admit candidates; unrelated profile interests cannot supply sources.
     terms = [
@@ -60,7 +67,11 @@ def _select_sources(session, identity, role):
     anchors = [p for p in topic_patterns if p.search(role["title"])] or [
         p for p in topic_patterns if p.search(role["description"])
     ]
-    react_requested = any(pattern.fullmatch("React") for pattern in anchors)
+    reviewed = [
+        document
+        for document in LEARNING_DOCUMENTS
+        if any(pattern.fullmatch(document.topic) for pattern in anchors)
+    ]
     expression = " | ".join("'" + term + "'" for term in terms)
     rows = session.execute(
         text("""
@@ -105,20 +116,18 @@ def _select_sources(session, identity, role):
             continue
         matched_terms = set(terms).intersection(tokenize(row["text"]))
         # A reviewed document can serve a role whose only shared word is its technology.
-        reviewed_react_match = (
-            react_requested
-            and source.repository_uri == "https://github.com/react/react"
-            and "react" in matched_terms
+        reviewed_topic_match = any(
+            url == document.url and document.topic.lower() in matched_terms for document in reviewed
         )
         overlap = len(matched_terms)
-        if overlap < 2 and not reviewed_react_match:
+        if overlap < 2 and not reviewed_topic_match:
             continue
         candidate = (overlap, float(row["rank"]), url, row["id"])
         if url not in selected or candidate[:2] > selected[url][:2]:
             selected[url] = candidate
     ranked = sorted(selected.values(), key=lambda item: (-item[0], -item[1], item[2]))[:3]
     if not ranked:
-        raise PreparationPlanError("no_relevant_published_source")
+        raise PreparationSourceMissing(reviewed[0].topic if reviewed else None)
     return [item[2] for item in ranked], [item[3] for item in ranked]
 
 

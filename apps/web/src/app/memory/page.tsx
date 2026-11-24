@@ -5,12 +5,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import PageHeader, { Panel } from "../../components/ui/page-header";
 import { CapabilityGap } from "../../components/ui/status";
 import StatusLabel from "../../components/ui/status";
-import { CheckboxRow, SelectField, TextAreaField } from "../../components/ui/form";
+import { CheckboxRow, SelectField, Switch, TextAreaField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import {
   acceptMemorySuggestion, correctMemory, deleteMemory, dismissMemorySuggestion, fetchMemory, fetchMemorySuggestions,
-  invalidateMemory, saveMemory, MemoryApiError,
-  type MemoryContent, type MemoryFact, type MemorySuggestion, type MemorySuggestions,
+  invalidateMemory, saveMemory, fetchMemoryReuse, saveMemoryReuse, MemoryApiError,
+  type MemoryContent, type MemoryFact, type MemoryReuse, type MemorySuggestion, type MemorySuggestions,
 } from "../../lib/memory-api";
 
 const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
@@ -58,6 +58,8 @@ export default function MemoryPage() {
   const [suggestions, setSuggestions] = useState<MemorySuggestions | null>(null);
   const [suggestionError, setSuggestionError] = useState(false);
   const [suggestionRefresh, setSuggestionRefresh] = useState(0);
+  const [reuse, setReuse] = useState<MemoryReuse | null>(null);
+  const [reuseError, setReuseError] = useState<string | null>(null);
   const lock = useRef(false);
   const attempt = useRef<{ signature: string; id: string } | null>(null);
 
@@ -74,6 +76,16 @@ export default function MemoryPage() {
     }
   }
 
+  async function loadReuse() {
+    try {
+      setReuse(await fetchMemoryReuse());
+      setReuseError(null);
+    } catch {
+      setReuse(null);
+      setReuseError("暂时无法读取记忆复用设置。");
+    }
+  }
+
   async function perform(action: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
@@ -85,7 +97,21 @@ export default function MemoryPage() {
     finally { lock.current = false; setBusy(false); }
   }
 
-  useEffect(() => { void perform(() => load(0)); }, []);
+  useEffect(() => { void perform(() => Promise.all([load(0), loadReuse()]).then(() => {})); }, []);
+
+  function changeReuse(enabled: boolean) {
+    if (!reuse) return;
+    void perform(async () => {
+      try {
+        setReuse(await saveMemoryReuse(enabled, reuse.revision));
+        setReuseError(null);
+        setNotice(enabled ? "已开启记忆复用。" : "已关闭记忆复用。");
+      } catch {
+        await loadReuse();
+        setReuseError("未能确认设置已保存，请核对当前状态后重试。");
+      }
+    });
+  }
 
   useEffect(() => {
     if (!loaded || disabled) return;
@@ -316,8 +342,16 @@ export default function MemoryPage() {
                 </nav>
               ) : null}
               <CapabilityGap>
-                记忆由你确认后保存。需要时可在任务中手动选择。
+                关闭复用会阻止新的选用操作。已确认的任务不受影响。
               </CapabilityGap>
+              <div className="memory-reuse-control">
+                <span>复用已确认的记忆</span>
+                <Switch label="复用已确认的记忆" checked={reuse?.enabled ?? false}
+                  disabled={busy || !reuse} onChange={changeReuse} />
+              </div>
+              {reuseError ? <ErrorNotice actions={
+                <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</button>
+              }>{reuseError}</ErrorNotice> : null}
             </Panel>
           </div>
         </div>

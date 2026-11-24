@@ -18,6 +18,7 @@ export type MemoryReference = { id: string; revision: number };
 const SUGGESTION_SOURCES = ["profile_target", "profile_work", "profile_project", "profile_learning"] as const;
 export type MemorySuggestion = { id: string; source: (typeof SUGGESTION_SOURCES)[number]; statement: string };
 export type MemorySuggestions = { profile_revision: number; suggestions: MemorySuggestion[] };
+export type MemoryReuse = { enabled: boolean; revision: number };
 
 export class MemoryApiError extends Error {
   readonly status: number;
@@ -58,16 +59,35 @@ function fact(value: unknown): MemoryFact {
   return { ...content, id: row.id, revision: row.revision, status: row.status, provenance_kind: row.provenance_kind,
     confirmed_at: row.confirmed_at, created_at: row.created_at, updated_at: row.updated_at, expires_at: row.expires_at };
 }
-async function send(path: string, body?: unknown, resource = "/facts"): Promise<Response> {
+async function send(path: string, body?: unknown, resource = "/facts", method = "POST"): Promise<Response> {
   const response = await fetch(ORIGIN + "/v1/memory" + resource + path, {
     cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000),
-    ...(body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   if (!response.ok) throw new MemoryApiError(response.status);
   return response;
 }
 async function request(path: string, body?: unknown, resource = "/facts"): Promise<unknown> {
   return (await send(path, body, resource)).json();
+}
+function reusePreference(value: unknown): MemoryReuse {
+  const row = object(value);
+  const version = row.revision;
+  if (typeof row.enabled !== "boolean" || !(version === 0 || revision(version)) ||
+      version > 100001 || (version === 0 && row.enabled)) throw new Error("Invalid Memory response");
+  return { enabled: row.enabled, revision: version };
+}
+export async function fetchMemoryReuse(): Promise<MemoryReuse> {
+  return reusePreference(await request("", undefined, "/reuse"));
+}
+export async function saveMemoryReuse(enabled: boolean, expectedRevision: number): Promise<MemoryReuse> {
+  const response = await send("", { enabled, expected_revision: expectedRevision }, "/reuse", "PUT");
+  const result = reusePreference(await response.json());
+  if (result.enabled !== enabled ||
+      (result.revision !== expectedRevision && result.revision !== expectedRevision + 1)) {
+    throw new Error("Invalid Memory response");
+  }
+  return result;
 }
 export async function fetchMemorySuggestions(): Promise<MemorySuggestions> {
   const row = object(await request("", undefined, "/suggestions"));

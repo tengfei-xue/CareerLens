@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PreparationSteps from "../../../components/research/preparation-steps";
+import PreparationMemory from "../../../components/research/preparation-memory";
 import PageHeader from "../../../components/ui/page-header";
 import Icon from "../../../components/ui/icon";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
@@ -11,8 +12,9 @@ import { fetchPreferences } from "../../../lib/preferences-api";
 import { clearSetupDraft, PREPARATION_OUTPUTS, readSetupDraft, resolvePreparationRequest, saveSetupDraft, type SetupDraft } from "../../../lib/preparation-setup";
 import { ApiError, convertPreparationPlan } from "../../../lib/research-api";
 import { saveSessionProfilePlanId } from "../../../lib/task-session";
+import type { MemoryReference } from "../../../lib/memory-api";
 import { recordTask } from "../../../lib/task-ledger";
-import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, RoleApiError,
+import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, preparationMemoryReferences, RoleApiError,
   type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext } from "../../../lib/roles-api";
 
 function requestMessage(error: unknown): string {
@@ -20,6 +22,9 @@ function requestMessage(error: unknown): string {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，准备草案与选择已保存。请稍后重试生成方案。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "当前资料库还没有可用于这个岗位的相关资料。草案已保存，可稍后重试；暂时无法生成执行方案。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
+    if (error.code === "MEMORY_REUSE_DISABLED") return "记忆复用未开启。请清除本次记忆选择后重试，或前往长期记忆重新开启。";
+    if (error.code === "MEMORY_SELECTION_STALE") return "所选记忆已经更新、失效或过期，请重新选择或清除选择后重试。";
+    if (error.code === "MEMORY_SELECTION_BUDGET") return "所选记忆的内容超出本次输入上限，请减少选择后重试。";
     if (error.status === 404) return "岗位或草案已不可用，请返回目标岗位重新选择。";
     if (error.status === 409) return "岗位、个人背景或草案版本已变化。请重新读取最新准备重点，原草案仍保留。";
     if (error.status === 422) return "这份准备设置暂时无法生成任务方案。草案和选择已保留，请检查后重试。";
@@ -34,6 +39,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<"missing_role" | "profile" | "role" | "service" | null>(null);
   const [selected, setSelected] = useState<PreparationDeliverable[]>(["gap_report", "interview_checklist"]);
+  const [memory, setMemory] = useState<MemoryReference[]>([]);
   const [duration, setDuration] = useState<600 | 1200>(600);
   const [preferenceWarning, setPreferenceWarning] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -54,6 +60,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         if (!mounted.current) return;
         if (roleId && saved.snapshot.role.id !== roleId) throw new Error("草案岗位不一致");
         setReceipt(saved); setContext(null); setSelected(saved.snapshot.deliverables);
+        setMemory(preparationMemoryReferences(saved.snapshot.memory_selection));
         setDuration(saved.snapshot.time_budget_seconds); durationChosen.current = true;
       } else if (roleId) {
         const current = await fetchRolePreparationContext(roleId);
@@ -82,6 +89,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         const saved = roleId ? readSetupDraft(roleId) : null;
         if (saved) {
           setSelected(saved.selected); setDuration(saved.duration);
+          setMemory(saved.memoryReferences ?? []);
           durationChosen.current = true; identity.current = saved.identity;
         }
         recoveryId.current = draftId ?? saved?.draftId ?? null;
@@ -104,8 +112,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     line: item.line, text: item.role_requirement, status: item.status, profile_entries: item.related_background,
   })) : context?.comparison.requirements ?? [];
 
-  function remember(choices: PreparationDeliverable[], seconds: 600 | 1200, saved = receipt) {
-    if (role) saveSetupDraft({ roleId: role.id, selected: choices, duration: seconds, identity: identity.current, draftId: saved?.id ?? null });
+  function remember(choices: PreparationDeliverable[], seconds: 600 | 1200, saved = receipt, refs = memory) {
+    if (role) saveSetupDraft({ roleId: role.id, selected: choices, duration: seconds, identity: identity.current,
+      draftId: saved?.id ?? null, memoryReferences: refs });
   }
   function changeDeliverable(id: PreparationDeliverable) {
     durationChosen.current = true;
@@ -115,14 +124,15 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   async function save() {
     if (busy.current || saving || !role || !selected.length || (!context && !receipt) || stale) return;
     busy.current = true; durationChosen.current = true; setSaving(true); setError(null);
+    let saved = receipt;
     try {
-      let saved = receipt;
       if (!saved && context) {
         const payload = { role_id: context.role.id, role_revision: context.role.revision, role_sha256: context.role.content_sha256,
           profile_revision: context.profile.revision, profile_sha256: context.profile.content_sha256,
-          deliverables: selected, time_budget_seconds: duration };
+          deliverables: selected, time_budget_seconds: duration,
+          ...(memory.length ? { memory_references: memory } : {}) };
         identity.current = resolvePreparationRequest(identity.current, payload);
-        saveSetupDraft({ roleId: role.id, selected, duration, identity: identity.current, draftId: null });
+        remember(selected, duration, null);
         saved = await createPreparationPlan({ ...payload, request_id: identity.current.requestId });
         if (!mounted.current) return;
         setReceipt(saved); remember(selected, duration, saved);
@@ -136,7 +146,8 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     } catch (cause) {
       if (mounted.current) {
         setError(requestMessage(cause));
-        if ((cause instanceof ApiError || cause instanceof RoleApiError) && cause.status === 409) setStale(true);
+        if ((cause instanceof ApiError || cause instanceof RoleApiError) && cause.status === 409 &&
+            (!cause.code?.startsWith("MEMORY_") || Boolean(saved))) setStale(true);
       }
     } finally { busy.current = false; if (mounted.current) setSaving(false); }
   }
@@ -180,6 +191,10 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           }} /><span><strong>{seconds / 60} 分钟</strong><small>{seconds === 600 ? "较短任务" : "较长任务"}</small></span></label>)}</div>
         {preferenceWarning ? <p className="setup-field-hint" role="status">默认时长读取失败，请确认当前选择。</p> : null}
       </fieldset>
+      {receipt ? memory.length > 0 ? <p className="setup-field-hint">本次草案选用了 {memory.length} 条长期记忆。</p> : null :
+        <PreparationMemory value={memory} disabled={saving} onChange={(refs) => {
+          identity.current = null; setMemory(refs); setError(null); remember(selected, duration, null, refs);
+        }} />}
       <p className="setup-capability-note"><Icon name="info" size={14} />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
       {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}>{error}</ErrorNotice> : null}
       {receipt ? <p className="setup-draft-status" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。

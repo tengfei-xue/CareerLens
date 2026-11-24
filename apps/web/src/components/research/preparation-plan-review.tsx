@@ -11,7 +11,7 @@ import PageHeader from "../ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../ui/states";
 import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt, type PreparationExecutionPlan } from "../../lib/preparation-setup";
 import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan } from "../../lib/research-api";
-import { fetchPreparationPlan, type PreparationPlanReceipt } from "../../lib/roles-api";
+import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlanReceipt } from "../../lib/roles-api";
 
 function message(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) return "方案版本或状态已变化，请重新读取并审阅后再确认。";
@@ -56,6 +56,9 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const consentKey = `${plan.snapshot.plan.revision}:${plan.digest}`;
   const editHref = `/research/new?roleId=${encodeURIComponent(binding.role_id)}&new=1`;
   const selectedNames = binding.deliverables.map((id) => PREPARATION_OUTPUTS.find((item) => item.id === id)!.title);
+  const memory = draft?.snapshot.memory_selection ?? [];
+  const background = plan.snapshot.request.profile.slice(0, plan.snapshot.request.profile.length - memory.length);
+  const backgroundTotal = (binding.background_fragments_total ?? plan.snapshot.request.profile.length) - memory.length;
 
   useEffect(() => {
     alive.current = true;
@@ -67,6 +70,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         if (initialPlan.snapshot.plan.status === "pending_confirmation") saveSetupDraft({
           roleId: value.snapshot.role.id, selected: value.snapshot.deliverables, duration: value.snapshot.time_budget_seconds,
           identity: null, draftId: value.id,
+          memoryReferences: preparationMemoryReferences(value.snapshot.memory_selection),
         });
       }
     }).catch(() => { if (alive.current && readEpoch.current === epoch) setError("未能核对原始准备设置，请重新读取后再确认。"); })
@@ -138,6 +142,12 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
     {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : "方案读取未完成"}
       actions={<button className="btn btn-secondary" disabled={busy || loading} onClick={() => void reload()}>重新读取当前状态</button>}>{error}</ErrorNotice> : null}
+    {!loading && memory.length > 0 ? <details className="review-source-details" open>
+      <summary>本次选用的长期记忆（{memory.length} 条）</summary>
+      <ol>{memory.map((fact) => <li key={fact.id}>
+        {fact.statement}{fact.excerpt && fact.excerpt !== fact.statement ? <blockquote>{fact.excerpt}</blockquote> : null}
+      </li>)}</ol>
+    </details> : null}
     {!loading && draft && needsQuestions ? <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
       runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} /> : null}
     {!loading && draft && !needsQuestions ? <section className="review-sheet" aria-label="本次任务方案">
@@ -171,10 +181,10 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           })}</ol>
         </section>)}</details> : null}
       <details className="review-source-details"><summary>查看本次使用的资料与版本</summary>
-        <p>{binding.background_fragments_total && binding.background_fragments_total > plan.snapshot.request.profile.length
-          ? `已保存的完整背景参与岗位对照。本次提问从 ${binding.background_fragments_total} 段背景中，按岗位关键词选取 ${plan.snapshot.request.profile.length} 段；未选片段仍保留在个人背景。`
-          : `本次提问参考 ${plan.snapshot.request.profile.length} 段已保存背景。`}</p>
-        <details><summary>查看本次提问参考的背景片段</summary><ol>{plan.snapshot.request.profile.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol></details>
+        <p>{backgroundTotal > background.length
+          ? `已保存的完整背景参与岗位对照。本次提问从 ${backgroundTotal} 段背景中，按岗位关键词选取 ${background.length} 段；未选片段仍保留在个人背景。`
+          : `本次提问参考 ${background.length} 段已保存背景。`}</p>
+        <details><summary>查看本次提问参考的背景片段</summary><ol>{background.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol></details>
         <p>系统已选择 {binding.source_version_ids.length} 份已发布资料，执行时使用这些固定版本。</p>
         <ul>{plan.snapshot.request.source_urls.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a>
           <code>资料版本 {binding.source_version_ids[index]}</code></li>)}</ul>
@@ -195,8 +205,8 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
       <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><button className="btn btn-icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></button></div>
       <p>{modelConsent ? "用于结合你的个人背景与目标岗位，生成所选的面试准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
-      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段、准备问题和选定的公开资料。</dd>
-        <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
+      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段{memory.length ? `、本次选用的 ${memory.length} 条长期记忆` : ""}、准备问题和选定的公开资料。</dd>
+        <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景{memory.length ? "、选用的长期记忆" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
         <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>
         <dt>保存与确认</dt><dd>任务方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>
         {modelConsent ? <><dt>费用与授权有效期</dt><dd>费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}，实际费用取决于使用量。授权有效期：<time dateTime={modelConsent.valid_from}>{new Date(modelConsent.valid_from).toLocaleString("zh-CN")}</time> 至 <time dateTime={modelConsent.expires_at}>{new Date(modelConsent.expires_at).toLocaleString("zh-CN")}</time>。</dd></> : null}

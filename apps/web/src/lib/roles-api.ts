@@ -1,4 +1,6 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
+import type { MemoryReference } from "./memory-api.ts";
+import type { ProfileFact } from "./research-api.ts";
 
 export type RoleRecord = {
   id: string;
@@ -240,7 +242,10 @@ export type CreatePreparationPlanInput = {
   profile_sha256: string;
   deliverables: PreparationDeliverable[];
   time_budget_seconds: 600 | 1200;
+  memory_references?: MemoryReference[];
 };
+
+export type PreparationMemoryCopy = MemoryReference & ProfileFact;
 
 export type PreparationPlanReceipt = {
   id: string;
@@ -255,6 +260,7 @@ export type PreparationPlanReceipt = {
     }>;
     deliverables: PreparationDeliverable[];
     time_budget_seconds: 600 | 1200;
+    memory_selection?: PreparationMemoryCopy[];
     generation: { kind: "deterministic_saved_text_comparison"; external_processing: false; interpretation: "not_mentioned_means_unknown" };
   };
   digest: string;
@@ -263,6 +269,21 @@ export type PreparationPlanReceipt = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256 = /^[a-f0-9]{64}$/;
 const DELIVERABLES = new Set(["gap_report", "skill_recommendations", "interview_checklist"]);
+
+export function preparationMemoryReferences(values: PreparationMemoryCopy[] = []): MemoryReference[] {
+  return values.map(({ id, revision }) => ({ id, revision }));
+}
+
+export function validPreparationMemoryReferences(value: unknown): value is MemoryReference[] {
+  if (!Array.isArray(value) || value.length > 5) return false;
+  const ids = new Set<string>();
+  return value.every((row) => {
+    if (!row || typeof row !== "object" || typeof row.id !== "string" || !UUID.test(row.id) ||
+        !Number.isSafeInteger(row.revision) || row.revision < 1 || ids.has(row.id)) return false;
+    ids.add(row.id);
+    return true;
+  });
+}
 
 function nonempty(value: unknown, max: number): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= max;
@@ -317,6 +338,14 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
       if (!nonempty(entry.id, 128) || !nonempty(entry.title, 12000)) throw new Error("关联背景格式无法识别");
     });
   });
+  if (snapshot.memory_selection !== undefined && (
+    !validPreparationMemoryReferences(snapshot.memory_selection) || !snapshot.memory_selection.every((raw) => {
+      const item = record(raw);
+      return nonempty(item.statement, 1000) && [...item.statement].length <= 500 &&
+        (item.evidence_status === "self_reported" || item.evidence_status === "insufficient") &&
+        (item.excerpt === null || typeof item.excerpt === "string" &&
+          [...item.excerpt].length <= 1000 && item.excerpt.includes(item.statement));
+    }))) throw new Error("长期记忆版本无法识别");
   return data as unknown as PreparationPlanReceipt;
 }
 
@@ -328,6 +357,7 @@ export async function createPreparationPlan(input: CreatePreparationPlanInput): 
   if (snapshot.role.id !== input.role_id || snapshot.role.revision !== input.role_revision ||
       snapshot.role.sha256 !== input.role_sha256 || snapshot.profile.revision !== input.profile_revision ||
       snapshot.profile.sha256 !== input.profile_sha256 || snapshot.time_budget_seconds !== input.time_budget_seconds ||
+      JSON.stringify(preparationMemoryReferences(snapshot.memory_selection)) !== JSON.stringify((input.memory_references ?? []).map(({ id, revision }) => ({ id, revision }))) ||
       JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables)) {
     throw new Error("面试准备草案版本与本次设置不一致");
   }

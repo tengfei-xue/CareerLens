@@ -1,4 +1,5 @@
-import type { CreatePreparationPlanInput, PreparationDeliverable, PreparationPlanReceipt } from "./roles-api";
+import { validPreparationMemoryReferences, type CreatePreparationPlanInput, type PreparationDeliverable, type PreparationPlanReceipt } from "./roles-api.ts";
+import type { MemoryReference } from "./memory-api";
 import type { ModelPlan, ProfilePlan } from "./research-api";
 import type { StorageLike } from "./workspace-store";
 
@@ -11,6 +12,7 @@ export const PREPARATION_OUTPUTS: Array<{ id: PreparationDeliverable; title: str
 export type SetupDraft = {
   roleId: string; selected: PreparationDeliverable[]; duration: 600 | 1200;
   identity: { requestId: string; payloadKey: string } | null; draftId: string | null;
+  memoryReferences?: MemoryReference[];
 };
 function session(): StorageLike | null {
   try { return window.sessionStorage; } catch { return null; }
@@ -24,6 +26,8 @@ export function readSetupDraft(roleId: string, storage = session()): SetupDraft 
         new Set(value.selected).size !== value.selected.length ||
         !value.selected.every((id: unknown) => PREPARATION_OUTPUTS.some((item) => item.id === id)) ||
         ![600, 1200].includes(value.duration) ||
+        (value.memoryReferences !== undefined && (!validPreparationMemoryReferences(value.memoryReferences) ||
+          value.memoryReferences.some((ref: MemoryReference) => Object.keys(ref).length !== 2))) ||
         !(value.draftId === null || typeof value.draftId === "string" && UUID.test(value.draftId)) ||
         !(value.identity === null || typeof value.identity === "object" &&
           typeof value.identity.requestId === "string" && UUID.test(value.identity.requestId) &&
@@ -48,11 +52,19 @@ export function assertPreparationDraft(plan: PreparationExecutionPlan, draft: Pr
   const s = draft.snapshot;
   // The planning contract normalizes line endings; saved role versions keep them.
   const normalized = (value: string) => value.replace(/\r\n?/g, "\n").trim();
+  const memory = s.memory_selection ?? [];
+  const facts = plan.snapshot.request.profile;
+  const sameMemory = memory.every((fact, index) => {
+    const actual = facts[facts.length - memory.length + index];
+    return actual?.statement === fact.statement && actual.excerpt === fact.excerpt &&
+      actual.evidence_status === fact.evidence_status;
+  });
   if (!b || b.draft_id !== draft.id || b.draft_digest !== draft.digest ||
       b.role_id !== s.role.id || b.role_revision !== s.role.revision ||
       b.profile_version_id !== s.profile.version_id || b.profile_revision !== s.profile.revision ||
       b.time_budget_seconds !== s.time_budget_seconds ||
       JSON.stringify(b.deliverables) !== JSON.stringify(s.deliverables) ||
+      !sameMemory ||
       plan.snapshot.request.job.title !== normalized(s.role.title) ||
       plan.snapshot.request.job.text !== normalized(s.role.description)) {
     throw new Error("方案与准备设置的版本不一致，请重新读取。");

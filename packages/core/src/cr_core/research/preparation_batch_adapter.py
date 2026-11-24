@@ -56,14 +56,44 @@ def _batch_envelope(document: dict, config: GenerationConfig) -> bytes:
     prompt = SYSTEM_PROMPT.replace(
         "Return one submit_research_report data tool only.", "Return one JSON object only.", 1
     )
-    schema = _json(report_tool_schema(report_type=ModelPreparationReport)).decode()
+    prompt += (
+        " Every extract, synthesis, or inference claim needs a nonempty citations array."
+        " An unknown claim must use citations: []. Prefer recording missing information"
+        " in unknowns. Omit a grounded claim when no evidence supports it."
+    )
+    schema = report_tool_schema(report_type=ModelPreparationReport)
+    claims = schema["properties"]["claims"]
+    claim = claims["items"]
+    properties = claim["properties"]
+    citations = properties["citations"]
+    claims["items"] = {
+        "oneOf": [
+            {
+                **claim,
+                "properties": {
+                    **properties,
+                    "kind": {"enum": ["extract", "synthesis", "inference"]},
+                    "citations": {**citations, "minItems": 1},
+                },
+            },
+            {
+                **claim,
+                "properties": {
+                    **properties,
+                    "kind": {"const": "unknown"},
+                    "citations": {**citations, "maxItems": 0},
+                },
+            },
+        ]
+    }
+    schema_text = _json(schema).decode()
     return _json(
         {
             "model": config.model,
             "messages": [
                 {
                     "role": "system",
-                    "content": f"{prompt} The JSON object must match this schema exactly: {schema}",
+                    "content": f"{prompt} The JSON object must match this schema exactly: {schema_text}",
                 },
                 {"role": "user", "content": _json(document).decode()},
             ],

@@ -8,7 +8,8 @@ import SideDrawer, { ConfirmDialog } from "./ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "./ui/states";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
 import { TIMEZONES } from "../lib/preferences-api";
-import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, scheduleWeekMinutes, validDay, type Availability, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
+import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, scheduleWeekMinutes, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
+import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
 
 type Draft = { id: string; title: string; estimated_minutes: number; priority: number; scheduled_date: string };
 const scheduleTabs = [
@@ -40,10 +41,16 @@ function availabilityProblem(value: Availability | null): string {
 export default function PreparationScheduleWorkspace() {
   const searchParams = useSearchParams();
   const requestedView = searchParams.get("view");
+  const roleId = searchParams.get("roleId")?.trim() || null;
   const requestVersion = useRef(0);
+  const roleRequestVersion = useRef(0);
   const mutationActive = useRef(false);
   const [plan, setPlan] = useState<Schedule | null>(null);
+  const [roleContext, setRoleContext] = useState<RolePreparationContext | null>(null);
+  const [roleLoading, setRoleLoading] = useState(Boolean(roleId));
+  const [roleError, setRoleError] = useState<"profile" | "role" | "service" | null>(null);
   const [error, setError] = useState("");
+  const [refreshRequired, setRefreshRequired] = useState(false);
   const [notice, setNotice] = useState("");
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,19 +63,64 @@ export default function PreparationScheduleWorkspace() {
   const [finishing, setFinishing] = useState<ScheduleItem | null>(null);
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
+  const currentRoleContext = roleId && roleContext && roleContextMatches(roleId, roleContext) ? roleContext : null;
+  const roleFocus: RoleFocus | null = currentRoleContext ? {
+    role_id: currentRoleContext.role.id,
+    role_revision: currentRoleContext.role.revision,
+    role_sha256: currentRoleContext.role.content_sha256,
+    profile_revision: currentRoleContext.profile.revision,
+    profile_sha256: currentRoleContext.profile.content_sha256,
+  } : null;
+  const roleFocusPending = Boolean(roleId) && !roleFocus;
   const reload = useCallback(async () => {
     if (mutationActive.current) return;
     const version = ++requestVersion.current;
     setError("");
+    setRefreshRequired(false);
     setPreview(null);
     try { const next = await fetchSchedule(); if (version === requestVersion.current) setPlan(next); }
     catch (e) { if (version === requestVersion.current) setError(e instanceof Error ? e.message : "计划读取失败"); }
   }, []);
+  const reloadRole = useCallback(async () => {
+    const version = ++roleRequestVersion.current;
+    if (!roleId) {
+      setRoleContext(null);
+      setRoleError(null);
+      setRoleLoading(false);
+      return;
+    }
+    setRoleLoading(true);
+    setRoleError(null);
+    try {
+      const next = await fetchRolePreparationContext(roleId);
+      if (version !== roleRequestVersion.current) return;
+      if (roleContextMatches(roleId, next)) {
+        setRoleContext(next);
+      } else {
+        setRoleContext(null);
+        setRoleError("role");
+      }
+    } catch (e) {
+      if (version !== roleRequestVersion.current) return;
+      setRoleContext(null);
+      if (e instanceof RoleApiError && e.status === 409) setRoleError("profile");
+      else if (e instanceof RoleApiError && e.status === 404) setRoleError("role");
+      else setRoleError("service");
+    } finally {
+      if (version === roleRequestVersion.current) setRoleLoading(false);
+    }
+  }, [roleId]);
+  const reloadAll = useCallback(async () => {
+    await Promise.all([reload(), reloadRole()]);
+  }, [reload, reloadRole]);
   useEffect(() => {
     setLocal(readPreparation());
-    void reload();
-    return () => { requestVersion.current += 1; };
-  }, [reload]);
+    void reloadAll();
+    return () => {
+      requestVersion.current += 1;
+      roleRequestVersion.current += 1;
+    };
+  }, [reloadAll]);
   useEffect(() => { setTab(scheduleTabs.find(({ value }) => value === requestedView)?.value ?? "week"); }, [requestedView]);
   function selectTab(value: ScheduleTab) {
     setTab(value);
@@ -78,35 +130,48 @@ export default function PreparationScheduleWorkspace() {
   }
   useEffect(() => {
     if (busy || editing || availability || finishing || removing) return;
-    const refresh = () => { if (document.visibilityState !== "hidden") void reload(); };
+    const refresh = () => { if (document.visibilityState !== "hidden") void reloadAll(); };
     const timer = window.setInterval(refresh, 60000);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [busy, editing, availability, finishing, removing, reload]);
+  }, [busy, editing, availability, finishing, removing, reloadAll]);
   async function mutate(operation: () => Promise<Schedule>, message: string, feedback = false) {
     if (mutationActive.current) return false;
     mutationActive.current = true; requestVersion.current += 1;
-    setBusy(true); setError(""); setNotice(""); setFeedbackSaved(false);
+    setBusy(true); setError(""); setNotice(""); setFeedbackSaved(false); setRefreshRequired(false);
     try {
       const next = await operation();
       setPlan(next); setPreview(null); setNotice(message); setFeedbackSaved(feedback);
       if (feedback && next.availability && next.items.some((item) => item.status === "suggested" && !item.user_override)) {
-        try {
-          const proposed = await previewSchedule(next.revision, next.availability);
-          if (proposed.changes.length || proposed.unscheduled.length || proposed.conflicts.length) {
-            setAvailability(next.availability);
-            setPreview(proposed);
-          } else {
-            setNotice(message + "剩余安排无需调整。");
-            setFeedbackSaved(false);
+        if (roleId && !roleFocus) {
+          setNotice(message + "岗位重点暂未核对，因此没有自动预览剩余安排。");
+          setFeedbackSaved(false);
+        } else {
+          try {
+            const proposed = await previewSchedule(next.revision, next.availability, roleFocus ?? undefined);
+            if (proposed.changes.length || proposed.unscheduled.length || proposed.conflicts.length) {
+              setAvailability(next.availability);
+              setPreview(proposed);
+            } else {
+              setNotice(message + (proposed.role_focus && !proposed.focused_item_ids?.length ? "当前岗位没有匹配到可调整行动。" : "剩余安排无需调整。"));
+              setFeedbackSaved(false);
+            }
+          }
+          catch (e) {
+            setRefreshRequired(e instanceof ScheduleApiError && e.status === 409);
+            setError(message + "剩余安排暂时无法预览。你可以稍后重新预览。");
           }
         }
-        catch { setError(message + "剩余安排暂时无法预览。你可以稍后重新预览。"); }
       }
       return true;
     }
-    catch (e) { setPreview(null); setError(e instanceof Error ? e.message : "保存失败，请重新读取并核对"); return false; }
+    catch (e) {
+      setPreview(null);
+      setRefreshRequired(e instanceof ScheduleApiError && e.status === 409);
+      setError(e instanceof Error ? e.message : "保存失败，请重新读取并核对");
+      return false;
+    }
     finally { mutationActive.current = false; setBusy(false); }
   }
   function edit(item?: ScheduleItem) {
@@ -155,11 +220,18 @@ export default function PreparationScheduleWorkspace() {
   };
   async function requestPreview(value: Availability) {
     if (!plan || mutationActive.current || availabilityProblem(value)) return;
+    if (roleId && !roleFocus) {
+      setError(roleLoading ? "正在核对当前岗位与个人背景版本，请稍后再预览。" : "岗位重点暂不可用，请重新读取岗位与个人背景后再预览。");
+      return;
+    }
     mutationActive.current = true;
     requestVersion.current += 1;
-    setBusy(true); setError(""); setNotice(""); setPreview(null);
-    try { setPreview(await previewSchedule(plan.revision, value)); }
-    catch (e) { setError(e instanceof Error ? e.message : "预览失败"); }
+    setBusy(true); setError(""); setNotice(""); setPreview(null); setRefreshRequired(false);
+    try { setPreview(await previewSchedule(plan.revision, value, roleFocus ?? undefined)); }
+    catch (e) {
+      setRefreshRequired(e instanceof ScheduleApiError && e.status === 409);
+      setError(e instanceof Error ? e.message : "预览失败");
+    }
     finally { mutationActive.current = false; setBusy(false); }
   }
   function openPreview(value: Availability) {
@@ -168,13 +240,18 @@ export default function PreparationScheduleWorkspace() {
   }
   return <div className="schedule-workspace">
     <PageHeader title="准备计划" subtitle="根据你的可投入时间持续安排，按练习进展调整。" actions={<button className="btn btn-primary" disabled={!plan || busy} onClick={() => edit()}>添加行动</button>} />
-    {error ? <ErrorNotice title="计划暂未更新" actions={<button className="btn btn-secondary btn-sm" onClick={() => void reload()} disabled={busy}>重新读取</button>}>{error}</ErrorNotice> : null}
-    {notice ? <div className="schedule-notice"><span role="status">{notice}</span>{feedbackSaved && config && plan?.items.some((item) => item.status === "suggested" && !item.user_override) ? <> <button className="link-action" disabled={busy} onClick={() => openPreview(config)}>预览剩余安排</button></> : null}</div> : null}
+    {error ? <ErrorNotice title={refreshRequired ? "计划需要重新读取" : "计划暂未更新"} actions={<button className="btn btn-secondary btn-sm" onClick={() => void reloadAll()} disabled={busy}>{refreshRequired ? "重新读取岗位与计划" : "重新读取"}</button>}>{error}</ErrorNotice> : null}
+    {roleError ? <ErrorNotice title={roleError === "role" ? "岗位上下文不可用" : roleError === "profile" ? "个人背景版本不可用" : "岗位上下文暂未读取"} actions={<button className="btn btn-secondary btn-sm" onClick={() => void reloadAll()} disabled={busy || roleLoading}>重新读取</button>}>
+      {roleError === "role" ? "该岗位可能已归档、已删除或不属于当前账户。请返回目标岗位重新选择。" : roleError === "profile" ? "岗位或个人背景已更新，也可能尚未保存个人背景。重新读取后再预览准备安排。" : "岗位重点服务暂时无法连接。计划本身没有被更改。"}
+    </ErrorNotice> : null}
+    {notice ? <div className="schedule-notice"><span role="status">{notice}</span>{feedbackSaved && config && plan?.items.some((item) => item.status === "suggested" && !item.user_override) ? <> <button className="link-action" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>预览剩余安排</button></> : null}</div> : null}
     {!plan && !error ? <LoadingRegion label="正在读取准备计划…" /> : null}
     {plan ? <>
       {plan.capacity && plan.capacity.used >= 450 ? <p className="schedule-capacity" role="status">准备计划已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。</p> : null}
       <section className="schedule-availability" aria-label="可投入时间">
-        <div><strong>{config ? `每周 ${config.weekly_minutes} 分钟 · 每天最多 ${config.daily_minutes} 分钟` : "设置适合你的准备节奏"}</strong><p>{config ? `${config.preferred_weekdays.map((d) => weekdays[d - 1]).join("、")} · ${config.start_date} 至 ${config.target_date} · ${config.timezone}` : "选择目标日期、偏好日和可投入时间，再预览系统建议的安排。"}</p></div>
+        <div><strong>{config ? `每周 ${config.weekly_minutes} 分钟 · 每天最多 ${config.daily_minutes} 分钟` : "设置适合你的准备节奏"}</strong><p>{config ? `${config.preferred_weekdays.map((d) => weekdays[d - 1]).join("、")} · ${config.start_date} 至 ${config.target_date} · ${config.timezone}` : "选择目标日期、偏好日和可投入时间，再预览系统建议的安排。"}</p>
+          {roleId ? <p className="tiny muted" role="status">{roleLoading ? "正在核对当前岗位与个人背景版本…" : currentRoleContext ? `本次预览依据岗位“${currentRoleContext.role.title}”第 ${currentRoleContext.role.revision} 版和个人背景第 ${currentRoleContext.profile.revision} 版；只用于同一优先级内的准备重点排序。` : "岗位重点尚未就绪；读取成功后才能按当前岗位预览安排。"}</p> : null}
+        </div>
         <button className="btn btn-secondary" disabled={busy} onClick={() => updateAvailability(config ?? initialAvailability(plan.today))}>调整时间与安排</button>
       </section>
       <div className="schedule-toolbar"><div className="tabs" role="tablist" aria-label="计划时间范围" onKeyDown={(event) => {
@@ -189,7 +266,7 @@ export default function PreparationScheduleWorkspace() {
         {tab === "pending" && pending > 0 ? <div className="schedule-summary">
           <strong>{pending} 项待安排</strong>
           <p>可为尚未接受的系统建议重新排期。已接受和手动调整的练习保留原安排。</p>
-          <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => config ? openPreview(config) : updateAvailability(initialAvailability(plan.today))}>{config ? "预览新安排" : "设置可投入时间"}</button>
+          <button className="btn btn-secondary btn-sm" disabled={busy || (!!config && roleFocusPending)} onClick={() => config ? openPreview(config) : updateAvailability(initialAvailability(plan.today))}>{config ? roleLoading ? "正在核对岗位上下文…" : "预览新安排" : "设置可投入时间"}</button>
         </div> : null}
         {visible.length ? <div className="schedule-list">{visible.map((item) => <article className={`schedule-row${item.status === "completed" ? " is-done" : ""}`} key={item.id}>
           <div className="schedule-date"><strong>{item.scheduled_date?.slice(5).replace("-", " / ") ?? "未安排"}</strong><span>{item.estimated_minutes} 分钟</span></div>
@@ -203,23 +280,23 @@ export default function PreparationScheduleWorkspace() {
             <button className="link-action" disabled={busy} onClick={() => edit(item)}>调整</button><button className="link-action is-danger" disabled={busy} onClick={() => setRemoving(item)}>移除</button>
           </div>
         </article>)}</div> : <EmptyState title={tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}>从准备成果加入建议，或添加自己的练习；设置可投入时间后预览安排。</EmptyState>}
-        <div className="schedule-summary"><strong>{tab === "future" ? `本周之后：${visible.length} 项行动 · 预计 ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟` : `本周已完成与待安排预计投入 ${plannedMinutes} 分钟${config ? ` · 可投入 ${config.weekly_minutes} 分钟` : ""}`}</strong><p>{tab !== "future" && config && plannedMinutes > config.weekly_minutes ? "已有安排超出本周可投入时间，可手动调整；系统不会覆盖你的决定。" : "完成或跳过后可重新预览后续建议；已接受与手动修改的安排会保留。"}</p>{config ? <button className="link-action" disabled={busy} onClick={() => updateAvailability(config)}>更新后续建议</button> : null}</div>
+        <div className="schedule-summary"><strong>{tab === "future" ? `本周之后：${visible.length} 项行动 · 预计 ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟` : `本周已完成与待安排预计投入 ${plannedMinutes} 分钟${config ? ` · 可投入 ${config.weekly_minutes} 分钟` : ""}`}</strong><p>{tab !== "future" && config && plannedMinutes > config.weekly_minutes ? "已有安排超出本周可投入时间，可手动调整；系统不会覆盖你的决定。" : "完成或跳过后可重新预览后续建议；已接受与手动修改的安排会保留。"}</p>{config ? <button className="link-action" disabled={busy || roleFocusPending} onClick={() => updateAvailability(config)}>更新后续建议</button> : null}</div>
       </section>
       <Panel title="从成果加入行动" caption="导入岗位要求对应的准备建议。预计时长初始为 30 分钟，可逐项调整。" headAction={<Link className="section-link" href="/results">选择准备成果</Link>}>
         <p className="tiny muted">在准备成果中选择“加入准备计划”，再回到这里按可投入时间安排。已完成、跳过或移除的行动会保留你的决定。</p>
       </Panel>
       {local.length ? <Panel title="此浏览器的旧清单" caption="原内容会保留。逐项导入后在工作区保存，已完成记录需你再次确认。"><ul className="schedule-legacy">{local.map((item) => <li key={item.id}><span>{item.text}{item.done ? " · 本机标记已完成" : ""}</span><button className="link-action" disabled={busy || plan.items.some((i) => i.id === item.id)} onClick={() => void mutate(() => addScheduleItem(plan.revision, { id: item.id, title: item.text, estimated_minutes: 30, priority: 2, scheduled_date: null }), "已导入行动，原浏览器记录已保留。")}>{plan.items.some((i) => i.id === item.id) ? "已导入" : "导入到计划"}</button></li>)}</ul></Panel> : null}
     </> : null}
-    <SideDrawer open={!!availability} title="调整时间与安排" caption="设置你的学习与练习时间，独立于单次 Agent 执行预算。" onClose={() => { if (!busy) { setAvailability(null); setPreview(null); } }} footer={<><button className="btn btn-secondary" disabled={busy} onClick={() => { setAvailability(null); setPreview(null); }}>取消</button>{preview ? <button className="btn btn-primary" disabled={busy} onClick={async () => { if (await mutate(() => applySchedule(preview), "准备安排已更新。")) setAvailability(null); }}>确认保存安排</button> : <button className="btn btn-primary" disabled={busy || !!invalidAvailability} onClick={() => { if (availability) void requestPreview(availability); }}>{busy ? "正在预览…" : "预览安排"}</button>}</>}>
+    <SideDrawer open={!!availability} title="调整时间与安排" caption="设置你的学习与练习时间，独立于单次 Agent 执行预算。" onClose={() => { if (!busy) { setAvailability(null); setPreview(null); } }} footer={<><button className="btn btn-secondary" disabled={busy} onClick={() => { setAvailability(null); setPreview(null); }}>取消</button>{preview ? <button className="btn btn-primary" disabled={busy} onClick={async () => { if (await mutate(() => applySchedule(preview), "准备安排已更新。")) setAvailability(null); }}>确认保存安排</button> : <button className="btn btn-primary" disabled={busy || roleFocusPending || !!invalidAvailability} onClick={() => { if (availability) void requestPreview(availability); }}>{busy ? "正在预览…" : roleFocusPending ? "正在核对岗位上下文…" : "预览安排"}</button>}</>}>
       {availability ? <div className="schedule-form">{([["start_date", "准备开始日期"], ["target_date", "目标日期"]] as const).map(([key, label]) => <label className="field" key={key}><span>{label}</span><input className="control" type="date" value={availability[key]} onChange={(e) => updateAvailability({ ...availability, [key]: e.target.value })} /></label>)}{([["daily_minutes", "每天最多投入（分钟）", 480], ["weekly_minutes", "每周最多投入（分钟）", 3360]] as const).map(([key, label, max]) => <label className="field" key={key}><span>{label}</span><input className="control" type="number" min={15} max={max} value={availability[key]} onChange={(e) => updateAvailability({ ...availability, [key]: Number(e.target.value) })} /></label>)}<fieldset><legend>通常方便的日子</legend><div className="schedule-weekdays">{weekdays.map((label, index) => <label key={label}><input type="checkbox" checked={availability.preferred_weekdays.includes(index + 1)} onChange={(e) => updateAvailability({ ...availability, preferred_weekdays: e.target.checked ? [...availability.preferred_weekdays, index + 1].sort() : availability.preferred_weekdays.filter((d) => d !== index + 1) })} />{label}</label>)}</div></fieldset><label className="field"><span>计划时区</span><select className="control" value={availability.timezone} onChange={(e) => updateAvailability({ ...availability, timezone: e.target.value as Availability["timezone"] })}>{TIMEZONES.map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}</select></label></div> : null}
-      {preview ? <section className="schedule-preview"><h3>安排预览</h3><p>{preview.changes.length} 项建议调整 · {preview.unscheduled.length} 项尚未排入 · 已接受与手动调整的行动保留</p><ul>{preview.changes.map((change) => <li key={change.item_id}><strong>{preview.items.find((i) => i.id === change.item_id)?.title}</strong><span>{change.previous_date ?? "未安排"} → {change.proposed_date ?? "暂不安排"}</span></li>)}</ul>{preview.unscheduled.map((item) => <p key={item.item_id}>{preview.items.find((i) => i.id === item.item_id)?.title}：{reasons[item.reason]}</p>)}{preview.conflicts.map((conflict, index) => <p key={index}>{conflict.day}：{reasons[conflict.reason]}</p>)}</section> : null}
+      {preview ? <section className="schedule-preview"><h3>安排预览</h3>{preview.role_focus && currentRoleContext ? <p className="tiny muted">依据岗位“{currentRoleContext.role.title}”第 {preview.role_focus.role_revision} 版和个人背景第 {preview.role_focus.profile_revision} 版；岗位重点只调整同一优先级内的未接受建议。</p> : null}{preview.role_focus ? <p className="tiny muted" role="status">{preview.focused_item_ids?.length ? `找到 ${preview.focused_item_ids.length} 项与当前岗位准备重点匹配的待调整行动。` : "已核对当前岗位和个人背景，但计划中没有匹配到待调整行动。"}</p> : null}<p>{preview.changes.length} 项建议调整 · {preview.unscheduled.length} 项尚未排入 · 已接受与手动调整的行动保留</p><ul>{preview.changes.map((change) => <li key={change.item_id}><strong>{preview.items.find((i) => i.id === change.item_id)?.title}</strong><span>{change.previous_date ?? "未安排"} → {change.proposed_date ?? "暂不安排"}</span></li>)}</ul>{preview.unscheduled.map((item) => <p key={item.item_id}>{preview.items.find((i) => i.id === item.item_id)?.title}：{reasons[item.reason]}</p>)}{preview.conflicts.map((conflict, index) => <p key={index}>{conflict.day}：{reasons[conflict.reason]}</p>)}</section> : null}
       {invalidAvailability ? <p role="alert">{invalidAvailability}</p> : null}
-      {error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}
+      {error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reloadAll()}>{refreshRequired ? "读取最新岗位与计划" : "读取最新计划"}</button></div> : null}
     </SideDrawer>
     <SideDrawer open={!!editing} title={editingOriginal ? "调整行动" : "添加准备行动"} onClose={() => { if (!busy) setEditing(null); }} footer={<button className="btn btn-primary" disabled={busy || !!invalidEdit || !editing || (!!editChanges && Object.keys(editChanges).length === 0)} onClick={() => void saveEdit()}>保存行动</button>}>
-      {editing ? <div className="schedule-form"><label className="field"><span id="schedule-action-label">具体行动</span><textarea aria-labelledby="schedule-action-label" className="control" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label><label className="field"><span>预计投入（分钟）</span><input className="control" type="number" min={15} max={480} value={editing.estimated_minutes} onChange={(e) => setEditing({ ...editing, estimated_minutes: Number(e.target.value) })} /></label><label className="field"><span>日期（可留空）</span><input className="control" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} /></label><label className="field"><span id="schedule-priority-label">优先级</span><select aria-labelledby="schedule-priority-label" className="control" value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value) })}><option value={1}>优先</option><option value={2}>常规</option><option value={3}>稍后</option></select></label><p className="tiny muted">手动修改的安排会保留，自动排程不会覆盖。</p></div> : null}{invalidEdit ? <p role="alert">{invalidEdit}</p> : null}{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}
+      {editing ? <div className="schedule-form"><label className="field"><span id="schedule-action-label">具体行动</span><textarea aria-labelledby="schedule-action-label" className="control" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} /></label><label className="field"><span>预计投入（分钟）</span><input className="control" type="number" min={15} max={480} value={editing.estimated_minutes} onChange={(e) => setEditing({ ...editing, estimated_minutes: Number(e.target.value) })} /></label><label className="field"><span>日期（可留空）</span><input className="control" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} /></label><label className="field"><span id="schedule-priority-label">优先级</span><select aria-labelledby="schedule-priority-label" className="control" value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value) })}><option value={1}>优先</option><option value={2}>常规</option><option value={3}>稍后</option></select></label><p className="tiny muted">手动修改的安排会保留，自动排程不会覆盖。</p></div> : null}{invalidEdit ? <p role="alert">{invalidEdit}</p> : null}{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reloadAll()}>{refreshRequired ? "读取最新岗位与计划" : "读取最新计划"}</button></div> : null}
     </SideDrawer>
-    <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={async () => { if (finishing && plan && await mutate(() => changeScheduleItem(plan.revision, finishing.id, "complete", { completion_note: note }), "练习完成已记录。", true)) setFinishing(null); }}><p>{finishing?.title}</p><label className="field"><span id="schedule-reflection-label">练习收获或复盘（选填）</span><textarea aria-labelledby="schedule-reflection-label" className="control" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>
-    <ConfirmDialog open={!!removing} title="移除这项行动？" confirmLabel="移除行动" danger busy={busy} onClose={() => setRemoving(null)} onConfirm={async () => { if (removing && plan && await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一成果不会重新添加。")) setRemoving(null); }}><p>{removing?.title}</p>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reload()}>读取最新计划</button></div> : null}</ConfirmDialog>
+    <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={async () => { if (finishing && plan && await mutate(() => changeScheduleItem(plan.revision, finishing.id, "complete", { completion_note: note }), "练习完成已记录。", true)) setFinishing(null); }}><p>{finishing?.title}</p><label className="field"><span id="schedule-reflection-label">练习收获或复盘（选填）</span><textarea aria-labelledby="schedule-reflection-label" className="control" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></label>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reloadAll()}>{refreshRequired ? "读取最新岗位与计划" : "读取最新计划"}</button></div> : null}</ConfirmDialog>
+    <ConfirmDialog open={!!removing} title="移除这项行动？" confirmLabel="移除行动" danger busy={busy} onClose={() => setRemoving(null)} onConfirm={async () => { if (removing && plan && await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一成果不会重新添加。")) setRemoving(null); }}><p>{removing?.title}</p>{error ? <div><p role="alert">{error}</p><button className="link-action" disabled={busy} onClick={() => void reloadAll()}>{refreshRequired ? "读取最新岗位与计划" : "读取最新计划"}</button></div> : null}</ConfirmDialog>
   </div>;
 }

@@ -106,6 +106,7 @@ export default function RolePreparationPage() {
           </div>
           <div className="role-match-heading-actions">
             {role.source_url ? <a className="btn btn-secondary" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a> : null}
+            <Link className="btn btn-secondary" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>查看准备计划</Link>
             <Link className="btn btn-primary" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link>
           </div>
         </header>

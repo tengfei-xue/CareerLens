@@ -71,6 +71,9 @@ export default function LearningDiscovery() {
     ? automatic.result
     : null;
   const displayedResults = results ?? (!loading ? automaticResult : null);
+  const displayedTopicReason = displayedResults && learningResultsMatchContext(displayedResults, context, topic)
+    ? context?.topic_reasons?.[displayedResults.topic]
+    : undefined;
 
   async function search() {
     if (!roleId || !topic || busy.current) return;
@@ -139,6 +142,11 @@ export default function LearningDiscovery() {
     <p role="status" aria-live="polite" className="saved-notice">{notice}</p>
     {displayedResults ? <div className="learning-results">
       <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{results ? "" : "自动检查 · "}{displayedResults.items.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      {displayedTopicReason ? <p className="learning-note" style={{ overflowWrap: "anywhere" }}>
+        {displayedTopicReason.background_status === "not_mentioned"
+          ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中尚未提及；资料未提及不代表你不会。`
+          : `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中也已提及。`}
+      </p> : null}
       {!results && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
       {displayedResults.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
       {!displayedResults.items.length ? <EmptyState title="暂无匹配资料">试试其他准备方向，或在我的收藏中添加你找到的链接。</EmptyState> : <ul className="learning-resource-list">

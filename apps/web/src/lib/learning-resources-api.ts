@@ -1,8 +1,16 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export type LearningContext = { provider: "github-public-repositories"; role_id: string; role_revision: number; profile_revision: number; topics: string[] };
+export type LearningTopicReason = { background_status: "mentioned" | "not_mentioned" };
+export type LearningContext = {
+  provider: "github-public-repositories";
+  role_id: string;
+  role_revision: number;
+  profile_revision: number;
+  topics: string[];
+  topic_reasons?: Record<string, LearningTopicReason>;
+};
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
-export type LearningResults = Omit<LearningContext, "topics"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
+export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
 export type AutomaticLearningStatus = "disabled" | "waiting" | "ready" | "unavailable";
 export type AutomaticLearningResponse = {
   status: AutomaticLearningStatus;
@@ -25,6 +33,19 @@ function base(value: unknown, roleId: string) {
   return row;
 }
 function text(value: unknown, max: number): value is string { return typeof value === "string" && value.length <= max; }
+function topicReasons(value: unknown, topics: string[]): Record<string, LearningTopicReason> {
+  const row = object(value);
+  const allowedTopics = new Set(topics);
+  if (Object.keys(row).some((topic) => !allowedTopics.has(topic))) throw new Error("学习方向说明无法识别");
+  return Object.fromEntries(Object.entries(row).map(([topic, value]) => {
+    const reason = object(value);
+    const status = reason.background_status;
+    if (Object.keys(reason).length !== 1 || (status !== "mentioned" && status !== "not_mentioned")) {
+      throw new Error("学习方向说明无法识别");
+    }
+    return [topic, { background_status: status }];
+  }));
+}
 async function request(path: string, signal: AbortSignal | undefined, body?: object): Promise<unknown> {
   const response = await fetch(ORIGIN + path, {
     cache: "no-store", credentials: API_CREDENTIALS, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
@@ -38,7 +59,15 @@ export async function fetchLearningContext(roleId: string, signal?: AbortSignal)
   const row = base(await request("/v1/learning-resources/context/" + roleId, signal), roleId);
   if (!Array.isArray(row.topics) || row.topics.length > 6 || row.topics.some((topic) => !text(topic, 32) || !topic.trim()) ||
       new Set(row.topics).size !== row.topics.length) throw new Error("学习方向无法识别");
-  return { provider: "github-public-repositories", role_id: roleId, role_revision: row.role_revision as number, profile_revision: row.profile_revision as number, topics: row.topics as string[] };
+  const context: LearningContext = {
+    provider: "github-public-repositories",
+    role_id: roleId,
+    role_revision: row.role_revision as number,
+    profile_revision: row.profile_revision as number,
+    topics: row.topics as string[],
+  };
+  if (row.topic_reasons !== undefined) context.topic_reasons = topicReasons(row.topic_reasons, context.topics);
+  return context;
 }
 
 function parseResults(value: unknown, roleId: string): LearningResults {

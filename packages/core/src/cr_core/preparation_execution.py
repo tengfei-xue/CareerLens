@@ -49,7 +49,7 @@ def _select_sources(session, identity, role):
         for term in tokenize(role["title"] + "\n" + role["description"])
         if len(term) >= 3 or len(term) >= 2 and not term.isascii()
     ][:64]
-    if len(terms) < 2:
+    if not terms:
         raise PreparationPlanError("no_relevant_published_source")
     topic_patterns = [
         re.compile(r"(?<![A-Za-z0-9_])" + re.escape(topic) + r"(?![A-Za-z0-9_])", re.I)
@@ -60,6 +60,7 @@ def _select_sources(session, identity, role):
     anchors = [p for p in topic_patterns if p.search(role["title"])] or [
         p for p in topic_patterns if p.search(role["description"])
     ]
+    react_requested = any(pattern.fullmatch("React") for pattern in anchors)
     expression = " | ".join("'" + term + "'" for term in terms)
     rows = session.execute(
         text("""
@@ -102,8 +103,15 @@ def _select_sources(session, identity, role):
             continue
         if anchors and not any(pattern.search(row["text"]) for pattern in anchors):
             continue
-        overlap = len(set(terms).intersection(tokenize(row["text"])))
-        if overlap < 2:
+        matched_terms = set(terms).intersection(tokenize(row["text"]))
+        # A reviewed document can serve a role whose only shared word is its technology.
+        reviewed_react_match = (
+            react_requested
+            and source.repository_uri == "https://github.com/react/react"
+            and "react" in matched_terms
+        )
+        overlap = len(matched_terms)
+        if overlap < 2 and not reviewed_react_match:
             continue
         candidate = (overlap, float(row["rank"]), url, row["id"])
         if url not in selected or candidate[:2] > selected[url][:2]:

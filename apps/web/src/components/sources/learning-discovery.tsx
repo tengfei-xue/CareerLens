@@ -34,6 +34,7 @@ export default function LearningDiscovery() {
   const automaticController = useRef<AbortController | null>(null);
   const dismissalController = useRef<AbortController | null>(null);
   const busy = useRef(false);
+  const autoDiscoveryStarted = useRef(false);
   const saveIds = useRef(new Map<string, string>());
   useEffect(() => () => {
     controller.current?.abort();
@@ -67,7 +68,7 @@ export default function LearningDiscovery() {
     const request = new AbortController();
     automaticController.current = request;
     dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
-    setAutomaticLoading(true); setAutomaticError(""); setAutomatic(null);
+    setAutomaticLoading(true); setAutomaticError("");
     void fetchAutomaticLearningResources(request.signal).then((value) => {
       if (!request.signal.aborted) setAutomatic(value);
     }).catch(() => {
@@ -78,22 +79,35 @@ export default function LearningDiscovery() {
     return () => { request.abort(); automaticController.current?.abort(); };
   }, [automaticRefresh]);
 
-  const automaticResult = automatic && learningResultsMatchContext(automatic.result, context, topic)
+  const currentContext = context?.role_id === roleId ? context : null;
+  const automaticResult = automatic && learningResultsMatchContext(automatic.result, currentContext, topic)
     ? automatic.result
     : null;
-  const displayedResults = results ?? (!loading ? automaticResult : null);
+  const matchingResults = learningResultsMatchContext(results, currentContext, topic) ? results : null;
+  const displayedResults = matchingResults ?? automaticResult;
   const visibleItems = displayedResults?.items.filter((item) => !hiddenUrls.has(item.url.toLowerCase())) ?? [];
-  const displayedTopicReason = displayedResults && learningResultsMatchContext(displayedResults, context, topic)
+  const displayedTopicReason = displayedResults && learningResultsMatchContext(displayedResults, currentContext, topic)
     ? context?.topic_reasons?.[displayedResults.topic]
     : undefined;
 
+  useEffect(() => {
+    if (autoDiscoveryStarted.current || roles === null || loading || automaticLoading || !currentContext || !topic ||
+        !currentContext.topics.includes(topic)) return;
+    autoDiscoveryStarted.current = true;
+    if (matchingResults || learningResultsMatchContext(automatic?.result ?? null, currentContext, topic)) return;
+    void search();
+  }, [automatic, automaticLoading, currentContext, loading, matchingResults, roles, topic]);
+
   async function search() {
-    if (!roleId || !topic || busy.current) return;
+    if (!currentContext || !topic || !currentContext.topics.includes(topic) || busy.current) return;
     busy.current = true; controller.current?.abort();
     dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
     const request = new AbortController(); controller.current = request;
-    setLoading(true); setError(""); setResults(null); setNotice("");
-    try { const value = await discoverLearningResources(roleId, topic, request.signal); if (!request.signal.aborted) setResults(value); }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const value = await discoverLearningResources(currentContext.role_id, topic, request.signal);
+      if (!request.signal.aborted && learningResultsMatchContext(value, currentContext, topic)) setResults(value);
+    }
     catch (cause) { if (!request.signal.aborted) setError(learningErrorMessage(cause)); }
     finally { if (!request.signal.aborted) { busy.current = false; setLoading(false); } }
   }
@@ -164,7 +178,9 @@ export default function LearningDiscovery() {
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </select></label>
       <label>准备方向<select value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {
+        controller.current?.abort(); busy.current = false;
         dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
+        setLoading(false);
         setTopic(event.target.value); setResults(null); setError(""); setNotice("");
       }}>
         {!context?.topics.length ? <option value="">{loading ? "正在提取准备方向…" : "暂无可检索的技术方向"}</option> : context.topics.map((value) => <option key={value}>{value}</option>)}
@@ -173,7 +189,9 @@ export default function LearningDiscovery() {
         {loading && context ? "正在查找…" : "查找资料"}</button>
     </div> : null}
     {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
-    {error ? <ErrorNotice title="学习资料暂不可读">{error} <button type="button" className="link-action" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></ErrorNotice> : null}
+    {error ? <ErrorNotice title="学习资料暂不可读">{error} <button type="button" className="link-action"
+      onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
+      {currentContext && topic ? "重新查找" : "重新读取"}</button></ErrorNotice> : null}
     {automaticError ? <p className="learning-note" role="status">{automaticError} <button type="button" className="link-action" onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</button></p> : null}
     {automaticLoading && context?.topics.length && !displayedResults ? <p className="learning-note" role="status">正在读取最近的自动检查结果…</p> : null}
     {automatic?.status === "waiting" && !displayedResults ? <p className="learning-note">自动检查尚未生成完整结果；你可以立即手动查找。</p> : null}
@@ -190,13 +208,13 @@ export default function LearningDiscovery() {
       </button> : null}
     </div>
     {displayedResults ? <div className="learning-results">
-      <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{results ? "" : "自动检查 · "}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{matchingResults ? "" : "自动检查 · "}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {displayedTopicReason ? <p className="learning-note" style={{ overflowWrap: "anywhere" }}>
         {displayedTopicReason.background_status === "not_mentioned"
           ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中尚未提及；资料未提及不代表你不会。`
           : `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中也已提及。`}
       </p> : null}
-      {!results && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
+      {!matchingResults && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
       {displayedResults.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
       {!visibleItems.length ? <EmptyState title={displayedResults.items.length ? "候选资料已全部隐藏" : "暂无匹配资料"}>
         {displayedResults.items.length ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}

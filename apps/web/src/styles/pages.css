@@ -1465,9 +1465,59 @@
   line-height: 1.55;
 }
 
+.sources-workspace {
+  min-width: 0;
+}
+
+.sources-workspace .page-head > :first-child,
+.sources-workspace .panel-head > :first-child {
+  min-width: 0;
+}
+
+.sources-workspace .page-actions {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.sources-workspace .page-actions > * {
+  max-width: 100%;
+}
+
+.sources-workspace .panel {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sources-workspace .panel-head {
+  flex-wrap: wrap;
+}
+
+.sources-workspace .panel-title,
+.sources-workspace .panel-caption {
+  overflow-wrap: anywhere;
+}
+
+.sources-workspace .panel-head .btn {
+  flex: none;
+}
+
+.sources-workspace .panel-body-full > .table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  margin-inline: 0;
+}
+
+.sources-workspace .source-quote {
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 720px) {
   .report-tools { flex-direction: column; }
   .claim { padding: var(--space-3); }
+  .sources-workspace .page-actions { align-items: stretch; }
+  .sources-workspace .page-actions .state { height: auto; min-height: 26px; white-space: normal; }
+  .sources-workspace .page-actions .btn { flex: 1 1 auto; min-width: 0; }
+  .sources-workspace .panel-head { gap: var(--space-3); }
 }
 
 .source-list a {

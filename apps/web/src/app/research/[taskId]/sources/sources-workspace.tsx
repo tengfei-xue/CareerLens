@@ -80,7 +80,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
   const totalChunks = groups.reduce((sum, group) => sum + group.chunks, 0);
 
   return (
-    <>
+    <div className="sources-workspace">
       <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
@@ -112,30 +112,33 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           key={group.key}
           title={group.file}
           caption={group.commit ? `固定提交 ${group.commit}` : "提交未返回"}
+          bodyFull
           headAction={group.link ? (
             <a className="btn btn-secondary btn-sm" href={group.link} target="_blank" rel="noopener noreferrer">
               打开源码<Icon name="external" size={12} />
             </a>
           ) : null}
         >
-          <table className="data">
-            <thead>
-              <tr><th scope="col">结论</th><th scope="col">引用原文</th><th scope="col">定位</th></tr>
-            </thead>
-            <tbody>
-              {group.claims.map((claim) => (
-                <tr key={`${claim.claimId}-${claim.line ?? claim.index}`}>
-                  <td><a className="link-action" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</a></td>
-                  <td>
-                    {claim.quote
-                      ? <span className="row-sub source-quote">{claim.quote}</span>
-                      : <span className="tiny muted">—</span>}
-                  </td>
-                  <td className="tiny muted nowrap">{claim.line ?? "未提供行号"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="data">
+              <thead>
+                <tr><th scope="col">结论</th><th scope="col">引用原文</th><th scope="col">定位</th></tr>
+              </thead>
+              <tbody>
+                {group.claims.map((claim) => (
+                  <tr key={`${claim.claimId}-${claim.line ?? claim.index}`}>
+                    <td><a className="link-action" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</a></td>
+                    <td>
+                      {claim.quote
+                        ? <span className="row-sub source-quote">{claim.quote}</span>
+                        : <span className="tiny muted">—</span>}
+                    </td>
+                    <td className="tiny muted nowrap">{claim.line ?? "未提供行号"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Panel>
       ))}
 
@@ -144,6 +147,6 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           这里只显示当前成果引用的资料。查看其他学习内容，请前往学习资料。
         </CapabilityGap>
       ) : null}
-    </>
+    </div>
   );
 }

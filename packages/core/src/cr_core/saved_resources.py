@@ -5,7 +5,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import Text, cast, func, or_, select, text
 
 from cr_core.models import SavedResource, SourceVersion
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -143,12 +143,17 @@ def list_saved_resources(
     query: str = "",
     category: str | None = None,
     kind: str | None = None,
+    tag: str | None = None,
     limit: int = 25,
     offset: int = 0,
 ) -> dict:
     if not 1 <= limit <= 100 or not 0 <= offset <= 10000 or len(query) > 160:
         raise SavedResourceError("saved_resource_filter_invalid")
-    if kind not in {None, "link", "note"} or (category is not None and len(category) > 48):
+    if (
+        kind not in {None, "link", "note"}
+        or (category is not None and len(category) > 48)
+        or (tag is not None and (not tag.strip() or len(tag.strip()) > 32))
+    ):
         raise SavedResourceError("saved_resource_filter_invalid")
     with workspace_session(engine, identity, read_only=True) as session:
         active = (*_owned(identity), SavedResource.removed_at.is_(None))
@@ -158,7 +163,12 @@ def list_saved_resources(
                 or_(
                     *(
                         column.icontains(query.strip(), autoescape=True)
-                        for column in (SavedResource.title, SavedResource.note, SavedResource.url)
+                        for column in (
+                            SavedResource.title,
+                            SavedResource.note,
+                            SavedResource.url,
+                            cast(SavedResource.tags, Text),
+                        )
                     )
                 )
             )
@@ -168,6 +178,8 @@ def list_saved_resources(
             filters.append(
                 SavedResource.url.is_(None) if kind == "note" else SavedResource.url.is_not(None)
             )
+        if tag is not None:
+            filters.append(SavedResource.tags.contains([tag.strip()]))
         total = session.scalar(select(func.count()).select_from(SavedResource).where(*filters))
         rows = session.scalars(
             select(SavedResource)

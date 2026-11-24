@@ -9,7 +9,7 @@ export type SavedResource = {
 };
 export type SaveResourceInput = Omit<SavedResource, "id" | "revision" | "created_at" | "updated_at"> & { expected_revision: number };
 export type ResourcePage = { items: SavedResource[]; total: number; limit: number; offset: number; categories: Array<{ name: string; count: number }> };
-export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note"; offset?: number };
+export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note"; tag?: string; offset?: number };
 
 export class ResourceApiError extends Error {
   readonly status: number;
@@ -69,6 +69,7 @@ export async function fetchSavedResources(filters: ResourceFilters = {}): Promis
   if (filters.query?.trim()) params.set("q", filters.query.trim());
   if (filters.category !== undefined) params.set("category", filters.category);
   if (filters.kind) params.set("kind", filters.kind);
+  if (filters.tag?.trim()) params.set("tag", filters.tag.trim());
   const data = object(await (await request("/v1/saved-resources?" + params)).json());
   if (!Array.isArray(data.items) || !integer(data.total, 0, Number.MAX_SAFE_INTEGER) ||
       !integer(data.limit, 1, 100) || !integer(data.offset, 0, 10000) || data.items.length > data.limit ||

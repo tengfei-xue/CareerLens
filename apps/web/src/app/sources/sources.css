@@ -1,5 +1,7 @@
 .saved-toolbar { margin-top: 22px; gap: 12px; }
 .saved-toolbar .search { min-width: 200px; flex: 1 1 260px; max-width: 480px; }
+.saved-tag-filter { display: grid; gap: 4px; min-width: 150px; color: var(--secondary); font-size: 12px; }
+.saved-tag-filter input { min-height: 40px; width: 100%; border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; background: var(--paper); color: var(--ink); font: inherit; }
 .saved-notice { min-height: 22px; margin: 8px 0; color: var(--secondary); font-size: 13px; }
 .saved-workspace { display: grid; grid-template-columns: 184px minmax(0, 1fr); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
 .saved-categories { border-right: 1px solid var(--line); padding: 12px; }

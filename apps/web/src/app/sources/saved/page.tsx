@@ -20,6 +20,7 @@ export default function SavedResourcesPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | undefined>();
   const [kind, setKind] = useState<"" | "link" | "note">("");
+  const [tag, setTag] = useState("");
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -43,13 +44,13 @@ export default function SavedResourcesPage() {
     setLoading(true);
     setListError(null);
     const timer = window.setTimeout(() => {
-      void fetchSavedResources({ query, category, kind: kind || undefined, offset })
+      void fetchSavedResources({ query, category, kind: kind || undefined, tag, offset })
         .then((result) => { if (active) setPage(result); })
         .catch(() => { if (active) setListError("暂时无法读取收藏。已显示的内容为上次结果，请重试。"); })
         .finally(() => { if (active) setLoading(false); });
     }, 180);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query, category, kind, offset, refresh]);
+  }, [query, category, kind, tag, offset, refresh]);
 
   const closeDraft = useCallback(() => {
     if (busy.current) return;
@@ -144,6 +145,9 @@ export default function SavedResourcesPage() {
         options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
       <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as typeof kind); setOffset(0); }}
         options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }]} />
+      <label className="saved-tag-filter"><span>按标签筛选</span><input aria-label="按标签筛选" value={tag}
+        onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
+        maxLength={32} placeholder="输入标签" /></label>
       <span className="toolbar-spacer" />
       <button className="btn btn-ghost" type="button" onClick={() => open(undefined, false)}>写笔记</button>
     </div>
@@ -159,10 +163,10 @@ export default function SavedResourcesPage() {
       <div className="saved-main">
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
         {page?.items.length ? <SavedList rows={page.items} onOpen={open} onRemove={(row) => { setRemoveError(null); setRemoving(row); }} /> : null}
-        {page && !page.items.length && !loading && !listError ? <EmptyState title={query || category !== undefined || kind ? "没有找到匹配的资料" : "把有用的资料留在这里"}
-          actions={query || category !== undefined || kind ? <button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setOffset(0); }}>清除筛选</button>
+        {page && !page.items.length && !loading && !listError ? <EmptyState title={query || category !== undefined || kind || tag ? "没有找到匹配的资料" : "把有用的资料留在这里"}
+          actions={query || category !== undefined || kind || tag ? <button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</button>
             : <button className="btn btn-primary" type="button" onClick={() => open()}>添加第一个链接</button>}>
-          {query || category !== undefined || kind ? "试试其他关键词或分类。" : "添加一个链接，或写下项目排查和面试准备中的笔记。"}
+          {query || category !== undefined || kind || tag ? "试试其他关键词、标签或分类。" : "添加一个链接，或写下项目排查和面试准备中的笔记。"}
         </EmptyState> : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="saved-pagination">
           <span className="tiny muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>

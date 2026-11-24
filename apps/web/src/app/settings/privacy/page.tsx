@@ -6,7 +6,10 @@ import PageHeader from "../../../components/ui/page-header";
 import { ConfirmDialog } from "../../../components/ui/overlays";
 import { clearLocalData, inspectLocalData, LOCAL_DATA_GROUPS, type LocalDataGroup } from "../../../lib/privacy-storage";
 import { personalExportErrorMessage, requestPersonalExport, savePersonalExport } from "../../../lib/privacy-api";
+import { API_CREDENTIALS } from "../../../lib/api-credentials";
 import DeletionPreview from "../../../components/settings/deletion-preview";
+
+const oidc = API_CREDENTIALS === "include";
 
 export default function PrivacyPage() {
   const [data, setData] = useState<ReturnType<typeof inspectLocalData> | null>(null);
@@ -81,7 +84,7 @@ export default function PrivacyPage() {
       <button className="btn btn-danger" type="button" disabled={!data || Object.values(data).every((state) => state === "empty")} onClick={() => setTarget("all")}>清理上述全部记录</button>
       {notice ? <p className={failed ? "notice" : "settings-clean-result"} role={failed ? "alert" : "status"}>{notice}</p> : null}
     </section>
-    <p className="settings-footer-note">当前使用本机工作区身份，尚未接入独立账号登录。请妥善保管运行此服务的设备。</p>
+    <p className="settings-footer-note">{oidc ? "当前已通过账户登录，数据与操作范围限于该账户可访问的当前工作区。请妥善保管登录凭据，并在共享设备使用后退出登录。" : "当前使用本机工作区身份，尚未接入独立账号登录。请妥善保管运行此服务的设备。"}</p>
     <ConfirmDialog open={target !== null} title={target === "all" ? "清理上述全部浏览器记录？" : "清理" + (LOCAL_DATA_GROUPS.find((group) => group.id === target)?.label ?? "浏览器记录") + "？"} confirmLabel="确认清理" danger onClose={() => setTarget(null)} onConfirm={clear}>
       <p>本浏览器中的所选记录将被移除，未保存的旧版草稿无法恢复。服务端个人背景、目标岗位、准备任务、成果和已保存偏好仍会保留。</p>
     </ConfirmDialog>

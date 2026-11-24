@@ -325,6 +325,12 @@ export default function MemoryPage() {
                       <span className="tiny muted" title={`确认于 ${date(item.confirmed_at)}`}>更新于 {date(item.updated_at)}</span>
                       {item.expires_at ? <span className="tiny muted">到期 {date(item.expires_at)}</span> : null}
                     </p>
+                    {item.last_used_at && item.last_used_task_id ? (
+                      <p className="memory-fact-last-used">
+                        最近用于准备任务 <Link href={`/research/${item.last_used_task_id}`} prefetch={false}>查看任务</Link>
+                        <time dateTime={item.last_used_at}>{date(item.last_used_at)}</time>
+                      </p>
+                    ) : <p className="memory-fact-last-used muted">尚无实际使用记录</p>}
                     <div className="memory-fact-actions">
                       <button type="button" className="link-action" disabled={busy} onClick={() => edit(item)}>纠正事实</button>
                       <button type="button" className="link-action" disabled={busy || item.status === "invalidated"} onClick={() => setDecision({ fact: item, action: "invalidate" })}>使其失效</button>

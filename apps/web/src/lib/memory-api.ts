@@ -15,6 +15,9 @@ export type MemoryFact = ProfileFact & {
 };
 export type MemoryContent = ProfileFact & { confirmed: true; expires_at: string | null };
 export type MemoryReference = { id: string; revision: number };
+const SUGGESTION_SOURCES = ["profile_target", "profile_work", "profile_project", "profile_learning"] as const;
+export type MemorySuggestion = { id: string; source: (typeof SUGGESTION_SOURCES)[number]; statement: string };
+export type MemorySuggestions = { profile_revision: number; suggestions: MemorySuggestion[] };
 
 export class MemoryApiError extends Error {
   readonly status: number;
@@ -55,13 +58,41 @@ function fact(value: unknown): MemoryFact {
   return { ...content, id: row.id, revision: row.revision, status: row.status, provenance_kind: row.provenance_kind,
     confirmed_at: row.confirmed_at, created_at: row.created_at, updated_at: row.updated_at, expires_at: row.expires_at };
 }
-async function request(path: string, body?: unknown): Promise<unknown> {
-  const response = await fetch(ORIGIN + "/v1/memory/facts" + path, {
+async function request(path: string, body?: unknown, resource = "/facts"): Promise<unknown> {
+  const response = await fetch(ORIGIN + "/v1/memory" + resource + path, {
     cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000),
     ...(body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   if (!response.ok) throw new MemoryApiError(response.status);
   return response.json();
+}
+export async function fetchMemorySuggestions(): Promise<MemorySuggestions> {
+  const row = object(await request("", undefined, "/suggestions"));
+  const version = row.profile_revision;
+  if (!(version === 0 || revision(version)) || !Array.isArray(row.suggestions) ||
+      row.suggestions.length > 8 || (version === 0 && row.suggestions.length)) {
+    throw new Error("Invalid Memory response");
+  }
+  const ids = new Set<string>();
+  const suggestions = row.suggestions.map((value: unknown): MemorySuggestion => {
+    const item = object(value);
+    const source = SUGGESTION_SOURCES.find((candidate) => candidate === item.source);
+    if (!source || typeof item.id !== "string" || !UUID.test(item.id) || ids.has(item.id) ||
+        typeof item.statement !== "string" || !item.statement.trim() || [...item.statement].length > 500) {
+      throw new Error("Invalid Memory response");
+    }
+    ids.add(item.id);
+    return { id: item.id, statement: item.statement, source };
+  });
+  return { profile_revision: version, suggestions };
+}
+export async function acceptMemorySuggestion(candidate: MemorySuggestion, version: number): Promise<MemoryFact> {
+  if (!UUID.test(candidate.id) || !revision(version)) throw new Error("Invalid Memory suggestion");
+  const result = fact(await request("/" + candidate.id + "/acceptance", { profile_revision: version }, "/suggestions"));
+  if (result.id !== candidate.id || result.statement !== candidate.statement || result.status !== "active" ||
+      result.revision !== 1 || result.evidence_status !== "self_reported" || result.excerpt !== null ||
+      result.expires_at !== null) throw new Error("Invalid Memory response");
+  return result;
 }
 export async function fetchMemory(page = 0): Promise<{ facts: MemoryFact[]; page: number }> {
   const row = object(await request("?page=" + page));

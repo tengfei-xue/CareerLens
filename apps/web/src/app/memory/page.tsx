@@ -6,11 +6,19 @@ import PageHeader, { Panel } from "../../components/ui/page-header";
 import { CapabilityGap } from "../../components/ui/status";
 import StatusLabel from "../../components/ui/status";
 import { CheckboxRow, SelectField, TextAreaField } from "../../components/ui/form";
-import { Callout, EmptyState, LoadingRegion } from "../../components/ui/states";
+import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import {
-  correctMemory, deleteMemory, fetchMemory, invalidateMemory, saveMemory, MemoryApiError,
-  type MemoryContent, type MemoryFact,
+  acceptMemorySuggestion, correctMemory, deleteMemory, fetchMemory, fetchMemorySuggestions,
+  invalidateMemory, saveMemory, MemoryApiError,
+  type MemoryContent, type MemoryFact, type MemorySuggestion, type MemorySuggestions,
 } from "../../lib/memory-api";
+
+const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
+  profile_target: "个人背景 · 求职方向",
+  profile_work: "个人背景 · 工作经历",
+  profile_project: "个人背景 · 项目经历",
+  profile_learning: "个人背景 · 学习经历",
+};
 
 function isDisabled(error: unknown): boolean {
   return error instanceof MemoryApiError && (error.status === 404 || error.status === 501);
@@ -47,6 +55,9 @@ export default function MemoryPage() {
   const [disabled, setDisabled] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [suggestions, setSuggestions] = useState<MemorySuggestions | null>(null);
+  const [suggestionError, setSuggestionError] = useState(false);
+  const [suggestionRefresh, setSuggestionRefresh] = useState(0);
   const lock = useRef(false);
   const attempt = useRef<{ signature: string; id: string } | null>(null);
 
@@ -75,6 +86,19 @@ export default function MemoryPage() {
   }
 
   useEffect(() => { void perform(() => load(0)); }, []);
+
+  useEffect(() => {
+    if (!loaded || disabled) return;
+    let active = true;
+    setSuggestions(null);
+    setSuggestionError(false);
+    void fetchMemorySuggestions().then((result) => {
+      if (active) setSuggestions(result);
+    }).catch(() => {
+      if (active) setSuggestionError(true);
+    });
+    return () => { active = false; };
+  }, [loaded, disabled, suggestionRefresh]);
 
   function reset() {
     setEditing(null);
@@ -114,8 +138,31 @@ export default function MemoryPage() {
     await perform(async () => {
       const saved = editing ? await correctMemory(editing, content) : await saveMemory(id, content);
       setFacts((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)].slice(0, 20));
+      setSuggestionRefresh((value) => value + 1);
       reset();
       setNotice("已保存。需要复用时，请在任务中选择这条记忆。");
+    });
+  }
+
+  function accept(candidate: MemorySuggestion) {
+    if (!suggestions) return;
+    void perform(async () => {
+      try {
+        const saved = await acceptMemorySuggestion(candidate, suggestions.profile_revision);
+        if (page === 0) {
+          setFacts((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)].slice(0, 20));
+        }
+        setNotice("已加入用户确认的记忆。");
+        setSuggestions((current) => current && {
+          ...current, suggestions: current.suggestions.filter((row) => row.id !== candidate.id),
+        });
+      } catch (reason) {
+        if (reason instanceof MemoryApiError && reason.status === 409) {
+          setSuggestionRefresh((value) => value + 1);
+          throw new Error("建议已变化或已被处理。请核对刷新后的建议。");
+        }
+        throw reason;
+      }
     });
   }
 
@@ -209,18 +256,12 @@ export default function MemoryPage() {
         </Panel>
       ) : null}
 
-      {disabled ? (
-        <Panel title="待审核建议" caption="服务端没有提供建议接口">
-          <p className="panel-empty">没有可审核的建议；记忆事实只能由你手动确认后保存。</p>
-        </Panel>
-      ) : null}
-
       {!disabled ? (
         <div className="two-col memory-layout">
           <div>{editor}</div>
           <div>
             <Panel
-              title="已保存"
+              title="用户已确认的记忆"
               caption={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "服务端记忆事实"}
               headAction={<button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新资料</button>}
             >
@@ -275,6 +316,30 @@ export default function MemoryPage() {
             </Panel>
           </div>
         </div>
+      ) : null}
+      {!disabled && loaded ? (
+        <Panel title="待审核建议" caption="来自你保存的个人背景，确认后才会加入长期记忆。">
+          {suggestionError ? (
+            <ErrorNotice title="暂时无法读取建议" actions={
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</button>
+            }>已确认的记忆仍可查看和编辑。</ErrorNotice>
+          ) : !suggestions ? <LoadingRegion label="正在读取记忆建议…" />
+            : !suggestions.suggestions.length ? <p className="panel-empty">没有待审核的建议。</p>
+            : <ul className="memory-list">
+              {suggestions.suggestions.map((candidate) => (
+                <li key={candidate.id} className="memory-fact">
+                  <p className="memory-fact-statement">{candidate.statement}</p>
+                  <div className="memory-fact-meta">
+                    <span className="tiny muted">{SUGGESTION_SOURCE[candidate.source]}</span>
+                    <StatusLabel label="待审核" tone="amber" />
+                  </div>
+                  <div className="memory-fact-actions">
+                    <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={() => accept(candidate)}>确认并保存</button>
+                  </div>
+                </li>
+              ))}
+            </ul>}
+        </Panel>
       ) : null}
     </>
   );

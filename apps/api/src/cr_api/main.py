@@ -42,8 +42,11 @@ from cr_core.personal_deletion import (
 from cr_core.personal_export import PersonalExportError, export_personal_data
 from cr_core.preferences import (
     PreferenceConflict,
+    SaveMemoryReuse,
     SavePreferences,
+    get_memory_reuse,
     get_preferences,
+    save_memory_reuse,
     save_preferences,
 )
 from cr_core.preparation import (
@@ -515,7 +518,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "/v1/privacy/",
                     "/v1/admin/",
                     "/v1/learning-resources/",
-                    "/v1/memory/suggestions",
+                    "/v1/memory/",
                     "/v1/roles/",
                     "/v1/jobs/",
                     "/v1/workspaces/",
@@ -656,6 +659,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "memory_not_found": (404, "Memory fact not found"),
             "memory_id_conflict": (409, "Memory request id conflicts with saved content"),
             "memory_suggestion_stale": (409, "Memory suggestion changed; reload the suggestions"),
+            "memory_reuse_disabled": (409, "Enable Memory reuse before selecting facts"),
             "memory_revision_conflict": (409, "Memory fact changed; reload before editing"),
             "memory_duplicate_or_conflict": (409, "An equivalent Memory fact already exists"),
             "memory_invalid_selection": (422, "Memory selection is invalid"),
@@ -861,6 +865,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found")
 
     memory_routes = APIRouter()
+
+    @memory_routes.get("/v1/memory/reuse")
+    async def read_memory_reuse(request: Request):
+        require_memory(request)
+        return await run_in_threadpool(get_memory_reuse, engine, controlled_identity(request))
+
+    @memory_routes.put("/v1/memory/reuse")
+    async def put_memory_reuse(
+        payload: SaveMemoryReuse, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        require_memory(request)
+        return await run_in_threadpool(
+            save_memory_reuse, engine, controlled_identity(request), payload
+        )
 
     @memory_routes.get("/v1/memory/suggestions")
     async def read_memory_suggestions(request: Request):

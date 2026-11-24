@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
 from cr_core.memory.tables import facts
+from cr_core.models import UserPreference
 from cr_core.research.planning import ProfileFact
 from cr_core.tenancy import workspace_session
 
@@ -230,6 +231,9 @@ def select_facts(engine, identity, request: Selection):
     if len(set(identifiers)) != len(identifiers):
         raise MemoryError("memory_invalid_selection")
     with workspace_session(engine, identity, read_only=True) as session:
+        preferences = session.get(UserPreference, (identity.workspace_id, identity.actor_id))
+        if preferences is None or not preferences.memory_reuse_enabled:
+            raise MemoryError("memory_reuse_disabled")
         # A single statement gives one database snapshot for all selected facts.
         rows = {
             row["id"]: row

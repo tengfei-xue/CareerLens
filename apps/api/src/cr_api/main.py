@@ -31,6 +31,7 @@ from cr_core.memory.service import (
     list_facts,
     select_facts,
 )
+from cr_core.memory.suggestions import list_suggestions
 from cr_core.operations import get_operations_access, get_operations_snapshot
 from cr_core.personal_deletion import (
     PersonalDeletionError,
@@ -514,6 +515,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "/v1/privacy/",
                     "/v1/admin/",
                     "/v1/learning-resources/",
+                    "/v1/memory/suggestions",
                     "/v1/roles/",
                     "/v1/jobs/",
                     "/v1/workspaces/",
@@ -854,6 +856,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Not found")
 
     memory_routes = APIRouter()
+
+    @memory_routes.get("/v1/memory/suggestions")
+    async def read_memory_suggestions(request: Request):
+        require_memory(request)
+        try:
+            return await run_in_threadpool(
+                list_suggestions, memory_engine, controlled_identity(request)
+            )
+        except (HTTPException, PermissionError):
+            raise
+        except Exception:
+            logger.warning("memory_suggestions_unavailable request_id=%s", request.state.request_id)
+            return error(
+                request, 503, "MEMORY_SUGGESTIONS_UNAVAILABLE", "Memory suggestions are unavailable"
+            )
 
     @memory_routes.get("/v1/memory/facts")
     async def read_memory_facts(request: Request, page: Annotated[int, Query(ge=0, le=100000)] = 0):

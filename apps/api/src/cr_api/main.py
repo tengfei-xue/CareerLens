@@ -1290,6 +1290,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "topic_reasons": reasons,
         }
 
+    @app.get("/v1/learning-resources/context/{role_id}/snapshot")
+    async def read_learning_snapshot(
+        role_id: UUID, request: Request, topic: Annotated[str, Query(min_length=1, max_length=32)]
+    ):
+        from cr_core.learning_publication import reviewed_snapshot_status
+
+        require_local_host(request)
+        identity = controlled_identity(request)
+        context = await run_in_threadpool(get_role_preparation_context, engine, identity, role_id)
+        if topic not in discovery_topics(context):
+            raise LearningDiscoveryError("learning_topic_invalid")
+        return await run_in_threadpool(reviewed_snapshot_status, engine, identity, topic)
+
+    @app.post("/v1/learning-resources/context/{role_id}/snapshot")
+    async def import_learning_snapshot(
+        role_id: UUID,
+        request: Request,
+        topic: Annotated[str, Query(min_length=1, max_length=32)],
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        from cr_core.learning_catalog import reviewed_learning_document
+        from cr_core.learning_publication import reviewed_snapshot_status
+
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        context = await run_in_threadpool(get_role_preparation_context, engine, identity, role_id)
+        if topic not in discovery_topics(context) or reviewed_learning_document(topic) is None:
+            raise LearningDiscoveryError("learning_topic_invalid")
+        current = await run_in_threadpool(reviewed_snapshot_status, engine, identity, topic)
+        if current and current["source_version_id"]:
+            return current
+        await publish_preparation_source(identity, topic)
+        return await run_in_threadpool(reviewed_snapshot_status, engine, identity, topic)
+
     @app.get("/v1/learning-resources/automatic")
     async def read_automatic_learning_resources(request: Request):
         require_local_host(request)
@@ -1849,6 +1883,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if missing.topic is None or preparation_source_slots.locked():
                 raise
             topic = missing.topic
+        try:
+            await publish_preparation_source(identity, topic)
+        except LearningDiscoveryError:
+            raise PreparationPlanError("no_relevant_published_source") from None
+        return await convert()
+
+    async def publish_preparation_source(identity: WorkspaceContext, topic: str):
+        if preparation_source_slots.locked():
+            raise LearningDiscoveryError("learning_search_rate_limited")
         async with preparation_source_slots:
 
             def publish():
@@ -1867,8 +1910,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await run_in_threadpool(publish)
             except SourceError as exc:
                 logger.warning("Preparation source publication failed: %s", exc.code)
-                raise PreparationPlanError("no_relevant_published_source") from None
-        return await convert()
+                raise LearningDiscoveryError("learning_search_unavailable") from None
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

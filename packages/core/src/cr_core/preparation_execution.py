@@ -1,11 +1,13 @@
 """Atomic conversion of saved interview choices to an explicitly confirmed task."""
 
+import re
 from urllib.parse import quote, urlsplit
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
+from cr_core.learning_discovery import TOPICS
 from cr_core.memory.service import MemoryError, select_fact_copies
 from cr_core.preparation import _profile_entries
 from cr_core.preparation_model_policy import PREPARATION_ADAPTER_ARTIFACTS
@@ -49,6 +51,15 @@ def _select_sources(session, identity, role):
     ][:64]
     if len(terms) < 2:
         raise PreparationPlanError("no_relevant_published_source")
+    topic_patterns = [
+        re.compile(r"(?<![A-Za-z0-9_])" + re.escape(topic) + r"(?![A-Za-z0-9_])", re.I)
+        for topic in TOPICS
+    ]
+    # A named technology in the title anchors retrieval. Use the description
+    # when the title is generic, and keep lexical matching for unlisted topics.
+    anchors = [p for p in topic_patterns if p.search(role["title"])] or [
+        p for p in topic_patterns if p.search(role["description"])
+    ]
     expression = " | ".join("'" + term + "'" for term in terms)
     rows = session.execute(
         text("""
@@ -88,6 +99,8 @@ def _select_sources(session, identity, role):
         except SourceError:
             continue
         if source.repository_uri + "#" + quote(source.path, safe="/-._~") != uri:
+            continue
+        if anchors and not any(pattern.search(row["text"]) for pattern in anchors):
             continue
         overlap = len(set(terms).intersection(tokenize(row["text"])))
         if overlap < 2:

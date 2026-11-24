@@ -65,6 +65,7 @@ from cr_core.research.preparation_batch_adapter import (
 )
 from cr_core.research.preparation_batch_adapter import (
     PreparedBatchedPreparationReport,
+    decode_batched_preparation_report,
     draft_batched_preparation_report,
     prepare_batched_preparation_report,
 )
@@ -458,7 +459,7 @@ async def execute_v2_once(
         async with asyncio.timeout(max(0.0, remaining)):
             body = await transport.send(prepared.payload, generation_config)
         if type(prepared_report) is PreparedBatchedPreparationReport:
-            result = decode_preparation_report(body, generation_config)
+            result = decode_batched_preparation_report(body, generation_config)
             draft = draft_batched_preparation_report(prepared_report, result, restore_quote)
         elif type(prepared_report) is PreparedAnsweredReport:
             result = decode_preparation_report(body, generation_config)

@@ -40,6 +40,7 @@ from cr_core.memory.service import (
 )
 from cr_core.memory.suggestions import accept_suggestion, dismiss_suggestion, list_suggestions
 from cr_core.operations import get_operations_access, get_operations_snapshot
+from cr_core.personal_authorizations import list_model_authorizations
 from cr_core.personal_deletion import (
     PersonalDeletionError,
     erase_personal_data,
@@ -1190,6 +1191,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await run_in_threadpool(
                 erase_personal_data, engine, identity, payload.request_id
             )
+
+    @app.get("/v1/privacy/model-authorizations")
+    async def read_model_authorizations(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+        offset: Annotated[int, Query(ge=0, le=100000)] = 0,
+    ):
+        require_local_host(request)
+        return await run_in_threadpool(
+            list_model_authorizations,
+            engine,
+            controlled_identity(request),
+            limit=limit,
+            offset=offset,
+        )
 
     @app.post("/v1/privacy/export", response_class=Response)
     async def download_personal_data(

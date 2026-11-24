@@ -18,6 +18,7 @@ const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
   profile_work: "个人背景 · 工作经历",
   profile_project: "个人背景 · 项目经历",
   profile_learning: "个人背景 · 学习经历",
+  task_answer: "任务经历 · 已提交的回答",
 };
 
 function isDisabled(error: unknown): boolean {
@@ -58,6 +59,7 @@ export default function MemoryPage() {
   const [suggestions, setSuggestions] = useState<MemorySuggestions | null>(null);
   const [suggestionError, setSuggestionError] = useState(false);
   const [suggestionRefresh, setSuggestionRefresh] = useState(0);
+  const [includeTaskAnswers, setIncludeTaskAnswers] = useState(false);
   const [reuse, setReuse] = useState<MemoryReuse | null>(null);
   const [reuseError, setReuseError] = useState<string | null>(null);
   const lock = useRef(false);
@@ -118,13 +120,13 @@ export default function MemoryPage() {
     let active = true;
     setSuggestions(null);
     setSuggestionError(false);
-    void fetchMemorySuggestions().then((result) => {
+    void fetchMemorySuggestions(includeTaskAnswers).then((result) => {
       if (active) setSuggestions(result);
     }).catch(() => {
       if (active) setSuggestionError(true);
     });
     return () => { active = false; };
-  }, [loaded, disabled, suggestionRefresh]);
+  }, [loaded, disabled, suggestionRefresh, includeTaskAnswers]);
 
   function reset() {
     setEditing(null);
@@ -181,7 +183,7 @@ export default function MemoryPage() {
           }
           setNotice("已加入用户确认的记忆。");
         } else {
-          await dismissMemorySuggestion(candidate.id, suggestions.profile_revision);
+          await dismissMemorySuggestion(candidate, suggestions.profile_revision);
           setNotice("已跳过这条建议。");
         }
         setSuggestions((current) => current && {
@@ -357,7 +359,17 @@ export default function MemoryPage() {
         </div>
       ) : null}
       {!disabled && loaded ? (
-        <Panel title="待审核建议" caption="来自你保存的个人背景，确认后才会加入长期记忆。">
+        <Panel title="待审核建议" caption="确认后才会加入长期记忆。" headAction={
+          <button className="btn btn-secondary btn-sm" type="button" disabled={busy}
+            aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
+              setSuggestions(null);
+              setSuggestionError(false);
+              setIncludeTaskAnswers((value) => !value);
+            }}>
+            {includeTaskAnswers ? "收起任务经历建议" : "查看任务经历建议"}
+          </button>
+        }>
+          <div id="memory-suggestion-results">
           {suggestionError ? (
             <ErrorNotice title="暂时无法读取建议" actions={
               <button className="btn btn-secondary btn-sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</button>
@@ -371,6 +383,7 @@ export default function MemoryPage() {
                   <div className="memory-fact-meta">
                     <span className="tiny muted">{SUGGESTION_SOURCE[candidate.source]}</span>
                     <StatusLabel label="待审核" tone="amber" />
+                    {candidate.source === "task_answer" && <Link href={`/research/${candidate.task_id}`} prefetch={false}>查看原任务</Link>}
                   </div>
                   <div className="memory-fact-actions">
                     <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</button>
@@ -379,6 +392,7 @@ export default function MemoryPage() {
                 </li>
               ))}
             </ul>}
+          </div>
         </Panel>
       ) : null}
     </>

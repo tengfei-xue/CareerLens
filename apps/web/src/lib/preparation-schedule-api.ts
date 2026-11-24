@@ -55,6 +55,26 @@ export async function importReportSchedule(revision: number, taskId: string): Pr
   if (!UUID.test(taskId)) throw new Error("成果标识无效");
   return parseSchedule(await request("/import-report", "POST", { expected_revision: revision, task_id: taskId }));
 }
+export function scheduleWeekMinutes(schedule: Schedule): number {
+  const { start, end } = scheduleWeek(schedule.today);
+  const completionDate = new Intl.DateTimeFormat("en", {
+    timeZone: schedule.timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  });
+  let minutes = 0;
+  for (const item of schedule.items) {
+    if (item.status === "skipped") continue;
+    let day = item.scheduled_date;
+    if (item.completed_at) {
+      const parts = Object.fromEntries(completionDate.formatToParts(new Date(item.completed_at))
+        .map(({ type, value }) => [type, value]));
+      day = [parts.year, parts.month, parts.day].join("-");
+    } else if (!day || day < schedule.today) {
+      continue;
+    }
+    if (day && day >= start && day <= end) minutes += item.estimated_minutes;
+  }
+  return minutes;
+}
 export function scheduleWeek(today: string): { start: string; end: string } {
   const day = new Date(today + "T00:00:00Z");
   day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7);

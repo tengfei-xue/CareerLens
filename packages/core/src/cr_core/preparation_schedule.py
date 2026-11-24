@@ -64,6 +64,7 @@ class ScheduleItem(ScheduleContract):
     status: Literal["suggested", "accepted", "completed", "skipped", "removed"]
     scheduled_date: date | None = None
     user_override: bool = False
+    completed_at: datetime | None = None
 
     @property
     def protected(self) -> bool:
@@ -131,12 +132,19 @@ def preview_schedule(
     for item in items:
         if not item.protected:
             movable.append(item)
+        elif item.status == "completed":
+            completion_day = (
+                local_day(item.completed_at, availability.timezone)
+                if item.completed_at is not None
+                else item.scheduled_date
+            )
+            if completion_day is not None:
+                reserve(completion_day, item.estimated_minutes)
         elif (
             item.scheduled_date is not None
+            and item.scheduled_date >= today
             and item.status not in {"skipped", "removed"}
-            and (item.scheduled_date >= today or item.status == "completed")
         ):
-            # Preserve missed dates without charging time the user did not spend.
             reserve(item.scheduled_date, item.estimated_minutes)
     conflicts = []
     for day in days:

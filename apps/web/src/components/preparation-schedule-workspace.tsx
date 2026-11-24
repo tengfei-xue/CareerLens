@@ -8,7 +8,7 @@ import SideDrawer, { ConfirmDialog } from "./ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "./ui/states";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
 import { TIMEZONES } from "../lib/preferences-api";
-import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, validDay, type Availability, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
+import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, scheduleWeekMinutes, validDay, type Availability, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 
 type Draft = { id: string; title: string; estimated_minutes: number; priority: number; scheduled_date: string };
 const scheduleTabs = [
@@ -144,7 +144,7 @@ export default function PreparationScheduleWorkspace() {
     }
   })
     .sort((a, b) => (a.scheduled_date ?? "9999").localeCompare(b.scheduled_date ?? "9999") || a.priority - b.priority);
-  const plannedMinutes = (plan?.items ?? []).filter((i) => i.scheduled_date && week && i.scheduled_date >= week.start && i.scheduled_date <= week.end && i.status !== "skipped" && (i.scheduled_date >= plan!.today || i.status === "completed")).reduce((sum, i) => sum + i.estimated_minutes, 0);
+  const plannedMinutes = plan ? scheduleWeekMinutes(plan) : 0;
   const pending = (plan?.items ?? []).filter((i) => (!i.scheduled_date || i.scheduled_date < plan!.today) && !["completed", "skipped"].includes(i.status)).length;
   const config = plan?.availability;
   const invalidAvailability = availabilityProblem(availability);
@@ -203,7 +203,7 @@ export default function PreparationScheduleWorkspace() {
             <button className="link-action" disabled={busy} onClick={() => edit(item)}>调整</button><button className="link-action is-danger" disabled={busy} onClick={() => setRemoving(item)}>移除</button>
           </div>
         </article>)}</div> : <EmptyState title={tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}>从准备成果加入建议，或添加自己的练习；设置可投入时间后预览安排。</EmptyState>}
-        <div className="schedule-summary"><strong>{tab === "future" ? `本周之后：${visible.length} 项行动 · 预计 ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟` : `本周已安排 ${plannedMinutes} 分钟${config ? ` · 可投入 ${config.weekly_minutes} 分钟` : ""}`}</strong><p>{tab !== "future" && config && plannedMinutes > config.weekly_minutes ? "已有安排超出本周可投入时间，可手动调整；系统不会覆盖你的决定。" : "完成或跳过后可重新预览后续建议；已接受与手动修改的安排会保留。"}</p>{config ? <button className="link-action" disabled={busy} onClick={() => updateAvailability(config)}>更新后续建议</button> : null}</div>
+        <div className="schedule-summary"><strong>{tab === "future" ? `本周之后：${visible.length} 项行动 · 预计 ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟` : `本周已完成与待安排预计投入 ${plannedMinutes} 分钟${config ? ` · 可投入 ${config.weekly_minutes} 分钟` : ""}`}</strong><p>{tab !== "future" && config && plannedMinutes > config.weekly_minutes ? "已有安排超出本周可投入时间，可手动调整；系统不会覆盖你的决定。" : "完成或跳过后可重新预览后续建议；已接受与手动修改的安排会保留。"}</p>{config ? <button className="link-action" disabled={busy} onClick={() => updateAvailability(config)}>更新后续建议</button> : null}</div>
       </section>
       <Panel title="从成果加入行动" caption="导入岗位要求对应的准备建议。预计时长初始为 30 分钟，可逐项调整。" headAction={<Link className="section-link" href="/results">选择准备成果</Link>}>
         <p className="tiny muted">在准备成果中选择“加入准备计划”，再回到这里按可投入时间安排。已完成、跳过或移除的行动会保留你的决定。</p>

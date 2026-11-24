@@ -29,7 +29,6 @@ class ScheduleError(ValueError):
 class StoredItem(ScheduleItem):
     instructions: str = Field(default="", max_length=16000)
     completion_note: str = Field(default="", max_length=1000)
-    completed_at: datetime | None = None
     source_task_id: UUID | None = None
     source_report_id: UUID | None = None
 

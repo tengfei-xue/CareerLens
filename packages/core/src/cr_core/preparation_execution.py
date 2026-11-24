@@ -6,9 +6,15 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
+from cr_core.memory.service import MemoryError, select_fact_copies
 from cr_core.preparation import _profile_entries
 from cr_core.preparation_model_policy import PREPARATION_ADAPTER_ARTIFACTS
-from cr_core.preparation_plans import PreparationPlanError, _digest, _view
+from cr_core.preparation_plans import (
+    PreparationPlanError,
+    _digest,
+    _view,
+    preparation_memory_references,
+)
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, ModelQuota
 from cr_core.research.model_plans import _create_model_plan_in_session
 from cr_core.research.model_plans import _row as model_plan_row
@@ -95,7 +101,7 @@ def _select_sources(session, identity, role):
     return [item[2] for item in ranked], [item[3] for item in ranked]
 
 
-def _profile_facts(content, role_text=""):
+def _profile_facts(content, role_text="", *, capacity=12):
     facts = []
     for entry in _profile_entries(content):
         # Split losslessly into the existing bounded executor contract. Never silently truncate.
@@ -108,7 +114,7 @@ def _profile_facts(content, role_text=""):
     if not facts:
         raise PreparationPlanError("preparation_background_unsupported")
     total = len(facts)
-    if total <= 12:
+    if total <= capacity:
         return facts, total
     # Full profile-to-role comparison is already frozen in the preparation draft.
     # Only the executor's bounded question input is selected here, never the saved profile.
@@ -125,7 +131,7 @@ def _profile_facts(content, role_text=""):
             (index, fact, {i for i, score in enumerate(overlaps) if score}, sum(overlaps))
         )
     selected, covered = [], set()
-    while indexed and len(selected) < 12:
+    while indexed and len(selected) < capacity:
         best = max(indexed, key=lambda item: (len(item[2] - covered), item[3], -item[0]))
         indexed.remove(best)
         selected.append(best[1])
@@ -142,6 +148,7 @@ def convert_preparation_plan(
     model_account_id: UUID | None = None,
     model_config: ConsentConfig | None = None,
     model_quota: ModelQuota | None = None,
+    memory_enabled: bool = True,
 ):
     model_requested = any(
         value is not None for value in (model_account_id, model_config, model_quota)
@@ -235,14 +242,25 @@ def convert_preparation_plan(
         if _digest(profile["content_json"]) != row["profile_sha256"]:
             raise PreparationPlanError("preparation_snapshot_corrupt")
         saved = draft["snapshot"]
+        memory = []
+        references = preparation_memory_references(saved)
+        if references:
+            if not memory_enabled:
+                raise MemoryError("memory_reuse_disabled")
+            memory = select_fact_copies(session, identity, references, lock=True)
+            if [
+                {**reference.model_dump(mode="json"), **copy}
+                for reference, copy in zip(references, memory, strict=True)
+            ] != saved["memory_selection"]:
+                raise MemoryError("memory_selection_stale")
         urls, versions = _select_sources(session, identity, saved["role"])
         try:
             facts, total_fragments = _profile_facts(
-                profile["content_json"], saved["role"]["description"]
+                profile["content_json"], saved["role"]["description"], capacity=12 - len(memory)
             )
             request = ProfileInput(
                 goal=f"围绕{saved['role']['title']}整理本次面试准备内容",
-                profile=facts,
+                profile=[*facts, *memory],
                 job={"title": saved["role"]["title"], "text": saved["role"]["description"]},
                 source_urls=urls,
                 budget=PlanBudget(timeout_seconds=row["time_budget_seconds"]),
@@ -262,7 +280,7 @@ def convert_preparation_plan(
                     deliverables=row["deliverables_json"],
                     time_budget_seconds=row["time_budget_seconds"],
                     source_version_ids=versions,
-                    background_fragments_total=total_fragments,
+                    background_fragments_total=total_fragments + len(memory),
                 ),
             )
         except ValueError as exc:

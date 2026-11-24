@@ -1714,6 +1714,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
+        if payload.memory_references and memory_engine is None:
+            raise MemoryError("memory_reuse_disabled")
         return await run_in_threadpool(
             create_preparation_plan, engine, controlled_identity(request), payload
         )
@@ -1747,6 +1749,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             controlled_identity(request),
             plan_id,
             payload.digest,
+            memory_enabled=memory_engine is not None,
             **options,
         )
 

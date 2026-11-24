@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from cr_core.memory.service import FactReference, select_fact_copies
 from cr_core.preparation import compare_role_to_profile
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -33,6 +34,7 @@ class CreatePreparationPlan(BaseModel):
         Field(min_length=1, max_length=3)
     )
     time_budget_seconds: StrictInt = Field(ge=600, le=1200)
+    memory_references: list[FactReference] = Field(default_factory=list, max_length=5)
 
     @model_validator(mode="after")
     def validate_choices(self):
@@ -40,6 +42,8 @@ class CreatePreparationPlan(BaseModel):
             raise ValueError("unsupported preparation time budget")
         if len(self.deliverables) != len(set(self.deliverables)):
             raise ValueError("duplicate deliverables")
+        if len({ref.id for ref in self.memory_references}) != len(self.memory_references):
+            raise ValueError("duplicate memory references")
         return self
 
     @classmethod
@@ -104,6 +108,13 @@ def _view(row, snapshot: dict) -> dict:
     }
 
 
+def preparation_memory_references(snapshot: dict) -> list[FactReference]:
+    return [
+        FactReference(id=item["id"], revision=item["revision"])
+        for item in snapshot.get("memory_selection", [])
+    ]
+
+
 def get_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID) -> dict:
     """Recover the exact owner-scoped draft, never recompute it from newer inputs."""
     with workspace_session(engine, identity, read_only=True) as session:
@@ -163,6 +174,7 @@ def create_preparation_plan(
                 or snapshot["profile"]["sha256"] != request.profile_sha256
                 or snapshot["deliverables"] != request.deliverables
                 or snapshot["time_budget_seconds"] != request.time_budget_seconds
+                or preparation_memory_references(snapshot) != request.memory_references
             ):
                 raise PreparationPlanError("preparation_request_id_conflict")
             return _view(existing, snapshot)
@@ -208,6 +220,12 @@ def create_preparation_plan(
             raise PreparationPlanError("preparation_context_stale")
 
         snapshot = _snapshot(role, profile, request.deliverables, request.time_budget_seconds)
+        if request.memory_references:
+            copies = select_fact_copies(session, identity, request.memory_references, lock=True)
+            snapshot["memory_selection"] = [
+                {**reference.model_dump(mode="json"), **copy}
+                for reference, copy in zip(request.memory_references, copies, strict=True)
+            ]
         row = {
             "id": uuid4(),
             "workspace_id": identity.workspace_id,

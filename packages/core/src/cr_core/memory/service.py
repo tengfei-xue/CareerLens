@@ -227,32 +227,50 @@ def decide_fact(engine, identity, identifier, request: FactDecision, *, delete=F
 
 
 def select_facts(engine, identity, request: Selection):
-    identifiers = [reference.id for reference in request.facts]
+    with workspace_session(engine, identity, read_only=True) as session:
+        return {"profile": select_fact_copies(session, identity, request.facts)}
+
+
+def select_fact_copies(
+    session, identity, references: list[FactReference], *, lock=False
+) -> list[dict]:
+    identifiers = [reference.id for reference in references]
     if len(set(identifiers)) != len(identifiers):
         raise MemoryError("memory_invalid_selection")
-    with workspace_session(engine, identity, read_only=True) as session:
-        preferences = session.get(UserPreference, (identity.workspace_id, identity.actor_id))
-        if preferences is None or not preferences.memory_reuse_enabled:
-            raise MemoryError("memory_reuse_disabled")
-        # A single statement gives one database snapshot for all selected facts.
-        rows = {
-            row["id"]: row
-            for row in session.execute(select(facts).where(facts.c.id.in_(identifiers))).mappings()
-        }
-        selected = []
-        for reference in request.facts:
-            row = rows.get(reference.id)
-            if (
-                row is None
-                or row["status"] != "active"
-                or row["revision"] != reference.revision
-                or (row["expires_at"] is not None and row["expires_at"] <= datetime.now(UTC))
-            ):
-                raise MemoryError("memory_selection_stale")
-            selected.append({key: row[key] for key in ("statement", "excerpt", "evidence_status")})
+    preference = select(UserPreference.memory_reuse_enabled).where(
+        UserPreference.workspace_id == identity.workspace_id,
+        UserPreference.owner_id == identity.actor_id,
+    )
+    if not session.scalar(preference.with_for_update(read=True) if lock else preference):
+        raise MemoryError("memory_reuse_disabled")
+    query = (
+        select(facts)
+        .where(
+            facts.c.workspace_id == identity.workspace_id,
+            facts.c.owner_id == identity.actor_id,
+            facts.c.id.in_(identifiers),
+        )
+        .order_by(facts.c.id)
+    )
+    rows = {
+        row["id"]: row
+        for row in session.execute(query.with_for_update(read=True) if lock else query).mappings()
+    }
+    now = datetime.now(UTC)
+    selected = []
+    for reference in references:
+        row = rows.get(reference.id)
         if (
-            sum(len(item["statement"]) for item in selected) > 2000
-            or sum(len(item["statement"]) + len(item["excerpt"] or "") for item in selected) > 6000
+            row is None
+            or row["status"] != "active"
+            or row["revision"] != reference.revision
+            or (row["expires_at"] is not None and row["expires_at"] <= now)
         ):
-            raise MemoryError("memory_selection_budget")
-        return {"profile": selected}
+            raise MemoryError("memory_selection_stale")
+        selected.append({key: row[key] for key in ("statement", "excerpt", "evidence_status")})
+    if (
+        sum(len(item["statement"]) for item in selected) > 2000
+        or sum(len(item["statement"]) + len(item["excerpt"] or "") for item in selected) > 6000
+    ):
+        raise MemoryError("memory_selection_budget")
+    return selected

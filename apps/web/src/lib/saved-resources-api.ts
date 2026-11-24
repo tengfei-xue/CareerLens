@@ -5,11 +5,17 @@ export type SavedResource = {
   id: string; revision: number; title: string; url: string | null;
   category: string; note: string; tags: string[];
   source_id: string | null; source_version_id: string | null;
+  file_name: string | null; file_content_type: string | null; file_size: number | null;
+  file_sha256: string | null; file_deleted_at: string | null; file_available: boolean;
   created_at: string; updated_at: string;
 };
-export type SaveResourceInput = Omit<SavedResource, "id" | "revision" | "created_at" | "updated_at"> & { expected_revision: number };
+export type SavedFilePreview = { schema_version: "saved-resource-file-preview-v1"; file_name: string;
+  file_size: number; file_sha256: string; preview_text: string; preview_truncated: boolean };
+export type SaveResourceInput = Omit<SavedResource,
+  "id" | "revision" | "created_at" | "updated_at" | "file_name" | "file_content_type" |
+  "file_size" | "file_sha256" | "file_deleted_at" | "file_available"> & { expected_revision: number };
 export type ResourcePage = { items: SavedResource[]; total: number; limit: number; offset: number; categories: Array<{ name: string; count: number }> };
-export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note"; tag?: string; offset?: number };
+export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; offset?: number };
 
 export class ResourceApiError extends Error {
   readonly status: number;
@@ -39,16 +45,28 @@ function resource(value: unknown): SavedResource {
   if (!string(d.id, 36) || !UUID.test(d.id) || !integer(d.revision, 1, 100000) ||
       !string(d.title, 160) || !d.title.trim() || !string(d.category, 48) || !string(d.note, 12000) ||
       !(d.url === null || string(d.url, 2048) && safeResourceUrl(d.url)) ||
-      (d.url === null && !d.note.trim()) ||
+      (d.url === null && !d.note.trim() && d.file_name === null) ||
       !Array.isArray(d.tags) || d.tags.length > 8 || d.tags.some((tag) => !string(tag, 32) || !tag.trim()) ||
       ![d.source_id, d.source_version_id].every((id) => id === null || string(id, 36) && UUID.test(id)) ||
       (d.source_id === null) !== (d.source_version_id === null) ||
+      !(d.file_name === null || string(d.file_name, 160) && d.file_name.length > 0) ||
+      !(d.file_content_type === null || ["application/pdf", "text/plain", "text/markdown"].includes(d.file_content_type as string)) ||
+      !(d.file_size === null || integer(d.file_size, 1, 2 * 1024 * 1024)) ||
+      !(d.file_sha256 === null || typeof d.file_sha256 === "string" && /^[0-9a-f]{64}$/.test(d.file_sha256)) ||
+      !(d.file_deleted_at === null || typeof d.file_deleted_at === "string" && Number.isFinite(Date.parse(d.file_deleted_at))) ||
+      typeof d.file_available !== "boolean" ||
+      ((d.file_name === null) !== (d.file_size === null) || (d.file_name === null) !== (d.file_sha256 === null) ||
+       (d.file_name === null) !== (d.file_content_type === null) ||
+       d.file_available !== (d.file_name !== null && d.file_deleted_at === null)) ||
       ![d.created_at, d.updated_at].every((date) => typeof date === "string" && Number.isFinite(Date.parse(date)))) {
     throw new Error("收藏数据格式无法识别");
   }
   return { id: d.id, revision: d.revision, title: d.title, url: d.url as string | null,
     category: d.category, note: d.note, tags: d.tags as string[], source_id: d.source_id as string | null,
-    source_version_id: d.source_version_id as string | null, created_at: d.created_at as string, updated_at: d.updated_at as string };
+    source_version_id: d.source_version_id as string | null, file_name: d.file_name as string | null,
+    file_content_type: d.file_content_type as string | null, file_size: d.file_size as number | null,
+    file_sha256: d.file_sha256 as string | null, file_deleted_at: d.file_deleted_at as string | null,
+    file_available: d.file_available as boolean, created_at: d.created_at as string, updated_at: d.updated_at as string };
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
@@ -93,6 +111,76 @@ export async function saveResource(id: string, input: SaveResourceInput): Promis
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
   })).json());
 }
+function savedFileFormat(file: File): "pdf" | "txt" | "md" {
+  const extension = file.name.split(".").at(-1)?.toLowerCase();
+  if (extension !== "pdf" && extension !== "txt" && extension !== "md") throw new Error("请选择 PDF、TXT 或 Markdown 文件。");
+  if (!file.size || file.size > 2 * 1024 * 1024) throw new Error("文件需在 1 字节至 2 MB 之间。");
+  return extension;
+}
+async function savedFileBody(file: File) {
+  const file_format = savedFileFormat(file);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  }
+  return { file_format, file_name: file.name, content_base64: btoa(binary) };
+}
+export async function previewSavedResourceFile(id: string, file: File): Promise<SavedFilePreview> {
+  if (!UUID.test(id)) throw new Error("收藏编号无效");
+  const response = await request("/v1/saved-resources/" + id + "/file-preview", {
+    method: "POST", body: JSON.stringify(await savedFileBody(file)),
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(25000),
+  });
+  const row = object(await response.json());
+  if (row.schema_version !== "saved-resource-file-preview-v1" || row.file_name !== file.name ||
+      row.file_size !== file.size || typeof row.file_sha256 !== "string" ||
+      !/^[0-9a-f]{64}$/.test(row.file_sha256) || typeof row.preview_text !== "string" ||
+      row.preview_text.length > 4000 || typeof row.preview_truncated !== "boolean") {
+    throw new Error("文件预览结果无法识别");
+  }
+  return row as SavedFilePreview;
+}
+export async function uploadSavedResourceFile(
+  id: string,
+  file: File,
+  preview: SavedFilePreview,
+  input: Omit<SaveResourceInput, "url" | "source_id" | "source_version_id">,
+): Promise<SavedResource> {
+  if (!UUID.test(id) || preview.file_size !== file.size || preview.file_name !== file.name) {
+    throw new Error("文件预览已失效，请重新选择并预览。");
+  }
+  const { expected_revision, title, category, note, tags } = input;
+  const response = await request("/v1/saved-resources/" + id + "/file", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...await savedFileBody(file), expected_revision, title, category, note, tags,
+      expected_sha256: preview.file_sha256 }),
+    signal: AbortSignal.timeout(25000),
+  });
+  return resource(await response.json());
+}
+export async function deleteSavedResourceFile(id: string, revision: number): Promise<void> {
+  if (!UUID.test(id) || !integer(revision, 1, 100000)) throw new Error("文件版本无效");
+  await request("/v1/saved-resources/" + id + "/file?revision=" + revision, { method: "DELETE" });
+}
+export async function downloadSavedResourceFile(id: string): Promise<{ blob: Blob; fileName: string; sha256: string }> {
+  if (!UUID.test(id)) throw new Error("收藏编号无效");
+  const response = await request("/v1/saved-resources/" + id + "/file");
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const fileName = match ? decodeURIComponent(match[1]!) : "学习资料";
+  const sha256 = response.headers.get("x-file-sha256") ?? "";
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("下载文件校验信息无法识别");
+  const blob = await response.blob();
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  const actual = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  if (actual !== sha256) throw new Error("下载文件校验失败，请稍后重试。");
+  if (!fileName || fileName.length > 160 || /[\\/\u0000-\u001f\u007f]/.test(fileName)) {
+    throw new Error("下载文件名无法识别");
+  }
+  return { blob, fileName, sha256 };
+}
 export async function removeResource(id: string, revision: number): Promise<void> {
   if (!UUID.test(id) || !integer(revision, 1, 100000)) throw new Error("收藏版本无效");
   await request("/v1/saved-resources/" + id + "?revision=" + revision, { method: "DELETE" });
@@ -101,6 +189,12 @@ export async function removeResource(id: string, revision: number): Promise<void
 export function resourceErrorMessage(cause: unknown): string {
   if (cause instanceof ResourceApiError) {
     if (cause.code === "SAVED_RESOURCE_DUPLICATE_URL") return "这个链接已在收藏中，请搜索后编辑已有资料。";
+    if (cause.code === "SAVED_RESOURCE_FILE_ALREADY_ATTACHED") return "这项收藏已有文件。请先单独删除文件，再添加替换文件。";
+    if (cause.code === "SAVED_RESOURCE_CONTENT_REQUIRED") return "请为资料填写链接、笔记内容，或先上传文件。";
+    if (cause.code === "SAVED_RESOURCE_FILE_TARGET_INVALID") return "文件会作为单独资料保存，不能覆盖已有链接或笔记。";
+    if (cause.code === "SAVED_RESOURCE_FILE_MUST_BE_DELETED_FIRST") return "请先单独删除附件，再移除收藏。";
+    if (cause.code === "SAVED_RESOURCE_FILE_INVALID") return "文件无法识别。请检查格式、文件名和 2 MB 大小限制。";
+    if (cause.code === "SAVED_RESOURCE_FILE_PREVIEW_STALE") return "预览后的文件内容已变化，请重新预览再保存。";
     if (cause.status === 409) return "这份资料已在其他位置更新。你的输入已保留，请先查看最新版本再编辑。";
     if (cause.status === 404) return "这份资料已被移除，或当前服务尚未启用收藏功能。";
     if (cause.status === 422) return "资料未能保存，请检查标题、链接及内容长度。";

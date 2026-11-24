@@ -14,7 +14,7 @@
 .saved-table th:first-child { width: 30%; }
 .saved-table th:nth-child(2) { width: 18%; }
 .saved-table th:nth-child(3) { width: 14%; }
-.saved-table th:last-child { width: 110px; }
+.saved-table th:last-child { width: 200px; }
 .saved-table td { overflow-wrap: anywhere; vertical-align: top; font-size: 14px; }
 .saved-title { display: block; border: 0; padding: 0; background: transparent; font: inherit; font-weight: 500; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .saved-title:hover { color: var(--action); text-decoration: underline; }
@@ -34,6 +34,15 @@
 .saved-conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .saved-kind { display: flex; gap: 10px; margin-bottom: 20px; }
 .saved-kind button[aria-pressed="true"] { border-color: var(--action); color: var(--action); background: var(--surface-soft); }
+.saved-file-upload { display: grid; gap: 10px; margin: 18px 0; padding: 16px; border: 1px solid var(--line); background: var(--surface-soft); }
+.saved-file-upload > label { color: var(--ink); font-size: 14px; font-weight: 600; }
+.saved-file-upload input[type="file"] { width: 100%; min-height: 44px; color: var(--ink-secondary); font: inherit; }
+.saved-file-selected { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--ink-secondary); font-size: 13px; }
+.saved-file-current { padding: 12px; background: var(--surface-soft); overflow-wrap: anywhere; }
+.saved-file-preview { min-width: 0; padding: 12px; border: 1px solid var(--line); background: var(--paper); }
+.saved-file-preview strong { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.saved-file-preview pre { max-height: 220px; overflow: auto; margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 ui-monospace, monospace; }
+.saved-file-preview .tiny { display: block; margin-top: 8px; }
 .source-library-tools { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
 .learning-discovery { padding: 24px; margin: 20px 0 32px; }
 .learning-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
@@ -80,7 +89,7 @@
   .saved-table table.data td { display: block; height: auto; border: 0; padding: 4px 0; }
   .saved-table td[data-label]::before { content: attr(data-label) "："; color: var(--secondary); }
   .saved-note-preview { display: inline; }
-  .saved-row-actions { display: flex !important; gap: 20px; }
+  .saved-row-actions { display: flex !important; gap: 8px 16px; flex-wrap: wrap; }
   .saved-row-actions button { min-height: 44px; margin: 0; }
   .saved-title { min-height: 32px; }
 }

@@ -1,9 +1,12 @@
 import asyncio
+import base64
+import hashlib
 import logging
 import time
 from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated, Literal
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import httpx
@@ -108,13 +111,18 @@ from cr_core.role_discovery import (
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveUserRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
+    MAX_RESOURCE_FILE_BYTES,
     SavedResourceError,
     SaveResource,
     active_saved_urls,
+    attach_saved_file,
+    delete_saved_file,
+    get_saved_file,
     get_saved_resource,
     list_saved_resources,
     remove_resource,
     save_resource,
+    validate_resource_file,
 )
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.jobs.storage import (
@@ -142,6 +150,7 @@ from pydantic import (
     Field,
     StrictInt,
     StrictStr,
+    ValidationError,
     field_validator,
 )
 from redis import Redis
@@ -194,6 +203,22 @@ class PersonalDeletionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     request_id: UUID = Field(strict=False)
     scope_binding: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class SavedFileInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    file_format: Literal["pdf", "txt", "md"]
+    file_name: str = Field(min_length=1, max_length=160)
+    content_base64: str = Field(min_length=4, max_length=4 * ((MAX_RESOURCE_FILE_BYTES + 2) // 3))
+
+
+class SaveFileInput(SavedFileInput):
+    expected_revision: int = Field(ge=0, le=100000)
+    expected_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    title: str = Field(min_length=1, max_length=160)
+    category: str = Field(default="", max_length=48)
+    note: str = Field(default="", max_length=12000)
+    tags: list[str] = Field(default_factory=list, max_length=8)
 
 
 class Health(BaseModel):
@@ -514,6 +539,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_origins=[settings.web_origin if oidc_enabled else LOCAL_WEB_ORIGIN],
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
             allow_headers=["Content-Type"],
+            expose_headers=["Content-Disposition", "X-File-SHA256"],
             allow_credentials=oidc_enabled,
         )
 
@@ -731,10 +757,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def saved_resource_error(request: Request, exc: SavedResourceError):
         status = (
             404
-            if exc.code == "saved_resource_not_found"
+            if exc.code
+            in {
+                "saved_resource_not_found",
+                "saved_resource_file_not_found",
+            }
             else (
                 409
-                if exc.code in {"saved_resource_revision_conflict", "saved_resource_duplicate_url"}
+                if exc.code
+                in {
+                    "saved_resource_revision_conflict",
+                    "saved_resource_duplicate_url",
+                    "saved_resource_file_already_attached",
+                    "saved_resource_file_must_be_deleted_first",
+                    "saved_resource_file_preview_stale",
+                }
                 else 422
             )
         )
@@ -1138,7 +1175,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q: Annotated[str, Query(max_length=160)] = "",
         category: Annotated[str | None, Query(max_length=48)] = None,
         tag: Annotated[str | None, Query(max_length=32)] = None,
-        kind: Literal["link", "note"] | None = None,
+        kind: Literal["link", "note", "file"] | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
         offset: Annotated[int, Query(ge=0, le=10000)] = 0,
     ):
@@ -1176,6 +1213,116 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(
             save_resource, engine, controlled_identity(request), resource_id, payload
         )
+
+    async def collect_saved_file(request: Request, schema: type[SavedFileInput]):
+        if (
+            request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+            != "application/json"
+        ):
+            raise SavedResourceError("saved_resource_file_invalid")
+
+        async def collect():
+            value = bytearray()
+            async for chunk in request.stream():
+                if len(value) + len(chunk) > 4 * ((MAX_RESOURCE_FILE_BYTES + 2) // 3) + 100_000:
+                    raise SavedResourceError("saved_resource_file_invalid")
+                value.extend(chunk)
+            return bytes(value)
+
+        try:
+            body = await asyncio.wait_for(collect(), timeout=10)
+        except TimeoutError:
+            raise HTTPException(status_code=408, detail="File upload timed out") from None
+        try:
+            payload = schema.model_validate_json(body)
+            data = base64.b64decode(payload.content_base64, validate=True)
+        except (ValidationError, ValueError):
+            raise SavedResourceError("saved_resource_file_invalid") from None
+        content_type = {"pdf": "application/pdf", "txt": "text/plain", "md": "text/markdown"}[
+            payload.file_format
+        ]
+        await run_in_threadpool(validate_resource_file, payload.file_name, content_type, data)
+        try:
+            preview = await run_in_threadpool(parse_resume, data, payload.file_format)
+        except ResumeImportError:
+            raise SavedResourceError("saved_resource_file_invalid") from None
+        return payload, data, content_type, preview["text"]
+
+    @app.post("/v1/saved-resources/{resource_id}/file-preview")
+    async def preview_saved_resource_file(
+        resource_id: UUID,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        controlled_identity(request)
+        payload, data, _, preview = await collect_saved_file(request, SavedFileInput)
+        return {
+            "schema_version": "saved-resource-file-preview-v1",
+            "file_name": payload.file_name,
+            "file_size": len(data),
+            "file_sha256": hashlib.sha256(data).hexdigest(),
+            "preview_text": preview[:4000],
+            "preview_truncated": len(preview) > 4000,
+        }
+
+    @app.put("/v1/saved-resources/{resource_id}/file")
+    async def put_saved_resource_file(
+        resource_id: UUID,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        payload, data, content_type, _ = await collect_saved_file(request, SaveFileInput)
+        if hashlib.sha256(data).hexdigest() != payload.expected_sha256:
+            raise SavedResourceError("saved_resource_file_preview_stale")
+        return await run_in_threadpool(
+            attach_saved_file,
+            engine,
+            identity,
+            resource_id,
+            expected_revision=payload.expected_revision,
+            title=payload.title,
+            file_name=payload.file_name,
+            content_type=content_type,
+            content=data,
+            category=payload.category,
+            note=payload.note,
+            tags=payload.tags,
+        )
+
+    @app.get("/v1/saved-resources/{resource_id}/file")
+    async def read_saved_resource_file(resource_id: UUID, request: Request):
+        require_local_host(request)
+        file = await run_in_threadpool(
+            get_saved_file, engine, controlled_identity(request), resource_id
+        )
+        if file is None:
+            raise HTTPException(status_code=404, detail="Not found")
+        return Response(
+            content=file["content"],
+            media_type="application/octet-stream",
+            headers={
+                "Cache-Control": "private, no-store",
+                "Content-Disposition": f"attachment; filename*=UTF-8''{quote(file['file_name'], safe='')}",
+                "X-Content-Type-Options": "nosniff",
+                "X-File-SHA256": file["sha256"],
+            },
+        )
+
+    @app.delete("/v1/saved-resources/{resource_id}/file", status_code=204)
+    async def delete_saved_resource_file(
+        resource_id: UUID,
+        request: Request,
+        revision: Annotated[int, Query(ge=1, le=100000)],
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        await run_in_threadpool(
+            delete_saved_file, engine, controlled_identity(request), resource_id, revision
+        )
+        return Response(status_code=204)
 
     @app.delete("/v1/saved-resources/{resource_id}", status_code=204)
     async def delete_saved_resource(

@@ -8,18 +8,20 @@ import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/s
 import { FilterSelect, SearchInput } from "../../../components/ui/toolbar";
 import LibraryTabs from "../../../components/sources/library-tabs";
 import SavedList from "../../../components/sources/saved-list";
-import { fetchSavedResource, fetchSavedResources, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
-  type ResourcePage, type SavedResource } from "../../../lib/saved-resources-api";
+import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource, fetchSavedResources,
+  previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
+  uploadSavedResourceFile, type ResourcePage, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
 import "../sources.css";
 
 type Draft = { id: string; revision: number; title: string; url: string; category: string; note: string;
-  tagsText: string; isLink: boolean; sourceId: string | null; sourceVersionId: string | null };
+  tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;
+  sourceId: string | null; sourceVersionId: string | null };
 
 export default function SavedResourcesPage() {
   const [page, setPage] = useState<ResourcePage | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | undefined>();
-  const [kind, setKind] = useState<"" | "link" | "note">("");
+  const [kind, setKind] = useState<"" | "link" | "note" | "file">("");
   const [tag, setTag] = useState("");
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
@@ -36,6 +38,12 @@ export default function SavedResourcesPage() {
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<SavedResource | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [filePreview, setFilePreview] = useState<SavedFilePreview | null>(null);
+  const [filePreviewing, setFilePreviewing] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [deletingFile, setDeletingFile] = useState<SavedResource | null>(null);
+  const [deleteFileError, setDeleteFileError] = useState<string | null>(null);
   const busy = useRef(false);
   const original = useRef("");
 
@@ -54,19 +62,20 @@ export default function SavedResourcesPage() {
 
   const closeDraft = useCallback(() => {
     if (busy.current) return;
-    if (draft && JSON.stringify(draft) !== original.current && !window.confirm("资料尚未保存，确定放弃修改吗？")) return;
+    if (draft && (JSON.stringify(draft) !== original.current || file !== null) && !window.confirm("资料或附件尚未保存，确定放弃修改吗？")) return;
     setDraft(null);
-  }, [draft]);
+    setFile(null); setFilePreview(null); setFileError(null);
+  }, [draft, file]);
 
-  function open(row?: SavedResource, isLink = true) {
+  function open(row?: SavedResource, isLink = true, isFile = false) {
     const next: Draft = row ? { id: row.id, revision: row.revision, title: row.title, url: row.url ?? "",
-      category: row.category, note: row.note, tagsText: row.tags.join("、"), isLink: row.url !== null,
-      sourceId: row.source_id, sourceVersionId: row.source_version_id }
+      category: row.category, note: row.note, tagsText: row.tags.join("、"), isLink: row.url !== null, isFile: row.file_name !== null,
+      fileName: row.file_name, fileAvailable: row.file_available, sourceId: row.source_id, sourceVersionId: row.source_version_id }
       : { id: crypto.randomUUID(), revision: 0, title: "", url: "", category: category ?? "", note: "", tagsText: "",
-        isLink, sourceId: null, sourceVersionId: null };
+        isLink, isFile, fileName: null, fileAvailable: false, sourceId: null, sourceVersionId: null };
     original.current = JSON.stringify(next);
     setError(null); setConflict(false); setLatestVersion(null); setConflictLoading(false);
-    setConflictLoadError(null); setResourceRemoved(false); setDraft(next);
+    setConflictLoadError(null); setResourceRemoved(false); setFile(null); setFilePreview(null); setFileError(null); setDraft(next);
   }
   function change(values: Partial<Draft>) { setDraft((current) => current ? { ...current, ...values } : current); }
 
@@ -83,15 +92,16 @@ export default function SavedResourcesPage() {
 
   function draftFromResource(row: SavedResource): Draft {
     return { id: row.id, revision: row.revision, title: row.title, url: row.url ?? "",
-      category: row.category, note: row.note, tagsText: row.tags.join("、"), isLink: row.url !== null,
-      sourceId: row.source_id, sourceVersionId: row.source_version_id };
+      category: row.category, note: row.note, tagsText: row.tags.join("、"), isLink: row.url !== null, isFile: row.file_name !== null,
+      fileName: row.file_name, fileAvailable: row.file_available, sourceId: row.source_id, sourceVersionId: row.source_version_id };
   }
 
   function loadLatestVersion() {
     if (!latestVersion || !draft || !window.confirm("载入最新版本会替换当前未保存的输入，确定继续吗？")) return;
     const next = draftFromResource(latestVersion);
     original.current = JSON.stringify(next);
-    setDraft(next); setConflict(false); setLatestVersion(null); setError(null); setNotice("已载入最新版本，请核对后保存。");
+    setDraft(next); setFile(null); setFilePreview(null); setFileError(null);
+    setConflict(false); setLatestVersion(null); setError(null); setNotice("已载入最新版本，请核对后保存。");
   }
 
   function keepDraftOnLatestVersion() {
@@ -103,16 +113,22 @@ export default function SavedResourcesPage() {
   async function save() {
     if (!draft || busy.current || conflict) return;
     const tags = [...new Set(draft.tagsText.split(/[、,，]/).map((value) => value.trim()).filter(Boolean))];
-    if (!draft.title.trim() || (draft.isLink ? !safeResourceUrl(draft.url.trim()) : !draft.note.trim())) {
-      setError(draft.isLink ? "请填写资料标题和有效的 HTTP 或 HTTPS 链接。" : "请填写笔记标题和内容。"); return;
+    if (!draft.title.trim() || (draft.isLink && !safeResourceUrl(draft.url.trim())) ||
+        (!draft.isLink && !draft.isFile && !draft.note.trim())) {
+      setError(draft.isLink ? "请填写资料标题和有效的 HTTP 或 HTTPS 链接。" : "请填写资料标题和笔记内容。"); return;
+    }
+    if (draft.isFile && (draft.revision === 0 || file !== null) && (!file || !filePreview)) {
+      setFileError("请先选择文件并生成预览。"); return;
     }
     if (tags.length > 8 || tags.some((tag) => tag.length > 32)) { setError("最多添加8个标签，每个标签不超过32字。"); return; }
     busy.current = true; setSaving(true); setError(null);
     try {
-      await saveResource(draft.id, { expected_revision: draft.revision, title: draft.title.trim(),
+      const input = { expected_revision: draft.revision, title: draft.title.trim(),
         url: draft.isLink ? draft.url.trim() : null, category: draft.category.trim(), note: draft.note.trim(), tags,
-        source_id: draft.sourceId, source_version_id: draft.sourceVersionId });
-      setDraft(null); setNotice("资料已保存至我的收藏。"); setOffset(0); setRefresh((value) => value + 1);
+        source_id: draft.sourceId, source_version_id: draft.sourceVersionId };
+      if (draft.isFile && file && filePreview) await uploadSavedResourceFile(draft.id, file, filePreview, input);
+      else await saveResource(draft.id, input);
+      setDraft(null); setFile(null); setFilePreview(null); setNotice("资料已保存至我的收藏。"); setOffset(0); setRefresh((value) => value + 1);
     } catch (cause) {
       setError(resourceErrorMessage(cause));
       const revisionConflict = cause instanceof ResourceApiError && cause.status === 409 &&
@@ -121,6 +137,32 @@ export default function SavedResourcesPage() {
       setLatestVersion(null); setConflictLoadError(null); setResourceRemoved(false);
       if (revisionConflict) void readConflictVersion(draft.id);
     } finally { busy.current = false; setSaving(false); }
+  }
+  async function previewFile() {
+    if (!draft || !file || busy.current) return;
+    setFilePreviewing(true); setFileError(null);
+    try { setFilePreview(await previewSavedResourceFile(draft.id, file)); }
+    catch (cause) { setFilePreview(null); setFileError(resourceErrorMessage(cause)); }
+    finally { setFilePreviewing(false); }
+  }
+  async function downloadFile(row: SavedResource) {
+    setNotice("正在下载并校验文件…");
+    try {
+      const result = await downloadSavedResourceFile(row.id);
+      const href = URL.createObjectURL(result.blob);
+      const anchor = document.createElement("a"); anchor.href = href; anchor.download = result.fileName;
+      document.body.append(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      setNotice("文件已通过 SHA-256 校验并开始下载。");
+    } catch (cause) { setNotice(resourceErrorMessage(cause)); }
+  }
+  async function deleteFile() {
+    if (!deletingFile || busy.current) return;
+    busy.current = true; setSaving(true); setDeleteFileError(null);
+    try {
+      await deleteSavedResourceFile(deletingFile.id, deletingFile.revision);
+      setDeletingFile(null); setOffset(0); setRefresh((value) => value + 1); setNotice("附件已删除；收藏条目仍保留。");
+    } catch (cause) { setDeleteFileError(resourceErrorMessage(cause)); }
+    finally { busy.current = false; setSaving(false); }
   }
   async function remove() {
     if (!removing || busy.current) return;
@@ -135,7 +177,7 @@ export default function SavedResourcesPage() {
   const allCount = categories.reduce((sum, item) => sum + item.count, 0);
 
   return <>
-    <PageHeader title="我的收藏" subtitle="保存对你有用的链接和笔记，按准备方向整理。" actions={
+    <PageHeader title="我的收藏" subtitle="整理面试准备中的链接、笔记和文件。" actions={
       <button className="btn btn-primary" type="button" onClick={() => open()}>添加资料</button>
     } />
     <LibraryTabs saved />
@@ -144,11 +186,12 @@ export default function SavedResourcesPage() {
       <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}
         options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
       <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as typeof kind); setOffset(0); }}
-        options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }]} />
+        options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }, { value: "file", label: "文件" }]} />
       <label className="saved-tag-filter"><span>按标签筛选</span><input aria-label="按标签筛选" value={tag}
         onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
         maxLength={32} placeholder="输入标签" /></label>
       <span className="toolbar-spacer" />
+      <button className="btn btn-secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</button>
       <button className="btn btn-ghost" type="button" onClick={() => open(undefined, false)}>写笔记</button>
     </div>
     <p className="saved-notice" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
@@ -162,7 +205,10 @@ export default function SavedResourcesPage() {
       </aside>
       <div className="saved-main">
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
-        {page?.items.length ? <SavedList rows={page.items} onOpen={open} onRemove={(row) => { setRemoveError(null); setRemoving(row); }} /> : null}
+        {page?.items.length ? <SavedList rows={page.items} onOpen={open}
+          onRemove={(row) => { setRemoveError(null); setRemoving(row); }} onDownloadFile={(row) => void downloadFile(row)}
+          onDeleteFile={(row) => { setDeleteFileError(null); setDeletingFile(row); }}
+          onReplaceFile={(row) => open(row, false, true)} /> : null}
         {page && !page.items.length && !loading && !listError ? <EmptyState title={query || category !== undefined || kind || tag ? "没有找到匹配的资料" : "把有用的资料留在这里"}
           actions={query || category !== undefined || kind || tag ? <button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</button>
             : <button className="btn btn-primary" type="button" onClick={() => open()}>添加第一个链接</button>}>
@@ -176,10 +222,13 @@ export default function SavedResourcesPage() {
         <p className="saved-footnote">收藏不代表已学习；移除收藏不会改写历史成果的引用。</p>
       </div>
     </section>
-    <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isLink ? "添加链接" : "写笔记"}
+    <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传学习资料" : draft?.isLink ? "添加链接" : "写笔记"}
       caption="仅你可见 · 保存后可继续调整分类和备注" onClose={closeDraft}
       footer={<><button className="btn btn-secondary" type="button" disabled={saving} onClick={closeDraft}>取消</button>
-        <button className="btn btn-primary" type="submit" form="saved-resource-form" disabled={saving || conflict}>{saving ? "正在保存…" : "保存资料"}</button></>}>
+        <button className="btn btn-primary" type="submit" form="saved-resource-form"
+          disabled={saving || conflict || filePreviewing || Boolean(draft?.isFile &&
+            (draft.revision === 0 || file !== null) && (!file || !filePreview))}>
+          {saving ? "正在保存…" : draft?.isFile && draft.revision === 0 ? "保存文件" : "保存资料"}</button></>}>
       {draft ? <form id="saved-resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         {error ? <ErrorNotice title="资料尚未保存">{error}</ErrorNotice> : null}
         {conflict ? <section className="saved-conflict-review" aria-label="版本冲突恢复">
@@ -204,8 +253,8 @@ export default function SavedResourcesPage() {
             <p className="tiny muted">选择保留草稿不会自动保存；下一次保存仍会检查最新版本。</p>
           </> : null}
         </section> : null}
-        <fieldset disabled={saving} className="saved-fields">
-          {!draft.revision ? <div className="saved-kind"><button className="btn btn-secondary" type="button" aria-pressed={draft.isLink} onClick={() => change({ isLink: true })}>粘贴链接</button>
+        <fieldset disabled={saving || filePreviewing} className="saved-fields">
+          {!draft.revision && !draft.isFile ? <div className="saved-kind"><button className="btn btn-secondary" type="button" aria-pressed={draft.isLink} onClick={() => change({ isLink: true })}>粘贴链接</button>
             <button className="btn btn-secondary" type="button" aria-pressed={!draft.isLink} onClick={() => change({ isLink: false })}>写笔记</button></div> : null}
           <TextField label="资料标题" id="saved-title" value={draft.title} onChange={(e) => change({ title: e.target.value })} maxLength={160} required />
           {draft.isLink ? <TextField label="资料链接" id="saved-url" type="url" value={draft.url} onChange={(e) => change({ url: e.target.value })} maxLength={2048} required
@@ -213,7 +262,23 @@ export default function SavedResourcesPage() {
           {draft.revision > 0 && draft.isLink && safeResourceUrl(draft.url) ? <p><a className="link-action" href={draft.url} target="_blank" rel="noopener noreferrer">在新标签页打开链接 ↗</a></p> : null}
           <TextField label="分类（选填）" id="saved-category" value={draft.category} onChange={(e) => change({ category: e.target.value })} maxLength={48} list="saved-category-options" placeholder="例如：检索评估" />
           <datalist id="saved-category-options">{categories.filter((item) => item.name).map((item) => <option key={item.name} value={item.name} />)}</datalist>
-          <TextAreaField label={draft.isLink ? "备注（选填）" : "笔记内容"} id="saved-note" value={draft.note} onChange={(e) => change({ note: e.target.value })} maxLength={12000} rows={8} required={!draft.isLink} />
+          {draft.isFile && draft.fileAvailable ? <p className="saved-file-current">已保存附件：<strong>{draft.fileName}</strong> · 下载前会校验文件完整性。</p> : null}
+          {draft.isFile && (!draft.revision || !draft.fileAvailable) ? <div className="saved-file-upload">
+            <label htmlFor="saved-file-input">选择 PDF、TXT 或 Markdown 文件</label>
+            <input id="saved-file-input" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+              onChange={(event) => { const selected = event.target.files?.[0] ?? null; setFile(selected); setFilePreview(null); setFileError(null); }} />
+            <span className="tiny muted">单个文件最大 2 MB。保存前会检查文件类型并显示内容预览。</span>
+            {file ? <div className="saved-file-selected"><span>{file.name} · {(file.size / 1024).toFixed(1)} KB</span>
+              <button className="btn btn-secondary" type="button" disabled={filePreviewing} onClick={() => void previewFile()}>
+                {filePreviewing ? "正在预览…" : "预览文件"}</button></div> : null}
+            {fileError ? <p className="field-error" role="alert">{fileError}</p> : null}
+            {filePreview ? <section className="saved-file-preview" aria-label="文件内容预览">
+              <strong>预览 · {filePreview.file_name} · {filePreview.file_size.toLocaleString()} 字节</strong>
+              <pre>{filePreview.preview_text || "文件可读取，但没有可显示的文字内容。"}</pre>
+              {filePreview.preview_truncated ? <span className="tiny muted">仅显示前 4,000 个字符</span> : null}
+            </section> : null}
+          </div> : null}
+          <TextAreaField label={draft.isLink || draft.isFile ? "备注（选填）" : "笔记内容"} id="saved-note" value={draft.note} onChange={(e) => change({ note: e.target.value })} maxLength={12000} rows={8} required={!draft.isLink && !draft.isFile} />
           <TextField label="标签（选填）" id="saved-tags" value={draft.tagsText} onChange={(e) => change({ tagsText: e.target.value })} maxLength={270} hint="以逗号或顿号分隔，最多8个。" />
           {draft.sourceVersionId ? <p className="tiny muted">已关联固定的任务引用版本。编辑备注不会改变引用内容。</p> : null}
         </fieldset>
@@ -223,6 +288,11 @@ export default function SavedResourcesPage() {
       onConfirm={() => void remove()} onClose={() => { if (!busy.current) setRemoving(null); }}>
       <p>{removing?.title}</p><p>它会从你的收藏中移除，原始资料和历史成果中的引用会保留。</p>
       {removeError ? <ErrorNotice title="尚未移除">{removeError}</ErrorNotice> : null}
+    </ConfirmDialog>
+    <ConfirmDialog open={deletingFile !== null} title="删除这个附件？" confirmLabel="删除附件" danger busy={saving}
+      onConfirm={() => void deleteFile()} onClose={() => { if (!busy.current) setDeletingFile(null); }}>
+      <p>{deletingFile?.file_name}</p><p>只会删除文件内容，收藏条目、标题、备注和历史引用会保留。</p>
+      {deleteFileError ? <ErrorNotice title="附件尚未删除">{deleteFileError}</ErrorNotice> : null}
     </ConfirmDialog>
   </>;
 }

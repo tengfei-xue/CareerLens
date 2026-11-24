@@ -93,6 +93,8 @@ _SECTIONS = {
     """,
     "saved_resources": """
         SELECT id,revision,title,url,category,note,tags,source_id,source_version_id,
+               file_name,file_content_type,file_size,file_sha256,file_deleted_at,
+               CASE WHEN file_bytes IS NULL THEN NULL ELSE encode(file_bytes,'base64') END AS file_content_base64,
                created_at,updated_at,removed_at FROM saved_resources
         WHERE workspace_id=:workspace AND owner_id=:actor ORDER BY created_at,id
     """,
@@ -184,7 +186,8 @@ EXCLUDED_DATA = [
     "worker_leases_checkpoints_and_raw_tool_payloads",
     "unpublished_model_reports",
     "other_members_data_and_shared_library_files",
-    "original_resume_files_and_browser_only_records",
+    "original_resume_files",
+    "browser_only_records",
 ]
 
 

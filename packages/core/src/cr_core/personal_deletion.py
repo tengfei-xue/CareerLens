@@ -79,6 +79,9 @@ _COUNTS = {
     "role_versions": f"SELECT count(*) FROM role_versions WHERE {_OWNED}",
     "preparation_drafts": f"SELECT count(*) FROM interview_preparation_plans WHERE {_OWNED}",
     "saved_resources": f"SELECT count(*) FROM saved_resources WHERE {_OWNED}",
+    "saved_resource_file_blobs": (
+        f"SELECT count(*) FROM saved_resources WHERE {_OWNED} AND file_bytes IS NOT NULL"
+    ),
     "job_postings": f"SELECT count(*) FROM job_postings WHERE {_OWNED}",
     "job_discovery_runs": f"SELECT count(*) FROM job_discovery_runs WHERE {_OWNED}",
     "active_job_discovery_runs": f"SELECT count(*) FROM job_discovery_runs WHERE {_OWNED} AND status IN ('queued','running')",

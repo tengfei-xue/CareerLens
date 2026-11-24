@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -609,6 +610,12 @@ class SavedResource(Base):
     category: Mapped[str] = mapped_column(String(48), server_default="")
     note: Mapped[str] = mapped_column(Text, server_default="")
     tags: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    file_name: Mapped[str | None] = mapped_column(String(160))
+    file_content_type: Mapped[str | None] = mapped_column(String(48))
+    file_size: Mapped[int | None] = mapped_column(Integer)
+    file_sha256: Mapped[str | None] = mapped_column(String(64))
+    file_bytes: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    file_deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     source_id: Mapped[UUID | None]
     source_version_id: Mapped[UUID | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -628,8 +635,24 @@ class SavedResource(Base):
         CheckConstraint("revision BETWEEN 1 AND 100001", name="ck_saved_resources_revision"),
         CheckConstraint("btrim(title) <> ''", name="ck_saved_resources_title"),
         CheckConstraint(
-            "length(note) <= 12000 AND (url IS NOT NULL OR btrim(note) <> '')",
+            "length(note) <= 12000 AND (url IS NOT NULL OR btrim(note) <> '' "
+            "OR file_bytes IS NOT NULL OR file_deleted_at IS NOT NULL)",
             name="ck_saved_resources_content",
+        ),
+        CheckConstraint(
+            "(file_bytes IS NULL AND file_name IS NULL AND file_content_type IS NULL "
+            "AND file_size IS NULL AND file_sha256 IS NULL AND file_deleted_at IS NULL) OR "
+            "(file_bytes IS NOT NULL AND file_name IS NOT NULL AND file_content_type IS NOT NULL "
+            "AND file_size IS NOT NULL AND file_sha256 IS NOT NULL "
+            "AND file_content_type IN ('application/pdf','text/plain','text/markdown') "
+            "AND file_size=octet_length(file_bytes) AND file_size BETWEEN 1 AND 2097152 "
+            "AND file_sha256 ~ '^[0-9a-f]{64}$' AND file_deleted_at IS NULL) OR "
+            "(file_bytes IS NULL AND file_name IS NOT NULL AND file_content_type IS NOT NULL "
+            "AND file_size IS NOT NULL AND file_sha256 IS NOT NULL "
+            "AND file_content_type IN ('application/pdf','text/plain','text/markdown') "
+            "AND file_size BETWEEN 1 AND 2097152 AND file_sha256 ~ '^[0-9a-f]{64}$' "
+            "AND file_deleted_at IS NOT NULL)",
+            name="ck_saved_resources_file_state",
         ),
         CheckConstraint(
             "url IS NULL OR (length(url) <= 2048 AND url ~ '^https?://' AND url !~ '^https?://[^/]*@')",

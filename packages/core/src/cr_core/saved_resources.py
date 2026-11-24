@@ -1,14 +1,26 @@
 """Personal bookmarks and notes; saving metadata never fetches external content."""
 
+import hashlib
 import unicodedata
 from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy import Text, cast, func, or_, select, text
 
 from cr_core.models import SavedResource, SourceVersion
 from cr_core.tenancy import WorkspaceContext, workspace_session
+
+MAX_RESOURCE_FILE_BYTES = 2 * 1024 * 1024
+RESOURCE_FILE_TYPES = {".pdf": "application/pdf", ".txt": "text/plain", ".md": "text/markdown"}
 
 
 class SavedResourceError(ValueError):
@@ -101,8 +113,8 @@ class SaveResource(BaseModel):
 
     @model_validator(mode="after")
     def require_content(self):
-        if not self.title or (self.url is None and not self.note):
-            raise ValueError("a title and either a URL or a note are required")
+        if not self.title:
+            raise ValueError("a title is required")
         if (self.source_id is None) != (self.source_version_id is None):
             raise ValueError("source and version must be supplied together")
         if self.source_id is not None and self.url is None:
@@ -111,7 +123,7 @@ class SaveResource(BaseModel):
 
 
 def _view(row: SavedResource) -> dict:
-    return {
+    result = {
         key: getattr(row, key)
         for key in (
             "id",
@@ -127,6 +139,15 @@ def _view(row: SavedResource) -> dict:
             "updated_at",
         )
     }
+    result.update(
+        file_name=row.file_name,
+        file_content_type=row.file_content_type,
+        file_size=row.file_size,
+        file_sha256=row.file_sha256,
+        file_deleted_at=row.file_deleted_at,
+        file_available=row.file_name is not None and row.file_deleted_at is None,
+    )
+    return result
 
 
 def _owned(identity: WorkspaceContext):
@@ -150,7 +171,7 @@ def list_saved_resources(
     if not 1 <= limit <= 100 or not 0 <= offset <= 10000 or len(query) > 160:
         raise SavedResourceError("saved_resource_filter_invalid")
     if (
-        kind not in {None, "link", "note"}
+        kind not in {None, "link", "note", "file"}
         or (category is not None and len(category) > 48)
         or (tag is not None and (not tag.strip() or len(tag.strip()) > 32))
     ):
@@ -167,6 +188,7 @@ def list_saved_resources(
                             SavedResource.title,
                             SavedResource.note,
                             SavedResource.url,
+                            SavedResource.file_name,
                             cast(SavedResource.tags, Text),
                         )
                     )
@@ -175,9 +197,12 @@ def list_saved_resources(
         if category is not None:
             filters.append(SavedResource.category == category)
         if kind is not None:
-            filters.append(
-                SavedResource.url.is_(None) if kind == "note" else SavedResource.url.is_not(None)
-            )
+            if kind == "link":
+                filters.append(SavedResource.url.is_not(None))
+            elif kind == "note":
+                filters.extend((SavedResource.url.is_(None), SavedResource.file_name.is_(None)))
+            else:
+                filters.append(SavedResource.file_name.is_not(None))
         if tag is not None:
             filters.append(SavedResource.tags.contains([tag.strip()]))
         total = session.scalar(select(func.count()).select_from(SavedResource).where(*filters))
@@ -215,6 +240,165 @@ def get_saved_resource(engine, identity: WorkspaceContext, resource_id: UUID) ->
         return _view(row) if row else None
 
 
+def validate_resource_file(file_name: str, content_type: str, content: bytes) -> tuple[str, str]:
+    try:
+        name = plain_text(file_name)
+    except ValueError:
+        raise SavedResourceError("saved_resource_file_invalid") from None
+    extension = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if (
+        not name
+        or name != file_name
+        or len(name) > 160
+        or "/" in name
+        or chr(92) in name
+        or content_type != RESOURCE_FILE_TYPES.get(extension)
+        or not isinstance(content, bytes)
+        or not 0 < len(content) <= MAX_RESOURCE_FILE_BYTES
+    ):
+        raise SavedResourceError("saved_resource_file_invalid")
+    if extension == ".pdf":
+        valid_signature = content.startswith(b"%PDF-")
+    else:
+        try:
+            if content.startswith((b"\xff\xfe", b"\xfe\xff")):
+                raise UnicodeError("UTF-16 text is unsupported")
+            decoded = content.decode("utf-8-sig", errors="strict")
+            valid_signature = "\x00" not in decoded and not content.startswith(
+                (b"PK\x03\x04", b"MZ")
+            )
+        except UnicodeError:
+            valid_signature = False
+    if not valid_signature:
+        raise SavedResourceError("saved_resource_file_invalid")
+    return name, content_type
+
+
+def attach_saved_file(
+    engine,
+    identity: WorkspaceContext,
+    resource_id: UUID,
+    *,
+    expected_revision: int,
+    title: str,
+    file_name: str,
+    content_type: str,
+    content: bytes,
+    category: str = "",
+    note: str = "",
+    tags: list[str] | None = None,
+) -> dict:
+    file_name, content_type = validate_resource_file(file_name, content_type, content)
+    file_sha256 = hashlib.sha256(content).hexdigest()
+    try:
+        request = SaveResource(
+            expected_revision=expected_revision,
+            title=title,
+            category=category,
+            note=note,
+            tags=tags or [],
+        )
+    except ValidationError:
+        raise SavedResourceError("saved_resource_file_invalid") from None
+    fields = request.model_dump(exclude={"expected_revision"})
+    file_fields = {
+        "file_name": file_name,
+        "file_content_type": content_type,
+        "file_size": len(content),
+        "file_sha256": file_sha256,
+        "file_bytes": content,
+        "file_deleted_at": None,
+    }
+    with workspace_session(engine, identity) as session:
+        _lock(session, identity)
+        row = session.scalar(
+            select(SavedResource).where(*_owned(identity), SavedResource.id == resource_id)
+        )
+        if row is not None and row.removed_at is not None:
+            raise SavedResourceError("saved_resource_not_found")
+        revision = row.revision if row else 0
+        if row is not None and row.file_name is None and (row.url is not None or row.note):
+            raise SavedResourceError("saved_resource_file_target_invalid")
+        if (
+            row is not None
+            and expected_revision == revision - 1
+            and all(getattr(row, key) == value for key, value in fields.items())
+            and row.file_name == file_name
+            and row.file_content_type == content_type
+            and row.file_size == len(content)
+            and row.file_sha256 == file_sha256
+            and row.file_bytes == content
+            and row.file_deleted_at is None
+        ):
+            return _view(row)
+        if revision != expected_revision:
+            raise SavedResourceError("saved_resource_revision_conflict")
+        if revision >= 100000:
+            raise SavedResourceError("saved_resource_revision_limit")
+        if row is not None and row.file_bytes is not None:
+            raise SavedResourceError("saved_resource_file_already_attached")
+        if row is None:
+            row = SavedResource(
+                workspace_id=identity.workspace_id,
+                owner_id=identity.actor_id,
+                id=resource_id,
+                revision=1,
+                **fields,
+                **file_fields,
+            )
+            session.add(row)
+        else:
+            for key, value in {**fields, **file_fields}.items():
+                setattr(row, key, value)
+            row.revision += 1
+            row.updated_at = func.now()
+        session.flush()
+        return _view(row)
+
+
+def get_saved_file(engine, identity: WorkspaceContext, resource_id: UUID) -> dict | None:
+    with workspace_session(engine, identity, read_only=True) as session:
+        row = session.scalar(
+            select(SavedResource).where(
+                *_owned(identity),
+                SavedResource.id == resource_id,
+                SavedResource.removed_at.is_(None),
+                SavedResource.file_bytes.is_not(None),
+            )
+        )
+        if row is None:
+            return None
+        return {
+            "file_name": row.file_name,
+            "content_type": row.file_content_type,
+            "content": row.file_bytes,
+            "sha256": row.file_sha256,
+        }
+
+
+def delete_saved_file(
+    engine, identity: WorkspaceContext, resource_id: UUID, expected_revision: int
+) -> None:
+    with workspace_session(engine, identity) as session:
+        _lock(session, identity)
+        row = session.scalar(
+            select(SavedResource).where(*_owned(identity), SavedResource.id == resource_id)
+        )
+        if row is None or row.removed_at is not None or row.file_name is None:
+            raise SavedResourceError("saved_resource_file_not_found")
+        if row.file_deleted_at is not None and row.revision == expected_revision + 1:
+            return
+        if row.revision != expected_revision:
+            raise SavedResourceError("saved_resource_revision_conflict")
+        if row.file_deleted_at is not None:
+            raise SavedResourceError("saved_resource_file_not_found")
+        row.file_bytes = None
+        row.file_deleted_at = func.now()
+        row.revision += 1
+        row.updated_at = func.now()
+        session.flush()
+
+
 def active_saved_urls(engine, identity: WorkspaceContext, urls: list[str]) -> set[str]:
     if not urls:
         return set()
@@ -248,6 +432,10 @@ def save_resource(
         )
         if row is not None and row.removed_at is not None:
             raise SavedResourceError("saved_resource_not_found")
+        if request.url is None and not request.note and not (row and row.file_name):
+            raise SavedResourceError("saved_resource_content_required")
+        if row is not None and row.file_name is not None and request.url is not None:
+            raise SavedResourceError("saved_resource_file_target_invalid")
         revision = row.revision if row else 0
         if (
             row is not None
@@ -314,6 +502,8 @@ def remove_resource(
             return
         if row.removed_at is not None or row.revision != expected_revision:
             raise SavedResourceError("saved_resource_revision_conflict")
+        if row.file_name is not None and row.file_deleted_at is None:
+            raise SavedResourceError("saved_resource_file_must_be_deleted_first")
         row.removed_at = func.now()
         row.updated_at = func.now()
         row.revision += 1

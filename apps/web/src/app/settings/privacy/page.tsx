@@ -8,6 +8,7 @@ import { clearLocalData, inspectLocalData, LOCAL_DATA_GROUPS, type LocalDataGrou
 import { personalExportErrorMessage, requestPersonalExport, savePersonalExport } from "../../../lib/privacy-api";
 import { API_CREDENTIALS } from "../../../lib/api-credentials";
 import DeletionPreview from "../../../components/settings/deletion-preview";
+import PrivacyAuthorizationList from "../../../components/settings/privacy-authorization-list";
 
 const oidc = API_CREDENTIALS === "include";
 
@@ -52,7 +53,7 @@ export default function PrivacyPage() {
     setNotice(complete ? "已清理所选浏览器记录，服务端数据仍保留。" : "部分浏览器记录未能清理。请检查浏览器存储权限后重试；服务端数据不受影响。");
   }
   return <>
-    <PageHeader title="数据与隐私" subtitle="了解资料如何使用，导出个人数据并管理本浏览器记录。" />
+    <PageHeader title="数据与隐私" subtitle="了解资料如何使用，查看模型授权记录并管理个人数据。" />
     <section className="settings-section" aria-labelledby="data-use-heading">
       <h2 id="data-use-heading">你的资料如何使用</h2>
       <dl className="settings-data-use">
@@ -62,10 +63,10 @@ export default function PrivacyPage() {
       </dl>
     </section>
     <section className="settings-section" aria-labelledby="processing-heading">
-      <h2 id="processing-heading">模型处理与授权</h2>
-      <p>模型处理计划按任务展示。需要时，可在任务详情中查看处理范围和已有授权记录；保存背景或偏好不代表同意将资料发送给模型。</p>
+      <h2 id="processing-heading">授权记录</h2>
+      <p>查看已确认的模型处理范围及其服务端状态。保存背景或偏好不代表同意将资料发送给模型。</p>
+      <PrivacyAuthorizationList />
       <p><Link href="/research/history">查看准备任务与处理计划 →</Link></p>
-      <p>当前没有统一的授权撤回入口。已生成成果中的资料副本不会因修改个人背景或删除记忆而自动移除。</p>
     </section>
     <section className="settings-section" aria-labelledby="export-heading">
       <h2 id="export-heading">导出与删除</h2>

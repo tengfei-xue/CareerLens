@@ -40,7 +40,11 @@ from cr_core.memory.service import (
 )
 from cr_core.memory.suggestions import accept_suggestion, dismiss_suggestion, list_suggestions
 from cr_core.operations import get_operations_access, get_operations_snapshot
-from cr_core.personal_authorizations import list_model_authorizations
+from cr_core.personal_authorizations import (
+    AuthorizationError,
+    list_model_authorizations,
+    withdraw_model_authorization,
+)
 from cr_core.personal_deletion import (
     PersonalDeletionError,
     erase_personal_data,
@@ -1206,6 +1210,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             limit=limit,
             offset=offset,
         )
+
+    @app.post("/v1/privacy/model-authorizations/{run_id}/withdrawal")
+    async def withdraw_authorization(
+        run_id: UUID, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            return await run_in_threadpool(
+                withdraw_model_authorization, engine, controlled_identity(request), run_id
+            )
+        except AuthorizationError as exc:
+            code = str(exc)
+            status = 404 if code == "model_authorization_not_found" else 409
+            return error(request, status, code.upper(), "Authorization could not be withdrawn")
 
     @app.post("/v1/privacy/export", response_class=Response)
     async def download_personal_data(

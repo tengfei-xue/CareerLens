@@ -156,7 +156,10 @@ _SECTIONS = {
     """,
     "model_consents": f"""
         SELECT c.run_id,c.task_id,c.plan_revision,c.plan_digest,c.consent_version,
-               c.consent_json AS consent,c.consent_sha256,c.valid_from,c.expires_at,c.confirmed_at
+               c.consent_json AS consent,c.consent_sha256,c.valid_from,c.expires_at,c.confirmed_at,
+               (SELECT min(e.created_at) FROM research_task_events e
+                WHERE e.workspace_id=c.workspace_id AND e.task_id=c.task_id AND e.run_id=c.run_id
+                  AND e.event_type='model_authorization_withdrawn') AS withdrawn_at
         FROM model_run_consents c JOIN research_tasks t
           ON t.workspace_id=c.workspace_id AND t.id=c.task_id
         WHERE {_OWNED_TASK} AND c.confirmed_by=:actor ORDER BY c.confirmed_at,c.run_id

@@ -5,14 +5,16 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import PageHeader from "../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import {
-  DEFAULT_PREFERENCES, DEFAULT_REMINDERS, fetchPreferences, formatPreferenceTime, PreferencesApiError, savePreferences,
-  TIMEZONES, type DisplayTimezone, type Preferences, type PreferenceValues, type TaskReminderPreferences,
+  DEFAULT_LEARNING_UPDATES, DEFAULT_PREFERENCES, DEFAULT_REMINDERS, fetchPreferences, formatPreferenceTime,
+  PreferencesApiError, savePreferences, TIMEZONES, type DisplayTimezone, type LearningUpdatePreferences,
+  type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
 export default function SettingsPage() {
   const [saved, setSaved] = useState<Preferences | null>(null);
   const [draft, setDraft] = useState<PreferenceValues>(DEFAULT_PREFERENCES);
   const [draftReminders, setDraftReminders] = useState<TaskReminderPreferences>(DEFAULT_REMINDERS);
+  const [draftLearningUpdates, setDraftLearningUpdates] = useState<LearningUpdatePreferences>(DEFAULT_LEARNING_UPDATES);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -25,7 +27,9 @@ export default function SettingsPage() {
     saved.timezone !== draft.timezone ||
     saved.reminders.questions !== draftReminders.questions ||
     saved.reminders.results !== draftReminders.results ||
-    saved.reminders.interrupted !== draftReminders.interrupted
+    saved.reminders.interrupted !== draftReminders.interrupted ||
+    saved.learning_updates.enabled !== draftLearningUpdates.enabled ||
+    saved.learning_updates.notify_new !== draftLearningUpdates.notify_new
   ));
 
   const load = useCallback(async () => {
@@ -35,6 +39,7 @@ export default function SettingsPage() {
       const value = await fetchPreferences();
       setSaved(value); setDraft({ time_budget_seconds: value.time_budget_seconds, timezone: value.timezone });
       setDraftReminders({ ...value.reminders });
+      setDraftLearningUpdates({ ...value.learning_updates });
       setConflict(false); setNotice("");
     } catch { setError("暂时无法读取使用偏好。请重新读取后再保存，避免覆盖已有设置。"); }
     finally { busy.current = false; setLoading(false); }
@@ -59,9 +64,10 @@ export default function SettingsPage() {
     if (!saved || busy.current || !dirty || conflict) return;
     busy.current = true; setSaving(true); setError(null); setNotice("");
     try {
-      const result = await savePreferences(saved.revision, draft, draftReminders);
+      const result = await savePreferences(saved.revision, draft, draftReminders, draftLearningUpdates);
       setSaved(result); setDraft({ time_budget_seconds: result.time_budget_seconds, timezone: result.timezone });
       setDraftReminders({ ...result.reminders });
+      setDraftLearningUpdates({ ...result.learning_updates });
       setNotice("使用偏好已保存");
     } catch (cause) {
       const collided = cause instanceof PreferencesApiError && cause.status === 409;
@@ -72,6 +78,12 @@ export default function SettingsPage() {
   function change(values: Partial<PreferenceValues>) { setDraft((value) => ({ ...value, ...values })); setNotice(""); }
   function changeReminder(key: keyof TaskReminderPreferences, checked: boolean) {
     setDraftReminders((value) => ({ ...value, [key]: checked })); setNotice("");
+  }
+  function changeLearningEnabled(enabled: boolean) {
+    setDraftLearningUpdates((value) => ({ enabled, notify_new: enabled ? value.notify_new : false })); setNotice("");
+  }
+  function changeLearningNotify(notifyNew: boolean) {
+    setDraftLearningUpdates((value) => ({ ...value, notify_new: notifyNew })); setNotice("");
   }
   function reload() { if (!dirty || window.confirm("重新读取将放弃当前未保存的修改，是否继续？")) void load(); }
 
@@ -105,8 +117,17 @@ export default function SettingsPage() {
       </section>
       <section className="settings-section" aria-labelledby="resources-heading">
         <h2 id="resources-heading">学习资料更新</h2>
-        <div className="settings-muted-row"><span>定时更新学习资料</span><span className="settings-unavailable">暂未启用定时更新</span></div>
-        <p>系统会从岗位要求中提取准备方向。你可以在<Link href="/sources">学习资料</Link>查找 GitHub 公开仓库，管理成果引用和收藏。</p>
+        <div className="settings-row">
+          <span className="settings-field-label" id="learning-updates-label">自动检查</span>
+          <div>
+            <fieldset className="settings-radio-group settings-checkbox-group" aria-labelledby="learning-updates-label" aria-describedby="learning-updates-hint" disabled={saving || loading}>
+              <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查学习资料</label>
+              <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在工作台提醒</label>
+            </fieldset>
+            <p id="learning-updates-hint">启用后，系统会从最近保存的有效岗位提取一个技术方向，定期检查 GitHub 公开仓库。只发送技术关键词，不发送简历或完整岗位文本。新资料提醒显示在<Link href="/">工作台</Link>，不会发送站外通知。</p>
+            <p>你也可以继续在<Link href="/sources">学习资料</Link>手动查找、保存资料并管理成果引用。</p>
+          </div>
+        </div>
       </section>
       <section className="settings-section" aria-labelledby="display-heading">
         <h2 id="display-heading">显示</h2>
@@ -115,7 +136,7 @@ export default function SettingsPage() {
       </section>
       <footer className="settings-actions">
         <button className="btn btn-primary" type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</button>
-        <button className="btn btn-secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间和全部任务提醒关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</button>
+        <button className="btn btn-secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</button>
         <span className={"settings-save-state" + (dirty ? " is-dirty" : "")} role="status" aria-live="polite">{notice || (dirty ? "有未保存的修改" : saved.updated_at ? "上次保存 " + formatPreferenceTime(saved.updated_at, saved.timezone) : "正在使用默认偏好")}</span>
       </footer>
     </form> : null}

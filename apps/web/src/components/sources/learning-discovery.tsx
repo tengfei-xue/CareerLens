@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
-import { discoverLearningResources, fetchLearningContext, learningErrorMessage, type LearningContext, type LearningResource, type LearningResults } from "../../lib/learning-resources-api";
+import {
+  discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, learningErrorMessage,
+  learningResultsMatchContext, type AutomaticLearningResponse, type LearningContext, type LearningResource,
+  type LearningResults,
+} from "../../lib/learning-resources-api";
 import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 
@@ -13,15 +17,20 @@ export default function LearningDiscovery() {
   const [context, setContext] = useState<LearningContext | null>(null);
   const [topic, setTopic] = useState("");
   const [results, setResults] = useState<LearningResults | null>(null);
+  const [automatic, setAutomatic] = useState<AutomaticLearningResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [automaticLoading, setAutomaticLoading] = useState(true);
   const [error, setError] = useState("");
+  const [automaticError, setAutomaticError] = useState("");
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const [automaticRefresh, setAutomaticRefresh] = useState(0);
   const [saving, setSaving] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const automaticController = useRef<AbortController | null>(null);
   const busy = useRef(false);
   const saveIds = useRef(new Map<string, string>());
-  useEffect(() => () => { controller.current?.abort(); }, []);
+  useEffect(() => () => { controller.current?.abort(); automaticController.current?.abort(); }, []);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +53,25 @@ export default function LearningDiscovery() {
     return () => { request.abort(); controller.current?.abort(); busy.current = false; };
   }, [roleId, refresh]);
 
+  useEffect(() => {
+    const request = new AbortController();
+    automaticController.current = request;
+    setAutomaticLoading(true); setAutomaticError(""); setAutomatic(null);
+    void fetchAutomaticLearningResources(request.signal).then((value) => {
+      if (!request.signal.aborted) setAutomatic(value);
+    }).catch(() => {
+      if (!request.signal.aborted) setAutomaticError("自动检查结果暂时无法读取；手动查找仍可使用。");
+    }).finally(() => {
+      if (!request.signal.aborted) setAutomaticLoading(false);
+    });
+    return () => { request.abort(); automaticController.current?.abort(); };
+  }, [automaticRefresh]);
+
+  const automaticResult = automatic && learningResultsMatchContext(automatic.result, context, topic)
+    ? automatic.result
+    : null;
+  const displayedResults = results ?? (!loading ? automaticResult : null);
+
   async function search() {
     if (!roleId || !topic || busy.current) return;
     busy.current = true; controller.current?.abort();
@@ -61,11 +89,19 @@ export default function LearningDiscovery() {
       saveIds.current.delete(item.url);
       setResults((current) => current && { ...current, items: current.items.map((candidate) =>
         candidate.url === item.url ? { ...candidate, saved: true } : candidate) });
+      setAutomatic((current) => {
+        if (!current?.result) return current;
+        return { ...current, result: {
+          ...current.result,
+          items: current.result.items.map((candidate) =>
+            candidate.url === item.url ? { ...candidate, saved: true } : candidate),
+        } };
+      });
       setNotice(message);
     }
     try {
       await saveResource(id, { expected_revision: 0, title: item.title.slice(0,160), url: item.url, category: "开源资料",
-        note: item.description, tags: results ? [results.topic] : [], source_id: null, source_version_id: null });
+        note: item.description, tags: displayedResults ? [displayedResults.topic] : [], source_id: null, source_version_id: null });
       markSaved("已加入我的收藏。");
     } catch (cause) {
       if (cause instanceof ResourceApiError && cause.code === "SAVED_RESOURCE_DUPLICATE_URL") markSaved("已在我的收藏中。");
@@ -93,15 +129,20 @@ export default function LearningDiscovery() {
         {loading && context ? "正在查找…" : "查找资料"}</button>
     </div> : null}
     {error ? <ErrorNotice title="学习资料暂不可读">{error} <button type="button" className="link-action" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></ErrorNotice> : null}
+    {automaticError ? <p className="learning-note" role="status">{automaticError} <button type="button" className="link-action" onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</button></p> : null}
+    {automaticLoading && context?.topics.length && !displayedResults ? <p className="learning-note" role="status">正在读取最近的自动检查结果…</p> : null}
+    {automatic?.status === "waiting" && !displayedResults ? <p className="learning-note">自动检查尚未生成完整结果；你可以立即手动查找。</p> : null}
+    {automatic?.status === "unavailable" && !automaticResult ? <p className="learning-note">自动检查暂时不可用；本次旧结果已停用，仍可手动查找。</p> : null}
     {context && !context.topics.length && !loading ? <p className="learning-note">当前岗位尚未识别到支持的技术方向。你仍可在我的收藏中保存链接和笔记。</p> : null}
-    {context?.topics.length && !results && !loading && !error ? <p className="learning-note">已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。只向 GitHub 发送所选技术关键词。</p> : null}
+    {context?.topics.length && !displayedResults && !loading && !automaticLoading && !error ? <p className="learning-note">已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。只向 GitHub 发送所选技术关键词。</p> : null}
     {loading && context ? <LoadingRegion label="正在查找公开学习资料…" /> : null}
     <p role="status" aria-live="polite" className="saved-notice">{notice}</p>
-    {results ? <div className="learning-results">
-      <div className="learning-result-summary"><h3>{results.topic} 资料候选</h3><span>{results.items.length} 项 · 更新于 {new Date(results.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
-      {results.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
-      {!results.items.length ? <EmptyState title="暂无匹配资料">试试其他准备方向，或在我的收藏中添加你找到的链接。</EmptyState> : <ul className="learning-resource-list">
-        {results.items.map((item) => <li key={item.url}><div className="learning-resource-body">
+    {displayedResults ? <div className="learning-results">
+      <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{results ? "" : "自动检查 · "}{displayedResults.items.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      {!results && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
+      {displayedResults.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
+      {!displayedResults.items.length ? <EmptyState title="暂无匹配资料">试试其他准备方向，或在我的收藏中添加你找到的链接。</EmptyState> : <ul className="learning-resource-list">
+        {displayedResults.items.map((item) => <li key={item.url}><div className="learning-resource-body">
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="learning-resource-title">{item.title}</a>
           <p>{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="learning-meta">{item.language ?? "未标注语言"} · 仓库更新 {item.updated_at.slice(0,10)}</span>

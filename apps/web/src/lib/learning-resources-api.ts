@@ -3,6 +3,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type LearningContext = { provider: "github-public-repositories"; role_id: string; role_revision: number; profile_revision: number; topics: string[] };
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
 export type LearningResults = Omit<LearningContext, "topics"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
+export type AutomaticLearningStatus = "disabled" | "waiting" | "ready" | "unavailable";
+export type AutomaticLearningResponse = {
+  status: AutomaticLearningStatus;
+  result: LearningResults | null;
+  new_count: number;
+};
 export class LearningApiError extends Error {
   readonly status: number;
   constructor(status: number) { super("学习资料检索失败"); this.status = status; }
@@ -34,10 +40,10 @@ export async function fetchLearningContext(roleId: string, signal?: AbortSignal)
       new Set(row.topics).size !== row.topics.length) throw new Error("学习方向无法识别");
   return { provider: "github-public-repositories", role_id: roleId, role_revision: row.role_revision as number, profile_revision: row.profile_revision as number, topics: row.topics as string[] };
 }
-export async function discoverLearningResources(roleId: string, topic: string, signal?: AbortSignal): Promise<LearningResults> {
-  if (!UUID.test(roleId) || !text(topic, 32) || !topic.trim()) throw new Error("学习方向无效");
-  const row = base(await request("/v1/learning-resources/discover", signal, { role_id: roleId, topic }), roleId);
-  if (row.topic !== topic || !text(row.checked_at, 40) || !Number.isFinite(Date.parse(row.checked_at)) ||
+
+function parseResults(value: unknown, roleId: string): LearningResults {
+  const row = base(value, roleId);
+  if (!text(row.topic, 32) || !row.topic.trim() || !text(row.checked_at, 40) || !Number.isFinite(Date.parse(row.checked_at)) ||
       typeof row.incomplete !== "boolean" || !Array.isArray(row.items) || row.items.length > 8) throw new Error("检索结果无法识别");
   const items = row.items.map((value): LearningResource => {
     const item = object(value);
@@ -50,7 +56,47 @@ export async function discoverLearningResources(roleId: string, topic: string, s
   });
   if (new Set(items.map((item) => item.url.toLowerCase())).size !== items.length) throw new Error("资料结果重复");
   return { provider: "github-public-repositories", role_id: roleId, role_revision: row.role_revision as number, profile_revision: row.profile_revision as number,
-    topic, checked_at: row.checked_at, incomplete: row.incomplete, items };
+    topic: row.topic, checked_at: row.checked_at, incomplete: row.incomplete, items };
+}
+
+export async function discoverLearningResources(roleId: string, topic: string, signal?: AbortSignal): Promise<LearningResults> {
+  if (!UUID.test(roleId) || !text(topic, 32) || !topic.trim()) throw new Error("学习方向无效");
+  const row = base(await request("/v1/learning-resources/discover", signal, { role_id: roleId, topic }), roleId);
+  if (row.topic !== topic) throw new Error("检索结果无法识别");
+  return parseResults(row, roleId);
+}
+
+export async function fetchAutomaticLearningResources(signal?: AbortSignal): Promise<AutomaticLearningResponse> {
+  const row = object(await request("/v1/learning-resources/automatic", signal));
+  const status = row.status;
+  if (!["disabled", "waiting", "ready", "unavailable"].includes(String(status)) ||
+      !Number.isSafeInteger(row.new_count) || (row.new_count as number) < 0 || (row.new_count as number) > 8 ||
+      row.result === undefined) {
+    throw new Error("自动检查结果无法识别");
+  }
+  let result: LearningResults | null = null;
+  if (row.result !== null) {
+    const saved = object(row.result);
+    if (typeof saved.role_id !== "string" || !UUID.test(saved.role_id)) throw new Error("自动检查结果无法识别");
+    result = parseResults(saved, saved.role_id);
+  }
+  if ((status === "disabled" || status === "waiting") &&
+      (result !== null || row.new_count !== 0) ||
+      status === "ready" && result === null) {
+    throw new Error("自动检查状态不一致");
+  }
+  return { status: status as AutomaticLearningStatus, result, new_count: row.new_count as number };
+}
+
+export function learningResultsMatchContext(
+  result: LearningResults | null,
+  context: LearningContext | null,
+  topic: string,
+): boolean {
+  return Boolean(result && context && result.role_id === context.role_id &&
+    result.role_revision === context.role_revision &&
+    result.profile_revision === context.profile_revision &&
+    result.topic === topic);
 }
 export function learningErrorMessage(cause: unknown): string {
   if (cause instanceof LearningApiError) {

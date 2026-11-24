@@ -10,6 +10,7 @@ import {
 } from "../../lib/learning-resources-api";
 import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
+import ReviewedSnapshot from "./reviewed-snapshot";
 
 export default function LearningDiscovery() {
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
@@ -171,6 +172,7 @@ export default function LearningDiscovery() {
       <button className="btn btn-primary" type="button" onClick={() => void search()} disabled={!topic || loading}>
         {loading && context ? "正在查找…" : "查找资料"}</button>
     </div> : null}
+    {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
     {error ? <ErrorNotice title="学习资料暂不可读">{error} <button type="button" className="link-action" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></ErrorNotice> : null}
     {automaticError ? <p className="learning-note" role="status">{automaticError} <button type="button" className="link-action" onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</button></p> : null}
     {automaticLoading && context?.topics.length && !displayedResults ? <p className="learning-note" role="status">正在读取最近的自动检查结果…</p> : null}

@@ -1,6 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REPOSITORY_URL = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
+const REVIEWED_SNAPSHOT_URL = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}\/blob\/[0-9a-f]{40}\/README\.md$/i;
 export type LearningTopicReason = { background_status: "mentioned" | "not_mentioned" };
 export type LearningContext = {
   provider: "github-public-repositories";
@@ -12,6 +13,7 @@ export type LearningContext = {
 };
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
 export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
+export type ReviewedLearningSnapshot = { url: string; source_version_id: string | null };
 export type AutomaticLearningStatus = "disabled" | "waiting" | "ready" | "unavailable";
 export type AutomaticLearningResponse = {
   status: AutomaticLearningStatus;
@@ -50,10 +52,10 @@ function topicReasons(value: unknown, topics: string[]): Record<string, Learning
     return [topic, { background_status: status }];
   }));
 }
-async function request(path: string, signal: AbortSignal | undefined, body?: object): Promise<unknown> {
+async function request(path: string, signal: AbortSignal | undefined, body?: object, method?: "POST"): Promise<unknown> {
   const response = await fetch(ORIGIN + path, {
     cache: "no-store", credentials: API_CREDENTIALS, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
-    ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
+    ...(method || body ? { method: method ?? "POST", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) } : {}),
   });
   if (!response.ok) throw new LearningApiError(response.status);
   return response.json();
@@ -97,6 +99,35 @@ export async function discoverLearningResources(roleId: string, topic: string, s
   const row = base(await request("/v1/learning-resources/discover", signal, { role_id: roleId, topic }), roleId);
   if (row.topic !== topic) throw new Error("检索结果无法识别");
   return parseResults(row, roleId);
+}
+
+function parseReviewedSnapshot(value: unknown): ReviewedLearningSnapshot | null {
+  if (value === null) return null;
+  const row = object(value);
+  if (Object.keys(row).length !== 2 || typeof row.url !== "string" || !REVIEWED_SNAPSHOT_URL.test(row.url) ||
+      !(row.source_version_id === null || typeof row.source_version_id === "string" && UUID.test(row.source_version_id))) {
+    throw new Error("固定资料快照无法识别");
+  }
+  return { url: row.url, source_version_id: row.source_version_id as string | null };
+}
+
+function reviewedSnapshotPath(roleId: string, topic: string): string {
+  if (!UUID.test(roleId) || !text(topic, 32) || !topic.trim()) throw new Error("学习方向无效");
+  return "/v1/learning-resources/context/" + roleId + "/snapshot?topic=" + encodeURIComponent(topic);
+}
+
+export async function fetchReviewedLearningSnapshot(
+  roleId: string, topic: string, signal?: AbortSignal,
+): Promise<ReviewedLearningSnapshot | null> {
+  return parseReviewedSnapshot(await request(reviewedSnapshotPath(roleId, topic), signal));
+}
+
+export async function saveReviewedLearningSnapshot(
+  roleId: string, topic: string, signal?: AbortSignal,
+): Promise<ReviewedLearningSnapshot> {
+  const value = parseReviewedSnapshot(await request(reviewedSnapshotPath(roleId, topic), signal, undefined, "POST"));
+  if (!value) throw new Error("固定资料快照未保存");
+  return value;
 }
 
 export async function setLearningResourceDismissed(url: string, dismissed: boolean, signal?: AbortSignal): Promise<void> {

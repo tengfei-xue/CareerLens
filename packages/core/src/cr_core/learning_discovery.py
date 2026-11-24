@@ -55,10 +55,10 @@ class LearningDiscoveryError(ValueError):
         super().__init__(code)
 
 
-def discovery_topics(context: dict) -> list[str]:
+def discovery_topic_reasons(context: dict) -> dict[str, dict[str, str]]:
     requirements = context["comparison"]["requirements"]
     ordered = sorted(requirements, key=lambda row: row["status"] != "not_mentioned")
-    result = []
+    result = {}
     for row in ordered:
         for topic in TOPICS:
             if topic not in result and re.search(
@@ -66,8 +66,18 @@ def discovery_topics(context: dict) -> list[str]:
                 row["text"],
                 re.IGNORECASE,
             ):
-                result.append(topic)
-    return result[:6]
+                result[topic] = {
+                    "background_status": (
+                        "not_mentioned" if row["status"] == "not_mentioned" else "mentioned"
+                    ),
+                }
+                if len(result) == 6:
+                    return result
+    return result
+
+
+def discovery_topics(context: dict) -> list[str]:
+    return list(discovery_topic_reasons(context))
 
 
 def _resolve_addresses() -> tuple[str, ...]:

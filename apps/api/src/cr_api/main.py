@@ -16,6 +16,7 @@ from cr_core.database import create_db_engine, database_health
 from cr_core.job_intent import derive_job_intent
 from cr_core.learning_discovery import (
     LearningDiscoveryError,
+    discovery_topic_reasons,
     discovery_topics,
     search_learning_repositories,
 )
@@ -1226,12 +1227,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         context = await run_in_threadpool(
             get_role_preparation_context, engine, controlled_identity(request), role_id
         )
+        reasons = discovery_topic_reasons(context)
         return {
             "provider": "github-public-repositories",
             "role_id": role_id,
             "role_revision": context["role"]["revision"],
             "profile_revision": context["profile"]["revision"],
-            "topics": discovery_topics(context),
+            "topics": list(reasons),
+            "topic_reasons": reasons,
         }
 
     @app.get("/v1/learning-resources/automatic")

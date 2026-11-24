@@ -6,7 +6,7 @@ import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import {
   discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, learningErrorMessage,
   learningResultsMatchContext, type AutomaticLearningResponse, type LearningContext, type LearningResource,
-  type LearningResults,
+  type LearningResults, setLearningResourceDismissed,
 } from "../../lib/learning-resources-api";
 import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
@@ -26,11 +26,19 @@ export default function LearningDiscovery() {
   const [refresh, setRefresh] = useState(0);
   const [automaticRefresh, setAutomaticRefresh] = useState(0);
   const [saving, setSaving] = useState<string | null>(null);
+  const [dismissing, setDismissing] = useState<string | null>(null);
+  const [hiddenUrls, setHiddenUrls] = useState<ReadonlySet<string>>(() => new Set());
+  const [lastDismissed, setLastDismissed] = useState<{ url: string; title: string } | null>(null);
   const controller = useRef<AbortController | null>(null);
   const automaticController = useRef<AbortController | null>(null);
+  const dismissalController = useRef<AbortController | null>(null);
   const busy = useRef(false);
   const saveIds = useRef(new Map<string, string>());
-  useEffect(() => () => { controller.current?.abort(); automaticController.current?.abort(); }, []);
+  useEffect(() => () => {
+    controller.current?.abort();
+    automaticController.current?.abort();
+    dismissalController.current?.abort();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +52,7 @@ export default function LearningDiscovery() {
   useEffect(() => {
     const request = new AbortController();
     controller.current = request;
+    dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
     setContext(null); setResults(null); setTopic(""); setError(""); setNotice("");
     setLoading(Boolean(roleId));
     if (roleId) void fetchLearningContext(roleId, request.signal).then((value) => {
@@ -56,6 +65,7 @@ export default function LearningDiscovery() {
   useEffect(() => {
     const request = new AbortController();
     automaticController.current = request;
+    dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
     setAutomaticLoading(true); setAutomaticError(""); setAutomatic(null);
     void fetchAutomaticLearningResources(request.signal).then((value) => {
       if (!request.signal.aborted) setAutomatic(value);
@@ -71,6 +81,7 @@ export default function LearningDiscovery() {
     ? automatic.result
     : null;
   const displayedResults = results ?? (!loading ? automaticResult : null);
+  const visibleItems = displayedResults?.items.filter((item) => !hiddenUrls.has(item.url.toLowerCase())) ?? [];
   const displayedTopicReason = displayedResults && learningResultsMatchContext(displayedResults, context, topic)
     ? context?.topic_reasons?.[displayedResults.topic]
     : undefined;
@@ -78,6 +89,7 @@ export default function LearningDiscovery() {
   async function search() {
     if (!roleId || !topic || busy.current) return;
     busy.current = true; controller.current?.abort();
+    dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
     const request = new AbortController(); controller.current = request;
     setLoading(true); setError(""); setResults(null); setNotice("");
     try { const value = await discoverLearningResources(roleId, topic, request.signal); if (!request.signal.aborted) setResults(value); }
@@ -112,6 +124,31 @@ export default function LearningDiscovery() {
     }
     finally { setSaving(null); }
   }
+  async function setDismissed(url: string, title: string, dismissed: boolean) {
+    if (dismissing || saving) return;
+    const request = new AbortController();
+    dismissalController.current = request;
+    setDismissing(url); setNotice("");
+    try {
+      await setLearningResourceDismissed(url, dismissed, request.signal);
+      if (request.signal.aborted) return;
+      const key = url.toLowerCase();
+      setHiddenUrls((current) => {
+        const next = new Set(current);
+        if (dismissed) next.add(key); else next.delete(key);
+        return next;
+      });
+      setLastDismissed(dismissed ? { url, title } : null);
+      setNotice(dismissed ? `已隐藏“${title}”。` : "已撤销隐藏，资料已回到原位置。");
+    } catch {
+      if (!request.signal.aborted) setNotice(dismissed ? "暂时无法标记为不感兴趣，资料仍保留在列表中。" : "暂时无法撤销隐藏，请重试。");
+    } finally {
+      if (dismissalController.current === request) {
+        dismissalController.current = null;
+        if (!request.signal.aborted) setDismissing(null);
+      }
+    }
+  }
 
   return <section className="learning-discovery panel" aria-labelledby="learning-discovery-title">
     <div className="learning-heading"><div><h2 id="learning-discovery-title">为目标岗位查找学习资料</h2>
@@ -125,7 +162,10 @@ export default function LearningDiscovery() {
       <label>目标岗位<select value={roleId} onChange={(event) => setRoleId(event.target.value)}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </select></label>
-      <label>准备方向<select value={topic} disabled={!context?.topics.length || loading} onChange={(event) => { setTopic(event.target.value); setResults(null); setError(""); }}>
+      <label>准备方向<select value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {
+        dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
+        setTopic(event.target.value); setResults(null); setError(""); setNotice("");
+      }}>
         {!context?.topics.length ? <option value="">{loading ? "正在提取准备方向…" : "暂无可检索的技术方向"}</option> : context.topics.map((value) => <option key={value}>{value}</option>)}
       </select></label>
       <button className="btn btn-primary" type="button" onClick={() => void search()} disabled={!topic || loading}>
@@ -139,9 +179,16 @@ export default function LearningDiscovery() {
     {context && !context.topics.length && !loading ? <p className="learning-note">当前岗位尚未识别到支持的技术方向。你仍可在我的收藏中保存链接和笔记。</p> : null}
     {context?.topics.length && !displayedResults && !loading && !automaticLoading && !error ? <p className="learning-note">已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。只向 GitHub 发送所选技术关键词。</p> : null}
     {loading && context ? <LoadingRegion label="正在查找公开学习资料…" /> : null}
-    <p role="status" aria-live="polite" className="saved-notice">{notice}</p>
+    <div className="saved-notice learning-dismissal-notice">
+      <span role="status" aria-live="polite">{notice}</span>
+      {lastDismissed ? <button type="button" className="link-action" disabled={dismissing !== null || saving !== null}
+        aria-label={`撤销隐藏 ${lastDismissed.title}`} aria-busy={dismissing === lastDismissed.url}
+        onClick={() => void setDismissed(lastDismissed.url, lastDismissed.title, false)}>
+        {dismissing === lastDismissed.url ? "正在撤销…" : "撤销"}
+      </button> : null}
+    </div>
     {displayedResults ? <div className="learning-results">
-      <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{results ? "" : "自动检查 · "}{displayedResults.items.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{results ? "" : "自动检查 · "}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {displayedTopicReason ? <p className="learning-note" style={{ overflowWrap: "anywhere" }}>
         {displayedTopicReason.background_status === "not_mentioned"
           ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中尚未提及；资料未提及不代表你不会。`
@@ -149,13 +196,21 @@ export default function LearningDiscovery() {
       </p> : null}
       {!results && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
       {displayedResults.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
-      {!displayedResults.items.length ? <EmptyState title="暂无匹配资料">试试其他准备方向，或在我的收藏中添加你找到的链接。</EmptyState> : <ul className="learning-resource-list">
-        {displayedResults.items.map((item) => <li key={item.url}><div className="learning-resource-body">
+      {!visibleItems.length ? <EmptyState title={displayedResults.items.length ? "候选资料已全部隐藏" : "暂无匹配资料"}>
+        {displayedResults.items.length ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
+      </EmptyState> : <ul className="learning-resource-list">
+        {visibleItems.map((item) => <li key={item.url}><div className="learning-resource-body">
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="learning-resource-title">{item.title}</a>
           <p>{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="learning-meta">{item.language ?? "未标注语言"} · 仓库更新 {item.updated_at.slice(0,10)}</span>
-        </div><button type="button" className="btn btn-secondary" disabled={saving !== null || item.saved} onClick={() => void save(item)}>
-          {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</button></li>)}
+        </div><div className="learning-resource-actions">
+          <button type="button" className="btn btn-secondary" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
+            {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</button>
+          <button type="button" className="btn btn-quiet" disabled={saving !== null || dismissing !== null}
+            aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
+            onClick={() => void setDismissed(item.url, item.title, true)}>
+            {dismissing === item.url ? "正在隐藏…" : "不感兴趣"}</button>
+        </div></li>)}
       </ul>}
       <p className="learning-note">候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
     </div> : null}

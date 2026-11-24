@@ -64,6 +64,9 @@
 .learning-resource-title:hover { text-decoration: underline; }
 .learning-resource-body p { margin: 8px 0; font-size: 14px; color: var(--ink-secondary); line-height: 1.6; overflow-wrap: anywhere; }
 .learning-resource-list .btn { flex-shrink: 0; }
+.learning-resource-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
+.learning-dismissal-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.learning-dismissal-notice .link-action { margin: 0; }
 .source-history-heading { margin: 28px 0 16px; font-size: 18px; }
 @media (max-width: 760px) {
   .learning-discovery { padding: 18px; }
@@ -72,6 +75,8 @@
   .learning-controls { grid-template-columns: minmax(0,1fr); }
   .learning-resource-list li { display: block; }
   .learning-resource-list .btn { margin-top: 14px; min-height: 44px; }
+  .learning-resource-actions { justify-content: flex-start; margin-top: 14px; }
+  .learning-resource-actions .btn { margin-top: 0; }
   .learning-result-summary { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
 @media (max-width: 640px) {

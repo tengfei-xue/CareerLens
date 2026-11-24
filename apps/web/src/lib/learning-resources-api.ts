@@ -1,5 +1,6 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REPOSITORY_URL = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 export type LearningTopicReason = { background_status: "mentioned" | "not_mentioned" };
 export type LearningContext = {
   provider: "github-public-repositories";
@@ -33,6 +34,9 @@ function base(value: unknown, roleId: string) {
   return row;
 }
 function text(value: unknown, max: number): value is string { return typeof value === "string" && value.length <= max; }
+function learningUrl(value: unknown): value is string {
+  return typeof value === "string" && REPOSITORY_URL.test(value) && !value.endsWith("/.") && !value.endsWith("/..");
+}
 function topicReasons(value: unknown, topics: string[]): Record<string, LearningTopicReason> {
   const row = object(value);
   const allowedTopics = new Set(topics);
@@ -93,6 +97,19 @@ export async function discoverLearningResources(roleId: string, topic: string, s
   const row = base(await request("/v1/learning-resources/discover", signal, { role_id: roleId, topic }), roleId);
   if (row.topic !== topic) throw new Error("检索结果无法识别");
   return parseResults(row, roleId);
+}
+
+export async function setLearningResourceDismissed(url: string, dismissed: boolean, signal?: AbortSignal): Promise<void> {
+  if (!learningUrl(url)) throw new Error("资料链接无效");
+  const response = await fetch(ORIGIN + "/v1/learning-resources/dismissals", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, dismissed }),
+    cache: "no-store",
+    credentials: API_CREDENTIALS,
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
+  });
+  if (response.status !== 204) throw new LearningApiError(response.status);
 }
 
 export async function fetchAutomaticLearningResources(signal?: AbortSignal): Promise<AutomaticLearningResponse> {

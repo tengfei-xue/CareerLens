@@ -89,6 +89,7 @@ from cr_core.research.model_plans import ModelPlanError, decide_model_plan, get_
 from cr_core.research.model_resume import get_model_publish_recovery, resume_model_publish
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
+from cr_core.research.reminders import list_task_reminders
 from cr_core.research.report import ReportError, load_task_report
 from cr_core.research.tasks import (
     ResearchTaskError,
@@ -1201,6 +1202,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def read_preferences(request: Request):
         require_local_host(request)
         return await run_in_threadpool(get_preferences, engine, controlled_identity(request))
+
+    @app.get("/v1/task-reminders")
+    async def read_task_reminders(request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(list_task_reminders, engine, controlled_identity(request))
 
     @app.put("/v1/preferences")
     async def put_preferences(

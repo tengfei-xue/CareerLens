@@ -29,11 +29,19 @@ class SaveMemoryReuse(BaseModel):
     enabled: bool
 
 
+class TaskReminders(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    questions: bool
+    results: bool
+    interrupted: bool
+
+
 class SavePreferences(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     expected_revision: StrictInt = Field(ge=0, le=100000)
     time_budget_seconds: StrictInt
     timezone: TimeZone
+    reminders: TaskReminders | None = None
 
     @field_validator("time_budget_seconds")
     @classmethod
@@ -48,7 +56,16 @@ def _view(row: UserPreference | None) -> dict:
         "revision": row.revision if row else 0,
         "time_budget_seconds": row.time_budget_seconds if row else 600,
         "timezone": row.timezone if row else "Asia/Shanghai",
+        "reminders": _reminders(row),
         "updated_at": row.updated_at if row else None,
+    }
+
+
+def _reminders(row: UserPreference | None) -> dict[str, bool]:
+    return {
+        "questions": row.remind_questions if row else False,
+        "results": row.remind_results if row else False,
+        "interrupted": row.remind_interrupted if row else False,
     }
 
 
@@ -119,6 +136,7 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
     with workspace_session(engine, identity) as session:
         row = _locked_preferences(session, identity)
         revision = row.revision if row else 0
+        reminders = payload.reminders.model_dump() if payload.reminders else _reminders(row)
         if payload.expected_revision != revision:
             # A lost response may be retried only against the immediately following version.
             if (
@@ -127,6 +145,7 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
                 and (
                     row.time_budget_seconds == payload.time_budget_seconds
                     and row.timezone == payload.timezone
+                    and _reminders(row) == reminders
                 )
             ):
                 return _view(row)
@@ -145,6 +164,9 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
             row.time_budget_seconds = payload.time_budget_seconds
             row.timezone = payload.timezone
             row.updated_at = func.now()
+        row.remind_questions = reminders["questions"]
+        row.remind_results = reminders["results"]
+        row.remind_interrupted = reminders["interrupted"]
         session.flush()
         session.refresh(row)
         return _view(row)

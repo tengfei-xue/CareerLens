@@ -582,6 +582,9 @@ class UserPreference(Base):
     time_budget_seconds: Mapped[int] = mapped_column(Integer)
     timezone: Mapped[str] = mapped_column(String(64))
     memory_reuse_enabled: Mapped[bool] = mapped_column(server_default=text("false"))
+    remind_questions: Mapped[bool] = mapped_column(server_default=text("false"))
+    remind_results: Mapped[bool] = mapped_column(server_default=text("false"))
+    remind_interrupted: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (

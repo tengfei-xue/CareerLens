@@ -82,7 +82,7 @@ _SECTIONS = {
     "preferences": """
         SELECT revision,time_budget_seconds,timezone,memory_reuse_enabled,
                remind_questions,remind_results,remind_interrupted,learning_auto_enabled,
-               learning_notify_new,created_at,updated_at
+               learning_notify_new,learning_dismissed_urls,created_at,updated_at
         FROM user_preferences
         WHERE workspace_id=:workspace AND owner_id=:actor
     """,

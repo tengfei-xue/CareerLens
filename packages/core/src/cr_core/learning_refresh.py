@@ -1,5 +1,6 @@
 """Bounded automatic GitHub learning discovery for explicitly opted-in owners."""
 
+import re
 from datetime import timedelta
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ from cr_core.learning_discovery import (
     search_learning_repositories,
 )
 from cr_core.models import LearningRefresh, UserPreference
-from cr_core.preferences import _locked_preferences
+from cr_core.preferences import PreferenceConflict, _locked_preferences
 from cr_core.preparation import PreparationError, get_role_preparation_context
 from cr_core.roles import list_roles
 from cr_core.saved_resources import active_saved_urls
@@ -24,6 +25,50 @@ REFRESH_INTERVAL = timedelta(days=1)
 
 def _key(identity):
     return identity.workspace_id, identity.actor_id
+
+
+def dismissed_learning_urls(engine, identity):
+    with workspace_session(engine, identity, read_only=True) as session:
+        row = session.get(UserPreference, _key(identity))
+        return set(row.learning_dismissed_urls) if row else set()
+
+
+def set_learning_dismissal(engine, identity, url, dismissed):
+    if not re.fullmatch(r"https://github\.com/[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}", url):
+        raise LearningDiscoveryError("learning_url_invalid")
+    if url.rsplit("/", 1)[-1] in {".", ".."}:
+        raise LearningDiscoveryError("learning_url_invalid")
+    url = url.lower()
+    with workspace_session(engine, identity) as session:
+        row = _locked_preferences(session, identity)
+        urls = set(row.learning_dismissed_urls) if row else set()
+        if dismissed == (url in urls):
+            return
+        if dismissed:
+            if len(urls) >= 1000:
+                raise LearningDiscoveryError("learning_dismissal_limit")
+            urls.add(url)
+        else:
+            urls.remove(url)
+        if row is None:
+            row = UserPreference(
+                workspace_id=identity.workspace_id,
+                owner_id=identity.actor_id,
+                revision=1,
+                time_budget_seconds=600,
+                timezone="Asia/Shanghai",
+            )
+            session.add(row)
+        else:
+            if row.revision >= 100001:
+                raise PreferenceConflict("preferences_revision_conflict")
+            row.revision += 1
+            row.updated_at = func.now()
+        row.learning_dismissed_urls = sorted(urls)
+
+
+def visible_learning_items(items, dismissed):
+    return [item for item in items if item["url"].lower() not in dismissed]
 
 
 def refresh_due(engine, identity):
@@ -112,12 +157,13 @@ def refresh(engine, identity):
                 previous[key] == result[key] for key in ("role_id", "topic")
             )
             urls = {item["url"].casefold() for item in previous["items"]} if same_topic else set()
-            row.new_count = (
-                sum(item["url"].casefold() not in urls for item in result["items"])
-                if same_topic
-                else 0
-            )
-            row.result = result
+            new_urls = [
+                item["url"].lower()
+                for item in result["items"]
+                if same_topic and item["url"].lower() not in urls
+            ]
+            row.new_count = len(new_urls)
+            row.result = {**result, "new_urls": new_urls}
         return "unavailable" if failed else "ready" if result else "waiting"
 
 
@@ -129,6 +175,7 @@ def read_refresh(engine, identity):
         row = session.get(LearningRefresh, _key(identity))
         if row is None:
             return {"status": "waiting", "result": None, "new_count": 0}
+        dismissed = set(pref.learning_dismissed_urls)
         result, failed, count = (
             row.result,
             row.failed,
@@ -139,10 +186,15 @@ def read_refresh(engine, identity):
         if context is None or any(result[key] != value for key, value in context.items()):
             result, count = None, 0
     if result:
-        saved = active_saved_urls(engine, identity, [item["url"] for item in result["items"]])
-        result = {
-            **result,
-            "items": [{**item, "saved": item["url"] in saved} for item in result["items"]],
-        }
+        result = dict(result)
+        new_urls = result.pop("new_urls", None)
+        items = visible_learning_items(result["items"], dismissed)
+        if count and dismissed:
+            if new_urls is not None:
+                count = sum(url not in dismissed for url in new_urls)
+            else:
+                count = max(0, count - (len(result["items"]) - len(items)))
+        saved = active_saved_urls(engine, identity, [item["url"] for item in items])
+        result["items"] = [{**item, "saved": item["url"] in saved} for item in items]
     status = "unavailable" if failed else "ready" if result else "waiting"
     return {"status": status, "result": result, "new_count": count}

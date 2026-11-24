@@ -20,7 +20,12 @@ from cr_core.learning_discovery import (
     discovery_topics,
     search_learning_repositories,
 )
-from cr_core.learning_refresh import read_refresh
+from cr_core.learning_refresh import (
+    dismissed_learning_urls,
+    read_refresh,
+    set_learning_dismissal,
+    visible_learning_items,
+)
 from cr_core.memory.service import (
     CorrectFact,
     CreateFact,
@@ -244,6 +249,12 @@ class ParseRoleUrl(BaseModel):
         if not value.strip():
             raise ValueError("url must contain non-whitespace characters")
         return value
+
+
+class LearningDismissal(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    url: str = Field(max_length=220)
+    dismissed: bool
 
 
 class DiscoverLearningResources(BaseModel):
@@ -630,6 +641,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def learning_discovery_error(request: Request, exc: LearningDiscoveryError):
         statuses = {
             "learning_topic_invalid": 422,
+            "learning_url_invalid": 422,
+            "learning_dismissal_limit": 409,
             "learning_search_rate_limited": 429,
             "learning_search_invalid_response": 502,
             "learning_search_unavailable": 503,
@@ -1242,6 +1255,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_host(request)
         return await run_in_threadpool(read_refresh, engine, controlled_identity(request))
 
+    @app.post("/v1/learning-resources/dismissals", status_code=204)
+    async def update_learning_dismissal(
+        payload: LearningDismissal,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        await run_in_threadpool(
+            set_learning_dismissal,
+            engine,
+            controlled_identity(request),
+            payload.url,
+            payload.dismissed,
+        )
+        return Response(status_code=204)
+
     @app.post("/v1/learning-resources/discover")
     async def discover_learning_resources(
         payload: DiscoverLearningResources,
@@ -1268,6 +1297,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with learning_search_slots:
             result = await run_in_threadpool(search_learning_repositories, topic)
         items = result["items"]
+        if items:
+            dismissed = await run_in_threadpool(dismissed_learning_urls, engine, identity)
+            items = visible_learning_items(items, dismissed)
         saved = await run_in_threadpool(
             active_saved_urls, engine, identity, [item["url"] for item in items]
         )

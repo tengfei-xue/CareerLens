@@ -587,6 +587,9 @@ class UserPreference(Base):
     remind_interrupted: Mapped[bool] = mapped_column(server_default=text("false"))
     learning_auto_enabled: Mapped[bool] = mapped_column(server_default=text("false"))
     learning_notify_new: Mapped[bool] = mapped_column(server_default=text("false"))
+    learning_dismissed_urls: Mapped[list[str]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (
@@ -596,6 +599,11 @@ class UserPreference(Base):
             name="fk_user_preferences_owner",
         ),
         CheckConstraint("revision BETWEEN 1 AND 100001", name="ck_user_preferences_revision"),
+        CheckConstraint(
+            "jsonb_typeof(learning_dismissed_urls) = 'array' "
+            "AND jsonb_array_length(learning_dismissed_urls) <= 1000",
+            name="ck_learning_dismissed_urls",
+        ),
         CheckConstraint("time_budget_seconds IN (600,1200)", name="ck_user_preferences_budget"),
         CheckConstraint(
             "NOT learning_notify_new OR learning_auto_enabled", name="ck_learning_notify_enabled"

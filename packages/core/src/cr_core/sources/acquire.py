@@ -15,6 +15,7 @@ import time
 from datetime import UTC, datetime
 from urllib.parse import quote, unquote, urlsplit
 
+from cr_core.learning_catalog import LEARNING_DOCUMENTS
 from cr_core.sources.snapshot import (
     AcquisitionConfig,
     Snapshot,
@@ -27,12 +28,7 @@ from cr_core.sources.snapshot import (
 
 HOST = "raw.githubusercontent.com"
 # Keep the existing LangGraph contract. New sources require review at the file and commit level.
-_PINNED_DOCUMENTS = frozenset(
-    {
-        "/react/react/89d7b2b4afda0e557dca094fa571779259e853db/README.md",
-        "/spring-projects/spring-petclinic/500158f732419217507c7656904b8e6aa1bcc0d6/README.md",
-    }
-)
+_PINNED_DOCUMENTS = frozenset(document.path for document in LEARNING_DOCUMENTS)
 
 
 def validate_url(url: str) -> SourceIdentity:

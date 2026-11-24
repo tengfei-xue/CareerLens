@@ -1,5 +1,6 @@
 """Explicitly confirmed owner-scoped facts, never called by research execution."""
 
+import json
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -152,14 +153,58 @@ def create_fact(engine, identity, request: CreateFact):
 
 def list_facts(engine, identity, *, page=0):
     with workspace_session(engine, identity, read_only=True) as session:
-        rows = session.execute(
-            select(facts)
-            .where(facts.c.status != "deleted")
-            .order_by(facts.c.updated_at.desc(), facts.c.id)
-            .limit(20)
-            .offset(page * 20)
-        ).mappings()
-        return {"facts": [_view(row) for row in rows], "page": page}
+        rows = (
+            session.execute(
+                select(facts)
+                .where(facts.c.status != "deleted")
+                .order_by(facts.c.updated_at.desc(), facts.c.id)
+                .limit(20)
+                .offset(page * 20)
+            )
+            .mappings()
+            .all()
+        )
+        usage = {}
+        if rows:
+            usage = {
+                row["fact_id"]: row
+                for row in session.execute(
+                    text("""
+                    SELECT DISTINCT ON (entry->>'id') entry->>'id' AS fact_id,
+                           r.started_at AS last_used_at,t.id AS last_used_task_id
+                    FROM research_tasks t
+                    JOIN research_runs r ON r.workspace_id=t.workspace_id AND r.task_id=t.id
+                    JOIN interview_preparation_plans p ON p.workspace_id=t.workspace_id
+                      AND p.owner_id=t.owner_id
+                      AND CAST(p.id AS text)=r.input_snapshot #>> '{preparation,draft_id}'
+                      AND p.snapshot_sha256=r.input_snapshot #>> '{preparation,draft_digest}'
+                    CROSS JOIN LATERAL jsonb_array_elements(
+                        coalesce(p.snapshot_json->'memory_selection','[]'::jsonb)
+                    ) entry
+                    WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+                      AND r.started_at IS NOT NULL
+                      AND r.input_snapshot #>> '{plan,status}' = 'confirmed'
+                      AND CAST(:ids AS jsonb) ? (entry->>'id')
+                    ORDER BY entry->>'id',r.started_at DESC,r.id DESC
+                    """),
+                    {
+                        "workspace": identity.workspace_id,
+                        "actor": identity.actor_id,
+                        "ids": json.dumps([str(row["id"]) for row in rows]),
+                    },
+                ).mappings()
+            }
+        return {
+            "facts": [
+                {
+                    **_view(row),
+                    "last_used_at": usage.get(str(row["id"]), {}).get("last_used_at"),
+                    "last_used_task_id": usage.get(str(row["id"]), {}).get("last_used_task_id"),
+                }
+                for row in rows
+            ],
+            "page": page,
+        }
 
 
 def correct_fact(engine, identity, identifier, request: CorrectFact):

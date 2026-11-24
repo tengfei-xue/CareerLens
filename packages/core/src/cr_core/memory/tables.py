@@ -24,3 +24,11 @@ facts = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("updated_at", DateTime(timezone=True), nullable=False),
 )
+dismissals = Table(
+    "suggestion_dismissals",
+    metadata,
+    Column("workspace_id", UUID, primary_key=True),
+    Column("owner_id", UUID, primary_key=True),
+    Column("suggestion_id", UUID, primary_key=True),
+    Column("profile_revision", Integer, nullable=False),
+)

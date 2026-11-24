@@ -3,10 +3,11 @@
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from sqlalchemy import or_, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
 from cr_core.memory.service import MemoryError, _insert_fact
-from cr_core.memory.tables import facts
+from cr_core.memory.tables import dismissals, facts
 from cr_core.models import ProfileVersion
 from cr_core.profile import PROFILE_SCHEMA
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -71,6 +72,36 @@ def _latest_profile(session, identity: WorkspaceContext):
     )
 
 
+def _dismissed_ids(session, identity, identifiers):
+    return set(
+        session.scalars(
+            select(dismissals.c.suggestion_id).where(
+                dismissals.c.workspace_id == identity.workspace_id,
+                dismissals.c.owner_id == identity.actor_id,
+                dismissals.c.suggestion_id.in_(identifiers),
+            )
+        )
+    )
+
+
+def _review_candidate(session, identity, identifier, profile_revision):
+    # Serialize review decisions with profile edits and with each other.
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"{identity.workspace_id}:{identity.actor_id}"},
+    )
+    profile = _latest_profile(session, identity)
+    if (
+        profile is not None
+        and profile.schema_version == PROFILE_SCHEMA
+        and profile.revision == profile_revision
+    ):
+        for row in profile_suggestions(identity, profile.content_json):
+            if row["id"] == identifier:
+                return row
+    raise MemoryError("memory_suggestion_stale")
+
+
 def list_suggestions(engine, identity: WorkspaceContext) -> dict:
     with workspace_session(engine, identity, read_only=True) as session:
         profile = _latest_profile(session, identity)
@@ -92,7 +123,9 @@ def list_suggestions(engine, identity: WorkspaceContext) -> dict:
                     ),
                 )
             ).all()
-            known_ids = {row.id for row in existing}
+            known_ids = {row.id for row in existing} | _dismissed_ids(
+                session, identity, [row["id"] for row in rows]
+            )
             known_statements = {row.statement for row in existing}
             rows = [
                 row
@@ -107,27 +140,8 @@ def accept_suggestion(
 ) -> dict:
     try:
         with workspace_session(engine, identity) as session:
-            # Use the same lock as profile replacement, including resume confirmation.
-            session.execute(
-                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-                {"key": f"{identity.workspace_id}:{identity.actor_id}"},
-            )
-            profile = _latest_profile(session, identity)
-            if (
-                profile is None
-                or profile.schema_version != PROFILE_SCHEMA
-                or profile.revision != profile_revision
-            ):
-                raise MemoryError("memory_suggestion_stale")
-            row = next(
-                (
-                    row
-                    for row in profile_suggestions(identity, profile.content_json)
-                    if row["id"] == identifier
-                ),
-                None,
-            )
-            if row is None:
+            row = _review_candidate(session, identity, identifier, profile_revision)
+            if _dismissed_ids(session, identity, [identifier]):
                 raise MemoryError("memory_suggestion_stale")
             return _insert_fact(
                 session,
@@ -144,3 +158,35 @@ def accept_suggestion(
         if getattr(exc.orig, "sqlstate", None) == "23505":
             raise MemoryError("memory_duplicate_or_conflict") from None
         raise
+
+
+def dismiss_suggestion(engine, identity: WorkspaceContext, identifier: UUID, profile_revision: int):
+    with workspace_session(engine, identity) as session:
+        _review_candidate(session, identity, identifier, profile_revision)
+        if (
+            session.scalar(
+                select(facts.c.id).where(
+                    facts.c.id == identifier,
+                    facts.c.workspace_id == identity.workspace_id,
+                    facts.c.owner_id == identity.actor_id,
+                )
+            )
+            is not None
+        ):
+            raise MemoryError("memory_suggestion_stale")
+        session.execute(
+            insert(dismissals)
+            .values(
+                workspace_id=identity.workspace_id,
+                owner_id=identity.actor_id,
+                suggestion_id=identifier,
+                profile_revision=profile_revision,
+            )
+            .on_conflict_do_nothing(
+                index_elements=[
+                    dismissals.c.workspace_id,
+                    dismissals.c.owner_id,
+                    dismissals.c.suggestion_id,
+                ]
+            )
+        )

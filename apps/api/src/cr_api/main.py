@@ -19,6 +19,7 @@ from cr_core.learning_discovery import (
     discovery_topics,
     search_learning_repositories,
 )
+from cr_core.learning_refresh import read_refresh
 from cr_core.memory.service import (
     CorrectFact,
     CreateFact,
@@ -1232,6 +1233,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "profile_revision": context["profile"]["revision"],
             "topics": discovery_topics(context),
         }
+
+    @app.get("/v1/learning-resources/automatic")
+    async def read_automatic_learning_resources(request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(read_refresh, engine, controlled_identity(request))
 
     @app.post("/v1/learning-resources/discover")
     async def discover_learning_resources(

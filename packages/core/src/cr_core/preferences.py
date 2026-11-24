@@ -2,10 +2,10 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 from sqlalchemy import Engine, func, select, text
 
-from cr_core.models import UserPreference
+from cr_core.models import LearningRefresh, UserPreference
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 TimeZone = Literal[
@@ -36,12 +36,25 @@ class TaskReminders(BaseModel):
     interrupted: bool
 
 
+class LearningUpdates(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    enabled: bool
+    notify_new: bool
+
+    @model_validator(mode="after")
+    def require_enabled(self):
+        if self.notify_new and not self.enabled:
+            raise ValueError("New resource reminders require automatic discovery")
+        return self
+
+
 class SavePreferences(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     expected_revision: StrictInt = Field(ge=0, le=100000)
     time_budget_seconds: StrictInt
     timezone: TimeZone
     reminders: TaskReminders | None = None
+    learning_updates: LearningUpdates | None = None
 
     @field_validator("time_budget_seconds")
     @classmethod
@@ -57,6 +70,7 @@ def _view(row: UserPreference | None) -> dict:
         "time_budget_seconds": row.time_budget_seconds if row else 600,
         "timezone": row.timezone if row else "Asia/Shanghai",
         "reminders": _reminders(row),
+        "learning_updates": _learning_updates(row),
         "updated_at": row.updated_at if row else None,
     }
 
@@ -66,6 +80,13 @@ def _reminders(row: UserPreference | None) -> dict[str, bool]:
         "questions": row.remind_questions if row else False,
         "results": row.remind_results if row else False,
         "interrupted": row.remind_interrupted if row else False,
+    }
+
+
+def _learning_updates(row: UserPreference | None) -> dict[str, bool]:
+    return {
+        "enabled": row.learning_auto_enabled if row else False,
+        "notify_new": row.learning_notify_new if row else False,
     }
 
 
@@ -137,6 +158,10 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
         row = _locked_preferences(session, identity)
         revision = row.revision if row else 0
         reminders = payload.reminders.model_dump() if payload.reminders else _reminders(row)
+        current_learning = _learning_updates(row)
+        learning = (
+            payload.learning_updates.model_dump() if payload.learning_updates else current_learning
+        )
         if payload.expected_revision != revision:
             # A lost response may be retried only against the immediately following version.
             if (
@@ -146,6 +171,7 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
                     row.time_budget_seconds == payload.time_budget_seconds
                     and row.timezone == payload.timezone
                     and _reminders(row) == reminders
+                    and current_learning == learning
                 )
             ):
                 return _view(row)
@@ -167,6 +193,14 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
         row.remind_questions = reminders["questions"]
         row.remind_results = reminders["results"]
         row.remind_interrupted = reminders["interrupted"]
+        row.learning_auto_enabled = learning["enabled"]
+        row.learning_notify_new = learning["notify_new"]
+        if current_learning["enabled"] != learning["enabled"]:
+            refresh = session.get(LearningRefresh, (identity.workspace_id, identity.actor_id))
+            if refresh is not None:
+                refresh.claim_id = None
+                refresh.next_due_at = func.now()
+                refresh.new_count = 0
         session.flush()
         session.refresh(row)
         return _view(row)

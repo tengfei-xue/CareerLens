@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
+from cr_core.learning_refresh import refresh
 from cr_core.research.tasks import ResearchTaskError, claim_run, fail_expired_run
 from cr_core.sources.jobs.nowcoder import NowcoderJobAdapter, PlatformUnavailable
 from cr_core.sources.jobs.storage import (
@@ -20,6 +21,18 @@ from cr_worker.app import app
 @lru_cache
 def engine():
     return create_db_engine(get_settings())
+
+
+@app.task(name="cr.learning.refresh", acks_late=True, ignore_result=True)
+@personal_data_operation()
+def refresh_learning_resources(payload: dict) -> str:
+    if not isinstance(payload, dict) or set(payload) != {"workspace_id", "actor_id"}:
+        raise ValueError("Invalid learning refresh message")
+    try:
+        identity = WorkspaceContext(UUID(payload["workspace_id"]), UUID(payload["actor_id"]))
+    except (TypeError, ValueError, AttributeError):
+        raise ValueError("Invalid learning refresh identity") from None
+    return refresh(engine(), identity)
 
 
 @app.task(bind=True, name="cr.infrastructure.check", max_retries=1)

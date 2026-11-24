@@ -585,6 +585,8 @@ class UserPreference(Base):
     remind_questions: Mapped[bool] = mapped_column(server_default=text("false"))
     remind_results: Mapped[bool] = mapped_column(server_default=text("false"))
     remind_interrupted: Mapped[bool] = mapped_column(server_default=text("false"))
+    learning_auto_enabled: Mapped[bool] = mapped_column(server_default=text("false"))
+    learning_notify_new: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (
@@ -596,10 +598,33 @@ class UserPreference(Base):
         CheckConstraint("revision BETWEEN 1 AND 100001", name="ck_user_preferences_revision"),
         CheckConstraint("time_budget_seconds IN (600,1200)", name="ck_user_preferences_budget"),
         CheckConstraint(
+            "NOT learning_notify_new OR learning_auto_enabled", name="ck_learning_notify_enabled"
+        ),
+        CheckConstraint(
             "timezone IN ('Asia/Shanghai','Asia/Hong_Kong','Asia/Tokyo','UTC',"
             "'America/Los_Angeles','America/New_York','Europe/London')",
             name="ck_user_preferences_timezone",
         ),
+    )
+
+
+class LearningRefresh(Base):
+    __tablename__ = "learning_refreshes"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    next_due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    claim_id: Mapped[UUID | None]
+    result: Mapped[dict | None] = mapped_column(JSONB)
+    failed: Mapped[bool] = mapped_column(server_default=text("false"))
+    new_count: Mapped[int] = mapped_column(server_default=text("0"))
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["user_preferences.workspace_id", "user_preferences.owner_id"],
+            name="fk_learning_refresh_owner",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("new_count BETWEEN 0 AND 8", name="ck_learning_refresh_new_count"),
     )
 
 

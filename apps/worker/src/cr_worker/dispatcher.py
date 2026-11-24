@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
+from cr_core.learning_refresh import SCAN_INTERVAL, refresh_due
 from cr_core.research.tasks import dispatch_one, schedule_expired_research_deliveries
 from cr_core.sources.jobs.storage import dispatch_one_discovery
 from cr_core.tenancy import WorkspaceContext
@@ -66,6 +67,7 @@ def run_dispatch_loop(
     stop_event,
     *,
     send_discovery=None,
+    send_learning=None,
     poll_interval=1,
     enable_recovery=False,
 ):
@@ -74,6 +76,7 @@ def run_dispatch_loop(
     if not identities:
         raise RuntimeError("At least one dispatcher target is required")
     next_recovery_scan = {identity: 0.0 for identity in identities}
+    next_learning_scan = dict.fromkeys(identities, 0.0)
     target_index = 0
     while not stop_event.is_set():
         dispatched = False
@@ -93,6 +96,15 @@ def run_dispatch_loop(
                 owner=owner,
             )
             dispatched = dispatched or job_dispatched
+            if send_learning and now >= next_learning_scan[identity]:
+                next_learning_scan[identity] = now + SCAN_INTERVAL.total_seconds()
+                if refresh_due(engine, identity):
+                    send_learning(
+                        {
+                            "workspace_id": str(identity.workspace_id),
+                            "actor_id": str(identity.actor_id),
+                        }
+                    )
         except Exception as exc:
             failed = True
             logger.warning("outbox_dispatch_failed error_type=%s", type(exc).__name__)
@@ -130,6 +142,15 @@ def main() -> None:
             retry=False,
         )
 
+    def send_learning(payload):
+        celery_app.send_task(
+            "cr.learning.refresh",
+            args=[payload],
+            queue="cr-infrastructure",
+            retry=False,
+            expires=int(SCAN_INTERVAL.total_seconds()),
+        )
+
     owner = f"{socket.gethostname()}:{uuid4()}"
     try:
         run_dispatch_loop(
@@ -140,6 +161,7 @@ def main() -> None:
             stop_event,
             poll_interval=POLL_INTERVAL_SECONDS,
             send_discovery=send_discovery,
+            send_learning=send_learning,
             enable_recovery=recovery_enabled(),
         )
     finally:

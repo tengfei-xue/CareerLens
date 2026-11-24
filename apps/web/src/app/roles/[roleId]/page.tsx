@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import PageHeader from "../../../components/ui/page-header";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
-import { RoleApiError, type RolePreparationContext, type RoleRecord, fetchRolePreparationContext, fetchRoles } from "../../../lib/roles-api";
+import { RoleApiError, roleContextMatches, type RolePreparationContext, type RoleRecord, fetchRolePreparationContext, fetchRoles } from "../../../lib/roles-api";
 
 export default function RolePreparationPage() {
   const params = useParams<{ roleId: string }>();
@@ -15,13 +15,18 @@ export default function RolePreparationPage() {
   const [loading, setLoading] = useState(true);
   const [rolesError, setRolesError] = useState(false);
   const [error, setError] = useState<"profile" | "role" | "service" | null>(null);
+  const requestGeneration = useRef(0);
   const load = useCallback(async () => {
+    const generation = ++requestGeneration.current;
+    const requestedRoleId = roleId;
     setLoading(true);
     setError(null);
+    setContext(null);
     const [rolesResult, contextResult] = await Promise.allSettled([
       fetchRoles(),
-      fetchRolePreparationContext(roleId),
+      fetchRolePreparationContext(requestedRoleId),
     ]);
+    if (generation !== requestGeneration.current) return;
     if (rolesResult.status === "fulfilled") {
       setRoles(rolesResult.value);
       setRolesError(false);
@@ -29,7 +34,12 @@ export default function RolePreparationPage() {
       setRolesError(true);
     }
     if (contextResult.status === "fulfilled") {
-      setContext(contextResult.value);
+      if (roleContextMatches(requestedRoleId, contextResult.value)) {
+        setContext(contextResult.value);
+      } else {
+        setContext(null);
+        setError("role");
+      }
     } else {
       const cause = contextResult.reason;
       setContext(null);
@@ -42,11 +52,16 @@ export default function RolePreparationPage() {
         setError("service");
       }
     }
-    setLoading(false);
+    if (generation === requestGeneration.current) setLoading(false);
   }, [roleId]);
-  useEffect(() => { void load(); }, [load]);
-  const role = context?.role ?? null;
-  const comparison = context?.comparison ?? null;
+  useEffect(() => {
+    void load();
+    return () => { requestGeneration.current += 1; };
+  }, [load]);
+  const contextMatches = roleContextMatches(roleId, context);
+  const currentContext = contextMatches ? context : null;
+  const role = currentContext?.role ?? null;
+  const comparison = currentContext?.comparison ?? null;
   const focus = (comparison?.requirements ?? []).flatMap((item) => {
     const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name);
     return unmentioned?.length ? [{ line: item.line, text: unmentioned.join("、") }]
@@ -56,7 +71,7 @@ export default function RolePreparationPage() {
   return <div className="role-match-page">
     <PageHeader eyebrow={<Link href="/roles">返回目标岗位</Link>} title="岗位匹配与能力差距"
       subtitle="每个岗位分别与个人背景对照，帮助你确定下一步准备重点。" />
-    {loading ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
+    {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
     {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}>
       保存工作、项目或学习经历后，系统才能逐项对照岗位要求。
     </EmptyState> : null}

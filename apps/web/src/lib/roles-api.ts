@@ -222,6 +222,10 @@ export type RolePreparationContext = {
   comparison: RoleProfileComparison;
 };
 
+export function roleContextMatches(roleId: string, context: RolePreparationContext | null): boolean {
+  return context !== null && context.role.id === roleId && context.comparison.role_id === roleId;
+}
+
 export type PreparationDeliverable =
   | "gap_report"
   | "skill_recommendations"

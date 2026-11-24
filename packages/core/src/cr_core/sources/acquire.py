@@ -1,4 +1,4 @@
-"""One allowed HTTPS origin/repository, immutable Markdown paths, no redirects/proxies.
+"""One allowed HTTPS origin and reviewed sources, immutable Markdown paths, no redirects/proxies.
 
 The socket connects to a validated numeric address, while TLS and Host retain the
 allowed hostname. No second DNS resolution can redirect the connection elsewhere.
@@ -26,8 +26,13 @@ from cr_core.sources.snapshot import (
 )
 
 HOST = "raw.githubusercontent.com"
-# Explicit v1 policy: additions require a code/policy version change and rights review.
-REPOSITORIES = frozenset({("langchain-ai", "langgraph")})
+# Keep the existing LangGraph contract. New sources require review at the file and commit level.
+_PINNED_DOCUMENTS = frozenset(
+    {
+        "/react/react/89d7b2b4afda0e557dca094fa571779259e853db/README.md",
+        "/spring-projects/spring-petclinic/500158f732419217507c7656904b8e6aa1bcc0d6/README.md",
+    }
+)
 
 
 def validate_url(url: str) -> SourceIdentity:
@@ -53,7 +58,7 @@ def validate_url(url: str) -> SourceIdentity:
     parts = path.split("/")
     if (
         len(parts) < 5
-        or (parts[1], parts[2]) not in REPOSITORIES
+        or (parts[1:3] != ["langchain-ai", "langgraph"] and path not in _PINNED_DOCUMENTS)
         or not re.fullmatch(r"[0-9a-f]{40}", parts[3])
         or any(p in {"", ".", ".."} for p in parts[1:])
         or any(ord(c) < 32 or ord(c) == 127 or c in "\\%?#" for c in path)

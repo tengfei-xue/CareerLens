@@ -10,6 +10,7 @@ import { rowGoal, rowStatusValue, useTrackedTasks, type TrackedRow } from "../co
 import { readLedger, type LedgerEntry } from "../lib/task-ledger";
 import { readSessionProfilePlanId, readSessionTaskId } from "../lib/task-session";
 import ScheduleOverview from "../components/schedule-overview";
+import TaskRemindersOverview from "../components/task-reminders-overview";
 
 function primaryAction(row: TrackedRow): { href: string; label: string } {
   const status = rowStatusValue(row);
@@ -129,6 +130,8 @@ export default function OverviewPage() {
           </div>
         </section>
       ) : null}
+
+      <TaskRemindersOverview />
 
       <div className="overview-workspace-grid">
         <Panel title="接下来准备安排" headAction={<Link className="section-link" href="/preparation">查看准备计划 <Icon name="chevron" size={13} /></Link>}>

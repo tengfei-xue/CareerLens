@@ -5,13 +5,14 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import PageHeader from "../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import {
-  DEFAULT_PREFERENCES, fetchPreferences, formatPreferenceTime, PreferencesApiError, savePreferences, TIMEZONES,
-  type DisplayTimezone, type Preferences, type PreferenceValues,
+  DEFAULT_PREFERENCES, DEFAULT_REMINDERS, fetchPreferences, formatPreferenceTime, PreferencesApiError, savePreferences,
+  TIMEZONES, type DisplayTimezone, type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
 export default function SettingsPage() {
   const [saved, setSaved] = useState<Preferences | null>(null);
   const [draft, setDraft] = useState<PreferenceValues>(DEFAULT_PREFERENCES);
+  const [draftReminders, setDraftReminders] = useState<TaskReminderPreferences>(DEFAULT_REMINDERS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -19,7 +20,13 @@ export default function SettingsPage() {
   const [notice, setNotice] = useState("");
   const [now] = useState(() => new Date().toISOString());
   const busy = useRef(false);
-  const dirty = Boolean(saved && (saved.time_budget_seconds !== draft.time_budget_seconds || saved.timezone !== draft.timezone));
+  const dirty = Boolean(saved && (
+    saved.time_budget_seconds !== draft.time_budget_seconds ||
+    saved.timezone !== draft.timezone ||
+    saved.reminders.questions !== draftReminders.questions ||
+    saved.reminders.results !== draftReminders.results ||
+    saved.reminders.interrupted !== draftReminders.interrupted
+  ));
 
   const load = useCallback(async () => {
     if (busy.current) return;
@@ -27,6 +34,7 @@ export default function SettingsPage() {
     try {
       const value = await fetchPreferences();
       setSaved(value); setDraft({ time_budget_seconds: value.time_budget_seconds, timezone: value.timezone });
+      setDraftReminders({ ...value.reminders });
       setConflict(false); setNotice("");
     } catch { setError("暂时无法读取使用偏好。请重新读取后再保存，避免覆盖已有设置。"); }
     finally { busy.current = false; setLoading(false); }
@@ -51,8 +59,9 @@ export default function SettingsPage() {
     if (!saved || busy.current || !dirty || conflict) return;
     busy.current = true; setSaving(true); setError(null); setNotice("");
     try {
-      const result = await savePreferences(saved.revision, draft);
+      const result = await savePreferences(saved.revision, draft, draftReminders);
       setSaved(result); setDraft({ time_budget_seconds: result.time_budget_seconds, timezone: result.timezone });
+      setDraftReminders({ ...result.reminders });
       setNotice("使用偏好已保存");
     } catch (cause) {
       const collided = cause instanceof PreferencesApiError && cause.status === 409;
@@ -61,6 +70,9 @@ export default function SettingsPage() {
     } finally { busy.current = false; setSaving(false); }
   }
   function change(values: Partial<PreferenceValues>) { setDraft((value) => ({ ...value, ...values })); setNotice(""); }
+  function changeReminder(key: keyof TaskReminderPreferences, checked: boolean) {
+    setDraftReminders((value) => ({ ...value, [key]: checked })); setNotice("");
+  }
   function reload() { if (!dirty || window.confirm("重新读取将放弃当前未保存的修改，是否继续？")) void load(); }
 
   return <>
@@ -79,8 +91,17 @@ export default function SettingsPage() {
       </section>
       <section className="settings-section" aria-labelledby="notifications-heading">
         <h2 id="notifications-heading">任务提醒</h2>
-        <div className="settings-muted-row"><span>需要补充信息、成果生成与任务中断</span><span className="settings-unavailable">暂未启用通知服务</span></div>
-        <p>你可以在<Link href="/research/history">准备任务</Link>查看进展与待处理事项。</p>
+        <div className="settings-row">
+          <span className="settings-field-label" id="task-reminders-label">提醒我</span>
+          <div>
+            <fieldset className="settings-radio-group" aria-labelledby="task-reminders-label" aria-describedby="task-reminders-hint" disabled={saving || loading}>
+              <label><input type="checkbox" checked={draftReminders.questions} onChange={(event) => changeReminder("questions", event.target.checked)} />需要我补充信息</label>
+              <label><input type="checkbox" checked={draftReminders.results} onChange={(event) => changeReminder("results", event.target.checked)} />准备成果已生成</label>
+              <label><input type="checkbox" checked={draftReminders.interrupted} onChange={(event) => changeReminder("interrupted", event.target.checked)} />任务中断</label>
+            </fieldset>
+            <p id="task-reminders-hint">勾选后，相关待办会显示在<Link href="/">工作台</Link>，不会发送站外通知。</p>
+          </div>
+        </div>
       </section>
       <section className="settings-section" aria-labelledby="resources-heading">
         <h2 id="resources-heading">学习资料更新</h2>
@@ -94,7 +115,7 @@ export default function SettingsPage() {
       </section>
       <footer className="settings-actions">
         <button className="btn btn-primary" type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</button>
-        <button className="btn btn-secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟和中国标准时间，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</button>
+        <button className="btn btn-secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间和全部任务提醒关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</button>
         <span className={"settings-save-state" + (dirty ? " is-dirty" : "")} role="status" aria-live="polite">{notice || (dirty ? "有未保存的修改" : saved.updated_at ? "上次保存 " + formatPreferenceTime(saved.updated_at, saved.timezone) : "正在使用默认偏好")}</span>
       </footer>
     </form> : null}

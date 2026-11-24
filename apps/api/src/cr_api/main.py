@@ -857,7 +857,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     class ReviewMemorySuggestion(BaseModel):
         model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-        profile_revision: StrictInt = Field(ge=1)
+        profile_revision: StrictInt = Field(ge=0, le=100000)
 
     def require_memory(request: Request) -> None:
         require_local_host(request)
@@ -882,11 +882,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @memory_routes.get("/v1/memory/suggestions")
-    async def read_memory_suggestions(request: Request):
+    async def read_memory_suggestions(request: Request, include_task_answers: bool = False):
         require_memory(request)
         try:
             return await run_in_threadpool(
-                list_suggestions, memory_engine, controlled_identity(request)
+                list_suggestions,
+                memory_engine,
+                controlled_identity(request),
+                include_task_answers=include_task_answers,
             )
         except (HTTPException, PermissionError):
             raise

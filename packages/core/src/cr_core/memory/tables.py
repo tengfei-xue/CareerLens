@@ -30,5 +30,7 @@ dismissals = Table(
     Column("workspace_id", UUID, primary_key=True),
     Column("owner_id", UUID, primary_key=True),
     Column("suggestion_id", UUID, primary_key=True),
-    Column("profile_revision", Integer, nullable=False),
+    Column("profile_revision", Integer),
+    Column("task_run_id", UUID),
+    Column("task_batch_no", Integer),
 )

@@ -1,5 +1,6 @@
-"""Pending suggestions derived from the owner's current saved profile."""
+"""Pending suggestions derived from the owner's saved profile and submitted answers."""
 
+import re
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from sqlalchemy import or_, select, text
@@ -13,6 +14,11 @@ from cr_core.profile import PROFILE_SCHEMA
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 MAX_SUGGESTIONS = 8
+MAX_TASK_BATCHES = 16
+_SENSITIVE = re.compile(
+    r"-----BEGIN .*PRIVATE KEY|\b(?:password|api_key|secret_key)\s*[:=]|\bsk-[A-Za-z0-9]{20,}",
+    re.I,
+)
 
 
 def _nonblank(value):
@@ -72,6 +78,54 @@ def _latest_profile(session, identity: WorkspaceContext):
     )
 
 
+def task_answer_suggestions(identity: WorkspaceContext, batches):
+    for batch in batches:
+        for answer in batch["answers_json"]:
+            if not isinstance(answer, dict) or answer.get("status") != "has_experience":
+                continue
+            statement = _nonblank(answer.get("detail"))
+            question_id = answer.get("question_id")
+            if (
+                not 1 <= len(statement) <= 500
+                or "\x00" in statement
+                or _SENSITIVE.search(statement)
+                or not isinstance(question_id, str)
+                or not re.fullmatch(r"[a-f0-9]{24}", question_id)
+            ):
+                continue
+            identifier = uuid5(
+                NAMESPACE_URL,
+                f"cr:memory:answer:{identity.workspace_id}:{identity.actor_id}:"
+                f"{batch['run_id']}:{batch['batch_no']}:{question_id}",
+            )
+            yield {
+                "id": identifier,
+                "source": "task_answer",
+                "statement": statement,
+                "task_id": batch["task_id"],
+                "task_run_id": batch["run_id"],
+                "task_batch_no": batch["batch_no"],
+            }
+
+
+def _task_candidates(session, identity):
+    batches = session.execute(
+        text("""SELECT q.task_id,q.run_id,q.batch_no,q.answers_json
+                FROM public.task_user_questions q
+                WHERE q.workspace_id=:workspace AND q.owner_id=:actor
+                  AND q.submitted_at IS NOT NULL
+                ORDER BY q.submitted_at DESC,q.run_id,q.batch_no DESC LIMIT :limit"""),
+        {"workspace": identity.workspace_id, "actor": identity.actor_id, "limit": MAX_TASK_BATCHES},
+    ).mappings()
+    return list(task_answer_suggestions(identity, batches))
+
+
+def _profile_candidates(identity, profile):
+    if profile is None or profile.schema_version != PROFILE_SCHEMA:
+        return []
+    return profile_suggestions(identity, profile.content_json)
+
+
 def _dismissed_ids(session, identity, identifiers):
     return set(
         session.scalars(
@@ -91,26 +145,22 @@ def _review_candidate(session, identity, identifier, profile_revision):
         {"key": f"{identity.workspace_id}:{identity.actor_id}"},
     )
     profile = _latest_profile(session, identity)
-    if (
-        profile is not None
-        and profile.schema_version == PROFILE_SCHEMA
-        and profile.revision == profile_revision
-    ):
-        for row in profile_suggestions(identity, profile.content_json):
-            if row["id"] == identifier:
-                return row
+    if (profile.revision if profile else 0) == profile_revision:
+        for rows in (_profile_candidates(identity, profile), _task_candidates(session, identity)):
+            for row in rows:
+                if row["id"] == identifier:
+                    return row
     raise MemoryError("memory_suggestion_stale")
 
 
-def list_suggestions(engine, identity: WorkspaceContext) -> dict:
+def list_suggestions(engine, identity: WorkspaceContext, *, include_task_answers=False) -> dict:
     with workspace_session(engine, identity, read_only=True) as session:
         profile = _latest_profile(session, identity)
-        if profile is None:
-            return {"profile_revision": 0, "suggestions": []}
+        profile_rows = _profile_candidates(identity, profile)
         rows = (
-            profile_suggestions(identity, profile.content_json)
-            if profile.schema_version == PROFILE_SCHEMA
-            else []
+            profile_rows[:4] + _task_candidates(session, identity) + profile_rows[4:]
+            if include_task_answers
+            else profile_rows
         )
         if rows:
             existing = session.execute(
@@ -127,12 +177,19 @@ def list_suggestions(engine, identity: WorkspaceContext) -> dict:
                 session, identity, [row["id"] for row in rows]
             )
             known_statements = {row.statement for row in existing}
-            rows = [
-                row
-                for row in rows
-                if row["id"] not in known_ids and row["statement"] not in known_statements
-            ]
-        return {"profile_revision": profile.revision, "suggestions": rows}
+        else:
+            known_ids, known_statements = set(), set()
+        visible = []
+        for row in rows:
+            if row["id"] in known_ids or row["statement"] in known_statements:
+                continue
+            known_statements.add(row["statement"])
+            visible.append(
+                {k: v for k, v in row.items() if k not in {"task_run_id", "task_batch_no"}}
+            )
+            if len(visible) == MAX_SUGGESTIONS:
+                break
+        return {"profile_revision": profile.revision if profile else 0, "suggestions": visible}
 
 
 def accept_suggestion(
@@ -162,7 +219,7 @@ def accept_suggestion(
 
 def dismiss_suggestion(engine, identity: WorkspaceContext, identifier: UUID, profile_revision: int):
     with workspace_session(engine, identity) as session:
-        _review_candidate(session, identity, identifier, profile_revision)
+        row = _review_candidate(session, identity, identifier, profile_revision)
         if (
             session.scalar(
                 select(facts.c.id).where(
@@ -180,7 +237,9 @@ def dismiss_suggestion(engine, identity: WorkspaceContext, identifier: UUID, pro
                 workspace_id=identity.workspace_id,
                 owner_id=identity.actor_id,
                 suggestion_id=identifier,
-                profile_revision=profile_revision,
+                profile_revision=None if row["source"] == "task_answer" else profile_revision,
+                task_run_id=row.get("task_run_id"),
+                task_batch_no=row.get("task_batch_no"),
             )
             .on_conflict_do_nothing(
                 index_elements=[

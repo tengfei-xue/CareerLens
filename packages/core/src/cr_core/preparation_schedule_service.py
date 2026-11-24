@@ -10,6 +10,13 @@ from pydantic import Field, TypeAdapter, model_validator
 from sqlalchemy import Engine, func, select, text
 
 from cr_core.models import PreparationSchedule
+from cr_core.preparation import (
+    PreparationError,
+    compare_role_to_profile,
+    focus_requirement_sha256s,
+    load_current_role_profile,
+    requirement_sha256,
+)
 from cr_core.preparation_schedule import (
     Availability,
     ScheduleContract,
@@ -26,11 +33,17 @@ class ScheduleError(ValueError):
     pass
 
 
+class FocusReference(ScheduleContract):
+    role_id: UUID
+    requirement_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class StoredItem(ScheduleItem):
     instructions: str = Field(default="", max_length=16000)
     completion_note: str = Field(default="", max_length=1000)
     source_task_id: UUID | None = None
     source_report_id: UUID | None = None
+    focus: FocusReference | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def consistent_source_and_completion(self):
@@ -42,7 +55,17 @@ class StoredItem(ScheduleItem):
             raise ValueError("report suggestions require a saved report binding")
         if self.origin == "manual" and (self.source_task_id or self.source_report_id):
             raise ValueError("manual actions cannot claim a report origin")
+        if self.origin == "manual" and self.focus is not None:
+            raise ValueError("manual actions cannot claim role focus")
         return self
+
+
+class RoleFocus(ScheduleContract):
+    role_id: UUID
+    role_revision: int = Field(ge=1, le=100000)
+    role_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    profile_revision: int = Field(ge=1, le=100000)
+    profile_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class Versioned(ScheduleContract):
@@ -87,6 +110,7 @@ class ChangeItem(Versioned):
 
 class PreviewRequest(Versioned):
     availability: Availability
+    role_focus: RoleFocus | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class ApplyPreview(PreviewRequest):
@@ -237,16 +261,57 @@ def change_schedule_item(
         return _view(row, now)
 
 
-def _preview(row, identity, availability, now):
+def _role_focus_hashes(session, identity, role_focus: RoleFocus) -> set[str]:
+    try:
+        role, profile = load_current_role_profile(session, identity, role_focus.role_id)
+    except PreparationError as exc:
+        if str(exc) == "role_not_found":
+            raise ScheduleError("schedule_role_not_found") from exc
+        if str(exc) == "profile_not_found":
+            raise ScheduleError("schedule_profile_not_found") from exc
+        raise
+    if (
+        role["revision"] != role_focus.role_revision
+        or role["content_sha256"] != role_focus.role_sha256
+        or profile["revision"] != role_focus.profile_revision
+        or profile["content_sha256"] != role_focus.profile_sha256
+    ):
+        raise ScheduleError("schedule_role_focus_stale")
+    return set(focus_requirement_sha256s(compare_role_to_profile(profile, role)))
+
+
+def _preview(session, row, identity, availability, now, role_focus: RoleFocus | None = None):
     today = local_day(now, availability.timezone)
     items = _items(row)
-    preview = preview_schedule(availability, items, today=today)
+    focused_item_ids = None
+    if role_focus is not None:
+        focus_hashes = _role_focus_hashes(
+            session,
+            identity,
+            role_focus,
+        )
+        focused_item_ids = [
+            item.id
+            for item in items
+            if not item.protected
+            and item.focus is not None
+            and item.focus.role_id == role_focus.role_id
+            and item.focus.requirement_sha256 in focus_hashes
+        ]
+    preview = preview_schedule(
+        availability,
+        items,
+        today=today,
+        focused_item_ids=focused_item_ids,
+    )
     result = {
         "revision": row.revision if row else 0,
         "today": today.isoformat(),
         "availability": availability.model_dump(mode="json"),
         **preview.model_dump(mode="json"),
     }
+    if role_focus is not None:
+        result["role_focus"] = role_focus.model_dump(mode="json")
     # Preserve StoredItem metadata: Pydantic intentionally narrows nested subclass dumps.
     result["items"] = [item.model_dump(mode="json") for item in preview.items]
     binding = {**result, "workspace": str(identity.workspace_id), "owner": str(identity.actor_id)}
@@ -261,22 +326,63 @@ def preview_plan(engine: Engine, identity: WorkspaceContext, payload: PreviewReq
         row = session.get(PreparationSchedule, (identity.workspace_id, identity.actor_id))
         if (row.revision if row else 0) != payload.expected_revision:
             raise ScheduleError("schedule_revision_conflict")
-        return _preview(row, identity, payload.availability, now or datetime.now(timezone.utc))
+        return _preview(
+            session,
+            row,
+            identity,
+            payload.availability,
+            now or datetime.now(timezone.utc),
+            payload.role_focus,
+        )
 
 
 def apply_plan_preview(
     engine: Engine, identity: WorkspaceContext, payload: ApplyPreview, *, now=None
 ):
     with workspace_session(engine, identity) as session:
+        if payload.role_focus is not None:
+            # Role and profile writers share this lock. Keep both revisions stable through save.
+            session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                {"key": f"{identity.workspace_id}:{identity.actor_id}"},
+            )
         row = _locked(session, identity, payload.expected_revision)
         # A contended owner lock can cross midnight; bind to the day at write time.
         now = now or datetime.now(timezone.utc)
-        preview = _preview(row, identity, payload.availability, now)
+        preview = _preview(session, row, identity, payload.availability, now, payload.role_focus)
         if preview["preview_digest"] != payload.preview_digest:
             raise ScheduleError("schedule_preview_expired")
         items = TypeAdapter(list[StoredItem]).validate_json(json.dumps(preview["items"]))
         row = _save(session, identity, row, items, payload.availability)
         return _view(row, now)
+
+
+def _report_role_id(session, identity, preparation: PreparationReport) -> UUID:
+    row = (
+        session.execute(
+            text("""
+            SELECT role_id,snapshot_json,snapshot_sha256
+            FROM interview_preparation_plans
+            WHERE workspace_id=:workspace AND owner_id=:actor AND id=:plan
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "actor": identity.actor_id,
+                "plan": preparation.draft_id,
+            },
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if (
+        row is None
+        or row["snapshot_sha256"] != preparation.draft_digest
+        or not isinstance(row["snapshot_json"], dict)
+        or not isinstance(row["snapshot_json"].get("role"), dict)
+        or row["snapshot_json"]["role"].get("id") != str(row["role_id"])
+    ):
+        raise ScheduleError("schedule_report_not_found")
+    return row["role_id"]
 
 
 def import_report_actions(
@@ -298,21 +404,38 @@ def import_report_actions(
     }
     with workspace_session(engine, identity) as session:
         row = _locked(session, identity, payload.expected_revision)
+        role_id = _report_role_id(session, identity, preparation)
         items = _items(row)
-        existing = {item.id for item in items}
         prior_report_items = [item for item in items if item.source_task_id == payload.task_id]
+        item_by_id = {item.id: item for item in items}
         additions = []
+        backfilled = []
         for section in preparation.sections:
             for focus in section.items:
                 key = f"{section.kind}:{focus.requirement_line}"
                 item_id = uuid5(payload.task_id, key)
                 # The frozen task owns the recommendation across report revisions.
                 # Recognize old report-based IDs too, including removal tombstones.
-                if item_id in existing or any(
-                    item.source_report_id is not None
-                    and item.id == uuid5(item.source_report_id, key)
-                    for item in prior_report_items
-                ):
+                existing_item = item_by_id.get(item_id)
+                if existing_item is None:
+                    existing_item = next(
+                        (
+                            item
+                            for item in prior_report_items
+                            if item.source_report_id is not None
+                            and item.id == uuid5(item.source_report_id, key)
+                        ),
+                        None,
+                    )
+                focus_reference = FocusReference(
+                    role_id=role_id,
+                    requirement_sha256=requirement_sha256(focus.requirement),
+                )
+                if existing_item is not None:
+                    if existing_item.focus is None:
+                        upgraded = existing_item.model_copy(update={"focus": focus_reference})
+                        backfilled.append(upgraded)
+                        item_by_id[upgraded.id] = upgraded
                     continue
                 additions.append(
                     StoredItem(
@@ -325,9 +448,13 @@ def import_report_actions(
                         status="suggested",
                         source_task_id=payload.task_id,
                         source_report_id=report_id,
+                        focus=focus_reference,
                     )
                 )
-        if not additions:
+                item_by_id[additions[-1].id] = additions[-1]
+        if not additions and not backfilled:
             return {**_view(row, datetime.now(timezone.utc)), "imported_count": 0}
-        row = _save(session, identity, row, [*items, *additions], _availability(row))
+        saved_items = [item_by_id.get(item.id, item) for item in items]
+        saved_items.extend(additions)
+        row = _save(session, identity, row, saved_items, _availability(row))
         return {**_view(row, datetime.now(timezone.utc)), "imported_count": len(additions)}

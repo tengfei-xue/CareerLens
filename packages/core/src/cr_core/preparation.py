@@ -109,6 +109,34 @@ def _digest(value: object) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def requirement_sha256(text: str) -> str:
+    return _digest({"requirement": text})
+
+
+def focus_requirement_sha256s(comparison: dict[str, object], *, limit: int = 3) -> tuple[str, ...]:
+    if not 1 <= limit <= 20:
+        raise ValueError("focus limit must be between 1 and 20")
+    hashes = []
+    requirements = comparison.get("requirements")
+    if not isinstance(requirements, list):
+        return ()
+    for requirement in requirements:
+        if not isinstance(requirement, dict):
+            continue
+        coverage = requirement.get("skill_coverage")
+        has_unmentioned_skill = isinstance(coverage, list) and any(
+            isinstance(skill, dict) and skill.get("mentioned") is False for skill in coverage
+        )
+        if requirement.get("status") != "not_mentioned" and not has_unmentioned_skill:
+            continue
+        text = requirement.get("text")
+        if isinstance(text, str):
+            hashes.append(requirement_sha256(text))
+            if len(hashes) == limit:
+                break
+    return tuple(hashes)
+
+
 def _profile_entries(content: object) -> list[dict[str, str]]:
     if not isinstance(content, dict):
         return []
@@ -243,42 +271,49 @@ def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[st
     }
 
 
+def load_current_role_profile(
+    session, identity: WorkspaceContext, role_id: UUID
+) -> tuple[dict[str, object], dict[str, object]]:
+    role = (
+        session.execute(
+            text("""
+            SELECT role_id AS id,revision,title,company,location,source_kind,source_url,
+                   description,content_sha256,archived,created_at
+            FROM role_versions
+            WHERE workspace_id=:workspace AND owner_id=:actor AND role_id=:role
+            ORDER BY revision DESC LIMIT 1
+            """),
+            {"workspace": identity.workspace_id, "actor": identity.actor_id, "role": role_id},
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if role is None or role["archived"]:
+        raise PreparationError("role_not_found")
+    profile = (
+        session.execute(
+            text("""
+            SELECT id,revision,schema_version,content_json AS content,content_sha256,created_at
+            FROM profile_versions
+            WHERE workspace_id=:workspace AND owner_id=:actor
+            ORDER BY revision DESC LIMIT 1
+            """),
+            {"workspace": identity.workspace_id, "actor": identity.actor_id},
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if profile is None:
+        raise PreparationError("profile_not_found")
+    return dict(role), dict(profile)
+
+
 def get_role_profile_comparison(
     engine: Engine, identity: WorkspaceContext, role_id: UUID
 ) -> dict[str, object]:
     with workspace_session(engine, identity, read_only=True) as session:
-        role = (
-            session.execute(
-                text("""
-                SELECT role_id AS id,revision,title,company,location,source_kind,source_url,
-                       description,content_sha256,archived,created_at
-                FROM role_versions
-                WHERE workspace_id=:workspace AND owner_id=:actor AND role_id=:role
-                ORDER BY revision DESC LIMIT 1
-                """),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id, "role": role_id},
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if role is None or role["archived"]:
-            raise PreparationError("role_not_found")
-        profile = (
-            session.execute(
-                text("""
-                SELECT revision,content_json AS content,content_sha256
-                FROM profile_versions
-                WHERE workspace_id=:workspace AND owner_id=:actor
-                ORDER BY revision DESC LIMIT 1
-                """),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id},
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if profile is None:
-            raise PreparationError("profile_not_found")
-        return compare_role_to_profile(dict(profile), dict(role))
+        role, profile = load_current_role_profile(session, identity, role_id)
+        return compare_role_to_profile(profile, role)
 
 
 def get_role_preparation_context(
@@ -286,39 +321,7 @@ def get_role_preparation_context(
 ) -> dict[str, object]:
     """Read the role and profile revisions used by setup from one DB snapshot."""
     with workspace_session(engine, identity, read_only=True) as session:
-        role = (
-            session.execute(
-                text("""
-                SELECT role_id AS id,revision,title,company,location,source_kind,source_url,
-                       description,content_sha256,archived,created_at
-                FROM role_versions
-                WHERE workspace_id=:workspace AND owner_id=:actor AND role_id=:role
-                ORDER BY revision DESC LIMIT 1
-                """),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id, "role": role_id},
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if role is None or role["archived"]:
-            raise PreparationError("role_not_found")
-        profile = (
-            session.execute(
-                text("""
-                SELECT id,revision,schema_version,content_json AS content,content_sha256,created_at
-                FROM profile_versions
-                WHERE workspace_id=:workspace AND owner_id=:actor
-                ORDER BY revision DESC LIMIT 1
-                """),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id},
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if profile is None:
-            raise PreparationError("profile_not_found")
-        role_value = dict(role)
-        profile_value = dict(profile)
+        role_value, profile_value = load_current_role_profile(session, identity, role_id)
         return {
             "schema_version": "role-preparation-context-v1",
             "role": role_value,

@@ -758,7 +758,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         code = str(exc)
         status = (
             404
-            if code in {"schedule_item_not_found", "schedule_report_not_found"}
+            if code
+            in {"schedule_item_not_found", "schedule_report_not_found", "schedule_role_not_found"}
             else (
                 409
                 if code
@@ -767,6 +768,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "schedule_preview_expired",
                     "schedule_item_exists",
                     "schedule_invalid_transition",
+                    "schedule_profile_not_found",
+                    "schedule_role_focus_stale",
                 }
                 else 422
             )

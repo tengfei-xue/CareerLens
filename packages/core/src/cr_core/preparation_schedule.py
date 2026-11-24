@@ -1,5 +1,6 @@
 """Pure, bounded schedule previews. Persisting or accepting a preview is separate."""
 
+from collections.abc import Collection
 from datetime import date, datetime, timedelta
 from typing import Literal, get_args
 from uuid import UUID
@@ -13,7 +14,7 @@ from cr_core.preferences import TimeZone
 class ScheduleContract(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True, hide_input_in_errors=True)
 
-    @field_validator("id", "task_id", check_fields=False, mode="before")
+    @field_validator("id", "task_id", "role_id", check_fields=False, mode="before")
     @classmethod
     def transport_uuid(cls, value):
         if isinstance(value, str):
@@ -92,6 +93,9 @@ class SchedulePreview(ScheduleContract):
     changes: list[ScheduleChange]
     unscheduled: list[UnscheduledItem]
     conflicts: list[CapacityConflict]
+    focused_item_ids: list[UUID] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 def local_day(now: datetime, timezone: TimeZone) -> date:
@@ -104,9 +108,13 @@ def local_day(now: datetime, timezone: TimeZone) -> date:
 
 
 def preview_schedule(
-    availability: Availability, items: list[ScheduleItem], *, today: date
+    availability: Availability,
+    items: list[ScheduleItem],
+    *,
+    today: date,
+    focused_item_ids: Collection[UUID] | None = None,
 ) -> SchedulePreview:
-    """First fit by explicit priority, then UUID, within daily AND ISO-week budgets.
+    """First fit by priority and optional focus, then UUID, within both budgets.
 
     Only unaccepted report suggestions move. Missed suggestions keep their old
     date if no new slot fits. Completion always comes from the user.
@@ -161,7 +169,14 @@ def preview_schedule(
     replacements = {}
     changes = []
     unscheduled = []
-    for item in sorted(movable, key=lambda item: (item.priority, str(item.id))):
+    focus_ids = frozenset(focused_item_ids or ())
+
+    def order(item: ScheduleItem):
+        is_focused = item.id in focus_ids and not item.protected
+        return (item.priority, 0 if is_focused else 1, str(item.id))
+
+    ordered_movable = sorted(movable, key=order)
+    for item in ordered_movable:
         proposed = next(
             (
                 day
@@ -198,4 +213,9 @@ def preview_schedule(
         changes=changes,
         unscheduled=unscheduled,
         conflicts=conflicts,
+        focused_item_ids=(
+            [item.id for item in ordered_movable if item.id in focus_ids]
+            if focused_item_ids is not None
+            else None
+        ),
     )

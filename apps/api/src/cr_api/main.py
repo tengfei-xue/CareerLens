@@ -31,7 +31,7 @@ from cr_core.memory.service import (
     list_facts,
     select_facts,
 )
-from cr_core.memory.suggestions import list_suggestions
+from cr_core.memory.suggestions import accept_suggestion, list_suggestions
 from cr_core.operations import get_operations_access, get_operations_snapshot
 from cr_core.personal_deletion import (
     PersonalDeletionError,
@@ -655,6 +655,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         statuses = {
             "memory_not_found": (404, "Memory fact not found"),
             "memory_id_conflict": (409, "Memory request id conflicts with saved content"),
+            "memory_suggestion_stale": (409, "Memory suggestion changed; reload the suggestions"),
             "memory_revision_conflict": (409, "Memory fact changed; reload before editing"),
             "memory_duplicate_or_conflict": (409, "An equivalent Memory fact already exists"),
             "memory_invalid_selection": (422, "Memory selection is invalid"),
@@ -850,6 +851,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status, message = statuses.get(exc.code, (422, "Preparation request is invalid"))
         return error(request, status, exc.code.upper(), message)
 
+    class AcceptMemorySuggestion(BaseModel):
+        model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+        profile_revision: StrictInt = Field(ge=1)
+
     def require_memory(request: Request) -> None:
         require_local_host(request)
         if not settings.memory_api_enabled or memory_engine is None:
@@ -865,6 +870,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 list_suggestions, memory_engine, controlled_identity(request)
             )
         except (HTTPException, PermissionError):
+            raise
+        except Exception:
+            logger.warning("memory_suggestions_unavailable request_id=%s", request.state.request_id)
+            return error(
+                request, 503, "MEMORY_SUGGESTIONS_UNAVAILABLE", "Memory suggestions are unavailable"
+            )
+
+    @memory_routes.post("/v1/memory/suggestions/{suggestion_id}/acceptance", status_code=201)
+    async def accept_memory_suggestion(
+        suggestion_id: UUID,
+        payload: AcceptMemorySuggestion,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        require_memory(request)
+        try:
+            return await run_in_threadpool(
+                accept_suggestion,
+                memory_engine,
+                controlled_identity(request),
+                suggestion_id,
+                payload.profile_revision,
+            )
+        except (HTTPException, MemoryError, PermissionError):
             raise
         except Exception:
             logger.warning("memory_suggestions_unavailable request_id=%s", request.state.request_id)

@@ -1,9 +1,11 @@
 """Pending suggestions derived from the owner's current saved profile."""
 
-from uuid import NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
+from sqlalchemy.exc import IntegrityError
 
+from cr_core.memory.service import MemoryError, _insert_fact
 from cr_core.memory.tables import facts
 from cr_core.models import ProfileVersion
 from cr_core.profile import PROFILE_SCHEMA
@@ -57,17 +59,21 @@ def profile_suggestions(identity: WorkspaceContext, content: dict | None) -> lis
     return rows
 
 
+def _latest_profile(session, identity: WorkspaceContext):
+    return session.scalar(
+        select(ProfileVersion)
+        .where(
+            ProfileVersion.workspace_id == identity.workspace_id,
+            ProfileVersion.owner_id == identity.actor_id,
+        )
+        .order_by(ProfileVersion.revision.desc())
+        .limit(1)
+    )
+
+
 def list_suggestions(engine, identity: WorkspaceContext) -> dict:
     with workspace_session(engine, identity, read_only=True) as session:
-        profile = session.scalar(
-            select(ProfileVersion)
-            .where(
-                ProfileVersion.workspace_id == identity.workspace_id,
-                ProfileVersion.owner_id == identity.actor_id,
-            )
-            .order_by(ProfileVersion.revision.desc())
-            .limit(1)
-        )
+        profile = _latest_profile(session, identity)
         if profile is None:
             return {"profile_revision": 0, "suggestions": []}
         rows = (
@@ -94,3 +100,47 @@ def list_suggestions(engine, identity: WorkspaceContext) -> dict:
                 if row["id"] not in known_ids and row["statement"] not in known_statements
             ]
         return {"profile_revision": profile.revision, "suggestions": rows}
+
+
+def accept_suggestion(
+    engine, identity: WorkspaceContext, identifier: UUID, profile_revision: int
+) -> dict:
+    try:
+        with workspace_session(engine, identity) as session:
+            # Use the same lock as profile replacement, including resume confirmation.
+            session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+                {"key": f"{identity.workspace_id}:{identity.actor_id}"},
+            )
+            profile = _latest_profile(session, identity)
+            if (
+                profile is None
+                or profile.schema_version != PROFILE_SCHEMA
+                or profile.revision != profile_revision
+            ):
+                raise MemoryError("memory_suggestion_stale")
+            row = next(
+                (
+                    row
+                    for row in profile_suggestions(identity, profile.content_json)
+                    if row["id"] == identifier
+                ),
+                None,
+            )
+            if row is None:
+                raise MemoryError("memory_suggestion_stale")
+            return _insert_fact(
+                session,
+                identity,
+                identifier,
+                {
+                    "statement": row["statement"],
+                    "excerpt": None,
+                    "evidence_status": "self_reported",
+                    "expires_at": None,
+                },
+            )
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise MemoryError("memory_duplicate_or_conflict") from None
+        raise

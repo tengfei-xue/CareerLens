@@ -96,33 +96,36 @@ def _content(request):
     }
 
 
+def _insert_fact(session, identity, identifier, values):
+    session.execute(
+        insert(facts)
+        .values(
+            id=identifier,
+            workspace_id=identity.workspace_id,
+            owner_id=identity.actor_id,
+            provenance_kind="user_entered",
+            confirmed_by=identity.actor_id,
+            confirmed_at=text("now()"),
+            **values,
+        )
+        .on_conflict_do_nothing(index_elements=[facts.c.id])
+    )
+    # The next READ COMMITTED statement sees the winner of a concurrent insert.
+    existing = _one(session, identifier)
+    if (
+        existing["revision"] != 1
+        or existing["status"] != "active"
+        or any(existing[key] != value for key, value in values.items())
+    ):
+        raise MemoryError("memory_id_conflict")
+    return _view(existing)
+
+
 def create_fact(engine, identity, request: CreateFact):
     values = _content(request)
     try:
         with workspace_session(engine, identity) as session:
-            session.execute(
-                insert(facts)
-                .values(
-                    id=request.id,
-                    workspace_id=identity.workspace_id,
-                    owner_id=identity.actor_id,
-                    provenance_kind="user_entered",
-                    confirmed_by=identity.actor_id,
-                    confirmed_at=text("now()"),
-                    **values,
-                )
-                .on_conflict_do_nothing(index_elements=[facts.c.id])
-            )
-            # ON CONFLICT waits for a concurrent creator; this fresh READ COMMITTED
-            # statement sees its committed result. Never overwrite it on retry.
-            existing = _one(session, request.id)
-            if (
-                existing["revision"] != 1
-                or existing["status"] != "active"
-                or any(existing[key] != value for key, value in values.items())
-            ):
-                raise MemoryError("memory_id_conflict")
-            return _view(existing)
+            return _insert_fact(session, identity, request.id, values)
     except IntegrityError as exc:
         if exc.orig.sqlstate == "23505":
             # A concurrent identical insert can race on either the primary key

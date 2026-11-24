@@ -69,16 +69,20 @@ function fact(value: unknown): MemoryFact {
   const row = object(value);
   const content = profile(row);
   const provenance = provenanceKind(row.provenance_kind) ? row.provenance_kind : null;
+  // Mutation receipts omit list-only usage metadata.
+  const hasUsageFields = row.last_used_at !== undefined || row.last_used_task_id !== undefined;
+  const lastUsedAt = hasUsageFields ? row.last_used_at : null;
+  const lastUsedTaskId = hasUsageFields ? row.last_used_task_id : null;
   if (typeof row.id !== "string" || !UUID.test(row.id) || !revision(row.revision) ||
       !(row.status === "active" || row.status === "invalidated") || provenance === null ||
       !timestamp(row.confirmed_at) || !timestamp(row.created_at) || !timestamp(row.updated_at) ||
       !(row.expires_at === null || timestamp(row.expires_at)) ||
-      !(row.last_used_at === null || timestamp(row.last_used_at)) ||
-      !(row.last_used_task_id === null || typeof row.last_used_task_id === "string" && UUID.test(row.last_used_task_id)) ||
-      (row.last_used_at === null) !== (row.last_used_task_id === null)) throw new Error("Invalid Memory response");
+      !(lastUsedAt === null || timestamp(lastUsedAt)) ||
+      !(lastUsedTaskId === null || typeof lastUsedTaskId === "string" && UUID.test(lastUsedTaskId)) ||
+      (lastUsedAt === null) !== (lastUsedTaskId === null)) throw new Error("Invalid Memory response");
   return { ...content, id: row.id, revision: row.revision, status: row.status, provenance_kind: provenance,
     confirmed_at: row.confirmed_at, created_at: row.created_at, updated_at: row.updated_at, expires_at: row.expires_at,
-    last_used_at: row.last_used_at, last_used_task_id: row.last_used_task_id };
+    last_used_at: lastUsedAt, last_used_task_id: lastUsedTaskId };
 }
 async function send(path: string, body?: unknown, resource = "/facts", method = "POST"): Promise<Response> {
   const response = await fetch(ORIGIN + "/v1/memory" + resource + path, {

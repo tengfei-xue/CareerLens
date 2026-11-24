@@ -503,6 +503,19 @@ def publish_bundle(
     embedding: EmbeddingBackend | None = None,
 ) -> PublicationResult:
     snapshot, bundle = load_bundle(run)
+    return publish_snapshot(snapshot, bundle, engine, identity, objects, embedding=embedding)
+
+
+def publish_snapshot(
+    snapshot: Snapshot,
+    bundle: ChunkBundle,
+    engine: Engine,
+    identity: WorkspaceContext,
+    objects: SnapshotObjects,
+    *,
+    embedding: EmbeddingBackend | None = None,
+) -> PublicationResult:
+    verify_bundle(snapshot, bundle)
     _validate_import(snapshot, bundle)
     # Tokenization can initialize a dictionary; do that before any DB transaction.
     tokenized = {chunk.ordinal: index_text(chunk.text) for chunk in _stored_chunks(bundle)}

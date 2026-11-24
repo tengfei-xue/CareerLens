@@ -8,7 +8,7 @@ import StatusLabel from "../../components/ui/status";
 import { CheckboxRow, SelectField, TextAreaField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import {
-  acceptMemorySuggestion, correctMemory, deleteMemory, fetchMemory, fetchMemorySuggestions,
+  acceptMemorySuggestion, correctMemory, deleteMemory, dismissMemorySuggestion, fetchMemory, fetchMemorySuggestions,
   invalidateMemory, saveMemory, MemoryApiError,
   type MemoryContent, type MemoryFact, type MemorySuggestion, type MemorySuggestions,
 } from "../../lib/memory-api";
@@ -144,15 +144,20 @@ export default function MemoryPage() {
     });
   }
 
-  function accept(candidate: MemorySuggestion) {
+  function review(candidate: MemorySuggestion, action: "accept" | "dismiss") {
     if (!suggestions) return;
     void perform(async () => {
       try {
-        const saved = await acceptMemorySuggestion(candidate, suggestions.profile_revision);
-        if (page === 0) {
-          setFacts((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)].slice(0, 20));
+        if (action === "accept") {
+          const saved = await acceptMemorySuggestion(candidate, suggestions.profile_revision);
+          if (page === 0) {
+            setFacts((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)].slice(0, 20));
+          }
+          setNotice("已加入用户确认的记忆。");
+        } else {
+          await dismissMemorySuggestion(candidate.id, suggestions.profile_revision);
+          setNotice("已跳过这条建议。");
         }
-        setNotice("已加入用户确认的记忆。");
         setSuggestions((current) => current && {
           ...current, suggestions: current.suggestions.filter((row) => row.id !== candidate.id),
         });
@@ -334,7 +339,8 @@ export default function MemoryPage() {
                     <StatusLabel label="待审核" tone="amber" />
                   </div>
                   <div className="memory-fact-actions">
-                    <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={() => accept(candidate)}>确认并保存</button>
+                    <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</button>
+                    <button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</button>
                   </div>
                 </li>
               ))}

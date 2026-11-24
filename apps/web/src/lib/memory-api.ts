@@ -58,13 +58,16 @@ function fact(value: unknown): MemoryFact {
   return { ...content, id: row.id, revision: row.revision, status: row.status, provenance_kind: row.provenance_kind,
     confirmed_at: row.confirmed_at, created_at: row.created_at, updated_at: row.updated_at, expires_at: row.expires_at };
 }
-async function request(path: string, body?: unknown, resource = "/facts"): Promise<unknown> {
+async function send(path: string, body?: unknown, resource = "/facts"): Promise<Response> {
   const response = await fetch(ORIGIN + "/v1/memory" + resource + path, {
     cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000),
     ...(body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   if (!response.ok) throw new MemoryApiError(response.status);
-  return response.json();
+  return response;
+}
+async function request(path: string, body?: unknown, resource = "/facts"): Promise<unknown> {
+  return (await send(path, body, resource)).json();
 }
 export async function fetchMemorySuggestions(): Promise<MemorySuggestions> {
   const row = object(await request("", undefined, "/suggestions"));
@@ -93,6 +96,11 @@ export async function acceptMemorySuggestion(candidate: MemorySuggestion, versio
       result.revision !== 1 || result.evidence_status !== "self_reported" || result.excerpt !== null ||
       result.expires_at !== null) throw new Error("Invalid Memory response");
   return result;
+}
+export async function dismissMemorySuggestion(id: string, version: number): Promise<void> {
+  if (!UUID.test(id) || !revision(version)) throw new Error("Invalid Memory suggestion");
+  const response = await send("/" + id + "/dismissal", { profile_revision: version }, "/suggestions");
+  if (response.status !== 204) throw new Error("Invalid Memory response");
 }
 export async function fetchMemory(page = 0): Promise<{ facts: MemoryFact[]; page: number }> {
   const row = object(await request("?page=" + page));

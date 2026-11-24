@@ -50,7 +50,10 @@ class DeepSeekHTTPTransport:
         # Configurable limits are capped by the outer, absolute async deadline.
         timeout = httpx.Timeout(
             connect=min(config.connect_timeout, config.total_timeout),
-            read=min(config.io_timeout, config.total_timeout),
+            # Inference may spend substantial time reasoning before the first
+            # response headers. The absolute request deadline still bounds all
+            # phases, so a shorter per-read timeout only truncates that work.
+            read=config.total_timeout,
             write=min(config.io_timeout, config.total_timeout),
             pool=min(config.connect_timeout, config.total_timeout),
         )

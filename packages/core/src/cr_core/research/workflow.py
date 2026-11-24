@@ -123,6 +123,9 @@ _FAILURE_STAGES = frozenset(
     }
 )
 _FAILURE_VALUES = frozenset({"length", "stop", "content_filter", "other"})
+_REPORT_SCHEMA_FIELDS = frozenset(
+    {"claims", "unknowns", "kind", "text", "citations", "evidence_id", "<extra>", "<root>"}
+)
 
 
 def _safe_failure_detail(stage: str | None, value: str | None) -> tuple[str | None, str | None]:
@@ -133,8 +136,24 @@ def _safe_failure_detail(stage: str | None, value: str | None) -> tuple[str | No
     if stage == "finish_reason":
         return stage, (value if value in _FAILURE_VALUES else None)
     if stage == "report_schema":
-        if isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value):
-            return stage, value
+        if isinstance(value, str) and len(value) <= 512:
+            parts = value.split("|")
+            count = parts[0]
+            if count.isascii() and count.isdecimal() and 0 < len(parts) - 1 <= int(count):
+                for part in parts[1:]:
+                    location, separator, error_type = part.partition(":")
+                    safe_location = all(
+                        (segment.isascii() and segment.isdecimal())
+                        or segment in _REPORT_SCHEMA_FIELDS
+                        for segment in location.split(".")
+                    )
+                    if (
+                        not separator
+                        or not safe_location
+                        or re.fullmatch(r"[a-z_?]+", error_type) is None
+                    ):
+                        return stage, None
+                return stage, value
         return stage, None
     # No other stage in generation.py ever sets safe_failure_value.
     return stage, None

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_CREDENTIALS, API_ORIGIN } from "../../lib/api-credentials";
+import { endAccountSession } from "../../lib/account-session";
 import { fetchOperationsAccess, OperationsApiError } from "../../lib/operations-api";
 import Icon from "../ui/icon";
 
@@ -35,11 +36,7 @@ export default function AccountMenu() {
     logoutActive.current = true;
     setSigningOut(true); setLogoutError(false);
     try {
-      const response = await fetch(API_ORIGIN + "/auth/logout", {
-        method: "POST", credentials: API_CREDENTIALS, cache: "no-store", redirect: "error",
-        signal: AbortSignal.timeout(10000),
-      });
-      if (response.status !== 204) throw new Error("Logout not confirmed");
+      await endAccountSession();
       window.location.replace("/");
     } catch {
       setLogoutError(true); setSigningOut(false); logoutActive.current = false;

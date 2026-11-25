@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../../components/ui/icon";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
+
+import { normalizeTaskId } from "../../lib/task-session";
 
 type Section = "work" | "projects" | "learning";
 type Editor = { section: Section; entry: ProfileEntry | null } | { section: "basics" };
@@ -24,7 +26,19 @@ function formatDate(value?: string) {
   return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-export default function ProfilePage() {
+export default function ProfilePage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const query = use(searchParams);
+  const preparationRole = typeof query.preparationRole === "string" ? normalizeTaskId(query.preparationRole) : null;
+  const draftId = typeof query.preparationDraft === "string" ? normalizeTaskId(query.preparationDraft) : null;
+  const comparisonRole = typeof query.comparisonRole === "string" ? normalizeTaskId(query.comparisonRole) : null;
+  const preparationHref = preparationRole ? "/research/new?" + new URLSearchParams({
+    roleId: preparationRole,
+    ...(draftId ? { draftId } : {}),
+  }) : null;
+  const returnHref = preparationHref ?? (comparisonRole ? "/roles/" + comparisonRole : null);
+
   const [snapshot, setSnapshot] = useState<{ revision: number; content: PersonalProfile; updatedAt?: string } | null>(null);
   const [changes, setChanges] = useState<ProfileChange[]>([]);
   const [draft, setDraft] = useState<PersonalProfile | null>(null);
@@ -126,7 +140,9 @@ export default function ProfilePage() {
     <div className="profile-page">
       <header className="profile-heading">
         <div>
-          <p className="profile-kicker">职业资料</p>
+          <p className="profile-kicker">{returnHref ? <Link href={returnHref} onNavigate={(event) => {
+            if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
+          }}>{preparationHref ? "返回面试准备" : "返回岗位对照"}</Link> : "职业资料"}</p>
           <h1>个人背景</h1>
           <p className="profile-subtitle">维护你的经历，让面试准备更贴合你。</p>
         </div>

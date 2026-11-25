@@ -18,6 +18,7 @@ type SourceDrawerState = {
 export default function RolePreparationPage() {
   const params = useParams<{ roleId: string }>();
   const roleId = params.roleId;
+  const profileHref = "/profile?" + new URLSearchParams({ comparisonRole: roleId });
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   const [context, setContext] = useState<RolePreparationContext | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,7 +53,7 @@ export default function RolePreparationPage() {
     } else {
       const cause = contextResult.reason;
       setContext(null);
-      if (cause instanceof RoleApiError && cause.status === 409) {
+      if (cause instanceof RoleApiError && cause.code === "PROFILE_NOT_FOUND") {
         setContext(null);
         setError("profile");
       } else if (cause instanceof RoleApiError && cause.status === 404) {
@@ -82,7 +83,7 @@ export default function RolePreparationPage() {
     <PageHeader eyebrow={<Link href="/roles">返回目标岗位</Link>} title="岗位匹配与能力差距"
       subtitle="每个岗位分别与个人背景对照，帮助你确定下一步准备重点。" />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
-    {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}>
+    {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href={profileHref}>完善个人背景</Link>}>
       保存工作、项目或学习经历后，系统才能逐项对照岗位要求。
     </EmptyState> : null}
     {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>
@@ -163,7 +164,7 @@ export default function RolePreparationPage() {
                 {mentioned.length ? <p>已提及：{mentioned.join("、")}</p> : null}
                 {unmentioned.length ? <p>未提及：{unmentioned.join("、")}</p> : null}
                 {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}>
-                  <Link href="/profile">{entry.title}</Link>
+                  <Link href={profileHref}>{entry.title}</Link>
                   {entry.excerpt ? <p className="role-profile-excerpt">{entry.excerpt}</p> : null}
                 </li>)}</ul> : <p>可补充个人背景后再次查看</p>}
               </div>
@@ -176,7 +177,7 @@ export default function RolePreparationPage() {
         {focus.length ? <section className="role-preparation-focus" aria-labelledby="role-preparation-focus-title">
           <h3 id="role-preparation-focus-title">本次建议准备重点</h3>
           <ul>{focus.map((item) => <li key={item.line}>核对可用于说明「{item.text}」的经历</li>)}</ul>
-          <Link href="/profile">补充个人背景</Link>
+          <Link href={profileHref}>补充个人背景</Link>
         </section> : null}
       </section>
       <RoleSourceDrawer

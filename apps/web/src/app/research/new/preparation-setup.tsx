@@ -109,6 +109,11 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   }, [roleId]);
 
   const role = receipt?.snapshot.role ?? context?.role;
+  const preparationRole = role?.id ?? roleId;
+  const profileHref = preparationRole ? "/profile?" + new URLSearchParams({
+    preparationRole,
+    ...(receipt ? { preparationDraft: receipt.id } : {}),
+  }) : "/profile";
   const profileRevision = receipt?.snapshot.profile.revision ?? context?.profile.revision;
   const focus = receipt ? receipt.snapshot.preparation_focus.map((item) => ({
     line: item.line, text: item.role_requirement, status: item.status, profile_entries: item.related_background,
@@ -159,14 +164,14 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <EmptyState title="先选择一个目标岗位" actions={<Link className="btn btn-primary" href="/roles">选择目标岗位</Link>}>面试准备需要对应一份明确的岗位要求。</EmptyState> : null}
-    {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href="/profile">完善个人背景</Link>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
+    {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href={profileHref}>完善个人背景</Link>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<button className="btn btn-secondary" onClick={() => void load(recoveryId.current)}>重新读取</button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
       <section className="setup-role-context" aria-label="当前目标岗位">
         <span className="setup-context-label">本次目标岗位</span>
         <div className="setup-role-title"><strong>{role.title}</strong>{role.company ? <span>{role.company}</span> : null}</div>
-        <div className="setup-context-meta"><span>岗位版本 {role.revision}</span><span>个人背景版本 {profileRevision}</span><Link href="/profile">查看个人背景</Link></div>
+        <div className="setup-context-meta"><span>岗位版本 {role.revision}</span><span>个人背景版本 {profileRevision}</span><Link href={profileHref}>查看个人背景</Link></div>
       </section>
       <section className="setup-focus" aria-labelledby="setup-focus-heading">
         <div className="setup-section-heading"><div><span className="setup-step">系统整理</span><h2 id="setup-focus-heading">本次准备重点</h2></div>

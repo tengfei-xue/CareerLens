@@ -135,6 +135,59 @@ def get_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID) -> d
         return _view(row, dict(row["snapshot_json"]))
 
 
+class PreparationDraftSummary(BaseModel):
+    model_config = ConfigDict(strict=True)
+    id: UUID
+    role_title: str = Field(min_length=1, max_length=120)
+    created_at: str
+
+
+def list_preparation_drafts(engine, identity: WorkspaceContext) -> list[dict]:
+    """List recent unconverted drafts without exposing their saved profile snapshot."""
+    with workspace_session(engine, identity, read_only=True) as session:
+        rows = (
+            session.execute(
+                text("""
+                SELECT p.id,p.created_at,p.snapshot_json,p.snapshot_sha256
+                FROM interview_preparation_plans p
+                WHERE p.workspace_id=:workspace AND p.owner_id=:actor
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM research_tasks t
+                    JOIN research_runs r
+                      ON r.workspace_id=t.workspace_id
+                     AND r.task_id=t.id
+                     AND r.id=t.current_run_id
+                    WHERE t.workspace_id=p.workspace_id
+                      AND t.owner_id=p.owner_id
+                      AND r.input_snapshot#>>'{preparation,draft_id}'=p.id::text
+                  )
+                ORDER BY p.created_at DESC,p.id DESC
+                LIMIT 12
+                """),
+                {"workspace": identity.workspace_id, "actor": identity.actor_id},
+            )
+            .mappings()
+            .all()
+        )
+        summaries = []
+        for row in rows:
+            snapshot = dict(row["snapshot_json"])
+            _view(row, snapshot)
+            role = snapshot.get("role")
+            title = role.get("title") if isinstance(role, dict) else None
+            if not isinstance(title, str) or not title.strip() or len(title) > 120:
+                raise PreparationPlanError("preparation_snapshot_corrupt")
+            summaries.append(
+                PreparationDraftSummary(
+                    id=row["id"],
+                    role_title=title,
+                    created_at=row["created_at"].isoformat(),
+                ).model_dump()
+            )
+        return summaries
+
+
 def create_preparation_plan(
     engine, identity: WorkspaceContext, request: CreatePreparationPlan
 ) -> dict:

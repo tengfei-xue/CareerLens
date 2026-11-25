@@ -5,8 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
 import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "../../lib/preferences-api";
-import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
-import type { PreparationDeliverable } from "../../lib/roles-api";
+import { fetchPreparationDrafts, fetchRoles, RoleApiError, type PreparationDeliverable,
+  type PreparationDraftSummary, type RoleRecord } from "../../lib/roles-api";
 import {
   parseTaskCatalogFilters, taskCatalogHref, taskHrefWithHistory, type TaskCatalogFilters,
 } from "../../lib/task-history";
@@ -23,6 +23,50 @@ const filters = [
   { value: "partial", label: "部分生成" }, { value: "failed", label: "已中断" },
   { value: "cancelled", label: "已取消" },
 ];
+
+function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
+  const [drafts, setDrafts] = useState<PreparationDraftSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void fetchPreparationDrafts()
+      .then((items) => { if (active) setDrafts(items); })
+      .catch((cause) => {
+        if (!active) return;
+        setError(cause instanceof RoleApiError && cause.status === 401
+          ? "登录后可找回此账号保存的草案。"
+          : "暂时无法读取已保存的草案。");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
+
+  return <Panel title="已保存的草案" bodyFull>
+    {loading ? <LoadingRegion label="正在读取已保存的草案…" /> : null}
+    {!loading && error ? <ErrorNotice actions={
+      <button type="button" className="btn btn-secondary btn-sm"
+        onClick={() => setAttempt((value) => value + 1)}>重试读取草案</button>
+    }>{error}</ErrorNotice> : null}
+    {!loading && !error && !drafts.length
+      ? <p className="tiny muted">暂无已保存的草案。</p>
+      : null}
+    {!loading && !error && drafts.length ? <div className="table-wrap task-catalog-table"><table className="data">
+      <thead><tr><th scope="col">目标岗位</th><th scope="col">保存时间</th><th scope="col">操作</th></tr></thead>
+      <tbody>{drafts.map((draft) => <tr key={draft.id}>
+        <td>{draft.role_title}</td>
+        <td className="tiny muted">{formatPreferenceTime(draft.created_at, timezone)}</td>
+        <td className="cell-actions">
+          <Link href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
+        </td>
+      </tr>)}</tbody>
+    </table></div> : null}
+  </Panel>;
+}
 
 export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boolean }) {
   const params = useSearchParams();
@@ -155,6 +199,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </table></div> : null}
       </Panel>
       {cursor ? <div className="row"><span className="tiny muted">已显示 {rows.length} 项</span><button type="button" className="btn btn-secondary" disabled={loading} onClick={() => void load(cursor)}>{loading ? "正在加载…" : "加载更多"}</button></div> : null}
+      {resultsOnly ? null : <SavedDrafts timezone={timezone} />}
     </>
   );
 }

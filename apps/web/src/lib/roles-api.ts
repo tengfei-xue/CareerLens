@@ -266,6 +266,12 @@ export type PreparationPlanReceipt = {
   digest: string;
 };
 
+export type PreparationDraftSummary = {
+  id: string;
+  role_title: string;
+  created_at: string;
+};
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256 = /^[a-f0-9]{64}$/;
 const DELIVERABLES = new Set(["gap_report", "skill_recommendations", "interview_checklist"]);
@@ -368,6 +374,22 @@ export async function fetchPreparationPlan(id: string): Promise<PreparationPlanR
   const result = preparationPlan(await request(`/v1/interview-preparation-plans/${encodeURIComponent(id)}`));
   if (result.id !== id) throw new Error("面试准备草案不一致");
   return result;
+}
+
+export async function fetchPreparationDrafts(): Promise<PreparationDraftSummary[]> {
+  const items = await request("/v1/interview-preparation-plans");
+  if (!Array.isArray(items) || items.length > 12) throw new Error("准备草案列表格式无法识别");
+  const ids = new Set<string>();
+  return items.map((value) => {
+    const data = record(value);
+    if (typeof data.id !== "string" || !UUID.test(data.id) || ids.has(data.id) ||
+        typeof data.role_title !== "string" || !data.role_title.trim() || data.role_title.length > 120 ||
+        typeof data.created_at !== "string" || !Number.isFinite(Date.parse(data.created_at))) {
+      throw new Error("准备草案列表格式无法识别");
+    }
+    ids.add(data.id);
+    return { id: data.id, role_title: data.role_title, created_at: data.created_at };
+  });
 }
 
 export async function fetchRolePreparationContext(id: string): Promise<RolePreparationContext> {

@@ -74,9 +74,11 @@ from cr_core.preparation_execution import (
 from cr_core.preparation_model_policy import load_preparation_model_policy
 from cr_core.preparation_plans import (
     CreatePreparationPlan,
+    PreparationDraftSummary,
     PreparationPlanError,
     create_preparation_plan,
     get_preparation_plan,
+    list_preparation_drafts,
 )
 from cr_core.preparation_schedule_service import (
     AddManual,
@@ -1881,6 +1883,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise MemoryError("memory_reuse_disabled")
         return await run_in_threadpool(
             create_preparation_plan, engine, controlled_identity(request), payload
+        )
+
+    @app.get("/v1/interview-preparation-plans", response_model=list[PreparationDraftSummary])
+    async def read_interview_preparation_drafts(request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(
+            list_preparation_drafts, engine, controlled_identity(request)
         )
 
     @app.get("/v1/interview-preparation-plans/{plan_id}")

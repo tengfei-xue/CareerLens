@@ -92,18 +92,21 @@ def preparation_report_draft(
 ) -> ReportDraft:
     """Reject incomplete output; keep identity and background mapping server-owned."""
     failure = False
+    stage = "preparation_requirement_order"
     try:
         lines = [item.line for item in context.focus]
-        if (
-            not lines
-            or len(lines) != len(set(lines))
-            or [section.kind for section in result.sections] != context.binding.deliverables
-            or any(
-                [item.requirement_line for item in section.items] != lines
-                for section in result.sections
-            )
+        if not lines or len(lines) != len(set(lines)):
+            raise ValueError()
+        stage = "preparation_section_order"
+        if [section.kind for section in result.sections] != context.binding.deliverables:
+            raise ValueError()
+        stage = "preparation_requirement_order"
+        if any(
+            [item.requirement_line for item in section.items] != lines
+            for section in result.sections
         ):
             raise ValueError()
+        stage = "duplicate_evidence_id"
         refs = prepared.references
         if len({ref.chunk_id for ref in refs}) != len(refs):
             raise ValueError()
@@ -111,10 +114,13 @@ def preparation_report_draft(
         cited = set()
         for section in result.sections:
             for item in section.items:
+                stage = "preparation_empty_action"
                 if any(not action.strip() for action in item.actions):
                     raise ValueError()
+                stage = "duplicate_evidence_id"
                 if len(set(item.evidence_ids)) != len(item.evidence_ids):
                     raise ValueError()
+                stage = "unknown_evidence_id"
                 for key in item.evidence_ids:
                     ref = allowed.get(key)
                     if (
@@ -125,6 +131,7 @@ def preparation_report_draft(
                     cited.add(key)
         # Material links need canonical restored extracts in the report, including
         # when the provider only used that material in its preparation suggestions.
+        stage = "preparation_claims"
         canonical = {
             claim.citations[0].evidence_id
             for claim in result.claims
@@ -142,7 +149,9 @@ def preparation_report_draft(
     if failure:
         # Provider values cannot escape in a validation exception or traceback.
         result = claims = base_result = section = item = None
-        raise GenerationError("model_output_rejected", outcome="rejected") from None
+        raise GenerationError(
+            "model_output_rejected", outcome="rejected", safe_failure_stage=stage
+        ) from None
     draft = report_draft(prepared, base_result, restore_quote)
     sections = []
     for section in result.sections:

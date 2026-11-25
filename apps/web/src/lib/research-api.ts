@@ -60,6 +60,7 @@ export type ReportPublication = {
 };
 
 export type ResearchReport = {
+  role_id?: string;
   body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[]; preparation?: PreparationReport };
   interview_expressions?: InterviewExpressions;
   publication?: ReportPublication;
@@ -278,7 +279,8 @@ export async function fetchResearchReport(taskId: string, signal?: AbortSignal):
   if (preparation && (preparation.method === "model-requirement-actions-v1"
     ? !["deepseek-strict-preparation-report-v3", "deepseek-strict-preparation-report-v4", "deepseek-strict-preparation-report-v5"].includes(body.adapter) || !publication
     : body.adapter !== "deterministic-copy-v1" || publication)) throw new Error("Invalid preparation adapter");
-  return { ...(interviewExpressions ? { interview_expressions: interviewExpressions } : {}), body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
+  const roleId = preparation && string(data.role_id) && UUID.test(data.role_id) ? data.role_id : undefined;
+  return { ...(roleId ? { role_id: roleId } : {}), ...(interviewExpressions ? { interview_expressions: interviewExpressions } : {}), body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
     claims, unknowns: body.unknowns, ...(preparation ? { preparation } : {}) }, ...(publication ? { publication } : {}), citations };
 }
 

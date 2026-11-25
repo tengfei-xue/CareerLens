@@ -347,7 +347,9 @@ def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> di
             SELECT r.id,r.task_id,r.run_id,r.revision,r.schema_version,r.body_json,r.created_at,
                 t.owner_id,t.model_ledger_required task_model,
                 run.model_ledger_required run_model,run.graph_version,
-                run.input_snapshot->>'schema_version' input_schema
+                run.input_snapshot->>'schema_version' input_schema,
+                CASE WHEN t.owner_id=:actor THEN run.input_snapshot#>>'{preparation,role_id}'
+                     END AS role_id
             FROM research_reports r JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
             JOIN research_runs run ON run.workspace_id=r.workspace_id AND run.id=r.run_id
             WHERE r.workspace_id=:workspace AND r.task_id=:task
@@ -390,6 +392,7 @@ def load_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> di
         key: value
         for key, value in row.items()
         if key not in {"owner_id", "task_model", "run_model", "graph_version", "input_schema"}
+        and (key != "role_id" or value is not None)
     }
     result["citations"] = [dict(item) for item in citations]
     return result
@@ -436,12 +439,14 @@ def load_published_report(engine: Engine, identity: WorkspaceContext, run_id: UU
                     """
                 SELECT p.report_id,p.run_id,p.task_id,p.operation_id,p.result_sha256,
                        p.readback_sha256,p.created_at,r.revision,r.schema_version,
-                       r.body_json,t.owner_id
+                       r.body_json,t.owner_id,run.input_snapshot#>>'{preparation,role_id}' AS role_id
                 FROM model_report_publications p
                 JOIN research_reports r
                   ON r.workspace_id=p.workspace_id AND r.id=p.report_id
                 JOIN research_tasks t
                   ON t.workspace_id=p.workspace_id AND t.id=p.task_id
+                JOIN research_runs run
+                  ON run.workspace_id=p.workspace_id AND run.task_id=p.task_id AND run.id=p.run_id
                 WHERE p.workspace_id=:workspace AND p.run_id=:run
                   AND t.owner_id=:actor
                 """
@@ -484,7 +489,11 @@ def load_published_report(engine: Engine, identity: WorkspaceContext, run_id: UU
             .all()
         )
 
-    result = {key: value for key, value in row.items() if key not in {"owner_id"}}
+    result = {
+        key: value
+        for key, value in row.items()
+        if key != "owner_id" and (key != "role_id" or value is not None)
+    }
     result["claims"] = [dict(item) for item in claims]
     result["citations"] = [dict(item) for item in citations]
     return result

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "../../../../components/research/task-history-link";
+import { learningResourcesHref } from "../../../../components/sources/library-tabs";
 import ReportView, { evidenceForClaim } from "../../../../lib/report-view";
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport } from "../../../../lib/research-api";
@@ -83,7 +84,10 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         </ErrorNotice>
       ) : null}
 
-      {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} preparationAction={<ReportPlanAction key={validId} taskId={validId} />} /> : null}
+      {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} preparationAction={<>
+        <ReportPlanAction key={validId} taskId={validId} />
+        {report.role_id ? <Link className="btn btn-secondary" href={learningResourcesHref("/sources", report.role_id)}>查看岗位学习资料</Link> : null}
+      </>} /> : null}
 
       {report ? (
         <details className="disclosure plan-details">

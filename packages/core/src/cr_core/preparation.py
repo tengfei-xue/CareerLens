@@ -414,6 +414,10 @@ def get_role_preparation_context(
     """Read the role and profile revisions used by setup from one DB snapshot."""
     with workspace_session(engine, identity, read_only=True) as session:
         role_value, profile_value = load_current_role_profile(session, identity, role_id)
+        from cr_core.requirement_decisions import decision_overlay
+
+        comparison = compare_role_to_profile(profile_value, role_value, include_details=True)
+        overlay = decision_overlay(session, identity, comparison)
         return {
             "schema_version": "role-preparation-context-v1",
             "role": role_value,
@@ -421,5 +425,7 @@ def get_role_preparation_context(
                 "revision": profile_value["revision"],
                 "content_sha256": profile_value["content_sha256"],
             },
-            "comparison": compare_role_to_profile(profile_value, role_value, include_details=True),
+            "comparison": comparison,
+            "decisions": overlay["items"],
+            "decisions_sha256": overlay["sha256"],
         }

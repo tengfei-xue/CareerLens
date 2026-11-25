@@ -4,7 +4,7 @@ import hashlib
 import logging
 import time
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import UUID, uuid4
@@ -100,6 +100,11 @@ from cr_core.profile import (
     get_profile,
     list_profile_changes,
     replace_profile,
+)
+from cr_core.requirement_decisions import (
+    RequirementDecisionError,
+    SaveRequirementDecision,
+    save_requirement_decision,
 )
 from cr_core.research.activity import MAX_SEQUENCE, list_task_activity
 from cr_core.research.catalog import list_task_catalog
@@ -299,6 +304,22 @@ class ErrorDetail(BaseModel):
 class ErrorResponse(BaseModel):
     error: ErrorDetail
     request_id: str
+
+
+class RoleRequirementDecisionReceipt(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    role_id: UUID
+    requirement_line: StrictInt = Field(ge=1)
+    revision: StrictInt = Field(ge=1, le=100000)
+    requirement_sha256: StrictStr = Field(pattern=r"^[a-f0-9]{64}$")
+    role_revision: StrictInt = Field(ge=1)
+    role_sha256: StrictStr = Field(pattern=r"^[a-f0-9]{64}$")
+    profile_revision: StrictInt = Field(ge=1)
+    profile_sha256: StrictStr = Field(pattern=r"^[a-f0-9]{64}$")
+    status: Literal["has_experience", "no_experience", "unsure"]
+    detail: StrictStr
+    origin: Literal["user_self_report"]
+    created_at: datetime
 
 
 class ResearchBudget(BaseModel):
@@ -896,6 +917,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if exc.code == "profile_not_found":
             return error(request, 409, "PROFILE_NOT_FOUND", "Save your personal background first")
         return error(request, 422, "PREPARATION_INVALID", "Preparation request is invalid")
+
+    @app.exception_handler(RequirementDecisionError)
+    async def requirement_decision_error(request: Request, exc: RequirementDecisionError):
+        statuses = {
+            "role_not_found": (404, "ROLE_NOT_FOUND", "Target role is unavailable"),
+            "profile_not_found": (409, "PROFILE_NOT_FOUND", "Save your personal background first"),
+            "requirement_not_found": (
+                404,
+                "REQUIREMENT_NOT_FOUND",
+                "Role requirement is unavailable",
+            ),
+            "requirement_decision_context_stale": (
+                409,
+                "REQUIREMENT_DECISION_CONTEXT_STALE",
+                "Role, background, or requirement changed; reload the role context",
+            ),
+            "requirement_decision_revision_conflict": (
+                409,
+                "REQUIREMENT_DECISION_REVISION_CONFLICT",
+                "This decision changed elsewhere; reload the role context",
+            ),
+            "requirement_decision_request_conflict": (
+                409,
+                "REQUIREMENT_DECISION_REQUEST_CONFLICT",
+                "Request id was reused for a different decision",
+            ),
+        }
+        status, code, message = statuses.get(
+            exc.code, (422, "REQUIREMENT_DECISION_INVALID", "Requirement decision is invalid")
+        )
+        return error(request, status, code, message)
 
     @app.exception_handler(PreparationPlanError)
     async def preparation_plan_error(request: Request, exc: PreparationPlanError):
@@ -1870,6 +1922,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_host(request)
         return await run_in_threadpool(
             get_role_preparation_context, engine, controlled_identity(request), role_id
+        )
+
+    @app.put(
+        "/v1/roles/{role_id}/requirements/{line}/decision",
+        response_model=RoleRequirementDecisionReceipt,
+    )
+    async def save_role_requirement_decision_route(
+        role_id: UUID,
+        line: Annotated[int, Path(ge=1, le=12000)],
+        payload: SaveRequirementDecision,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            save_requirement_decision,
+            engine,
+            controlled_identity(request),
+            role_id,
+            line,
+            payload,
         )
 
     @app.post("/v1/interview-preparation-plans", status_code=201)

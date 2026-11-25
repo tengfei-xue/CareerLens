@@ -652,6 +652,89 @@ class LearningRefresh(Base):
     )
 
 
+class RoleRequirementDecision(Base):
+    __tablename__ = "role_requirement_decisions"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workspace_id: Mapped[UUID] = mapped_column()
+    owner_id: Mapped[UUID] = mapped_column()
+    role_id: Mapped[UUID] = mapped_column()
+    requirement_line: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[int] = mapped_column(Integer)
+    request_id: Mapped[UUID] = mapped_column()
+    request_sha256: Mapped[str] = mapped_column(String(64))
+    role_revision: Mapped[int] = mapped_column(Integer)
+    role_sha256: Mapped[str] = mapped_column(String(64))
+    profile_version_id: Mapped[UUID] = mapped_column()
+    profile_revision: Mapped[int] = mapped_column(Integer)
+    profile_sha256: Mapped[str] = mapped_column(String(64))
+    requirement_sha256: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(24))
+    detail: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "owner_id", "request_id", name="uq_requirement_decisions_request"
+        ),
+        UniqueConstraint(
+            "workspace_id",
+            "owner_id",
+            "role_id",
+            "requirement_line",
+            "revision",
+            name="uq_requirement_decisions_revision",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_requirement_decisions_owner",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id", "role_id", "role_revision"],
+            [
+                "role_versions.workspace_id",
+                "role_versions.owner_id",
+                "role_versions.role_id",
+                "role_versions.revision",
+            ],
+            name="fk_requirement_decisions_role_version",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id", "profile_version_id", "profile_revision"],
+            [
+                "profile_versions.workspace_id",
+                "profile_versions.owner_id",
+                "profile_versions.id",
+                "profile_versions.revision",
+            ],
+            name="fk_requirement_decisions_profile_version",
+        ),
+        CheckConstraint("requirement_line > 0", name="ck_requirement_decisions_line"),
+        CheckConstraint("revision BETWEEN 1 AND 100000", name="ck_requirement_decisions_revision"),
+        CheckConstraint(
+            "role_revision > 0 AND profile_revision > 0",
+            name="ck_requirement_decisions_revisions",
+        ),
+        CheckConstraint(
+            "request_sha256 ~ '^[0-9a-f]{64}$' AND role_sha256 ~ '^[0-9a-f]{64}$' "
+            "AND profile_sha256 ~ '^[0-9a-f]{64}$' AND requirement_sha256 ~ '^[0-9a-f]{64}$'",
+            name="ck_requirement_decisions_hashes",
+        ),
+        CheckConstraint(
+            "status IN ('has_experience','no_experience','unsure') AND length(detail) <= 4000 "
+            "AND (status <> 'has_experience' OR btrim(detail) <> '')",
+            name="ck_requirement_decisions_content",
+        ),
+        Index(
+            "ix_requirement_decisions_latest",
+            "workspace_id",
+            "owner_id",
+            "role_id",
+            "requirement_line",
+            text("revision DESC"),
+        ),
+    )
+
+
 class SavedResource(Base):
     __tablename__ = "saved_resources"
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)

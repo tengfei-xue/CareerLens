@@ -74,6 +74,13 @@ _SECTIONS = {
         FROM job_discovery_runs WHERE workspace_id=:workspace AND owner_id=:actor
         ORDER BY created_at,id
     """,
+    "role_requirement_decisions": """
+        SELECT id,role_id,requirement_line,revision,request_id,request_sha256,
+               role_revision,role_sha256,profile_version_id,profile_revision,profile_sha256,
+               requirement_sha256,status,detail,created_at
+        FROM role_requirement_decisions WHERE workspace_id=:workspace AND owner_id=:actor
+        ORDER BY role_id,requirement_line,revision
+    """,
     "preparation_drafts": """
         SELECT id,role_id,role_revision,profile_version_id,profile_revision,
                snapshot_json AS snapshot,snapshot_sha256,created_at

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import type { ResearchStatus } from "./research-api.ts";
 
-type TaskState = Pick<ResearchStatus, "status" | "error_code" | "delivery_recovery">;
+type TaskState = Pick<ResearchStatus, "status" | "error_code" | "delivery_recovery" | "retry_available">;
 type Explanation = readonly [reason: string, nextStep: string];
 
 export function statusLabel(value: string): string {
@@ -29,7 +29,7 @@ const explanations = new Map<string, Explanation>([
   ["database_publication_failed", ["来源发布未能确认完成，数据库提交结果可能未知。", "请先检查当前任务与发布记录，由维护者核对已有数据，避免直接重复写入。"]],
   ["model_unavailable", ["本地检索模型尚未配置，研究无法继续。", "请联系维护者配置并验证本地检索模型后，再决定是否重新研究。"]],
   ["task_timeout", ["研究已达到本次设置的时间预算。", "请检查任务记录与现有结果，缩小研究范围或审阅时间预算后再决定后续操作。"]],
-  ["worker_lost", ["执行进程失去有效租约，本次运行被标记为失败；这不代表后台进程已完全停止。", "请保留任务 ID，由维护者核对运行状态及已有写入后再决定是否重新执行。"]],
+  ["worker_lost", ["执行进程失去有效租约，本次运行被标记为失败；这不代表后台进程已完全停止。", "请先核对运行状态和已有记录；符合条件时可在下方创建一次新的运行。"]],
 ]);
 const unknown: Explanation = [
   "研究遇到暂时无法解释的错误。",
@@ -58,6 +58,11 @@ export default function TaskNotice({ status }: { status: TaskState | null }) {
     // reservation is kept and nothing may be re-sent from this view.
     return createElement("p", { className: "notice", role: "status" },
       "模型结果不确定，系统不会自动重新生成。请保留任务 ID，由维护者核对操作与费用记录；核对不代表已结算。");
+  }
+  if (status.status === "failed" && status.error_code === "worker_lost" && status.retry_available) {
+    return createElement("div", { className: "notice", role: "alert" },
+      createElement("p", null, "执行进程失去有效租约，本次运行已失败。你可以在下方确认后重新执行。"),
+      createElement("p", null, "已有记录会保留，系统会创建一条关联的新运行。"));
   }
   if (status.status !== "failed" || !status.error_code) return null;
   const [reason, nextStep] = explanations.get(status.error_code) ?? unknown;

@@ -12,6 +12,7 @@ ACTIVITY_TYPES = (
     "queued",
     "running",
     "resumed",
+    "retry_scheduled",
     "paused",
     "failed",
     "cancelled",

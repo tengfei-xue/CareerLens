@@ -27,6 +27,8 @@ export type ResearchStatus = {
   cancel_requested: boolean;
   pause_requested: boolean;
   generation: number | null;
+  parent_run_id?: string | null;
+  retry_available?: boolean;
   run_status: string | null;
   error_code: string | null;
 };
@@ -106,6 +108,27 @@ export async function resumeResearchTask(taskId: string, expectedVersion: number
   });
 }
 
+export type TaskRetryReceipt = { task_id: string; run_id: string; generation: number; version: number };
+
+export async function retryFailedTask(
+  taskId: string,
+  expectedVersion: number,
+  expectedRunId: string,
+  requestId: string,
+): Promise<TaskRetryReceipt> {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1 || expectedVersion > 2147483647 ||
+      !uuid.test(expectedRunId) || !uuid.test(requestId)) throw new Error("Invalid task retry");
+  const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/retry`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_version: expectedVersion, expected_run_id: expectedRunId, request_id: requestId }),
+  }));
+  if (data.task_id !== taskId || !string(data.run_id) || !uuid.test(data.run_id) ||
+      !Number.isSafeInteger(data.generation) || (data.generation as number) < 2 ||
+      !Number.isSafeInteger(data.version) || (data.version as number) < 2) throw new Error("Invalid retry receipt");
+  return { task_id: taskId, run_id: data.run_id, generation: data.generation as number, version: data.version as number };
+}
+
 export async function fetchModelRecovery(taskId: string) {
   return parseModelRecovery(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/model-publish-recovery`), taskId);
 }
@@ -166,6 +189,8 @@ export async function fetchResearchStatus(taskId: string): Promise<ResearchStatu
   const recovery = deliveryRecovery(data.delivery_recovery);
   if (data.id !== taskId || !string(data.goal) || !string(data.status) || !TASK_STATUSES.has(data.status) ||
       !(data.current_run_id === null || string(data.current_run_id)) ||
+      !(data.parent_run_id === undefined || data.parent_run_id === null || string(data.parent_run_id)) ||
+      !(data.retry_available === undefined || typeof data.retry_available === "boolean") ||
       typeof data.cancel_requested !== "boolean" || typeof data.pause_requested !== "boolean" ||
       !(data.run_status === null || (string(data.run_status) && TASK_STATUSES.has(data.run_status))) ||
       !(data.error_code === null || string(data.error_code)) ||
@@ -181,6 +206,8 @@ export async function fetchResearchStatus(taskId: string): Promise<ResearchStatu
     cancel_requested: data.cancel_requested === true,
     pause_requested: data.pause_requested === true,
     generation: data.generation === null ? null : safeInteger(data.generation, 1),
+    parent_run_id: string(data.parent_run_id) ? data.parent_run_id : null,
+    retry_available: data.retry_available === true,
     run_status: string(data.run_status) ? data.run_status : null,
     error_code: string(data.error_code) ? data.error_code : null,
     delivery_recovery: recovery,

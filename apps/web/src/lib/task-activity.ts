@@ -2,6 +2,7 @@ export const ACTIVITY_LABELS = {
   queued: "任务已进入队列",
   running: "开始执行",
   resumed: "已安排继续执行",
+  retry_scheduled: "已安排重新执行",
   paused: "任务已暂停",
   failed: "本次执行失败",
   cancelled: "任务已取消",
@@ -35,7 +36,7 @@ export type ActivityFilter = "all" | "plan" | "execution" | "input" | "outcome";
 
 const ACTIVITY_FILTER_EVENTS: Record<Exclude<ActivityFilter, "all">, ReadonlySet<TaskActivityEvent["event_type"]>> = {
   plan: new Set(["plan_pending_confirmation", "plan_confirmed", "plan_rejected"]),
-  execution: new Set(["queued", "running", "resumed", "paused", "cancel_requested", "pause_requested"]),
+  execution: new Set(["queued", "running", "resumed", "retry_scheduled", "paused", "cancel_requested", "pause_requested"]),
   input: new Set(["questions_pending", "answers_submitted"]),
   outcome: new Set(["failed", "cancelled", "succeeded", "partial", "model_publish_blocked", "model_publish_resumed"]),
 };

@@ -114,6 +114,7 @@ from cr_core.research.tasks import (
     request_cancel,
     request_pause,
     resume_task,
+    retry_failed_task,
 )
 from cr_core.research.user_interaction import (
     SaveTaskAnswers,
@@ -323,6 +324,13 @@ class ResearchTaskCreated(BaseModel):
     task_id: UUID
     run_id: UUID
     generation: int
+
+
+class RetryFailedTask(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    expected_version: StrictInt = Field(ge=1, le=2147483647)
+    expected_run_id: UUID = Field(strict=False)
+    request_id: UUID = Field(strict=False)
 
 
 class CreateProfilePlan(BaseModel):
@@ -2288,6 +2296,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return error(request, 409, exc.code.upper(), "Task control requires a fresh status")
             raise
         return Response(status_code=204)
+
+    @app.post("/v1/research-tasks/{task_id}/retry", status_code=201)
+    async def retry_research_task(
+        task_id: UUID,
+        payload: RetryFailedTask,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            return await run_in_threadpool(
+                retry_failed_task,
+                engine,
+                controlled_identity(request),
+                task_id,
+                expected_version=payload.expected_version,
+                expected_run_id=payload.expected_run_id,
+                request_id=payload.request_id,
+            )
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
+            if exc.code in {
+                "task_version_conflict",
+                "task_run_conflict",
+                "retry_request_conflict",
+                "task_retry_not_allowed",
+                "task_retry_limit",
+                "interaction_answers_required",
+                "interaction_questions_conflict",
+            }:
+                return error(
+                    request, 409, exc.code.upper(), "Task cannot be retried from the current state"
+                )
+            if exc.code in {"invalid_task_version", "invalid_retry_request"}:
+                return error(request, 422, "INVALID_RETRY_REQUEST", "Invalid retry request")
+            raise
 
     @app.post("/v1/research-tasks/{task_id}/resume", status_code=204)
     async def resume_research_task(

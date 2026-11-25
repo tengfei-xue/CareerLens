@@ -10,6 +10,7 @@ import TaskControls from "../../../../components/research/task-controls";
 import ModelPublicationRecovery from "../../../../components/research/model-recovery";
 import TaskTabs from "../../../../components/research/task-tabs";
 import TaskActivity from "../../../../components/research/task-activity";
+import RetryFailedTask from "../../../../components/research/retry-failed-task";
 import TaskNotice from "../../../../lib/task-notice";
 import { summarizeStatus } from "../../../../lib/task-summary";
 import { ApiError, fetchProfilePlan, fetchResearchStatus, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
@@ -74,6 +75,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
       <Panel title="本次准备" caption={statusError ? "上次成功读取的内容" : "保留原任务、已保存的进度和执行记录"}>
         <div className="row"><StatusLabel value={status.status} /><strong>{status.goal}</strong></div>
         <TaskNotice status={status} />
+        <RetryFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
         {unknown ? <div className="callout callout-warning recovery-notice"><strong>先核对本次执行</strong><p>保留本任务与已保存的进度。系统会核对能否继续发布；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
         <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />
         {status.status === "paused" && !resumeAvailable ? <p className="tiny muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}

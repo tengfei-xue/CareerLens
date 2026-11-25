@@ -7,6 +7,30 @@
   max-width: 900px;
 }
 
+.retry-failed-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+}
+
+.retry-failed-task h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-16);
+}
+
+.retry-failed-task p {
+  margin: 0;
+  color: var(--body);
+}
+
+.retry-failed-task > p[role="status"] {
+  flex-basis: 100%;
+}
+
 .diagnostic-page > * {
   min-width: 0;
 }

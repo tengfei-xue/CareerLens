@@ -9,7 +9,7 @@ import PageHeader from "../../../components/ui/page-header";
 import Icon from "../../../components/ui/icon";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import { fetchPreferences } from "../../../lib/preferences-api";
-import { clearSetupDraft, PREPARATION_OUTPUTS, readSetupDraft, resolvePreparationRequest, saveSetupDraft, type SetupDraft } from "../../../lib/preparation-setup";
+import { clearSetupDraft, PREPARATION_OUTPUTS, readSetupDraft, resolvePreparationRequest, saveSetupDraft, updatePendingSetupDuration, type SetupDraft } from "../../../lib/preparation-setup";
 import { ApiError, convertPreparationPlan } from "../../../lib/research-api";
 import { saveSessionProfilePlanId } from "../../../lib/task-session";
 import type { MemoryReference } from "../../../lib/memory-api";
@@ -101,10 +101,12 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   useEffect(() => {
     let active = true;
     void fetchPreferences().then((value) => {
-      if (active && !durationChosen.current) setDuration(value.time_budget_seconds);
+      if (!active || durationChosen.current) return;
+      setDuration(value.time_budget_seconds);
+      if (roleId) updatePendingSetupDuration(roleId, value.time_budget_seconds);
     }).catch(() => { if (active) setPreferenceWarning(true); });
     return () => { active = false; };
-  }, []);
+  }, [roleId]);
 
   const role = receipt?.snapshot.role ?? context?.role;
   const profileRevision = receipt?.snapshot.profile.revision ?? context?.profile.revision;
@@ -117,7 +119,6 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       draftId: saved?.id ?? null, memoryReferences: refs });
   }
   function changeDeliverable(id: PreparationDeliverable) {
-    durationChosen.current = true;
     const next = selected.includes(id) ? selected.filter((value) => value !== id) : [...selected, id];
     identity.current = null; setSelected(next); setError(null); remember(next, duration, null);
   }

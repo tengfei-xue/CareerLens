@@ -41,6 +41,11 @@ export function saveSetupDraft(value: SetupDraft, storage = session()): void {
 export function clearSetupDraft(storage = session()): void {
   try { storage?.removeItem(PREPARATION_SETUP_KEY); } catch { /* Does not affect the saved server draft. */ }
 }
+export function updatePendingSetupDuration(roleId: string, duration: 600 | 1200, storage = session()): void {
+  const draft = readSetupDraft(roleId, storage);
+  if (!draft || draft.draftId || draft.identity) return;
+  saveSetupDraft({ ...draft, duration }, storage);
+}
 export function resolvePreparationRequest(previous: SetupDraft["identity"], input: Omit<CreatePreparationPlanInput, "request_id">,
   createId: () => string = () => crypto.randomUUID()): NonNullable<SetupDraft["identity"]> {
   const payloadKey = JSON.stringify(input);

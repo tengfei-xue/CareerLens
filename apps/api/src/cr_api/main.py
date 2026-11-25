@@ -166,6 +166,7 @@ from cr_core.sources.jobs.storage import (
     get_job_discovery_snapshot,
     save_nowcoder_role,
 )
+from cr_core.sources.library import SourceLibraryError, list_sources
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.snapshot import SourceError
 from cr_core.storage import storage_client
@@ -718,6 +719,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def diagnostic_error(request: Request, exc: DiagnosticPersistenceError):
         status, message = diagnostic_error_status(exc.code)
         return error(request, status, exc.code.upper(), message)
+
+    @app.exception_handler(SourceLibraryError)
+    async def source_library_error(request: Request, exc: SourceLibraryError):
+        return error(request, 422, exc.code.upper(), "Source library filters are invalid")
 
     @app.exception_handler(ResearchTaskError)
     async def plan_error(request: Request, exc: ResearchTaskError):
@@ -1478,6 +1483,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "role_revision": context["role"]["revision"],
             "profile_revision": context["profile"]["revision"],
         }
+
+    @app.get("/v1/sources")
+    async def read_sources(
+        request: Request,
+        q: Annotated[str, Query(max_length=160)] = "",
+        kind: Literal["jd", "personal_file", "web", "paper", "repository"] | None = None,
+        access_scope: Literal["all", "private", "workspace"] = "all",
+        status: Literal["active", "disabled", "all"] = "active",
+        sort: Literal["updated_desc", "name_asc", "name_desc"] = "updated_desc",
+        limit: Annotated[int, Query(ge=1, le=100)] = 25,
+        offset: Annotated[int, Query(ge=0, le=10000)] = 0,
+    ):
+        require_local_host(request)
+        return await run_in_threadpool(
+            list_sources,
+            engine,
+            controlled_identity(request),
+            query=q,
+            kind=kind,
+            access_scope=access_scope,
+            status=status,
+            sort=sort,
+            limit=limit,
+            offset=offset,
+        )
 
     @app.get("/v1/saved-resources")
     async def read_saved_resources(

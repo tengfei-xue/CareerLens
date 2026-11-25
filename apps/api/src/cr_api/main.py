@@ -192,7 +192,10 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
-from cr_api.auth_identity import resolve_workspace_identity
+from cr_api.auth_identity import (
+    provision_workspace_identity,
+    resolve_workspace_identity,
+)
 from cr_api.auth_routes import SESSION_COOKIE, auth_router
 from cr_api.auth_sessions import AuthSessions
 from cr_api.diagnostic_routes import (
@@ -398,8 +401,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.environment == "production" and not settings.oidc_issuer:
         raise RuntimeError("Production API requires OIDC authentication, which is not configured")
     oidc_enabled = bool(settings.oidc_issuer)
-    if oidc_enabled and (settings.local_research_api_enabled or not settings.oidc_memberships):
-        raise ValueError("OIDC requires provisioned memberships and disables local identity")
+    if oidc_enabled and settings.local_research_api_enabled:
+        raise ValueError("OIDC requires provisioned identities and disables local identity")
     engine = create_db_engine(settings)
     memory_engine = (
         create_db_engine(settings, pool_size=1, max_overflow=0)
@@ -442,7 +445,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         oidc_client = httpx.AsyncClient(trust_env=False)
 
         async def resolve_identity(subject):
-            return await run_in_threadpool(resolve_workspace_identity, engine, subject, candidates)
+            if candidates:
+                return await run_in_threadpool(
+                    resolve_workspace_identity, engine, subject, candidates
+                )
+            return await run_in_threadpool(provision_workspace_identity, engine, subject)
 
         app.include_router(
             auth_router(

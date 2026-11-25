@@ -65,7 +65,7 @@ def require_application_role(connection) -> None:
         text("""
         SELECT current_user='cr_app' AND NOT rolsuper AND NOT rolbypassrls
             AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication
-            AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid)
+            AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
             AND NOT EXISTS (SELECT 1 FROM pg_database WHERE datname=current_database() AND datdba=r.oid)
             AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname='public' AND nspowner=r.oid)
             AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner=r.oid AND relnamespace=

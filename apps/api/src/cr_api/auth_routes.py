@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from redis.exceptions import RedisError
 
+from cr_api.auth_identity import IdentityProvisioningUnavailable
 from cr_api.auth_sessions import (
     LOGIN_TTL_SECONDS,
     SESSION_TTL_SECONDS,
@@ -111,6 +112,8 @@ def auth_router(
             token = await sessions.open_session(identity)
         except OIDCError:
             return Response(status_code=401, headers=AUTH_HEADERS)
+        except IdentityProvisioningUnavailable:
+            return Response(status_code=503, headers=AUTH_HEADERS)
         except RedisError:
             return Response(status_code=503, headers=AUTH_HEADERS)
         response = RedirectResponse(f"{web_origin}/", status_code=303, headers=AUTH_HEADERS)

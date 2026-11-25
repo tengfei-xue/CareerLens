@@ -43,7 +43,7 @@ def bootstrap(settings):
                     text("""
                     SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
                         AND NOT rolcreatedb AND NOT rolreplication
-                        AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid)
+                        AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
                     FROM pg_roles r WHERE rolname='cr_app'
                 """)
                 ).scalar_one()
@@ -165,6 +165,28 @@ def bootstrap(settings):
             """)
             ):
                 raise RuntimeError("Existing personal data executor has incompatible privileges")
+            if not conn.scalar(
+                text("SELECT 1 FROM pg_roles WHERE rolname='cr_identity_provisioner'")
+            ):
+                conn.exec_driver_sql(
+                    "CREATE ROLE cr_identity_provisioner NOLOGIN NOINHERIT NOSUPERUSER "
+                    "NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+                )
+            if not conn.scalar(
+                text("""
+                SELECT NOT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls
+                    AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
+                    AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
+                    AND NOT EXISTS (SELECT 1 FROM pg_database WHERE datdba=r.oid)
+                    AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspowner=r.oid)
+                    AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner=r.oid)
+                    AND NOT EXISTS (SELECT 1 FROM pg_namespace
+                        WHERE oid<>pg_my_temp_schema() AND has_schema_privilege(r.oid,oid,'CREATE'))
+                    AND NOT has_database_privilege(r.oid,current_database(),'CREATE')
+                FROM pg_roles r WHERE rolname='cr_identity_provisioner'
+            """)
+            ):
+                raise RuntimeError("Existing identity provisioner has incompatible privileges")
         check = create_engine(app_url, hide_parameters=True)
         try:
             with check.connect() as conn:

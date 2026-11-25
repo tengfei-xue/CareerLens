@@ -224,6 +224,7 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
             SELECT t.id,t.goal,t.status,t.current_run_id,t.version,t.cancel_requested,t.pause_requested,
                    r.generation,r.parent_run_id,r.status AS run_status,r.error_code,t.owner_id,
                    r.input_snapshot->>'schema_version' AS input_schema,
+                   r.input_snapshot AS retry_input_snapshot,
                    t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
                    r.graph_version,
                    (SELECT count(*) FROM research_task_events retry_event
@@ -284,6 +285,7 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
         not in {
             "owner_id",
             "input_schema",
+            "retry_input_snapshot",
             "task_model",
             "run_model",
             "graph_version",
@@ -333,7 +335,7 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
         and not row["cancel_requested"]
         and not row["pause_requested"]
         and row["retry_count"] < MAX_MANUAL_RETRIES
-        and _confirmed_profile_plan(row["input_snapshot"])
+        and _confirmed_profile_plan(row["retry_input_snapshot"])
     )
     return result
 

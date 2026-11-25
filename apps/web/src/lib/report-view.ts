@@ -1,10 +1,20 @@
 import { createElement, type ReactNode } from "react";
 import type { ResearchReport } from "./research-api.ts";
 import { preparationOutputLabels, type PreparationReportItem } from "./preparation-report.ts";
+import type {
+  InterviewExpressionKind,
+  InterviewExpressionOutline,
+  InterviewExpressions,
+} from "./interview-expressions.ts";
 
 type Claim = ResearchReport["body_json"]["claims"][number];
 type Citation = ResearchReport["citations"][number];
 type LocatorEntry = { label: string; value: string; href?: string };
+const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
+  self_introduction: "自我介绍",
+  project_story: "项目讲述",
+  behavioral_answer: "行为面试回答",
+};
 
 // Pure presentational component, written without JSX so the repository's
 // `node --experimental-strip-types --test` runner can render it directly.
@@ -15,6 +25,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction }
   preparationAction?: ReactNode;
 }) {
   const { goal, claims, unknowns, preparation } = report.body_json;
+  const interviewExpressions = report.interview_expressions;
   const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
   const itemLabel = excerptsOnly ? "摘录" : "结论";
   const contentLabel = excerptsOnly ? "资料摘录" : "准备内容";
@@ -69,9 +80,11 @@ export default function ReportView({ report, onOpenEvidence, preparationAction }
     header,
     createElement("nav", { className: "report-section-nav", "aria-label": "成果内容" },
       preparation?.sections.map((section) => createElement("a", { key: section.kind, href: `#preparation-${section.kind}` }, preparationOutputLabels[section.kind])),
+      interviewExpressions ? createElement("a", { href: "#interview-expressions" }, "面试表达") : null,
       createElement("a", { href: "#report-content" }, contentLabel),
       unknowns.length ? createElement("a", { href: "#report-unknowns" }, "尚未确认") : null),
     preparation ? preparationSections(report, onOpenEvidence) : null,
+    interviewExpressions ? interviewExpressionSection(interviewExpressions) : null,
     createElement("div", { className: "report-reading", id: "report-content" },
       createElement("div", { className: "report-main" },
         createElement("h2", { className: "report-section-title" }, contentLabel),
@@ -97,6 +110,9 @@ export function exportReportMarkdown(report: ResearchReport): string {
           "", item.citation_ids.length ? `${item.material_status === "model_referenced" ? "参考资料引用" : "关键词相关引用"}：${item.citation_ids.map((id) => markdownInline(id)).join("、")}` : "相关资料：待补充", "");
       }
     }
+  }
+  if (report.interview_expressions) {
+    sections.push(...interviewExpressionMarkdown(report.interview_expressions));
   }
   sections.push(excerptsOnly ? "## 资料摘录" : "## 准备内容", "");
   if (report.publication) {
@@ -161,6 +177,80 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
                 : createElement("a", { key: claim.id, href: `#claim-${report.body_json.claims.indexOf(claim) + 1}` }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`))]
               : createElement("span", null, "相关资料待补充")))));
     })))));
+}
+
+function interviewExpressionSection(value: InterviewExpressions) {
+  return createElement("section", {
+    className: "preparation-results",
+    id: "interview-expressions",
+    "aria-labelledby": "interview-expressions-heading",
+  },
+  createElement("div", { className: "preparation-result-heading" },
+    createElement("div", null,
+      createElement("p", { className: "preparation-line" }, "面试表达"),
+      createElement("h2", { id: "interview-expressions-heading" }, "把已有经历练成能说清楚的回答")),
+    createElement("span", null, `围绕${value.role_title}`)),
+  createElement("p", { className: "preparation-background-text" },
+    `围绕${value.role_title}，先核对原文，再按提纲补充自己的职责、取舍和结果。`),
+  createElement("ol", { className: "preparation-items" },
+    value.outlines.map((outline) => createElement("li", { key: outline.kind },
+      interviewExpressionItem(outline)))));
+}
+
+function interviewExpressionItem(outline: InterviewExpressionOutline) {
+  const label = interviewExpressionLabels[outline.kind];
+  return createElement("article", { className: "preparation-item" },
+    createElement("div", { className: "preparation-requirement" },
+      createElement("h3", null, label),
+      createElement("span", { className: "preparation-background" },
+        outline.kind === "behavioral_answer" ? "对应岗位要求" : "个人表达")),
+    outline.requirement
+      ? createElement("p", { className: "preparation-background-text" },
+        createElement("strong", null, `要求 ${String(outline.requirement.line).padStart(2, "0")}`),
+        ` · ${outline.requirement.text}`)
+      : null,
+    outline.source
+      ? createElement("div", { className: "preparation-method" },
+        createElement("p", null,
+          createElement("strong", null, outline.source.origin === "profile" ? "个人背景原文" : "你的自述"),
+          ` · ${outline.source.label}`),
+        createElement("blockquote", { className: "citation-quote" }, outline.source.excerpt))
+      : interviewExpressionEmptyState(outline.kind),
+    createElement("div", { className: "preparation-item-body" },
+      createElement("p", { className: "preparation-background-text" }, "待练习内容"),
+      createElement("ol", { className: "preparation-actions" },
+        outline.prompts.map((prompt, index) => createElement("li", { key: index }, prompt)))));
+}
+
+function interviewExpressionEmptyState(kind: InterviewExpressionKind) {
+  const message = kind === "self_introduction"
+    ? "还没有可用的个人背景原文。完善个人背景后，再回来完善自我介绍。"
+    : kind === "project_story"
+      ? "还没有可用的项目经历原文。补充个人背景中的项目经历后，再回来完善项目讲述。"
+      : "还没有你的补充说明。先按下面的问题练习，或回到任务中补充这段经历。";
+  return createElement("div", { className: "preparation-method", role: "note" },
+    createElement("strong", null, "可以先补齐这段信息"),
+    createElement("p", null, message));
+}
+
+function interviewExpressionMarkdown(value: InterviewExpressions): string[] {
+  const sections = ["## 面试表达", "", `围绕${markdownInline(value.role_title)}，先核对原文，再按提纲补充自己的职责、取舍和结果。`, ""];
+  for (const outline of value.outlines) {
+    sections.push(`### ${interviewExpressionLabels[outline.kind]}`, "");
+    if (outline.requirement) {
+      sections.push(`**对应岗位要求**：${markdownInline(outline.requirement.text)}`, "");
+    }
+    if (outline.source) {
+      const sourceKind = outline.source.origin === "profile" ? "个人背景原文" : "你的自述";
+      sections.push(`**${sourceKind} · ${markdownInline(outline.source.label)}**`, "",
+        ...markdownText(outline.source.excerpt).split("\n").map((line) => `> ${line}`), "");
+    } else {
+      sections.push("**来源**：尚未提供", "");
+    }
+    sections.push("**待练习内容**", "", ...outline.prompts.map((prompt) =>
+      `- [ ] ${markdownInline(prompt)}`), "");
+  }
+  return sections;
 }
 
 function preparationTitle(method: string): string {

@@ -4,6 +4,7 @@ import { parseTaskInteraction, validateAnswerReceipt, type AnswerCommand, type S
 import { parseTaskActivity } from "./task-activity.ts";
 import { parsePreparationReport, type PreparationReport } from "./preparation-report.ts";
 import { parseModelRecovery, parseRecoveryAttempt, parseRecoveryReceipt, type ModelRecoveryAttempt } from "./model-recovery.ts";
+import { parseInterviewExpressions, type InterviewExpressions } from "./interview-expressions.ts";
 
 
 export class ApiError extends Error {
@@ -60,6 +61,7 @@ export type ReportPublication = {
 
 export type ResearchReport = {
   body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[]; preparation?: PreparationReport };
+  interview_expressions?: InterviewExpressions;
   publication?: ReportPublication;
   citations: Array<{
     claim_id: string;
@@ -262,10 +264,20 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
     claim.id === citation.claim_id && claim.type === "fact" && claim.review_status === "verified" &&
     claim.citation_ids.includes(citation.chunk_id))).map((citation) => citation.chunk_id));
   const preparation = body.preparation === undefined ? undefined : parsePreparationReport(body.preparation, verifiedChunks);
+  const checklist = preparation?.sections.find((section) => section.kind === "interview_checklist");
+  const interviewExpressions = !checklist || data.interview_expressions == null
+    ? undefined
+    : parseInterviewExpressions(
+      data.interview_expressions,
+      checklist.items.map((item) => ({
+        line: item.requirement_line,
+        text: item.requirement,
+      })),
+    );
   if (preparation && (preparation.method === "model-requirement-actions-v1"
     ? !["deepseek-strict-preparation-report-v3", "deepseek-strict-preparation-report-v4", "deepseek-strict-preparation-report-v5"].includes(body.adapter) || !publication
     : body.adapter !== "deterministic-copy-v1" || publication)) throw new Error("Invalid preparation adapter");
-  return { body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
+  return { ...(interviewExpressions ? { interview_expressions: interviewExpressions } : {}), body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
     claims, unknowns: body.unknowns, ...(preparation ? { preparation } : {}) }, ...(publication ? { publication } : {}), citations };
 }
 

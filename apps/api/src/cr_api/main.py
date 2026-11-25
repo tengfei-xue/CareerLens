@@ -106,7 +106,12 @@ from cr_core.research.model_resume import get_model_publish_recovery, resume_mod
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
 from cr_core.research.reminders import list_task_reminders
-from cr_core.research.report import ReportError, load_task_report, read_citation_source
+from cr_core.research.report import (
+    ReportError,
+    load_interview_expressions,
+    load_task_report,
+    read_citation_source,
+)
 from cr_core.research.tasks import (
     ResearchTaskError,
     create_task,
@@ -570,6 +575,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "/interaction",
                     "/interaction/draft",
                     "/interaction/submit",
+                    "/report",
                 )
             )
         ):
@@ -2475,7 +2481,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_host(request)
         identity = controlled_identity(request)
         try:
-            return await run_in_threadpool(load_task_report, engine, identity, task_id)
+
+            def read_report():
+                report = load_task_report(engine, identity, task_id)
+                expressions = load_interview_expressions(engine, identity, report)
+                return {**report, "interview_expressions": expressions} if expressions else report
+
+            return await run_in_threadpool(read_report)
         except ReportError as exc:
             if exc.code == "report_not_found":
                 return error(request, 404, "REPORT_NOT_FOUND", "Research report not found")

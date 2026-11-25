@@ -1233,6 +1233,7 @@
 
 .report-section-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-5);
   padding: 0 0 var(--space-3);
   border-bottom: 1px solid var(--line);

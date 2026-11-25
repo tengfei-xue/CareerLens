@@ -10,7 +10,11 @@ from uuid import UUID, uuid4
 from pydantic import Field
 from sqlalchemy import Engine, text
 
+from cr_core.preparation import _digest
+from cr_core.research.answer_batches import validate_answer_batches
 from cr_core.research.catalog import uses_model_report
+from cr_core.research.interview_expressions import build_interview_expressions
+from cr_core.research.model_planning import ModelPlanSnapshot
 from cr_core.research.planning import execution_plan
 from cr_core.research.preparation_context import (
     load_preparation_answers,
@@ -19,6 +23,7 @@ from cr_core.research.preparation_context import (
 )
 from cr_core.research.preparation_report import PreparationReport
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
+from cr_core.research.user_questions import questions_for_focus
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.retrieval import EvidenceReference, SavedSourceText, read_snapshot_markdown
 from cr_core.sources.snapshot import Contract
@@ -534,3 +539,84 @@ def read_citation_source(
     except (KeyError, TypeError, ValueError):
         raise ReportError("citation_source_unavailable") from None
     return read_snapshot_markdown(engine, identity, objects, reference)
+
+
+def load_interview_expressions(
+    engine: Engine, identity: WorkspaceContext, report: dict
+) -> dict | None:
+    """Compose read-only practice prompts from the exact completed report inputs."""
+    preparation = report.get("body_json", {}).get("preparation")
+    if not isinstance(preparation, dict) or not any(
+        isinstance(section, dict) and section.get("kind") == "interview_checklist"
+        for section in preparation.get("sections", [])
+    ):
+        return None
+
+    with workspace_session(engine, identity, read_only=True) as session:
+        row = session.execute(
+            text("""
+            SELECT run.input_snapshot,p.content_json,p.content_sha256
+            FROM research_runs run
+            JOIN research_tasks t ON t.workspace_id=run.workspace_id AND t.id=run.task_id
+            JOIN interview_preparation_plans d ON d.workspace_id=t.workspace_id
+             AND d.owner_id=t.owner_id
+             AND d.id::text=run.input_snapshot#>>'{preparation,draft_id}'
+            JOIN profile_versions p ON p.workspace_id=d.workspace_id AND p.owner_id=d.owner_id
+             AND p.id=d.profile_version_id AND p.revision=d.profile_revision
+             AND p.content_sha256=d.profile_sha256
+             AND p.id::text=run.input_snapshot#>>'{preparation,profile_version_id}'
+             AND p.content_sha256=d.snapshot_json#>>'{profile,sha256}'
+            WHERE run.workspace_id=:workspace AND run.id=:run
+             AND t.id=:task AND t.owner_id=:actor
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "actor": identity.actor_id,
+                "run": report["run_id"],
+                "task": report["task_id"],
+            },
+        ).one_or_none()
+        if row is None:
+            return None
+        try:
+            raw = row.input_snapshot
+            plan = (
+                ModelPlanSnapshot.model_validate(raw)
+                if raw.get("schema_version") == "profile-plan-v2"
+                else execution_plan(raw)
+            )
+            if plan is None or plan.plan.status != "confirmed" or plan.preparation is None:
+                return None
+            binding = plan.preparation
+            if (
+                str(binding.draft_id) != preparation["draft_id"]
+                or binding.draft_digest != preparation["draft_digest"]
+                or "interview_checklist" not in binding.deliverables
+                or _digest(row.content_json) != row.content_sha256
+            ):
+                return None
+            context = load_preparation_context(session, identity, plan)
+            if isinstance(plan, ModelPlanSnapshot):
+                if plan.answer_batches is not None:
+                    batches = tuple(plan.answer_batches)
+                    validate_answer_batches(questions_for_focus(list(context.focus)), batches)
+                    initial = batches[0]
+                    answers = {
+                        question.requirement_line: answer
+                        for question, answer in zip(initial.questions, initial.answers, strict=True)
+                    }
+                else:
+                    answers = (
+                        plan.answer_round.answers_for_focus(context.focus)
+                        if plan.answer_round
+                        else {}
+                    )
+            else:
+                rounds = load_preparation_answers(session, identity, report["run_id"], context)
+                answers = {line: entries[0] for line, entries in rounds.items()}
+        except (ResearchTaskError, ValueError):
+            return None
+
+    return build_interview_expressions(
+        plan.request.job.title, context.focus, row.content_json, answers
+    )

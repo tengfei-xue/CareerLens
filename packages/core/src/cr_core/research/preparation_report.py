@@ -33,6 +33,16 @@ class PreparationFocus(Contract):
             raise ValueError("inconsistent background links")
         return self
 
+    def self_report_action(self) -> str | None:
+        match self.self_report_status:
+            case "has_experience":
+                return "你表示做过相关工作。整理一个真实案例，写下自己的职责、做法和结果。"
+            case "no_experience":
+                return "你表示暂未做过。先做一次小练习，记录过程和结果，再用它准备面试回答。"
+            case "unsure":
+                return "你暂不确定是否有相关经历。先回顾做过的项目，再决定用案例还是做练习。"
+        return None
+
 
 class PreparationItem(Contract):
     requirement_line: int = Field(ge=1)
@@ -125,7 +135,8 @@ def build_preparation_report(
                 for key, material_terms in materials
                 if terms and len(terms & material_terms) >= min(2, len(terms))
             ]
-            background_action = (
+            self_report_action = item.self_report_action()
+            background_action = self_report_action or (
                 "整理关联经历中自己的职责、技术选择和结果，准备具体例子；文本相关不代表已掌握。"
                 if item.status == "related_background"
                 else "个人背景尚未提到此项：补充已有经历；若没有相关经历，再安排学习与实践。"
@@ -143,6 +154,8 @@ def build_preparation_report(
                     if citations
                     else "本次未检索到相关资料，需补充可靠的学习来源。",
                 ]
+                if self_report_action:
+                    actions.insert(0, self_report_action)
             elif kind == "interview_checklist":
                 actions = [
                     f"练习回答：你会如何在实际工作中处理「{requirement}」？",

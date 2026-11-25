@@ -271,11 +271,16 @@ def draft_batched_preparation_report(
     prepared: PreparedBatchedPreparationReport, result, restore_quote
 ) -> ReportDraft:
     base = PreparedReport(prepared.document["goal"], prepared.references, prepared.payload)
-    draft = preparation_report_draft(
-        base, result, prepared.context, restore_quote, adapter=ADAPTER_VERSION
-    )
     answers = answer_batches.answers_for_focus_batches(
         prepared.context.focus, prepared.answer_batches
+    )
+    draft = preparation_report_draft(
+        base,
+        result,
+        prepared.context,
+        restore_quote,
+        adapter=ADAPTER_VERSION,
+        answered_lines=frozenset(answers),
     )
     body = draft.body["preparation"]
     for section in body["sections"]:

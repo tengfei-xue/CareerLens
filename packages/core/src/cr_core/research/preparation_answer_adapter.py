@@ -119,13 +119,18 @@ def prepare_answered_report(
 
 def draft_answered_report(prepared: PreparedAnsweredReport, result, restore_quote) -> ReportDraft:
     base = PreparedReport(prepared.document["goal"], prepared.references, prepared.payload)
-    draft = preparation_report_draft(
-        base, result, prepared.context, restore_quote, adapter=ADAPTER_VERSION
-    )
     answers = (
         {}
         if prepared.answer_round is None
         else prepared.answer_round.answers_for_focus(prepared.context.focus)
+    )
+    draft = preparation_report_draft(
+        base,
+        result,
+        prepared.context,
+        restore_quote,
+        adapter=ADAPTER_VERSION,
+        answered_lines=frozenset(answers),
     )
     body = draft.body["preparation"]
     for section in body["sections"]:

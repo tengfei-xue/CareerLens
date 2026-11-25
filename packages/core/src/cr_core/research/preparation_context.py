@@ -112,7 +112,12 @@ def preparation_body(context: PreparationContext, claims, *, answers=None) -> di
     body = build_preparation_report(
         draft_id=context.binding.draft_id,
         draft_digest=context.binding.draft_digest,
-        focus=list(context.focus),
+        focus=[
+            item.model_copy(update={"self_report_status": None})
+            if (answers or {}).get(item.line)
+            else item
+            for item in context.focus
+        ],
         deliverables=context.binding.deliverables,
         verified_materials=materials,
     ).model_dump(mode="json")

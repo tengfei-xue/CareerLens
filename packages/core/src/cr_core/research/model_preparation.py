@@ -88,6 +88,7 @@ def preparation_report_draft(
     restore_quote: Callable[[EvidenceReference], str],
     *,
     adapter: str,
+    answered_lines: frozenset[int] = frozenset(),
 ) -> ReportDraft:
     """Reject incomplete output; keep identity and background mapping server-owned."""
     failure = False
@@ -147,13 +148,14 @@ def preparation_report_draft(
     for section in result.sections:
         items = []
         for generated, focus in zip(section.items, context.focus, strict=True):
+            action = focus.self_report_action() if focus.line not in answered_lines else None
             items.append(
                 PreparationItem(
                     requirement_line=focus.line,
                     requirement=focus.role_requirement,
                     background_status=focus.status,
                     related_background=focus.related_background,
-                    actions=generated.actions,
+                    actions=[action, *generated.actions[:5]] if action else generated.actions,
                     citation_ids=[allowed[key].chunk_id for key in generated.evidence_ids],
                     material_status="model_referenced" if generated.evidence_ids else "not_found",
                 )

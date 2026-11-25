@@ -71,7 +71,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
     {loading ? <div className="admin-loading" role="status"><span className="admin-loading-marker" />正在校验权限并读取最新运行状态…</div> : null}
     {error ? <section className="admin-access-error" role="alert"><Icon name={denied ? "lock" : "warning"} size={28} /><h2>{denied ? "无法访问管理员控制台" : "运行状态读取失败"}</h2><p>{operationsErrorMessage(error)}</p><div><button className="btn btn-secondary" onClick={() => void load()} type="button">重新检查</button><Link className="btn btn-primary" href="/">返回个人工作区</Link></div></section> : null}
     {snapshot ? <>
-      <div className="admin-context"><span><Icon name="lock" size={17} />受控本机管理员 · 当前工作区汇总</span><span role="status">检查于 {time(snapshot.checked_at)}</span></div>
+      <div className="admin-context"><span><Icon name="lock" size={17} />{snapshot.identity_mode === "oidc" ? "组织账号" : "受控本机管理员"} · 当前工作区汇总</span><span role="status">检查于 {time(snapshot.checked_at)}</span></div>
       {view === "overview" || view === "services" ? <Panel title="服务" bodyFull>
         <div className="admin-table-wrap"><table className="data admin-table"><thead><tr><th scope="col">服务</th><th scope="col">状态</th><th scope="col">最近检查</th><th scope="col">操作</th></tr></thead><tbody>
           {SERVICES.map((service) => { const status = snapshot.services[service.key]; return <tr key={service.key}>

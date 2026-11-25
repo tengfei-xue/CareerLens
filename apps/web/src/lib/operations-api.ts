@@ -91,6 +91,7 @@ export async function fetchAccessAudit(options: { cursor?: string; decision?: Au
 }
 export function operationsErrorMessage(error: unknown, context: "operations" | "audit" = "operations"): string {
   if (error instanceof OperationsApiError) {
+    if (error.status === 401) return "请登录后访问管理员控制台。";
     if (error.status === 403) return "当前账号没有管理员权限，或权限已被撤销。";
     if (error.status === 404) return context === "audit" ? "当前服务未启用访问审计，请检查本机工作区配置与服务版本。" : "当前服务未启用运行管理，请检查本机工作区配置与服务版本。";
     if (error.status === 429) return "已有运行检查正在进行，请稍后重试。";

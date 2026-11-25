@@ -211,6 +211,7 @@ class PersonalDeletionReceipt(Base):
 class Source(Record, Base):
     __tablename__ = "sources"
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id"))
+    owner_id: Mapped[UUID | None] = mapped_column(server_default=func.cr_actor_id())
     kind: Mapped[str] = mapped_column(String(24))
     canonical_uri: Mapped[str | None] = mapped_column(Text)
     credential_ref: Mapped[str | None] = mapped_column(Text)
@@ -222,7 +223,11 @@ class Source(Record, Base):
     __mapper_args__ = {"version_id_col": version}
     __table_args__ = (
         UniqueConstraint("workspace_id", "id", name="uq_sources_workspace_id"),
-        UniqueConstraint("workspace_id", "canonical_uri", name="uq_sources_uri"),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_sources_owner",
+        ),
         ForeignKeyConstraint(
             ["workspace_id", "id", "active_version_id"],
             ["source_versions.workspace_id", "source_versions.source_id", "source_versions.id"],
@@ -241,7 +246,27 @@ class Source(Record, Base):
             "status IN ('pending', 'active', 'disabled', 'deleted')", name="ck_sources_status"
         ),
         CheckConstraint("version > 0", name="ck_sources_version"),
+        CheckConstraint(
+            "access_scope = 'workspace' OR owner_id IS NOT NULL",
+            name="ck_sources_private_owner",
+        ),
         Index("ix_sources_workspace_status", "workspace_id", "status"),
+        Index("ix_sources_workspace_owner", "workspace_id", "owner_id"),
+        Index(
+            "uq_sources_workspace_uri",
+            "workspace_id",
+            "canonical_uri",
+            unique=True,
+            postgresql_where=text("access_scope = 'workspace' AND canonical_uri IS NOT NULL"),
+        ),
+        Index(
+            "uq_sources_private_owner_uri",
+            "workspace_id",
+            "owner_id",
+            "canonical_uri",
+            unique=True,
+            postgresql_where=text("access_scope = 'private' AND canonical_uri IS NOT NULL"),
+        ),
     )
 
 

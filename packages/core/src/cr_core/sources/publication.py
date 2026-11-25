@@ -484,7 +484,9 @@ def _source(
     session: Session, identity: WorkspaceContext, uri: str, *, lock: bool = False
 ) -> Source | None:
     query = select(Source).where(
-        Source.workspace_id == identity.workspace_id, Source.canonical_uri == uri
+        Source.workspace_id == identity.workspace_id,
+        Source.canonical_uri == uri,
+        Source.access_scope == "workspace",
     )
     source = session.scalars(query.with_for_update() if lock else query).one_or_none()
     if source is not None and (
@@ -565,9 +567,13 @@ def publish_snapshot(
                     workspace_id=identity.workspace_id,
                     kind="repository",
                     canonical_uri=uri,
+                    owner_id=None,
                     access_scope="workspace",
                 )
-                .on_conflict_do_nothing(index_elements=[Source.workspace_id, Source.canonical_uri])
+                .on_conflict_do_nothing(
+                    index_elements=[Source.workspace_id, Source.canonical_uri],
+                    index_where=text("access_scope = 'workspace' AND canonical_uri IS NOT NULL"),
+                )
             )
             # Same source lock order as activation; concurrent imports serialize here.
             source = _source(session, identity, uri, lock=True)

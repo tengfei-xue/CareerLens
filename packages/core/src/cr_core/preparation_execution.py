@@ -10,14 +10,16 @@ from sqlalchemy import text
 from cr_core.learning_catalog import LEARNING_DOCUMENTS
 from cr_core.learning_discovery import TOPICS
 from cr_core.memory.service import MemoryError, select_fact_copies
-from cr_core.preparation import _profile_entries
+from cr_core.preparation import _profile_entries, compare_role_to_profile
 from cr_core.preparation_model_policy import PREPARATION_ADAPTER_ARTIFACTS
 from cr_core.preparation_plans import (
     PreparationPlanError,
     _digest,
     _view,
     preparation_memory_references,
+    require_current_decisions,
 )
+from cr_core.requirement_decisions import decision_overlay
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, ModelQuota
 from cr_core.research.model_plans import _create_model_plan_in_session
 from cr_core.research.model_plans import _row as model_plan_row
@@ -272,6 +274,23 @@ def convert_preparation_plan(
         if _digest(profile["content_json"]) != row["profile_sha256"]:
             raise PreparationPlanError("preparation_snapshot_corrupt")
         saved = draft["snapshot"]
+        comparison = compare_role_to_profile(
+            {
+                "content": profile["content_json"],
+                "revision": profile["revision"],
+                "content_sha256": profile["content_sha256"],
+            },
+            {
+                "id": row["role_id"],
+                "description": saved["role"]["description"],
+                "revision": role["revision"],
+                "content_sha256": role["content_sha256"],
+            },
+            include_details=True,
+        )
+        require_current_decisions(
+            saved.get("decisions_sha256"), decision_overlay(session, identity, comparison)
+        )
         memory = []
         references = preparation_memory_references(saved)
         if references:

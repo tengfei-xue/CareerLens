@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from cr_core.memory.service import FactReference, select_fact_copies
 from cr_core.preparation import compare_role_to_profile
+from cr_core.requirement_decisions import decision_overlay
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -30,6 +31,7 @@ class CreatePreparationPlan(BaseModel):
     role_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     profile_revision: StrictInt = Field(ge=1, le=100000)
     profile_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    decisions_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     deliverables: list[Literal["gap_report", "skill_recommendations", "interview_checklist"]] = (
         Field(min_length=1, max_length=3)
     )
@@ -59,18 +61,36 @@ def _digest(value: object) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _snapshot(role, profile, deliverables: list[str], time_budget_seconds: int) -> dict:
-    comparison = compare_role_to_profile(dict(profile), dict(role))
+def require_current_decisions(expected: str | None, overlay: dict) -> None:
+    if expected is None:
+        matches = not any(item["is_current"] for item in overlay["items"])
+    else:
+        matches = expected == overlay["sha256"]
+    if not matches:
+        raise PreparationPlanError("preparation_context_stale")
+
+
+def _snapshot(
+    role,
+    profile,
+    deliverables: list[str],
+    time_budget_seconds: int,
+    *,
+    comparison: dict,
+    decisions: dict | None,
+) -> dict:
     focus = [
         {
             "line": item["line"],
             "role_requirement": item["text"],
             "status": item["status"],
-            "related_background": item["profile_entries"],
+            "related_background": [
+                {"id": entry["id"], "title": entry["title"]} for entry in item["profile_entries"]
+            ],
         }
         for item in comparison["requirements"]
     ]
-    return {
+    snapshot = {
         "schema_version": "interview-preparation-plan-v1",
         "role": {
             "id": str(role["id"]),
@@ -94,6 +114,14 @@ def _snapshot(role, profile, deliverables: list[str], time_budget_seconds: int) 
             "interpretation": comparison["interpretation"],
         },
     }
+
+    if decisions is not None:
+        snapshot["schema_version"] = "interview-preparation-plan-v2"
+        snapshot["decisions_sha256"] = decisions["sha256"]
+        for item, decision in zip(focus, decisions["items"], strict=True):
+            if decision["is_current"]:
+                item["self_report_status"] = decision["status"]
+    return snapshot
 
 
 def _view(row, snapshot: dict) -> dict:
@@ -225,6 +253,7 @@ def create_preparation_plan(
                 or snapshot["role"]["sha256"] != request.role_sha256
                 or snapshot["profile"]["revision"] != request.profile_revision
                 or snapshot["profile"]["sha256"] != request.profile_sha256
+                or snapshot.get("decisions_sha256") != request.decisions_sha256
                 or snapshot["deliverables"] != request.deliverables
                 or snapshot["time_budget_seconds"] != request.time_budget_seconds
                 or preparation_memory_references(snapshot) != request.memory_references
@@ -272,7 +301,17 @@ def create_preparation_plan(
         ):
             raise PreparationPlanError("preparation_context_stale")
 
-        snapshot = _snapshot(role, profile, request.deliverables, request.time_budget_seconds)
+        comparison = compare_role_to_profile(dict(profile), dict(role), include_details=True)
+        overlay = decision_overlay(session, identity, comparison)
+        require_current_decisions(request.decisions_sha256, overlay)
+        snapshot = _snapshot(
+            role,
+            profile,
+            request.deliverables,
+            request.time_budget_seconds,
+            comparison=comparison,
+            decisions=overlay if request.decisions_sha256 is not None else None,
+        )
         if request.memory_references:
             copies = select_fact_copies(session, identity, request.memory_references, lock=True)
             snapshot["memory_selection"] = [

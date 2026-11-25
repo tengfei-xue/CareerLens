@@ -116,8 +116,11 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   }) : "/profile";
   const profileRevision = receipt?.snapshot.profile.revision ?? context?.profile.revision;
   const focus = receipt ? receipt.snapshot.preparation_focus.map((item) => ({
-    line: item.line, text: item.role_requirement, status: item.status, profile_entries: item.related_background,
-  })) : context?.comparison.requirements ?? [];
+    line: item.line, text: item.role_requirement, status: item.status,
+    profile_entries: item.related_background, selfReport: item.self_report_status,
+  })) : (context?.comparison.requirements ?? []).map((item, index) => ({
+    ...item, selfReport: context?.decisions?.[index]?.status,
+  }));
 
   function remember(choices: PreparationDeliverable[], seconds: 600 | 1200, saved = receipt, refs = memory) {
     if (role) saveSetupDraft({ roleId: role.id, selected: choices, duration: seconds, identity: identity.current,
@@ -136,6 +139,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         const payload = { role_id: context.role.id, role_revision: context.role.revision, role_sha256: context.role.content_sha256,
           profile_revision: context.profile.revision, profile_sha256: context.profile.content_sha256,
           deliverables: selected, time_budget_seconds: duration,
+          ...(context.decisions_sha256 ? { decisions_sha256: context.decisions_sha256 } : {}),
           ...(memory.length ? { memory_references: memory } : {}) };
         identity.current = resolvePreparationRequest(identity.current, payload);
         remember(selected, duration, null);
@@ -178,7 +182,11 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Link href={`/roles/${encodeURIComponent(role.id)}`}>查看完整岗位对照</Link></div>
         {focus.length ? <ul className="setup-focus-list">{focus.slice(0, 4).map((item) => <li key={item.line}>
           <span className={item.status === "related_background" ? "focus-mark is-related" : "focus-mark"} aria-hidden="true" />
-          <span>{item.text}</span><small>{item.status === "related_background" ? `关联经历：${item.profile_entries.map((entry) => entry.title).join("、")}` : "当前背景暂未提到，可补充相关经历"}</small>
+          <span>{item.text}</span><small>{item.selfReport === "has_experience" ? "你已补充相关经历"
+            : item.selfReport === "no_experience" ? "你标记为暂未做过"
+            : item.selfReport === "unsure" ? "你标记为暂不确定"
+            : item.status === "related_background" ? "关联经历 " + item.profile_entries.map((entry) => entry.title).join("、")
+            : "当前背景暂未提到，可补充相关经历"}</small>
         </li>)}</ul> : <p className="setup-focus-empty">岗位原文中没有可整理的分项要求，请先补充岗位信息。</p>}
         <p className="setup-focus-empty">背景暂未提到的内容仍需了解，不代表你不具备这项能力。</p>
       </section>

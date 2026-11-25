@@ -19,6 +19,9 @@ class BackgroundLink(Contract):
 
 
 class PreparationFocus(Contract):
+    self_report_status: Literal["has_experience", "no_experience", "unsure"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     line: int = Field(ge=1)
     role_requirement: str = Field(min_length=1, max_length=12000)
     status: Literal["related_background", "not_mentioned"]

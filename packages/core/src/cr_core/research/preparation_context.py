@@ -46,7 +46,8 @@ def load_preparation_context(session, identity, plan: PlanSnapshot) -> Preparati
     try:
         valid = (
             _digest(saved) == row["snapshot_sha256"] == binding.draft_digest
-            and saved["schema_version"] == "interview-preparation-plan-v1"
+            and saved["schema_version"]
+            in {"interview-preparation-plan-v1", "interview-preparation-plan-v2"}
             and saved["role"]["id"] == str(binding.role_id)
             and saved["role"]["revision"] == binding.role_revision
             and saved["profile"]["version_id"] == str(binding.profile_version_id)

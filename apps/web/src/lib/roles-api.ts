@@ -312,6 +312,7 @@ export type CreatePreparationPlanInput = {
   role_sha256: string;
   profile_revision: number;
   profile_sha256: string;
+  decisions_sha256?: string;
   deliverables: PreparationDeliverable[];
   time_budget_seconds: 600 | 1200;
   memory_references?: MemoryReference[];
@@ -323,11 +324,13 @@ export type PreparationPlanReceipt = {
   id: string;
   created_at: string;
   snapshot: {
-    schema_version: "interview-preparation-plan-v1";
+    schema_version: "interview-preparation-plan-v1" | "interview-preparation-plan-v2";
+    decisions_sha256?: string;
     role: { id: string; revision: number; sha256: string; title: string; company: string | null; description: string };
     profile: { version_id: string; revision: number; sha256: string };
     preparation_focus: Array<{
       line: number; role_requirement: string; status: "related_background" | "not_mentioned";
+      self_report_status?: RequirementDecisionStatus;
       related_background: Array<{ id: string; title: string }>;
     }>;
     deliverables: PreparationDeliverable[];
@@ -411,7 +414,9 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
   if (typeof data.id !== "string" || !UUID.test(data.id) || typeof data.created_at !== "string" ||
       !Number.isFinite(Date.parse(data.created_at)) || typeof data.digest !== "string" ||
       !SHA256.test(data.digest) ||
-      snapshot.schema_version !== "interview-preparation-plan-v1" ||
+      (snapshot.schema_version === "interview-preparation-plan-v2"
+        ? typeof snapshot.decisions_sha256 !== "string" || !SHA256.test(snapshot.decisions_sha256)
+        : snapshot.schema_version !== "interview-preparation-plan-v1" || snapshot.decisions_sha256 !== undefined) ||
       typeof role.id !== "string" || !UUID.test(role.id) || !revision(role.revision) ||
       typeof role.sha256 !== "string" || !SHA256.test(role.sha256) ||
       !nonempty(role.title, 120) || !nonempty(role.description, 12000) ||
@@ -431,6 +436,8 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
     const item = record(raw);
     if (item.line !== index + 1 || !nonempty(item.role_requirement, 12000) ||
         !["related_background", "not_mentioned"].includes(String(item.status)) ||
+        (item.self_report_status !== undefined && (snapshot.schema_version !== "interview-preparation-plan-v2" ||
+          typeof item.self_report_status !== "string" || !REQUIREMENT_DECISION_STATUSES.includes(item.self_report_status))) ||
         !Array.isArray(item.related_background) ||
         (item.status === "related_background") !== (item.related_background.length > 0)) {
       throw new Error("面试准备重点格式无法识别");
@@ -459,6 +466,7 @@ export async function createPreparationPlan(input: CreatePreparationPlanInput): 
   if (snapshot.role.id !== input.role_id || snapshot.role.revision !== input.role_revision ||
       snapshot.role.sha256 !== input.role_sha256 || snapshot.profile.revision !== input.profile_revision ||
       snapshot.profile.sha256 !== input.profile_sha256 || snapshot.time_budget_seconds !== input.time_budget_seconds ||
+      snapshot.decisions_sha256 !== input.decisions_sha256 ||
       JSON.stringify(preparationMemoryReferences(snapshot.memory_selection)) !== JSON.stringify((input.memory_references ?? []).map(({ id, revision }) => ({ id, revision }))) ||
       JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables)) {
     throw new Error("面试准备草案版本与本次设置不一致");

@@ -5,7 +5,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import PageHeader from "../../../components/ui/page-header";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
-import { RoleApiError, roleContextMatches, type RolePreparationContext, type RoleRecord, fetchRolePreparationContext, fetchRoles } from "../../../lib/roles-api";
+import SideDrawer from "../../../components/ui/overlays";
+import { RoleApiError, roleContextMatches, roleSourceLines, type RolePreparationContext, type RoleRecord, fetchRolePreparationContext, fetchRoles } from "../../../lib/roles-api";
+
+type SourceDrawerState = {
+  roleId: string;
+  sourceLine: number | null;
+  sourceText: string | null;
+  requirementText: string | null;
+};
 
 export default function RolePreparationPage() {
   const params = useParams<{ roleId: string }>();
@@ -15,6 +23,7 @@ export default function RolePreparationPage() {
   const [loading, setLoading] = useState(true);
   const [rolesError, setRolesError] = useState(false);
   const [error, setError] = useState<"profile" | "role" | "service" | null>(null);
+  const [sourceDrawer, setSourceDrawer] = useState<SourceDrawerState | null>(null);
   const requestGeneration = useRef(0);
   const load = useCallback(async () => {
     const generation = ++requestGeneration.current;
@@ -62,6 +71,7 @@ export default function RolePreparationPage() {
   const currentContext = contextMatches ? context : null;
   const role = currentContext?.role ?? null;
   const comparison = currentContext?.comparison ?? null;
+  const drawerOpen = Boolean(role && sourceDrawer?.roleId === role.id);
   const focus = (comparison?.requirements ?? []).flatMap((item) => {
     const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name);
     return unmentioned?.length ? [{ line: item.line, text: unmentioned.join("、") }]
@@ -102,7 +112,7 @@ export default function RolePreparationPage() {
         <header className="role-match-heading">
           <div>
             <h2>{role.title}{role.company ? " · " + role.company : ""}</h2>
-            <p>{role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位"}{role.location ? " · " + role.location : ""}</p>
+            <p>{role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位"} · 第 {role.revision} 版{role.location ? " · " + role.location : ""}</p>
           </div>
           <div className="role-match-heading-actions">
             {role.source_url ? <a className="btn btn-secondary" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a> : null}
@@ -117,19 +127,45 @@ export default function RolePreparationPage() {
 
         <div className="role-match-section-heading">
           <h3>岗位要求与个人背景</h3>
-          {role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
+          <div className="role-match-source-actions">
+            <button className="role-source-trigger" type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
+            {role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
+          </div>
         </div>
         {comparison.requirements.length ? <section className="role-requirement-list" aria-label="岗位要求与个人背景逐项对照">
           {comparison.requirements.map((item) => {
             const mentioned = item.skill_coverage?.filter((skill) => skill.mentioned).map((skill) => skill.name) ?? [];
             const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name) ?? [];
+            const priority = item.priority === "required" ? "必须项"
+              : item.priority === "preferred" ? "加分项"
+              : item.priority === "unspecified" ? "未标注优先级" : null;
+            const sourceLine = item.source_line && item.source_text ? item.source_line : null;
             return <article className="role-requirement-row" key={item.line}>
-              <div className="role-requirement-copy"><span>岗位要求 {item.line}</span><p>{item.text}</p></div>
+              <div className="role-requirement-copy">
+                <button
+                  className="role-source-trigger"
+                  type="button"
+                  aria-label={"查看岗位要求 " + item.line + (sourceLine ? "，原文第 " + sourceLine + " 行" : "")}
+                  onClick={() => setSourceDrawer({
+                    roleId: role.id,
+                    sourceLine,
+                    sourceText: sourceLine ? item.source_text ?? null : null,
+                    requirementText: item.text,
+                  })}
+                >
+                  岗位要求 {item.line}{sourceLine ? " · 原文第 " + sourceLine + " 行" : ""}
+                </button>
+                {priority ? <span className="role-requirement-priority">{priority}</span> : null}
+                <p>{item.text}</p>
+              </div>
               <div className={"role-requirement-match " + (item.status === "related_background" ? "is-related" : "is-unknown")}>
                 <strong>{mentioned.length && unmentioned.length ? "个人背景提及部分要求" : item.status === "related_background" ? "个人背景中找到相关经历" : "个人背景暂未提及"}</strong>
                 {mentioned.length ? <p>已提及：{mentioned.join("、")}</p> : null}
                 {unmentioned.length ? <p>未提及：{unmentioned.join("、")}</p> : null}
-                {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}><Link href="/profile">{entry.title}</Link></li>)}</ul> : <p>可补充个人背景后再次查看</p>}
+                {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}>
+                  <Link href="/profile">{entry.title}</Link>
+                  {entry.excerpt ? <p className="role-profile-excerpt">{entry.excerpt}</p> : null}
+                </li>)}</ul> : <p>可补充个人背景后再次查看</p>}
               </div>
             </article>;
           })}
@@ -143,6 +179,68 @@ export default function RolePreparationPage() {
           <Link href="/profile">补充个人背景</Link>
         </section> : null}
       </section>
+      <RoleSourceDrawer
+        open={drawerOpen}
+        role={role}
+        selectedLine={sourceDrawer?.sourceLine ?? null}
+        selectedSourceText={sourceDrawer?.sourceText ?? null}
+        requirementText={sourceDrawer?.requirementText ?? null}
+        onClose={() => setSourceDrawer(null)}
+      />
     </div> : null}
   </div>;
+}
+
+function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requirementText, onClose }: {
+  open: boolean;
+  role: RoleRecord;
+  selectedLine: number | null;
+  selectedSourceText: string | null;
+  requirementText: string | null;
+  onClose: () => void;
+}) {
+  const sourceLines = roleSourceLines(role.description);
+  return <SideDrawer
+    open={open}
+    title="岗位原文"
+    caption={role.title + (role.company ? " · " + role.company : "")}
+    labelledBy="role-source-drawer-title"
+    onClose={onClose}
+    footer={role.source_url
+      ? <a className="btn btn-primary" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a>
+      : <span className="tiny muted">该岗位没有可访问的招聘原页链接</span>}
+  >
+    <dl className="meta-grid role-source-meta">
+      <div><dt>岗位</dt><dd>{role.title}</dd></div>
+      <div><dt>公司</dt><dd>{role.company ?? "未填写"}</dd></div>
+      <div><dt>版本</dt><dd>第 {role.revision} 版</dd></div>
+      <div><dt>定位</dt><dd>{selectedLine ? "原文第 " + selectedLine + " 行" : "完整岗位原文"}</dd></div>
+    </dl>
+    {selectedLine && selectedSourceText ? <section className="role-source-selected" aria-label="当前岗位要求原文">
+      <h3>当前定位</h3>
+      <p className="role-source-requirement">{requirementText}</p>
+      <ol className="role-source-line-list" start={selectedLine}>
+        <li className="role-source-line is-current" data-source-line={selectedLine}>
+          <span>原文第 {selectedLine} 行</span>
+          <pre>{selectedSourceText}</pre>
+        </li>
+      </ol>
+    </section> : null}
+    <section className="role-source-full" aria-label="完整岗位原文">
+      <h3>完整岗位原文</h3>
+      <ol className="role-source-line-list">
+        {sourceLines.map((line, index) => {
+          const lineNumber = index + 1;
+          return <li
+            className={"role-source-line" + (lineNumber === selectedLine ? " is-current" : "")}
+            data-source-line={lineNumber}
+            key={lineNumber}
+          >
+            <span>第 {lineNumber} 行</span>
+            <pre>{line}</pre>
+          </li>;
+        })}
+      </ol>
+    </section>
+  </SideDrawer>;
 }

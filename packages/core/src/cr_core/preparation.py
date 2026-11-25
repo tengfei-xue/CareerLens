@@ -61,6 +61,27 @@ _NON_REQUIREMENT_HEADINGS = frozenset(
         "perks",
     }
 )
+_REQUIRED_PRIORITY_HEADINGS = frozenset(
+    {
+        "must have",
+        "minimum requirements",
+        "minimum qualifications",
+        "required qualifications",
+    }
+)
+_PREFERRED_PRIORITY_HEADINGS = frozenset(
+    {
+        "preferred",
+        "preferred qualifications",
+        "preferred requirements",
+        "nice to have",
+        "加分项",
+        "加分条件",
+        "优先条件",
+        "优先资格",
+        "优先要求",
+    }
+)
 _SKILL_ALIASES = {
     "python": ("python", "python3"),
     "javascript": ("javascript", "js"),
@@ -100,6 +121,18 @@ _SKILL_CANONICAL = {
     for canonical, aliases in _SKILL_ALIASES.items()
     for alias in aliases
 }
+_REQUIRED_LANGUAGE = re.compile(
+    r"(?i)(?:\brequired?\b|\bmust\b|\bminimum\b|\bat least\b|必须|至少|不少于)"
+)
+_PREFERRED_LANGUAGE = re.compile(
+    r"(?i)(?:\bpreferred\b|\bpreferably\b|\bnice[ -]to[ -]have\b|\bbonus\b|"
+    r"\badvantage\b|\ba plus\b|优先|加分)"
+)
+_NEGATED_PRIORITY = re.compile(
+    r"(?i)(?:\bnot\s+(?:strictly\s+)?(?:required|mandatory|preferred)\b|"
+    r"\bnot\s+a\s+requirement\b|\boptional\b|不是必须|非必须|不要求|无需|"
+    r"不一定需要)"
+)
 
 
 def _digest(value: object) -> str:
@@ -171,25 +204,63 @@ def _profile_entries(content: object) -> list[dict[str, str]]:
     return entries
 
 
-def _requirements(description: str) -> list[str]:
-    lines = []
+def _requirement_priority(section_priority: str, text: str) -> str:
+    if _NEGATED_PRIORITY.search(text):
+        return "unspecified"
+    required = _REQUIRED_LANGUAGE.search(text)
+    preferred = _PREFERRED_LANGUAGE.search(text)
+    if required and preferred:
+        return "unspecified"
+    if required:
+        return "required"
+    if preferred:
+        return "preferred"
+    if section_priority in {"required", "preferred"}:
+        return section_priority
+    return "unspecified"
+
+
+def _requirements(description: str) -> list[dict[str, object]]:
+    rows = []
+    seen = set()
     include_section = True
-    for raw_line in description.splitlines():
+    section_priority = "unspecified"
+    for source_line, raw_line in enumerate(description.splitlines(), 1):
         heading = re.sub(r"^\s*#+\s*", "", raw_line).strip(" \t-*•")
         heading = re.sub(r"[:：]+$", "", heading).strip().casefold()
+        priority_heading = heading.replace("-", " ")
+        priority_heading = re.sub(r"\s+", " ", priority_heading)
+        if priority_heading in _REQUIRED_PRIORITY_HEADINGS:
+            section_priority = "required"
+        elif priority_heading in _PREFERRED_PRIORITY_HEADINGS:
+            section_priority = "preferred"
         if heading in _REQUIREMENT_HEADINGS:
             include_section = True
+            section_priority = "unspecified"
             continue
         if heading in _NON_REQUIREMENT_HEADINGS:
             include_section = False
+            section_priority = "unspecified"
             continue
         if not include_section:
             continue
         line = raw_line.strip(" \t-*•")
         line = re.sub(r"^\d+[.)、]\s*", "", line).strip()
-        if line:
-            lines.append(line)
-    return list(dict.fromkeys(lines))
+        if line and line not in seen:
+            seen.add(line)
+            rows.append(
+                {
+                    "text": line,
+                    "source_line": source_line,
+                    "source_text": raw_line,
+                    "priority": _requirement_priority(section_priority, line),
+                }
+            )
+    return rows
+
+
+def _profile_excerpt(text: str) -> str:
+    return text.strip()[:160]
 
 
 def _recognized_skills(text: str) -> dict[str, str]:
@@ -200,7 +271,9 @@ def _recognized_skills(text: str) -> dict[str, str]:
     return skills
 
 
-def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[str, object]:
+def compare_role_to_profile(
+    profile: object, role: dict[str, object], *, include_details: bool = False
+) -> dict[str, object]:
     """Return traceable textual overlap; absence is explicitly not a skill verdict."""
     profile_entries = _profile_entries(
         profile.get("content") if isinstance(profile, dict) else None
@@ -214,8 +287,10 @@ def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[st
         for entry in profile_entries
     ]
     mentioned_skills = {skill for _, entry_skills, _ in indexed for skill in entry_skills}
+    core_requirements = []
     requirements = []
-    for line_number, text_value in enumerate(_requirements(str(role["description"])), 1):
+    for line_number, requirement in enumerate(_requirements(str(role["description"])), 1):
+        text_value = str(requirement["text"])
         skills = _recognized_skills(text_value)
         terms = {term for term in tokenize(text_value) if len(term) >= 2}
         matches = [
@@ -227,20 +302,36 @@ def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[st
                 else terms and len(terms.intersection(entry_terms)) >= max(1, min(2, len(terms)))
             )
         ]
-        requirements.append(
-            {
-                "line": line_number,
-                "text": text_value,
-                "status": "related_background" if matches else "not_mentioned",
-                "skill_coverage": [
-                    {"name": name, "mentioned": skill in mentioned_skills}
-                    for skill, name in skills.items()
-                ],
-                "profile_entries": [
-                    {"id": entry["id"], "title": entry["title"]} for entry in matches
-                ],
-            }
-        )
+        core = {
+            "line": line_number,
+            "text": text_value,
+            "status": "related_background" if matches else "not_mentioned",
+            "skill_coverage": [
+                {"name": name, "mentioned": skill in mentioned_skills}
+                for skill, name in skills.items()
+            ],
+            "profile_entries": [{"id": entry["id"], "title": entry["title"]} for entry in matches],
+        }
+        core_requirements.append(core)
+        if include_details:
+            requirements.append(
+                {
+                    **core,
+                    "source_line": requirement["source_line"],
+                    "source_text": requirement["source_text"],
+                    "priority": requirement["priority"],
+                    "profile_entries": [
+                        {
+                            "id": entry["id"],
+                            "title": entry["title"],
+                            "excerpt": _profile_excerpt(entry["text"]),
+                        }
+                        for entry in matches
+                    ],
+                }
+            )
+        else:
+            requirements.append(core)
     role_value = dict(role)
     profile_value = dict(profile) if isinstance(profile, dict) else {}
     requirement_summary = {
@@ -264,7 +355,7 @@ def compare_role_to_profile(profile: object, role: dict[str, object]) -> dict[st
             {
                 "role_sha256": role_value["content_sha256"],
                 "profile_sha256": profile_hash,
-                "requirements": requirements,
+                "requirements": core_requirements,
             }
         ),
         "interpretation": "not_mentioned_means_unknown",
@@ -329,5 +420,5 @@ def get_role_preparation_context(
                 "revision": profile_value["revision"],
                 "content_sha256": profile_value["content_sha256"],
             },
-            "comparison": compare_role_to_profile(profile_value, role_value),
+            "comparison": compare_role_to_profile(profile_value, role_value, include_details=True),
         }

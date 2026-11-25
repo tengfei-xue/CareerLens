@@ -59,6 +59,18 @@ function record(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+const ROLE_SOURCE_LINE_BOUNDARY = /\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/;
+const ROLE_SOURCE_TRAILING_LINE_BOUNDARY = /(?:\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029])$/;
+
+export function roleSourceLines(description: string): string[] {
+  if (!description) return [];
+  const lines = description.split(ROLE_SOURCE_LINE_BOUNDARY);
+  if (lines.at(-1) === "" && ROLE_SOURCE_TRAILING_LINE_BOUNDARY.test(description)) {
+    lines.pop();
+  }
+  return lines;
+}
+
 function role(value: unknown): RoleRecord {
   const data = record(value);
   if (
@@ -204,6 +216,17 @@ export async function fetchRole(id: string): Promise<RoleRecord> {
   return role(await request(`/v1/roles/${encodeURIComponent(id)}`));
 }
 
+export type RoleRequirement = {
+  line: number;
+  text: string;
+  status: "related_background" | "not_mentioned";
+  profile_entries: Array<{ id: string; title: string; excerpt?: string }>;
+  skill_coverage?: Array<{ name: string; mentioned: boolean }>;
+  source_line?: number;
+  source_text?: string;
+  priority?: "required" | "preferred" | "unspecified";
+};
+
 export type RoleProfileComparison = {
   schema_version: "role-profile-comparison-v1";
   role_id: string;
@@ -211,7 +234,7 @@ export type RoleProfileComparison = {
   role_sha256: string;
   profile_revision: number;
   profile_sha256: string | null;
-  requirements: Array<{ line: number; text: string; status: "related_background" | "not_mentioned"; profile_entries: Array<{ id: string; title: string }>; skill_coverage?: Array<{ name: string; mentioned: boolean }> }>;
+  requirements: RoleRequirement[];
   summary: { requirement_count: number; related_background_count: number; not_mentioned_count: number };
   comparison_sha256: string;
   interpretation: "not_mentioned_means_unknown";
@@ -303,6 +326,30 @@ function validSkillCoverage(requirements: unknown[]): boolean {
     return coverage === undefined || Array.isArray(coverage) && coverage.every((rawSkill) => {
       const skill = record(rawSkill);
       return nonempty(skill.name, 120) && typeof skill.mentioned === "boolean";
+    });
+  });
+}
+function validRequirementDetails(requirements: unknown[], roleDescription?: string): boolean {
+  const roleLines = roleDescription === undefined ? null : roleSourceLines(roleDescription);
+  return requirements.every((raw) => {
+    const requirement = record(raw);
+    const sourceLine = requirement.source_line;
+    const sourceText = requirement.source_text;
+    const priority = requirement.priority;
+    if (sourceLine !== undefined && (
+      !Number.isSafeInteger(sourceLine) || (sourceLine as number) < 1 ||
+      (roleLines !== null && (sourceLine as number) > roleLines.length)
+    )) return false;
+    if (sourceText !== undefined && !nonempty(sourceText, 12000)) return false;
+    if (priority !== undefined &&
+        !["required", "preferred", "unspecified"].includes(String(priority))) return false;
+    if (roleLines !== null && sourceLine !== undefined && sourceText !== undefined &&
+        sourceText !== roleLines[(sourceLine as number) - 1]) return false;
+    if (!Array.isArray(requirement.profile_entries)) return false;
+    return requirement.profile_entries.every((rawEntry) => {
+      const entry = record(rawEntry);
+      return entry.excerpt === undefined ||
+        nonempty(entry.excerpt, 160);
     });
   });
 }
@@ -408,7 +455,8 @@ export async function fetchRolePreparationContext(id: string): Promise<RolePrepa
       comparison.profile_sha256 !== profile.content_sha256 ||
       comparison.schema_version !== "role-profile-comparison-v1" ||
       comparison.interpretation !== "not_mentioned_means_unknown" ||
-      !Array.isArray(comparison.requirements) || !validSkillCoverage(comparison.requirements)) {
+      !Array.isArray(comparison.requirements) || !validSkillCoverage(comparison.requirements) ||
+      !validRequirementDetails(comparison.requirements, savedRole.description)) {
     throw new Error("岗位准备上下文版本不一致");
   }
   return {
@@ -423,6 +471,7 @@ export async function fetchRoleProfileComparison(id: string): Promise<RoleProfil
   if (data.schema_version !== "role-profile-comparison-v1" || data.role_id !== id ||
       !Number.isSafeInteger(data.role_revision) || !Number.isSafeInteger(data.profile_revision) ||
       !Array.isArray(data.requirements) || !validSkillCoverage(data.requirements) ||
+      !validRequirementDetails(data.requirements) ||
       data.interpretation !== "not_mentioned_means_unknown") {
     throw new Error("岗位背景对照数据格式无法识别");
   }

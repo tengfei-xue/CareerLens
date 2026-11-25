@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import LibraryTabs from "../../components/sources/library-tabs";
@@ -11,7 +11,7 @@ import { EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/stat
 import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
-import { readLedger } from "../../lib/task-ledger";
+import { fetchTaskCatalog } from "../../lib/task-catalog";
 import SourceCatalog from "./source-catalog";
 import "./sources.css";
 
@@ -35,42 +35,58 @@ export default function SourcesLibraryPage() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const entries = readLedger().slice(0, 12);
-    setScanned(entries.length);
-    if (!entries.length) {
-      setRows([]);
-      return;
-    }
-    const results = await Promise.allSettled(entries.map((entry) => fetchResearchReport(entry.taskId)));
-    const groups = new Map<string, SourceRow>();
-    let reports = 0;
-    results.forEach((result, index) => {
-      if (result.status !== "fulfilled") return;
-      reports += 1;
-      const report = result.value;
-      const entry = entries[index]!;
-      report.body_json.claims.forEach((claim, claimIndex) => {
-        for (const { citation, locator } of evidenceForClaim(report, claim.id)) {
-          const file = locator.find((item) => item.label === "文件")?.value ?? citation.source_id;
-          const commit = locator.find((item) => item.label === "提交")?.value ?? null;
-          const link = locator.find((item) => item.label === "源码链接")?.href ?? null;
-          const key = `${file}|${citation.source_version_id}`;
-          const group = groups.get(key) ?? { key, file, commit, link, chunks: 0, tasks: [], claimIndexes: [], sourceId: citation.source_id, versionId: citation.source_version_id };
-          group.chunks += 1;
-          if (!group.tasks.some((task) => task.taskId === entry.taskId)) {
-            group.tasks.push({ taskId: entry.taskId, goal: entry.goal ?? report.body_json.goal });
-          }
-          if (!group.claimIndexes.includes(claimIndex + 1)) group.claimIndexes.push(claimIndex + 1);
-          groups.set(key, group);
-        }
-      });
-    });
-    setError(reports === 0 ? "已记录的任务暂时没有可读成果，可在成果生成后重新扫描。" : reports < entries.length ? "部分成果尚不可读，以下仅展示成功读取的引用。" : null);
-    setRows([...groups.values()].sort((a, b) => b.chunks - a.chunks));
-  }, []);
+  const [refresh, setRefresh] = useState(0);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setRows(null);
+    setScanned(0);
+    setError(null);
+    async function load() {
+      const catalog = await fetchTaskCatalog({ resultsOnly: true, signal });
+      if (signal.aborted) return;
+      const entries = catalog.items.filter((item) => item.report_available).slice(0, 12);
+      setScanned(entries.length);
+      if (!entries.length) {
+        setRows([]);
+        return;
+      }
+      const results = await Promise.allSettled(entries.map((entry) => fetchResearchReport(entry.task_id, signal)));
+      if (signal.aborted) return;
+      const groups = new Map<string, SourceRow>();
+      let reports = 0;
+      results.forEach((result, index) => {
+        if (result.status !== "fulfilled") return;
+        reports += 1;
+        const report = result.value;
+        const entry = entries[index]!;
+        report.body_json.claims.forEach((claim, claimIndex) => {
+          for (const { citation, locator } of evidenceForClaim(report, claim.id)) {
+            const file = locator.find((item) => item.label === "文件")?.value ?? citation.source_id;
+            const commit = locator.find((item) => item.label === "提交")?.value ?? null;
+            const link = locator.find((item) => item.label === "源码链接")?.href ?? null;
+            const key = `${file}|${citation.source_version_id}`;
+            const group = groups.get(key) ?? { key, file, commit, link, chunks: 0, tasks: [], claimIndexes: [], sourceId: citation.source_id, versionId: citation.source_version_id };
+            group.chunks += 1;
+            if (!group.tasks.some((task) => task.taskId === entry.task_id)) {
+              group.tasks.push({ taskId: entry.task_id, goal: entry.goal });
+            }
+            if (!group.claimIndexes.includes(claimIndex + 1)) group.claimIndexes.push(claimIndex + 1);
+            groups.set(key, group);
+          }
+        });
+      });
+      setError(reports === 0 ? "暂时无法读取这些成果的引用，可刷新重试。" : reports < entries.length ? "部分成果暂不可读，已显示成功读取的引用。" : null);
+      setRows([...groups.values()].sort((a, b) => b.chunks - a.chunks));
+    }
+    void load().catch(() => {
+      if (signal.aborted) return;
+      setRows([]);
+      setError("暂时无法读取当前工作区的成果目录，可刷新重试。");
+    });
+    return () => controller.abort();
+  }, [refresh]);
 
   const filtered = (rows ?? []).filter((row) =>
     !query.trim() || row.file.toLowerCase().includes(query.trim().toLowerCase()));
@@ -80,7 +96,7 @@ export default function SourcesLibraryPage() {
       <PageHeader
         title="学习资料"
         subtitle="查找面试准备所需的资料，保存有用的链接和笔记。"
-        actions={<button className="btn btn-primary" type="button" onClick={() => void load()}>重新扫描</button>}
+        actions={<button className="btn btn-primary" type="button" disabled={rows === null} onClick={() => setRefresh((value) => value + 1)}>刷新成果引用</button>}
       />
       <LibraryTabs />
       <LearningDiscovery />
@@ -89,8 +105,8 @@ export default function SourcesLibraryPage() {
       <div className="source-library-tools"><Link href="/sources/saved" className="btn btn-secondary">管理我的收藏</Link></div>
       <p className="saved-notice" role="status" aria-live="polite">{notice}</p>
 
-      {rows === null ? <LoadingRegion label="正在读取已记录任务的报告引用…" /> : null}
-      {error ? <ErrorNotice title="部分资料暂不可读">{error}</ErrorNotice> : null}
+      {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
+      {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取成果引用"}>{error}</ErrorNotice> : null}
 
       {rows && !rows.length && !error ? (
         <EmptyState title="还没有可汇总的资料" actions={<Link className="btn btn-primary" href="/sources/saved">添加资料</Link>}>
@@ -103,7 +119,7 @@ export default function SourcesLibraryPage() {
           <div className="toolbar">
             <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" />
             <span className="toolbar-spacer" />
-            <span className="tiny muted">已扫描 {scanned} 条本浏览器记录 · {rows.length} 个来源</span>
+            <span className="tiny muted">最近 {scanned} 份成果 · {rows.length} 个来源</span>
           </div>
 
           <div className="table-wrap panel">
@@ -129,7 +145,7 @@ export default function SourcesLibraryPage() {
                     <td>
                       {row.tasks.slice(0, 2).map((task) => (
                         <Link className="link-action block-link" key={task.taskId} href={`/research/${task.taskId}/sources`}>
-                          {task.goal.slice(0, 18)}…
+                          {task.goal.length > 18 ? task.goal.slice(0, 18) + "…" : task.goal}
                         </Link>
                       ))}
                     </td>
@@ -156,7 +172,7 @@ export default function SourcesLibraryPage() {
         </>
       ) : null}
 
-      <p className="tiny muted">此处汇总本浏览器最近12项准备任务的成果引用，不代表全网搜索结果；我的收藏独立保存在当前用户工作区。</p>
+      <p className="tiny muted">汇总当前工作区最近 12 份成果的引用。<Link href="/results">查看全部成果</Link></p>
     </>
   );
 }

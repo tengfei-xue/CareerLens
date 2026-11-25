@@ -222,8 +222,9 @@ export async function fetchTaskActivity(taskId: string, before?: number) {
   return parseTaskActivity(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/activity?limit=30${query}`), taskId, before);
 }
 
-export async function fetchResearchReport(taskId: string): Promise<ResearchReport> {
-  const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/report`));
+export async function fetchResearchReport(taskId: string, signal?: AbortSignal): Promise<ResearchReport> {
+  const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/report`,
+    signal ? { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) } : undefined));
   const body = record(data.body_json);
   if (body.schema_version !== REPORT_SCHEMA_VERSION || !string(body.adapter) || !string(body.goal) ||
       !Array.isArray(body.claims) || !Array.isArray(body.unknowns) || !Array.isArray(data.citations)) {

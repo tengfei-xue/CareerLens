@@ -151,6 +151,39 @@ def _insert_review(
     )
 
 
+def list_diagnostic_sessions(
+    engine, identity: WorkspaceContext, *, limit: int = 50, offset: int = 0
+) -> dict:
+    """List the current actor's saved sessions without exposing personal facts."""
+    with workspace_session(engine, identity, read_only=True) as session:
+        rows = (
+            session.execute(
+                text(
+                    """
+                    SELECT s.id AS session_id, s.review_state AS state, s.updated_at,
+                           i.body_json #>> '{request,job,title}' AS title
+                    FROM cr_diagnostic.sessions s
+                    JOIN cr_diagnostic.input_snapshots i
+                      ON i.workspace_id=s.workspace_id AND i.owner_id=s.owner_id
+                     AND i.snapshot_digest=s.current_snapshot_digest
+                    WHERE s.workspace_id=:workspace_id AND s.owner_id=:owner_id
+                    ORDER BY s.updated_at DESC, s.id DESC
+                    LIMIT :limit OFFSET :offset
+                    """
+                ),
+                {
+                    "workspace_id": identity.workspace_id,
+                    "owner_id": identity.actor_id,
+                    "limit": limit + 1,
+                    "offset": offset,
+                },
+            )
+            .mappings()
+            .all()
+        )
+        return {"items": [dict(row) for row in rows[:limit]], "has_more": len(rows) > limit}
+
+
 def submit_input(engine, identity: WorkspaceContext, request: DiagnosticInput) -> dict:
     """Freeze raw input, extract requirements, and create a draft session."""
     snapshot = freeze_input(request)

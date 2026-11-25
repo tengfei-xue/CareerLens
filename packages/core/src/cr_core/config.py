@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     web_origin: str = ""
     oidc_memberships: list[tuple[UUID, UUID]] = Field(default_factory=list, max_length=32)
     local_research_api_enabled: bool = False
+    diagnostic_api_enabled: bool = False
     memory_api_enabled: bool = False
     research_workspace_id: str | None = None
     research_actor_id: str | None = None

@@ -188,6 +188,11 @@ from starlette.middleware.cors import CORSMiddleware
 from cr_api.auth_identity import resolve_workspace_identity
 from cr_api.auth_routes import SESSION_COOKIE, auth_router
 from cr_api.auth_sessions import AuthSessions
+from cr_api.diagnostic_routes import (
+    DiagnosticPersistenceError,
+    create_diagnostic_router,
+    diagnostic_error_status,
+)
 from cr_api.oidc import OIDCProvider
 
 logger = logging.getLogger("cr.api")
@@ -457,7 +462,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if identity is None:
                 raise HTTPException(status_code=401, detail="Login required")
             return identity
-        if not settings.local_research_api_enabled:
+        if not (settings.local_research_api_enabled or settings.diagnostic_api_enabled):
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return WorkspaceContext(
@@ -564,7 +569,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     # Wrap request_context so CORS handles preflight and decorates auth errors.
-    if oidc_enabled or (settings.local_research_api_enabled and identity_ready):
+    if oidc_enabled or (
+        (settings.local_research_api_enabled or settings.diagnostic_api_enabled) and identity_ready
+    ):
         app.add_middleware(
             CORSMiddleware,
             allow_origins=[settings.web_origin if oidc_enabled else LOCAL_WEB_ORIGIN],
@@ -661,6 +668,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
         code = exc.code if exc.code in statuses else "learning_search_unavailable"
         return error(request, statuses[code], code.upper(), "Learning resource search failed")
+
+    @app.exception_handler(DiagnosticPersistenceError)
+    async def diagnostic_error(request: Request, exc: DiagnosticPersistenceError):
+        status, message = diagnostic_error_status(exc.code)
+        return error(request, status, exc.code.upper(), message)
 
     @app.exception_handler(ResearchTaskError)
     async def plan_error(request: Request, exc: ResearchTaskError):
@@ -2422,5 +2434,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if exc.code == "report_not_found":
                 return error(request, 404, "REPORT_NOT_FOUND", "Research report not found")
             raise
+
+    if settings.diagnostic_api_enabled:
+        app.include_router(
+            create_diagnostic_router(
+                engine,
+                controlled_identity,
+                require_local_host,
+                require_local_write_origin,
+            )
+        )
 
     return app

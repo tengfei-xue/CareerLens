@@ -39,7 +39,19 @@ class RoleDiscoveryError(ValueError):
 
 def candidate_digest(candidate: dict) -> str:
     content = {
-        key: candidate[key] for key in ("source_url", "title", "company", "location", "description")
+        key: candidate.get(key)
+        for key in (
+            "source_url",
+            "title",
+            "company",
+            "location",
+            "description",
+            "provider",
+            "provider_id",
+            "published_at",
+            "fetched_at",
+            "availability",
+        )
     }
     return hashlib.sha256(
         json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(
@@ -164,6 +176,15 @@ async def _fetch_jobicy() -> bytes:
         raise RoleDiscoveryError("role_discovery_unavailable") from None
 
 
+def _jobicy_candidate(job: dict, fetched_at: str) -> dict:
+    return {
+        **job,
+        "provider": "jobicy",
+        "fetched_at": fetched_at,
+        "availability": "listed_at_fetch",
+    }
+
+
 class JobicyDiscovery:
     """One bounded public cache per process; no private recommendations are cached."""
 
@@ -223,13 +244,11 @@ class JobicyDiscovery:
                 "content_sha256": hashlib.sha256(job["description"].encode()).hexdigest(),
             }
             comparison = compare_role_to_profile(profile, role)
+            candidate = _jobicy_candidate(job, checked_at)
             items.append(
                 {
-                    **job,
-                    "provider": "jobicy",
-                    "candidate_sha256": candidate_digest(job),
-                    "fetched_at": checked_at,
-                    "availability": "listed_at_fetch",
+                    **candidate,
+                    "candidate_sha256": candidate_digest(candidate),
                     "recommendation_reasons": related,
                     "comparison": comparison,
                 }
@@ -254,10 +273,10 @@ class JobicyDiscovery:
     async def candidate(self, provider_id: str) -> dict:
         if not re.fullmatch(r"[1-9][0-9]{0,11}", provider_id):
             raise RoleDiscoveryError("role_discovery_candidate_not_found")
-        jobs, _ = await self.feed()
+        jobs, checked_at = await self.feed()
         for job in jobs:
             if job["provider_id"] == provider_id:
-                return dict(job)
+                return _jobicy_candidate(job, checked_at)
         raise RoleDiscoveryError("role_discovery_candidate_not_found")
 
 
@@ -268,6 +287,8 @@ def save_discovered_role(engine, identity, candidate: dict, request_id: UUID) ->
     existing = get_role(engine, identity, role_id)
     if existing is not None:
         return existing
+    published_at = candidate.get("published_at")
+    fetched_at = candidate["fetched_at"]
     request = SaveRole(
         request_id=request_id,
         role_id=role_id,
@@ -277,6 +298,11 @@ def save_discovered_role(engine, identity, candidate: dict, request_id: UUID) ->
         location=candidate["location"],
         source_kind="platform",
         source_url=candidate["source_url"],
+        discovery_provider=candidate["provider"],
+        provider_job_id=candidate["provider_id"],
+        published_at=datetime.fromisoformat(published_at) if published_at else None,
+        fetched_at=datetime.fromisoformat(fetched_at),
+        availability=candidate["availability"],
         description=candidate["description"],
     )
     try:

@@ -2,7 +2,22 @@ import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import type { MemoryReference } from "./memory-api.ts";
 import type { ProfileFact } from "./research-api.ts";
 
-export type RoleRecord = {
+type RoleDiscoveryProvenance = {
+  discovery_provider: string;
+  provider_job_id: string;
+  published_at: string | null;
+  fetched_at: string;
+  availability: "listed_at_fetch";
+};
+
+export function roleDiscoverySourceName(provider: string): string {
+  if (provider === "nowcoder") return "牛客";
+  if (provider === "jobicy") return "Jobicy";
+  if (provider === "zhipin") return "BOSS直聘";
+  return provider;
+}
+
+export type RoleRecord = Partial<RoleDiscoveryProvenance> & {
   id: string;
   revision: number;
   title: string;
@@ -16,7 +31,7 @@ export type RoleRecord = {
   archived: boolean;
 };
 
-export type SaveRoleInput = Omit<RoleRecord, "revision" | "content_sha256" | "created_at" | "archived"> & {
+export type SaveRoleInput = Omit<RoleRecord, "revision" | "content_sha256" | "created_at" | "archived" | keyof RoleDiscoveryProvenance> & {
   expected_revision: number;
   request_id: string;
   archived?: boolean;
@@ -71,6 +86,25 @@ export function roleSourceLines(description: string): string[] {
   return lines;
 }
 
+function roleDiscoveryProvenance(data: Record<string, unknown>): RoleDiscoveryProvenance | undefined {
+  const { discovery_provider, provider_job_id, published_at, fetched_at, availability } = data;
+  if ([discovery_provider, provider_job_id, published_at, fetched_at, availability].every(value => value == null)) {
+    return undefined;
+  }
+  if (data.source_kind !== "platform" || data.source_url === null ||
+      typeof discovery_provider !== "string" || !/^[a-z][a-z0-9_-]{0,31}$/.test(discovery_provider) ||
+      typeof provider_job_id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(provider_job_id) ||
+      !validProviderDate(fetched_at) || (published_at != null && !validProviderDate(published_at)) ||
+      availability !== "listed_at_fetch") {
+    throw new Error("岗位来源快照格式无法识别");
+  }
+  return { discovery_provider, provider_job_id, published_at: published_at ?? null, fetched_at, availability };
+}
+
+function validProviderDate(value: unknown): value is string {
+  return typeof value === "string" && /(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
+}
+
 function role(value: unknown): RoleRecord {
   const data = record(value);
   if (
@@ -111,6 +145,7 @@ function role(value: unknown): RoleRecord {
     content_sha256: data.content_sha256,
     created_at: data.created_at,
     archived: data.archived,
+    ...roleDiscoveryProvenance(data),
   };
 }
 

@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import PageHeader from "../../../components/ui/page-header";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import SideDrawer from "../../../components/ui/overlays";
-import { RoleApiError, roleContextMatches, roleSourceLines, type RolePreparationContext, type RoleRecord, fetchRolePreparationContext, fetchRoles } from "../../../lib/roles-api";
+import { RoleApiError, roleContextMatches, roleDiscoverySourceName, roleSourceLines, type RolePreparationContext, type RoleRecord, fetchRolePreparationContext, fetchRoles } from "../../../lib/roles-api";
 
 type SourceDrawerState = {
   roleId: string;
@@ -191,6 +191,10 @@ export default function RolePreparationPage() {
   </div>;
 }
 
+function formatSourceTime(value: string): string {
+  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
+
 function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requirementText, onClose }: {
   open: boolean;
   role: RoleRecord;
@@ -214,6 +218,10 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
       <div><dt>岗位</dt><dd>{role.title}</dd></div>
       <div><dt>公司</dt><dd>{role.company ?? "未填写"}</dd></div>
       <div><dt>版本</dt><dd>第 {role.revision} 版</dd></div>
+      {role.discovery_provider ? <div><dt>招聘平台</dt><dd>{roleDiscoverySourceName(role.discovery_provider)}</dd></div> : null}
+      {role.fetched_at ? <div><dt>收录时间</dt><dd><time dateTime={role.fetched_at}>{formatSourceTime(role.fetched_at)}</time></dd></div> : null}
+      {role.published_at ? <div><dt>发布时间</dt><dd><time dateTime={role.published_at}>{formatSourceTime(role.published_at)}</time></dd></div> : null}
+      {role.availability === "listed_at_fetch" ? <div><dt>收录时状态</dt><dd>可见于来源</dd></div> : null}
       <div><dt>定位</dt><dd>{selectedLine ? "原文第 " + selectedLine + " 行" : "完整岗位原文"}</dd></div>
     </dl>
     {selectedLine && selectedSourceText ? <section className="role-source-selected" aria-label="当前岗位要求原文">

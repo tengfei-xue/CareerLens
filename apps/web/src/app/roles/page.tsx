@@ -8,7 +8,7 @@ import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice } from "../../components/ui/states";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
-import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, type RoleRecord } from "../../lib/roles-api";
+import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileSnapshot } from "../../lib/profile-api";
 
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
@@ -369,7 +369,7 @@ export default function RolesPage() {
           {visible.length ? <div className="saved-role-list">{visible.map((role) => (
             <article className="saved-role-row" key={role.id}>
               <div className="saved-role-title"><strong>{role.title}</strong><span>{role.company || "公司未填写"}{role.location ? ` · ${role.location}` : ""}</span></div>
-              <div className="saved-role-source"><span>{role.source_kind === "platform" ? "平台岗位" : "用户添加"}</span><small>{role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页</a> : "手动填写的岗位"}</small></div>
+              <div className="saved-role-source"><span>{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"}</span><small>{role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页</a> : "手动填写的岗位"}</small></div>
               <div className="saved-role-updated">更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}</div>
               <div className="saved-role-actions">
                 {!role.archived ? <Link className="link-action" href={"/roles/" + encodeURIComponent(role.id)}>查看能力差距</Link> : <span className="role-gap-unavailable">已归档</span>}

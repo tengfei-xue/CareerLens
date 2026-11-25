@@ -57,6 +57,7 @@ _SECTIONS = {
     """,
     "role_versions": """
         SELECT id,role_id,revision,title,company,location,source_kind,source_url,
+               discovery_provider,provider_job_id,published_at,fetched_at,availability,
                archived,description,content_sha256,created_at FROM role_versions
         WHERE workspace_id=:workspace AND owner_id=:actor ORDER BY role_id,revision
     """,

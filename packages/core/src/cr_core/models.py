@@ -388,6 +388,11 @@ class RoleVersion(Base):
     location: Mapped[str | None] = mapped_column(String(120))
     source_kind: Mapped[str] = mapped_column(String(24))
     source_url: Mapped[str | None] = mapped_column(Text)
+    discovery_provider: Mapped[str | None] = mapped_column(String(32))
+    provider_job_id: Mapped[str | None] = mapped_column(String(120))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    availability: Mapped[str | None] = mapped_column(String(32))
     archived: Mapped[bool] = mapped_column(server_default=text("false"))
     description: Mapped[str] = mapped_column(Text)
     content_sha256: Mapped[str] = mapped_column(String(64))
@@ -424,6 +429,17 @@ class RoleVersion(Base):
         CheckConstraint(
             "source_url IS NULL OR (source_url ~ '^https?://' AND source_url !~ '^https?://[^/]*@')",
             name="ck_role_versions_source_url",
+        ),
+        CheckConstraint(
+            "(discovery_provider IS NULL AND provider_job_id IS NULL "
+            "AND published_at IS NULL AND fetched_at IS NULL AND availability IS NULL) OR "
+            "(source_kind = 'platform' AND discovery_provider IS NOT NULL "
+            "AND discovery_provider ~ '^[a-z][a-z0-9_-]{0,31}$' "
+            "AND provider_job_id IS NOT NULL "
+            "AND provider_job_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$' "
+            "AND source_url IS NOT NULL AND fetched_at IS NOT NULL "
+            "AND availability IS NOT NULL AND availability = 'listed_at_fetch')",
+            name="ck_role_versions_discovery_provenance",
         ),
         Index("ix_role_versions_owner", "workspace_id", "owner_id", "created_at"),
     )

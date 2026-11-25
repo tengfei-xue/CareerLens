@@ -2,11 +2,12 @@
 
 import hashlib
 import json
+from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 
@@ -30,8 +31,43 @@ class SaveRole(BaseModel):
     location: str | None = Field(default=None, max_length=120)
     source_kind: str = Field(pattern=r"^(manual|user_url|platform)$")
     source_url: str | None = Field(default=None, max_length=2048)
+    discovery_provider: str | None = Field(
+        default=None, pattern=r"^[a-z][a-z0-9_-]{0,31}$", max_length=32
+    )
+    provider_job_id: str | None = Field(
+        default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$", max_length=120
+    )
+    published_at: datetime | None = None
+    fetched_at: datetime | None = None
+    availability: Literal["listed_at_fetch"] | None = None
     archived: bool = False
     description: str = Field(min_length=1, max_length=12000)
+
+    @model_validator(mode="after")
+    def validate_discovery_provenance(self):
+        fields = (
+            self.discovery_provider,
+            self.provider_job_id,
+            self.published_at,
+            self.fetched_at,
+            self.availability,
+        )
+        if any(value is not None for value in fields) and (
+            self.source_kind != "platform"
+            or self.discovery_provider is None
+            or self.provider_job_id is None
+            or self.fetched_at is None
+            or self.availability is None
+            or self.source_url is None
+        ):
+            raise ValueError("platform provenance must be complete and server-owned")
+        for field in ("published_at", "fetched_at"):
+            value = getattr(self, field)
+            if value is not None:
+                if value.tzinfo is None or value.utcoffset() is None:
+                    raise ValueError("platform provenance timestamps must include a timezone")
+                object.__setattr__(self, field, value.astimezone(UTC))
+        return self
 
     @field_validator("title", "company", "location", "source_url", "description", mode="before")
     @classmethod
@@ -77,6 +113,11 @@ class SaveUserRole(SaveRole):
     """Public edits cannot claim that a server connector discovered the role."""
 
     source_kind: Literal["manual", "user_url"]
+    discovery_provider: Literal[None] = None
+    provider_job_id: Literal[None] = None
+    published_at: Literal[None] = None
+    fetched_at: Literal[None] = None
+    availability: Literal[None] = None
 
 
 def _content(request: SaveRole) -> dict:
@@ -86,6 +127,11 @@ def _content(request: SaveRole) -> dict:
         "location": request.location,
         "source_kind": request.source_kind,
         "source_url": request.source_url,
+        "discovery_provider": request.discovery_provider,
+        "provider_job_id": request.provider_job_id,
+        "published_at": request.published_at,
+        "fetched_at": request.fetched_at,
+        "availability": request.availability,
         "description": request.description,
         "archived": request.archived,
     }
@@ -93,9 +139,22 @@ def _content(request: SaveRole) -> dict:
 
 def _digest(request: SaveRole) -> str:
     content = _content(request)
+    for field in ("published_at", "fetched_at"):
+        if content[field] is not None:
+            content[field] = content[field].astimezone(UTC).isoformat()
     # Preserve hashes and retry identities created before archive support.
     if not content["archived"]:
         del content["archived"]
+    provenance_fields = (
+        "discovery_provider",
+        "provider_job_id",
+        "published_at",
+        "fetched_at",
+        "availability",
+    )
+    if all(content[field] is None for field in provenance_fields):
+        for field in provenance_fields:
+            content.pop(field)
     encoded = json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode(
         "utf-8"
     )
@@ -112,11 +171,31 @@ def _retained_source(request: SaveRole, version: RoleVersion | None) -> SaveRole
     ):
         content = _content(request)
         previous = _content_from_version(version)
-        for key in ("archived", "source_kind"):
+        provenance = {
+            key: previous[key]
+            for key in (
+                "discovery_provider",
+                "provider_job_id",
+                "published_at",
+                "fetched_at",
+                "availability",
+            )
+        }
+        for key in (
+            "archived",
+            "source_kind",
+            "discovery_provider",
+            "provider_job_id",
+            "published_at",
+            "fetched_at",
+            "availability",
+        ):
             content.pop(key)
             previous.pop(key)
         if content == previous:
-            return SaveRole.model_validate({**request.model_dump(), "source_kind": "platform"})
+            return SaveRole.model_validate(
+                {**request.model_dump(), "source_kind": "platform", **provenance}
+            )
     return request
 
 
@@ -137,6 +216,11 @@ def _content_from_version(version: RoleVersion) -> dict:
         "location": version.location,
         "source_kind": version.source_kind,
         "source_url": version.source_url,
+        "discovery_provider": version.discovery_provider,
+        "provider_job_id": version.provider_job_id,
+        "published_at": version.published_at,
+        "fetched_at": version.fetched_at,
+        "availability": version.availability,
         "description": version.description,
         "archived": version.archived,
     }

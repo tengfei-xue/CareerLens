@@ -369,6 +369,7 @@ def load_current_role_profile(
         session.execute(
             text("""
             SELECT role_id AS id,revision,title,company,location,source_kind,source_url,
+                   discovery_provider,provider_job_id,published_at,fetched_at,availability,
                    description,content_sha256,archived,created_at
             FROM role_versions
             WHERE workspace_id=:workspace AND owner_id=:actor AND role_id=:role

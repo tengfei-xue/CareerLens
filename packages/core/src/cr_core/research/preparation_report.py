@@ -22,6 +22,7 @@ class PreparationFocus(Contract):
     self_report_status: Literal["has_experience", "no_experience", "unsure"] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    skip_background_question: bool = Field(default=False, exclude_if=lambda value: not value)
     line: int = Field(ge=1)
     role_requirement: str = Field(min_length=1, max_length=12000)
     status: Literal["related_background", "not_mentioned"]
@@ -29,6 +30,11 @@ class PreparationFocus(Contract):
 
     @model_validator(mode="after")
     def consistent_background(self):
+        if self.skip_background_question and self.self_report_status not in {
+            "has_experience",
+            "no_experience",
+        }:
+            raise ValueError("skipping a background question requires a resolved self-report")
         if bool(self.related_background) != (self.status == "related_background"):
             raise ValueError("inconsistent background links")
         return self

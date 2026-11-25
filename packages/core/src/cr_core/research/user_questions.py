@@ -48,7 +48,7 @@ def questions_for_focus(focus: list[PreparationFocus]) -> tuple[UserQuestion, ..
         raise ValueError("duplicate_requirement_line")
     questions = []
     for item in focus:
-        if item.status != "not_mentioned":
+        if item.status != "not_mentioned" or item.skip_background_question:
             continue
         identity = f"background-question-v1:{item.line}:{item.role_requirement}"
         questions.append(

@@ -121,6 +121,8 @@ def _snapshot(
         for item, decision in zip(focus, decisions["items"], strict=True):
             if decision["is_current"]:
                 item["self_report_status"] = decision["status"]
+                if decision["status"] in {"has_experience", "no_experience"}:
+                    item["skip_background_question"] = True
     return snapshot
 
 

@@ -11,7 +11,12 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from redis.exceptions import RedisError
 
-from cr_api.auth_sessions import LOGIN_TTL_SECONDS, SESSION_TTL_SECONDS, AuthSessions
+from cr_api.auth_sessions import (
+    LOGIN_TTL_SECONDS,
+    SESSION_TTL_SECONDS,
+    AuthSessions,
+    LoginRateLimitExceeded,
+)
 from cr_api.oidc import OIDCError, OIDCProvider, OIDCSubject, exchange_code
 
 SESSION_COOKIE = "__Host-cr-session"
@@ -46,11 +51,21 @@ def auth_router(
     router = APIRouter(prefix="/auth")
 
     @router.get("/login")
-    async def login():
+    async def login(request: Request):
+        client_host = request.client.host if request.client is not None else ""
         try:
-            attempt = await sessions.begin_login()
+            attempt = await sessions.begin_login(client_host)
+        except LoginRateLimitExceeded as error:
+            return Response(
+                status_code=429,
+                headers={**AUTH_HEADERS, "Retry-After": str(error.retry_after)},
+            )
         except (RedisError, RuntimeError):
-            raise HTTPException(503, "Login temporarily unavailable") from None
+            raise HTTPException(
+                503,
+                "Login temporarily unavailable",
+                headers=AUTH_HEADERS,
+            ) from None
         challenge = base64.urlsafe_b64encode(sha256(attempt.verifier.encode()).digest())
         query = urlencode(
             {

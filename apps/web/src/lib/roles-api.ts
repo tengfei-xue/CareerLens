@@ -275,11 +275,25 @@ export type RoleProfileComparison = {
   interpretation: "not_mentioned_means_unknown";
 };
 
+export type RequirementDecisionStatus = "has_experience" | "no_experience" | "unsure";
+
+export type RoleRequirementDecision = {
+  requirement_line: number;
+  requirement_sha256: string;
+  revision: number;
+  is_current: boolean;
+  status: RequirementDecisionStatus | null;
+  detail: string | null;
+  origin: "user_self_report" | null;
+};
+
 export type RolePreparationContext = {
   schema_version: "role-preparation-context-v1";
   role: RoleRecord;
   profile: { revision: number; content_sha256: string };
   comparison: RoleProfileComparison;
+  decisions?: RoleRequirementDecision[];
+  decisions_sha256?: string;
 };
 
 export function roleContextMatches(roleId: string, context: RolePreparationContext | null): boolean {
@@ -474,6 +488,34 @@ export async function fetchPreparationDrafts(): Promise<PreparationDraftSummary[
   });
 }
 
+const REQUIREMENT_DECISION_STATUSES = ["has_experience", "no_experience", "unsure"];
+const DECISION_HASH = /^[a-f0-9]{64}$/;
+
+function parseRequirementDecisions(
+  data: Record<string, unknown>, requirements: RoleRequirement[],
+): Pick<RolePreparationContext, "decisions" | "decisions_sha256"> {
+  if (data.decisions === undefined && data.decisions_sha256 === undefined) return {};
+  const invalid = () => new Error("岗位自述数据格式无法识别");
+  if (typeof data.decisions_sha256 !== "string" || !DECISION_HASH.test(data.decisions_sha256) ||
+      !Array.isArray(data.decisions) || data.decisions.length !== requirements.length) throw invalid();
+  const decisions = data.decisions.map((raw, index) => {
+    const item = record(raw);
+    if (item.requirement_line !== requirements[index].line ||
+        typeof item.requirement_sha256 !== "string" || !DECISION_HASH.test(item.requirement_sha256) ||
+        !Number.isSafeInteger(item.revision) || (item.revision as number) < 0 ||
+        (item.revision as number) > 100000) throw invalid();
+
+    if (item.is_current === true) {
+      if (item.revision === 0 || typeof item.status !== "string" ||
+          !REQUIREMENT_DECISION_STATUSES.includes(item.status) || item.origin !== "user_self_report" ||
+          typeof item.detail !== "string") throw invalid();
+    } else if (item.is_current !== false || item.status !== null || item.origin !== null ||
+        item.detail !== null) throw invalid();
+    return item as RoleRequirementDecision;
+  });
+  return { decisions, decisions_sha256: data.decisions_sha256 };
+}
+
 export async function fetchRolePreparationContext(id: string): Promise<RolePreparationContext> {
   const data = record(await request("/v1/roles/" + encodeURIComponent(id) + "/preparation-context"));
   const profile = record(data.profile);
@@ -498,7 +540,36 @@ export async function fetchRolePreparationContext(id: string): Promise<RolePrepa
     schema_version: "role-preparation-context-v1", role: savedRole,
     profile: { revision: profile.revision as number, content_sha256: profile.content_sha256 },
     comparison: comparison as unknown as RoleProfileComparison,
+    ...parseRequirementDecisions(data, comparison.requirements as RoleRequirement[]),
   };
+}
+
+export async function saveRoleRequirementDecision(
+  { role, profile }: Pick<RolePreparationContext, "role" | "profile">,
+  item: RoleRequirementDecision, requestId: string,
+  status: RequirementDecisionStatus, detail: string,
+): Promise<void> {
+  const binding = {
+    role_revision: role.revision, role_sha256: role.content_sha256,
+    profile_revision: profile.revision, profile_sha256: profile.content_sha256,
+    requirement_sha256: item.requirement_sha256,
+  };
+  const result = record(await request(
+    "/v1/roles/" + encodeURIComponent(role.id) + "/requirements/" + item.requirement_line + "/decision",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...binding, request_id: requestId, expected_revision: item.revision, status, detail,
+      }),
+    },
+  ));
+  if (result.role_id !== role.id || result.requirement_line !== item.requirement_line ||
+      result.revision !== item.revision + 1 || result.status !== status ||
+      result.origin !== "user_self_report" || typeof result.detail !== "string" ||
+      Object.entries(binding).some(([key, value]) => result[key] !== value)) {
+    throw new Error("岗位自述保存结果与当前版本不一致");
+  }
 }
 
 export async function fetchRoleProfileComparison(id: string): Promise<RoleProfileComparison> {

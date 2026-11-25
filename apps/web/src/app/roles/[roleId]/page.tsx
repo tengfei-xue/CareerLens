@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import PageHeader from "../../../components/ui/page-header";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import SideDrawer from "../../../components/ui/overlays";
-import { RoleApiError, roleContextMatches, roleDiscoverySourceName, roleSourceLines, type RolePreparationContext, type RoleRecord, fetchRolePreparationContext, fetchRoles } from "../../../lib/roles-api";
+import { RoleApiError, roleContextMatches, roleDiscoverySourceName, roleSourceLines, type RequirementDecisionStatus, type RolePreparationContext, type RoleRecord, type RoleRequirementDecision, fetchRolePreparationContext, fetchRoles, saveRoleRequirementDecision } from "../../../lib/roles-api";
 
 type SourceDrawerState = {
   roleId: string;
@@ -73,10 +73,20 @@ export default function RolePreparationPage() {
   const role = currentContext?.role ?? null;
   const comparison = currentContext?.comparison ?? null;
   const drawerOpen = Boolean(role && sourceDrawer?.roleId === role.id);
+  const decisions = new Map(currentContext?.decisions?.map((item) => [item.requirement_line, item]));
+  const refreshDecisions = async () => {
+    const generation = requestGeneration.current;
+    const refreshed = await fetchRolePreparationContext(roleId);
+    if (!roleContextMatches(roleId, refreshed)) throw new Error("岗位已切换");
+    if (generation === requestGeneration.current) setContext(refreshed);
+  };
   const focus = (comparison?.requirements ?? []).flatMap((item) => {
+    const decision = decisions.get(item.line);
+    if (decision?.status === "has_experience") return [];
+    if (decision?.status === "no_experience") return [{ line: item.line, text: item.text, practice: true }];
     const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name);
-    return unmentioned?.length ? [{ line: item.line, text: unmentioned.join("、") }]
-      : item.status === "not_mentioned" ? [{ line: item.line, text: item.text }] : [];
+    return unmentioned?.length ? [{ line: item.line, text: unmentioned.join("、"), practice: false }]
+      : item.status === "not_mentioned" ? [{ line: item.line, text: item.text, practice: false }] : [];
   }).slice(0, 3);
 
   return <div className="role-match-page">
@@ -92,7 +102,7 @@ export default function RolePreparationPage() {
     {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<button className="btn btn-secondary" type="button" onClick={() => void load()}>重试</button>}>
       岗位或背景服务暂时无法连接。现有资料没有被更改。
     </ErrorNotice> : null}
-    {!loading && role && comparison ? <div className="role-match-layout">
+    {!loading && role && comparison && currentContext ? <div className="role-match-layout">
       <nav className="role-match-index" aria-label="目标岗位">
         <h2>目标岗位</h2>
         {rolesError ? <p className="tiny muted">岗位列表暂不可用</p> : null}
@@ -140,6 +150,7 @@ export default function RolePreparationPage() {
             const priority = item.priority === "required" ? "必须项"
               : item.priority === "preferred" ? "加分项"
               : item.priority === "unspecified" ? "未标注优先级" : null;
+            const decision = decisions.get(item.line);
             const sourceLine = item.source_line && item.source_text ? item.source_line : null;
             return <article className="role-requirement-row" key={item.line}>
               <div className="role-requirement-copy">
@@ -168,6 +179,13 @@ export default function RolePreparationPage() {
                   {entry.excerpt ? <p className="role-profile-excerpt">{entry.excerpt}</p> : null}
                 </li>)}</ul> : <p>可补充个人背景后再次查看</p>}
               </div>
+              {decision ? <RequirementDecisionEditor
+                key={role.id + ":" + decision.requirement_sha256}
+                context={currentContext}
+                decision={decision}
+                onRefresh={refreshDecisions}
+                onReload={() => void load()}
+              /> : null}
             </article>;
           })}
         </section> : <EmptyState title="岗位描述中暂未识别到逐项要求">
@@ -176,7 +194,7 @@ export default function RolePreparationPage() {
 
         {focus.length ? <section className="role-preparation-focus" aria-labelledby="role-preparation-focus-title">
           <h3 id="role-preparation-focus-title">本次建议准备重点</h3>
-          <ul>{focus.map((item) => <li key={item.line}>核对可用于说明「{item.text}」的经历</li>)}</ul>
+          <ul>{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对可用于说明"}「{item.text}」{item.practice ? "" : "的经历"}</li>)}</ul>
           <Link href={profileHref}>补充个人背景</Link>
         </section> : null}
       </section>
@@ -188,6 +206,90 @@ export default function RolePreparationPage() {
         requirementText={sourceDrawer?.requirementText ?? null}
         onClose={() => setSourceDrawer(null)}
       />
+    </div> : null}
+  </div>;
+}
+
+const DECISION_LABELS: Record<RequirementDecisionStatus, string> = {
+  has_experience: "有相关经历",
+  no_experience: "暂未做过",
+  unsure: "暂不确定",
+};
+
+function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
+  context: RolePreparationContext;
+  decision: RoleRequirementDecision;
+  onRefresh: () => Promise<void>;
+  onReload: () => void;
+}) {
+  const [status, setStatus] = useState<RequirementDecisionStatus | "">(decision.status ?? "");
+  const [detail, setDetail] = useState(decision.detail ?? "");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<"saved" | "refresh" | "conflict" | "retry" | null>(null);
+  const submitted = useRef<{ signature: string; requestId: string } | null>(null);
+  const details = useRef<HTMLDetailsElement>(null);
+
+  async function save() {
+    if (saving || !status || (status === "has_experience" && !detail.trim())) return;
+    const signature = JSON.stringify([decision.revision, status, detail.trim()]);
+    if (submitted.current?.signature !== signature) {
+      submitted.current = { signature, requestId: crypto.randomUUID() };
+    }
+
+    setSaving(true);
+    setNotice(null);
+    let saved = false;
+    try {
+      await saveRoleRequirementDecision(context, decision, submitted.current.requestId, status, detail.trim());
+      saved = true;
+      await onRefresh();
+      submitted.current = null;
+      setNotice("saved");
+      if (details.current) details.current.open = false;
+      details.current?.querySelector("summary")?.focus();
+    } catch (error) {
+      setNotice(saved ? "refresh" : error instanceof RoleApiError && error.status === 409 ? "conflict" : "retry");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <div className="role-decision">
+    {decision.status ? <div className="role-decision-summary">
+      <strong>{DECISION_LABELS[decision.status]}</strong>
+      {decision.detail ? <p>{decision.detail}</p> : null}
+    </div> : decision.revision > 0 ? <p className="role-decision-stale">岗位或背景已更新，请重新确认。</p> : null}
+    <details className="role-decision-editor" ref={details}>
+      <summary>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</summary>
+      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <fieldset disabled={saving}>
+          <legend>这项要求你有相关经历吗？</legend>
+          <div className="role-decision-options">
+            {(Object.entries(DECISION_LABELS) as [RequirementDecisionStatus, string][]).map(([value, label]) => (
+              <label key={value}>
+                <input type="radio" name={"role-decision-" + decision.requirement_line} checked={status === value}
+                  onChange={() => setStatus(value)} />
+                {label}
+              </label>
+            ))}
+          </div>
+          {status ? <label className="role-decision-detail">
+            <span>{status === "has_experience" ? "简单描述你做过的事" : "补充说明（选填）"}</span>
+            <textarea rows={3} maxLength={4000} value={detail} onChange={(event) => setDetail(event.target.value)}
+              required={status === "has_experience"} />
+          </label> : null}
+        </fieldset>
+        <button className="btn btn-secondary" type="submit"
+          disabled={saving || !status || (status === "has_experience" && !detail.trim())}>
+          {saving ? "正在保存…" : "保存我的情况"}
+        </button>
+      </form>
+    </details>
+    {notice === "saved" ? <p className="role-decision-notice" role="status">已保存</p> : null}
+    {notice === "retry" ? <p className="role-decision-notice" role="alert">暂时无法确认保存结果，请重试。</p> : null}
+    {notice === "refresh" || notice === "conflict" ? <div className="role-decision-notice" role="alert">
+      <p>{notice === "refresh" ? "已保存，请重新读取查看结果。" : "岗位、背景或记录已更新，请重新读取后再确认。"}</p>
+      <button type="button" className="role-source-trigger" onClick={onReload}>重新读取</button>
     </div> : null}
   </div>;
 }

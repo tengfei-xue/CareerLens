@@ -2000,6 +2000,21 @@ blockquote pre {
 .role-requirement-match a { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
 .role-requirement-match .role-profile-excerpt { max-width: 46ch; margin-top: 4px; color: var(--ink); line-height: 1.55; white-space: pre-wrap; }
 .role-requirement-match { overflow-wrap: anywhere; }
+.role-decision { grid-column: 1 / -1; min-width: 0; font-size: 13px; }
+.role-decision-summary { border-left: 2px solid var(--line-strong); padding-left: 12px; overflow-wrap: anywhere; }
+.role-decision-summary p { margin: 4px 0 8px; white-space: pre-wrap; }
+.role-decision-stale { margin: 0 0 8px; color: var(--secondary); }
+.role-decision-editor summary { width: fit-content; min-height: 28px; color: var(--action); cursor: pointer; }
+.role-decision-editor[open] { padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.role-decision-editor fieldset { min-width: 0; margin: 4px 0 12px; padding: 0; border: 0; }
+.role-decision-editor legend { padding: 0; font-weight: 600; }
+.role-decision-options { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0; }
+.role-decision-options label { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.role-decision-detail { display: grid; gap: 6px; max-width: 560px; }
+.role-decision-detail textarea { width: 100%; min-width: 0; padding: 8px; color: var(--ink); font: inherit; border: 1px solid var(--line-strong); border-radius: 6px; resize: vertical; }
+.role-decision-notice { margin: 6px 0 0; color: var(--secondary); }
+.role-decision-notice p { margin: 0 0 4px; }
+
 .role-preparation-focus { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .role-preparation-focus h3 { margin: 0; font-size: 16px; }
 .role-preparation-focus ul { margin: 8px 0; padding-inline-start: 20px; }

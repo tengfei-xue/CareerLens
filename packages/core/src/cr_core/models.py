@@ -677,6 +677,45 @@ class LearningRefresh(Base):
     )
 
 
+class LearningResult(Base):
+    __tablename__ = "learning_results"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    role_id: Mapped[UUID] = mapped_column(primary_key=True)
+    topic: Mapped[str] = mapped_column(String(32), primary_key=True)
+    role_revision: Mapped[int] = mapped_column(Integer)
+    profile_revision: Mapped[int] = mapped_column(Integer)
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    incomplete: Mapped[bool]
+    items: Mapped[list] = mapped_column(JSONB)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id", "role_id", "role_revision"],
+            [
+                "role_versions.workspace_id",
+                "role_versions.owner_id",
+                "role_versions.role_id",
+                "role_versions.revision",
+            ],
+            name="fk_learning_results_role",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id", "profile_revision"],
+            [
+                "profile_versions.workspace_id",
+                "profile_versions.owner_id",
+                "profile_versions.revision",
+            ],
+            name="fk_learning_results_profile",
+        ),
+        CheckConstraint(
+            "jsonb_typeof(items) = 'array' AND jsonb_array_length(items) <= 8 "
+            "AND octet_length(items::text) <= 50000",
+            name="ck_learning_results_items",
+        ),
+    )
+
+
 class RoleRequirementDecision(Base):
     __tablename__ = "role_requirement_decisions"
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

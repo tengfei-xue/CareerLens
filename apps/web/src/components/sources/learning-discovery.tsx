@@ -90,7 +90,9 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     ? automatic.result
     : null;
   const matchingResults = learningResultsMatchContext(results, currentContext, topic) ? results : null;
-  const displayedResults = matchingResults ?? automaticResult;
+  const recentResult = currentContext?.recent_results.find((result) =>
+    learningResultsMatchContext(result, currentContext, topic)) ?? null;
+  const displayedResults = matchingResults ?? recentResult ?? automaticResult;
   const visibleItems = displayedResults?.items.filter((item) => !hiddenUrls.has(item.url.toLowerCase())) ?? [];
   const displayedTopicReason = displayedResults && learningResultsMatchContext(displayedResults, currentContext, topic)
     ? context?.topic_reasons?.[displayedResults.topic]
@@ -100,9 +102,10 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     if (autoDiscoveryStarted.current || roles === null || loading || automaticLoading || !currentContext || !topic ||
         !currentContext.topics.includes(topic)) return;
     autoDiscoveryStarted.current = true;
-    if (matchingResults || learningResultsMatchContext(automatic?.result ?? null, currentContext, topic)) return;
+    if (matchingResults || recentResult ||
+        learningResultsMatchContext(automatic?.result ?? null, currentContext, topic)) return;
     void search();
-  }, [automatic, automaticLoading, currentContext, loading, matchingResults, roles, topic]);
+  }, [automatic, automaticLoading, currentContext, loading, matchingResults, recentResult, roles, topic]);
 
   async function search() {
     if (!currentContext || !topic || !currentContext.topics.includes(topic) || busy.current) return;

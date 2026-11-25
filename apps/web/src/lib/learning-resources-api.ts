@@ -9,10 +9,11 @@ export type LearningContext = {
   role_revision: number;
   profile_revision: number;
   topics: string[];
+  recent_results: LearningResults[];
   topic_reasons?: Record<string, LearningTopicReason>;
 };
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
-export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
+export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons" | "recent_results"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
 export type ReviewedLearningSnapshot = { url: string; source_version_id: string | null };
 export type AutomaticLearningStatus = "disabled" | "waiting" | "ready" | "unavailable";
 export type AutomaticLearningResponse = {
@@ -71,8 +72,19 @@ export async function fetchLearningContext(roleId: string, signal?: AbortSignal)
     role_revision: row.role_revision as number,
     profile_revision: row.profile_revision as number,
     topics: row.topics as string[],
+    recent_results: [],
   };
   if (row.topic_reasons !== undefined) context.topic_reasons = topicReasons(row.topic_reasons, context.topics);
+  const recentResults = row.recent_results ?? [];
+  if (!Array.isArray(recentResults) || recentResults.length > context.topics.length) {
+    throw new Error("最近的学习资料结果无法识别");
+  }
+  context.recent_results = recentResults.map((value) => {
+    const result = parseResults(value, roleId);
+    if (result.role_revision !== context.role_revision || result.profile_revision !== context.profile_revision ||
+        !context.topics.includes(result.topic)) throw new Error("最近的学习资料结果已失效");
+    return result;
+  });
   return context;
 }
 

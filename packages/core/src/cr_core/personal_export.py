@@ -98,6 +98,11 @@ _SECTIONS = {
         SELECT next_due_at, result, failed, new_count FROM learning_refreshes
         WHERE workspace_id=:workspace AND owner_id=:actor
     """,
+    "learning_results": """
+        SELECT role_id,topic,role_revision,profile_revision,checked_at,incomplete,items
+        FROM learning_results WHERE workspace_id=:workspace AND owner_id=:actor
+        ORDER BY role_id,topic
+    """,
     "admin_access_events": """
         SELECT id,action,decision,role_at_access,created_at FROM admin_access_events
         WHERE workspace_id=:workspace AND actor_id=:actor ORDER BY created_at,id

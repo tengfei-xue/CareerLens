@@ -78,6 +78,7 @@ _COUNTS = {
     "profile_versions": f"SELECT count(*) FROM profile_versions WHERE {_OWNED}",
     "role_versions": f"SELECT count(*) FROM role_versions WHERE {_OWNED}",
     "role_requirement_decisions": f"SELECT count(*) FROM role_requirement_decisions WHERE {_OWNED}",
+    "learning_results": f"SELECT count(*) FROM learning_results WHERE {_OWNED}",
     "preparation_drafts": f"SELECT count(*) FROM interview_preparation_plans WHERE {_OWNED}",
     "saved_resources": f"SELECT count(*) FROM saved_resources WHERE {_OWNED}",
     "saved_resource_file_blobs": (

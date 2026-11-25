@@ -26,6 +26,7 @@ from cr_core.learning_refresh import (
     set_learning_dismissal,
     visible_learning_items,
 )
+from cr_core.learning_results import latest_learning_results, save_learning_result
 from cr_core.memory.service import (
     CorrectFact,
     CreateFact,
@@ -1376,10 +1377,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/learning-resources/context/{role_id}")
     async def learning_resource_context(role_id: UUID, request: Request):
         require_local_host(request)
-        context = await run_in_threadpool(
-            get_role_preparation_context, engine, controlled_identity(request), role_id
-        )
+        identity = controlled_identity(request)
+        context = await run_in_threadpool(get_role_preparation_context, engine, identity, role_id)
         reasons = discovery_topic_reasons(context)
+        recent = await run_in_threadpool(
+            latest_learning_results, engine, identity, role_id, context
+        )
         return {
             "provider": "github-public-repositories",
             "role_id": role_id,
@@ -1387,6 +1390,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "profile_revision": context["profile"]["revision"],
             "topics": list(reasons),
             "topic_reasons": reasons,
+            "recent_results": [recent[topic] for topic in reasons if topic in recent],
         }
 
     @app.get("/v1/learning-resources/context/{role_id}/snapshot")
@@ -1469,6 +1473,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         next_learning_search = time.monotonic() + 10
         async with learning_search_slots:
             result = await run_in_threadpool(search_learning_repositories, topic)
+        result = {
+            **result,
+            "role_id": payload.role_id,
+            "role_revision": context["role"]["revision"],
+            "profile_revision": context["profile"]["revision"],
+        }
+        await run_in_threadpool(save_learning_result, engine, identity, result)
         items = result["items"]
         if items:
             dismissed = await run_in_threadpool(dismissed_learning_urls, engine, identity)

@@ -44,7 +44,7 @@ function when(value: string): string {
 const journey = [
   { label: "个人背景", href: "/profile", icon: "person" },
   { label: "目标岗位", href: "/roles", icon: "briefcase" },
-  { label: "岗位匹配", href: "/roles", icon: "briefcase" },
+  { label: "岗位匹配", href: "/roles?view=saved", icon: "briefcase" },
   { label: "学习资料", href: "/sources", icon: "file" },
   { label: "准备计划", href: "/preparation", icon: "clock" },
 ];

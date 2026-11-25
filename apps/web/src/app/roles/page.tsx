@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader, { SectionHead } from "../../components/ui/page-header";
 import SideDrawer from "../../components/ui/overlays";
 import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
-import { Callout, EmptyState, ErrorNotice } from "../../components/ui/states";
+import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
 import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileSnapshot } from "../../lib/profile-api";
@@ -19,6 +20,21 @@ function toDraft(role: RoleRecord): Draft {
 }
 
 export default function RolesPage() {
+  return <Suspense fallback={<LoadingRegion label="正在读取目标岗位…" />}><RolesWorkspace /></Suspense>;
+}
+
+function RolesWorkspace() {
+  const searchParams = useSearchParams();
+  const tab: Tab = searchParams.get("view") === "saved" ? "saved" : "recommended";
+
+  function setTab(next: Tab) {
+    const params = new URLSearchParams(window.location.search);
+    if (next === "saved") params.set("view", "saved");
+    else params.delete("view");
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? "/roles?" + query : "/roles");
+  }
+
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   const [legacy, setLegacy] = useState<RoleSnapshot[]>([]);
   const [archived, setArchived] = useState(false);
@@ -33,7 +49,6 @@ export default function RolesPage() {
   const [jobIntentReady, setJobIntentReady] = useState(false);
   const [jobIntentError, setJobIntentError] = useState(false);
   const [jobIntentRefresh, setJobIntentRefresh] = useState(0);
-  const [tab, setTab] = useState<Tab>("recommended");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [manual, setManual] = useState(false);
@@ -372,6 +387,7 @@ export default function RolesPage() {
               <div className="saved-role-source"><span>{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"}</span><small>{role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页</a> : "手动填写的岗位"}</small></div>
               <div className="saved-role-updated">更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}</div>
               <div className="saved-role-actions">
+                {!role.archived ? <Link className="link-action" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link> : null}
                 {!role.archived ? <Link className="link-action" href={"/roles/" + encodeURIComponent(role.id)}>查看能力差距</Link> : <span className="role-gap-unavailable">已归档</span>}
                 {!role.archived ? <button className="link-action" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</button> : null}
                 <button className="link-action" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</button>

@@ -179,7 +179,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </section>
       <section className="setup-focus" aria-labelledby="setup-focus-heading">
         <div className="setup-section-heading"><div><span className="setup-step">系统整理</span><h2 id="setup-focus-heading">本次准备重点</h2></div>
-          <Link href={`/roles/${encodeURIComponent(role.id)}`}>查看完整岗位对照</Link></div>
+          <Link href={`/roles/${encodeURIComponent(role.id)}`}>查看完整岗位对照</Link>
+          <Link href={"/sources?" + new URLSearchParams({ roleId: role.id, ...(receipt ? { draftId: receipt.id } : {}) })}>查看岗位学习资料</Link>
+        </div>
         {focus.length ? <ul className="setup-focus-list">{focus.slice(0, 4).map((item) => <li key={item.line}>
           <span className={item.status === "related_background" ? "focus-mark is-related" : "focus-mark"} aria-hidden="true" />
           <span>{item.text}</span><small>{item.selfReport === "has_experience" ? "你已补充相关经历"

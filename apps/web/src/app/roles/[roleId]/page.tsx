@@ -195,7 +195,10 @@ export default function RolePreparationPage() {
         {focus.length ? <section className="role-preparation-focus" aria-labelledby="role-preparation-focus-title">
           <h3 id="role-preparation-focus-title">本次建议准备重点</h3>
           <ul>{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对可用于说明"}「{item.text}」{item.practice ? "" : "的经历"}</li>)}</ul>
-          <Link href={profileHref}>补充个人背景</Link>
+          <div className="role-match-source-actions">
+            <Link href={profileHref}>补充个人背景</Link>
+            <Link href={"/sources?" + new URLSearchParams({ roleId: role.id })}>查找学习资料</Link>
+          </div>
         </section> : null}
       </section>
       <RoleSourceDrawer

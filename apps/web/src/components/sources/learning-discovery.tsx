@@ -12,7 +12,9 @@ import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import ReviewedSnapshot from "./reviewed-snapshot";
 
-export default function LearningDiscovery() {
+export default function LearningDiscovery({ requestedRole, onRoleChange }: {
+  requestedRole: string; onRoleChange: (roleId: string) => void;
+}) {
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   const [roleId, setRoleId] = useState("");
   const [context, setContext] = useState<LearningContext | null>(null);
@@ -46,10 +48,14 @@ export default function LearningDiscovery() {
     let active = true;
     setError("");
     void fetchRoles().then((items) => {
-      if (active) { setRoles(items); setRoleId((current) => items.some((row) => row.id === current) ? current : items[0]?.id ?? ""); }
+      if (!active) return;
+      setRoles(items);
+      const available = items.some((row) => row.id === requestedRole);
+      setRoleId((current) => items.some((row) => row.id === current) ? current : available ? requestedRole : items[0]?.id ?? "");
+      if (requestedRole && !available) onRoleChange("");
     }).catch(() => { if (active) setError("暂时无法读取目标岗位，请重试。"); });
     return () => { active = false; };
-  }, [refresh]);
+  }, [onRoleChange, refresh, requestedRole]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -174,7 +180,7 @@ export default function LearningDiscovery() {
       保存岗位和个人背景后，系统会从岗位要求中提取准备方向。
     </EmptyState> : null}
     {roles && roles.length > 0 ? <div className="learning-controls">
-      <label>目标岗位<select value={roleId} onChange={(event) => setRoleId(event.target.value)}>
+      <label>目标岗位<select value={roleId} onChange={(event) => { setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </select></label>
       <label>准备方向<select value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {

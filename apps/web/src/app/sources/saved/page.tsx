@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import PageHeader from "../../../components/ui/page-header";
 import SideDrawer, { ConfirmDialog } from "../../../components/ui/overlays";
 import { TextAreaField, TextField } from "../../../components/ui/form";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import { FilterSelect, SearchInput } from "../../../components/ui/toolbar";
-import LibraryTabs from "../../../components/sources/library-tabs";
+import LibraryTabs, { learningSelection, type LearningSearchParams } from "../../../components/sources/library-tabs";
 import SavedList from "../../../components/sources/saved-list";
 import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource, fetchSavedResources,
   previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
@@ -17,7 +18,8 @@ type Draft = { id: string; revision: number; title: string; url: string; categor
   tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;
   sourceId: string | null; sourceVersionId: string | null };
 
-export default function SavedResourcesPage() {
+export default function SavedResourcesPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
+  const { roleId, draftId } = learningSelection(use(searchParams));
   const [page, setPage] = useState<ResourcePage | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | undefined>();
@@ -180,7 +182,8 @@ export default function SavedResourcesPage() {
     <PageHeader title="我的收藏" subtitle="整理面试准备中的链接、笔记和文件。" actions={
       <button className="btn btn-primary" type="button" onClick={() => open()}>添加资料</button>
     } />
-    <LibraryTabs saved />
+    <LibraryTabs saved roleId={roleId} draftId={draftId} />
+    {draftId ? <Link className="link-action" href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link> : null}
     <div className="saved-toolbar toolbar">
       <SearchInput value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
       <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}

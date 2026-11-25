@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
-import LibraryTabs from "../../components/sources/library-tabs";
+import LibraryTabs, { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../components/sources/library-tabs";
 import LearningDiscovery from "../../components/sources/learning-discovery";
 import { SearchInput } from "../../components/ui/toolbar";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
@@ -27,7 +27,14 @@ type SourceRow = {
   versionId: string;
 };
 
-export default function SourcesLibraryPage() {
+export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
+  const selection = learningSelection(use(searchParams));
+  return <SourcesWorkspace key={selection.roleId} requestedRole={selection.roleId} draftId={selection.draftId} />;
+}
+
+function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; draftId: string }) {
+  const [roleScope, setRoleScope] = useState(requestedRole);
+  const savedHref = learningResourcesHref("/sources/saved", roleScope, draftId);
   const [rows, setRows] = useState<SourceRow[] | null>(null);
   const [scanned, setScanned] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +51,7 @@ export default function SourcesLibraryPage() {
     setScanned(0);
     setError(null);
     async function load() {
-      const catalog = await fetchTaskCatalog({ resultsOnly: true, signal });
+      const catalog = await fetchTaskCatalog({ resultsOnly: true, roleId: roleScope, signal });
       if (signal.aborted) return;
       const entries = catalog.items.filter((item) => item.report_available).slice(0, 12);
       setScanned(entries.length);
@@ -86,7 +93,7 @@ export default function SourcesLibraryPage() {
       setError("暂时无法读取当前工作区的成果目录，可刷新重试。");
     });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, roleScope]);
 
   const filtered = (rows ?? []).filter((row) =>
     !query.trim() || row.file.toLowerCase().includes(query.trim().toLowerCase()));
@@ -98,18 +105,19 @@ export default function SourcesLibraryPage() {
         subtitle="查找面试准备所需的资料，保存有用的链接和笔记。"
         actions={<button className="btn btn-primary" type="button" disabled={rows === null} onClick={() => setRefresh((value) => value + 1)}>刷新成果引用</button>}
       />
-      <LibraryTabs />
-      <LearningDiscovery />
+      <LibraryTabs roleId={roleScope} draftId={draftId} />
+      {draftId ? <Link className="link-action" href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link> : null}
+      <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
       <SourceCatalog />
       <h2 className="source-history-heading">成果引用过的资料</h2>
-      <div className="source-library-tools"><Link href="/sources/saved" className="btn btn-secondary">管理我的收藏</Link></div>
+      <div className="source-library-tools"><Link href={savedHref} className="btn btn-secondary">管理我的收藏</Link></div>
       <p className="saved-notice" role="status" aria-live="polite">{notice}</p>
 
       {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
       {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取成果引用"}>{error}</ErrorNotice> : null}
 
       {rows && !rows.length && !error ? (
-        <EmptyState title="还没有可汇总的资料" actions={<Link className="btn btn-primary" href="/sources/saved">添加资料</Link>}>
+        <EmptyState title="还没有可汇总的资料" actions={<Link className="btn btn-primary" href={savedHref}>添加资料</Link>}>
           你可以先保存自己的学习链接；准备任务完成后，成果引用也会汇总到这里。
         </EmptyState>
       ) : null}

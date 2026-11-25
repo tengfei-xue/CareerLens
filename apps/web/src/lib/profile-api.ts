@@ -66,15 +66,22 @@ function entry(value: unknown): ProfileEntry {
 
 function profile(value: unknown): PersonalProfile {
   const data = record(value);
-  const basics = record(data.basics);
-  if (!Array.isArray(data.work) || !Array.isArray(data.projects) || !Array.isArray(data.learning)) {
+  const basics = data.basics === undefined ? {} : record(data.basics);
+  const work = data.work === undefined ? [] : data.work;
+  const projects = data.projects === undefined ? [] : data.projects;
+  const learning = data.learning === undefined ? [] : data.learning;
+  if (!Array.isArray(work) || !Array.isArray(projects) || !Array.isArray(learning)) {
     throw new Error("档案数据格式无法识别");
   }
   return {
-    basics: { city: text(basics.city), target: text(basics.target), summary: text(basics.summary) },
-    work: data.work.map(entry),
-    projects: data.projects.map(entry),
-    learning: data.learning.map(entry),
+    basics: {
+      city: basics.city === undefined ? "" : text(basics.city),
+      target: basics.target === undefined ? "" : text(basics.target),
+      summary: basics.summary === undefined ? "" : text(basics.summary),
+    },
+    work: work.map(entry),
+    projects: projects.map(entry),
+    learning: learning.map(entry),
   };
 }
 

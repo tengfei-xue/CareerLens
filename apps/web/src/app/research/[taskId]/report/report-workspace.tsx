@@ -11,6 +11,7 @@ import Icon from "../../../../components/ui/icon";
 import SideDrawer from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import ReportPlanAction from "../../../../components/report-plan-action";
+import CitationSourcePreview from "../../../../components/research/citation-source-preview";
 
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
@@ -117,6 +118,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
                 ))}
               </div>
               {sameAsClaim ? null : <p className="evidence-quote">{citation.quote}</p>}
+              <CitationSourcePreview taskId={validId} chunkId={citation.chunk_id} />
               <dl className="meta-grid">
                 {locator.filter((entry) => entry.label !== "源码链接").map((entry) => (
                   <div key={entry.label}><dt>{entry.label}</dt><dd>{entry.value}</dd></div>

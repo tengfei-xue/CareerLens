@@ -19,7 +19,8 @@ from cr_core.research.preparation_context import (
 )
 from cr_core.research.preparation_report import PreparationReport
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
-from cr_core.sources.retrieval import EvidenceReference
+from cr_core.sources.publication import SnapshotObjects
+from cr_core.sources.retrieval import EvidenceReference, SavedSourceText, read_snapshot_markdown
 from cr_core.sources.snapshot import Contract
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -482,3 +483,54 @@ def load_published_report(engine: Engine, identity: WorkspaceContext, run_id: UU
     result["claims"] = [dict(item) for item in claims]
     result["citations"] = [dict(item) for item in citations]
     return result
+
+
+def read_citation_source(
+    engine: Engine,
+    identity: WorkspaceContext,
+    objects: SnapshotObjects,
+    task_id: UUID,
+    chunk_id: UUID,
+) -> SavedSourceText:
+    """Read the immutable saved source referenced by the owner's published report."""
+    report = load_task_report(engine, identity, task_id)
+    try:
+        claims = report["body_json"]["claims"]
+        citations = report["citations"]
+        if not isinstance(claims, list) or not isinstance(citations, list):
+            raise ValueError
+        claim_bindings: dict[UUID, set[UUID]] = {}
+        for claim in claims:
+            if not isinstance(claim, dict):
+                raise ValueError
+            claim_id = UUID(str(claim["id"]))
+            citation_ids = claim["citation_ids"]
+            if not isinstance(citation_ids, list) or not all(
+                isinstance(item, str) for item in citation_ids
+            ):
+                raise ValueError
+            claim_bindings[claim_id] = {UUID(item) for item in citation_ids}
+
+        references: dict[str, EvidenceReference] = {}
+        for citation in citations:
+            if not isinstance(citation, dict) or UUID(str(citation["chunk_id"])) != chunk_id:
+                continue
+            claim_id = UUID(str(citation["claim_id"]))
+            if chunk_id not in claim_bindings.get(claim_id, set()):
+                raise ValueError
+            reference = EvidenceReference.model_validate(
+                {
+                    "source_id": citation["source_id"],
+                    "source_version_id": citation["source_version_id"],
+                    "chunk_id": citation["chunk_id"],
+                    "text": citation["quote"],
+                    "locator": citation["locator_json"],
+                }
+            )
+            references[reference.model_dump_json()] = reference
+        if len(references) != 1:
+            raise ValueError
+        reference = next(iter(references.values()))
+    except (KeyError, TypeError, ValueError):
+        raise ReportError("citation_source_unavailable") from None
+    return read_snapshot_markdown(engine, identity, objects, reference)

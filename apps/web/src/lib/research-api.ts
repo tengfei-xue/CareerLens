@@ -269,6 +269,25 @@ export async function fetchResearchReport(taskId: string): Promise<ResearchRepor
     claims, unknowns: body.unknowns, ...(preparation ? { preparation } : {}) }, ...(publication ? { publication } : {}), citations };
 }
 
+export async function fetchCitationSource(
+  taskId: string,
+  chunkId: string,
+  signal?: AbortSignal,
+): Promise<{ text: string }> {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(taskId) || !uuid.test(chunkId)) throw new Error("Invalid citation source");
+  const response = await fetch(
+    `${API_ORIGIN}/v1/research-tasks/${encodeURIComponent(taskId)}/citations/${encodeURIComponent(chunkId)}/source`,
+    {
+      cache: "no-store",
+      credentials: API_CREDENTIALS,
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
+    },
+  );
+  if (!response.ok) throw new ApiError(response.status, null);
+  return { text: await response.text() };
+}
+
 export type ModelPlanLookupStatus = "pending_confirmation" | "confirmed" | "rejected";
 type ModelRoute =
   | { provider: "deepseek"; model: "deepseek-flash"; endpoint_id: "deepseek-beta-chat-completions" }

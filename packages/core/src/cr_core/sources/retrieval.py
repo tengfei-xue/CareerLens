@@ -11,7 +11,7 @@ from cr_core.sources.keywords import KEYWORD_VERSION, query_expression
 from cr_core.sources.markdown import MarkdownLocator, restore_quote
 from cr_core.sources.publication import ObjectReference, SnapshotObjects, _canonical_uri
 from cr_core.sources.response import MAX_RESULT_BYTES, serialize_response
-from cr_core.sources.snapshot import Contract, SourceError
+from cr_core.sources.snapshot import Contract, Snapshot, SourceError
 from cr_core.sources.vector_index import HYBRID_VERSION
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -26,6 +26,13 @@ class EvidenceReference(Contract):
 
 class KeywordHit(EvidenceReference):
     keyword_score: float
+
+
+@dataclass(frozen=True)
+class SavedSourceText:
+    text: str
+    sha256: str
+    byte_count: int
 
 
 @dataclass(frozen=True)
@@ -159,12 +166,12 @@ def _authorized_reference(
         )
 
 
-def read_evidence(
+def _load_authorized_snapshot(
     engine: Engine,
     identity: WorkspaceContext,
     objects: SnapshotObjects,
     reference: EvidenceReference,
-) -> str:
+) -> tuple[Snapshot, _SavedEvidence]:
     if not isinstance(reference, EvidenceReference):
         raise SourceError("invalid_evidence_reference")
     if len(reference.model_dump_json().encode()) > MAX_RESULT_BYTES:
@@ -187,8 +194,31 @@ def read_evidence(
     chunk = bundle.chunks[saved.ordinal]
     if chunk.text != reference.text or chunk.locator != reference.locator:
         raise SourceError("evidence_bundle_mismatch")
-    quote = restore_quote(snapshot, reference.locator, reference.text)
     # Do not release evidence if access was revoked while waiting for storage.
     if _authorized_reference(engine, identity, reference) != saved:
         raise SourceError("evidence_version_mismatch")
-    return quote
+    return snapshot, saved
+
+
+def read_evidence(
+    engine: Engine,
+    identity: WorkspaceContext,
+    objects: SnapshotObjects,
+    reference: EvidenceReference,
+) -> str:
+    snapshot, _ = _load_authorized_snapshot(engine, identity, objects, reference)
+    return restore_quote(snapshot, reference.locator, reference.text)
+
+
+def read_snapshot_markdown(
+    engine: Engine,
+    identity: WorkspaceContext,
+    objects: SnapshotObjects,
+    reference: EvidenceReference,
+) -> SavedSourceText:
+    """Return immutable source text only after authorizing the cited chunk."""
+    snapshot, _ = _load_authorized_snapshot(engine, identity, objects, reference)
+    text = snapshot.verify()
+    return SavedSourceText(
+        text=text, sha256=snapshot.metadata.content_sha256, byte_count=len(snapshot.raw)
+    )

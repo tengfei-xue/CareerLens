@@ -7,6 +7,51 @@
   max-width: 900px;
 }
 
+.citation-source {
+  margin-top: var(--space-3);
+}
+
+.citation-source-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-13);
+}
+
+.citation-source-status.error {
+  display: block;
+  color: var(--danger);
+}
+
+.citation-source-status p {
+  margin: 0 0 var(--space-2);
+}
+
+.citation-source-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-12);
+}
+
+.citation-source-text {
+  max-height: 22rem;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--surface-row);
+  color: var(--body);
+  font-family: var(--font-mono);
+  font-size: var(--text-12);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .retry-failed-task {
   display: flex;
   flex-wrap: wrap;

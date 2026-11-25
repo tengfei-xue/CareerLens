@@ -106,7 +106,7 @@ from cr_core.research.model_resume import get_model_publish_recovery, resume_mod
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
 from cr_core.research.reminders import list_task_reminders
-from cr_core.research.report import ReportError, load_task_report
+from cr_core.research.report import ReportError, load_task_report, read_citation_source
 from cr_core.research.tasks import (
     ResearchTaskError,
     create_task,
@@ -154,6 +154,7 @@ from cr_core.sources.jobs.storage import (
     get_job_discovery_snapshot,
     save_nowcoder_role,
 )
+from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.snapshot import SourceError
 from cr_core.storage import storage_client
 from cr_core.tenancy import (
@@ -2489,5 +2490,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 require_local_write_origin,
             )
         )
+
+    @app.get("/v1/research-tasks/{task_id}/citations/{chunk_id}/source")
+    async def research_citation_source(task_id: UUID, chunk_id: UUID, request: Request):
+        require_local_host(request)
+        identity = controlled_identity(request)
+        try:
+            source = await run_in_threadpool(
+                read_citation_source,
+                engine,
+                identity,
+                SnapshotObjects(storage_client(settings), settings.s3_bucket),
+                task_id,
+                chunk_id,
+            )
+            return Response(
+                source.text,
+                media_type="text/plain",
+                headers={
+                    "Cache-Control": "private, no-store",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+        except (ReportError, SourceError, PermissionError, ValueError):
+            return error(
+                request,
+                404,
+                "CITATION_SOURCE_NOT_FOUND",
+                "Citation source unavailable",
+            )
 
     return app

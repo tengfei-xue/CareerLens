@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { taskResultNavigation } from "../../lib/task-workspace";
+import Link from "./task-history-link";
 
 const TABS = [
   { suffix: "", label: "任务进展" },

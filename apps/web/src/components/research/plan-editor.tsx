@@ -2,8 +2,8 @@
 
 import { usePendingPlanNav } from "../shell/pending-plan-nav";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "./task-history-link";
 import MemoryPicker from "./memory-picker";
 import { BudgetFields, QuestionsField, SourceField } from "./plan-inputs";
 import Icon from "../ui/icon";

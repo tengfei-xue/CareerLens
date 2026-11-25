@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
 import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "../../lib/preferences-api";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import type { PreparationDeliverable } from "../../lib/roles-api";
+import {
+  parseTaskCatalogFilters, taskCatalogHref, taskHrefWithHistory, type TaskCatalogFilters,
+} from "../../lib/task-history";
 import PageHeader, { Panel } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import StatusLabel from "../ui/status";
@@ -21,24 +25,21 @@ const filters = [
 ];
 
 export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boolean }) {
+  const params = useSearchParams();
+  const catalogFilters = parseTaskCatalogFilters(params, resultsOnly);
+  const { query: appliedQuery, status, roleId, taskKind, deliverable, dateFrom, dateTo } = catalogFilters;
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
   const [timezoneFallback, setTimezoneFallback] = useState(false);
   const [rows, setRows] = useState<CatalogItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [appliedQuery, setAppliedQuery] = useState("");
-  const [status, setStatus] = useState("");
+  const [query, setQuery] = useState(appliedQuery);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
-  const [roleId, setRoleId] = useState("");
-  const [taskKind, setTaskKind] = useState<"" | CatalogItem["task_kind"]>("");
-  const [deliverable, setDeliverable] = useState<"" | PreparationDeliverable>("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
+  useEffect(() => { setQuery(appliedQuery); }, [appliedQuery]);
   useEffect(() => {
     let active = true;
     void fetchPreferences().then((value) => { if (active) setTimezone(value.timezone); })
@@ -55,8 +56,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     busy.current = true; setLoading(true); setError(null);
     if (!next) { setRows([]); setCursor(null); }
     try {
-      const page = await fetchTaskCatalog({ resultsOnly, query: appliedQuery, status, roleId, taskKind,
-        deliverable, dateFrom, dateTo, timezone, cursor: next, signal: abort.signal });
+      const page = await fetchTaskCatalog({
+        resultsOnly, query: appliedQuery, status, roleId,
+        taskKind: taskKind as CatalogItem["task_kind"] | "",
+        deliverable: deliverable as PreparationDeliverable | "",
+        dateFrom, dateTo, timezone, cursor: next, signal: abort.signal,
+      });
       if (current !== generation.current) return;
       setRows((previous) => {
         const items = next ? [...previous, ...page.items] : page.items;
@@ -70,11 +75,26 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     }
   }, [resultsOnly, appliedQuery, status, roleId, taskKind, deliverable, dateFrom, dateTo, timezone]);
   useEffect(() => { void load(); return () => { ++generation.current; controller.current?.abort(); }; }, [load]);
-  function search(event: FormEvent) { event.preventDefault(); if (query.trim() === appliedQuery) void load(); else setAppliedQuery(query.trim()); }
+  function updateFilters(changes: Partial<TaskCatalogFilters>) {
+    const current = parseTaskCatalogFilters(new URLSearchParams(window.location.search), resultsOnly);
+    window.history.replaceState(null, "", taskCatalogHref(resultsOnly, { ...current, ...changes }));
+  }
+  function search(event: FormEvent) {
+    event.preventDefault();
+    const value = query.trim().slice(0, 200);
+    const current = parseTaskCatalogFilters(new URLSearchParams(window.location.search), resultsOnly);
+    if (value === current.query) void load();
+    else updateFilters({ query: value });
+  }
   const hasFilters = Boolean(appliedQuery || status || roleId || taskKind || deliverable || dateFrom || dateTo);
   function clearFilters() {
-    setQuery(""); setAppliedQuery(""); setStatus(""); setRoleId(""); setTaskKind("");
-    setDeliverable(""); setDateFrom(""); setDateTo("");
+    setQuery("");
+    window.history.replaceState(null, "", taskCatalogHref(resultsOnly, {
+      query: "", status: "", roleId: "", taskKind: "", deliverable: "", dateFrom: "", dateTo: "",
+    }));
+  }
+  function taskLink(path: string) {
+    return resultsOnly ? path : taskHrefWithHistory(path, catalogFilters);
   }
   return (
     <>
@@ -85,24 +105,24 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         <Toolbar>
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID" />
           <button className="btn btn-secondary btn-sm" type="submit">搜索</button>
-          <FilterSelect label="按状态筛选" value={status} onChange={setStatus}
+          <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
-          <FilterSelect label="按岗位筛选" value={roleId} onChange={setRoleId}
+          <FilterSelect label="按岗位筛选" value={roleId} onChange={(value) => updateFilters({ roleId: value })}
             options={[{ value: "", label: "全部岗位" }, ...roles.filter((role) => !role.archived)
               .map((role) => ({ value: role.id, label: `${role.title}${role.company ? ` · ${role.company}` : ""}` }))]} />
-          <FilterSelect label="按任务类型筛选" value={taskKind} onChange={(value) => setTaskKind(value as typeof taskKind)} options={[
+          <FilterSelect label="按任务类型筛选" value={taskKind} onChange={(value) => updateFilters({ taskKind: value })} options={[
             { value: "", label: "全部任务类型" }, { value: "interview_preparation", label: "面试准备" },
             { value: "profile_report", label: "个人背景报告" }, { value: "source_research", label: "资料整理" },
           ]} />
-          {resultsOnly ? <FilterSelect label="按成果类型筛选" value={deliverable} onChange={(value) => setDeliverable(value as typeof deliverable)} options={[
+          {resultsOnly ? <FilterSelect label="按成果类型筛选" value={deliverable} onChange={(value) => updateFilters({ deliverable: value })} options={[
             { value: "", label: "全部成果类型" }, { value: "gap_report", label: "能力差距分析" },
             { value: "skill_recommendations", label: "技能提升建议" }, { value: "interview_checklist", label: "面试检查清单" },
           ]} /> : null}
           <div className="catalog-date-range" role="group" aria-label="日期范围">
             <label className="visually-hidden" htmlFor="catalog-date-from">开始日期</label>
-            <input id="catalog-date-from" className="filter-select" type="date" aria-label="开始日期" value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} />
+            <input id="catalog-date-from" className="filter-select" type="date" aria-label="开始日期" value={dateFrom} max={dateTo || undefined} onChange={(event) => updateFilters({ dateFrom: event.target.value })} />
             <label className="visually-hidden" htmlFor="catalog-date-to">结束日期</label>
-            <input id="catalog-date-to" className="filter-select" type="date" aria-label="结束日期" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} />
+            <input id="catalog-date-to" className="filter-select" type="date" aria-label="结束日期" value={dateTo} min={dateFrom || undefined} onChange={(event) => updateFilters({ dateTo: event.target.value })} />
           </div>
           {hasFilters ? <button className="btn btn-ghost btn-sm" type="button" onClick={clearFilters}>清除筛选</button> : null}
           <ToolbarSpacer />
@@ -120,7 +140,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         {rows.length ? <div className="table-wrap task-catalog-table"><table className="data">
           <thead><tr><th scope="col">{resultsOnly ? "准备成果" : "准备目标"}</th><th scope="col">状态</th><th scope="col">{resultsOnly ? "生成时间" : "创建时间"}</th><th scope="col">操作</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row.task_id}>
-            <td><Link className="row-title" href={`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`}>{row.goal}</Link>
+            <td><Link className="row-title" href={taskLink(`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`)}>{row.goal}</Link>
               <span className="row-sub">{row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理"}</span>
               <span className="row-sub mono">{row.task_id}</span></td>
             <td><StatusLabel value={row.status} />{resultsOnly && row.report_available && row.report_revision !== null
@@ -128,8 +148,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               : resultsOnly && !row.report_available ? <span className="row-sub">成果暂不可读取</span> : null}</td>
             <td className="tiny muted">{formatPreferenceTime(resultsOnly ? row.completed_at : row.created_at, timezone)}</td>
             <td className="cell-actions">
-              {row.report_available ? <Link href={`/research/${row.task_id}/report`}>阅读成果</Link> : null}
-              <Link href={`/research/${row.task_id}`}>查看任务</Link>
+              {row.report_available ? <Link href={taskLink(`/research/${row.task_id}/report`)}>阅读成果</Link> : null}
+              <Link href={taskLink(`/research/${row.task_id}`)}>查看任务</Link>
             </td>
           </tr>)}</tbody>
         </table></div> : null}

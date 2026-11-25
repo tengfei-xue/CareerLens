@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "../../../../components/research/task-history-link";
 import PageHeader, { Panel } from "../../../../components/ui/page-header";
 import Icon from "../../../../components/ui/icon";
 import StatusLabel from "../../../../components/ui/status";

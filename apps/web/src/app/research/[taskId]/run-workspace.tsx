@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "../../../components/research/task-history-link";
 import ModelPlanView from "../../../lib/model-plan-view";
 import TaskNotice from "../../../lib/task-notice";
 import { fetchTaskProgress, isTerminalStatus, shouldResumePolling } from "../../../lib/task-polling";

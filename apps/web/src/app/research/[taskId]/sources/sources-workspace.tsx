@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import Link from "../../../../components/research/task-history-link";
 import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
 import { Panel } from "../../../../components/ui/page-header";
@@ -127,7 +127,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
               <tbody>
                 {group.claims.map((claim) => (
                   <tr key={`${claim.claimId}-${claim.line ?? claim.index}`}>
-                    <td><a className="link-action" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</a></td>
+                    <td><Link className="link-action" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link></td>
                     <td>
                       {claim.quote
                         ? <span className="row-sub source-quote">{claim.quote}</span>

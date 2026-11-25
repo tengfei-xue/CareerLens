@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PlanEditor from "../../../../components/research/plan-editor";
 import PreparationPlanReview from "../../../../components/research/preparation-plan-review";
+import Link, { useTaskHistoryNavigation } from "../../../../components/research/task-history-link";
 import TaskTabs from "../../../../components/research/task-tabs";
 import { usePendingPlanNav } from "../../../../components/shell/pending-plan-nav";
 import Icon from "../../../../components/ui/icon";
@@ -18,6 +18,7 @@ import { shouldLoadTaskReport } from "../../../../lib/task-polling";
 
 export default function PlanWorkspace({ taskId }: { taskId: string }) {
   const router = useRouter();
+  const { taskHref } = useTaskHistoryNavigation();
   const [plan, setPlan] = useState<ProfilePlan | null>(null);
   const [modelPlan, setModelPlan] = useState<ModelPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,8 +47,8 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
   useEffect(() => { void load(); return () => { readEpoch.current++; }; }, [load]);
   const track = useCallback((id: string) => {
     saveSessionTaskId(id); recordTask({ taskId: id, kind: "task", goal: null });
-    router.push(`/research/${encodeURIComponent(id)}`);
-  }, [router]);
+    router.push(taskHref(`/research/${encodeURIComponent(id)}`));
+  }, [router, taskHref]);
   if (loading) return <><PageHeader title="任务方案" /><LoadingRegion label="正在读取任务方案…" /></>;
   if (error) return <><PageHeader title="任务方案" /><ErrorNotice title="读取未完成" actions={<>
     <button className="btn btn-secondary" onClick={() => void load()}>重试</button><Link href="/research/history">返回准备任务</Link></>}>{error}</ErrorNotice></>;

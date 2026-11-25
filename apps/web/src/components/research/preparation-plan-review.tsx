@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import Link from "./task-history-link";
 import { usePendingPlanNav } from "../shell/pending-plan-nav";
 import PreparationSteps from "./preparation-steps";
 import TaskQuestions from "./task-questions";

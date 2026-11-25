@@ -98,3 +98,16 @@
   .saved-row-actions button { min-height: 44px; margin: 0; }
   .saved-title { min-height: 32px; }
 }
+
+.source-catalog { margin: 20px 0; }
+.source-catalog summary { width: fit-content; min-height: 44px; padding: 12px 16px; color: var(--ink); font-weight: 600; cursor: pointer; }
+.source-catalog-content { border-top: 1px solid var(--line); padding: 16px; }
+.source-catalog-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 16px; }
+.source-catalog-search { display: grid; flex: 1 1 220px; min-width: 0; gap: 4px; font-size: 13px; }
+.source-catalog-search input { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--paper); color: var(--ink); font: inherit; }
+.source-catalog-rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.source-catalog-rows li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.source-catalog-rows li div { display: grid; min-width: 0; gap: 4px; }
+.source-catalog-rows li span, .source-catalog-rows li code { color: var(--secondary); font-size: 13px; }
+.source-catalog-pagination { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+.source-catalog-pagination span { margin-right: auto; color: var(--secondary); font-size: 13px; }

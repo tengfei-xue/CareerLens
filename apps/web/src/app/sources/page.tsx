@@ -12,6 +12,7 @@ import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-ap
 import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
 import { readLedger } from "../../lib/task-ledger";
+import SourceCatalog from "./source-catalog";
 import "./sources.css";
 
 type SourceRow = {
@@ -83,6 +84,7 @@ export default function SourcesLibraryPage() {
       />
       <LibraryTabs />
       <LearningDiscovery />
+      <SourceCatalog />
       <h2 className="source-history-heading">成果引用过的资料</h2>
       <div className="source-library-tools"><Link href="/sources/saved" className="btn btn-secondary">管理我的收藏</Link></div>
       <p className="saved-notice" role="status" aria-live="polite">{notice}</p>

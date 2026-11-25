@@ -10,6 +10,7 @@ export const NAV_GROUPS = [
   { label: "职业资料", items: [
     { href: "/profile", label: "个人背景", icon: "person" },
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
+    { href: "/diagnostics", label: "岗位诊断", icon: "search" },
     { href: "/sources", label: "学习资料", icon: "folder" },
     { href: "/memory", label: "长期记忆", icon: "database" },
   ] },

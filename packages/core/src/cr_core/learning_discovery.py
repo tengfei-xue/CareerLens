@@ -57,7 +57,23 @@ class LearningDiscoveryError(ValueError):
 
 def discovery_topic_reasons(context: dict) -> dict[str, dict[str, str]]:
     requirements = context["comparison"]["requirements"]
-    ordered = sorted(requirements, key=lambda row: row["status"] != "not_mentioned")
+    decisions = {
+        decision["requirement_line"]: decision["status"]
+        for decision in context.get("decisions", [])
+        if decision["is_current"]
+    }
+
+    def priority(row: dict) -> int:
+        match decisions.get(row.get("line")):
+            case "no_experience":
+                return 0
+            case "has_experience":
+                return 3
+            case "unsure":
+                return 1
+        return 1 if row["status"] == "not_mentioned" else 2
+
+    ordered = sorted(requirements, key=priority)
     result = {}
     for row in ordered:
         for topic in TOPICS:

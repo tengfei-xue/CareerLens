@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { SectionHead } from "./ui/page-header";
 import { EmptyState, ErrorNotice } from "./ui/states";
 import { TextField } from "./ui/form";
-import { createJobDiscovery, fetchJobDiscovery, fetchJobDiscoveryRun, fetchRoles, RoleApiError, saveNowcoderRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type JobPostingRecommendation, type RoleRecord } from "../lib/roles-api";
+import SideDrawer from "./ui/overlays";
+import { createJobDiscovery, fetchJobDiscovery, fetchJobDiscoveryRun, fetchNowcoderComparison, fetchRoles, RoleApiError, saveNowcoderRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type JobPostingRecommendation, type NowcoderComparison, type RoleRecord } from "../lib/roles-api";
 
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
@@ -29,6 +30,48 @@ function discoveryFailure(code: string | null): string {
   return code ? messages[code] ?? "这次岗位查找没有完成。" : "这次岗位查找没有完成。";
 }
 
+function RecommendationComparison({ item }: { item: JobPostingRecommendation }) {
+  const [result, setResult] = useState<NowcoderComparison | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setError(null);
+    void fetchNowcoderComparison(item, controller.signal).then((data) => {
+      if (!controller.signal.aborted) setResult(data);
+    }).catch((cause: unknown) => {
+      if (!controller.signal.aborted) setError(failure(cause));
+    });
+    return () => controller.abort();
+  }, [item, retry]);
+
+  return <div className="role-discovery-detail">
+    <a className="link-action" href={item.source_url} target="_blank" rel="noreferrer">查看牛客招聘原页 ↗</a>
+    <h3>岗位要求与个人背景</h3>
+    {error ? <ErrorNotice title="暂时无法读取能力差距" actions={<button className="btn btn-secondary" type="button" onClick={() => setRetry((value) => value + 1)}>重试</button>}>{error}</ErrorNotice> :
+      !result ? <p role="status">正在对照个人背景…</p> :
+      result.profile_revision === 0 ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-secondary" href="/profile">前往个人背景</Link>}>填写经历后可查看岗位要求与背景的对照。</EmptyState> :
+      result.requirements.length === 0 ? <EmptyState title="招聘原文没有可对照的岗位要求" /> :
+      <>
+        <p>根据已保存的个人背景逐项对照。未提及的要求可在准备时补充核对。</p>
+        <ol className="role-discovery-requirements">{result.requirements.map((requirement) => (
+          <li key={requirement.line}>
+            <strong>{requirement.status === "related_background" ? "有相关经历" : "待核对"}</strong>
+            <p>{requirement.text}</p>
+            {requirement.profile_entries.length ? <small>{requirement.profile_entries.map((entry) => entry.title).join("、")}</small> : null}
+          </li>
+        ))}</ol>
+      </>}
+    <details>
+      <summary>查看岗位原文</summary>
+      <h3>任职要求</h3>
+      <p className="role-discovery-original">{item.requirements}</p>
+      {item.duties ? <><h3>岗位职责</h3><p className="role-discovery-original">{item.duties}</p></> : null}
+    </details>
+  </div>;
+}
+
 export default function RoleRecommendations({
   ready, target, city, intent, intentReady, intentError, onConfirmTarget, onRetryIntent, onAdd, onSaved,
 }: {
@@ -44,6 +87,7 @@ export default function RoleRecommendations({
   onSaved: () => void;
 }) {
   const [refresh, setRefresh] = useState(0);
+  const [preview, setPreview] = useState<JobPostingRecommendation | null>(null);
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [saved, setSaved] = useState<Record<string, RoleRecord>>({});
@@ -54,6 +98,7 @@ export default function RoleRecommendations({
   const [direction, setDirection] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [confirmation, setConfirmation] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [canPreview, setCanPreview] = useState(false);
   const [nowcoder, setNowcoder] = useState<JobDiscoveryPlatform | null>(null);
   const [nowcoderError, setNowcoderError] = useState<string | null>(null);
   const [nowcoderLoading, setNowcoderLoading] = useState(false);
@@ -112,6 +157,7 @@ export default function RoleRecommendations({
       try {
         const snapshot = await fetchJobDiscovery();
         if (!active) return;
+        setCanPreview(snapshot.comparison_available === true);
         const platform = snapshot.platforms.find((item) => item.platform === "nowcoder") ?? null;
         setNowcoder(platform);
         const latest = platform?.latest_run ?? null;
@@ -189,7 +235,10 @@ export default function RoleRecommendations({
       <span className="role-discovery-saved" role="status">已加入我的岗位</span>
       <Link className="link-action" href={"/roles/" + record.id}>查看能力差距</Link>
       <Link className="btn btn-primary btn-sm" href={"/research/new?roleId=" + record.id}>设置面试准备</Link>
-    </div> : <button className="btn btn-secondary btn-sm" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</button>;
+    </div> : <div className="role-discovery-actions">
+      {canPreview ? <button className="link-action" type="button" onClick={() => setPreview(item)}>查看能力差距</button> : null}
+      <button className="btn btn-secondary btn-sm" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</button>
+    </div>;
   }
 
   const needle = query.trim().toLocaleLowerCase();
@@ -303,5 +352,14 @@ export default function RoleRecommendations({
       >系统会保留用户添加的岗位；也可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
       {nowcoder?.last_success_at ? <p className="local-storage-note">岗位来自最近一次成功查找。职位状态和完整信息请以牛客招聘原页为准。</p> : null}
     </section>
+    {preview ? <SideDrawer
+      open
+      title={preview.title}
+      caption={[preview.company, preview.city].filter(Boolean).join(" · ")}
+      labelledBy="nowcoder-comparison-title"
+      onClose={() => setPreview(null)}
+    >
+      <RecommendationComparison key={preview.platform_job_id + ":" + preview.fetched_at} item={preview} />
+    </SideDrawer> : null}
   </section>;
 }

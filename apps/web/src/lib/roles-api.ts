@@ -642,6 +642,7 @@ export type JobDiscoveryPlatform = {
 
 export type JobDiscoverySnapshot = {
   schema_version: "job-discovery-snapshot-v1";
+  comparison_available?: true;
   platforms: JobDiscoveryPlatform[];
 };
 
@@ -679,6 +680,39 @@ function jobPosting(value: unknown): JobPostingRecommendation {
   return data as unknown as JobPostingRecommendation;
 }
 
+export type NowcoderComparison = {
+  job_id: number;
+  fetched_at: string;
+  profile_revision: number;
+  requirements: RoleRequirement[];
+};
+
+export async function fetchNowcoderComparison(
+  item: JobPostingRecommendation,
+  signal: AbortSignal,
+): Promise<NowcoderComparison> {
+  const query = new URLSearchParams({ fetched_at: item.fetched_at });
+  const data = record(await request(
+    "/v1/jobs/nowcoder/" + item.platform_job_id + "/comparison?" + query,
+    { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) },
+  ));
+  if (data.job_id !== item.platform_job_id || data.fetched_at !== item.fetched_at ||
+      !Number.isSafeInteger(data.profile_revision) || (data.profile_revision as number) < 0 ||
+      !Array.isArray(data.requirements) || !validSkillCoverage(data.requirements) ||
+      !validRequirementDetails(data.requirements)) {
+    throw new Error("岗位背景对照数据格式无法识别");
+  }
+  for (const [index, raw] of data.requirements.entries()) {
+    const requirement = record(raw);
+    if (requirement.line !== index + 1 || !nonempty(requirement.text, 12000) ||
+        !["related_background", "not_mentioned"].includes(String(requirement.status)) ||
+        !(requirement.profile_entries as unknown[]).every((entry) => nonempty(record(entry).title, 1024))) {
+      throw new Error("岗位要求数据格式无法识别");
+    }
+  }
+  return data as unknown as NowcoderComparison;
+}
+
 export async function saveNowcoderRole(item: JobPostingRecommendation, requestId: string): Promise<RoleRecord> {
   const result = role(await request(`/v1/jobs/nowcoder/${item.platform_job_id}/save`, {
     method: "POST",
@@ -696,6 +730,7 @@ export async function fetchJobDiscovery(): Promise<JobDiscoverySnapshot> {
   }
   return {
     schema_version: "job-discovery-snapshot-v1",
+    ...(data.comparison_available === true ? { comparison_available: true as const } : {}),
     platforms: data.platforms.filter((raw) => record(raw).platform === "nowcoder").map((raw) => {
       const platform = record(raw);
       if (!["available", "temporarily_unavailable", "user_action_required"].includes(String(platform.status)) ||

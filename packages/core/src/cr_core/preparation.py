@@ -271,10 +271,9 @@ def _recognized_skills(text: str) -> dict[str, str]:
     return skills
 
 
-def compare_role_to_profile(
-    profile: object, role: dict[str, object], *, include_details: bool = False
-) -> dict[str, object]:
-    """Return traceable textual overlap; absence is explicitly not a skill verdict."""
+def compare_profile_requirements(
+    profile: object, description: str, *, include_details: bool = False
+) -> tuple[list[dict], list[dict]]:
     profile_entries = _profile_entries(
         profile.get("content") if isinstance(profile, dict) else None
     )
@@ -289,7 +288,7 @@ def compare_role_to_profile(
     mentioned_skills = {skill for _, entry_skills, _ in indexed for skill in entry_skills}
     core_requirements = []
     requirements = []
-    for line_number, requirement in enumerate(_requirements(str(role["description"])), 1):
+    for line_number, requirement in enumerate(_requirements(description), 1):
         text_value = str(requirement["text"])
         skills = _recognized_skills(text_value)
         terms = {term for term in tokenize(text_value) if len(term) >= 2}
@@ -332,6 +331,16 @@ def compare_role_to_profile(
             )
         else:
             requirements.append(core)
+    return requirements, core_requirements
+
+
+def compare_role_to_profile(
+    profile: object, role: dict[str, object], *, include_details: bool = False
+) -> dict[str, object]:
+    """Return traceable textual overlap; absence is explicitly not a skill verdict."""
+    requirements, core_requirements = compare_profile_requirements(
+        profile, str(role["description"]), include_details=include_details
+    )
     role_value = dict(role)
     profile_value = dict(profile) if isinstance(profile, dict) else {}
     requirement_summary = {

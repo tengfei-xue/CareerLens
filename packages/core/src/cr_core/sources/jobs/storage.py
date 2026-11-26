@@ -8,6 +8,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
+from cr_core.preparation import compare_profile_requirements
+from cr_core.profile import get_profile
 from cr_core.role_discovery import save_discovered_role
 from cr_core.sources.jobs.model import DiscoveryBatch
 from cr_core.tenancy import WorkspaceContext, personal_data_operation, workspace_session
@@ -40,10 +42,9 @@ class JobDiscoveryError(ValueError):
         super().__init__(code)
 
 
-@personal_data_operation()
-def save_nowcoder_role(
-    engine: Engine, identity: WorkspaceContext, job_id: int, fetched_at: datetime, request_id: UUID
-) -> dict:
+def _current_nowcoder_posting(
+    engine: Engine, identity: WorkspaceContext, job_id: int, fetched_at: datetime
+):
     with workspace_session(engine, identity, read_only=True) as session:
         posting = (
             session.execute(
@@ -63,6 +64,10 @@ def save_nowcoder_role(
         raise JobDiscoveryError("job_posting_not_found")
     if posting["fetched_at"] != fetched_at:
         raise JobDiscoveryError("job_posting_version_conflict")
+    return posting
+
+
+def _posting_description(posting) -> str:
     requirements = posting["requirements"]
     if len(requirements) <= 12000 - len("任职要求\n"):
         requirements = "任职要求\n" + requirements
@@ -71,6 +76,29 @@ def save_nowcoder_role(
     description = requirements
     if remaining > 0:
         description += duties_heading + posting["duties"][:remaining]
+    return description
+
+
+@personal_data_operation()
+def get_nowcoder_comparison(
+    engine: Engine, identity: WorkspaceContext, job_id: int, fetched_at: datetime
+) -> dict:
+    posting = _current_nowcoder_posting(engine, identity, job_id, fetched_at)
+    profile = get_profile(engine, identity)
+    requirements, _ = compare_profile_requirements(profile, _posting_description(posting))
+    return {
+        "job_id": job_id,
+        "fetched_at": posting["fetched_at"].isoformat(),
+        "profile_revision": profile["revision"],
+        "requirements": requirements,
+    }
+
+
+@personal_data_operation()
+def save_nowcoder_role(
+    engine: Engine, identity: WorkspaceContext, job_id: int, fetched_at: datetime, request_id: UUID
+) -> dict:
+    posting = _current_nowcoder_posting(engine, identity, job_id, fetched_at)
     return save_discovered_role(
         engine,
         identity,
@@ -83,7 +111,7 @@ def save_nowcoder_role(
             "provider_id": str(job_id),
             "fetched_at": posting["fetched_at"].isoformat(),
             "availability": "listed_at_fetch",
-            "description": description,
+            "description": _posting_description(posting),
         },
         request_id,
     )
@@ -576,5 +604,6 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
     }
     return {
         "schema_version": "job-discovery-snapshot-v1",
+        "comparison_available": True,
         "platforms": [nowcoder],
     }

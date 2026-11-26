@@ -160,6 +160,7 @@ from cr_core.sources.jobs.storage import (
     create_discovery_run,
     get_discovery_run,
     get_job_discovery_snapshot,
+    get_nowcoder_comparison,
     save_nowcoder_role,
 )
 from cr_core.sources.library import SourceLibraryError, list_sources
@@ -1887,6 +1888,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return JSONResponse(
             content=result,
             headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+        )
+
+    @app.get("/v1/jobs/nowcoder/{job_id}/comparison")
+    async def compare_current_nowcoder_role(
+        job_id: Annotated[int, Path(ge=1, le=999999999999)],
+        fetched_at: AwareDatetime,
+        request: Request,
+    ):
+        require_local_host(request)
+        return await run_in_threadpool(
+            get_nowcoder_comparison, engine, controlled_identity(request), job_id, fetched_at
         )
 
     @app.post("/v1/jobs/nowcoder/{job_id}/save")

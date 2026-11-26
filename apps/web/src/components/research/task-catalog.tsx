@@ -90,7 +90,21 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       .catch(() => { if (active) setTimezoneFallback(true); });
     return () => { active = false; };
   }, []);
-  useEffect(() => { void fetchRoles().then(setRoles).catch(() => setRoles([])); }, []);
+  useEffect(() => {
+    let active = true;
+    void Promise.allSettled([fetchRoles(), fetchRoles(true)]).then(([current, archived]) => {
+      if (!active) return;
+      const rolesById = new Map<string, RoleRecord>();
+      for (const result of [current, archived]) {
+        if (result.status !== "fulfilled") continue;
+        for (const role of result.value) {
+          if (!rolesById.has(role.id)) rolesById.set(role.id, role);
+        }
+      }
+      setRoles([...rolesById.values()]);
+    });
+    return () => { active = false; };
+  }, []);
   const load = useCallback(async (next?: string) => {
     if (next && busy.current) return;
     controller.current?.abort();
@@ -152,8 +166,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
           <FilterSelect label="按岗位筛选" value={roleId} onChange={(value) => updateFilters({ roleId: value })}
-            options={[{ value: "", label: "全部岗位" }, ...roles.filter((role) => !role.archived)
-              .map((role) => ({ value: role.id, label: `${role.title}${role.company ? ` · ${role.company}` : ""}` }))]} />
+            options={[{ value: "", label: "全部岗位" }, ...roles.map((role) => ({
+              value: role.id,
+              label: `${role.title}${role.company ? ` · ${role.company}` : ""}${role.archived ? "（已归档）" : ""}`,
+            }))]} />
           <FilterSelect label="按任务类型筛选" value={taskKind} onChange={(value) => updateFilters({ taskKind: value })} options={[
             { value: "", label: "全部任务类型" }, { value: "interview_preparation", label: "面试准备" },
             { value: "profile_report", label: "个人背景报告" }, { value: "source_research", label: "资料整理" },

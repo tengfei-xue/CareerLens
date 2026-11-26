@@ -14,7 +14,7 @@ RUN uv venv && \
     uv pip install --no-index --find-links=/wheels --no-build-isolation-package jieba --require-hashes -r requirements.txt && \
     uv pip install --no-index --find-links=/wheels hatchling==1.32.4 && \
     uv pip install --no-index --find-links=/wheels --no-deps --no-build-isolation ./packages/core ./apps/api ./apps/worker
-COPY --chmod=0644 alembic.ini memory-alembic.ini ./
+COPY --chmod=0644 alembic.ini memory-alembic.ini diagnostic-alembic.ini ./
 COPY migrations ./migrations
 COPY scripts ./scripts
 RUN chmod -R a+rX migrations scripts && \

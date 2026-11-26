@@ -7,7 +7,7 @@ COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
 RUN uv sync --locked --no-dev --no-editable
-COPY --chmod=0644 alembic.ini memory-alembic.ini ./
+COPY --chmod=0644 alembic.ini memory-alembic.ini diagnostic-alembic.ini ./
 COPY migrations ./migrations
 COPY scripts ./scripts
 RUN chmod -R a+rX migrations scripts && \

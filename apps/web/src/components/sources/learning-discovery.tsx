@@ -69,7 +69,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     const request = new AbortController();
     controller.current = request;
     closePreview();
-    dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
+    setLastDismissed(null);
     setContext(null); setResults(null); setTopic(""); setError(""); setNotice("");
     setLoading(Boolean(roleId));
     if (roleId) void fetchLearningContext(roleId, request.signal).then((value) => {
@@ -82,7 +82,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   useEffect(() => {
     const request = new AbortController();
     automaticController.current = request;
-    dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
+    setLastDismissed(null);
     setAutomaticLoading(true); setAutomaticError("");
     void fetchAutomaticLearningResources(request.signal).then((value) => {
       if (!request.signal.aborted) setAutomatic(value);
@@ -122,7 +122,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   async function search() {
     if (!currentContext || !topic || !currentContext.topics.includes(topic) || busy.current) return;
     busy.current = true; controller.current?.abort();
-    dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
+    setLastDismissed(null);
     const request = new AbortController(); controller.current = request;
     setLoading(true); setError(""); setNotice("");
     try {
@@ -225,7 +225,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       <label>准备方向<select value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {
         closePreview();
         controller.current?.abort(); busy.current = false;
-        dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
+        setLastDismissed(null);
         setLoading(false);
         setTopic(event.target.value); setResults(null); setError(""); setNotice("");
       }}>
@@ -263,7 +263,9 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       {shownAutomatically && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
       {displayedResults.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
       {!visibleItems.length ? <EmptyState title={displayedResults.items.length ? "候选资料已全部隐藏" : "暂无匹配资料"}>
-        {displayedResults.items.length ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
+        {displayedResults.items.length
+          ? lastDismissed ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "可以更换准备方向或重新查找资料。"
+          : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
       </EmptyState> : <ul className="learning-resource-list">
         {visibleItems.map((item) => <li key={item.url}><div className="learning-resource-body">
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="learning-resource-title">{item.title}</a>

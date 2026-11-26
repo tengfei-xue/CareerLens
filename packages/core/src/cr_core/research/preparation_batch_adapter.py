@@ -274,9 +274,21 @@ def draft_batched_preparation_report(
     answers = answer_batches.answers_for_focus_batches(
         prepared.context.focus, prepared.answer_batches
     )
+    positions = {focus.line: index for index, focus in enumerate(prepared.context.focus)}
+    # Restore the reviewed order before the shared validator checks exact coverage.
+    ordered_sections = [
+        section.model_copy(
+            update={
+                "items": sorted(
+                    section.items, key=lambda item: positions.get(item.requirement_line, -1)
+                )
+            }
+        )
+        for section in result.sections
+    ]
     draft = preparation_report_draft(
         base,
-        result,
+        result.model_copy(update={"sections": ordered_sections}),
         prepared.context,
         restore_quote,
         adapter=ADAPTER_VERSION,

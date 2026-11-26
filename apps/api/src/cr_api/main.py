@@ -553,7 +553,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return error(request, 403, "ORIGIN_REJECTED", "Request origin rejected")
         try:
             identity = await sessions.get_identity(request.cookies.get(SESSION_COOKIE, ""))
-            if identity is None or identity not in candidates:
+            if identity is None or (candidates and identity not in candidates):
                 return error(request, 401, "LOGIN_REQUIRED", "Login required")
             await run_in_threadpool(verify_membership, identity)
         except PermissionError:

@@ -615,6 +615,7 @@ export type JobDiscoveryRun = {
 };
 
 export type JobPostingRecommendation = {
+  recommendation_reason?: { skill: string; profile_title: string } | null;
   platform: "nowcoder";
   platform_job_id: number;
   title: string;
@@ -677,7 +678,16 @@ function jobPosting(value: unknown): JobPostingRecommendation {
   if (data.source_url !== `https://www.nowcoder.com/jobs/detail/${data.platform_job_id}`) {
     throw new Error("岗位来源链接无法识别");
   }
-  return data as unknown as JobPostingRecommendation;
+  const posting = data as unknown as JobPostingRecommendation;
+  const rawReason = data.recommendation_reason;
+  if (rawReason === undefined) return posting;
+  const reason = typeof rawReason === "object" && rawReason !== null && !Array.isArray(rawReason)
+    ? record(rawReason) : {};
+  const recommendation_reason = nonempty(reason.skill, 60) &&
+    nonempty(reason.profile_title, 240) && Array.from(reason.profile_title).length <= 120
+    ? { skill: reason.skill, profile_title: reason.profile_title }
+    : null;
+  return { ...posting, recommendation_reason };
 }
 
 export type NowcoderComparison = {

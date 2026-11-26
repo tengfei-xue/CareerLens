@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
-from cr_core.preparation import compare_profile_requirements
+from cr_core.preparation import compare_profile_requirements, recommendation_reasons
 from cr_core.profile import get_profile
 from cr_core.role_discovery import save_discovered_role
 from cr_core.sources.jobs.model import DiscoveryBatch
@@ -582,6 +582,13 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
         status = "temporarily_unavailable"
     else:
         status = "user_action_required"
+    reasons = (
+        recommendation_reasons(
+            get_profile(engine, identity), (record["requirements"] for record in postings)
+        )
+        if postings
+        else ()
+    )
     nowcoder = {
         "platform": "nowcoder",
         "status": status,
@@ -592,6 +599,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
         "records": [
             {
                 **dict(record),
+                "recommendation_reason": reason,
                 "fetched_at": record["fetched_at"].isoformat(),
                 "deliver_end": (
                     record["deliver_end"].isoformat() if record["deliver_end"] else None
@@ -599,7 +607,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
                 "created_at": record["created_at"].isoformat(),
                 "updated_at": record["updated_at"].isoformat(),
             }
-            for record in postings
+            for record, reason in zip(postings, reasons, strict=True)
         ],
     }
     return {

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Iterable, Iterator
 from uuid import UUID
 
 from sqlalchemy import Engine, text
@@ -269,6 +270,25 @@ def _recognized_skills(text: str) -> dict[str, str]:
         name = match.group()
         skills.setdefault(_SKILL_CANONICAL[name.casefold()], name)
     return skills
+
+
+def recommendation_reasons(
+    profile: dict, requirements: Iterable[str]
+) -> Iterator[dict[str, str] | None]:
+    """Find one named skill present in both a posting and the saved background."""
+    profile_titles: dict[str, str] = {}
+    for entry in _profile_entries(profile.get("content")):
+        for skill in _recognized_skills(entry["text"]):
+            profile_titles.setdefault(skill, entry["title"][:120].strip())
+    for description in requirements:
+        yield next(
+            (
+                {"skill": name, "profile_title": profile_titles[skill]}
+                for skill, name in _recognized_skills(description).items()
+                if skill in profile_titles
+            ),
+            None,
+        )
 
 
 def compare_profile_requirements(

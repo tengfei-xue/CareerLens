@@ -341,7 +341,12 @@ export default function RoleRecommendations({
             <small>来源：牛客公开招聘 · 系统发现 · 更新于 {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</small>
             <details><summary>查看岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
           </div>
-          <div className="nowcoder-job-match"><strong>匹配方向：{nowcoder?.last_success_run?.query || target || "未记录"}</strong><span>薪酬：{item.salary || "招聘方未公开"}</span></div>
+          <div className="nowcoder-job-match">
+            {item.recommendation_reason
+              ? <strong>背景提到 {item.recommendation_reason.skill}（{item.recommendation_reason.profile_title}）</strong>
+              : <span>搜索方向：{nowcoder?.last_success_run?.query || target || "未记录"}</span>}
+            <span>薪酬：{item.salary || "招聘方未公开"}</span>
+          </div>
           <div className="role-discovery-row-actions">{actions(item)}</div>
         </li>
       ))}</ul> : records.length ? <EmptyState title="没有匹配筛选的岗位"

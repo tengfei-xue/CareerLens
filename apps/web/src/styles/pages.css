@@ -2039,7 +2039,7 @@
 .nowcoder-job-main details { color:var(--ink-secondary); font-size:var(--text-12); }
 .nowcoder-job-main details summary { width:fit-content; cursor:pointer; }
 .nowcoder-job-main details p { margin:6px 0 0; white-space:pre-wrap; line-height:1.6; }
-.nowcoder-job-match { display:grid; gap:6px; color:var(--ink-secondary); font-size:var(--text-12); }
+.nowcoder-job-match { display:grid; gap:6px; min-width:0; overflow-wrap:anywhere; color:var(--ink-secondary); font-size:var(--text-12); }
 .nowcoder-job-match strong { color:var(--ink); font-weight:var(--weight-section); }
 .job-intent-confirm { display:grid; gap:18px; padding:18px; border:1px solid var(--line-strong); background:var(--paper); }
 .job-intent-candidates { display:flex; flex-wrap:wrap; gap:8px; }

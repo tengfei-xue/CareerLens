@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -370,7 +370,6 @@ def complete_discovery_run(
         ).first()
         if active is None:
             raise JobDiscoveryError("run_lease_lost")
-        now = datetime.now(UTC)
         for record in batch.records:
             if record.platform != "nowcoder" or record.fetched_at.tzinfo is None:
                 raise JobDiscoveryError("invalid_result")
@@ -381,7 +380,7 @@ def complete_discovery_run(
                      requirements,duties,career,source_url,fetched_at,deliver_end,status,updated_at)
                 VALUES (:id,:workspace,:owner,:platform,:platform_job_id,:title,:company,:city,
                         :salary,:requirements,:duties,:career,:source_url,:fetched_at,:deliver_end,
-                        :status,:now)
+                        :status,transaction_timestamp())
                 ON CONFLICT (workspace_id,owner_id,platform,platform_job_id) DO UPDATE SET
                     title=EXCLUDED.title,company=EXCLUDED.company,city=EXCLUDED.city,
                     salary=EXCLUDED.salary,requirements=EXCLUDED.requirements,duties=EXCLUDED.duties,
@@ -406,7 +405,6 @@ def complete_discovery_run(
                     "fetched_at": record.fetched_at,
                     "deliver_end": record.deliver_end,
                     "status": record.status.value,
-                    "now": now,
                 },
             )
         row = (
@@ -513,6 +511,14 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             .mappings()
             .all()
         )
+        successful_row = next((run for run in runs if run["status"] == "succeeded"), None)
+        success_started = (
+            (successful_row["started_at"] or successful_row["created_at"])
+            if successful_row is not None
+            else None
+        )
+        # Membership in the current result uses persistence time on PostgreSQL.
+        # The source fetch timestamp still identifies the version used when saving.
         postings = (
             session.execute(
                 text("""
@@ -520,31 +526,26 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
                 source_url,fetched_at,deliver_end,status,created_at,updated_at
             FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner AND platform='nowcoder'
               AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
+              AND GREATEST(created_at, updated_at)
+                  >= COALESCE(:success_started, '-infinity'::timestamptz)
             ORDER BY fetched_at DESC,platform_job_id LIMIT 100
             """),
-                {"workspace": identity.workspace_id, "owner": identity.actor_id},
+                {
+                    "workspace": identity.workspace_id,
+                    "owner": identity.actor_id,
+                    "success_started": success_started,
+                },
             )
             .mappings()
             .all()
         )
     newest = _run_view(runs[0]) if runs else None
-    successful_row = next((run for run in runs if run["status"] == "succeeded"), None)
     successful = _run_view(successful_row) if successful_row is not None else None
     last_success = (
         max(run["finished_at"] for run in runs if run["status"] == "succeeded")
         if any(run["status"] == "succeeded" for run in runs)
         else None
     )
-    success_started = (
-        (successful_row["started_at"] or successful_row["created_at"])
-        if successful_row is not None
-        else None
-    )
-    visible = [
-        posting
-        for posting in postings
-        if success_started is None or posting["fetched_at"] >= success_started
-    ]
     if any(run["status"] in {"failed", "partial"} for run in runs):
         status = "temporarily_unavailable"
     elif last_success is not None:
@@ -570,7 +571,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
                 "created_at": record["created_at"].isoformat(),
                 "updated_at": record["updated_at"].isoformat(),
             }
-            for record in visible
+            for record in postings
         ],
     }
     return {

@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import Link, { useTaskHistoryNavigation } from "../../../../components/research/task-history-link";
 import { learningResourcesHref } from "../../../../components/sources/library-tabs";
-import ReportView, { evidenceForClaim } from "../../../../lib/report-view";
+import ReportView, { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report-view";
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
 import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
-import SideDrawer from "../../../../components/ui/overlays";
+import SideDrawer, { ConfirmDialog } from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
@@ -32,6 +33,19 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const [openClaim, setOpenClaim] = useState<string | null>(null);
+  const [exportFormat, setExportFormat] = useState<"markdown" | "print" | null>(null);
+
+  function confirmExport() {
+    if (!report || busy || !exportFormat) return;
+    if (exportFormat === "print") {
+      // Commit the close before the browser captures the printed document.
+      flushSync(() => setExportFormat(null));
+      window.print();
+    } else {
+      setExportFormat(null);
+      downloadReportMarkdown(report);
+    }
+  }
 
   const load = useCallback(async (id: string) => {
     setBusy(true);
@@ -87,7 +101,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         </ErrorNotice>
       ) : null}
 
-      {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} preparationAction={<>
+      {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} onExport={setExportFormat} preparationAction={<>
         <ReportPlanAction key={validId} taskId={validId} />
         {report.role_id ? <Link className="btn btn-secondary" href={learningResourcesHref("/sources", report.role_id)}>查看岗位学习资料</Link> : null}
       </>} /> : null}
@@ -105,6 +119,16 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
           </dl>
         </details>
       ) : null}
+
+      <ConfirmDialog
+        open={exportFormat !== null && Boolean(report) && !busy}
+        title={exportFormat === "print" ? "打印准备成果" : "导出 Markdown"}
+        confirmLabel={exportFormat === "print" ? "确认打印" : "确认导出"}
+        onClose={() => setExportFormat(null)}
+        onConfirm={confirmExport}
+      >
+        <p>这份成果可能包含个人经历、面试回答和资料摘录。确认后将按当前报告内容生成副本。</p>
+      </ConfirmDialog>
 
       <SideDrawer
         open={Boolean(claim)}

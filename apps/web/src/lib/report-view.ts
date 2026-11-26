@@ -19,10 +19,11 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
 // Pure presentational component, written without JSX so the repository's
 // `node --experimental-strip-types --test` runner can render it directly.
 // It performs no data fetching and treats every server string as untrusted text.
-export default function ReportView({ report, onOpenEvidence, preparationAction }: {
+export default function ReportView({ report, onOpenEvidence, preparationAction, onExport }: {
   report: ResearchReport;
   onOpenEvidence?: (claimId: string) => void;
   preparationAction?: ReactNode;
+  onExport?: (format: "markdown" | "print") => void;
 }) {
   const { goal, claims, unknowns, preparation } = report.body_json;
   const interviewExpressions = report.interview_expressions;
@@ -43,8 +44,12 @@ export default function ReportView({ report, onOpenEvidence, preparationAction }
         : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
     createElement("div", { className: "report-tools" },
       preparation ? preparationAction : null,
-      createElement("button", { className: "btn btn-secondary report-export", type: "button", onClick: () => downloadMarkdown(report) }, "导出 Markdown"),
-      createElement("button", { className: "btn btn-quiet", type: "button", onClick: () => window.print() }, "打印")));
+      onExport ? createElement("button", {
+        className: "btn btn-secondary report-export", type: "button", onClick: () => onExport("markdown"),
+      }, "导出 Markdown") : null,
+      onExport ? createElement("button", {
+        className: "btn btn-quiet", type: "button", onClick: () => onExport("print"),
+      }, "打印") : null));
 
   const unresolved = unknowns.length > 0
     ? createElement("aside", { className: "unknowns panel", id: "report-unknowns", "aria-label": "尚未确认" },
@@ -270,10 +275,6 @@ function preparationBackgroundText(item: PreparationReportItem): string {
     skipped: "你已暂时跳过此项，仍保留为待确认内容。",
   }[item.answer_status];
   return "待补充：个人背景尚未提到，不代表不会。";
-}
-
-function downloadMarkdown(report: ResearchReport): void {
-  downloadReportMarkdown(report);
 }
 
 export function downloadReportMarkdown(

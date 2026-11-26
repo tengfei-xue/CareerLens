@@ -9,6 +9,10 @@
 .saved-categories button.is-active { background: var(--surface-soft); color: var(--action); font-weight: 600; }
 .saved-categories button span:last-child { color: var(--secondary); font-variant-numeric: tabular-nums; }
 .saved-main { min-width: 0; }
+.saved-batch-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-block-end: 12px; }
+.saved-batch-select { display: flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; }
+.saved-batch-select input { accent-color: var(--action); }
+.saved-remove-selection { max-height: 160px; overflow: auto; overflow-wrap: anywhere; padding-inline-start: 24px; }
 .saved-table { margin: 0; border: 0; border-radius: 0; }
 .saved-table table.data { min-width: 0; table-layout: fixed; }
 .saved-table th:first-child { width: 30%; }

@@ -38,7 +38,8 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const [conflictLoadError, setConflictLoadError] = useState<string | null>(null);
   const [resourceRemoved, setResourceRemoved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [removing, setRemoving] = useState<SavedResource | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[] | null>(null);
+  const [removing, setRemoving] = useState<SavedResource[] | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<SavedFilePreview | null>(null);
@@ -53,6 +54,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     let active = true;
     setLoading(true);
     setListError(null);
+    setSelectedIds(null);
     const timer = window.setTimeout(() => {
       void fetchSavedResources({ query, category, kind: kind || undefined, tag, offset })
         .then((result) => { if (active) setPage(result); })
@@ -169,11 +171,44 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   async function remove() {
     if (!removing || busy.current) return;
     busy.current = true; setSaving(true); setRemoveError(null);
+    let confirmed = 0;
+    let failure: unknown;
     try {
-      await removeResource(removing.id, removing.revision);
-      setRemoving(null); setOffset(0); setRefresh((value) => value + 1); setNotice("已移除收藏，历史成果引用不受影响。");
-    } catch (cause) { setRemoveError(resourceErrorMessage(cause)); }
-    finally { busy.current = false; setSaving(false); }
+      for (const row of removing) {
+        try {
+          await removeResource(row.id, row.revision);
+          confirmed += 1;
+        } catch (cause) {
+          failure = cause;
+        }
+      }
+      if (removing.length === 1 && confirmed === 0) {
+        setRemoveError(resourceErrorMessage(failure));
+        return;
+      }
+      const unconfirmed = removing.length - confirmed;
+      setNotice(unconfirmed > 0
+        ? `已移除 ${confirmed} 项，${unconfirmed} 项未确认移除。请核对刷新后的收藏。`
+        : removing.length > 1
+          ? `已移除 ${confirmed} 项收藏，历史成果引用仍保留。`
+          : "已移除收藏，历史成果引用不受影响。");
+      setRemoving(null);
+      setOffset(0);
+      setRefresh((value) => value + 1);
+    } finally { busy.current = false; setSaving(false); }
+  }
+  const selectedRows = page?.items.filter((row) => !row.file_available && selectedIds?.includes(row.id)) ?? [];
+  function toggleSelection(row: SavedResource) {
+    if (loading || listError || row.file_available) return;
+    setSelectedIds((current) => {
+      if (!current) return current;
+      return current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id];
+    });
+  }
+  function confirmRemoval(rows: SavedResource[]) {
+    if (!rows.length || rows.some((row) => row.file_available) || busy.current) return;
+    setRemoveError(null);
+    setRemoving(rows);
   }
   const categories = page?.categories ?? [];
   const allCount = categories.reduce((sum, item) => sum + item.count, 0);
@@ -208,10 +243,26 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       </aside>
       <div className="saved-main">
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
-        {page?.items.length ? <SavedList rows={page.items} onOpen={open}
-          onRemove={(row) => { setRemoveError(null); setRemoving(row); }} onDownloadFile={(row) => void downloadFile(row)}
+        {page?.items.length ? <>
+          <div className="saved-batch-toolbar">
+            <button className="btn btn-secondary btn-sm" type="button" aria-pressed={selectedIds !== null}
+              disabled={loading || Boolean(listError) || saving}
+              onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
+              {selectedIds === null ? "批量管理" : "退出批量管理"}
+            </button>
+            {selectedIds !== null ? <>
+              <span className="tiny muted" aria-live="polite">本页已选 {selectedRows.length} 项</span>
+              <button className="btn btn-secondary btn-sm" type="button"
+                disabled={!selectedRows.length || loading || Boolean(listError) || saving}
+                onClick={() => confirmRemoval(selectedRows)}>移除所选收藏</button>
+            </> : null}
+          </div>
+          <SavedList rows={page.items} onOpen={open}
+          selectedIds={selectedIds} onToggleSelection={toggleSelection}
+          onRemove={(row) => confirmRemoval([row])} onDownloadFile={(row) => void downloadFile(row)}
           onDeleteFile={(row) => { setDeleteFileError(null); setDeletingFile(row); }}
-          onReplaceFile={(row) => open(row, false, true)} /> : null}
+          onReplaceFile={(row) => open(row, false, true)} />
+        </> : null}
         {page && !page.items.length && !loading && !listError ? <EmptyState title={query || category !== undefined || kind || tag ? "没有找到匹配的资料" : "把有用的资料留在这里"}
           actions={query || category !== undefined || kind || tag ? <button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</button>
             : <button className="btn btn-primary" type="button" onClick={() => open()}>添加第一个链接</button>}>
@@ -287,9 +338,14 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         </fieldset>
       </form> : null}
     </SideDrawer>
-    <ConfirmDialog open={removing !== null} title="移除这项收藏？" confirmLabel="移除收藏" danger busy={saving}
+    <ConfirmDialog open={removing !== null}
+      title={removing && removing.length > 1 ? `移除所选的 ${removing.length} 项收藏？` : "移除这项收藏？"}
+      confirmLabel="移除收藏" danger busy={saving}
       onConfirm={() => void remove()} onClose={() => { if (!busy.current) setRemoving(null); }}>
-      <p>{removing?.title}</p><p>它会从你的收藏中移除，原始资料和历史成果中的引用会保留。</p>
+      {removing && removing.length > 1
+        ? <ul className="saved-remove-selection">{removing.map((row) => <li key={row.id}>{row.title}</li>)}</ul>
+        : <p>{removing?.[0].title}</p>}
+      <p>原始资料和历史成果中的引用会保留。</p>
       {removeError ? <ErrorNotice title="尚未移除">{removeError}</ErrorNotice> : null}
     </ConfirmDialog>
     <ConfirmDialog open={deletingFile !== null} title="删除这个附件？" confirmLabel="删除附件" danger busy={saving}

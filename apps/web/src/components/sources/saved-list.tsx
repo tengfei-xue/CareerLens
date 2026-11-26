@@ -1,14 +1,21 @@
 import type { SavedResource } from "../../lib/saved-resources-api";
 
-export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDeleteFile, onReplaceFile }: {
+export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDeleteFile, onReplaceFile, selectedIds, onToggleSelection }: {
   rows: SavedResource[]; onOpen: (row: SavedResource) => void; onRemove: (row: SavedResource) => void;
   onDownloadFile: (row: SavedResource) => void; onDeleteFile: (row: SavedResource) => void;
   onReplaceFile: (row: SavedResource) => void;
+  selectedIds: string[] | null;
+  onToggleSelection: (row: SavedResource) => void;
 }) {
   return <div className="saved-table table-wrap"><table className="data">
     <thead><tr><th scope="col">资料</th><th scope="col">添加方式</th><th scope="col">分类</th><th scope="col">备注</th><th scope="col">操作</th></tr></thead>
     <tbody>{rows.map((row) => <tr key={row.id}>
-      <td><button className="saved-title" type="button" onClick={() => onOpen(row)}>{row.title}</button>
+      <td>{selectedIds !== null ? <label className="saved-batch-select">
+          <input type="checkbox" aria-label={"选择收藏：" + row.title} checked={selectedIds.includes(row.id)}
+            disabled={row.file_available} onChange={() => onToggleSelection(row)} />
+          <span>{row.file_available ? "先删除附件" : "选择"}</span>
+        </label> : null}
+        <button className="saved-title" type="button" onClick={() => onOpen(row)}>{row.title}</button>
         <span className="row-sub">{row.file_name ? "文件 · " + row.file_name : row.url ? new URL(row.url).hostname : "我的笔记"}</span>
         {row.tags.length ? <span className="row-sub">{row.tags.join(" · ")}</span> : null}
       </td>

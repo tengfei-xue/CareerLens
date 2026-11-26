@@ -77,21 +77,29 @@ def _select_sources(session, identity, role):
     expression = " | ".join("'" + term + "'" for term in terms)
     rows = session.execute(
         text("""
-        SELECT s.canonical_uri,v.id,v.commit_sha,c.text,
+        WITH pinned AS (
+            SELECT DISTINCT source_id,source_version_id
+            FROM saved_resources
+            WHERE workspace_id=:w AND owner_id=:actor AND removed_at IS NULL
+              AND source_version_id IS NOT NULL
+        )
+        SELECT s.canonical_uri,v.id,v.commit_sha,c.text,pinned.source_version_id IS NOT NULL AS saved,
             ts_rank_cd(c.tsvector,to_tsquery('simple',:query),0) AS rank
         FROM sources s JOIN source_versions v
-          ON v.workspace_id=s.workspace_id AND v.source_id=s.id AND v.id=s.active_version_id
+          ON v.workspace_id=s.workspace_id AND v.source_id=s.id
+        LEFT JOIN pinned ON pinned.source_id=s.id AND pinned.source_version_id=v.id
         JOIN chunks c ON c.workspace_id=v.workspace_id AND c.source_version_id=v.id
         WHERE s.workspace_id=:w AND s.status='active' AND s.kind='repository'
           AND s.access_scope='workspace' AND v.index_status='ready'
+          AND (v.id=s.active_version_id OR pinned.source_version_id IS NOT NULL)
           AND v.published_at IS NOT NULL AND v.storage_format='sha256-v1'
           AND (v.index_config_version LIKE 'markdown-keyword-v1:%'
                OR v.index_config_version LIKE 'markdown-hybrid-v1:%')
           AND char_length(c.text)<=16000
           AND c.tsvector @@ to_tsquery('simple',:query)
-        ORDER BY rank DESC,s.id,v.id,c.ordinal,c.id LIMIT 100
+        ORDER BY saved DESC,rank DESC,s.id,v.id,c.ordinal,c.id LIMIT 100
         """),
-        {"w": identity.workspace_id, "query": expression},
+        {"w": identity.workspace_id, "actor": identity.actor_id, "query": expression},
     ).mappings()
     selected = {}
     for row in rows:
@@ -124,13 +132,15 @@ def _select_sources(session, identity, role):
         overlap = len(matched_terms)
         if overlap < 2 and not reviewed_topic_match:
             continue
-        candidate = (overlap, float(row["rank"]), url, row["id"])
-        if url not in selected or candidate[:2] > selected[url][:2]:
-            selected[url] = candidate
-    ranked = sorted(selected.values(), key=lambda item: (-item[0], -item[1], item[2]))[:3]
+        candidate = (bool(row["saved"]), overlap, float(row["rank"]), url, row["id"])
+        if uri not in selected or candidate[:3] > selected[uri][:3]:
+            selected[uri] = candidate
+    ranked = sorted(selected.values(), key=lambda item: (not item[0], -item[1], -item[2], item[3]))[
+        :3
+    ]
     if not ranked:
         raise PreparationSourceMissing(reviewed[0].topic if reviewed else None)
-    return [item[2] for item in ranked], [item[3] for item in ranked]
+    return [item[3] for item in ranked], [item[4] for item in ranked]
 
 
 def _profile_facts(content, role_text="", *, capacity=12):

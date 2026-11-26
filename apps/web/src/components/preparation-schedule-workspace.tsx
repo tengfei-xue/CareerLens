@@ -241,7 +241,7 @@ export default function PreparationScheduleWorkspace() {
   }
   return <div className="schedule-workspace">
     <PageHeader title="准备计划" subtitle="根据你的可投入时间持续安排，按练习进展调整。" actions={<button className="btn btn-primary" disabled={!plan || busy} onClick={() => edit()}>添加行动</button>} />
-    {error ? <ErrorNotice title={refreshRequired ? "计划需要重新读取" : "计划暂未更新"} actions={<button className="btn btn-secondary btn-sm" onClick={() => void reloadAll()} disabled={busy}>{refreshRequired ? "重新读取岗位与计划" : "重新读取"}</button>}>{error}</ErrorNotice> : null}
+    {error ? <ErrorNotice title={refreshRequired ? "计划需要重新读取" : "计划暂未更新"} actions={<button className="btn btn-secondary btn-sm" onClick={() => void reloadAll()} disabled={busy}>{reloadLabel}</button>}>{error}</ErrorNotice> : null}
     {roleError ? <ErrorNotice title={roleError === "role" ? "岗位上下文不可用" : roleError === "profile" ? "个人背景版本不可用" : "岗位上下文暂未读取"} actions={<button className="btn btn-secondary btn-sm" onClick={() => void reloadAll()} disabled={busy || roleLoading}>重新读取</button>}>
       {roleError === "role" ? "该岗位可能已归档、已删除或不属于当前账户。请返回目标岗位重新选择。" : roleError === "profile" ? "岗位或个人背景已更新，也可能尚未保存个人背景。重新读取后再预览准备安排。" : "岗位重点服务暂时无法连接。计划本身没有被更改。"}
     </ErrorNotice> : null}

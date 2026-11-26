@@ -1546,6 +1546,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         category: Annotated[str | None, Query(max_length=48)] = None,
         tag: Annotated[str | None, Query(max_length=32)] = None,
         kind: Literal["link", "note", "file"] | None = None,
+        sort: Literal["updated_desc", "title_asc", "title_desc"] = "updated_desc",
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
         offset: Annotated[int, Query(ge=0, le=10000)] = 0,
     ):
@@ -1558,6 +1559,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             category=category,
             tag=tag,
             kind=kind,
+            sort=sort,
             limit=limit,
             offset=offset,
         )

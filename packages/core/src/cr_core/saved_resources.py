@@ -165,6 +165,7 @@ def list_saved_resources(
     category: str | None = None,
     kind: str | None = None,
     tag: str | None = None,
+    sort: str = "updated_desc",
     limit: int = 25,
     offset: int = 0,
 ) -> dict:
@@ -172,6 +173,7 @@ def list_saved_resources(
         raise SavedResourceError("saved_resource_filter_invalid")
     if (
         kind not in {None, "link", "note", "file"}
+        or sort not in {"updated_desc", "title_asc", "title_desc"}
         or (category is not None and len(category) > 48)
         or (tag is not None and (not tag.strip() or len(tag.strip()) > 32))
     ):
@@ -206,10 +208,15 @@ def list_saved_resources(
         if tag is not None:
             filters.append(SavedResource.tags.contains([tag.strip()]))
         total = session.scalar(select(func.count()).select_from(SavedResource).where(*filters))
+        ordering = {
+            "updated_desc": SavedResource.updated_at.desc(),
+            "title_asc": SavedResource.title.asc(),
+            "title_desc": SavedResource.title.desc(),
+        }[sort]
         rows = session.scalars(
             select(SavedResource)
             .where(*filters)
-            .order_by(SavedResource.updated_at.desc(), SavedResource.id)
+            .order_by(ordering, SavedResource.id)
             .limit(limit)
             .offset(offset)
         ).all()

@@ -15,7 +15,8 @@ export type SaveResourceInput = Omit<SavedResource,
   "id" | "revision" | "created_at" | "updated_at" | "file_name" | "file_content_type" |
   "file_size" | "file_sha256" | "file_deleted_at" | "file_available"> & { expected_revision: number };
 export type ResourcePage = { items: SavedResource[]; total: number; limit: number; offset: number; categories: Array<{ name: string; count: number }> };
-export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; offset?: number };
+export type ResourceSort = "updated_desc" | "title_asc" | "title_desc";
+export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; sort?: ResourceSort; offset?: number };
 
 export class ResourceApiError extends Error {
   readonly status: number;
@@ -88,6 +89,7 @@ export async function fetchSavedResources(filters: ResourceFilters = {}): Promis
   if (filters.category !== undefined) params.set("category", filters.category);
   if (filters.kind) params.set("kind", filters.kind);
   if (filters.tag?.trim()) params.set("tag", filters.tag.trim());
+  if (filters.sort) params.set("sort", filters.sort);
   const data = object(await (await request("/v1/saved-resources?" + params)).json());
   if (!Array.isArray(data.items) || !integer(data.total, 0, Number.MAX_SAFE_INTEGER) ||
       !integer(data.limit, 1, 100) || !integer(data.offset, 0, 10000) || data.items.length > data.limit ||

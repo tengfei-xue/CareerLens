@@ -11,7 +11,7 @@ import LibraryTabs, { learningSelection, type LearningSearchParams } from "../..
 import SavedList from "../../../components/sources/saved-list";
 import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource, fetchSavedResources,
   previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
-  uploadSavedResourceFile, type ResourcePage, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
+  uploadSavedResourceFile, type ResourcePage, type ResourceSort, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
 import "../sources.css";
 
 type Draft = { id: string; revision: number; title: string; url: string; category: string; note: string;
@@ -25,6 +25,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const [category, setCategory] = useState<string | undefined>();
   const [kind, setKind] = useState<"" | "link" | "note" | "file">("");
   const [tag, setTag] = useState("");
+  const [sort, setSort] = useState<ResourceSort>("updated_desc");
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -56,13 +57,13 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     setListError(null);
     setSelectedIds(null);
     const timer = window.setTimeout(() => {
-      void fetchSavedResources({ query, category, kind: kind || undefined, tag, offset })
+      void fetchSavedResources({ query, category, kind: kind || undefined, tag, sort, offset })
         .then((result) => { if (active) setPage(result); })
         .catch(() => { if (active) setListError("暂时无法读取收藏。已显示的内容为上次结果，请重试。"); })
         .finally(() => { if (active) setLoading(false); });
     }, 180);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query, category, kind, tag, offset, refresh]);
+  }, [query, category, kind, tag, sort, offset, refresh]);
 
   const closeDraft = useCallback(() => {
     if (busy.current) return;
@@ -225,6 +226,8 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
       <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as typeof kind); setOffset(0); }}
         options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }, { value: "file", label: "文件" }]} />
+      <FilterSelect label="排序方式" value={sort} onChange={(value) => { setSort(value as ResourceSort); setOffset(0); }}
+        options={[{ value: "updated_desc", label: "最近更新" }, { value: "title_asc", label: "标题升序" }, { value: "title_desc", label: "标题降序" }]} />
       <label className="saved-tag-filter"><span>按标签筛选</span><input aria-label="按标签筛选" value={tag}
         onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
         maxLength={32} placeholder="输入标签" /></label>

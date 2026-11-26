@@ -1,9 +1,10 @@
 """Load administrator supplied model policy; browser input never defines authorization."""
 
 from pathlib import Path
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from cr_core.config import Settings
 from cr_core.research.model_planning import ConsentConfig, ModelQuota
@@ -17,6 +18,7 @@ from cr_core.research.preparation_batch_adapter import (
 from cr_core.research.preparation_batch_adapter import (
     answer_batch_artifact_hashes,
 )
+from cr_core.tenancy import WorkspaceContext
 
 PREPARATION_ADAPTER_ARTIFACTS = {
     ADAPTER_VERSION: preparation_artifact_hashes,
@@ -32,15 +34,61 @@ class PreparationModelPolicy(BaseModel):
     quota: ModelQuota
 
 
-def load_preparation_model_policy(settings: Settings) -> PreparationModelPolicy | None:
+class OwnerPreparationModelPolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    workspace_id: UUID = Field(strict=False)
+    actor_id: UUID = Field(strict=False)
+    policy: PreparationModelPolicy
+
+
+class PreparationModelRegistry(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    schema_version: Literal["preparation-model-registry-v1"]
+    entries: list[OwnerPreparationModelPolicy] = Field(max_length=512)
+
+    @model_validator(mode="after")
+    def unique_bindings(self):
+        if len({(entry.workspace_id, entry.actor_id) for entry in self.entries}) != len(
+            self.entries
+        ) or len({entry.policy.account_id for entry in self.entries}) != len(self.entries):
+            raise ValueError("duplicate_policy_binding")
+        return self
+
+
+_POLICY_FILE = TypeAdapter(PreparationModelPolicy | PreparationModelRegistry)
+_MAX_SINGLE_POLICY_BYTES = 65536
+_MAX_REGISTRY_BYTES = 1024 * 1024
+
+
+def load_preparation_model_policy(
+    settings: Settings, identity: WorkspaceContext | None = None
+) -> PreparationModelPolicy | None:
     if settings.preparation_model_policy_file is None:
         return None
     try:
         with Path(settings.preparation_model_policy_file).open("rb") as source:
-            content = source.read(65537)
-        if len(content) > 65536:
+            content = source.read(_MAX_REGISTRY_BYTES + 1)
+        if len(content) > _MAX_REGISTRY_BYTES:
             raise ValueError("policy_too_large")
-        policy = PreparationModelPolicy.model_validate_json(content)
+        loaded = _POLICY_FILE.validate_json(content)
+        if isinstance(loaded, PreparationModelRegistry):
+            if identity is None:
+                raise ValueError("policy_identity_required")
+            policy = next(
+                (
+                    entry.policy
+                    for entry in loaded.entries
+                    if (entry.workspace_id, entry.actor_id)
+                    == (identity.workspace_id, identity.actor_id)
+                ),
+                None,
+            )
+            if policy is None:
+                return None
+        else:
+            if len(content) > _MAX_SINGLE_POLICY_BYTES:
+                raise ValueError("policy_too_large")
+            policy = loaded
         if policy.config.provider != "siliconflow":
             raise ValueError("policy_provider_retired")
         artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)

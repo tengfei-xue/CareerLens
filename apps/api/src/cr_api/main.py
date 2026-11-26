@@ -2031,7 +2031,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        policy = await run_in_threadpool(load_preparation_model_policy, settings)
+        identity = controlled_identity(request)
+        policy = await run_in_threadpool(load_preparation_model_policy, settings, identity)
         if policy is None:
             raise ModelPlanError("preparation_model_unavailable")
         options = {
@@ -2039,7 +2040,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "model_config": policy.config,
             "model_quota": policy.quota,
         }
-        identity = controlled_identity(request)
 
         async def convert():
             return await run_in_threadpool(
@@ -2117,9 +2117,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         identity = controlled_identity(request)
-        policy = await run_in_threadpool(load_preparation_model_policy, settings)
-        if payload.decision == "confirmed" and policy is None:
-            raise ModelPlanError("preparation_model_unavailable")
+        policy = None
+        if payload.decision == "confirmed":
+            policy = await run_in_threadpool(load_preparation_model_policy, settings, identity)
+            if policy is None:
+                raise ModelPlanError("preparation_model_unavailable")
         return await run_in_threadpool(
             decide_model_plan,
             engine,

@@ -18,13 +18,17 @@ const RECRUITMENT: Record<OperationsSnapshot["connections"]["recruitment"], { la
     label: "未接入",
     body: "用户可手动添加岗位或导入支持的公开链接。",
   },
+  nowcoder_public: {
+    label: "牛客公开岗位",
+    body: "牛客按求职方向和城市查找公开岗位。最新查找状态可在目标岗位页查看。",
+  },
   jobicy_public_engineering: {
     label: "Jobicy 公开技术岗位",
     body: "Jobicy 提供国际远程技术岗位。最新获取状态可在目标岗位页查看。",
   },
   jobicy_and_nowcoder_public: {
     label: "牛客与 Jobicy",
-    body: "牛客按求职方向和城市查找公开岗位，Jobicy 提供国际远程技术岗位。最新获取状态可在目标岗位页查看。BOSS 直聘暂无授权数据源，不支持自动发现；仍支持公开链接导入或手动填写。",
+    body: "牛客按求职方向和城市查找公开岗位，Jobicy 提供国际远程技术岗位。最新获取状态可在目标岗位页查看。",
   },
 };
 const SERVICES = [

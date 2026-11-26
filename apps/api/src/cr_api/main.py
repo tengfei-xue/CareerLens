@@ -138,12 +138,6 @@ from cr_core.research.user_interaction import (
 )
 from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
 from cr_core.resume_profile import ConfirmResume, confirm_resume
-from cr_core.role_discovery import (
-    JobicyDiscovery,
-    RoleDiscoveryError,
-    candidate_digest,
-    save_discovered_role,
-)
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveUserRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
@@ -174,7 +168,6 @@ from cr_core.sources.snapshot import SourceError
 from cr_core.storage import storage_client
 from cr_core.tenancy import (
     WorkspaceContext,
-    capture_personal_data_operation,
     personal_data_operation,
     workspace_session,
 )
@@ -218,20 +211,13 @@ from cr_api.oidc import OIDCProvider
 logger = logging.getLogger("cr.api")
 
 
-class SaveDiscoveredRole(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    request_id: UUID = Field(strict=False)
-    provider_id: str = Field(pattern=r"^[1-9][0-9]{0,11}$")
-    candidate_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-
-
 class CreateJobDiscovery(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     request_id: UUID = Field(strict=False)
     query: StrictStr = Field(min_length=1, max_length=120)
     city: StrictStr | None = Field(default=None, max_length=120)
     limit: StrictInt = Field(default=20, ge=1, le=100)
-    platform: Literal["nowcoder", "zhipin"] = "nowcoder"
+    platform: Literal["nowcoder"] = "nowcoder"
 
     @field_validator("query", "city")
     @classmethod
@@ -506,8 +492,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     operations_slots = asyncio.Semaphore(2)
     learning_search_slots = asyncio.Semaphore(2)
     preparation_source_slots = asyncio.Semaphore(1)
-    role_discovery_slots = asyncio.Semaphore(2)
-    role_discovery = JobicyDiscovery()
     next_learning_search = 0.0
     next_learning_preview = 0.0
 
@@ -792,21 +776,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    @app.exception_handler(RoleDiscoveryError)
-    async def role_discovery_error(request: Request, exc: RoleDiscoveryError):
-        status = (
-            404
-            if exc.code == "role_discovery_candidate_not_found"
-            else 409
-            if exc.code.endswith(("target_required", "target_unsupported", "candidate_changed"))
-            else 429
-            if exc.code.endswith("rate_limited")
-            else 502
-        )
-        response = error(request, status, exc.code.upper(), "Role discovery could not be completed")
-        response.headers["Cache-Control"] = "no-store"
-        return response
-
     @app.exception_handler(JobDiscoveryError)
     async def job_discovery_error(request: Request, exc: JobDiscoveryError):
         status = (
@@ -913,7 +882,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else 502
         )
         messages = {
-            "unsupported_url": "Only public BOSS直聘 and 牛客 HTTPS job pages are supported",
+            "unsupported_url": "Only public Nowcoder HTTPS job pages are supported",
             "invalid_url": "The recruitment URL is invalid",
             "robots_disallowed": "The platform does not permit automated reading of this page; enter the job details manually",
             "robots_unavailable": "The platform's access policy could not be verified; enter the job details manually",
@@ -1937,39 +1906,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             payload.request_id,
         )
 
-    @app.post("/v1/roles/discover")
-    async def discover_roles(
+    @app.post("/v1/roles/discover", include_in_schema=False)
+    @app.post("/v1/roles/discover/save", include_in_schema=False)
+    async def retired_role_discovery(
         request: Request,
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        if role_discovery_slots.locked():
-            return error(request, 429, "ROLE_DISCOVERY_BUSY", "Role discovery is busy")
-        async with role_discovery_slots:
-            profile = await run_in_threadpool(get_profile, engine, identity)
-            result = await role_discovery.discover(profile)
-        return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
-
-    @app.post("/v1/roles/discover/save")
-    async def save_discovered(
-        request: Request,
-        payload: SaveDiscoveredRole,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        if role_discovery_slots.locked():
-            return error(request, 429, "ROLE_DISCOVERY_BUSY", "Role discovery is busy")
-        async with role_discovery_slots:
-            await run_in_threadpool(capture_personal_data_operation, engine, identity)
-            candidate = await role_discovery.candidate(payload.provider_id)
-            if candidate_digest(candidate) != payload.candidate_sha256:
-                raise RoleDiscoveryError("role_discovery_candidate_changed")
-            result = await run_in_threadpool(
-                save_discovered_role, engine, identity, candidate, payload.request_id
-            )
-        return result
+        controlled_identity(request)
+        response = error(request, 410, "ROLE_DISCOVERY_RETIRED", "Use Nowcoder job discovery")
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.post("/v1/roles/parse")
     async def parse_role(
@@ -2261,7 +2208,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "worker_heartbeat": worker_presence,
             },
             "connections": {
-                "recruitment": "jobicy_and_nowcoder_public",
+                "recruitment": "nowcoder_public",
                 # Capability declaration, not a live provider health probe.
                 "learning_search": "github_public_repositories",
             },

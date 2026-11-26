@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from cr_core.sources.acquire import resolve_public_addresses
 from cr_core.sources.snapshot import SourceError
 
-ALLOWED_HOSTS = frozenset({"www.zhipin.com", "www.nowcoder.com", "nowcoder.com"})
+ALLOWED_HOSTS = frozenset({"www.nowcoder.com", "nowcoder.com"})
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_ROBOTS_BYTES = 512_000
 USER_AGENT = "CR-PersonalAgent/0.1"

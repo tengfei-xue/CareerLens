@@ -217,7 +217,7 @@ function RolesWorkspace() {
       setParseNotice("已读取岗位信息。请核对标题、公司和完整岗位要求，补充缺项后保存。");
     } catch (cause) {
       const reasons: Record<string, string> = {
-        UNSUPPORTED_URL: "暂只支持 BOSS直聘、牛客的 HTTPS 公开岗位链接。",
+        UNSUPPORTED_URL: "暂只支持牛客的 HTTPS 公开岗位链接。",
         ROBOTS_DISALLOWED: "招聘平台不允许自动读取此页面，请手动填写岗位信息。",
         ROBOTS_UNAVAILABLE: "暂时无法核实招聘平台的页面访问规则，请手动填写岗位信息。",
         REDIRECT_DENIED: "页面发生跳转，请打开招聘页面后复制最终链接。",
@@ -416,7 +416,7 @@ function RolesWorkspace() {
             <button type="button" aria-pressed={!manual} onClick={() => setManual(false)}>粘贴招聘链接</button>
             <button type="button" aria-pressed={manual} onClick={() => setManual(true)}>手动填写</button>
           </div>
-          <div className="role-url-field"><TextField id="role-url" label={manual ? "招聘页面链接（选填）" : "招聘页面链接"} type="url" placeholder="粘贴 BOSS直聘或牛客的 HTTPS 招聘链接" value={draft.url} onChange={(event) => { setDraft({ ...draft, url: event.target.value }); setError(null); }} />{!manual ? <><p>支持读取无需登录的公开岗位页面。解析结果仅作草稿，确认后才会保存。</p><button className="btn btn-secondary" type="button" disabled={parsing || !draft.url.trim()} onClick={() => void parseLink()}>{parsing ? "正在读取招聘页面…" : "解析岗位"}</button></> : null}</div>
+          <div className="role-url-field"><TextField id="role-url" label={manual ? "招聘页面链接（选填）" : "招聘页面链接"} type="url" placeholder={manual ? "粘贴招聘链接" : "粘贴牛客的 HTTPS 招聘链接"} value={draft.url} onChange={(event) => { setDraft({ ...draft, url: event.target.value }); setError(null); }} />{!manual ? <><p>支持读取无需登录的公开岗位页面。解析结果仅作草稿，确认后才会保存。</p><button className="btn btn-secondary" type="button" disabled={parsing || !draft.url.trim()} onClick={() => void parseLink()}>{parsing ? "正在读取招聘页面…" : "解析岗位"}</button></> : null}</div>
           {manual ? <>
           <TextField id="role-title" label="岗位名称" maxLength={120} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           <TextField id="role-company" label="公司（选填）" maxLength={120} value={draft.company} onChange={(event) => setDraft({ ...draft, company: event.target.value })} />

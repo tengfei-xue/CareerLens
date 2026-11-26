@@ -82,11 +82,12 @@ export function taskHistoryHref(value: TaskCatalogFilters): string {
   return taskCatalogHref(false, value);
 }
 
-export function taskHrefWithHistory(href: string, value: TaskCatalogFilters): string {
-  const query = queryString(value, false);
-  if (!query || !TASK_PATH.test(href)) return href;
+export function taskHrefWithCatalog(href: string, value: TaskCatalogFilters, resultsOnly = false): string {
+  const query = queryString(value, resultsOnly);
+  if ((!query && !resultsOnly) || !TASK_PATH.test(href)) return href;
   const hashAt = href.indexOf("#");
   const path = hashAt === -1 ? href : href.slice(0, hashAt);
   const hash = hashAt === -1 ? "" : href.slice(hashAt);
-  return `${path}?${new URLSearchParams({ history: query })}${hash}`;
+  const context = new URLSearchParams({ [resultsOnly ? "results" : "history"]: query });
+  return `${path}?${context}${hash}`;
 }

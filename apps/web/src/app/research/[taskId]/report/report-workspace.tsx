@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "../../../../components/research/task-history-link";
+import Link, { useTaskHistoryNavigation } from "../../../../components/research/task-history-link";
 import { learningResourcesHref } from "../../../../components/sources/library-tabs";
 import ReportView, { evidenceForClaim } from "../../../../lib/report-view";
 import type { ResearchReport } from "../../../../lib/research-api";
@@ -27,6 +27,7 @@ function failureMessage(error: unknown): string {
 
 export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const validId = normalizeTaskId(taskId);
+  const { resultsHref } = useTaskHistoryNavigation();
   const [report, setReport] = useState<ResearchReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
@@ -68,7 +69,9 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <>
-      <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
+      <Link className="back-link" href={resultsHref ?? `/research/${validId}`}>
+        <Icon name="arrowLeft" size={14} />{resultsHref ? "返回我的成果" : "任务进展"}
+      </Link>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
       {busy ? <LoadingRegion label="正在读取准备成果…" /> : null}

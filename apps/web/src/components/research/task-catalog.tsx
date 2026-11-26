@@ -8,7 +8,7 @@ import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "..
 import { fetchPreparationDrafts, fetchRoles, RoleApiError, type PreparationDeliverable,
   type PreparationDraftSummary, type RoleRecord } from "../../lib/roles-api";
 import {
-  parseTaskCatalogFilters, taskCatalogHref, taskHrefWithHistory, type TaskCatalogFilters,
+  parseTaskCatalogFilters, taskCatalogHref, taskHrefWithCatalog, type TaskCatalogFilters,
 } from "../../lib/task-history";
 import PageHeader, { Panel } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
@@ -138,7 +138,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     }));
   }
   function taskLink(path: string) {
-    return resultsOnly ? path : taskHrefWithHistory(path, catalogFilters);
+    return taskHrefWithCatalog(path, catalogFilters, resultsOnly);
   }
   return (
     <>

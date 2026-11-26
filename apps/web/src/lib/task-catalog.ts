@@ -17,6 +17,39 @@ const DELIVERABLES = new Set<PreparationDeliverable>(["gap_report", "skill_recom
 function date(value: unknown): value is string { return typeof value === "string" && Number.isFinite(Date.parse(value)); }
 function nullableString(value: unknown): value is string | null { return value === null || typeof value === "string"; }
 
+export type OverviewTask = {
+  task_id: string; goal: string; status: string; updated_at: string;
+  pending_action: "questions" | "review_questions" | "confirmation" | null; report_available: boolean;
+};
+
+type TaskOverview = { current: OverviewTask | null; waiting: OverviewTask[]; results: OverviewTask[] };
+
+function isOverviewTask(value: unknown): value is OverviewTask {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.task_id === "string" && UUID.test(row.task_id) &&
+    typeof row.goal === "string" && !!row.goal.trim() && typeof row.status === "string" &&
+    STATUSES.has(row.status) && date(row.updated_at) && typeof row.report_available === "boolean" &&
+    (row.pending_action === null || row.status === "waiting_user" &&
+      (row.pending_action === "questions" || row.pending_action === "review_questions" || row.pending_action === "confirmation"));
+}
+
+export async function fetchTaskOverview(signal: AbortSignal): Promise<TaskOverview> {
+  const response = await fetch(`${API_ORIGIN}/v1/research-tasks/overview`, {
+    cache: "no-store", credentials: API_CREDENTIALS,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+  });
+  if (!response.ok) throw new ApiError(response.status);
+  const data = await response.json();
+  if (!data || (data.current !== null && !isOverviewTask(data.current)) ||
+      !Array.isArray(data.waiting) || data.waiting.length > 8 ||
+      !data.waiting.every((row: unknown) => isOverviewTask(row) && row.pending_action !== null) ||
+      !Array.isArray(data.results) || data.results.length > 3 ||
+      !data.results.every((row: unknown) => isOverviewTask(row) && row.report_available &&
+        (row.status === "succeeded" || row.status === "partial"))) throw new Error("Invalid task overview");
+  return data;
+}
+
 export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = "", status = "", roleId,
   taskKind, deliverable, dateFrom, dateTo, timezone = "Asia/Shanghai", signal }: {
   resultsOnly?: boolean; cursor?: string; query?: string; status?: string; roleId?: string;

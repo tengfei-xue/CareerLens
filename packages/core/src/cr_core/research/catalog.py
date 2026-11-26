@@ -121,6 +121,76 @@ def _decode_cursor(value: str | None, results_only: bool, filter_digest: str):
         raise ResearchTaskError("invalid_catalog_cursor") from None
 
 
+def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
+    with workspace_session(engine, identity, read_only=True) as session:
+        rows = session.execute(
+            text("""
+                WITH owned_tasks AS NOT MATERIALIZED (
+                    SELECT t.id AS task_id, t.goal, t.status, t.updated_at, r.finished_at, r.status AS run_status,
+                           CASE WHEN t.status='waiting_user' THEN
+                               CASE WHEN EXISTS (
+                                   SELECT 1 FROM task_user_questions q
+                                   WHERE q.workspace_id=t.workspace_id AND q.owner_id=t.owner_id
+                                     AND q.task_id=t.id AND q.run_id=r.id AND q.submitted_at IS NULL
+                               ) THEN CASE
+                                   WHEN r.input_snapshot->'plan'->>'status'='pending_confirmation'
+                                       THEN 'review_questions'
+                                   ELSE 'questions'
+                               END
+                               WHEN r.input_snapshot->'plan'->>'status'='pending_confirmation'
+                                   THEN 'confirmation'
+                               END
+                           END AS pending_action,
+                           EXISTS (
+                               SELECT 1 FROM research_reports report
+                               WHERE report.workspace_id=t.workspace_id AND report.task_id=t.id
+                                 AND report.run_id=r.id AND (
+                                   NOT (coalesce(r.input_snapshot->>'schema_version','')='profile-plan-v2'
+                                     OR t.model_ledger_required OR r.model_ledger_required
+                                     OR coalesce(r.graph_version,'')='research-model-v2')
+                                   OR EXISTS (
+                                       SELECT 1 FROM model_report_publications pub
+                                       WHERE pub.workspace_id=t.workspace_id AND pub.task_id=t.id
+                                         AND pub.run_id=r.id AND pub.report_id=report.id
+                                   )
+                               )
+                           ) AS report_available
+                    FROM research_tasks t
+                    LEFT JOIN research_runs r ON r.workspace_id=t.workspace_id
+                      AND r.task_id=t.id AND r.id=t.current_run_id
+                    WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+                )
+                (SELECT 'current' AS section, task_id, goal, status, updated_at, pending_action,
+                        report_available, updated_at AS section_at
+                 FROM owned_tasks
+                 ORDER BY (status IN ('waiting_user','queued','running','retry_wait',
+                                      'reconciling','paused')) DESC, updated_at DESC, task_id DESC
+                 LIMIT 1)
+                UNION ALL
+                (SELECT 'waiting', task_id, goal, status, updated_at, pending_action, report_available, updated_at
+                 FROM owned_tasks WHERE pending_action IS NOT NULL
+                 ORDER BY updated_at DESC, task_id DESC LIMIT 8)
+                UNION ALL
+                (SELECT 'results', task_id, goal, status, updated_at, pending_action, report_available, finished_at
+                 FROM owned_tasks
+                 WHERE status IN ('succeeded','partial') AND run_status=status AND report_available
+                 ORDER BY finished_at DESC NULLS LAST, task_id DESC LIMIT 3)
+                ORDER BY section, section_at DESC NULLS LAST, task_id DESC
+                """),
+            {"workspace": identity.workspace_id, "actor": identity.actor_id},
+        ).mappings()
+        overview = {"current": None, "waiting": [], "results": []}
+        for result in rows:
+            item = dict(result)
+            section = item.pop("section")
+            item.pop("section_at")
+            if section == "current":
+                overview[section] = item
+            else:
+                overview[section].append(item)
+        return overview
+
+
 def list_task_catalog(
     engine: Engine,
     identity: WorkspaceContext,

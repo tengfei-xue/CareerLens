@@ -574,14 +574,15 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
         if any(run["status"] == "succeeded" for run in runs)
         else None
     )
-    if any(run["status"] in {"failed", "partial"} for run in runs):
-        status = "temporarily_unavailable"
-    elif last_success is not None:
-        status = "available"
-    elif newest is not None and newest["status"] == "failed":
-        status = "temporarily_unavailable"
-    else:
+    latest_completed = next(
+        (run for run in runs if run["status"] in {"succeeded", "failed", "partial"}), None
+    )
+    if latest_completed is None:
         status = "user_action_required"
+    elif latest_completed["status"] == "succeeded":
+        status = "available"
+    else:
+        status = "temporarily_unavailable"
     reasons = (
         recommendation_reasons(
             get_profile(engine, identity), (record["requirements"] for record in postings)

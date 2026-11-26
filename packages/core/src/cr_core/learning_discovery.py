@@ -1,5 +1,6 @@
-"""Public GitHub repository metadata discovery; never fetch or execute repository content."""
+"""Public GitHub repository discovery and bounded README excerpts."""
 
+import base64
 import http.client
 import json
 import re
@@ -8,6 +9,7 @@ import ssl
 import threading
 import time
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from urllib.parse import urlencode
 
 from cr_core.sources.acquire import resolve_public_addresses
@@ -15,6 +17,9 @@ from cr_core.sources.snapshot import SourceError
 
 HOST = "api.github.com"
 MAX_BYTES = 512_000
+MAX_README_BYTES = 128_000
+PREVIEW_CHARS = 2000
+REPOSITORY = re.compile(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 REQUEST_SECONDS = 12
 DNS_SECONDS = 3
 CONNECT_SECONDS = 3
@@ -147,6 +152,10 @@ def _read_search(topic: str) -> bytes:
             "page": 1,
         }
     )
+    return _read_github_json(target)
+
+
+def _read_github_json(target: str) -> bytes:
     raw = _connect_addresses(_resolve_addresses())
     connection = http.client.HTTPSConnection(HOST, timeout=3)
     sockets = [raw]
@@ -181,6 +190,8 @@ def _read_search(topic: str) -> bytes:
         response = connection.getresponse()
         if response.status in {403, 429}:
             raise LearningDiscoveryError("learning_search_rate_limited")
+        if response.status == 404 and target.endswith("/readme"):
+            raise LearningDiscoveryError("learning_readme_missing")
         if response.status != 200:
             raise LearningDiscoveryError("learning_search_unavailable")
         if (
@@ -234,7 +245,7 @@ def search_learning_repositories(topic: str) -> dict:
             name = row.get("full_name")
             if (
                 not isinstance(name, str)
-                or not re.fullmatch(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}", name)
+                or not REPOSITORY.fullmatch(name)
                 or name.split("/")[-1] in {".", ".."}
             ):
                 raise ValueError()
@@ -277,4 +288,69 @@ def search_learning_repositories(topic: str) -> dict:
     except LearningDiscoveryError:
         raise
     except (ValueError, TypeError, RecursionError, UnicodeError):
+        raise LearningDiscoveryError("learning_search_invalid_response") from None
+
+
+class _ReadmeText(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style"}:
+            self.hidden = True
+        elif tag in {"br", "p", "div", "li"}:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style"}:
+            self.hidden = False
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def read_learning_preview(repository: str) -> dict:
+    if not REPOSITORY.fullmatch(repository) or repository.rsplit("/", 1)[-1] in {".", ".."}:
+        raise LearningDiscoveryError("learning_repository_invalid")
+    raw = _read_github_json(f"/repos/{repository}/readme")
+    try:
+        data = json.loads(raw)
+        if (
+            not isinstance(data, dict)
+            or data.get("type") != "file"
+            or data.get("encoding") != "base64"
+            or type(data.get("size")) is not int
+            or not 0 < data["size"] <= MAX_README_BYTES
+            or not isinstance(data.get("content"), str)
+            or len(data["content"]) > MAX_README_BYTES * 2
+            or not isinstance(data.get("sha"), str)
+            or not re.fullmatch(r"[a-f0-9]{40}", data["sha"])
+        ):
+            raise ValueError()
+        content = base64.b64decode(data["content"].replace("\n", ""), validate=True)
+        if len(content) != data["size"]:
+            raise ValueError()
+        value = content.decode("utf-8-sig").replace("\r\n", "\n")
+        if any(ord(char) < 32 and char not in "\n\t" for char in value):
+            raise ValueError()
+        value = re.sub(r"!?\[([^\]\n]{0,200})\]\([^()\n]{0,1000}\)", r"\1", value)
+        value = re.sub(r"(?m)^#{1,6}[ \t]+", "", value)
+        parser = _ReadmeText()
+        parser.feed(value)
+        parser.close()
+        excerpt = "".join(parser.parts).strip()
+        if not excerpt:
+            raise LearningDiscoveryError("learning_readme_missing")
+        return {
+            "repository": repository,
+            "blob_sha": data["sha"],
+            "excerpt": excerpt[:PREVIEW_CHARS],
+            "truncated": len(excerpt) > PREVIEW_CHARS,
+        }
+    except LearningDiscoveryError:
+        raise
+    except (ValueError, TypeError, RecursionError):
         raise LearningDiscoveryError("learning_search_invalid_response") from None

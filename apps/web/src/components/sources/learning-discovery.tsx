@@ -4,13 +4,18 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import {
-  discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, learningErrorMessage,
-  learningResultsMatchContext, type AutomaticLearningResponse, type LearningContext, type LearningResource,
+  discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, fetchLearningPreview, learningErrorMessage,
+  LearningApiError, learningResultsMatchContext, type AutomaticLearningResponse, type LearningContext, type LearningPreview, type LearningResource,
   type LearningResults, setLearningResourceDismissed,
 } from "../../lib/learning-resources-api";
 import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
+import SideDrawer from "../ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import ReviewedSnapshot from "./reviewed-snapshot";
+
+type PreviewState = { item: LearningResource } & (
+  { status: "loading" } | { status: "ready"; value: LearningPreview } | { status: "error"; message: string }
+);
 
 export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   requestedRole: string; onRoleChange: (roleId: string) => void;
@@ -32,9 +37,11 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   const [dismissing, setDismissing] = useState<string | null>(null);
   const [hiddenUrls, setHiddenUrls] = useState<ReadonlySet<string>>(() => new Set());
   const [lastDismissed, setLastDismissed] = useState<{ url: string; title: string } | null>(null);
+  const [preview, setPreview] = useState<PreviewState | null>(null);
   const controller = useRef<AbortController | null>(null);
   const automaticController = useRef<AbortController | null>(null);
   const dismissalController = useRef<AbortController | null>(null);
+  const previewController = useRef<AbortController | null>(null);
   const busy = useRef(false);
   const autoDiscoveryStarted = useRef(false);
   const saveIds = useRef(new Map<string, string>());
@@ -42,6 +49,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     controller.current?.abort();
     automaticController.current?.abort();
     dismissalController.current?.abort();
+    previewController.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -60,6 +68,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   useEffect(() => {
     const request = new AbortController();
     controller.current = request;
+    closePreview();
     dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
     setContext(null); setResults(null); setTopic(""); setError(""); setNotice("");
     setLoading(Boolean(roleId));
@@ -92,7 +101,10 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   const matchingResults = learningResultsMatchContext(results, currentContext, topic) ? results : null;
   const recentResult = currentContext?.recent_results.find((result) =>
     learningResultsMatchContext(result, currentContext, topic)) ?? null;
-  const displayedResults = matchingResults ?? recentResult ?? automaticResult;
+  const searchedResult = matchingResults ?? recentResult;
+  const shownAutomatically = Boolean(!matchingResults && automaticResult &&
+    (!searchedResult || Date.parse(automaticResult.checked_at) > Date.parse(searchedResult.checked_at)));
+  const displayedResults = shownAutomatically ? automaticResult : searchedResult;
   const visibleItems = displayedResults?.items.filter((item) => !hiddenUrls.has(item.url.toLowerCase())) ?? [];
   const displayedTopicReason = displayedResults && learningResultsMatchContext(displayedResults, currentContext, topic)
     ? context?.topic_reasons?.[displayedResults.topic]
@@ -120,21 +132,45 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     catch (cause) { if (!request.signal.aborted) setError(learningErrorMessage(cause)); }
     finally { if (!request.signal.aborted) { busy.current = false; setLoading(false); } }
   }
+
+  function closePreview() {
+    previewController.current?.abort();
+    previewController.current = null;
+    setPreview(null);
+  }
+
+  async function showPreview(item: LearningResource) {
+    if (!currentContext || !topic) return;
+    previewController.current?.abort();
+    const request = new AbortController();
+    previewController.current = request;
+    setPreview({ item, status: "loading" });
+    try {
+      const value = await fetchLearningPreview(currentContext.role_id, topic, item.title, request.signal);
+      if (!request.signal.aborted) setPreview({ item, status: "ready", value });
+    } catch (cause) {
+      if (request.signal.aborted) return;
+      const status = cause instanceof LearningApiError ? cause.status : 0;
+      const message = status === 404 ? "这条资料暂时没有可用的预览，可打开原仓库查看。"
+        : status === 429 ? "预览请求过于频繁，请稍后重试。"
+        : "暂时无法读取 README，请重试或打开原仓库。";
+      setPreview({ item, status: "error", message });
+    }
+  }
+
   async function save(item: LearningResource) {
     if (saving || item.saved) return;
     setSaving(item.url); setNotice("");
     const id = saveIds.current.get(item.url) ?? crypto.randomUUID(); saveIds.current.set(item.url, id);
     function markSaved(message: string) {
       saveIds.current.delete(item.url);
-      setResults((current) => current && { ...current, items: current.items.map((candidate) =>
+      const saveIn = (result: LearningResults): LearningResults => ({ ...result, items: result.items.map((candidate) =>
         candidate.url === item.url ? { ...candidate, saved: true } : candidate) });
+      setResults((current) => current && saveIn(current));
+      setContext((current) => current && { ...current, recent_results: current.recent_results.map(saveIn) });
       setAutomatic((current) => {
         if (!current?.result) return current;
-        return { ...current, result: {
-          ...current.result,
-          items: current.result.items.map((candidate) =>
-            candidate.url === item.url ? { ...candidate, saved: true } : candidate),
-        } };
+        return { ...current, result: saveIn(current.result) };
       });
       setNotice(message);
     }
@@ -183,10 +219,11 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       保存岗位和个人背景后，系统会从岗位要求中提取准备方向。
     </EmptyState> : null}
     {roles && roles.length > 0 ? <div className="learning-controls">
-      <label>目标岗位<select value={roleId} onChange={(event) => { setRoleId(event.target.value); onRoleChange(event.target.value); }}>
+      <label>目标岗位<select value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </select></label>
       <label>准备方向<select value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {
+        closePreview();
         controller.current?.abort(); busy.current = false;
         dismissalController.current?.abort(); setDismissing(null); setHiddenUrls(new Set()); setLastDismissed(null);
         setLoading(false);
@@ -217,13 +254,13 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </button> : null}
     </div>
     {displayedResults ? <div className="learning-results">
-      <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{matchingResults ? "" : "自动检查 · "}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {displayedTopicReason ? <p className="learning-note" style={{ overflowWrap: "anywhere" }}>
         {displayedTopicReason.background_status === "not_mentioned"
           ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中尚未提及；资料未提及不代表你不会。`
           : `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中也已提及。`}
       </p> : null}
-      {!matchingResults && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
+      {shownAutomatically && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
       {displayedResults.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
       {!visibleItems.length ? <EmptyState title={displayedResults.items.length ? "候选资料已全部隐藏" : "暂无匹配资料"}>
         {displayedResults.items.length ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
@@ -233,6 +270,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
           <p>{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="learning-meta">{item.language ?? "未标注语言"} · 仓库更新 {item.updated_at.slice(0,10)}</span>
         </div><div className="learning-resource-actions">
+          <button type="button" className="btn btn-secondary" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览资料</button>
           <button type="button" className="btn btn-secondary" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
             {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</button>
           <button type="button" className="btn btn-quiet" disabled={saving !== null || dismissing !== null}
@@ -243,5 +281,15 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </ul>}
       <p className="learning-note">候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
     </div> : null}
+    <SideDrawer open={preview !== null} title="README 预览" caption={preview?.item.title}
+      labelledBy="learning-preview-title" onClose={closePreview}
+      footer={preview ? <a className="btn btn-secondary" href={preview.item.url} target="_blank" rel="noopener noreferrer">打开原仓库</a> : null}>
+      {preview?.status === "loading" ? <LoadingRegion label="正在读取 README…" /> : null}
+      {preview?.status === "error" ? <ErrorNotice actions={<button type="button" className="btn btn-secondary" onClick={() => void showPreview(preview.item)}>重试预览</button>}>{preview.message}</ErrorNotice> : null}
+      {preview?.status === "ready" ? <>
+        <pre className="citation-source-text" tabIndex={0} aria-label="README 纯文本摘录">{preview.value.excerpt}</pre>
+        {preview.value.truncated ? <p className="learning-note">已显示开头部分。完整内容见原仓库。</p> : null}
+      </> : null}
+    </SideDrawer>
   </section>;
 }

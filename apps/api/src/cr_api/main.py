@@ -18,6 +18,7 @@ from cr_core.learning_discovery import (
     LearningDiscoveryError,
     discovery_topic_reasons,
     discovery_topics,
+    read_learning_preview,
     search_learning_repositories,
 )
 from cr_core.learning_refresh import (
@@ -298,6 +299,13 @@ class DiscoverLearningResources(BaseModel):
     topic: StrictStr | None = Field(default=None, min_length=1, max_length=32)
 
 
+class LearningPreviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    role_id: UUID = Field(strict=False)
+    topic: StrictStr = Field(min_length=1, max_length=32)
+    repository: StrictStr = Field(pattern=r"^[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
+
+
 class ErrorDetail(BaseModel):
     code: str
     message: str
@@ -501,6 +509,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     role_discovery_slots = asyncio.Semaphore(2)
     role_discovery = JobicyDiscovery()
     next_learning_search = 0.0
+    next_learning_preview = 0.0
 
     def controlled_identity(request: Request) -> WorkspaceContext:
         if oidc_enabled:
@@ -707,6 +716,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def learning_discovery_error(request: Request, exc: LearningDiscoveryError):
         statuses = {
             "learning_topic_invalid": 422,
+            "learning_repository_invalid": 422,
+            "learning_candidate_missing": 404,
+            "learning_readme_missing": 404,
             "learning_url_invalid": 422,
             "learning_dismissal_limit": 409,
             "learning_search_rate_limited": 429,
@@ -1494,6 +1506,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "role_revision": context["role"]["revision"],
             "profile_revision": context["profile"]["revision"],
         }
+
+    @app.post("/v1/learning-resources/preview")
+    async def preview_learning_resource(
+        payload: LearningPreviewInput,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        nonlocal next_learning_preview
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        context = await run_in_threadpool(
+            get_role_preparation_context, engine, identity, payload.role_id
+        )
+        if payload.topic not in discovery_topics(context):
+            raise LearningDiscoveryError("learning_topic_invalid")
+        role_revision = context["role"]["revision"]
+        profile_revision = context["profile"]["revision"]
+        recent = await run_in_threadpool(
+            latest_learning_results, engine, identity, payload.role_id, context
+        )
+        items = recent.get(payload.topic, {}).get("items", [])
+        if not any(item["title"] == payload.repository for item in items):
+            automatic = (await run_in_threadpool(read_refresh, engine, identity))["result"]
+            if (
+                not automatic
+                or str(automatic["role_id"]) != str(payload.role_id)
+                or automatic["role_revision"] != role_revision
+                or automatic["profile_revision"] != profile_revision
+                or automatic["topic"] != payload.topic
+                or not any(item["title"] == payload.repository for item in automatic["items"])
+            ):
+                raise LearningDiscoveryError("learning_candidate_missing")
+        if learning_search_slots.locked() or time.monotonic() < next_learning_preview:
+            raise LearningDiscoveryError("learning_search_rate_limited")
+        next_learning_preview = time.monotonic() + 2
+        async with learning_search_slots:
+            return await run_in_threadpool(read_learning_preview, payload.repository)
 
     @app.get("/v1/sources")
     async def read_sources(

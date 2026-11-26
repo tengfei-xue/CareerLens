@@ -1,6 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REPOSITORY_URL = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
+const REPOSITORY = /^[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const REVIEWED_SNAPSHOT_URL = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}\/blob\/[0-9a-f]{40}\/README\.md$/i;
 export type LearningTopicReason = { background_status: "mentioned" | "not_mentioned" };
 export type LearningContext = {
@@ -13,6 +14,7 @@ export type LearningContext = {
   topic_reasons?: Record<string, LearningTopicReason>;
 };
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
+export type LearningPreview = { excerpt: string; truncated: boolean };
 export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons" | "recent_results"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
 export type ReviewedLearningSnapshot = { url: string; source_version_id: string | null };
 export type AutomaticLearningStatus = "disabled" | "waiting" | "ready" | "unavailable";
@@ -94,7 +96,7 @@ function parseResults(value: unknown, roleId: string): LearningResults {
       typeof row.incomplete !== "boolean" || !Array.isArray(row.items) || row.items.length > 8) throw new Error("检索结果无法识别");
   const items = row.items.map((value): LearningResource => {
     const item = object(value);
-    if (!text(item.title, 201) || !/^[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(item.title) ||
+    if (!text(item.title, 201) || !REPOSITORY.test(item.title) ||
         [".", ".."].includes(item.title.split("/")[1]!) || item.url !== "https://github.com/" + item.title ||
         !text(item.description, 600) || !(item.language === null || text(item.language, 80)) ||
         !text(item.updated_at, 40) || !Number.isFinite(Date.parse(item.updated_at)) ||
@@ -111,6 +113,18 @@ export async function discoverLearningResources(roleId: string, topic: string, s
   const row = base(await request("/v1/learning-resources/discover", signal, { role_id: roleId, topic }), roleId);
   if (row.topic !== topic) throw new Error("检索结果无法识别");
   return parseResults(row, roleId);
+}
+
+export async function fetchLearningPreview(roleId: string, topic: string, repository: string, signal: AbortSignal): Promise<LearningPreview> {
+  if (!UUID.test(roleId) || !text(topic, 32) || !topic.trim() ||
+      !REPOSITORY.test(repository) || [".", ".."].includes(repository.split("/")[1]!)) {
+    throw new Error("资料预览参数无效");
+  }
+  const row = object(await request("/v1/learning-resources/preview", signal, { role_id: roleId, topic, repository }));
+  if (row.repository !== repository || !text(row.excerpt, 4000) || !row.excerpt.trim() ||
+      typeof row.blob_sha !== "string" || !/^[a-f0-9]{40}$/.test(row.blob_sha) ||
+      typeof row.truncated !== "boolean") throw new Error("README 格式无法识别");
+  return { excerpt: row.excerpt, truncated: row.truncated };
 }
 
 function parseReviewedSnapshot(value: unknown): ReviewedLearningSnapshot | null {

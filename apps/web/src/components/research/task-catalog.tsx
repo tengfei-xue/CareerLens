@@ -193,7 +193,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             <td className="tiny muted">{formatPreferenceTime(resultsOnly ? row.completed_at : row.created_at, timezone)}</td>
             <td className="cell-actions">
               {row.report_available ? <Link href={taskLink(`/research/${row.task_id}/report`)}>阅读成果</Link> : null}
-              <Link href={taskLink(`/research/${row.task_id}`)}>查看任务</Link>
+              {!resultsOnly && row.status === "failed"
+                ? <Link href={taskLink(`/research/${row.task_id}/recovery`)}>查看中断与恢复</Link>
+                : <Link href={taskLink(`/research/${row.task_id}`)}>查看任务</Link>}
             </td>
           </tr>)}</tbody>
         </table></div> : null}

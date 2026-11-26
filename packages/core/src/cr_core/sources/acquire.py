@@ -27,8 +27,15 @@ from cr_core.sources.snapshot import (
 )
 
 HOST = "raw.githubusercontent.com"
+FASTAPI_REPOSITORY = ("fastapi", "fastapi")
 # Keep the existing LangGraph contract. New sources require review at the file and commit level.
 _PINNED_DOCUMENTS = frozenset(document.path for document in LEARNING_DOCUMENTS)
+
+
+def acquisition_version(source: SourceIdentity) -> str:
+    if source.repository_uri == "https://github.com/fastapi/fastapi":
+        return "github-raw-markdown-v3"
+    return "github-raw-markdown-v2"
 
 
 def validate_url(url: str) -> SourceIdentity:
@@ -52,9 +59,19 @@ def validate_url(url: str) -> SourceIdentity:
     except ValueError:
         raise SourceError("source_not_allowed") from None
     parts = path.split("/")
+    repository = tuple(parts[1:3])
+    fastapi_path_allowed = repository != FASTAPI_REPOSITORY or (
+        parts[4:7] == ["docs", "en", "docs"]
+        and len(parts) >= 8
+        and all(re.fullmatch(r"[A-Za-z0-9._~-]+", part) for part in parts[7:])
+    )
     if (
         len(parts) < 5
-        or (parts[1:3] != ["langchain-ai", "langgraph"] and path not in _PINNED_DOCUMENTS)
+        or (
+            repository not in {("langchain-ai", "langgraph"), FASTAPI_REPOSITORY}
+            and path not in _PINNED_DOCUMENTS
+        )
+        or not fastapi_path_allowed
         or not re.fullmatch(r"[0-9a-f]{40}", parts[3])
         or any(p in {"", ".", ".."} for p in parts[1:])
         or any(ord(c) < 32 or ord(c) == 127 or c in "\\%?#" for c in path)
@@ -189,10 +206,11 @@ def _read_once(url: str, address: str, config: AcquisitionConfig) -> bytes:
 
 
 def acquire_markdown(url: str, config: AcquisitionConfig | None = None) -> Snapshot:
-    config = config or AcquisitionConfig()
-    if config.version != "github-raw-markdown-v2":
-        raise SourceError("unsupported_acquisition_config")
     source = validate_url(url)
+    version = acquisition_version(source)
+    config = config or AcquisitionConfig(version=version)
+    if config.version != version:
+        raise SourceError("unsupported_acquisition_config")
     for attempt in range(config.max_attempts):
         addresses = resolve_public_addresses(HOST)
         try:

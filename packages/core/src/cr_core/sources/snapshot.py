@@ -25,8 +25,10 @@ class Contract(BaseModel):
 
 
 class AcquisitionConfig(Contract):
-    # v1 remains readable for saved snapshots; new network acquisitions require v2.
-    version: Literal["github-raw-markdown-v1", "github-raw-markdown-v2"] = "github-raw-markdown-v2"
+    # v1 stays readable; LangGraph acquisition uses v2 and FastAPI documentation uses v3.
+    version: Literal[
+        "github-raw-markdown-v1", "github-raw-markdown-v2", "github-raw-markdown-v3"
+    ] = "github-raw-markdown-v2"
     connect_timeout: float = Field(default=5.0, gt=0, le=30)
     read_timeout: float = Field(default=5.0, gt=0, le=30)
     body_timeout: float = Field(default=30.0, gt=0, le=120)
@@ -71,9 +73,14 @@ class Snapshot(Contract):
 
     def verify(self) -> str:
         # Late import keeps policy as the single authority for identities on reload too.
-        from cr_core.sources.acquire import validate_url
+        from cr_core.sources.acquire import acquisition_version, validate_url
 
         meta = self.metadata
+        if (
+            acquisition_version(meta.source) == "github-raw-markdown-v3"
+            and meta.acquisition.version != "github-raw-markdown-v3"
+        ):
+            raise SourceError("unsupported_acquisition_config")
         if validate_url(meta.request_url) != meta.source or meta.final_url != meta.request_url:
             raise SourceError("snapshot_identity_mismatch")
         if len(self.raw) != meta.byte_count or len(self.raw) > meta.acquisition.max_bytes:

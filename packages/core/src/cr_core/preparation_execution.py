@@ -313,13 +313,28 @@ def convert_preparation_plan(
             ] != saved["memory_selection"]:
                 raise MemoryError("memory_selection_stale")
         urls, versions = _select_sources(session, identity, saved["role"])
+        supplements = [
+            {
+                "statement": f"岗位要求第 {answer['line']} 项的经历补充：{answer['answer']}",
+                "excerpt": (
+                    f"{question['prompt']}\n岗位要求第 {answer['line']} 项的经历补充："
+                    f"{answer['answer']}"
+                ),
+                "evidence_status": "self_reported",
+            }
+            for answer, question in zip(
+                saved.get("followup_answers", []), saved.get("followup_questions", []), strict=True
+            )
+        ]
         try:
             facts, total_fragments = _profile_facts(
-                profile["content_json"], saved["role"]["description"], capacity=12 - len(memory)
+                profile["content_json"],
+                saved["role"]["description"],
+                capacity=12 - len(memory) - len(supplements),
             )
             request = ProfileInput(
                 goal=f"围绕{saved['role']['title']}整理本次面试准备内容",
-                profile=[*facts, *memory],
+                profile=[*supplements, *facts, *memory],
                 job={"title": saved["role"]["title"], "text": saved["role"]["description"]},
                 source_urls=urls,
                 budget=PlanBudget(timeout_seconds=row["time_budget_seconds"]),
@@ -339,7 +354,7 @@ def convert_preparation_plan(
                     deliverables=row["deliverables_json"],
                     time_budget_seconds=row["time_budget_seconds"],
                     source_version_ids=versions,
-                    background_fragments_total=total_fragments + len(memory),
+                    background_fragments_total=total_fragments + len(memory) + len(supplements),
                 ),
             )
         except ValueError as exc:

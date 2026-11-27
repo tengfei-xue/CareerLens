@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import ExperienceFollowups from "../../../../components/research/experience-followups";
 import { flushSync } from "react-dom";
 import Link, { useTaskHistoryNavigation } from "../../../../components/research/task-history-link";
 import { learningResourcesHref } from "../../../../components/sources/library-tabs";
@@ -105,6 +106,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         <ReportPlanAction key={validId} taskId={validId} />
         {report.role_id ? <Link className="btn btn-secondary" href={learningResourcesHref("/sources", report.role_id)}>查看岗位学习资料</Link> : null}
       </>} /> : null}
+      {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}
 
       {report ? (
         <details className="disclosure plan-details">

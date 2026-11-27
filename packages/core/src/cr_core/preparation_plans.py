@@ -7,13 +7,14 @@ import json
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from cr_core.memory.service import FactReference, select_fact_copies
 from cr_core.preparation import compare_role_to_profile
 from cr_core.requirement_decisions import decision_overlay
+from cr_core.research.experience_followups import followup_prompt
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -21,6 +22,27 @@ class PreparationPlanError(ValueError):
     def __init__(self, code: str):
         self.code = code
         super().__init__(code)
+
+
+class ExperienceFollowupAnswer(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid", strict=True, hide_input_in_errors=True, str_strip_whitespace=True
+    )
+    line: StrictInt = Field(ge=1)
+    answer: str = Field(min_length=1, max_length=400)
+
+    @field_validator("answer")
+    @classmethod
+    def require_safe_answer(cls, value: str) -> str:
+        import re
+
+        if re.search(
+            r"\x00|-----BEGIN .*PRIVATE KEY|\b(?:password|api_key|secret_key)\s*[:=]|\bsk-[A-Za-z0-9]{20,}",
+            value,
+            re.I,
+        ):
+            raise ValueError("invalid experience followup answer")
+        return value
 
 
 class CreatePreparationPlan(BaseModel):
@@ -37,6 +59,8 @@ class CreatePreparationPlan(BaseModel):
     )
     time_budget_seconds: StrictInt = Field(ge=600, le=1200)
     memory_references: list[FactReference] = Field(default_factory=list, max_length=5)
+    followup_task_id: UUID | None = Field(default=None, strict=False)
+    followup_answers: list[ExperienceFollowupAnswer] = Field(default_factory=list, max_length=2)
 
     @model_validator(mode="after")
     def validate_choices(self):
@@ -46,6 +70,10 @@ class CreatePreparationPlan(BaseModel):
             raise ValueError("duplicate deliverables")
         if len({ref.id for ref in self.memory_references}) != len(self.memory_references):
             raise ValueError("duplicate memory references")
+        if bool(self.followup_task_id) != bool(self.followup_answers) or len(
+            {answer.line for answer in self.followup_answers}
+        ) != len(self.followup_answers):
+            raise ValueError("invalid followup answers")
         return self
 
     @classmethod
@@ -218,6 +246,41 @@ def list_preparation_drafts(engine, identity: WorkspaceContext) -> list[dict]:
         return summaries
 
 
+def _followup_questions(session, identity, request: CreatePreparationPlan) -> dict[int, str]:
+    report = session.scalar(
+        text("""
+        SELECT rep.body_json FROM research_reports rep
+        JOIN research_tasks task ON task.workspace_id=rep.workspace_id AND task.id=rep.task_id
+        JOIN research_runs run ON run.workspace_id=rep.workspace_id AND run.id=rep.run_id
+        WHERE rep.workspace_id=:workspace AND task.owner_id=:actor AND rep.task_id=:task
+          AND run.input_snapshot#>>'{preparation,role_id}'=:role
+          AND run.input_snapshot#>>'{preparation,role_revision}'=:revision
+        ORDER BY rep.revision DESC LIMIT 1
+        """),
+        {
+            "workspace": identity.workspace_id,
+            "actor": identity.actor_id,
+            "task": request.followup_task_id,
+            "role": str(request.role_id),
+            "revision": str(request.role_revision),
+        },
+    )
+    questions = {}
+    if report and report.get("adapter") == "deepseek-strict-preparation-report-v5":
+        sections = report.get("preparation", {}).get("sections", [])
+        for item in sections[0]["items"] if sections else []:
+            if item.get("answer_status") == "has_experience":
+                prompt = next(
+                    (prompt for action in item["actions"] if (prompt := followup_prompt(action))),
+                    None,
+                )
+                if prompt:
+                    questions[item["requirement_line"]] = prompt
+    if any(answer.line not in questions for answer in request.followup_answers):
+        raise PreparationPlanError("preparation_context_stale")
+    return questions
+
+
 def create_preparation_plan(
     engine, identity: WorkspaceContext, request: CreatePreparationPlan
 ) -> dict:
@@ -259,6 +322,10 @@ def create_preparation_plan(
                 or snapshot["deliverables"] != request.deliverables
                 or snapshot["time_budget_seconds"] != request.time_budget_seconds
                 or preparation_memory_references(snapshot) != request.memory_references
+                or snapshot.get("followup_task_id")
+                != (str(request.followup_task_id) if request.followup_task_id else None)
+                or snapshot.get("followup_answers", [])
+                != [answer.model_dump() for answer in request.followup_answers]
             ):
                 raise PreparationPlanError("preparation_request_id_conflict")
             return _view(existing, snapshot)
@@ -314,6 +381,16 @@ def create_preparation_plan(
             comparison=comparison,
             decisions=overlay if request.decisions_sha256 is not None else None,
         )
+        if request.followup_task_id is not None:
+            questions = _followup_questions(session, identity, request)
+            snapshot["followup_task_id"] = str(request.followup_task_id)
+            snapshot["followup_answers"] = [
+                answer.model_dump() for answer in request.followup_answers
+            ]
+            snapshot["followup_questions"] = [
+                {"line": answer.line, "prompt": questions[answer.line]}
+                for answer in request.followup_answers
+            ]
         if request.memory_references:
             copies = select_fact_copies(session, identity, request.memory_references, lock=True)
             snapshot["memory_selection"] = [

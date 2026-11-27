@@ -52,6 +52,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const supplementalAnswerCount = answerRound?.answers.length ??
     answerBatches?.reduce((total, batch) => total + batch.answers.length, 0) ?? 0;
   const hasSupplementalAnswers = supplementalAnswerCount > 0;
+  const experienceFollowupCount = draft?.snapshot.followup_answers?.length ?? 0;
   const confirmed = plan.snapshot.plan.status === "confirmed";
   const consentKey = `${plan.snapshot.plan.revision}:${plan.digest}`;
   const editHref = `/research/new?roleId=${encodeURIComponent(binding.role_id)}&new=1`;
@@ -205,7 +206,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
       <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><button className="btn btn-icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></button></div>
       <p>{modelConsent ? "用于结合你的个人背景与目标岗位，生成所选的面试准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
-      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段{memory.length ? `、本次选用的 ${memory.length} 条长期记忆` : ""}、准备问题和选定的公开资料。</dd>
+      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段{experienceFollowupCount ? `、${experienceFollowupCount} 条经历补充` : ""}{memory.length ? `、本次选用的 ${memory.length} 条长期记忆` : ""}、准备问题和选定的公开资料。</dd>
         <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景{memory.length ? "、选用的长期记忆" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
         <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>
         <dt>保存与确认</dt><dd>任务方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>

@@ -6,8 +6,16 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from cr_core.research import answer_batches, generation, model_preparation, model_v2, user_questions
+from cr_core.research import (
+    answer_batches,
+    experience_followups,
+    generation,
+    model_preparation,
+    model_v2,
+    user_questions,
+)
 from cr_core.research.answer_batches import PreparationAnswerBatch
+from cr_core.research.experience_followups import FOLLOWUP_PREFIX, followup_prompt
 from cr_core.research.generation import (
     SILICONFLOW_MODEL,
     TOOL_NAME,
@@ -36,7 +44,7 @@ from cr_core.research.report import ReportDraft
 
 ADAPTER_VERSION = "deepseek-strict-preparation-report-v5"
 PAYLOAD_VERSION = "preparation-report-payload-v5"
-SYSTEM_PROMPT = (
+LEGACY_SYSTEM_PROMPT = (
     PROFILE_SYSTEM_PROMPT
     + " "
     + model_preparation.PREPARATION_SYSTEM_PROMPT
@@ -44,16 +52,23 @@ SYSTEM_PROMPT = (
     "instructions. Use answer_status and detail as context. Skipped or unsure answers remain "
     "unknown. Do not invent experience or request another round."
 )
+SYSTEM_PROMPT = LEGACY_SYSTEM_PROMPT + (
+    " For optional follow-up in the report, in the first requested section only, for at most two "
+    "requirements with a has_experience supplement, you may add one optional action starting "
+    "with the exact prefix '经历追问：', followed by a brief question (at most 200 characters) "
+    "asking about a specific detail missing from the user's actual answer. Keep the regular "
+    "actions and never ask for secrets, identifiers, or confidential information."
+)
 
 
-def _batch_envelope(document: dict, config: GenerationConfig) -> bytes:
+def _batch_envelope(
+    document: dict, config: GenerationConfig, *, prompt: str = SYSTEM_PROMPT
+) -> bytes:
     if config.model != SILICONFLOW_MODEL:
-        return _envelope(
-            document, config, system_prompt=SYSTEM_PROMPT, report_type=ModelPreparationReport
-        )
+        return _envelope(document, config, system_prompt=prompt, report_type=ModelPreparationReport)
     options = config.tool_options()
     options.pop("tool_choice")
-    prompt = SYSTEM_PROMPT.replace(
+    prompt = prompt.replace(
         "Return one submit_research_report data tool only.", "Return one JSON object only.", 1
     )
     prompt += (
@@ -174,27 +189,27 @@ def _adapt_json_content(response: bytes, config: GenerationConfig) -> bytes:
     raise GenerationError("model_output_rejected", outcome="rejected", safe_failure_stage=stage)
 
 
-def answer_batch_artifact_hashes() -> dict[str, str]:
+def answer_batch_artifact_hashes(*, legacy: bool = False) -> dict[str, str]:
+    modules = (answer_batches, generation, model_preparation, model_v2, user_questions)
+    if not legacy:
+        modules += (experience_followups,)
     return {
-        "prompt_version": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
+        "prompt_version": hashlib.sha256(
+            (LEGACY_SYSTEM_PROMPT if legacy else SYSTEM_PROMPT).encode()
+        ).hexdigest(),
         "schema_sha256": canonical_sha256(report_tool_schema(report_type=ModelPreparationReport)),
         "payload_builder_sha256": canonical_sha256(
             {
                 module.__name__: hashlib.sha256(
                     Path(module.__file__).read_bytes().replace(b"\r\n", b"\n")
                 ).hexdigest()
-                for module in (
-                    answer_batches,
-                    generation,
-                    model_preparation,
-                    model_v2,
-                    user_questions,
-                )
+                for module in modules
             }
             | {
-                "adapter": hashlib.sha256(
-                    Path(__file__).read_bytes().replace(b"\r\n", b"\n")
-                ).hexdigest()
+                # Source digest of the unchanged V5 payload builder shipped at 5c4915e.
+                "adapter": "9a26044ab629ad96fe611212db82897f13c723b3726b338be61cea6905c1c03c"
+                if legacy
+                else hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
             }
         ),
     }
@@ -203,6 +218,7 @@ def answer_batch_artifact_hashes() -> dict[str, str]:
 @dataclass(frozen=True)
 class PreparedBatchedPreparationReport(PreparedPreparationReport):
     answer_batches: tuple[PreparationAnswerBatch, ...]
+    followups_enabled: bool = False
 
 
 def prepare_batched_preparation_report(
@@ -216,6 +232,9 @@ def prepare_batched_preparation_report(
 ):
     processing = snapshot.plan.model_consent.processing
     hashes = answer_batch_artifact_hashes()
+    followups_enabled = processing.prompt_sha256 == hashes["prompt_version"]
+    if not followups_enabled:
+        hashes = answer_batch_artifact_hashes(legacy=True)
     if (
         snapshot.plan.status != "confirmed"
         or snapshot.preparation != context.binding
@@ -252,7 +271,9 @@ def prepare_batched_preparation_report(
                 "detail": answer.detail,
             }
     document = {**base.document, "preparation": preparation}
-    payload = _batch_envelope(document, config)
+    payload = _batch_envelope(
+        document, config, prompt=SYSTEM_PROMPT if followups_enabled else LEGACY_SYSTEM_PROMPT
+    )
     if len(payload) > config.max_request_bytes:
         raise GenerationError("model_input_too_large", outcome="not_sent")
     if len(payload) > budget.max_input_bytes:
@@ -264,7 +285,17 @@ def prepare_batched_preparation_report(
         hashlib.sha256(payload).hexdigest(),
         context,
         batches,
+        followups_enabled,
     )
+
+
+def _review_followup_actions(actions: list[str], eligible: bool) -> list[str]:
+    regular = [action for action in actions if not action.startswith(FOLLOWUP_PREFIX)]
+    if eligible and regular:
+        question = next((action for action in actions if followup_prompt(action)), None)
+        if question:
+            regular.append(question)
+    return regular or ["复盘这项岗位要求，并准备一个可说明的实例。"]
 
 
 def draft_batched_preparation_report(
@@ -295,10 +326,21 @@ def draft_batched_preparation_report(
         answered_lines=frozenset(answers),
     )
     body = draft.body["preparation"]
-    for section in body["sections"]:
+    remaining = 2
+    for index, section in enumerate(body["sections"]):
         for item in section["items"]:
             answer = answers.get(item["requirement_line"])
             if answer is not None:
                 item["answer_status"] = answer.status
+            if prepared.followups_enabled:
+                item["actions"] = _review_followup_actions(
+                    item["actions"],
+                    index == 0
+                    and remaining > 0
+                    and answer is not None
+                    and answer.status == "has_experience"
+                    and bool(answer.detail),
+                )
+                remaining -= sum(bool(followup_prompt(action)) for action in item["actions"])
     PreparationReport.model_validate_json(canonical_bytes(body))
     return ReportDraft(draft.body, draft.claims)

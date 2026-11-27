@@ -316,6 +316,8 @@ export type CreatePreparationPlanInput = {
   deliverables: PreparationDeliverable[];
   time_budget_seconds: 600 | 1200;
   memory_references?: MemoryReference[];
+  followup_task_id?: string;
+  followup_answers?: Array<{ line: number; answer: string }>;
 };
 
 export type PreparationMemoryCopy = MemoryReference & ProfileFact;
@@ -336,6 +338,9 @@ export type PreparationPlanReceipt = {
     deliverables: PreparationDeliverable[];
     time_budget_seconds: 600 | 1200;
     memory_selection?: PreparationMemoryCopy[];
+    followup_task_id?: string;
+    followup_answers?: Array<{ line: number; answer: string }>;
+    followup_questions?: Array<{ line: number; prompt: string }>;
     generation: { kind: "deterministic_saved_text_comparison"; external_processing: false; interpretation: "not_mentioned_means_unknown" };
   };
   digest: string;
@@ -467,6 +472,8 @@ export async function createPreparationPlan(input: CreatePreparationPlanInput): 
       snapshot.role.sha256 !== input.role_sha256 || snapshot.profile.revision !== input.profile_revision ||
       snapshot.profile.sha256 !== input.profile_sha256 || snapshot.time_budget_seconds !== input.time_budget_seconds ||
       snapshot.decisions_sha256 !== input.decisions_sha256 ||
+      snapshot.followup_task_id !== input.followup_task_id ||
+      JSON.stringify((snapshot.followup_answers ?? []).map(({ line, answer }) => ({ line, answer }))) !== JSON.stringify(input.followup_answers ?? []) ||
       JSON.stringify(preparationMemoryReferences(snapshot.memory_selection)) !== JSON.stringify((input.memory_references ?? []).map(({ id, revision }) => ({ id, revision }))) ||
       JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables)) {
     throw new Error("面试准备草案版本与本次设置不一致");

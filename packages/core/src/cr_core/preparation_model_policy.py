@@ -92,8 +92,14 @@ def load_preparation_model_policy(
         if policy.config.provider != "siliconflow":
             raise ValueError("policy_provider_retired")
         artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)
-        if artifact_hashes is None or any(
-            getattr(policy.config, key) != digest for key, digest in artifact_hashes().items()
+        if artifact_hashes is None:
+            raise ValueError("policy_artifacts_changed")
+        candidates = [artifact_hashes()]
+        if policy.config.adapter_version == BATCH_ADAPTER_VERSION:
+            candidates.append(answer_batch_artifact_hashes(legacy=True))
+        if not any(
+            all(getattr(policy.config, key) == digest for key, digest in candidate.items())
+            for candidate in candidates
         ):
             raise ValueError("policy_artifacts_changed")
         return policy

@@ -179,6 +179,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && !loadError && role ? <>
       <div className="setup-workspace">
       <section className="setup-form" aria-label="准备设置">
+      {receipt?.snapshot.followup_answers?.length ? <p role="status">
+        新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
+      </p> : null}
       <fieldset className="setup-choice-group" disabled={saving || Boolean(receipt)}>
         <legend>需要哪些产出</legend><p className="setup-field-hint">可多选，至少选择一项。</p>
         <div className="setup-deliverables">{PREPARATION_OUTPUTS.map((item) => <label className="setup-deliverable" key={item.id}>

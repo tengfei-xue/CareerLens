@@ -66,7 +66,10 @@ def _heading(line: str) -> str:
 def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int = 0) -> dict:
     text = unicodedata.normalize("NFC", text.replace("\r\n", "\n").replace("\r", "\n"))
     text = "".join(
-        c for c in text if c in "\n\t" or unicodedata.category(c) not in {"Cc", "Cf"}
+        # PDF font maps can emit isolated surrogate code units that cannot be encoded as UTF-8.
+        c
+        for c in text
+        if c in "\n\t" or unicodedata.category(c) not in {"Cc", "Cf", "Cs"}
     ).strip()
     if not text or not any(c.isalnum() for c in text):
         raise ResumeImportError("resume_no_text")

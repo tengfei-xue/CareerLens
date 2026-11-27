@@ -94,7 +94,7 @@ export default function RolePreparationPage() {
       subtitle="每个岗位分别与个人背景对照，帮助你确定下一步准备重点。" />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
     {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href={profileHref}>完善个人背景</Link>}>
-      保存工作、项目或学习经历后，系统才能逐项对照岗位要求。
+      保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
     </EmptyState> : null}
     {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>
       该岗位可能已归档或已删除，请从目标岗位列表重新选择。
@@ -176,7 +176,7 @@ export default function RolePreparationPage() {
                 {unmentioned.length ? <p>未提及：{unmentioned.join("、")}</p> : null}
                 {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}>
                   <Link href={profileHref}>{entry.title}</Link>
-                  {entry.excerpt ? <p className="role-profile-excerpt">{entry.excerpt}</p> : null}
+                  {entry.excerpt ? <details className="role-profile-excerpt"><summary>查看相关内容</summary><p>{entry.excerpt}</p></details> : null}
                 </li>)}</ul> : <p>可补充个人背景后再次查看</p>}
               </div>
               {decision ? <RequirementDecisionEditor

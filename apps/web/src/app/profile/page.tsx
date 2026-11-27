@@ -14,7 +14,7 @@ type SaveIdentity = { revision: number; payload: string; requestId: string };
 const sections: Array<{ id: Section; label: string }> = [
   { id: "work", label: "工作经历" },
   { id: "projects", label: "项目经历" },
-  { id: "learning", label: "学习经历" },
+  { id: "learning", label: "教育经历" },
 ];
 
 function newEntry(): ProfileEntry {
@@ -76,6 +76,7 @@ export default function ProfilePage({ searchParams }: {
 
   const entries = useMemo(() => draft?.[section] ?? [], [draft, section]);
   const dirty = snapshot && draft ? JSON.stringify(snapshot.content) !== JSON.stringify(draft) : false;
+  const sectionLabel = sections.find((item) => item.id === section)?.label ?? "经历";
 
   function editEntry(entry: ProfileEntry | null) {
     setEditor({ section, entry: entry ? { ...entry } : newEntry() });
@@ -142,17 +143,14 @@ export default function ProfilePage({ searchParams }: {
         <div>
           <p className="profile-kicker">{returnHref ? <Link href={returnHref} onNavigate={(event) => {
             if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
-          }}>{preparationHref ? "返回面试准备" : "返回岗位对照"}</Link> : "职业资料"}</p>
+          }}>{preparationHref ? "返回面试准备" : "返回岗位对照"}</Link> : null}</p>
           <h1>个人背景</h1>
           <p className="profile-subtitle">维护你的经历，让面试准备更贴合你。</p>
         </div>
         <div className="profile-heading-actions">
           <span className="profile-updated"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
-          <button className="btn btn-secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
+          <button className="btn btn-primary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
-          </button>
-          <button className="btn btn-primary" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}>
-            <Icon name="plus" size={16} /> 添加经历
           </button>
         </div>
       </header>
@@ -162,45 +160,39 @@ export default function ProfilePage({ searchParams }: {
 
       {dirty ? <p className="profile-import-hint">请先保存当前修改，再导入简历。</p> : null}
       <fieldset className="profile-editable" disabled={saving}>
+      <section className="profile-section profile-basics" aria-labelledby="profile-basics">
+        <div className="profile-section-head"><h2 id="profile-basics">基本信息</h2><button className="btn btn-secondary" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}><Icon name="person" size={16} /> 编辑基本信息</button></div>
+        <dl><div><dt>所在城市</dt><dd>{draft?.basics.city || "尚未填写"}</dd></div><div><dt>求职方向</dt><dd>{draft?.basics.target || "尚未填写"}</dd></div><div className="profile-summary-line"><dt>职业概况</dt><dd>{draft?.basics.summary || "尚未填写"}</dd></div></dl>
+      </section>
       <section className="profile-section" aria-labelledby="profile-experiences">
         <div className="profile-section-head">
-          <div><p className="profile-kicker">经历</p><h2 id="profile-experiences">我的经历</h2></div>
-          <button className="btn btn-primary profile-add-mobile" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加经历</button>
+          <h2 id="profile-experiences">我的经历</h2>
+          <button className="btn btn-secondary" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</button>
         </div>
         <div className="profile-tabs" role="tablist" aria-label="经历类型">
           {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span>{draft?.[item.id].length ?? 0}</span></button>)}
         </div>
         {loading ? <div className="profile-loading" role="status">正在读取个人背景…</div> : null}
-        {!loading && !error && entries.length === 0 ? <div className="profile-empty"><h3>还没有{sections.find((item) => item.id === section)?.label}</h3><p>添加一段相关经历，之后可以在准备过程中随时补充和修改。</p><button className="btn btn-secondary" type="button" onClick={() => editEntry(null)}><Icon name="plus" size={16} /> 添加经历</button></div> : null}
+        {!loading && !error && entries.length === 0 ? <div className="profile-empty"><h3>还没有{sectionLabel}</h3><p>可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
         {!loading && entries.length > 0 ? <div className="profile-entry-list">{entries.map((item) => <article className="profile-entry" key={item.id}>
           <div className="profile-entry-mark" aria-hidden="true"><Icon name={section === "work" ? "briefcase" : section === "projects" ? "overview" : "file"} size={20} /></div>
           <div className="profile-entry-title"><h3>{item.title || "未命名经历"}</h3><p>{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>
           <p className="profile-entry-description">{item.description || "尚未填写经历描述"}</p>
           <div className="profile-entry-actions"><button className="btn btn-secondary" type="button" onClick={() => editEntry(item)}>编辑</button><button className="btn btn-quiet-danger" type="button" onClick={() => removeEntry(item)}>删除</button></div>
         </article>)}</div> : null}
-        <button className="profile-add-row" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sections.find((item) => item.id === section)?.label}</button>
       </section>
 
-      <div className="profile-lower-grid">
-        <section className="profile-section profile-basics">
-          <div className="profile-section-head"><div><p className="profile-kicker">概况</p><h2>基本信息</h2></div><button className="btn btn-secondary" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}><Icon name="person" size={16} /> 编辑</button></div>
-          <dl><div><dt>所在城市</dt><dd>{draft?.basics.city || "尚未填写"}</dd></div><div><dt>期望方向</dt><dd>{draft?.basics.target || "尚未填写"}</dd></div><div className="profile-summary-line"><dt>职业概况</dt><dd>{draft?.basics.summary || "补充一段职业概况，帮助系统更好理解你的经历。"}</dd></div></dl>
-          <p className="profile-reuse-note"><Icon name="info" size={15} /> 个人背景会用于后续的面试准备。</p>
-        </section>
-        <section className="profile-section profile-recent">
-          <div className="profile-section-head"><div><h2>最近更新</h2></div></div>
-          {changes.length ? (
+      {changes.length ? <details className="profile-section profile-recent">
+          <summary className="profile-section-head">最近更新</summary>
             <ol className="profile-change-list">
               {changes.slice(0, 5).map((change) => (
                 <li key={change.revision}>
-                  <span>{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.join("、") || "个人背景"}`}</span>
+                  <span>{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</span>
                   <time dateTime={change.created_at}>{formatDate(change.created_at)}</time>
                 </li>
               ))}
             </ol>
-          ) : <p className="profile-recent-empty">保存个人背景后，更新记录会显示在这里。</p>}
-        </section>
-      </div>
+        </details> : null}
 
       </fieldset>
       <footer className="profile-savebar"><span>{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span><button className="btn btn-primary" type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</button></footer>

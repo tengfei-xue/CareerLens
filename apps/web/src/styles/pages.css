@@ -1468,6 +1468,9 @@
 .profile-updated { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; color: var(--ink-secondary); font-size: 12px; white-space: nowrap; }
 .profile-coming { margin-left: 4px; padding: 2px 5px; border: 1px solid var(--line); border-radius: 2px; color: var(--ink-muted); font-size: 10px; }
 .profile-section { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+.profile-editable > .profile-section + .profile-section { margin-top: 16px; }
+.profile-recent > summary { display: list-item; cursor: pointer; font-weight: 600; }
+.profile-entry-list { overflow-wrap: anywhere; }
 .profile-section-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 24px 14px; }
 .profile-section-head h2 { margin: 0; color: var(--ink); font-size: 20px; line-height: 1.3; font-weight: 600; }
 .profile-section-head .profile-kicker { margin-bottom: 3px; }
@@ -1995,8 +1998,6 @@
 .career-intent-main strong { color:var(--ink); font-size:var(--text-16); font-weight:var(--weight-section); }
 .career-intent-separator { color:var(--line-strong); }
 .career-intent > .link-action { flex:none; }
-.role-background-summary { display:flex; gap:12px; margin:10px 0 18px; color:var(--ink-secondary); font-size:var(--text-13); line-height:1.55; }
-.role-background-summary span { flex:none; color:var(--ink-muted); }
 .roles-workspace .callout { margin:12px 0 18px; }
 .roles-workspace .callout > strong { flex-shrink:0; }
 .roles-workspace .callout a { margin-left:8px; font-weight:var(--weight-section); }

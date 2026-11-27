@@ -332,7 +332,6 @@ function RolesWorkspace() {
   const target = profile?.basics.target.trim();
   const confirmedTarget = jobIntent?.status === "confirmed" ? jobIntent.target ?? "" : "";
   const displayedTarget = confirmedTarget || target;
-  const background = profile?.basics.summary.trim() || profile?.work[0]?.description.trim();
 
   return (
     <div className="roles-workspace">
@@ -349,7 +348,6 @@ function RolesWorkspace() {
         </div>
         <Link className="link-action" href="/profile">调整个人背景</Link>
       </section>
-      {profileReady && background ? <p className="role-background-summary"><span>个人背景</span>{background}</p> : null}
       {profileReady && !profile && !profileUnavailable ? <Callout tone="warning" title="先完善个人背景">系统需要了解你的经历和求职方向，才能推荐相关岗位并整理每个岗位的准备重点。<Link href="/profile">完善个人背景</Link></Callout> : null}
       {profileReady && profileUnavailable ? <Callout tone="warning" title="暂时无法读取个人背景">岗位仍可手动添加。个人背景服务恢复后，系统才能结合你的经历整理岗位建议。<Link href="/profile">打开个人背景</Link></Callout> : null}
 

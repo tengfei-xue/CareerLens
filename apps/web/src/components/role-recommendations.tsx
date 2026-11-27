@@ -299,7 +299,7 @@ export default function RoleRecommendations({
             <strong>{candidate.target}</strong>
             <ul>
               {candidate.evidence.map((evidence, index) => <li key={`${evidence.section}-${evidence.title}-${index}`}>
-                {evidence.section === "basics" ? "基本信息" : evidence.section === "work" ? "工作经历" : evidence.section === "projects" ? "项目经历" : "学习经历"} · {evidence.title}
+                {evidence.section === "basics" ? "基本信息" : evidence.section === "work" ? "工作经历" : evidence.section === "projects" ? "项目经历" : "教育经历"} · {evidence.title}
                 {evidence.matched_terms.length ? <span className="muted">（{evidence.matched_terms.join("、")}）</span> : null}
               </li>)}
             </ul>

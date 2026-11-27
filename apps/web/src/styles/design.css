@@ -1956,16 +1956,16 @@ blockquote pre {
 /* ---------------- comparison matrix (S04) ---------------- */
 
 .role-match-page { max-width: 1280px; margin: 0 auto; }
-.role-match-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; align-items: start; }
+.role-match-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .role-match-index, .role-match-detail { min-width: 0; border: 1px solid var(--line); background: var(--paper); }
-.role-match-index { padding: 20px 14px 14px; }
-.role-match-index h2 { margin: 0 10px 14px; color: var(--ink); font-size: 19px; }
-.role-match-index-item { display: grid; gap: 5px; margin: 0 4px 4px; padding: 13px 12px; border-left: 3px solid transparent; color: var(--ink); text-decoration: none; }
+.role-match-index { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 10px 14px; }
+.role-match-index h2 { flex: none; margin: 0 8px 0 0; color: var(--ink); font-size: 16px; }
+.role-match-index-item { display: grid; flex: 0 1 250px; min-width: 180px; gap: 5px; padding: 9px 12px; border-left: 3px solid transparent; color: var(--ink); text-decoration: none; }
 .role-match-index-item:hover { background: var(--surface-row); }
 .role-match-index-item[data-active="true"] { border-left-color: var(--action); background: var(--action-tint); }
 .role-match-index-item strong { font-size: 15px; line-height: 1.35; }
 .role-match-index-item span { color: var(--secondary); font-size: 13px; }
-.role-match-add { display: inline-flex; margin: 12px 10px 2px; color: var(--action); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
+.role-match-add { flex: none; margin-left: auto; color: var(--action); font-size: 13px; font-weight: 600; text-underline-offset: 3px; }
 .role-match-detail { padding: 24px 28px 28px; }
 .role-match-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
 .role-match-heading h2 { margin: 0; color: var(--ink); font-size: clamp(22px, 2.2vw, 30px); line-height: 1.2; }
@@ -2044,11 +2044,9 @@ blockquote pre {
 .role-comparison-loading { min-height: 140px; display: grid; place-items: center; color: var(--secondary); }
 
 @media (max-width: 900px) {
-  .role-match-layout { grid-template-columns: minmax(0, 1fr); }
-  .role-match-index { padding: 14px 10px 10px; }
-  .role-match-index h2 { margin: 2px 8px 8px; font-size: 17px; }
-  .role-match-index-item { display: inline-grid; width: calc(50% - 8px); vertical-align: top; margin: 0 3px 5px; padding: 11px 9px; }
-  .role-match-add { margin: 10px 8px 2px; }
+  .role-match-index { padding: 10px 8px; }
+  .role-match-index h2 { font-size: 15px; }
+  .role-match-index-item { min-width: 160px; padding: 9px; }
   .role-requirement-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 }
 

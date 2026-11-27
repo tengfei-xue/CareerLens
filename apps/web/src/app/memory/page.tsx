@@ -17,7 +17,7 @@ const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
   profile_target: "个人背景 · 求职方向",
   profile_work: "个人背景 · 工作经历",
   profile_project: "个人背景 · 项目经历",
-  profile_learning: "个人背景 · 学习经历",
+  profile_learning: "个人背景 · 教育经历",
   task_answer: "任务经历 · 已提交的回答",
 };
 const FACT_PROVENANCE: Record<MemoryFact["provenance_kind"], string> = {
@@ -25,7 +25,7 @@ const FACT_PROVENANCE: Record<MemoryFact["provenance_kind"], string> = {
   profile_target: "个人背景 · 求职方向",
   profile_work: "个人背景 · 工作经历",
   profile_project: "个人背景 · 项目经历",
-  profile_learning: "个人背景 · 学习经历",
+  profile_learning: "个人背景 · 教育经历",
   task_answer: "任务经历 · 已提交的回答",
 };
 

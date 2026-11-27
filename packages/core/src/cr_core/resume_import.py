@@ -31,13 +31,35 @@ _HEADINGS = {
         "工作经验",
         "实习经历",
         "实习经验",
+        "实习实践",
+        "职业经历",
         "任职经历",
         "work experience",
         "employment",
         "experience",
     ),
-    "projects": ("项目经历", "项目经验", "实践经历", "个人项目", "projects", "project experience"),
-    "learning": ("教育背景", "教育经历", "学习经历", "培训经历", "education", "training"),
+    "projects": (
+        "项目经历",
+        "项目经验",
+        "实践经历",
+        "个人项目",
+        "代表项目",
+        "重点项目",
+        "projects",
+        "project experience",
+        "portfolio",
+    ),
+    "learning": (
+        "教育背景",
+        "教育经历",
+        "学习经历",
+        "培训经历",
+        "求学背景",
+        "学历背景",
+        "education",
+        "academic background",
+        "training",
+    ),
     "unassigned": (
         "专业技能",
         "技能清单",
@@ -57,10 +79,26 @@ _PERIOD = re.compile(
     r"(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?\s*(?:至|到|[-–—~～])\s*(?:(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?|至今|现在|present|now)",
     re.I,
 )
+_ENTRY_PARTS = re.compile(r"\s*[|｜·•]\s*")
+_EDUCATION_SIGNAL = re.compile(
+    r"(?:大学|学院|本科|专科|硕士|博士|研究生|学士|学位|university|college|bachelor|ph\.?d)",
+    re.I,
+)
 
 
 def _heading(line: str) -> str:
-    return re.sub(r"\s+", " ", line.strip(" #*_-：:\t")).casefold()
+    value = line.strip(" #*_-：:\t")
+    value = re.sub(r"^(?:\d{1,2}|[一二三四五六七八九十]+)\s*[./、)）:：-]+\s*", "", value)
+    return re.sub(r"\s+", " ", value).casefold()
+
+
+def _resume_section(line: str, sections: dict[str, str]) -> tuple[str, str] | None:
+    heading, *content = re.split(r"[:：]", line, maxsplit=1)
+    kind = sections.get(_heading(heading))
+    if kind is not None:
+        return kind, content[0].strip() if content else ""
+    full_heading = sections.get(_heading(line))
+    return (full_heading, "") if full_heading is not None else None
 
 
 def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int = 0) -> dict:
@@ -79,7 +117,7 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
     blocks: list[dict] = []
     current: list[str] = []
     kind = "unassigned"
-    label = "待核对内容"
+    entry_kind = kind
     basics = {"city": "", "target": "", "summary": ""}
 
     def flush():
@@ -95,13 +133,25 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             if not part:
                 continue
             first_line = part.splitlines()[0].lstrip("-*• ")
+            parts = _ENTRY_PARTS.split(first_line)
             period = _PERIOD.search(part)
+            title = first_line
+            organization = ""
+            if (
+                entry_kind in {"work", "learning"}
+                and len(parts) == 3
+                and _PERIOD.fullmatch(parts[2])
+            ):
+                organization = parts[0][:160]
+                title = parts[1][:160]
+            elif len(title) > 160:
+                title = "待核对内容"
             blocks.append(
                 {
                     "id": str(uuid5(NAMESPACE_URL, f"resume:{digest}:{len(blocks)}:{part}")),
-                    "section": kind,
-                    "title": (first_line if len(first_line) <= 160 else label),
-                    "organization": "",
+                    "section": entry_kind,
+                    "title": title,
+                    "organization": organization,
                     "period": period.group(0)[:80] if period else "",
                     "description": part,
                 }
@@ -112,10 +162,13 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
 
     for line in text.splitlines():
         line = line.strip()
-        normalized = _heading(line)
-        if normalized in sections:
+        matched_section = _resume_section(line, sections)
+        if matched_section:
             flush()
-            kind, label = sections[normalized], line.strip("#* ：:")
+            kind, inline = matched_section
+            entry_kind = kind
+            if inline:
+                current.append(inline)
             continue
         for field, prefix, limit in (
             ("city", r"(?:所在城市|现居地|现居城市|当前城市|城市|location)", 80),
@@ -128,11 +181,23 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             match = re.fullmatch(prefix + r"\s*[:：]\s*(\S.*)", line, re.I)
             if match and not basics[field] and len(match.group(1)) <= limit:
                 basics[field] = match.group(1)
-        # A dated entry or a blank line separates experiences without discarding its text.
-        if not line or (current and _PERIOD.search(line) and len("\n".join(current)) > 120):
+        if not line:
+            if current and any(_PERIOD.search(item) for item in current[:2]):
+                if current[-1]:
+                    current.append("")
+            else:
+                flush()
+            continue
+        dated_header = len(line) <= 160 and _PERIOD.search(line)
+        if dated_header and current:
             flush()
-        if line:
-            current.append(line)
+        if not current:
+            entry_kind = (
+                "learning"
+                if dated_header and kind == "unassigned" and _EDUCATION_SIGNAL.search(line)
+                else kind
+            )
+        current.append(line)
     flush()
     return {
         "schema_version": "resume-preview-v1",

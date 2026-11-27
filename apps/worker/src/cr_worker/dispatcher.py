@@ -17,6 +17,8 @@ from cr_core.research.tasks import dispatch_one, schedule_expired_research_deliv
 from cr_core.sources.jobs.storage import dispatch_one_discovery
 from cr_core.tenancy import WorkspaceContext
 
+from cr_worker.queues import JOB_DISCOVERY_QUEUE
+
 logger = logging.getLogger("cr.worker.dispatcher")
 POLL_INTERVAL_SECONDS = 1
 ERROR_RETRY_SECONDS = 5
@@ -138,7 +140,7 @@ def main() -> None:
         celery_app.send_task(
             "cr.jobs.discover",
             args=[payload],
-            queue="cr-infrastructure",
+            queue=JOB_DISCOVERY_QUEUE,
             retry=False,
         )
 

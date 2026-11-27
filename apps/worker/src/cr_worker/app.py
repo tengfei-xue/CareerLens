@@ -2,6 +2,7 @@ from celery import Celery
 from cr_core.config import get_settings
 
 from cr_worker.presence import TaskWorkerPresence
+from cr_worker.queues import TASK_ROUTES
 
 settings = get_settings()
 app = Celery(
@@ -15,6 +16,7 @@ app.conf.update(
     result_serializer="json",
     accept_content=["json"],
     task_default_queue="cr-infrastructure",
+    task_routes=TASK_ROUTES,
     worker_prefetch_multiplier=1,
     broker_connection_retry_on_startup=True,
     broker_connection_timeout=3,

@@ -99,6 +99,18 @@ services:
       timeout: 10s
       retries: 10
 
+  job-discovery-worker:
+    <<: *python
+    command: ["celery", "-A", "cr_worker.app:app", "worker", "--queues=cr-job-discovery", "--loglevel=WARNING", "--concurrency=1", "--hostname=cr-job-discovery@%h", "--without-gossip", "--without-mingle"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination=cr-job-discovery@$$HOSTNAME --timeout 5"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
   dispatcher:
     <<: *python
     environment:

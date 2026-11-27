@@ -253,14 +253,18 @@
   overflow-wrap: anywhere;
 }
 
+.overview-current-copy p { margin: 6px 0 0; }
 .overview-current-body > .btn { flex: none; }
 
 .overview-workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
+
+.overview-followup-column { display: grid; gap: 16px; min-width: 0; }
+.overview-followup-column > .panel + .panel { margin-top: 0; }
 
 .overview-workspace-grid .panel-head { padding: 16px 20px 8px; }
 .overview-workspace-grid .panel-body { padding: 0 20px 14px; }
@@ -284,18 +288,6 @@
 
 .overview-plan-empty .link-action { flex: none; white-space: nowrap; }
 
-.overview-empty {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.overview-empty p { margin: 0; color: var(--ink); font-size: var(--text-13); }
-.overview-empty .btn { flex: none; }
-
 .overview-workspace .panel-empty { color: var(--ink-secondary); }
 
 .overview-workspace .panel { box-shadow: none; }
@@ -314,9 +306,8 @@
   .overview-journey-step { min-width: 0; gap: 4px; }
   .overview-journey-step > a { flex-direction: column; gap: 5px; text-align: center; font-size: var(--text-12); }
   .overview-journey-arrow { display: none; }
-  .overview-current-body, .overview-empty { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .overview-current-body { align-items: flex-start; flex-direction: column; gap: 16px; }
   .overview-current-body > .btn { width: 100%; justify-content: center; }
-  .overview-empty .btn { width: 100%; justify-content: center; }
   .overview-plan-empty { align-items: flex-start; flex-direction: column; gap: 4px; }
   .overview-workspace-grid .panel-head { padding: 14px 16px 8px; }
   .overview-workspace-grid .panel-body { padding: 0 16px 12px; }
@@ -2324,7 +2315,7 @@
 .report-plan-action p { flex-basis: 100%; font-size: var(--text-13); line-height: 1.6; margin: 0; max-width: 60ch; }
 .report-plan-action [role="status"] { color: var(--success); }
 .report-plan-action [role="alert"] { color: var(--danger); }
-.overview-schedule .tabs { margin: 0 0 12px; }
+.overview-schedule .tabs { margin: 0 0 12px; padding: 0; overflow: visible; }
 .overview-schedule p { line-height: 1.7; }
 .overview-schedule-list { list-style: none; margin: 16px 0; padding: 0; }
 .overview-schedule-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line-quiet); }

@@ -48,8 +48,12 @@ export default function AccountMenu() {
     if (event.currentTarget.open && !logoutActive.current) check();
     else if (!oidc) active.current?.abort();
   }}>
-    <summary aria-label="账户菜单"><span className="rail-avatar" aria-hidden="true">{oidc ? <Icon name="person" size={17} /> : "本"}</span><Icon name="chevron" size={14} /></summary>
-    <div className="account-menu-content"><p>{oidc ? "账户" : "本机工作区"}</p>
+    <summary aria-label="账户菜单">
+      <span className="rail-avatar" aria-hidden="true"><Icon name="person" size={17} /></span>
+      {oidc ? null : <span className="account-mode-label">本机验收</span>}
+      <Icon name="chevron" size={14} />
+    </summary>
+    <div className="account-menu-content"><p>{oidc ? "账户" : "当前使用本机测试身份，无需登录。"}</p>
       {(!oidc || state === "allowed" || state === "denied") ? <Link href="/settings">个人设置</Link> : null}
       {state === "checking" ? <p role="status">{oidc ? "正在检查登录状态…" : "正在检查管理权限…"}</p> : null}
       {state === "allowed" ? <Link href="/admin/operations">管理员控制台</Link> : null}

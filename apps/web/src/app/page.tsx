@@ -84,7 +84,18 @@ export default function OverviewPage() {
         <button className="btn btn-secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</button>
       }>请检查连接后重试。</ErrorNotice> : !overview ?
         <Panel title="准备任务"><LoadingRegion label="正在读取准备任务…" /></Panel> : !current ?
-        <section className="overview-empty" aria-label="开始面试准备"><p>还没有准备任务</p></section> : null}
+        <section className="panel overview-current-task" aria-labelledby="overview-empty-heading">
+          <div className="panel-head">
+            <h2 className="panel-title" id="overview-empty-heading">当前准备任务</h2>
+          </div>
+          <div className="overview-current-body">
+            <div className="overview-current-copy">
+              <h3>还没有准备任务</h3>
+              <p className="tiny muted">选择一个目标岗位，开始整理这次面试的准备内容。</p>
+            </div>
+            <Link className="btn btn-secondary" href="/roles">查看目标岗位<Icon name="chevron" size={14} /></Link>
+          </div>
+        </section> : null}
 
       {current ? (
         <section className="panel overview-current-task" aria-labelledby="overview-current-heading">
@@ -113,36 +124,38 @@ export default function OverviewPage() {
           <ScheduleOverview />
         </Panel>
 
-        <Panel title="待你确认" headAction={<Link className="section-link" href="/research/history">查看准备任务 <Icon name="chevron" size={13} /></Link>}>
-          {overview?.waiting.length ? (
-            <ul className="decision-list">
-              {overview.waiting.map((row) => (
-                <li key={row.task_id} className="decision-item">
-                  <span className="decision-mark" aria-hidden="true"><Icon name="file" size={16} /></span>
-                  <span className="decision-copy">
-                    <strong>{row.goal}</strong>
-                    <small>{row.pending_action === "confirmation" ? "任务方案等待你确认" : "准备任务需要你补充信息"}</small>
-                  </span>
-                  <Link className="btn btn-primary btn-sm" href={primaryAction(row).href}>去处理</Link>
-                </li>
-              ))}
-            </ul>
-          ) : overview ? <p className="panel-empty">当前没有待确认事项</p> : null}
-        </Panel>
+        <div className="overview-followup-column">
+          <Panel title="待你确认" headAction={<Link className="section-link" href="/research/history">查看准备任务 <Icon name="chevron" size={13} /></Link>}>
+            {overview?.waiting.length ? (
+              <ul className="decision-list">
+                {overview.waiting.map((row) => (
+                  <li key={row.task_id} className="decision-item">
+                    <span className="decision-mark" aria-hidden="true"><Icon name="file" size={16} /></span>
+                    <span className="decision-copy">
+                      <strong>{row.goal}</strong>
+                      <small>{row.pending_action === "confirmation" ? "任务方案等待你确认" : "准备任务需要你补充信息"}</small>
+                    </span>
+                    <Link className="btn btn-primary btn-sm" href={primaryAction(row).href}>去处理</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : overview ? <p className="panel-empty">当前没有待确认事项</p> : null}
+          </Panel>
 
-        <Panel title="已生成成果" headAction={<Link className="section-link" href="/results">查看我的成果 <Icon name="chevron" size={13} /></Link>}>
-          {overview?.results.length ? (
-            <ul className="decision-list">
-              {overview.results.map((row) => (
-                <li key={row.task_id} className="decision-item">
-                  <span className="decision-mark" aria-hidden="true"><Icon name="file" size={16} /></span>
-                  <span className="decision-copy"><strong>{row.goal}</strong><small>最近更新 {when(row.updated_at)}</small></span>
-                  <Link className="btn btn-secondary btn-sm" href={`/research/${row.task_id}/report`}>查看成果</Link>
-                </li>
-              ))}
-            </ul>
-          ) : overview ? <p className="panel-empty">还没有已生成的准备成果</p> : null}
-        </Panel>
+          <Panel title="已生成成果" headAction={<Link className="section-link" href="/results">查看我的成果 <Icon name="chevron" size={13} /></Link>}>
+            {overview?.results.length ? (
+              <ul className="decision-list">
+                {overview.results.map((row) => (
+                  <li key={row.task_id} className="decision-item">
+                    <span className="decision-mark" aria-hidden="true"><Icon name="file" size={16} /></span>
+                    <span className="decision-copy"><strong>{row.goal}</strong><small>最近更新 {when(row.updated_at)}</small></span>
+                    <Link className="btn btn-secondary btn-sm" href={`/research/${row.task_id}/report`}>查看成果</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : overview ? <p className="panel-empty">还没有已生成的准备成果</p> : null}
+          </Panel>
+        </div>
       </div>
     </div>
   );

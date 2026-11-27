@@ -152,6 +152,7 @@ def _extract(data: bytes, file_format: Format) -> dict:
         if not data.startswith(b"%PDF-"):
             raise ResumeImportError("resume_invalid_pdf")
         from pypdf import PdfReader, apply_configuration
+        from pypdf.errors import PdfReadError
 
         # This module is called in a disposable process, never changes global API settings.
         apply_configuration(
@@ -167,12 +168,12 @@ def _extract(data: bytes, file_format: Format) -> dict:
             jbig2dec_binary=None,
         )
         try:
-            reader = PdfReader(
-                io.BytesIO(data),
-                strict=True,
-                root_object_recovery_limit=100,
-                xref_stream_maximum_entries=100000,
-            )
+            limits = {"root_object_recovery_limit": 100, "xref_stream_maximum_entries": 100000}
+            try:
+                reader = PdfReader(io.BytesIO(data), strict=True, **limits)
+            except PdfReadError:
+                # Some exporters write recoverable cross-reference offsets.
+                reader = PdfReader(io.BytesIO(data), strict=False, **limits)
             if reader.is_encrypted:
                 raise ResumeImportError("resume_encrypted")
             if not 1 <= len(reader.pages) <= MAX_PAGES:

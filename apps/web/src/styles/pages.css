@@ -2190,7 +2190,23 @@
 .setup-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .setup-footer > :first-child { margin-right: auto; }
 .setup-footer button:disabled { cursor: not-allowed; opacity: .55; }
+.setup-workspace { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.setup-form, .setup-context { min-width: 0; padding: 24px; border: 1px solid var(--line); background: var(--paper); }
+.setup-form .setup-deliverables { grid-template-columns: minmax(0, 1fr); }
+.setup-form :is(.setup-field-hint, .setup-validation, .setup-duration-options) { margin-left: 0; }
+.setup-form .setup-duration-option { min-width: 0; flex: 1; }
+.setup-form .setup-footer > :first-child { margin-right: 0; }
+.setup-form .setup-footer { flex-wrap: wrap; }
+.setup-context { background: var(--surface-row); overflow-wrap: anywhere; }
+.setup-context h2 { margin: 0; color: var(--ink); font-size: var(--text-16); font-weight: var(--weight-section); }
+.setup-context > section { margin-top: 22px; }
+.setup-context .setup-role-title { display: grid; gap: 3px; }
+.setup-context .setup-focus-list li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 0; }
+.setup-context .setup-focus-list small { grid-column: 1; }
+.setup-context-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; font-size: var(--text-13); }
 @media (max-width: 760px) {
+  .setup-workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .setup-form, .setup-context { padding: 16px; }
   .setup-deliverables { grid-template-columns: minmax(0, 1fr); }
   .setup-deliverable { padding: 12px; }
   .setup-focus-list li { grid-template-columns: 10px minmax(0, 1fr); gap: 6px 10px; }
@@ -2208,6 +2224,7 @@
   .setup-saved-receipt code { grid-column: 2; }
   .setup-footer { flex-wrap: wrap; }
   .setup-footer > :first-child { flex-basis: 100%; margin-right: 0; }
+  .setup-form .setup-footer > :first-child { flex-basis: auto; }
 }
 
 /* S05 / S06: 1440 - 224 rail - 2×36 gutters = 1144px; sheet capped at 1080px.

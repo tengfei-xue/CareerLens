@@ -20,7 +20,7 @@ import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContex
 function requestMessage(error: unknown): string {
   if (error instanceof RoleApiError || error instanceof ApiError) {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，准备草案与选择已保存。请稍后重试生成方案。";
-    if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "当前资料库还没有可用于这个岗位的相关资料。草案已保存，可稍后重试；暂时无法生成执行方案。";
+    if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。可以前往学习资料查看可用于准备的内容，之后返回这份草案继续。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
     if (error.code === "MEMORY_REUSE_DISABLED") return "记忆复用未开启。请清除本次记忆选择后重试，或前往长期记忆重新开启。";
     if (error.code === "MEMORY_SELECTION_STALE") return "所选记忆已经更新、失效或过期，请重新选择或清除选择后重试。";
@@ -44,6 +44,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   const [preferenceWarning, setPreferenceWarning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsSources, setNeedsSources] = useState(false);
   const [stale, setStale] = useState(false);
   const durationChosen = useRef(false);
   const busy = useRef(false);
@@ -53,7 +54,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   const recoveryId = useRef(draftId);
 
   const load = useCallback(async (recoverId: string | null) => {
-    setLoading(true); setLoadError(null); setError(null); setStale(false);
+    setLoading(true); setLoadError(null); setError(null); setStale(false); setNeedsSources(false);
     try {
       if (recoverId) {
         const saved = await fetchPreparationPlan(recoverId);
@@ -115,6 +116,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     ...(receipt ? { preparationDraft: receipt.id } : {}),
   }) : "/profile";
   const profileRevision = receipt?.snapshot.profile.revision ?? context?.profile.revision;
+  const sourcesHref = role ? "/sources?" + new URLSearchParams({
+    roleId: role.id, ...(receipt ? { draftId: receipt.id } : {}),
+  }) : "/sources";
   const focus = receipt ? receipt.snapshot.preparation_focus.map((item) => ({
     line: item.line, text: item.role_requirement, status: item.status,
     profile_entries: item.related_background, selfReport: item.self_report_status,
@@ -132,7 +136,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   }
   async function save() {
     if (busy.current || saving || !role || !selected.length || (!context && !receipt) || stale) return;
-    busy.current = true; durationChosen.current = true; setSaving(true); setError(null);
+    busy.current = true; durationChosen.current = true; setSaving(true); setError(null); setNeedsSources(false);
     let saved = receipt;
     try {
       if (!saved && context) {
@@ -156,6 +160,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     } catch (cause) {
       if (mounted.current) {
         setError(requestMessage(cause));
+        setNeedsSources(cause instanceof ApiError && cause.code === "NO_RELEVANT_PUBLISHED_SOURCE");
         if ((cause instanceof ApiError || cause instanceof RoleApiError) && cause.status === 409 &&
             (!cause.code?.startsWith("MEMORY_") || Boolean(saved))) setStale(true);
       }
@@ -164,7 +169,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
 
   return <div className="preparation-setup">
     <PageHeader eyebrow={<Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link>}
-      title="设置本次面试准备" subtitle="岗位与个人背景自动对照，你只需要选择产出内容和本次任务时长。" />
+      title="设置本次面试准备" subtitle="选择想要的产出，以及本次准备的时间上限。" />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <EmptyState title="先选择一个目标岗位" actions={<Link className="btn btn-primary" href="/roles">选择目标岗位</Link>}>面试准备需要对应一份明确的岗位要求。</EmptyState> : null}
@@ -172,35 +177,17 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<button className="btn btn-secondary" onClick={() => void load(recoveryId.current)}>重新读取</button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
-      <section className="setup-role-context" aria-label="当前目标岗位">
-        <span className="setup-context-label">本次目标岗位</span>
-        <div className="setup-role-title"><strong>{role.title}</strong>{role.company ? <span>{role.company}</span> : null}</div>
-        <div className="setup-context-meta"><span>岗位版本 {role.revision}</span><span>个人背景版本 {profileRevision}</span><Link href={profileHref}>查看个人背景</Link></div>
-      </section>
-      <section className="setup-focus" aria-labelledby="setup-focus-heading">
-        <div className="setup-section-heading"><div><span className="setup-step">系统整理</span><h2 id="setup-focus-heading">本次准备重点</h2></div>
-          <Link href={`/roles/${encodeURIComponent(role.id)}`}>查看完整岗位对照</Link>
-          <Link href={"/sources?" + new URLSearchParams({ roleId: role.id, ...(receipt ? { draftId: receipt.id } : {}) })}>查看岗位学习资料</Link>
-        </div>
-        {focus.length ? <ul className="setup-focus-list">{focus.slice(0, 4).map((item) => <li key={item.line}>
-          <span className={item.status === "related_background" ? "focus-mark is-related" : "focus-mark"} aria-hidden="true" />
-          <span>{item.text}</span><small>{item.selfReport === "has_experience" ? "你已补充相关经历"
-            : item.selfReport === "no_experience" ? "你标记为暂未做过"
-            : item.selfReport === "unsure" ? "你标记为暂不确定"
-            : item.status === "related_background" ? "关联经历 " + item.profile_entries.map((entry) => entry.title).join("、")
-            : "当前背景暂未提到，可补充相关经历"}</small>
-        </li>)}</ul> : <p className="setup-focus-empty">岗位原文中没有可整理的分项要求，请先补充岗位信息。</p>}
-        <p className="setup-focus-empty">背景暂未提到的内容仍需了解，不代表你不具备这项能力。</p>
-      </section>
+      <div className="setup-workspace">
+      <section className="setup-form" aria-label="准备设置">
       <fieldset className="setup-choice-group" disabled={saving || Boolean(receipt)}>
-        <legend><span>01</span>需要哪些产出</legend><p className="setup-field-hint">可多选，至少选择一项。</p>
+        <legend>需要哪些产出</legend><p className="setup-field-hint">可多选，至少选择一项。</p>
         <div className="setup-deliverables">{PREPARATION_OUTPUTS.map((item) => <label className="setup-deliverable" key={item.id}>
           <input type="checkbox" checked={selected.includes(item.id)} onChange={() => changeDeliverable(item.id)} />
           <span><strong>{item.title}</strong><small>{item.detail}</small></span></label>)}</div>
         {!selected.length ? <p className="setup-validation" role="alert">请至少选择一项产出。</p> : null}
       </fieldset>
       <fieldset className="setup-choice-group setup-duration-group" disabled={saving || Boolean(receipt)}>
-        <legend><span>02</span>Agent 本次任务时长上限</legend><p className="setup-field-hint">单次任务的执行时间上限，与每周学习时间分开设置。</p>
+        <legend>本次任务时长上限</legend><p className="setup-field-hint">单次任务的执行时间上限。</p>
         <div className="setup-duration-options">{([600, 1200] as const).map((seconds) => <label className="setup-duration-option" key={seconds}>
           <input type="radio" name="duration" checked={duration === seconds} onChange={() => {
             durationChosen.current = true; identity.current = null; setDuration(seconds); setError(null); remember(selected, seconds, null);
@@ -212,15 +199,36 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           identity.current = null; setMemory(refs); setError(null); remember(selected, duration, null, refs);
         }} />}
       <p className="setup-capability-note"><Icon name="info" size={14} />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
-      {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}>{error}</ErrorNotice> : null}
+      {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
+        actions={needsSources ? <Link className="btn btn-secondary" href={sourcesHref}>查看岗位学习资料</Link> : null}>{error}</ErrorNotice> : null}
       {receipt ? <p className="setup-draft-status" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
         <Link href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
       <footer className="setup-footer">
-        <Link className="btn btn-secondary" href={`/roles/${encodeURIComponent(role.id)}`}>返回岗位对照</Link>
         {receipt || stale ? <Link className="btn btn-secondary" href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link> : null}
         <button className="btn btn-primary" type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
           {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}</button>
       </footer>
+      </section>
+      <aside className="setup-context" aria-label="当前岗位与准备重点">
+        <h2>本次目标岗位</h2>
+        <div className="setup-role-title"><strong>{role.title}</strong>{role.company ? <span>{role.company}</span> : null}</div>
+        <div className="setup-context-meta"><span>岗位版本 {role.revision} · 背景版本 {profileRevision}</span><Link href={profileHref}>查看个人背景</Link></div>
+        <section aria-labelledby="setup-focus-heading">
+          <h2 id="setup-focus-heading">本次准备重点</h2>
+          {focus.length ? <ul className="setup-focus-list">{focus.slice(0, 4).map((item) => <li key={item.line}>
+            <span>{item.text}</span>
+            <small>{item.selfReport === "has_experience" ? "已补充相关经历"
+              : item.selfReport === "no_experience" ? "标记为暂未做过"
+              : item.selfReport === "unsure" ? "标记为暂不确定"
+              : item.status === "related_background" ? "个人背景有提及" : "个人背景待补充"}</small>
+          </li>)}</ul> : <p className="setup-focus-empty">请先在目标岗位补充岗位要求。</p>}
+          <div className="setup-context-links">
+            <Link href={`/roles/${encodeURIComponent(role.id)}`}>查看岗位对照</Link>
+            <Link href={sourcesHref}>查看岗位学习资料</Link>
+          </div>
+        </section>
+      </aside>
+      </div>
     </> : null}
   </div>;
 }

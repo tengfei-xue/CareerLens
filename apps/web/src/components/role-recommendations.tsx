@@ -137,7 +137,7 @@ export default function RoleRecommendations({
     };
     async function poll(runId: string) {
       const startedAt = Date.now();
-      const deadline = startedAt + 25 * 60 * 1000;
+      const deadline = startedAt + 3 * 60 * 1000;
       while (active && Date.now() < deadline) {
         const delay = Date.now() - startedAt < 90_000 ? 3000 : 10000;
         await new Promise((resolve) => window.setTimeout(resolve, delay));
@@ -252,24 +252,11 @@ export default function RoleRecommendations({
     nowcoder?.status === "available" ? "已连接" :
     nowcoder?.status === "temporarily_unavailable" ? "暂时不可用" : "等待查找";
   return <section className="recommendation-section" aria-labelledby="recommendation-title">
-    <SectionHead title={<span id="recommendation-title">为你推荐的岗位</span>}
-      note="先按求职方向筛选，再对照你的个人背景整理准备重点。"
-      action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => { setRefresh((value) => value + 1); setNowcoderRefresh((value) => value + 1); }}>{nowcoderLoading ? "正在更新…" : "更新推荐"}</button>} />
-    <div className="role-discovery-scope">
-      <div><strong>牛客公开招聘</strong><span>按已确认的求职方向和城市查找。</span></div>
-      <p><button className="link-action" type="button" onClick={onAdd}>添加招聘链接或手动填写</button></p>
-    </div>
-    <div className="role-platform-statuses" aria-label="招聘来源状态">
-      <div className="role-platform-status" data-state={nowcoder?.status ?? "user_action_required"}>
-        <div><strong>牛客</strong><span>公开岗位自动查找</span></div>
-        <div><strong>{nowcoderStatus}</strong><small>{nowcoder?.last_success_at ? `上次成功：${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")}` : "尚无成功查找记录"}</small></div>
-      </div>
-    </div>
+    <SectionHead title={<span id="recommendation-title">岗位推荐</span>} />
     {nowcoderError ? <ErrorNotice title="牛客岗位状态暂不可用" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重试</button>}>{nowcoderError}</ErrorNotice> : null}
-    {latestRun?.status === "partial" ? <p className="role-discovery-freshness" role="status">本次查找部分完成：已读取 {latestRun.scanned_count} 条，跳过 {latestRun.skipped_count} 条异常页面；其余岗位仍可查看。</p> : null}
     {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
     {saveError ? <p className="field-error" role="alert">{saveError}</p> : null}
-    {knownError ? <p role="status">暂时无法核对已收藏岗位，可更新推荐后重试。重复加入不会覆盖已有岗位。</p> : null}
+    {knownError ? <p role="status">暂时无法核对已收藏岗位。<button className="link-action" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></p> : null}
     {!ready ? <p role="status">等待个人背景读取完成…</p> : !intentReady ? <p role="status">正在根据个人背景整理求职方向…</p> : intentError ? <ErrorNotice
       title="暂时无法读取求职方向"
       actions={<><button className="btn btn-secondary" type="button" onClick={onRetryIntent}>重新读取</button><Link className="btn btn-secondary" href="/profile">查看个人背景</Link></>}
@@ -277,7 +264,7 @@ export default function RoleRecommendations({
       <SectionHead title={<span id="job-intent-suggestion-title">确认求职方向</span>} note="系统根据已保存的经历整理出以下方向。你可以选择建议、修改名称，确认后再开始岗位推荐。" />
       <div className="job-intent-confirm">
         <div className="job-intent-candidates" role="group" aria-label="系统整理的求职方向建议">
-          {intent.candidates.map((candidate, index) => <button
+        {intent.candidates.map((candidate, index) => <button
             key={`${candidate.target}-${index}`}
             className="btn btn-secondary"
             type="button"
@@ -321,13 +308,22 @@ export default function RoleRecommendations({
         action={<button className="btn btn-secondary btn-sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
           {nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
         </button>} />
-      {nowcoderLoading || currentRunActive ? <p className="role-list-loading" role="status">
-        {nowcoderLoading ? "牛客岗位正在后台查找，结果会在完成后自动更新。" : "牛客岗位仍在后台查找，你可以点击检查进度。"}
-      </p> : null}
+      <p className="role-discovery-freshness">
+        {nowcoderStatus}{nowcoder?.last_success_at ? ` · 上次成功 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")}` : ""}
+      </p>
+      {currentRunActive ? <div className="role-discovery-progress" role="status">
+        <strong>牛客岗位正在后台查找</strong>
+        <span>{latestRun.status === "queued" ? "任务已排队。可以先浏览已保存岗位，稍后再回来。" : "正在逐条核对公开岗位，查询频率受招聘平台限速。"}</span>
+        {!nowcoderLoading ? <span>已暂停自动刷新。稍后可以手动检查进度。</span> : null}
+        <Link className="link-action" href="/roles?view=saved">查看我的岗位</Link>
+      </div> : null}
       {!ready || !intentReady ? <p className="role-list-loading" role="status">正在读取个人背景和求职方向…</p> : null}
       {intent?.status === "suggested" ? <p className="local-storage-note">确认上方系统整理的求职方向后，将开始牛客岗位查找。</p> : null}
       {intent?.status === "insufficient" ? <p className="local-storage-note">补充个人背景并确认求职方向后，系统才能开始查找。</p> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className="local-storage-note">当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
+      {latestRun?.status === "partial" ? <p className="role-discovery-freshness" role="status">
+        本轮查找覆盖 {latestRun.scanned_count} 个岗位，其中 {latestRun.skipped_count} 个未能读取。{records.length ? "页面保留可用结果。" : "在已查找的岗位中没有匹配结果。"}
+      </p> : null}
       {records.length ? <div className="role-discovery-filters">
         <label className="role-search"><input type="search" aria-label="搜索推荐岗位或公司" placeholder="搜索岗位或公司" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
         <label>岗位地区<select aria-label="岗位地区" value={location} onChange={(event) => setLocation(event.target.value)}><option value="">全部地区</option>{locations.map((value) => <option key={value}>{value}</option>)}</select></label>

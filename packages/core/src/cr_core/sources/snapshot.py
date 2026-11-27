@@ -27,7 +27,10 @@ class Contract(BaseModel):
 class AcquisitionConfig(Contract):
     # v1 stays readable; LangGraph acquisition uses v2 and FastAPI documentation uses v3.
     version: Literal[
-        "github-raw-markdown-v1", "github-raw-markdown-v2", "github-raw-markdown-v3"
+        "github-raw-markdown-v1",
+        "github-raw-markdown-v2",
+        "github-raw-markdown-v3",
+        "github-contents-readme-v1",
     ] = "github-raw-markdown-v2"
     connect_timeout: float = Field(default=5.0, gt=0, le=30)
     read_timeout: float = Field(default=5.0, gt=0, le=30)
@@ -81,7 +84,17 @@ class Snapshot(Contract):
             and meta.acquisition.version != "github-raw-markdown-v3"
         ):
             raise SourceError("unsupported_acquisition_config")
-        if validate_url(meta.request_url) != meta.source or meta.final_url != meta.request_url:
+        expected_url = meta.request_url
+        if meta.acquisition.version == "github-contents-readme-v1":
+            from cr_core.learning_catalog import LEARNING_DOCUMENTS
+
+            document = next(
+                (item for item in LEARNING_DOCUMENTS if item.url == meta.request_url), None
+            )
+            if document is None:
+                raise SourceError("snapshot_identity_mismatch")
+            expected_url = "https://api.github.com" + document.contents_target
+        if validate_url(meta.request_url) != meta.source or meta.final_url != expected_url:
             raise SourceError("snapshot_identity_mismatch")
         if len(self.raw) != meta.byte_count or len(self.raw) > meta.acquisition.max_bytes:
             raise SourceError("snapshot_size_mismatch")

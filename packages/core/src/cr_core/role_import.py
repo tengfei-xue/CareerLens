@@ -390,6 +390,12 @@ def _read_html(host: str, address: str, target: str) -> bytes:
 
 def parse_role_url(url: str) -> dict[str, str | None]:
     host, address, target = _validate_url(url)
+    path, separator, query = target.partition("?")
+    from cr_core.sources.jobs.nowcoder import _DETAIL_PATH_RE
+
+    nowcoder_detail = host == "www.nowcoder.com" and _DETAIL_PATH_RE.fullmatch(path)
+    if nowcoder_detail and not separator:
+        target += "?urlSource=sitemap"
     try:
         if not _robots_allows(_read_robots(host, address), USER_AGENT, target):
             raise RoleImportError("robots_disallowed")
@@ -405,4 +411,18 @@ def parse_role_url(url: str) -> dict[str, str | None]:
     except (OSError, http.client.HTTPException) as exc:
         raise RoleImportError("source_unavailable") from exc
 
+    # The discovery adapter shares this module's guarded transport.
+    from cr_core.sources.jobs.nowcoder import parse_nowcoder_detail
+
+    detail = _DETAIL_PATH_RE.fullmatch(path)
+    if nowcoder_detail and detail and (record := parse_nowcoder_detail(html, int(detail.group(1)))):
+        description = f"岗位职责\n{record.duties}\n\n任职要求\n{record.requirements}"
+        if len(description) > 12000:
+            raise RoleImportError("job_details_too_long")
+        return {
+            "title": record.title,
+            "company": record.company,
+            "location": record.city[:120] or None,
+            "description": description,
+        }
     return _extract_job(html)

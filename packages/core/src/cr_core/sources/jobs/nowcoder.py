@@ -380,7 +380,18 @@ class NowcoderJobAdapter:
             or (city is not None and (not isinstance(city, str) or len(city) > 120))
         ):
             raise ValueError("invalid discovery query")
-        query_key = query.strip().casefold()
+        directions = []
+        for direction in re.split(r"[/／、;；|｜]", query.casefold()):
+            terms = direction.split()
+            if terms:
+                directions.append(
+                    [
+                        re.compile(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])")
+                        if term.isascii() and term.isalnum()
+                        else re.compile(re.escape(term))
+                        for term in terms
+                    ]
+                )
         city_key = city.strip().casefold() if isinstance(city, str) else ""
         job_ids = await self._job_ids()
         records: list[JobRecord] = []
@@ -410,10 +421,8 @@ class NowcoderJobAdapter:
             if record is None or record.status is JobStatus.EXPIRED:
                 skipped += 1
                 continue
-            if (
-                query_key not in record.title.casefold()
-                and query_key not in (record.career or "").casefold()
-            ):
+            fields = f"{record.title}\n{record.career or ''}".casefold()
+            if not any(all(term.search(fields) for term in direction) for direction in directions):
                 continue
             if city_key and city_key not in {value.casefold() for value in record.city.split("/")}:
                 continue

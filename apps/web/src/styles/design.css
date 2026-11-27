@@ -881,6 +881,19 @@ table.data td strong,
   flex: 1;
 }
 
+.drawer.drawer-wide { width: min(900px, 100%); }
+.learning-readme { color: var(--ink); font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+.learning-readme :is(h1, h2, h3, h4, h5, h6) { margin: 1.4em 0 .6em; line-height: 1.25; }
+.learning-readme > :first-child { margin-top: 0; }
+.learning-readme :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 1em; }
+.learning-readme :is(ul, ol) { padding-inline-start: 1.6em; }
+.learning-readme img { max-width: 100%; height: auto; }
+.learning-readme pre { padding: 14px; overflow-x: auto; background: var(--surface-row); }
+.learning-readme code { font-size: .9em; }
+.learning-readme blockquote { padding-inline-start: 1em; border-inline-start: 3px solid var(--line); }
+.learning-readme table { border-collapse: collapse; }
+.learning-readme :is(th, td) { padding: 6px 12px; border: 1px solid var(--line); }
+
 .drawer-foot {
   display: flex;
   justify-content: flex-end;

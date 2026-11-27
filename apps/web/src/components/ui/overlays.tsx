@@ -49,7 +49,7 @@ function useLayerBehaviour(open: boolean, onClose: () => void, rootRef: React.Re
   }, [open, rootRef]);
 }
 
-export default function SideDrawer({ open, title, caption, children, footer, onClose, labelledBy }: {
+export default function SideDrawer({ open, title, caption, children, footer, onClose, labelledBy, wide }: {
   open: boolean;
   title: ReactNode;
   caption?: ReactNode;
@@ -57,6 +57,7 @@ export default function SideDrawer({ open, title, caption, children, footer, onC
   footer?: ReactNode;
   onClose: () => void;
   labelledBy?: string;
+  wide?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   useLayerBehaviour(open, onClose, rootRef);
@@ -66,7 +67,7 @@ export default function SideDrawer({ open, title, caption, children, footer, onC
     <>
       <div className="layer-backdrop" onClick={onClose} aria-hidden="true" />
       <div
-        className="drawer"
+        className={wide ? "drawer drawer-wide" : "drawer"}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy ?? "drawer-title"}

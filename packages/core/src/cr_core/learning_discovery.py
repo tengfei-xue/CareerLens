@@ -1,4 +1,4 @@
-"""Public GitHub repository discovery and bounded README excerpts."""
+"""Public GitHub repository discovery and README previews."""
 
 import base64
 import http.client
@@ -9,8 +9,7 @@ import ssl
 import threading
 import time
 from datetime import UTC, datetime
-from html.parser import HTMLParser
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from cr_core.sources.acquire import resolve_public_addresses
 from cr_core.sources.snapshot import SourceError
@@ -18,7 +17,6 @@ from cr_core.sources.snapshot import SourceError
 HOST = "api.github.com"
 MAX_BYTES = 512_000
 MAX_README_BYTES = 128_000
-PREVIEW_CHARS = 2000
 REPOSITORY = re.compile(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 REQUEST_SECONDS = 12
 DNS_SECONDS = 3
@@ -291,27 +289,6 @@ def search_learning_repositories(topic: str) -> dict:
         raise LearningDiscoveryError("learning_search_invalid_response") from None
 
 
-class _ReadmeText(HTMLParser):
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-        self.hidden = False
-
-    def handle_starttag(self, tag, attrs):
-        if tag in {"script", "style"}:
-            self.hidden = True
-        elif tag in {"br", "p", "div", "li"}:
-            self.parts.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in {"script", "style"}:
-            self.hidden = False
-
-    def handle_data(self, data):
-        if not self.hidden:
-            self.parts.append(data)
-
-
 def read_learning_preview(repository: str) -> dict:
     if not REPOSITORY.fullmatch(repository) or repository.rsplit("/", 1)[-1] in {".", ".."}:
         raise LearningDiscoveryError("learning_repository_invalid")
@@ -330,25 +307,32 @@ def read_learning_preview(repository: str) -> dict:
             or not re.fullmatch(r"[a-f0-9]{40}", data["sha"])
         ):
             raise ValueError()
+        source_url = data["html_url"] if "html_url" in data else None
+        if not isinstance(source_url, str) or len(source_url) > 2048:
+            raise ValueError()
+        source = urlsplit(source_url)
+        if (
+            source.scheme != "https"
+            or source.netloc != "github.com"
+            or not source.path.casefold().startswith(f"/{repository.casefold()}/blob/")
+            or source.query
+            or source.fragment
+            or "\\" in source_url
+        ):
+            raise ValueError()
         content = base64.b64decode(data["content"].replace("\n", ""), validate=True)
         if len(content) != data["size"]:
             raise ValueError()
         value = content.decode("utf-8-sig").replace("\r\n", "\n")
         if any(ord(char) < 32 and char not in "\n\t" for char in value):
             raise ValueError()
-        value = re.sub(r"!?\[([^\]\n]{0,200})\]\([^()\n]{0,1000}\)", r"\1", value)
-        value = re.sub(r"(?m)^#{1,6}[ \t]+", "", value)
-        parser = _ReadmeText()
-        parser.feed(value)
-        parser.close()
-        excerpt = "".join(parser.parts).strip()
-        if not excerpt:
+        if not value.strip():
             raise LearningDiscoveryError("learning_readme_missing")
         return {
             "repository": repository,
             "blob_sha": data["sha"],
-            "excerpt": excerpt[:PREVIEW_CHARS],
-            "truncated": len(excerpt) > PREVIEW_CHARS,
+            "markdown": value,
+            "source_url": source_url,
         }
     except LearningDiscoveryError:
         raise

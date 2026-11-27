@@ -14,7 +14,7 @@ export type LearningContext = {
   topic_reasons?: Record<string, LearningTopicReason>;
 };
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
-export type LearningPreview = { excerpt: string; truncated: boolean };
+export type LearningPreview = { markdown: string; sourceUrl: string };
 export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons" | "recent_results"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
 export type ReviewedLearningSnapshot = { url: string; source_version_id: string | null };
 export type AutomaticLearningStatus = "disabled" | "waiting" | "ready" | "unavailable";
@@ -121,10 +121,14 @@ export async function fetchLearningPreview(roleId: string, topic: string, reposi
     throw new Error("资料预览参数无效");
   }
   const row = object(await request("/v1/learning-resources/preview", signal, { role_id: roleId, topic, repository }));
-  if (row.repository !== repository || !text(row.excerpt, 4000) || !row.excerpt.trim() ||
+  const source = typeof row.source_url === "string" ? URL.parse(row.source_url) : null;
+  if (row.repository !== repository || !text(row.markdown, 128_000) || !row.markdown.trim() ||
       typeof row.blob_sha !== "string" || !/^[a-f0-9]{40}$/.test(row.blob_sha) ||
-      typeof row.truncated !== "boolean") throw new Error("README 格式无法识别");
-  return { excerpt: row.excerpt, truncated: row.truncated };
+      !source || source.origin !== "https://github.com" || source.username || source.password ||
+      source.search || source.hash || !source.pathname.toLowerCase().startsWith(`/${repository.toLowerCase()}/blob/`)) {
+    throw new Error("README 格式无法识别");
+  }
+  return { markdown: row.markdown, sourceUrl: source.href };
 }
 
 function parseReviewedSnapshot(value: unknown): ReviewedLearningSnapshot | null {

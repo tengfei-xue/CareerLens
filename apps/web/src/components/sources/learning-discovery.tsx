@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import Markdown, { defaultUrlTransform } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import {
   discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, fetchLearningPreview, learningErrorMessage,
@@ -16,6 +20,22 @@ import ReviewedSnapshot from "./reviewed-snapshot";
 type PreviewState = { item: LearningResource } & (
   { status: "loading" } | { status: "ready"; value: LearningPreview } | { status: "error"; message: string }
 );
+
+function readmeUrl(value: string, field: string, sourceUrl: string): string | undefined {
+  if (!defaultUrlTransform(value)) return undefined;
+  const source = new URL(sourceUrl);
+  if (field === "src") {
+    source.hostname = "raw.githubusercontent.com";
+    source.pathname = source.pathname.replace(/^(\/[^/]+\/[^/]+)\/blob\//, "$1/");
+  }
+  if (value.startsWith("/") && !value.startsWith("//")) {
+    const project = source.pathname.split("/").slice(0, field === "src" ? 4 : 5).join("/");
+    value = project + value;
+  }
+  const resolved = URL.parse(value, source);
+  return resolved?.protocol === "https:" && !resolved.username && !resolved.password
+    ? resolved.href : undefined;
+}
 
 export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   requestedRole: string; onRoleChange: (roleId: string) => void;
@@ -284,14 +304,20 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       <p className="learning-note">候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
     </div> : null}
     <SideDrawer open={preview !== null} title="README 预览" caption={preview?.item.title}
-      labelledBy="learning-preview-title" onClose={closePreview}
+      labelledBy="learning-preview-title" onClose={closePreview} wide
       footer={preview ? <a className="btn btn-secondary" href={preview.item.url} target="_blank" rel="noopener noreferrer">打开原仓库</a> : null}>
       {preview?.status === "loading" ? <LoadingRegion label="正在读取 README…" /> : null}
       {preview?.status === "error" ? <ErrorNotice actions={<button type="button" className="btn btn-secondary" onClick={() => void showPreview(preview.item)}>重试预览</button>}>{preview.message}</ErrorNotice> : null}
-      {preview?.status === "ready" ? <>
-        <pre className="citation-source-text" tabIndex={0} aria-label="README 纯文本摘录">{preview.value.excerpt}</pre>
-        {preview.value.truncated ? <p className="learning-note">已显示开头部分。完整内容见原仓库。</p> : null}
-      </> : null}
+      {preview?.status === "ready" ? <article className="learning-readme" aria-label="README 正文">
+        <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw, rehypeSanitize]}
+          urlTransform={(value, field) => readmeUrl(value, field, preview.value.sourceUrl)}
+          components={{
+            a: ({ href, children }) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
+            img: ({ src, alt }) => src ? <img src={src} alt={alt ?? ""} loading="lazy" referrerPolicy="no-referrer" /> : null,
+          }}>
+          {preview.value.markdown}
+        </Markdown>
+      </article> : null}
     </SideDrawer>
   </section>;
 }

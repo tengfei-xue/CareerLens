@@ -72,15 +72,15 @@ export default function DiagnosticSessionPage() {
       return updated;
     });
   }
-  if (!session) return <main className="page page-narrow diagnostic-page"><p role="status">{error || "正在读取诊断会话…"}</p></main>;
+  if (!session) return <div className="diagnostic-page"><p role="status">{error || "正在读取诊断会话…"}</p></div>;
   const editable = session.state === "draft";
   const dirty = Object.keys(edits).length > 0;
-  return <main className="page page-narrow diagnostic-page">
-    <header className="page-head"><p className="desk-kicker">岗位匹配诊断 · 第 {session.revision} 版</p>
-      <h1>{session.snapshot.request.job.title}</h1><p className={"state state-" + session.state}>{session.state === "draft" ? "待审阅" : session.state === "reviewed" ? "已审阅，待确认" : session.state === "confirmed" ? "已确认，待执行" : "诊断完成"}</p>
-      <p className="lede">{session.review.coverage_note}</p></header>
+  return <div className="diagnostic-page">
+    <header className="page-head"><div><p className="page-eyebrow">岗位匹配诊断 · 第 {session.revision} 版</p>
+      <h1 className="page-title">{session.snapshot.request.job.title}</h1><p className={"state state-" + session.state}>{session.state === "draft" ? "待审阅" : session.state === "reviewed" ? "已审阅，待确认" : session.state === "confirmed" ? "已确认，待执行" : "诊断完成"}</p>
+      <p className="page-subtitle">{session.review.coverage_note}</p></div></header>
     {error && <p className="notice" role="alert">{error}</p>}
-    {stale && <button className="secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</button>}
+    {stale && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</button>}
     {!result && <section className="section" aria-labelledby="requirements-heading"><h2 id="requirements-heading">岗位要求</h2>
       <p className="section-intro">逐项核对岗位原文、类别和优先级。你可以修正或排除不相关项，确认后再生成匹配分析。</p>
       {session.review.requirements.map((req) => { const value = { ...req, ...edits[req.requirement_id] };
@@ -97,10 +97,10 @@ export default function DiagnosticSessionPage() {
         </article>;
       })}
       {session.review.requirements.length === 0 && <p className="notice">没有抽取到可审阅要求，本次尚不能进入诊断执行。</p>}
-      {editable && <div className="actions diagnostic-actions">{dirty && <button className="secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</button>}
-        <button disabled={busy || stale || dirty || session.review.requirements.length === 0} onClick={() => void transition("reviewed")}>完成审阅</button></div>}
-      {session.state === "reviewed" && <div className="actions diagnostic-actions"><p>确认这份岗位要求后，系统会据此生成匹配分析。</p><button disabled={busy || stale} onClick={() => void transition("confirmed")}>确认岗位要求</button></div>}
-      {session.state === "confirmed" && <div className="actions diagnostic-actions"><p>只有此时才能触发诊断执行。</p><button disabled={busy || stale} onClick={() => void transition("execute")}>执行诊断</button></div>}
+      {editable && <div className="row diagnostic-actions">{dirty && <button className="btn btn-secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</button>}
+        <button className="btn btn-primary" disabled={busy || stale || dirty || session.review.requirements.length === 0} onClick={() => void transition("reviewed")}>完成审阅</button></div>}
+      {session.state === "reviewed" && <div className="row diagnostic-actions"><p>确认这份岗位要求后，系统会据此生成匹配分析。</p><button className="btn btn-primary" disabled={busy || stale} onClick={() => void transition("confirmed")}>确认岗位要求</button></div>}
+      {session.state === "confirmed" && <div className="row diagnostic-actions"><p>只有此时才能触发诊断执行。</p><button className="btn btn-primary" disabled={busy || stale} onClick={() => void transition("execute")}>执行诊断</button></div>}
     </section>}
     {result && <>
       <section className="section diagnostic-result"><h2>诊断结果</h2><p className={"state state-" + result.outcome}>{result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全产出诊断"}</p>
@@ -123,5 +123,5 @@ export default function DiagnosticSessionPage() {
       <section className="section"><h2>后续行动</h2>{result.actions.length ? <ol>{result.actions.map(action => <li className="diagnostic-action" key={action.action_id}><h3>{action.title}</h3><p>{action.action}</p><p>{action.why_now}</p><p><strong>关联岗位要求：</strong>{action.target_requirement_ids.map((rid, i) => <span key={rid}>{i > 0 && "、"}<a href={"#" + rid}>{rid}</a></span>)}</p><p><strong>参考个人经历：</strong>{action.basis_evidence_ids.map((eid, i) => <span key={eid}>{i > 0 && "、"}<a href={"#" + eid}>{eid}</a></span>)}</p><p><strong>完成标志：</strong>{action.completion_evidence}</p></li>)}</ol> : <p className="notice">本次分析没有需要新增的行动。{result.no_actions_reason}</p>}</section>
       <details className="disclosure"><summary>查看本次使用的材料</summary><h3>个人经历与技能</h3><ul>{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.fact_id} · {f.statement}</li>)}</ul><h3>岗位描述</h3><pre className="plan-text">{result.snapshot.request.job.text}</pre></details>
     </>}
-  </main>;
+  </div>;
 }

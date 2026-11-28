@@ -82,11 +82,8 @@
 
 .diagnostic-page .page-head {
   margin-bottom: 0;
-}
-
-.diagnostic-page .page-head .button-link {
-  display: inline-flex;
-  margin-top: var(--space-3);
+  flex-wrap: wrap;
+  padding-right: 72px;
 }
 
 .diagnostic-page .section {
@@ -97,6 +94,19 @@
 .diagnostic-page .section > h2 {
   margin: 0 0 var(--space-3);
   font-size: var(--text-18);
+}
+
+.diagnostic-page .section-intro {
+  max-width: 62ch;
+  margin: 0 0 var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+  line-height: 1.6;
+}
+
+.diagnostic-page .page-head .btn {
+  align-self: flex-start;
+  margin-top: var(--space-3);
 }
 
 .diagnostic-requirement,

@@ -1613,6 +1613,7 @@ def mark_run_finished(
     lease: RunLease,
     status: str,
     error_code: str | None = None,
+    failure_detail: dict[str, str] | None = None,
 ) -> str | None:
     if status not in {"succeeded", "partial", "failed", "cancelled", "waiting_user", "paused"}:
         raise ResearchTaskError("invalid_terminal_status")
@@ -1665,6 +1666,7 @@ def mark_run_finished(
             INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
             SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:status,
                    jsonb_build_object('error_code',CAST(:error AS text))
+                   || coalesce(CAST(:failure_detail AS jsonb),'{}'::jsonb)
             FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
             """),
             {
@@ -1673,6 +1675,11 @@ def mark_run_finished(
                 "run": lease.run_id,
                 "status": status,
                 "error": error_code,
+                "failure_detail": (
+                    json.dumps(failure_detail, separators=(",", ":"))
+                    if failure_detail
+                    else None
+                ),
             },
         )
     # Return the outcome chosen under the same task lock as the committed state.

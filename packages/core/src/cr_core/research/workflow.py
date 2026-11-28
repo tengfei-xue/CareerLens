@@ -756,21 +756,12 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             if code == "task_cancelled"
             else ("paused" if code == "task_paused" else "failed")
         )
-        try:
-            mark_run_finished(engine, identity, lease, status, code)
-        except FencedRunError as fenced:
-            # A refused finish is also just a lost race: if this run's UNKNOWN
-            # already committed, that is the outcome, not the fencing refusal.
-            if v2:
-                projection = _project_committed_unknown(engine, identity, lease, fenced)
-                if projection is not None:
-                    return projection
-            raise
         failure = {
             "task_id": str(lease.task_id),
             "run_id": str(lease.run_id),
             "error": code,
         }
+        failure_detail = None
         if isinstance(exc, GenerationError):
             safe_stage, safe_value = _safe_failure_detail(
                 exc.safe_failure_stage, exc.safe_failure_value
@@ -779,6 +770,24 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 failure["failure_stage"] = safe_stage
             if safe_value is not None:
                 failure["failure_value"] = safe_value
+            if status == "failed":
+                failure_detail = {
+                    key: failure[key]
+                    for key in ("failure_stage", "failure_value")
+                    if key in failure
+                } or None
+        try:
+            mark_run_finished(
+                engine, identity, lease, status, code, failure_detail=failure_detail
+            )
+        except FencedRunError as fenced:
+            # A refused finish is also just a lost race: if this run's UNKNOWN
+            # already committed, that is the outcome, not the fencing refusal.
+            if v2:
+                projection = _project_committed_unknown(engine, identity, lease, fenced)
+                if projection is not None:
+                    return projection
+            raise
         return failure
     finally:
         if client is not None:

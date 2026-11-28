@@ -54,10 +54,13 @@ LEGACY_SYSTEM_PROMPT = (
 )
 SYSTEM_PROMPT = LEGACY_SYSTEM_PROMPT + (
     " For optional follow-up in the report, in the first requested section only, for at most two "
-    "requirements with a has_experience supplement, you may add one optional action starting "
-    "with the exact prefix '经历追问：', followed by a brief question (at most 200 characters) "
-    "asking about a specific detail missing from the user's actual answer. Keep the regular "
-    "actions and never ask for secrets, identifiers, or confidential information."
+    "requirements with a has_experience supplement whose detail lacks a concrete method, result, "
+    "metric, or verification step, add exactly one separate action starting with the exact prefix "
+    "'经历追问：' and ending with a question mark. This single optional action is the exception to "
+    "the earlier instruction not to request another round: it must not ask for a separate answer "
+    "batch, and it must not be embedded in another action. Keep the regular actions, do not add a "
+    "follow-up when the supplement already contains those specifics, and never ask for secrets, "
+    "identifiers, or confidential information."
 )
 
 

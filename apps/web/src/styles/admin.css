@@ -65,6 +65,7 @@
 .admin-inspection-dialog h2 { font-size: var(--text-20); margin: 0; }
 .admin-inspection-dialog p { margin: var(--space-5) 0 var(--space-6); line-height: 1.8; }
 .account-menu { position: relative; }
+.account-menu:not([open]) .account-menu-content { display: none; }
 .account-menu summary { list-style: none; display: flex; align-items: center; gap: var(--space-2); cursor: pointer; min-height: var(--control-h); padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); }
 .account-menu summary::-webkit-details-marker { display: none; }
 .account-mode-label { font-size: var(--text-13); font-weight: 600; white-space: nowrap; }
@@ -105,6 +106,7 @@
   .admin-topbar { margin: 0 var(--space-4); min-height: 60px; gap: var(--space-2); } .admin-scope { display: none; }
   .admin-breadcrumb { font-size: var(--text-12); gap: var(--space-1); } .admin-breadcrumb a { display: none; } .admin-breadcrumb > span[aria-hidden] { display: none; }
   .admin-mobile-navigation { display: block; position: relative; }
+  .admin-mobile-navigation:not([open]) .admin-navigation { display: none; }
   .admin-mobile-navigation summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; }
   .admin-mobile-navigation .admin-navigation { position: absolute; left: 0; top: 100%; width: 220px; background: #0a3e42; color: white; padding: var(--space-2); border-radius: var(--radius-control); z-index: 25; box-shadow: var(--shadow-float); }
   .admin-content { padding: var(--space-5) var(--space-4) var(--space-8); } .admin-content .page-title { font-size: var(--text-26); }

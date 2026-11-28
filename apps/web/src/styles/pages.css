@@ -1506,7 +1506,6 @@
 .profile-entry-actions { display: flex; align-items: center; gap: var(--space-1); }
 .profile-entry-actions .btn, .profile-section-head .btn { min-height: var(--control-h-sm); padding: 0 var(--space-2); }
 @media (max-width: 720px) {
-  .profile-entry-actions .btn, .profile-section-head .btn { min-height: var(--touch-min); }
 }
 .profile-add-row { display: inline-flex; align-items: center; gap: var(--space-2); margin: var(--space-3) var(--space-6) var(--space-4); padding: var(--space-1) 0; border: 0; background: transparent; color: var(--action); font: inherit; font-size: var(--text-14); font-weight: 600; cursor: pointer; }
 .profile-add-row:disabled { color: var(--ink-muted); cursor: not-allowed; }
@@ -2100,7 +2099,6 @@
   .nowcoder-job-row { grid-template-columns:minmax(0,1fr) minmax(160px,.7fr); gap:var(--space-3) var(--space-4); }
 }
 @media(max-width:600px) {
-  .role-tabs button, .role-entry-tabs button { min-height:var(--touch-min); }
   .role-discovery-scope { flex-direction:column; padding:var(--space-3); gap:var(--space-3); }
   .role-platform-status { grid-template-columns:minmax(0,1fr); gap:var(--space-1); padding:var(--space-2) var(--space-3); }
   .role-platform-status > div:first-child { align-items:flex-start; flex-direction:column; gap:var(--space-1); }

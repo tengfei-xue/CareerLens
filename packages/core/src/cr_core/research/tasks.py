@@ -34,6 +34,9 @@ class FencedRunError(ResearchTaskError):
 MAX_RECOVERY_DELIVERIES = 5
 MAX_MANUAL_RETRIES = 2
 LOST_MODEL_MESSAGE_AFTER_SECONDS = 300
+# The v2 outbox guard does not allow new delivery rows for model runs. Replaying
+# the original five-field message is therefore limited to runs that never
+# created a tool operation, which proves the model call could not have started.
 LOST_MODEL_MESSAGE_PREDICATE = """
 published_at<=now()-make_interval(secs=>:lost_after)
 AND (claim_until IS NULL OR claim_until < now())
@@ -44,11 +47,19 @@ AND EXISTS (SELECT 1 FROM research_tasks t JOIN research_runs r
       AND t.id=research_outbox_events.task_id
       AND r.id=research_outbox_events.run_id AND t.owner_id=:actor
       AND NOT t.pause_requested AND NOT t.cancel_requested
-      AND t.status='queued' AND r.status='queued' AND t.model_ledger_required
-      AND r.model_ledger_required AND r.lease_owner IS NULL AND r.lease_until IS NULL
+      AND t.model_ledger_required AND r.model_ledger_required
       AND r.resume_no=0 AND r.graph_version='research-model-v2'
       AND r.input_snapshot->>'schema_version'='profile-plan-v2'
       AND r.input_snapshot->'plan'->>'status'='confirmed'
+      AND (
+          (t.status='queued' AND r.status='queued'
+           AND r.lease_owner IS NULL AND r.lease_until IS NULL)
+          OR
+          (t.status='running' AND r.status='running'
+           AND r.lease_until<=now()-interval '30 seconds'
+           AND NOT EXISTS (SELECT 1 FROM tool_operations o
+               WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id))
+      )
       AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
           WHERE newer.workspace_id=research_outbox_events.workspace_id
             AND newer.run_id=research_outbox_events.run_id

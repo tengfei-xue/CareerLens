@@ -2541,14 +2541,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     async def write_task_answers(task_id, payload, request, origin, *, submit):
         require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        try:
+            model_policy = await run_in_threadpool(
+                load_preparation_model_policy, settings, identity
+            )
+        except ModelPlanError:
+            model_policy = None
         try:
             return await run_in_threadpool(
                 save_task_answers,
                 engine,
-                controlled_identity(request),
+                identity,
                 task_id,
                 payload,
                 submit=submit,
+                model_policy=model_policy,
             )
         except ResearchTaskError as exc:
             status = 404 if exc.code in {"task_not_found", "interaction_not_found"} else 409

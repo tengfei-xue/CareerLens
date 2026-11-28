@@ -107,6 +107,33 @@ def _snapshot(
         _fail("model_plan_invalid")
 
 
+def refresh_model_consent(
+    session,
+    identity: WorkspaceContext,
+    snapshot: ModelPlanSnapshot,
+    account_id: UUID,
+    config: ConsentConfig,
+    quota: ModelQuota,
+) -> ModelPlanSnapshot:
+    """Re-bind an in-place revised snapshot to the currently authorized account.
+
+    Revisions that mutate a pending plan must not carry forward the consent of an
+    account that may since have been blocked, rotated or expired.
+    """
+    account = _account(session, identity, _uuid(account_id))
+    try:
+        config = ConsentConfig.model_validate(config.model_dump())
+        quota = ModelQuota.model_validate(quota.model_dump())
+        consent = assemble_consent(account, config, quota)
+        return snapshot.model_copy(
+            update={
+                "plan": snapshot.plan.model_copy(update={"model_consent": consent}),
+            }
+        )
+    except ValueError:
+        _fail("model_plan_invalid")
+
+
 def _row(session, identity: WorkspaceContext, task_id: UUID, *, lock: bool = False):
     suffix = " FOR UPDATE OF t,r" if lock else ""
     row = (

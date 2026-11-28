@@ -140,6 +140,22 @@ def _interaction_projection(session, identity, task_id, task, model_plan):
     return _projection(task_id, task, _questions(session, identity, task.current_run_id))
 
 
+def _rebind_consent(session, identity, model_plan, model_policy):
+    """Re-bind a revised pending plan to the current policy account."""
+    if model_policy is None:
+        raise ResearchTaskError("preparation_model_unavailable")
+    from cr_core.research.model_plans import refresh_model_consent
+
+    return refresh_model_consent(
+        session,
+        identity,
+        model_plan,
+        model_policy.account_id,
+        model_policy.config,
+        model_policy.quota,
+    )
+
+
 def seed_model_preparation_questions(session, identity, task_id, run_id, snapshot):
     """Create questions with a pending plan; no model authorization or delivery."""
     if snapshot.plan.model_consent.processing.adapter_version not in {
@@ -257,7 +273,9 @@ def wait_for_preparation_answers(engine, identity, lease):
         return {"task_id": lease.task_id, "run_id": lease.run_id, "status": "waiting_user"}
 
 
-def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, submit=False):
+def save_task_answers(
+    engine, identity, task_id, request: SaveTaskAnswers, *, submit=False, model_policy=None
+):
     if submit and not isinstance(request, SubmitTaskAnswers):
         raise ValueError("submission_request_required")
     with workspace_session(engine, identity) as session:
@@ -431,6 +449,7 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
             ) + (frozen,)
             model_plan.answer_batches = list(frozen_batches)
             answers_for_focus_batches(context.focus, tuple(frozen_batches))
+            model_plan = _rebind_consent(session, identity, model_plan, model_policy)
             model_plan.plan.revision += 1
             digest = model_plan_digest(model_plan)
             session.execute(
@@ -471,6 +490,7 @@ def save_task_answers(engine, identity, task_id, request: SaveTaskAnswers, *, su
             from cr_core.research.model_plans import _event as plan_event
 
             model_plan.answer_round = frozen
+            model_plan = _rebind_consent(session, identity, model_plan, model_policy)
             model_plan.plan.revision += 1
             digest = model_plan_digest(model_plan)
             session.execute(

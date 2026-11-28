@@ -579,7 +579,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
     )
     if latest_completed is None:
         status = "user_action_required"
-    elif latest_completed["status"] == "succeeded":
+    elif latest_completed["status"] in {"succeeded", "partial"}:
         status = "available"
     else:
         status = "temporarily_unavailable"

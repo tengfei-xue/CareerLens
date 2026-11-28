@@ -66,6 +66,10 @@
 .learning-resource-body { min-width: 0; flex: 1; }
 .learning-resource-title { color: var(--action); font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .learning-resource-title:hover { text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .learning-resource-title { min-height: var(--touch-min); display: inline-flex; align-items: center; }
+}
 .learning-resource-body p { margin: 8px 0; font-size: 14px; color: var(--ink-secondary); line-height: 1.6; overflow-wrap: anywhere; }
 .learning-resource-list .btn { flex-shrink: 0; }
 .learning-resource-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex-shrink: 0; }

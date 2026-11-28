@@ -601,6 +601,10 @@ select.control:focus {
   accent-color: var(--action);
 }
 
+@media (max-width: 720px) {
+  .checkbox-row input { width: 18px; height: 18px; }
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -652,6 +656,10 @@ select.control:focus {
   font-size: var(--text-12);
 }
 
+@media (max-width: 720px) {
+  .search { height: var(--touch-min); }
+}
+
 .filter-select {
   height: var(--control-h);
   min-height: var(--control-h);
@@ -662,6 +670,10 @@ select.control:focus {
   background: var(--paper);
   color: var(--ink);
   font-size: var(--text-12);
+}
+
+@media (max-width: 720px) {
+  .filter-select { height: var(--touch-min); }
 }
 
 /* ---------- Tabs ---------- */
@@ -1003,6 +1015,10 @@ select.control:focus {
   color: var(--ink-muted);
   font-size: var(--text-12);
   cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .disclosure > summary { min-height: var(--touch-min); display: inline-flex; align-items: center; }
 }
 
 .disclosure > summary:hover {

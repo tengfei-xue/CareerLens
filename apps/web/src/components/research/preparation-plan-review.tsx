@@ -11,14 +11,8 @@ import PageHeader from "../ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../ui/states";
 import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt, type PreparationExecutionPlan } from "../../lib/preparation-setup";
 import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan } from "../../lib/research-api";
+import { preparationPlanErrorMessage } from "../../lib/preparation-plan-error";
 import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlanReceipt } from "../../lib/roles-api";
-
-function message(error: unknown): string {
-  if (error instanceof ApiError && error.status === 409) return "方案版本或状态已变化，请重新读取并审阅后再确认。";
-  if (error instanceof ApiError && error.status === 404) return "当前方案已不可用，请返回准备任务检查。";
-  if (error instanceof ApiError && error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，方案已保留，请稍后重试。";
-  return "暂时无法读取当前方案，请检查连接后重试。";
-}
 
 export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersSaved }: {
   initialPlan: PreparationExecutionPlan; onTrack: (id: string) => void; onAnswersSaved: () => void;
@@ -102,7 +96,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     if (busyRef.current) return;
     busyRef.current = true; setLoading(true); setError(null); setConsent(null);
     try { await readCurrent(unknown); }
-    catch (cause) { if (alive.current) { setError(message(cause)); setUnknown(true); } }
+    catch (cause) { if (alive.current) { setError(preparationPlanErrorMessage(cause)); setUnknown(true); } }
     finally { busyRef.current = false; if (alive.current) setLoading(false); }
   }
   async function confirm() {
@@ -125,7 +119,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       try {
         const latest = await readCurrent(true);
         if (latest && latest.snapshot.plan.status !== "confirmed" && alive.current &&
-            !confirmationStillUnknown(uncertainAttempt.current, latest)) setError(message(cause));
+            !confirmationStillUnknown(uncertainAttempt.current, latest)) setError(preparationPlanErrorMessage(cause));
       } catch {
         if (alive.current) setError("确认结果暂时无法核实。请先重新读取当前状态，再决定下一步，避免重复提交。");
       }

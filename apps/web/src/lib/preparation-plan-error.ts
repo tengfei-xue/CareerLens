@@ -1,0 +1,16 @@
+import { ApiError } from "./research-api.ts";
+
+export function preparationPlanErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === "PREPARATION_MODEL_UNAVAILABLE") {
+      return "模型服务暂未就绪，方案已保留，请稍后重试。";
+    }
+    if (error.code === "PLAN_AUTHORIZATION_DENIED") {
+      return "当前模型授权已暂停，无法确认本版方案。方案与回答已保留，请联系维护者核对授权状态。";
+    }
+    if (error.status === 409) return "方案版本或状态已变化，请重新读取并审阅后再确认。";
+    if (error.status === 404) return "当前方案已不可用，请返回准备任务检查。";
+    if (error.status === 403) return "当前账号没有执行这项操作的权限，方案与回答已保留。";
+  }
+  return "暂时无法读取当前方案，请检查连接后重试。";
+}

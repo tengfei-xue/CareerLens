@@ -1,5 +1,4 @@
-/* Approved 224px rail: 1440 - 224 = 1216px for the working canvas. */
-:root { --rail-width: 224px; }
+/* Rail width is defined once in tokens.css (--rail-width: 224px). */
 .rail { padding: 28px 16px 18px; overflow-y: auto; }
 .rail-brand { flex: none; margin-bottom: 24px; }
 .rail-nav { flex: 1; width: 100%; min-height: 600px; gap: 8px; }

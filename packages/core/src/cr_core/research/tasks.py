@@ -33,6 +33,27 @@ class FencedRunError(ResearchTaskError):
 
 MAX_RECOVERY_DELIVERIES = 5
 MAX_MANUAL_RETRIES = 2
+LOST_MODEL_MESSAGE_AFTER_SECONDS = 300
+LOST_MODEL_MESSAGE_PREDICATE = """
+published_at<=now()-make_interval(secs=>:lost_after)
+AND (claim_until IS NULL OR claim_until < now())
+AND event_type='research.run' AND delivery_no=0 AND resume_no=0
+AND EXISTS (SELECT 1 FROM research_tasks t JOIN research_runs r
+    ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id AND r.task_id=t.id
+    WHERE t.workspace_id=research_outbox_events.workspace_id
+      AND t.id=research_outbox_events.task_id
+      AND r.id=research_outbox_events.run_id AND t.owner_id=:actor
+      AND NOT t.pause_requested AND NOT t.cancel_requested
+      AND t.status='queued' AND r.status='queued' AND t.model_ledger_required
+      AND r.model_ledger_required AND r.lease_owner IS NULL AND r.lease_until IS NULL
+      AND r.resume_no=0 AND r.graph_version='research-model-v2'
+      AND r.input_snapshot->>'schema_version'='profile-plan-v2'
+      AND r.input_snapshot->'plan'->>'status'='confirmed'
+      AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
+          WHERE newer.workspace_id=research_outbox_events.workspace_id
+            AND newer.run_id=research_outbox_events.run_id
+            AND (newer.delivery_no>0 OR newer.resume_no>0)))
+"""
 
 
 @dataclass(frozen=True)
@@ -1057,16 +1078,18 @@ def claim_outbox(
     with workspace_session(engine, identity) as session:
         row = (
             session.execute(
-                text("""
+                text(
+                    """
             SELECT id,task_id,run_id,payload,resume_no,delivery_no FROM research_outbox_events
-            WHERE workspace_id=:workspace AND published_at IS NULL
-              AND (claim_until IS NULL OR claim_until < now())
-              AND next_attempt_at <= now()
+            WHERE workspace_id=:workspace
               AND EXISTS (SELECT 1 FROM research_tasks owner_task
                   WHERE owner_task.workspace_id=research_outbox_events.workspace_id
                     AND owner_task.id=research_outbox_events.task_id
                     AND owner_task.owner_id=:actor)
-              AND (event_type<>'research.run.delivery' OR EXISTS (
+              AND ((published_at IS NULL
+                    AND (claim_until IS NULL OR claim_until < now())
+                    AND next_attempt_at <= now()
+                    AND (event_type<>'research.run.delivery' OR EXISTS (
                   SELECT 1 FROM research_tasks t JOIN research_runs r
                     ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
                   WHERE t.workspace_id=research_outbox_events.workspace_id
@@ -1077,10 +1100,18 @@ def claim_outbox(
                         AND r.lease_until<=now()-interval '30 seconds'))
                     AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
                         WHERE newer.workspace_id=r.workspace_id AND newer.run_id=r.id
-                          AND newer.delivery_no>research_outbox_events.delivery_no)))
+                          AND newer.delivery_no>research_outbox_events.delivery_no))))
+                OR ("""
+                    + LOST_MODEL_MESSAGE_PREDICATE
+                    + """))
             ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
-            """),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id},
+            """
+                ),
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
+                },
             )
             .mappings()
             .one_or_none()
@@ -1089,17 +1120,25 @@ def claim_outbox(
             return None
         updated = (
             session.execute(
-                text("""
+                text(
+                    """
             UPDATE research_outbox_events
             SET claim_owner=:owner,claim_until=now()+(:seconds * interval '1 second'),attempts=attempts+1
-            WHERE workspace_id=:workspace AND id=:event AND published_at IS NULL
+            WHERE workspace_id=:workspace AND id=:event
+              AND (published_at IS NULL
+                   OR ("""
+                    + LOST_MODEL_MESSAGE_PREDICATE
+                    + """))
             RETURNING id,task_id,run_id,payload,resume_no,delivery_no
-            """),
+            """
+                ),
                 {
                     "workspace": identity.workspace_id,
                     "event": row["id"],
                     "owner": owner,
                     "seconds": lease_seconds,
+                    "actor": identity.actor_id,
+                    "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
                 },
             )
             .mappings()
@@ -1324,10 +1363,19 @@ def submit_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, ow
     with workspace_session(engine, identity) as session:
         count = session.execute(
             text("""
-            UPDATE research_outbox_events SET published_at=now(),claim_owner=NULL,claim_until=NULL
-            WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner AND published_at IS NULL
+            UPDATE research_outbox_events SET
+                published_at=coalesce(published_at,now()),
+                claim_owner=NULL,claim_until=NULL
+            WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner
+              AND (published_at IS NULL
+                   OR published_at<=now()-make_interval(secs=>:lost_after))
             """),
-            {"workspace": identity.workspace_id, "event": event_id, "owner": owner},
+            {
+                "workspace": identity.workspace_id,
+                "event": event_id,
+                "owner": owner,
+                "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
+            },
         ).rowcount
     if count != 1:
         raise ResearchTaskError("outbox_claim_lost")
@@ -1339,9 +1387,16 @@ def release_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, o
             text("""
             UPDATE research_outbox_events
             SET claim_owner=NULL,claim_until=NULL,next_attempt_at=now()+interval '5 seconds'
-            WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner AND published_at IS NULL
+            WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner
+              AND (published_at IS NULL
+                   OR published_at<=now()-make_interval(secs=>:lost_after))
             """),
-            {"workspace": identity.workspace_id, "event": event_id, "owner": owner},
+            {
+                "workspace": identity.workspace_id,
+                "event": event_id,
+                "owner": owner,
+                "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
+            },
         )
 
 

@@ -6,7 +6,17 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-6);
+  min-width: 0;
   margin-bottom: var(--space-6);
+}
+
+.page-head > :first-child {
+  min-width: 0;
+}
+
+.page-head > .page-actions,
+.page-head > .btn {
+  flex: none;
 }
 
 .page-title {
@@ -37,7 +47,7 @@
   display: flex;
   flex-shrink: 0;
   gap: var(--space-2);
-  padding-top: 4px;
+  padding-top: var(--space-1);
 }
 
 .page-actions .btn {
@@ -81,10 +91,14 @@
 }
 
 .section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--action);
   font-size: var(--text-12);
   font-weight: var(--weight-section);
   white-space: nowrap;
+  text-decoration: none;
 }
 
 /* ---------- Panel ---------- */
@@ -112,7 +126,7 @@
 }
 
 .panel-caption {
-  margin-top: 3px;
+  margin-top: var(--space-1);
   color: var(--ink-muted);
   font-size: var(--text-12);
   line-height: 1.55;
@@ -142,7 +156,7 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: 36px;
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
@@ -188,7 +202,7 @@
   background: transparent;
   border-color: transparent;
   color: var(--ink-secondary);
-  padding: 0 10px;
+  padding: 0 var(--space-2);
 }
 
 .btn-quiet:hover:not(:disabled) {
@@ -228,7 +242,7 @@
 
 .btn-sm {
   min-height: 30px;
-  padding: 0 10px;
+  padding: 0 var(--space-2);
   font-size: var(--text-12);
 }
 
@@ -249,7 +263,7 @@
 .link-action {
   border: 0;
   background: none;
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   min-height: 0;
   color: var(--action);
   font-size: var(--text-12);
@@ -285,10 +299,10 @@
 .state {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 7px;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-marker);
-  font-size: 0.6875rem;
+  font-size: var(--text-12);
   font-weight: var(--weight-section);
   line-height: 1.4;
   white-space: nowrap;
@@ -330,12 +344,12 @@
 .tag {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 7px;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-marker);
   background: var(--surface-muted);
   color: #52635c;
-  font-size: 0.6875rem;
+  font-size: var(--text-12);
   line-height: 1.4;
   white-space: nowrap;
 }
@@ -354,8 +368,8 @@
 .evidence-class {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.6875rem;
+  gap: var(--space-1);
+  font-size: var(--text-12);
   font-weight: var(--weight-section);
   color: var(--ink-secondary);
   white-space: nowrap;
@@ -411,18 +425,18 @@ table.data {
 
 table.data th {
   height: 38px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   background: var(--surface-row);
   border-bottom: 1px solid var(--line);
   color: var(--ink-muted);
-  font-size: 0.6875rem;
+  font-size: var(--text-12);
   font-weight: var(--weight-section);
   white-space: nowrap;
 }
 
 table.data td {
   height: 44px;
-  padding: 9px 12px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line-quiet);
   color: var(--ink-secondary);
   vertical-align: middle;
@@ -456,7 +470,7 @@ table.data td.cell-actions {
 
 .row-sub {
   display: block;
-  margin-top: 3px;
+  margin-top: var(--space-1);
   color: var(--ink-muted);
   font-size: var(--text-12);
   overflow-wrap: anywhere;
@@ -466,7 +480,7 @@ table.data td.cell-actions {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -496,7 +510,7 @@ textarea.control,
 select.control {
   width: 100%;
   min-width: 0;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-2);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--paper);
@@ -555,7 +569,7 @@ select.control:focus {
 .checkbox-row {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--ink-secondary);
   font-size: var(--text-12);
   line-height: 1.55;
@@ -566,7 +580,7 @@ select.control:focus {
   flex: none;
   width: 15px;
   height: 15px;
-  margin: 2px 0 0;
+  margin: var(--space-1) 0 0;
   accent-color: var(--action);
 }
 
@@ -645,8 +659,8 @@ select.control:focus {
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 9px 0 10px;
+  gap: var(--space-1);
+  padding: var(--space-2) 0 var(--space-2);
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -712,7 +726,7 @@ select.control:focus {
 
 .callout strong {
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: var(--space-1);
   font-weight: var(--weight-section);
 }
 
@@ -776,7 +790,7 @@ select.control:focus {
 
 .gap-note svg {
   flex: none;
-  margin-top: 1px;
+  margin-top: var(--space-1);
   color: var(--ink-muted);
 }
 
@@ -787,7 +801,7 @@ select.control:focus {
   align-items: center;
   width: 30px;
   height: 18px;
-  padding: 2px;
+  padding: var(--space-1);
   border: 0;
   border-radius: 10px;
   background: #bcc7c1;
@@ -850,7 +864,7 @@ select.control:focus {
 }
 
 .drawer-head p {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--ink-muted);
   font-size: var(--text-12);
 }
@@ -891,7 +905,7 @@ select.control:focus {
 }
 
 .dialog h2 {
-  margin: 0 0 7px;
+  margin: 0 0 var(--space-2);
   font-size: var(--text-20);
 }
 
@@ -929,7 +943,7 @@ select.control:focus {
 .meta-grid {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 5px var(--space-5);
+  gap: var(--space-1) var(--space-5);
   align-items: baseline;
 }
 
@@ -983,14 +997,14 @@ select.control:focus {
 
 .stage {
   position: relative;
-  margin-left: 8px;
-  padding: 0 0 18px 28px;
+  margin-left: var(--space-2);
+  padding: 0 0 var(--space-4) var(--space-6);
   border-left: 1px solid var(--line);
 }
 
 .stage:last-child {
   border-color: transparent;
-  padding-bottom: 2px;
+  padding-bottom: var(--space-1);
 }
 
 .stage-dot {
@@ -1035,7 +1049,7 @@ select.control:focus {
 }
 
 .stage p {
-  margin-top: 3px;
+  margin-top: var(--space-1);
   color: var(--ink-muted);
   font-size: var(--text-12);
   line-height: 1.55;
@@ -1052,7 +1066,7 @@ select.control:focus {
 .progress-step {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
   color: var(--ink-muted);
   font-size: var(--text-12);
   white-space: nowrap;
@@ -1066,7 +1080,7 @@ select.control:focus {
   border-radius: 50%;
   background: var(--surface-muted);
   color: var(--ink-muted);
-  font-size: 0.6875rem;
+  font-size: var(--text-12);
   font-weight: var(--weight-section);
 }
 
@@ -1089,7 +1103,7 @@ select.control:focus {
   flex: 1;
   min-width: 16px;
   height: 1px;
-  margin: 0 10px;
+  margin: 0 var(--space-2);
   background: var(--line);
 }
 
@@ -1172,7 +1186,7 @@ select.control:focus {
   .dialog {
     width: 100%;
     border-radius: var(--radius-layer) var(--radius-layer) 0 0;
-    padding: 22px 18px;
+    padding: var(--space-5) var(--space-4);
   }
 
   .toast {

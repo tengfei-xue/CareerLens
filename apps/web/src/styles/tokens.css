@@ -51,10 +51,10 @@
   --mint-ink: #14655c;
 
   /* Typography */
-  --font-ui: "Inter", "Noto Sans SC", system-ui, -apple-system, "Segoe UI",
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui,
-    sans-serif;
+  /* System font stack: no external font request, no layout shift. */
+  --font-ui: system-ui, -apple-system, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-sans: var(--font-ui);
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
 
   --text-12: 0.75rem;
@@ -91,7 +91,7 @@
   --rail-width-compact: 76px;
   --topbar-height: 64px;
   --content-max: 1224px;
-  --content-pad: 36px;
+  --content-pad: 32px;
   --measure-form: 760px;
   --rail-context: 320px;
 

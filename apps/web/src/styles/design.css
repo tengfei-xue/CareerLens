@@ -252,6 +252,7 @@ blockquote pre {
 .role-decision-editor legend { padding: 0; font-weight: 600; }
 .role-decision-options { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-1) 0; }
 .role-decision-options label { display: flex; align-items: center; gap: var(--space-1); min-height: 32px; }
+.role-decision-options input { width: 16px; height: 16px; flex: none; accent-color: var(--action); }
 .role-decision-detail { display: grid; gap: var(--space-1); max-width: 560px; }
 .role-decision-detail textarea { width: 100%; min-width: 0; padding: var(--space-2); color: var(--ink); font: inherit; border: 1px solid var(--line-strong); border-radius: var(--radius-control); resize: vertical; }
 .role-decision-notice { margin: var(--space-1) 0 0; color: var(--ink-secondary); }
@@ -296,6 +297,9 @@ blockquote pre {
   .role-match-heading { flex-direction: column; gap: var(--space-3); }
   .role-match-heading-actions { justify-content: flex-start; }
   .role-match-heading-actions .btn { flex: 1; justify-content: center; }
+  .role-decision-options label { min-height: var(--touch-min); }
+  .role-decision-options input { width: 18px; height: 18px; }
+  .role-decision-editor summary { min-height: var(--touch-min); display: inline-flex; align-items: center; }
   .role-match-section-heading { align-items: flex-start; flex-direction: column; gap: var(--space-2); }
   .role-preparation-page > .callout { flex-direction: column; gap: var(--space-1); }
 }

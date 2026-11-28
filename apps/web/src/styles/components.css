@@ -6,6 +6,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-6);
+  flex-wrap: wrap;
   min-width: 0;
   margin-bottom: var(--space-6);
 }
@@ -60,6 +61,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
+  flex-wrap: wrap;
   margin: var(--space-6) 0 var(--space-3);
 }
 
@@ -118,6 +120,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
+  flex-wrap: wrap;
   padding: var(--space-4) var(--space-5) var(--space-3);
 }
 
@@ -768,6 +771,7 @@ select.control:focus {
 
 .empty-state {
   padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--line-quiet);
   border-radius: var(--radius-control);
   background: var(--surface-row);
   text-align: center;
@@ -792,9 +796,34 @@ select.control:focus {
 }
 
 .loading-region {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
   padding: var(--space-5) 0;
+  border-left: 3px solid var(--line-strong);
+  padding-left: var(--space-3);
   color: var(--ink-muted);
   font-size: var(--text-13);
+}
+
+.loading-region p {
+  margin: 0;
+}
+
+.loading-region p + p {
+  margin-top: var(--space-1);
+}
+
+.loading-region::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  flex: none;
+  margin-top: 3px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: spin 720ms linear infinite;
 }
 
 .skeleton {
@@ -1180,6 +1209,26 @@ select.control:focus {
     font-size: var(--text-20);
   }
 
+  .section-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-5) 0 var(--space-3);
+  }
+
+  .section-head > div {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .section-head > .section-link {
+    align-self: flex-start;
+    width: auto;
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+  }
+
   .page-actions {
     width: 100%;
     padding-top: 0;
@@ -1187,6 +1236,34 @@ select.control:focus {
 
   .page-actions .btn {
     flex: 1;
+  }
+
+  .panel-head {
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+  }
+
+  .panel-head > div {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .panel-head > .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .panel-head > .section-link {
+    width: auto;
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .panel-body,
+  .panel-body-full {
+    padding-inline: var(--space-4);
   }
 
   .form-grid {
@@ -1203,6 +1280,20 @@ select.control:focus {
 
   .toolbar-spacer {
     display: none;
+  }
+
+  .notice .row,
+  .empty-state .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  .notice .row .btn,
+  .empty-state .row .btn {
+    width: 100%;
+    justify-content: center;
   }
 
   .table-wrap {
@@ -1227,6 +1318,55 @@ select.control:focus {
     width: 100%;
     border-radius: var(--radius-card) var(--radius-card) 0 0;
     padding: var(--space-5) var(--space-4);
+  }
+
+  .field input,
+  .field select,
+  input.control,
+  select.control,
+  .search input,
+  .filter-select {
+    font-size: 16px;
+  }
+
+  .role-search {
+    min-height: var(--touch-min);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+  }
+
+  .role-search input {
+    min-height: var(--touch-min);
+    font-size: 16px;
+  }
+
+  .role-search > span {
+    display: none;
+  }
+
+  .role-decision-options label,
+  .role-decision-editor summary {
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .role-decision-options input {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    accent-color: var(--action);
+  }
+
+  .role-decision-options {
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .nowcoder-job-main details summary {
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
   }
 
   .toast {

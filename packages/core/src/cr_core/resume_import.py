@@ -138,7 +138,7 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             title = first_line
             organization = ""
             if (
-                entry_kind in {"work", "learning"}
+                entry_kind in {"work", "learning", "projects"}
                 and len(parts) == 3
                 and _PERIOD.fullmatch(parts[2])
             ):

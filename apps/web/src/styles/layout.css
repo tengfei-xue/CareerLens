@@ -29,9 +29,10 @@
   display: flex;
   flex-direction: column;
   width: var(--rail-width);
-  padding: 20px 12px 14px;
-  background: #fbfcfb;
-  border-right: 1px solid var(--line);
+  padding: var(--space-5) var(--space-3) var(--space-4);
+  background: var(--sidebar);
+  color: var(--sidebar-ink);
+  border-right: 0;
 }
 
 .rail-brand {
@@ -40,11 +41,11 @@
   gap: 10px;
   height: 40px;
   padding: 0 10px;
-  color: var(--ink);
+  color: var(--sidebar-ink);
 }
 
 .rail-brand:hover {
-  color: var(--ink);
+  color: var(--sidebar-ink);
   text-decoration: none;
 }
 
@@ -68,13 +69,14 @@
   font-weight: var(--weight-section);
   letter-spacing: 0.09em;
   line-height: 1.2;
+  color: var(--sidebar-ink);
   white-space: nowrap;
 }
 
 .rail-wordmark small {
   display: block;
   margin-top: 2px;
-  color: var(--ink-muted);
+  color: var(--sidebar-muted);
   font-size: 0.5625rem;
   font-weight: var(--weight-section);
   letter-spacing: 0.14em;
@@ -86,7 +88,7 @@
   gap: 9px;
   margin: 20px 2px 18px;
   padding: 9px 10px;
-  background: var(--surface-muted);
+  background: var(--sidebar-hover);
   border-radius: var(--radius-control);
 }
 
@@ -99,7 +101,7 @@
 .rail-workspace small {
   display: block;
   margin-top: 2px;
-  color: var(--ink-muted);
+  color: var(--sidebar-muted);
   font-size: 0.625rem;
 }
 
@@ -110,8 +112,8 @@
   height: 26px;
   flex: none;
   border-radius: 50%;
-  background: var(--action-tint-strong);
-  color: var(--action);
+  background: var(--mint);
+  color: var(--mint-ink);
   font-size: var(--text-12);
   font-weight: var(--weight-section);
 }
@@ -129,22 +131,21 @@
   min-height: 38px;
   padding: 8px 10px;
   border-radius: var(--radius-control);
-  color: var(--ink-secondary);
+  color: var(--sidebar-ink);
   font-size: var(--text-13);
   font-weight: var(--weight-body);
 }
 
 .nav-link:hover {
-  background: #eef3f1;
-  color: var(--ink);
+  background: var(--sidebar-hover);
+  color: var(--sidebar-ink);
   text-decoration: none;
 }
 
 .nav-link[aria-current="page"] {
-  background: var(--action-tint);
-  color: var(--action);
+  background: var(--sidebar-active);
+  color: var(--sidebar-ink);
   font-weight: var(--weight-section);
-  box-shadow: inset 3px 0 var(--action);
 }
 
 .nav-icon {
@@ -153,7 +154,7 @@
 }
 
 .nav-link[aria-current="page"] .nav-icon {
-  color: var(--action);
+  color: var(--sidebar-ink);
 }
 
 .rail-foot {
@@ -167,9 +168,9 @@
   display: flex;
   gap: 7px;
   padding: 9px 10px;
-  background: var(--surface-muted);
+  background: var(--sidebar-hover);
   border-radius: var(--radius-control);
-  color: var(--ink-muted);
+  color: var(--sidebar-muted);
   font-size: 0.625rem;
   line-height: 1.5;
 }
@@ -177,7 +178,7 @@
 .rail-note svg {
   flex: none;
   margin-top: 1px;
-  color: var(--action);
+  color: var(--mint-ink);
 }
 
 .rail-identity {
@@ -185,11 +186,12 @@
   align-items: center;
   gap: 8px;
   padding: 10px 4px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--sidebar-hover);
 }
 
 .rail-identity strong {
   display: block;
+  color: var(--sidebar-ink);
   font-size: var(--text-12);
   font-weight: var(--weight-section);
 }
@@ -197,7 +199,7 @@
 .rail-identity small {
   display: block;
   margin-top: 1px;
-  color: var(--ink-muted);
+  color: var(--sidebar-muted);
   font-size: 0.625rem;
 }
 
@@ -249,7 +251,7 @@
 }
 
 .crumb-slash {
-  color: #b4bfba;
+  color: var(--line-strong);
 }
 
 .crumbs-part {

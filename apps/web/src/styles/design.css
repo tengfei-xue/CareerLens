@@ -11,7 +11,7 @@
 .dialog-content p {
   margin: 0;
   font-size: var(--text-14);
-  color: var(--secondary);
+  color: var(--ink-secondary);
 }
 
 .drawer.drawer-wide { width: min(900px, 100%); }
@@ -54,7 +54,7 @@
   display: block;
   margin-top: var(--space-1);
   font-size: var(--text-13);
-  color: var(--quiet);
+  color: var(--ink-muted);
 }
 
 /* ---------------- lists ---------------- */
@@ -103,7 +103,7 @@ td.check-cell {
   gap: var(--space-3);
   font-size: var(--text-16);
   font-weight: 600;
-  color: var(--secondary);
+  color: var(--ink-secondary);
 }
 
 .stepper .step-index {
@@ -111,7 +111,7 @@ td.check-cell {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: #cfe0da;
   color: #ffffff;
   font-size: var(--text-14);
@@ -149,7 +149,7 @@ td.check-cell {
 .panel code,
 .evidence-quote pre,
 blockquote pre {
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
   font-size: var(--text-14);
   line-height: 1.75;
   white-space: pre-wrap;
@@ -158,8 +158,8 @@ blockquote pre {
   padding: var(--space-3) var(--space-4);
   background: #f6faf8;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--secondary);
+  border-radius: var(--radius-card);
+  color: var(--ink-secondary);
   max-height: 168px;
   overflow: auto;
 }
@@ -174,7 +174,7 @@ blockquote pre {
 .report-rail ol li {
   font-size: var(--text-13);
   line-height: 1.6;
-  color: var(--secondary);
+  color: var(--ink-secondary);
   margin-bottom: var(--space-1);
   overflow-wrap: anywhere;
 }
@@ -198,12 +198,12 @@ blockquote pre {
 .role-match-index-item:hover { background: var(--surface-row); }
 .role-match-index-item[data-active="true"] { border-left-color: var(--action); background: var(--action-tint); }
 .role-match-index-item strong { font-size: var(--text-14); line-height: 1.35; }
-.role-match-index-item span { color: var(--secondary); font-size: var(--text-13); }
+.role-match-index-item span { color: var(--ink-secondary); font-size: var(--text-13); }
 .role-match-add { flex: none; margin-left: auto; color: var(--action); font-size: var(--text-13); font-weight: 600; text-underline-offset: 3px; }
 .role-match-detail { padding: var(--space-6) var(--space-6) var(--space-6); }
 .role-match-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-5); padding-bottom: var(--space-5); border-bottom: 1px solid var(--line); }
 .role-match-heading h2 { margin: 0; color: var(--ink); font-size: var(--text-26); line-height: 1.2; }
-.role-match-heading p { margin: var(--space-2) 0 0; color: var(--secondary); font-size: var(--text-14); }
+.role-match-heading p { margin: var(--space-2) 0 0; color: var(--ink-secondary); font-size: var(--text-14); }
 .role-match-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .role-match-section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); margin-top: var(--space-6); }
 .role-match-section-heading h3 { margin: 0; color: var(--ink); font-size: var(--text-16); }
@@ -213,10 +213,10 @@ blockquote pre {
 .role-source-trigger:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
 
 .legacy-route-notice h1 { margin: 0; color: var(--ink); font-size: var(--text-26); }
-.legacy-route-notice p { margin: var(--space-3) 0 var(--space-5); color: var(--secondary); line-height: 1.7; }
+.legacy-route-notice p { margin: var(--space-3) 0 var(--space-5); color: var(--ink-secondary); line-height: 1.7; }
 
-.role-requirement-copy > span { color: var(--secondary); font-size: var(--text-13); }
-.role-requirement-priority { display: block; margin-top: var(--space-1); color: var(--secondary); font-size: var(--text-12); }
+.role-requirement-copy > span { color: var(--ink-secondary); font-size: var(--text-13); }
+.role-requirement-priority { display: block; margin-top: var(--space-1); color: var(--ink-secondary); font-size: var(--text-12); }
 .recovery-notice { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 .recovery-notice > strong { flex: none; }
 .recovery-notice > p { margin: 0; }
@@ -229,7 +229,7 @@ blockquote pre {
 .role-requirement-match { align-self: start; padding-left: var(--space-4); border-left: 3px solid var(--action); }
 .role-requirement-match.is-unknown { border-color: var(--line-strong); }
 .role-requirement-match strong { font-size: var(--text-14); }
-.role-requirement-match p { margin: var(--space-1) 0 0; color: var(--secondary); font-size: var(--text-13); }
+.role-requirement-match p { margin: var(--space-1) 0 0; color: var(--ink-secondary); font-size: var(--text-13); }
 .role-requirement-match ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
 .role-requirement-match a { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
 .role-requirement-match .role-profile-excerpt { max-width: 46ch; margin-top: var(--space-1); color: var(--ink); line-height: 1.55; white-space: pre-wrap; }
@@ -237,16 +237,16 @@ blockquote pre {
 .role-decision { grid-column: 1 / -1; min-width: 0; font-size: var(--text-13); }
 .role-decision-summary { border-left: 2px solid var(--line-strong); padding-left: var(--space-3); overflow-wrap: anywhere; }
 .role-decision-summary p { margin: var(--space-1) 0 var(--space-2); white-space: pre-wrap; }
-.role-decision-stale { margin: 0 0 var(--space-2); color: var(--secondary); }
+.role-decision-stale { margin: 0 0 var(--space-2); color: var(--ink-secondary); }
 .role-decision-editor summary { width: fit-content; min-height: 28px; color: var(--action); cursor: pointer; }
-.role-decision-editor[open] { padding: var(--space-3); border: 1px solid var(--line); border-radius: 6px; }
+.role-decision-editor[open] { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .role-decision-editor fieldset { min-width: 0; margin: var(--space-1) 0 var(--space-3); padding: 0; border: 0; }
 .role-decision-editor legend { padding: 0; font-weight: 600; }
 .role-decision-options { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-1) 0; }
 .role-decision-options label { display: flex; align-items: center; gap: var(--space-1); min-height: 32px; }
 .role-decision-detail { display: grid; gap: var(--space-1); max-width: 560px; }
-.role-decision-detail textarea { width: 100%; min-width: 0; padding: var(--space-2); color: var(--ink); font: inherit; border: 1px solid var(--line-strong); border-radius: 6px; resize: vertical; }
-.role-decision-notice { margin: var(--space-1) 0 0; color: var(--secondary); }
+.role-decision-detail textarea { width: 100%; min-width: 0; padding: var(--space-2); color: var(--ink); font: inherit; border: 1px solid var(--line-strong); border-radius: var(--radius-control); resize: vertical; }
+.role-decision-notice { margin: var(--space-1) 0 0; color: var(--ink-secondary); }
 .role-decision-notice p { margin: 0 0 var(--space-1); }
 
 .role-preparation-focus { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -268,12 +268,12 @@ blockquote pre {
 }
 .role-source-selected, .role-source-full { overflow-wrap: anywhere; }
 .role-source-selected h3, .role-source-full h3 { margin: 0 0 var(--space-2); color: var(--ink); font-size: var(--text-16); }
-.role-source-requirement { margin: 0 0 var(--space-3); color: var(--secondary); line-height: 1.6; }
+.role-source-requirement { margin: 0 0 var(--space-3); color: var(--ink-secondary); line-height: 1.6; }
 .role-source-full { margin-top: var(--space-6); }
 .role-source-line-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .role-source-line { display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: var(--space-2); padding: var(--space-2) var(--space-2); border-left: 2px solid transparent; }
 .role-source-line.is-current { border-left-color: var(--action); background: var(--action-tint); }
-.role-source-line > span { color: var(--secondary); font-size: var(--text-12); }
+.role-source-line > span { color: var(--ink-secondary); font-size: var(--text-12); }
 .role-source-line pre { margin: 0; color: var(--ink); font: inherit; font-size: var(--text-13); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 900px) {
@@ -304,7 +304,7 @@ blockquote pre {
 .matrix-table tbody th[scope="row"] {
   font-size: var(--text-14);
   font-weight: 600;
-  color: var(--secondary);
+  color: var(--ink-secondary);
   background: #fafcfb;
 }
 
@@ -327,17 +327,17 @@ blockquote pre {
 /* ---------------- preparation hero (S14) ---------------- */
 
 .status-tile.is-round {
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
 }
 
 .inline-add .control {
-  height: 38px;
+  height: var(--control-h);
   min-width: 260px;
 }
 
 tr[data-done="true"] .checklist-text {
   text-decoration: line-through;
-  color: var(--quiet);
+  color: var(--ink-muted);
 }
 
 /* ---------------- recovery phase strip (S12) ---------------- */
@@ -419,7 +419,7 @@ tr[data-done="true"] .checklist-text {
 .phase-strip em {
   font-style: normal;
   font-size: var(--text-13);
-  color: var(--quiet);
+  color: var(--ink-muted);
 }
 
 /* recovery meta is a two-column definition grid */

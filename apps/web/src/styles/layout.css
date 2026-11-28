@@ -39,7 +39,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 40px;
+  min-height: var(--control-h-lg);
   padding: 0 var(--space-2);
   color: var(--sidebar-ink);
 }
@@ -60,7 +60,7 @@
   font-size: var(--text-12);
   font-weight: var(--weight-section);
   letter-spacing: 0.04em;
-  border-radius: 3px;
+  border-radius: var(--radius-control);
 }
 
 .rail-wordmark {
@@ -111,7 +111,7 @@
   width: 26px;
   height: 26px;
   flex: none;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--mint);
   color: var(--mint-ink);
   font-size: var(--text-12);
@@ -128,8 +128,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 38px;
-  padding: var(--space-2) var(--space-2);
+  min-height: var(--control-h);
+  padding: var(--space-2);
   border-radius: var(--radius-control);
   color: var(--sidebar-ink);
   font-size: var(--text-13);
@@ -283,7 +283,7 @@
 .sync-state i {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--ink-muted);
 }
 

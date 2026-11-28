@@ -105,7 +105,8 @@
 .panel {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
 .panel + .panel {
@@ -117,7 +118,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-4) 20px var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-3);
 }
 
 .panel-title {
@@ -133,11 +134,19 @@
 }
 
 .panel-body {
-  padding: 0 20px var(--space-5);
+  padding: 0 var(--space-5) var(--space-5);
 }
 
 .panel-body-full {
-  padding: var(--space-5) 20px;
+  padding: var(--space-5);
+}
+
+.panel-compact .panel-head {
+  padding: var(--space-4);
+}
+
+.panel-compact .panel-body {
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 .panel-surface {
@@ -155,8 +164,9 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 36px;
-  padding: 0 var(--space-3);
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
@@ -241,14 +251,21 @@
 }
 
 .btn-sm {
-  min-height: 30px;
+  min-height: var(--control-h-sm);
   padding: 0 var(--space-2);
   font-size: var(--text-12);
 }
 
+.btn-lg {
+  min-height: var(--control-h-lg);
+  padding: 0 var(--space-5);
+  font-size: var(--text-14);
+}
+
 .btn-icon {
-  width: 32px;
-  min-height: 32px;
+  width: var(--control-h);
+  min-height: var(--control-h);
+  flex: none;
   padding: 0;
   border: 1px solid transparent;
   background: transparent;
@@ -285,7 +302,7 @@
   height: 12px;
   border: 2px solid currentColor;
   border-right-color: transparent;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   animation: spin 720ms linear infinite;
 }
 
@@ -312,7 +329,7 @@
   content: "";
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: currentColor;
 }
 
@@ -379,7 +396,7 @@
   content: "";
   width: 5px;
   height: 5px;
-  border-radius: 1px;
+  border-radius: var(--radius-marker);
   background: currentColor;
 }
 
@@ -523,7 +540,7 @@ select.control {
 .field select,
 input.control,
 select.control {
-  min-height: 38px;
+  min-height: var(--control-h);
 }
 
 .field textarea,
@@ -612,7 +629,7 @@ select.control:focus {
   align-items: center;
   gap: var(--space-2);
   width: 280px;
-  height: 36px;
+  height: var(--control-h);
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
@@ -636,8 +653,8 @@ select.control:focus {
 }
 
 .filter-select {
-  height: 36px;
-  min-height: 36px;
+  height: var(--control-h);
+  min-height: var(--control-h);
   width: auto;
   padding: 0 var(--space-2);
   border: 1px solid var(--line-strong);
@@ -654,13 +671,20 @@ select.control:focus {
   border-bottom: 1px solid var(--line);
   margin-bottom: var(--space-4);
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-2) 0 var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-1);
+  margin-bottom: -1px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -763,7 +787,7 @@ select.control:focus {
 
 .skeleton {
   height: 12px;
-  border-radius: 2px;
+  border-radius: var(--radius-marker);
   background: linear-gradient(90deg, #eaeef0, #f4f7f6, #eaeef0);
   background-size: 200% 100%;
   animation: skeleton 1.4s ease-in-out infinite;
@@ -803,7 +827,7 @@ select.control:focus {
   height: 18px;
   padding: var(--space-1);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: #bcc7c1;
   cursor: pointer;
   flex: none;
@@ -813,7 +837,7 @@ select.control:focus {
   content: "";
   width: 14px;
   height: 14px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: #fff;
   transition: transform 150ms ease;
 }
@@ -899,7 +923,7 @@ select.control:focus {
 .dialog {
   width: min(540px, 100%);
   padding: var(--space-5);
-  border-radius: var(--radius-layer);
+  border-radius: var(--radius-card);
   background: var(--paper);
   box-shadow: var(--shadow-float);
 }
@@ -1014,7 +1038,7 @@ select.control:focus {
   width: 13px;
   height: 13px;
   border: 2px solid #9caaa3;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--paper);
 }
 
@@ -1077,7 +1101,7 @@ select.control:focus {
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: var(--surface-muted);
   color: var(--ink-muted);
   font-size: var(--text-12);
@@ -1185,7 +1209,7 @@ select.control:focus {
 
   .dialog {
     width: 100%;
-    border-radius: var(--radius-layer) var(--radius-layer) 0 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
     padding: var(--space-5) var(--space-4);
   }
 
@@ -1198,14 +1222,59 @@ select.control:focus {
 
 @media (pointer: coarse) {
   .btn {
-    min-height: 44px;
+    min-height: var(--touch-min);
   }
 
   .btn-sm {
-    min-height: 38px;
+    min-height: var(--touch-min);
+  }
+
+  .btn-icon {
+    width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  .tab {
+    min-height: var(--touch-min);
   }
 
   .link-action {
-    min-height: 40px;
+    min-height: var(--touch-min);
+  }
+}
+
+/* Phone widths: 44px touch targets even with a fine pointer (emulators, narrow windows). */
+@media (max-width: 720px) {
+  .btn,
+  .btn-sm,
+  .profile-entry-actions .btn,
+  .profile-section-head .btn {
+    min-height: var(--touch-min);
+  }
+
+  .btn-sm {
+    min-width: var(--touch-min);
+  }
+
+  .btn-icon {
+    width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  .tab,
+  .role-tabs button,
+  .role-entry-tabs button,
+  .link-action {
+    min-height: var(--touch-min);
+  }
+
+  .tab {
+    min-width: var(--touch-min);
+    justify-content: center;
+  }
+
+  .link-action {
+    display: inline-flex;
+    align-items: center;
   }
 }

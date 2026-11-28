@@ -16,9 +16,7 @@
   --surface-row: #f7f9f8;
   --ink: #15241f;
   --ink-secondary: #4c5b56;
-  --secondary: #4d5f59;
   --ink-muted: #697873;
-  --quiet: #7d8f89;
   --line: #e3e9e6;
   --line-quiet: #e8eeeb;
   --line-strong: #d2dcd8;
@@ -26,16 +24,12 @@
   /* Color — semantic states */
   --success: #26724e;
   --success-tint: #e8f2eb;
-  --green: #1f7a4d;
   --warning: #9a5a12;
   --warning-tint: #f8efdf;
-  --amber: #a76a12;
   --danger: #a33d37;
   --danger-tint: #f6e9e7;
-  --red: #b0433c;
   --info: #315c9b;
   --info-tint: #e9eef6;
-  --blue: #2f6fd0;
   --neutral: #5e6c66;
   --neutral-tint: #edf0ef;
 
@@ -54,7 +48,6 @@
   /* System font stack: no external font request, no layout shift. */
   --font-ui: system-ui, -apple-system, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-sans: var(--font-ui);
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
 
   --text-12: 0.75rem;
@@ -96,13 +89,17 @@
   --rail-context: 320px;
 
   /* Shape */
-  --radius-control: 4px;
-  --radius-layer: 6px;
-  --radius-card: 12px;
-  --radius-ctl: 8px;
+  /* Exactly four semantic values: marker / control / card / pill. */
   --radius-marker: 2px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+  --shadow-card: none;
   --shadow-float: 0 12px 32px rgba(24, 35, 32, 0.16);
-  --shadow-card: 0 1px 2px rgba(16, 42, 36, 0.04), 0 10px 28px rgba(16, 42, 36, 0.05);
-
+  /* Control heights: sm / md / lg only. Phone touch targets reach 44. */
+  --control-h-sm: 32px;
+  --control-h: 36px;
+  --control-h-lg: 40px;
+  --touch-min: 44px;
   --focus-ring: 0 0 0 3px rgba(15, 95, 86, 0.22);
 }

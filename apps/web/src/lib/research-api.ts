@@ -754,6 +754,14 @@ export async function createProfilePlan(taskId: string, input: ProfileInput): Pr
 export async function fetchProfilePlan(taskId: string): Promise<ProfilePlan> {
   return profilePlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`));
 }
+export async function fetchResearchPlan(taskId: string): Promise<ProfilePlan | ModelPlan> {
+  const raw = await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`);
+  const document = record(raw);
+  return record(document.snapshot).schema_version === "profile-plan-v2" ? modelPlan(raw) : profilePlan(raw);
+}
+export function isModelPlan(plan: ProfilePlan | ModelPlan): plan is ModelPlan {
+  return plan.snapshot.schema_version === "profile-plan-v2";
+}
 export async function convertPreparationPlan(id: string, digest: string): Promise<ProfilePlan | ModelPlan> {
   const raw = await request(`/v1/interview-preparation-plans/${encodeURIComponent(id)}/research-plan`, jsonPost({ digest }));
   const document = record(raw);

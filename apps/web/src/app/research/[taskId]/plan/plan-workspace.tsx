@@ -10,7 +10,7 @@ import { usePendingPlanNav } from "../../../../components/shell/pending-plan-nav
 import Icon from "../../../../components/ui/icon";
 import PageHeader from "../../../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
-import { ApiError, fetchModelPlan, fetchProfilePlan, type ModelPlan, type ProfilePlan } from "../../../../lib/research-api";
+import { fetchResearchPlan, isModelPlan, type ModelPlan, type ProfilePlan } from "../../../../lib/research-api";
 import ModelPlanView from "../../../../lib/model-plan-view";
 import { saveSessionTaskId } from "../../../../lib/task-session";
 import { recordTask } from "../../../../lib/task-ledger";
@@ -30,17 +30,11 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
     const epoch = ++readEpoch.current;
     setLoading(true); setError(null); setPlan(null); setModelPlan(null);
     try {
-      let value: ProfilePlan;
-      try { value = await fetchProfilePlan(taskId); }
-      catch (cause) {
-        if (!(cause instanceof ApiError) || cause.status !== 404) throw cause;
-        const v2 = await fetchModelPlan(taskId);
-        if (v2.task_id !== taskId) throw new Error("Invalid task");
-        if (readEpoch.current === epoch) setModelPlan(v2);
-        return;
-      }
+      const value = await fetchResearchPlan(taskId);
       if (value.task_id !== taskId) throw new Error("Invalid task");
-      if (readEpoch.current === epoch) setPlan(value);
+      if (readEpoch.current !== epoch) return;
+      if (isModelPlan(value)) setModelPlan(value);
+      else setPlan(value);
     } catch { if (readEpoch.current === epoch) setError("无法读取任务方案。请重试，或返回准备任务查看当前状态。"); }
     finally { if (readEpoch.current === epoch) setLoading(false); }
   }, [taskId]);

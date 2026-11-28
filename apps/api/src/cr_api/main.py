@@ -112,8 +112,9 @@ from cr_core.research.activity import MAX_SEQUENCE, list_task_activity
 from cr_core.research.catalog import list_task_catalog, task_overview
 from cr_core.research.model_plans import ModelPlanError, decide_model_plan, get_model_plan
 from cr_core.research.model_resume import get_model_publish_recovery, resume_model_publish
+from cr_core.research.plan_reader import get_research_plan
 from cr_core.research.planning import PlanContent, ProfileInput
-from cr_core.research.plans import create_plan, decide_plan, get_plan, revise_plan
+from cr_core.research.plans import create_plan, decide_plan, revise_plan
 from cr_core.research.reminders import list_task_reminders
 from cr_core.research.report import (
     ReportError,
@@ -2099,7 +2100,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/v1/research-tasks/{task_id}/plan")
     async def read_profile_plan(task_id: UUID, request: Request):
         require_local_host(request)
-        return await run_in_threadpool(get_plan, engine, controlled_identity(request), task_id)
+        return await run_in_threadpool(
+            get_research_plan, engine, controlled_identity(request), task_id
+        )
 
     @app.get("/v1/research-tasks/{task_id}/model-plan")
     async def read_model_plan(task_id: UUID, request: Request):

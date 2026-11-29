@@ -10,7 +10,6 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   const preferencesPath = pathname === "/settings" || pathname === "/settings/preferences";
   const accountPath = pathname === "/settings/account";
   return <div className="settings-workspace">
-    <p className="settings-breadcrumb">设置 <span aria-hidden="true">/</span> {accountPath ? "账户与安全" : pathname === "/settings/privacy" ? "数据与隐私" : "使用偏好"}</p>
     <div className="settings-columns">
       <nav className="settings-nav" aria-label="设置分类">
         <Link href="/settings/preferences" aria-current={preferencesPath ? "page" : undefined}>使用偏好</Link>

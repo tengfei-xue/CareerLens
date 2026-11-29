@@ -8,9 +8,11 @@ import PrimaryNav from "./primary-nav";
 import AccountMenu from "./account-menu";
 import AdminShell from "./admin-shell";
 import { PendingPlanNav } from "./pending-plan-nav";
+import { getBreadcrumb } from "./breadcrumb";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
+  const breadcrumb = getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -39,6 +41,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="main-column">
         <header className="topbar">
+          <nav className="crumbs" aria-label="页面路径">
+            {breadcrumb.map((item, index) => {
+              const isLast = index === breadcrumb.length - 1;
+              return (
+                <span className="crumbs-part" key={`${item.href}-${item.label}`}>
+                  {index > 0 ? <span className="crumb-slash" aria-hidden="true">/</span> : null}
+                  {isLast ? <strong>{item.label}</strong> : <Link href={item.href}>{item.label}</Link>}
+                </span>
+              );
+            })}
+          </nav>
           <div className="top-actions">
             <button
               className="btn btn-icon mobile-nav-toggle"

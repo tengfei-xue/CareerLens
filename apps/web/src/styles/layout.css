@@ -230,6 +230,25 @@
   border-bottom: 1px solid var(--line);
 }
 
+.topbar .crumbs {
+  flex: 1 1 auto;
+  overflow-x: hidden;
+}
+
+.topbar .crumbs-part:last-child {
+  min-width: 0;
+}
+
+.topbar .crumbs a,
+.topbar .crumbs strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar .crumbs-part:not(:last-child) {
+  flex: none;
+}
+
 .crumbs {
   display: flex;
   align-items: center;

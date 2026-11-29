@@ -1,7 +1,5 @@
 /* 1440px grid: 232 rail + 72 canvas gutters + 176 local nav + 24 gap + sheet. */
 .settings-workspace { width: 100%; max-width: var(--content-max); margin: 0 auto; }
-.settings-breadcrumb { display: flex; gap: var(--space-3); color: var(--ink-secondary); font-size: var(--text-13); margin: 0 0 var(--space-6); }
-.settings-breadcrumb span { color: var(--line-strong); }
 .settings-columns { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .settings-nav { display: grid; gap: var(--space-1); padding-top: var(--space-2); }
 .settings-nav a { padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); color: var(--ink-secondary); font-size: var(--text-14); font-weight: var(--weight-control); }
@@ -82,7 +80,6 @@
   .settings-columns { grid-template-columns: minmax(0, 1fr); }
   .settings-nav { display: flex; gap: var(--space-2); padding: 0; overflow-x: auto; }
   .settings-nav a { min-height: var(--touch-min); display: flex; align-items: center; white-space: nowrap; }
-  .settings-breadcrumb { margin-bottom: var(--space-4); }
   .settings-sheet { padding: var(--space-5); }
   .settings-radio-group label, .settings-sheet select { min-height: var(--touch-min); }
   .settings-sheet .page-actions { width: 100%; }

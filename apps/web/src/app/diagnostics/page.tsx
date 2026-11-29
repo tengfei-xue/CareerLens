@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import PageHeader from "../../components/ui/page-header";
+import PageHeader, { Panel } from "../../components/ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import StatusLabel from "../../components/ui/status";
 import "./diagnostics.css";
@@ -47,21 +47,25 @@ export default function DiagnosticsPage() {
       actions={<Link className="btn btn-primary" href="/diagnostics/new">分析一个岗位</Link>} />
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<button className="btn btn-secondary" onClick={() => setAttempt(n => n + 1)}>重试</button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
-      items.length === 0 ? <EmptyState title="还没有诊断记录" actions={<Link className="btn btn-primary" href="/diagnostics/new">分析一个岗位</Link>}>添加一个目标岗位即可开始。</EmptyState> :
-      <ul className="diagnostic-list">{visible.map(item => <li className="diagnostic-item" key={item.session_id}>
-        <h2 className="diagnostic-item-title"><Link href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link></h2>
-        <div className="diagnostic-item-meta">
-          <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />
-          <span>更新于 <time dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time></span>
-        </div>
-        <Link className="diagnostic-item-link" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续诊断"}</Link>
-      </li>)}</ul>}
-    {items.length > PREVIEW_ROWS && <button className="btn btn-quiet btn-sm diagnostic-expand" type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? "收起" : `查看全部 ${items.length} 条`}</button>}
-    {pageNotice && <p className="notice" role="status">记录列表已更新，已返回最近的可用页面。</p>}
-    {data && (offset > 0 || data.has_more) && <nav className="row diagnostic-pagination" aria-label="诊断记录分页">
-      {offset > 0 && <button className="btn btn-secondary" disabled={loading} onClick={() => setOffset(n => Math.max(0, n - PAGE_SIZE))}>上一页</button>}
-      {data.has_more && offset < BROWSE_LIMIT && <button className="btn btn-secondary" disabled={loading} onClick={() => setOffset(n => n + PAGE_SIZE)}>下一页</button>}
-      {data.has_more && offset >= BROWSE_LIMIT && <p>已到达记录浏览上限，较早的记录暂不可查看。</p>}
-    </nav>}
+      items.length === 0 ? <Panel title="诊断记录"><EmptyState title="还没有诊断记录" actions={<Link className="btn btn-primary" href="/diagnostics/new">分析一个岗位</Link>}>添加一个目标岗位即可开始。</EmptyState></Panel> :
+      <>
+        <Panel title="诊断记录" caption={items.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条，共 ${items.length} 条。` : `共 ${items.length} 条。`}>
+          <ul className="diagnostic-list">{visible.map(item => <li className="diagnostic-item" key={item.session_id}>
+            <h2 className="diagnostic-item-title"><Link href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link></h2>
+            <div className="diagnostic-item-meta">
+              <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />
+              <span>更新于 <time dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time></span>
+            </div>
+            <Link className="diagnostic-item-link" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续诊断"}</Link>
+          </li>)}</ul>
+        </Panel>
+        {items.length > PREVIEW_ROWS && <button className="btn btn-quiet btn-sm diagnostic-expand" type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? "收起" : `查看全部 ${items.length} 条`}</button>}
+        {pageNotice && <p className="notice" role="status">记录列表已更新，已返回最近的可用页面。</p>}
+        {data && (offset > 0 || data.has_more) && <nav className="row diagnostic-pagination" aria-label="诊断记录分页">
+          {offset > 0 && <button className="btn btn-secondary" disabled={loading} onClick={() => setOffset(n => Math.max(0, n - PAGE_SIZE))}>上一页</button>}
+          {data.has_more && offset < BROWSE_LIMIT && <button className="btn btn-secondary" disabled={loading} onClick={() => setOffset(n => n + PAGE_SIZE)}>下一页</button>}
+          {data.has_more && offset >= BROWSE_LIMIT && <p>已到达记录浏览上限，较早的记录暂不可查看。</p>}
+        </nav>}
+      </>}
   </div>;
 }

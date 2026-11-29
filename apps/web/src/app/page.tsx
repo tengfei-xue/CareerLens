@@ -96,14 +96,14 @@ export default function OverviewPage() {
         </section>
       ) : null}
 
-      <TaskRemindersOverview />
-      <LearningUpdatesOverview />
-
-      <div className="overview-workspace-grid">
-        <Panel title="接下来准备安排" headAction={<Link className="section-link" href="/preparation">查看准备计划 <Icon name="chevron" size={13} /></Link>}>
-          <ScheduleOverview />
-        </Panel>
-
+      <div className="overview-workspace-grid layout-duo">
+        <div className="overview-followup-column">
+          <TaskRemindersOverview />
+          <LearningUpdatesOverview />
+          <Panel title="接下来准备安排" headAction={<Link className="section-link" href="/preparation">查看准备计划 <Icon name="chevron" size={13} /></Link>}>
+            <ScheduleOverview />
+          </Panel>
+        </div>
         <div className="overview-followup-column">
           <Panel title="待你确认" headAction={<Link className="section-link" href="/research/history">查看准备任务 <Icon name="chevron" size={13} /></Link>}>
             {overview?.waiting.length ? (
@@ -121,7 +121,6 @@ export default function OverviewPage() {
               </ul>
             ) : overview ? <p className="panel-empty">当前没有待确认事项</p> : null}
           </Panel>
-
           <Panel title="已生成成果" headAction={<Link className="section-link" href="/results">查看我的成果 <Icon name="chevron" size={13} /></Link>}>
             {overview?.results.length ? (
               <ul className="decision-list">

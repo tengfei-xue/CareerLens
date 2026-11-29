@@ -1932,8 +1932,8 @@
   background: var(--paper);
 }
 
-.memory-fact[data-state="��ʧЧ"],
-.memory-fact[data-state="�ѹ���"] {
+.memory-fact[data-state="已失效"],
+.memory-fact[data-state="已过期"] {
   background: var(--surface-row);
   border-style: dashed;
 }

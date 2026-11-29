@@ -232,7 +232,7 @@ blockquote pre {
 .role-preparation-page > .callout strong { flex: 0 0 auto; }
 .role-preparation-page > .callout p { margin: 0; }
 .role-requirement-list { margin-top: var(--space-6); border-top: 1px solid var(--line); }
-.role-requirement-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.8fr); gap: var(--space-6); padding: var(--space-5) 0; border-bottom: 1px solid var(--line); }
+.role-requirement-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-6); padding: var(--space-5) 0; border-bottom: 1px solid var(--line); }
 .role-requirement-copy p { margin: var(--space-2) 0 0; color: var(--ink); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .role-requirement-match { align-self: start; padding-left: var(--space-4); border-left: 3px solid var(--action); }
 .role-requirement-match.is-unknown { border-color: var(--line-strong); }

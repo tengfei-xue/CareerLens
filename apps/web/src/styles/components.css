@@ -22,7 +22,7 @@
 
 .page-title {
   margin: 0;
-  font-size: var(--text-26);
+  font-size: var(--text-24);
   font-weight: var(--weight-title);
   letter-spacing: 0;
   line-height: var(--line-heading);
@@ -81,7 +81,7 @@
   content: "";
   width: 2px;
   height: 14px;
-  background: var(--action);
+  background: var(--ink-muted);
   border-radius: var(--radius-marker);
 }
 
@@ -108,7 +108,6 @@
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
 }
 
 .panel + .panel {

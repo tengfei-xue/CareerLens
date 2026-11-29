@@ -444,3 +444,23 @@
     display: none;
   }
 }
+
+/* ---------- Layout primitives (WEB-DESIGN-LANGUAGE 2.1) ---------- */
+.layout-single,
+.layout-duo,
+.layout-tri {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+  min-width: 0;
+}
+
+.layout-single { grid-template-columns: minmax(0, 1fr); }
+.layout-duo { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.layout-tri { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 1023px) {
+  .layout-single,
+  .layout-duo,
+  .layout-tri { grid-template-columns: minmax(0, 1fr); }
+}

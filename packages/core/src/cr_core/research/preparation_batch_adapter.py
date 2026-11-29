@@ -105,13 +105,23 @@ def _batch_envelope(
         ]
     }
     schema_text = _json(schema).decode()
+    # The schema reaches the provider as text, where the required list is easy
+    # to skip: models sometimes emit a partial object that drops top-level keys.
+    # Name the mandatory keys explicitly, derived from the schema so the
+    # instruction cannot drift from the contract.
+    required_keys = ", ".join(schema.get("required", []))
+    instruction = (
+        f"{prompt} The JSON object must contain exactly these top-level keys: {required_keys}."
+        " Omitting any of them, or adding any other key, is invalid."
+        f" The JSON object must match this schema exactly: {schema_text}"
+    )
     return _json(
         {
             "model": config.model,
             "messages": [
                 {
                     "role": "system",
-                    "content": f"{prompt} The JSON object must match this schema exactly: {schema_text}",
+                    "content": instruction,
                 },
                 {"role": "user", "content": _json(document).decode()},
             ],

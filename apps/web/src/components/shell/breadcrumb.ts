@@ -1,6 +1,8 @@
-const ROOT_CRUMB = { href: "/", label: "工作台" } as const;
+type Crumb = { href: string; label: string };
 
-const FIRST_SEGMENT_CRUMBS: Record<string, string> = {
+const ROOT_CRUMB: Crumb = { href: "/", label: "工作台" };
+
+const LEAF_CRUMBS: Record<string, string> = {
   "/profile": "个人背景",
   "/roles": "目标岗位",
   "/diagnostics": "岗位诊断",
@@ -10,30 +12,40 @@ const FIRST_SEGMENT_CRUMBS: Record<string, string> = {
   "/results": "我的成果",
 } satisfies Record<string, string>;
 
-const SUBPAGE_CRUMBS: Array<{ pattern: RegExp; parent: string; label: string }> = [
-  { pattern: /^\/research\/new$/, parent: "/", label: "新建准备" },
-  { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: "/research/history", label: "方案确认" },
-  { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: "/research/history", label: "成果报告" },
-  { pattern: /^\/research\/[^/]+(\/|$)/, parent: "/research/history", label: "准备任务" },
-  { pattern: /^\/settings\/account(\/|$)/, parent: "/settings", label: "账户与安全" },
-  { pattern: /^\/settings\/privacy(\/|$)/, parent: "/settings", label: "数据与隐私" },
-  { pattern: /^\/settings(\/|$)/, parent: "/", label: "设置" },
-  { pattern: /^\/diagnostics\/[^/]+(\/|$)/, parent: "/diagnostics", label: "诊断详情" },
+const RESEARCH_PARENT: Crumb = { href: "/research/history", label: "准备任务" };
+
+interface SubpageRule {
+  pattern: RegExp;
+  parent: Crumb;
+  label: string;
+}
+
+// Ordered most-specific first so a section page never falls into a task-id fallback.
+const SUBPAGE_RULES: SubpageRule[] = [
+  { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "准备任务" },
+  { pattern: /^\/research\/new$/, parent: ROOT_CRUMB, label: "新建准备" },
+  { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: RESEARCH_PARENT, label: "方案确认" },
+  { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESEARCH_PARENT, label: "成果报告" },
+  { pattern: /^\/research\/[^/]+\/recovery(\/|$)/, parent: RESEARCH_PARENT, label: "中断恢复" },
+  { pattern: /^\/research\/[^/]+\/sources(\/|$)/, parent: RESEARCH_PARENT, label: "任务资料" },
+  { pattern: /^\/research\/[^/]+(\/|$)/, parent: RESEARCH_PARENT, label: "任务进展" },
+  { pattern: /^\/roles\/[^/]+(\/|$)/, parent: { href: "/roles", label: LEAF_CRUMBS["/roles"] }, label: "岗位详情" },
+  { pattern: /^\/sources\/saved(\/|$)/, parent: { href: "/sources", label: LEAF_CRUMBS["/sources"] }, label: "已保存资料" },
+  { pattern: /^\/diagnostics\/new(\/|$)/, parent: { href: "/diagnostics", label: LEAF_CRUMBS["/diagnostics"] }, label: "新建诊断" },
+  { pattern: /^\/diagnostics\/[^/]+(\/|$)/, parent: { href: "/diagnostics", label: LEAF_CRUMBS["/diagnostics"] }, label: "诊断详情" },
+  { pattern: /^\/settings\/account(\/|$)/, parent: { href: "/settings", label: "设置" }, label: "账户与安全" },
+  { pattern: /^\/settings\/privacy(\/|$)/, parent: { href: "/settings", label: "设置" }, label: "数据与隐私" },
+  { pattern: /^\/settings\/preferences(\/|$)/, parent: { href: "/settings", label: "设置" }, label: "使用偏好" },
+  { pattern: /^\/settings(\/|$)/, parent: ROOT_CRUMB, label: "设置" },
 ];
 
-export function getBreadcrumb(pathname: string): Array<{ href: string; label: string }> {
+export function getBreadcrumb(pathname: string): Crumb[] {
   const firstSegment = `/${pathname.split("/").filter(Boolean)[0] ?? ""}`;
-  const firstLabel = firstSegment === "/" ? ROOT_CRUMB.label : FIRST_SEGMENT_CRUMBS[firstSegment];
+  if (firstSegment === "/") return [ROOT_CRUMB];
 
-  if (firstSegment !== "/research" && firstSegment !== "/settings" && firstLabel) {
-    return [{ href: firstSegment, label: firstLabel }];
-  }
+  const rule = SUBPAGE_RULES.find((item) => item.pattern.test(pathname));
+  if (rule) return [rule.parent, { href: pathname, label: rule.label }];
 
-  const subpage = SUBPAGE_CRUMBS.find((item) => item.pattern.test(pathname));
-  if (!subpage) return [ROOT_CRUMB];
-
-  return [
-    { href: subpage.parent, label: subpage.parent === "/" ? ROOT_CRUMB.label : FIRST_SEGMENT_CRUMBS[subpage.parent] },
-    { href: pathname, label: subpage.label },
-  ];
+  const leaf = LEAF_CRUMBS[firstSegment];
+  return leaf ? [{ href: firstSegment, label: leaf }] : [ROOT_CRUMB];
 }

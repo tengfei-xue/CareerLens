@@ -220,6 +220,11 @@
 
 .overview-workspace-grid {
   display: grid;
+  align-items: start;
+}
+
+.overview-attention-grid {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
   align-items: start;
@@ -254,7 +259,7 @@
 .overview-workspace .panel { box-shadow: none; }
 
 @media (max-width: 1023px) {
-  .overview-workspace-grid { grid-template-columns: minmax(0, 1fr); }
+  .overview-attention-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 767px) {

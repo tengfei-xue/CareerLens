@@ -86,7 +86,6 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
       <div className="page-head">
         <div>
-          <span className="page-eyebrow">相关资料</span>
           <h1 className="page-title">本次任务的引用与原文</h1>
           <p className="page-subtitle">
             下面按来源文件列出被结论引用的原文片段。条目数量直接来自报告引用，不是预先设定的资料库。

@@ -220,7 +220,7 @@ blockquote pre {
   .role-source-trigger { min-height: var(--touch-min); display: inline-flex; align-items: center; }
 }
 
-.legacy-route-notice h1 { margin: 0; color: var(--ink); font-size: var(--text-26); }
+.legacy-route-notice h1 { margin: 0; color: var(--ink); font-size: var(--text-24); }
 .legacy-route-notice p { margin: var(--space-3) 0 var(--space-5); color: var(--ink-secondary); line-height: 1.7; }
 
 .role-requirement-copy > span { color: var(--ink-secondary); font-size: var(--text-13); }

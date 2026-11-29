@@ -76,9 +76,9 @@ export default function DiagnosticSessionPage() {
   const editable = session.state === "draft";
   const dirty = Object.keys(edits).length > 0;
   return <div className="diagnostic-page">
-    <header className="page-head"><div><p className="page-eyebrow">岗位匹配诊断 · 第 {session.revision} 版</p>
+    <header className="page-head"><div>
       <h1 className="page-title">{session.snapshot.request.job.title}</h1><p className={"state state-" + session.state}>{session.state === "draft" ? "待审阅" : session.state === "reviewed" ? "已审阅，待确认" : session.state === "confirmed" ? "已确认，待执行" : "诊断完成"}</p>
-      <p className="page-subtitle">{session.review.coverage_note}</p></div></header>
+      <p className="page-subtitle">第 {session.revision} 版 · {session.review.coverage_note}</p></div></header>
     {error && <p className="notice" role="alert">{error}</p>}
     {stale && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</button>}
     {!result && <section className="section" aria-labelledby="requirements-heading"><h2 id="requirements-heading">岗位要求</h2>

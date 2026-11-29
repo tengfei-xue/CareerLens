@@ -27,7 +27,7 @@ export default function DiagnosticsPage() {
     }
   }, [data, offset]);
   return <div className="diagnostic-page">
-    <header className="page-head"><div><p className="page-eyebrow">目标岗位</p><h1 className="page-title">岗位匹配诊断</h1>
+    <header className="page-head"><div><h1 className="page-title">岗位匹配诊断</h1>
       <p className="page-subtitle">审阅岗位要求与个人经历的匹配情况，查看待处理和已完成的诊断。</p>
       </div>
       <Link className="btn btn-primary" href="/diagnostics/new">分析一个岗位</Link></header>

@@ -16,7 +16,7 @@ export default function NewDiagnosticPage() {
     catch { setError("诊断服务暂时不可用或输入无效。请检查材料后重试。"); setBusy(false); }
   }
   return <div className="diagnostic-page">
-    <header className="page-head"><div><p className="page-eyebrow">岗位匹配诊断</p><h1 className="page-title">分析一个目标岗位</h1><p className="page-subtitle">粘贴岗位描述并填写相关经历。系统先整理岗位要求，待你审阅确认后再生成匹配分析。</p></div></header>
+    <header className="page-head"><div><h1 className="page-title">分析一个目标岗位</h1><p className="page-subtitle">粘贴岗位描述并填写相关经历。系统先整理岗位要求，待你审阅确认后再生成匹配分析。</p></div></header>
     <form onSubmit={submit}>
       <section className="section"><h2>目标岗位</h2>
         <div className="field"><label htmlFor="diagnostic-title">岗位名称</label><input id="diagnostic-title" maxLength={120} value={title} required onChange={e => setTitle(e.target.value)} /></div>

@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import hashlib
+import json
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -113,8 +114,9 @@ from cr_core.research.catalog import list_task_catalog, task_overview
 from cr_core.research.model_plans import ModelPlanError, decide_model_plan, get_model_plan
 from cr_core.research.model_resume import get_model_publish_recovery, resume_model_publish
 from cr_core.research.plan_reader import get_research_plan
+from cr_core.research.plan_writer import decide_research_plan, revise_research_plan
 from cr_core.research.planning import PlanContent, ProfileInput
-from cr_core.research.plans import create_plan, decide_plan, revise_plan
+from cr_core.research.plans import create_plan
 from cr_core.research.reminders import list_task_reminders
 from cr_core.research.report import (
     ReportError,
@@ -625,11 +627,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
-        return error(request, 422, "INVALID_REQUEST", "Request validation failed")
+        # Only location and type: custom validator messages may echo the input value.
+        details = [
+            {
+                "field": ".".join(str(part) for part in item["loc"]),
+                "type": item["type"],
+            }
+            for item in exc.errors()
+        ]
+        return error(request, 422, "INVALID_REQUEST", json.dumps(details))
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
-        return error(request, exc.status_code, "HTTP_ERROR", "Request could not be completed")
+        detail = exc.detail
+        message = detail if isinstance(detail, str) else json.dumps(detail)
+        return error(request, exc.status_code, "HTTP_ERROR", message)
 
     @app.exception_handler(PermissionError)
     async def denied(request: Request, exc: PermissionError):
@@ -2148,13 +2160,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+
+        def load_policy():
+            return load_preparation_model_policy(settings, identity)
+
         return await run_in_threadpool(
-            revise_plan,
+            revise_research_plan,
             engine,
-            controlled_identity(request),
+            identity,
             task_id,
             payload.revision,
             payload.content,
+            load_policy,
         )
 
     @app.post("/v1/research-tasks/{task_id}/plan/decision")
@@ -2165,14 +2183,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+
+        def load_policy():
+            return load_preparation_model_policy(settings, identity)
+
         return await run_in_threadpool(
-            decide_plan,
+            decide_research_plan,
             engine,
-            controlled_identity(request),
+            identity,
             task_id,
             payload.revision,
             payload.digest,
             payload.decision,
+            load_policy if payload.decision == "confirmed" else None,
         )
 
     @app.get("/health/live", response_model=Health)

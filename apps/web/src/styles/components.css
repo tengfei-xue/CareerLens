@@ -604,7 +604,7 @@ select.control:focus {
   accent-color: var(--action);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .checkbox-row input { width: 18px; height: 18px; }
 }
 
@@ -659,7 +659,7 @@ select.control:focus {
   font-size: var(--text-12);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .search { height: var(--touch-min); }
 }
 
@@ -675,7 +675,7 @@ select.control:focus {
   font-size: var(--text-12);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .filter-select { height: var(--touch-min); }
 }
 
@@ -1046,7 +1046,7 @@ select.control:focus {
   cursor: pointer;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .disclosure > summary { min-height: var(--touch-min); display: inline-flex; align-items: center; }
 }
 
@@ -1198,7 +1198,7 @@ select.control:focus {
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .page-head {
     flex-direction: column;
     gap: var(--space-3);
@@ -1301,8 +1301,8 @@ select.control:focus {
     margin-left: calc(var(--space-4) * -1);
   }
 
-  table.data {
-    min-width: 640px;
+  .table-wrap table.data {
+    min-width: 0;
   }
 
   .drawer {
@@ -1400,7 +1400,7 @@ select.control:focus {
 }
 
 /* Phone widths: 44px touch targets even with a fine pointer (emulators, narrow windows). */
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .btn,
   .btn-sm,
   .profile-entry-actions .btn,

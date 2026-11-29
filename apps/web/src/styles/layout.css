@@ -314,7 +314,7 @@
 }
 
 /* Narrow: collapse the rail into an icon rail */
-@media (max-width: 1120px) {
+@media (max-width: 1023px) {
   .rail {
     width: var(--rail-width-compact);
     padding: var(--space-4) var(--space-2) var(--space-3);
@@ -368,7 +368,7 @@
 }
 
 /* Phone: top app bar over a sheet navigation */
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .rail {
     position: fixed;
     inset: var(--topbar-height) 0 auto 0;

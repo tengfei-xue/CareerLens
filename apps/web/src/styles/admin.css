@@ -15,7 +15,7 @@
 .admin-breadcrumb { display: flex; gap: var(--space-2); font-size: var(--text-14); align-items: center; }
 .admin-breadcrumb a { color: inherit; }
 .admin-scope { color: var(--ink-secondary); font-size: var(--text-13); }
-.admin-content { max-width: 1400px; padding: var(--space-6) var(--space-8) var(--space-12); margin: 0 auto; }
+.admin-content { max-width: min(var(--admin-content-max), 100%); padding: var(--space-6) var(--space-8) var(--space-12); margin: 0 auto; }
 .admin-content .page-title { font-size: var(--text-32); }
 .admin-content .page-head { margin-bottom: var(--space-6); }
 .admin-content .panel { margin-bottom: var(--space-4); overflow: hidden; }
@@ -88,7 +88,7 @@
 .admin-audit-table small { display: block; margin-top: var(--space-1); color: var(--ink-muted); font-size: var(--text-12); }
 .admin-audit-pagination { padding: var(--space-4) var(--space-5); display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); border-top: 1px solid var(--line); color: var(--ink-secondary); font-size: var(--text-13); }
 .admin-audit-pagination > div { display: flex; gap: var(--space-2); }
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .admin-audit-filters { gap: var(--space-3); } .admin-audit-filters label { flex: 1; min-width: 140px; }
   .admin-audit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .admin-audit-table tbody { display: block; }
@@ -100,8 +100,8 @@
   .admin-audit-table td:last-child { grid-column: 2; grid-row: 2 / span 2; align-self: center; }
   .admin-audit-pagination { flex-wrap: wrap; }
 }
-@media (max-width: 1000px) { .admin-content { padding: var(--space-6); } .admin-topbar { margin: 0 var(--space-6); } .admin-table td, .admin-table th { padding: var(--space-3); } }
-@media (max-width: 720px) {
+@media (max-width: 1023px) { .admin-content { padding: var(--space-6); } .admin-topbar { margin: 0 var(--space-6); } .admin-table td, .admin-table th { padding: var(--space-3); } }
+@media (max-width: 767px) {
   .admin-rail { display: none; } .admin-main { margin-left: 0; }
   .admin-topbar { margin: 0 var(--space-4); min-height: 60px; gap: var(--space-2); } .admin-scope { display: none; }
   .admin-breadcrumb { font-size: var(--text-12); gap: var(--space-1); } .admin-breadcrumb a { display: none; } .admin-breadcrumb > span[aria-hidden] { display: none; }

@@ -262,7 +262,7 @@ export default function RoleRecommendations({
       actions={<><button className="btn btn-secondary" type="button" onClick={onRetryIntent}>重新读取</button><Link className="btn btn-secondary" href="/profile">查看个人背景</Link></>}
     >系统不会在方向确认前请求岗位推荐。你仍可通过上方按钮添加招聘链接或手动填写岗位。</ErrorNotice> : intent?.status === "suggested" ? <section className="saved-roles-section" aria-labelledby="job-intent-suggestion-title">
       <SectionHead title={<span id="job-intent-suggestion-title">确认求职方向</span>} note="系统根据已保存的经历整理出以下方向。你可以选择建议、修改名称，确认后再开始岗位推荐。" />
-      <div className="job-intent-confirm">
+      <div className="panel input-card">
         <div className="job-intent-candidates" role="group" aria-label="系统整理的求职方向建议">
         {intent.candidates.map((candidate, index) => <button
             key={`${candidate.target}-${index}`}
@@ -311,7 +311,7 @@ export default function RoleRecommendations({
       <p className="role-discovery-freshness">
         {nowcoderStatus}{nowcoder?.last_success_at ? ` · 上次成功 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")}` : ""}
       </p>
-      {currentRunActive ? <div className="role-discovery-progress" role="status">
+      {currentRunActive ? <div className="notice" role="status">
         <strong>牛客岗位正在后台查找</strong>
         <span>{latestRun.status === "queued" ? "任务已排队。可以先浏览已保存岗位，稍后再回来。" : "正在逐条核对公开岗位，查询频率受招聘平台限速。"}</span>
         {!nowcoderLoading ? <span>已暂停自动刷新。稍后可以手动检查进度。</span> : null}
@@ -325,7 +325,7 @@ export default function RoleRecommendations({
         本轮查找覆盖 {latestRun.scanned_count} 个岗位，其中 {latestRun.skipped_count} 个未能读取。{records.length ? "页面保留可用结果。" : "在已查找的岗位中没有匹配结果。"}
       </p> : null}
       {records.length ? <div className="role-discovery-filters">
-        <label className="role-search"><input type="search" aria-label="搜索推荐岗位或公司" placeholder="搜索岗位或公司" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <label className="search is-fluid"><input type="search" aria-label="搜索推荐岗位或公司" placeholder="搜索岗位或公司" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
         <label>岗位地区<select aria-label="岗位地区" value={location} onChange={(event) => setLocation(event.target.value)}><option value="">全部地区</option>{locations.map((value) => <option key={value}>{value}</option>)}</select></label>
         <span aria-live="polite">{nowcoderRecords.length} 个岗位</span>
       </div> : null}

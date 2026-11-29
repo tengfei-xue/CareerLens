@@ -339,11 +339,11 @@ function RolesWorkspace() {
       {notice ? <p role="status">{notice}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<button className="btn btn-secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</button>}>{listError}</ErrorNotice> : null}
 
-      <section className="career-intent" aria-label="求职方向">
+      <section className="notice" aria-label="求职方向">
         <div className="career-intent-main">
-          <span className="career-intent-label">求职方向</span>
+          <span className="muted">求职方向</span>
           <strong>{profileReady ? (profileUnavailable ? "个人背景暂不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "等待你确认系统建议" : "尚未设置")) : "正在读取个人背景…"}</strong>
-          <span className="career-intent-separator" aria-hidden="true">/</span>
+          <span aria-hidden="true">/</span>
           <span>{profileReady ? (profile?.basics.city || "城市未设置") : ""}</span>
         </div>
         <Link className="link-action" href="/profile">调整个人背景</Link>
@@ -371,7 +371,7 @@ function RolesWorkspace() {
         />
       ) : (
         <section className="saved-roles-section" aria-labelledby="saved-roles-title">
-          <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<label className="role-search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />
+          <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<label className="search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />
           <div className="role-tabs" aria-label="归档筛选">
             <button type="button" aria-pressed={!archived} disabled={saving} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
             <button type="button" aria-pressed={archived} disabled={saving} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>

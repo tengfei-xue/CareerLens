@@ -580,14 +580,9 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
         )
     newest = _run_view(runs[0]) if runs else None
     last_success_run = _run_view(usable_row) if usable_row is not None else None
-    last_success = max(
-        (
-            run["finished_at"]
-            for run in runs
-            if run["status"] in {"succeeded", "partial"} and run["finished_at"] is not None
-        ),
-        default=None,
-    )
+    # Keep the timestamp on the same run that produced the visible records;
+    # otherwise a later empty result would claim a success for other postings.
+    last_success = usable_row["finished_at"] if usable_row is not None else None
     latest_completed = next(
         (run for run in runs if run["status"] in {"succeeded", "failed", "partial"}), None
     )

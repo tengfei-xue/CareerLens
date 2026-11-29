@@ -82,7 +82,7 @@
   width: 2px;
   height: 14px;
   background: var(--action);
-  border-radius: 2px;
+  border-radius: var(--radius-marker);
 }
 
 .section-note {
@@ -455,7 +455,7 @@ table.data th {
 }
 
 table.data td {
-  height: 44px;
+  height: var(--touch-min);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line-quiet);
   color: var(--ink-secondary);
@@ -725,7 +725,7 @@ select.control:focus {
   gap: var(--space-1);
   min-height: var(--control-h);
   padding: 0 var(--space-1);
-  margin-bottom: -1px;
+  margin-bottom: calc(var(--space-1) * -1);
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -844,7 +844,7 @@ select.control:focus {
   width: 12px;
   height: 12px;
   flex: none;
-  margin-top: 3px;
+  margin-top: var(--space-1);
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: var(--radius-pill);
@@ -945,7 +945,7 @@ select.control:focus {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-5) 20px var(--space-4);
+  padding: var(--space-5) var(--space-5) var(--space-4);
   border-bottom: 1px solid var(--line);
 }
 
@@ -962,7 +962,7 @@ select.control:focus {
 .drawer-body {
   flex: 1;
   overflow: auto;
-  padding: var(--space-5) 20px;
+  padding: var(--space-5) var(--space-5);
 }
 
 .drawer-foot {
@@ -970,7 +970,7 @@ select.control:focus {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4) 20px;
+  padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--line);
 }
 
@@ -1355,7 +1355,7 @@ select.control:focus {
   select.control,
   .search input,
   .filter-select {
-    font-size: 16px;
+    font-size: var(--text-16);
   }
 
   .role-decision-options label,

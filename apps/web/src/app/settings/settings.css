@@ -48,7 +48,7 @@
 .settings-delete-action, .settings-deletion-pending, .settings-deletion .settings-clean-result { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line-quiet); }
 .settings-deletion code { overflow-wrap: anywhere; }
 .settings-deletion-consent { display: flex; align-items: start; gap: var(--space-3); margin-top: var(--space-5); font-size: var(--text-14); line-height: var(--line-prose); cursor: pointer; }
-.settings-deletion-consent input { flex-shrink: 0; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--action); }
+.settings-deletion-consent input { flex-shrink: 0; width: 18px; height: 18px; margin-top: var(--space-1); accent-color: var(--action); }
 .settings-authorization { margin-top: var(--space-4); }
 .settings-authorization-list { list-style: none; margin: 0; padding: 0; }
 .settings-authorization-item { padding: var(--space-5) 0; border-top: 1px solid var(--line-quiet); }
@@ -79,10 +79,10 @@
 @media (max-width: 700px) {
   .settings-columns { grid-template-columns: minmax(0, 1fr); }
   .settings-nav { display: flex; gap: var(--space-2); padding: 0; overflow-x: auto; }
-  .settings-nav a { min-height: 44px; display: flex; align-items: center; white-space: nowrap; }
+  .settings-nav a { min-height: var(--touch-min); display: flex; align-items: center; white-space: nowrap; }
   .settings-breadcrumb { margin-bottom: var(--space-4); }
   .settings-sheet { padding: var(--space-5); }
-  .settings-radio-group label, .settings-sheet select { min-height: 44px; }
+  .settings-radio-group label, .settings-sheet select { min-height: var(--touch-min); }
   .settings-actions .btn { flex: 1; }
   .settings-save-state { width: 100%; }
   .settings-local-row { gap: var(--space-2); }

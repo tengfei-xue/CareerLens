@@ -418,7 +418,7 @@
   .nav-link {
     justify-content: flex-start;
     padding: var(--space-2);
-    min-height: 44px;
+    min-height: var(--touch-min);
   }
 
   .main-column {
@@ -432,8 +432,8 @@
 
   .btn.mobile-nav-toggle {
     display: inline-flex;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
   }
 
   .content {

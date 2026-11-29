@@ -260,7 +260,7 @@ blockquote pre {
 
 .role-preparation-focus { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .role-preparation-focus h3 { margin: 0; font-size: var(--text-16); }
-.role-preparation-focus ul { margin: var(--space-2) 0; padding-inline-start: 20px; }
+.role-preparation-focus ul { margin: var(--space-2) 0; padding-inline-start: var(--space-5); }
 .role-preparation-focus a { color: var(--action); text-underline-offset: 3px; }
 .role-source-meta {
   grid-template-columns: minmax(0, 1fr);

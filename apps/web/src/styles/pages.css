@@ -2281,7 +2281,7 @@
 .review-arrangement td:last-child { padding-right: 0; }
 .review-arrangement td strong { display: block; color: var(--ink); font-weight: var(--weight-control); }
 .review-arrangement td small { display: block; margin-top: var(--space-1); color: var(--ink-muted); font-size: var(--text-12); }
-.review-expand { display: block; margin: 12px 0 0 auto; }
+.review-expand { display: block; margin: var(--space-3) 0 0 auto; }
 .review-settings-summary { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(185px, .8fr) auto; align-items: center; gap: var(--space-5); margin-top: var(--space-5); padding: var(--space-4) 0; border-bottom: 1px solid var(--line); }
 .review-settings-summary > div { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .review-settings-summary svg { flex: none; color: var(--ink-secondary); }

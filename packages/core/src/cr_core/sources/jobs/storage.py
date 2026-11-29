@@ -539,10 +539,21 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             .mappings()
             .all()
         )
-        successful_row = next((run for run in runs if run["status"] == "succeeded"), None)
-        success_started = (
-            (successful_row["started_at"] or successful_row["created_at"])
-            if successful_row is not None
+        usable_row = next(
+            (
+                run
+                for run in runs
+                if run["status"] in {"succeeded", "partial"} and run["discovered_count"] > 0
+            ),
+            None,
+        )
+        if usable_row is None:
+            usable_row = next(
+                (run for run in runs if run["status"] in {"succeeded", "partial"}), None
+            )
+        usable_started = (
+            (usable_row["started_at"] or usable_row["created_at"])
+            if usable_row is not None
             else None
         )
         # Membership in the current result uses persistence time on PostgreSQL.
@@ -555,24 +566,27 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner AND platform='nowcoder'
               AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
               AND GREATEST(created_at, updated_at)
-                  >= COALESCE(:success_started, '-infinity'::timestamptz)
+                  >= COALESCE(:usable_started, '-infinity'::timestamptz)
             ORDER BY fetched_at DESC,platform_job_id LIMIT 100
             """),
                 {
                     "workspace": identity.workspace_id,
                     "owner": identity.actor_id,
-                    "success_started": success_started,
+                    "usable_started": usable_started,
                 },
             )
             .mappings()
             .all()
         )
     newest = _run_view(runs[0]) if runs else None
-    successful = _run_view(successful_row) if successful_row is not None else None
-    last_success = (
-        max(run["finished_at"] for run in runs if run["status"] == "succeeded")
-        if any(run["status"] == "succeeded" for run in runs)
-        else None
+    last_success_run = _run_view(usable_row) if usable_row is not None else None
+    last_success = max(
+        (
+            run["finished_at"]
+            for run in runs
+            if run["status"] in {"succeeded", "partial"} and run["finished_at"] is not None
+        ),
+        default=None,
     )
     latest_completed = next(
         (run for run in runs if run["status"] in {"succeeded", "failed", "partial"}), None
@@ -595,7 +609,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
         "status": status,
         "error_code": newest["error_code"] if newest else None,
         "last_success_at": last_success.isoformat() if last_success else None,
-        "last_success_run": successful,
+        "last_success_run": last_success_run,
         "latest_run": newest,
         "records": [
             {

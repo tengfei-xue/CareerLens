@@ -15,6 +15,7 @@ import SideDrawer, { ConfirmDialog } from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
+import PreviousReportLink from "../../../../components/research/previous-report-link";
 
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
@@ -103,6 +104,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
       ) : null}
 
       {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} onExport={setExportFormat} preparationAction={<>
+        <PreviousReportLink taskId={validId} report={report} />
         <ReportPlanAction key={validId} taskId={validId} />
         {report.role_id ? <Link className="btn btn-secondary" href={learningResourcesHref("/sources", report.role_id)}>查看岗位学习资料</Link> : null}
       </>} /> : null}

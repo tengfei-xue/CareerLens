@@ -155,8 +155,8 @@ export default function ProfilePage({ searchParams }: {
         </div>
       </header>
 
-      {error ? <div className="profile-notice is-error" role="alert">{error}<button type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</button></div> : null}
-      {notice ? <div className="profile-notice is-success" role="status">{notice}</div> : null}
+      {error ? <div className="notice" role="alert">{error}<button type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</button></div> : null}
+      {notice ? <div className="notice" role="status">{notice}</div> : null}
 
       {dirty ? <p className="profile-import-hint">请先保存当前修改，再导入简历。</p> : null}
       <fieldset className="profile-editable" disabled={saving}>
@@ -173,7 +173,7 @@ export default function ProfilePage({ searchParams }: {
           {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span>{draft?.[item.id].length ?? 0}</span></button>)}
         </div>
         {loading ? <div className="profile-loading" role="status">正在读取个人背景…</div> : null}
-        {!loading && !error && entries.length === 0 ? <div className="profile-empty"><h3>还没有{sectionLabel}</h3><p>可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
+        {!loading && !error && entries.length === 0 ? <div className="empty-state"><h3>还没有{sectionLabel}</h3><p>可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
         {!loading && entries.length > 0 ? <div className="profile-entry-list">{entries.map((item) => <article className="profile-entry" key={item.id}>
           <div className="profile-entry-mark" aria-hidden="true"><Icon name={section === "work" ? "briefcase" : section === "projects" ? "overview" : "file"} size={20} /></div>
           <div className="profile-entry-title"><h3>{item.title || "未命名经历"}</h3><p>{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>

@@ -243,7 +243,7 @@
 .overview-current-task { padding-bottom: var(--space-1); }
 
 .overview-current-task .panel-head { padding: var(--space-4) var(--space-5) 0; }
-.overview-current-task .overview-current-body { padding: var(--space-1) var(--space-5) var(--space-4); }
+.overview-current-task .empty-state { margin: var(--space-1) var(--space-5) var(--space-4); border: 0; background: transparent; text-align: left; }
 
 .overview-current-body {
   display: flex;
@@ -1510,9 +1510,8 @@
 .profile-add-row { display: inline-flex; align-items: center; gap: var(--space-2); margin: var(--space-3) var(--space-6) var(--space-4); padding: var(--space-1) 0; border: 0; background: transparent; color: var(--action); font: inherit; font-size: var(--text-14); font-weight: 600; cursor: pointer; }
 .profile-add-row:disabled { color: var(--ink-muted); cursor: not-allowed; }
 .profile-add-mobile { display: none; }
-.profile-empty, .profile-loading { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-6) var(--space-6); color: var(--ink-secondary); }
-.profile-empty h3 { margin: 0; color: var(--ink); font-size: var(--text-16); font-weight: 600; }
-.profile-empty p { margin: 0 0 var(--space-2); font-size: var(--text-14); }
+.profile-loading { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-6) var(--space-6); color: var(--ink-secondary); }
+.profile-section .empty-state { border: 0; background: transparent; text-align: left; padding-inline: var(--space-6); }
 .profile-lower-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); margin-top: var(--space-4); }
 .profile-basics dl, .profile-meta { display: grid; gap: var(--space-4); margin: var(--space-1) var(--space-6) var(--space-5); }
 .profile-basics dl > div, .profile-meta > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
@@ -1527,11 +1526,9 @@
 .profile-savebar { position: fixed; z-index: 5; right: 0; bottom: 0; left: var(--rail-width); display: flex; justify-content: flex-end; align-items: center; gap: var(--space-4); min-height: 62px; padding: var(--space-2) var(--space-8); border-top: 1px solid var(--line); background: var(--paper); }
 .profile-savebar > span { color: var(--ink-muted); font-size: var(--text-13); }
 .profile-savebar .btn { min-width: 152px; }
-.profile-notice { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin: calc(-1 * var(--space-2)) 0 var(--space-4); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--action); background: var(--action-tint); color: var(--ink); font-size: var(--text-14); }
-.profile-notice.is-error { border-left-color: var(--danger); background: var(--danger-tint); }
-.profile-notice.is-success { border-left-color: var(--success); background: var(--success-tint); }
-.profile-notice button { margin-left: auto; border: 0; background: transparent; color: var(--action); font: inherit; font-weight: 600; cursor: pointer; }
-@media (max-width: 767px) { .profile-notice button { min-height: var(--touch-min); padding: 0 var(--space-2); } }
+.profile-page .notice { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin-top: calc(-1 * var(--space-2)); }
+.profile-page .notice button { margin-left: auto; border: 0; background: transparent; color: var(--action); font: inherit; font-weight: 600; cursor: pointer; }
+@media (max-width: 767px) { .profile-page .notice button { min-height: var(--touch-min); padding: 0 var(--space-2); } }
 .profile-modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: var(--space-5); background: rgba(15, 27, 24, .38); }
 .profile-modal { width: min(560px, 100%); max-height: min(760px, calc(100vh - 40px)); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper); box-shadow: var(--shadow-float); }
 .profile-modal > header { display: flex; justify-content: space-between; align-items: center; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--line-quiet); }
@@ -2162,7 +2159,7 @@
 }
 
 /* Single-role interview preparation setup */
-.preparation-setup { max-width: 980px; margin-inline: auto; }
+.preparation-setup { max-width: min(var(--content-max), 100%); margin-inline: auto; }
 .preparation-setup .page-head { margin-bottom: var(--space-6); }
 .preparation-setup .page-eyebrow a { color: var(--action); text-decoration: none; }
 .setup-role-context { padding: var(--space-4) var(--space-5) var(--space-4); border: 1px solid var(--line); border-left: 3px solid var(--action); background: var(--paper); }

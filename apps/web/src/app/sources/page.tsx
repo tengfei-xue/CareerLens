@@ -111,7 +111,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <SourceCatalog />
       <h2 className="source-history-heading">成果引用过的资料</h2>
       <div className="source-library-tools"><Link href={savedHref} className="btn btn-secondary">管理我的收藏</Link></div>
-      <p className="saved-notice" role="status" aria-live="polite">{notice}</p>
+      <p className="tiny muted" role="status" aria-live="polite">{notice}</p>
 
       {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
       {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取成果引用"}>{error}</ErrorNotice> : null}

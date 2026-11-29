@@ -88,12 +88,12 @@ export default function OverviewPage() {
           <div className="panel-head">
             <h2 className="panel-title" id="overview-empty-heading">当前准备任务</h2>
           </div>
-          <div className="overview-current-body">
-            <div className="overview-current-copy">
-              <h3>还没有准备任务</h3>
-              <p className="tiny muted">选择一个目标岗位，开始整理这次面试的准备内容。</p>
+          <div className="empty-state">
+            <h3>还没有准备任务</h3>
+            <p>选择一个目标岗位，开始整理这次面试的准备内容。</p>
+            <div className="row">
+              <Link className="btn btn-secondary" href="/roles">查看目标岗位<Icon name="chevron" size={14} /></Link>
             </div>
-            <Link className="btn btn-secondary" href="/roles">查看目标岗位<Icon name="chevron" size={14} /></Link>
           </div>
         </section> : null}
 

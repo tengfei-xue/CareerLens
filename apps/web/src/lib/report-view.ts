@@ -28,12 +28,16 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   const { goal, claims, unknowns, preparation } = report.body_json;
   const interviewExpressions = report.interview_expressions;
   const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
+  const requirementCount = preparation?.sections[0]?.items.length ?? 0;
+  const kickerCount = preparation
+    ? `${requirementCount} 项岗位要求 · ${report.citations.length} 条引用`
+    : `${claims.length} 条内容 · ${report.citations.length} 条引用`;
   const itemLabel = excerptsOnly ? "摘录" : "结论";
   const contentLabel = excerptsOnly ? "资料摘录" : "准备内容";
   const header = createElement("header", { className: "report-header" },
     createElement("p", { className: "report-kicker" },
       createElement("span", { id: "report-heading" }, preparation ? preparationTitle(preparation.method) : excerptsOnly ? "资料摘录整理" : "准备成果"),
-      createElement("span", null, `${claims.length} 条内容 · ${report.citations.length} 条引用`)),
+      createElement("span", null, kickerCount)),
     createElement("h1", { className: "report-goal" }, goal),
     createElement("p", { className: "report-summary" }, preparation
       ? `已按你的选择整理 ${preparation.sections.length} 类准备内容，覆盖 ${preparation.sections[0].items.length} 项岗位要求。先查看背景对照，再按建议练习；待补充不代表你不会。`
@@ -58,7 +62,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
       createElement("ul", null, unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` }, item))))
     : null;
 
-  const empty = claims.length === 0
+  const empty = claims.length === 0 && !preparation
     ? createElement("p", { className: "notice" }, "当前没有可核验的内容；可以先检查引用资料或完善个人背景。")
     : null;
 
@@ -92,7 +96,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     interviewExpressions ? interviewExpressionSection(interviewExpressions) : null,
     createElement("div", { className: "report-reading", id: "report-content" },
       createElement("div", { className: "report-main" },
-        createElement("h2", { className: "report-section-title" }, contentLabel),
+        claims.length || !preparation ? createElement("h2", { className: "report-section-title" }, contentLabel) : null,
         outline, empty, body, publication),
       unresolved));
 }

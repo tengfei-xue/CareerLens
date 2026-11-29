@@ -250,9 +250,7 @@ export default function PreparationScheduleWorkspace() {
     {plan ? <>
       {plan.capacity && plan.capacity.used >= 450 ? <p className="schedule-capacity" role="status">准备计划已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。</p> : null}
       <section className="schedule-availability" aria-label="可投入时间">
-        <div><strong>{config ? `每周 ${config.weekly_minutes} 分钟 · 每天最多 ${config.daily_minutes} 分钟` : "设置适合你的准备节奏"}</strong><p>{config ? `${config.preferred_weekdays.map((d) => weekdays[d - 1]).join("、")} · ${config.start_date} 至 ${config.target_date} · ${config.timezone}` : "选择目标日期、偏好日和可投入时间，再预览系统建议的安排。"}</p>
-          {roleId ? <p className="tiny muted" role="status">{roleLoading ? "正在核对当前岗位与个人背景版本…" : currentRoleContext ? `本次预览依据岗位“${currentRoleContext.role.title}”第 ${currentRoleContext.role.revision} 版和个人背景第 ${currentRoleContext.profile.revision} 版；只用于同一优先级内的准备重点排序。` : "岗位重点尚未就绪；读取成功后才能按当前岗位预览安排。"}</p> : null}
-        </div>
+        <strong>{config ? `每周 ${config.weekly_minutes} 分钟 · 每天最多 ${config.daily_minutes} 分钟` : "设置适合你的准备节奏"}</strong>
         <button className="btn btn-secondary" disabled={busy} onClick={() => updateAvailability(config ?? initialAvailability(plan.today))}>调整时间与安排</button>
       </section>
       <div className="schedule-toolbar"><div className="tabs" role="tablist" aria-label="计划时间范围" onKeyDown={(event) => {

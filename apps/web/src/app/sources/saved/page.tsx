@@ -212,7 +212,6 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     setRemoving(rows);
   }
   const categories = page?.categories ?? [];
-  const allCount = categories.reduce((sum, item) => sum + item.count, 0);
 
   return <>
     <PageHeader title="我的收藏" subtitle="整理面试准备中的链接、笔记和文件。" actions={
@@ -238,12 +237,6 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     <p className="saved-notice" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新">{listError}<button className="link-action" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></ErrorNotice> : null}
     <section className="saved-workspace" aria-label="我的收藏" aria-busy={loading}>
-      <aside className="saved-categories" aria-label="收藏分类">
-        <button type="button" className={category === undefined ? "is-active" : ""} aria-pressed={category === undefined}
-          onClick={() => { setCategory(undefined); setOffset(0); }}><span>全部收藏</span><span>{page ? allCount : "—"}</span></button>
-        {categories.map((item) => <button type="button" key={item.name} className={category === item.name ? "is-active" : ""} aria-pressed={category === item.name}
-          onClick={() => { setCategory(item.name); setOffset(0); }}><span>{item.name || "未分类"}</span><span>{item.count}</span></button>)}
-      </aside>
       <div className="saved-main">
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
         {page?.items.length ? <>

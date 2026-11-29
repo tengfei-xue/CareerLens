@@ -226,56 +226,58 @@ export default function MemoryPage() {
   }
 
   const editor = (
-    <Panel title={editing ? "纠正这条事实" : "添加一条背景事实"} caption="保存只代表你的自述，不代表经过核验">
-      <form onSubmit={save}>
-        <fieldset className="field-set" disabled={busy}>
-          <legend className="visually-hidden">背景事实编辑</legend>
-          <TextAreaField
-            id="memory-statement"
-            label="事实陈述"
-            hint="一条一件事，最多 500 字。"
-            maxLength={500}
-            required
-            rows={4}
-            value={statement}
-            placeholder="例如：用 FastAPI 做过两年后端服务"
-            onChange={(event) => { setStatement(event.target.value); setConfirmed(false); }}
-          />
-          <div className="form-grid">
-            <SelectField
-              id="memory-evidence"
-              label="事实状态"
-              value={evidence}
-              onChange={(event) => { setEvidence(event.target.value as MemoryContent["evidence_status"]); setConfirmed(false); }}
-            >
-              <option value="self_reported">个人自述</option>
-              <option value="insufficient">证据不足</option>
-            </SelectField>
-          </div>
-          <details className="disclosure" open={Boolean(excerpt)}>
-            <summary>附原文片段（可选）</summary>
+    <div id="memory-fact-editor" className="memory-fact-editor">
+      <Panel title={editing ? "纠正这条事实" : "添加一条背景事实"} caption="保存只代表你的自述，不代表经过核验">
+        <form onSubmit={save}>
+          <fieldset className="field-set" disabled={busy}>
+            <legend className="visually-hidden">背景事实编辑</legend>
             <TextAreaField
-              id="memory-excerpt"
-              label="原文片段"
-              hint="片段必须包含完整的事实陈述。"
-              maxLength={1000}
+              id="memory-statement"
+              label="事实陈述"
+              hint="一条一件事，最多 500 字。"
+              maxLength={500}
+              required
               rows={4}
-              value={excerpt}
-              onChange={(event) => { setExcerpt(event.target.value); setConfirmed(false); }}
+              value={statement}
+              placeholder="例如：用 FastAPI 做过两年后端服务"
+              onChange={(event) => { setStatement(event.target.value); setConfirmed(false); }}
             />
-          </details>
-          <CheckboxRow checked={confirmed} onChange={setConfirmed}>
-            我已核对这段资料，并明确确认保存。保存只代表你的自述，不代表经过核验。
-          </CheckboxRow>
-          <div className="row submit-bar-inline">
-            <button className="btn btn-primary" type="submit" disabled={!confirmed}>
-              {editing ? "确认纠正并保存" : "确认保存事实"}
-            </button>
-            {editing ? <button className="btn btn-quiet" type="button" onClick={reset}>取消纠正</button> : null}
-          </div>
-        </fieldset>
-      </form>
-    </Panel>
+            <div className="form-grid">
+              <SelectField
+                id="memory-evidence"
+                label="事实状态"
+                value={evidence}
+                onChange={(event) => { setEvidence(event.target.value as MemoryContent["evidence_status"]); setConfirmed(false); }}
+              >
+                <option value="self_reported">个人自述</option>
+                <option value="insufficient">证据不足</option>
+              </SelectField>
+            </div>
+            <details className="disclosure" open={Boolean(excerpt)}>
+              <summary>附原文片段（可选）</summary>
+              <TextAreaField
+                id="memory-excerpt"
+                label="原文片段"
+                hint="片段必须包含完整的事实陈述。"
+                maxLength={1000}
+                rows={4}
+                value={excerpt}
+                onChange={(event) => { setExcerpt(event.target.value); setConfirmed(false); }}
+              />
+            </details>
+            <CheckboxRow checked={confirmed} onChange={setConfirmed}>
+              我已核对这段资料，并明确确认保存。保存只代表你的自述，不代表经过核验。
+            </CheckboxRow>
+            <div className="row submit-bar-inline">
+              <button className="btn btn-primary" type="submit" disabled={!confirmed}>
+                {editing ? "确认纠正并保存" : "确认保存事实"}
+              </button>
+              {editing ? <button className="btn btn-quiet" type="button" onClick={reset}>取消纠正</button> : null}
+            </div>
+          </fieldset>
+        </form>
+      </Panel>
+    </div>
   );
 
   return (
@@ -283,7 +285,7 @@ export default function MemoryPage() {
       <PageHeader
         title="长期记忆"
         subtitle="保存已确认的经历，需要时可在后续任务中选用。"
-        actions={<Link className="btn btn-primary" href="/research/new">新建准备</Link>}
+        actions={<a className="btn btn-primary" href="#memory-fact-editor">确认保存事实</a>}
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}

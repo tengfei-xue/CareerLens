@@ -76,6 +76,10 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
     {error ? <section className="admin-access-error" role="alert"><Icon name={denied ? "lock" : "warning"} size={28} /><h2>{denied ? "无法访问管理员控制台" : "运行状态读取失败"}</h2><p>{operationsErrorMessage(error)}</p><div><button className="btn btn-secondary" onClick={() => void load()} type="button">重新检查</button><Link className="btn btn-primary" href="/">返回个人工作区</Link></div></section> : null}
     {snapshot ? <>
       <div className="admin-context"><span><Icon name="lock" size={17} />{snapshot.identity_mode === "oidc" ? "组织账号" : "受控本机管理员"} · 当前工作区汇总</span><span role="status">检查于 {time(snapshot.checked_at)}</span></div>
+      {view === "overview" || view === "exceptions" ? <Panel title={view === "overview" ? "需要关注" : "运行异常"} caption={view === "exceptions" ? "仅显示分类与数量，不包含用户任务内容或私人资料" : undefined} bodyFull>
+        {exceptions.length ? <div className="admin-exceptions">{exceptions.map((item) => <div className="admin-exception" key={item.name}><Icon name="warning" size={19} /><div><h3>{item.name}<span>{item.count}</span></h3><p>{item.note}</p></div></div>)}</div>
+          : <div className="admin-empty"><Icon name="check" size={28} /><strong>当前任务统计范围内暂无异常</strong><p>{snapshot.services.worker_heartbeat === "ready" ? "已检测到工作器；任务是否完成请查看任务记录。" : snapshot.services.worker_heartbeat === "offline" ? "尚未检测到任务工作器，请检查工作器是否已启动。" : "工作器状态检查失败，请检查消息服务后刷新。"}</p></div>}
+      </Panel> : null}
       {view === "overview" || view === "services" ? <Panel title="服务" bodyFull>
         <div className="admin-table-wrap"><table className="data admin-table"><thead><tr><th scope="col">服务</th><th scope="col">状态</th><th scope="col">最近检查</th><th scope="col">操作</th></tr></thead><tbody>
           {SERVICES.map((service) => { const status = snapshot.services[service.key]; return <tr key={service.key}>
@@ -99,10 +103,6 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
             { title: "学习资料检索连接", label: snapshot.connections.learning_search === "github_public_repositories" ? "GitHub 公开仓库" : "未接入", body: snapshot.connections.learning_search === "github_public_repositories" ? "这里只声明支持按岗位技术方向检索 GitHub 公开仓库，尚未执行来源连通性检查；实际可用性以学习资料页的检索结果为准。可在“设置”中启用“自动检查学习资料”，启用后系统会定期检查 GitHub 公开仓库；该选项默认关闭。暂不覆盖全网资料。" : "当前服务版本未提供公开资料检索能力。已有资料版本和引用仍会保留。" }].map((item) => <tr key={item.title}><td>{item.title}</td><td><StatusLabel label={item.label} tone="gray" /></td><td className="admin-time">—</td><td><button className="admin-text-button" type="button" aria-label={`查看${item.title}接入说明`} onClick={() => showDetail(item)}>查看接入说明</button></td></tr>)}
         </tbody></table></div>
         {view === "connections" ? <div className="admin-ingestion"><h3>已有资料处理</h3><p>已保存 {snapshot.ingestion.sources} 项资料、{snapshot.ingestion.versions} 个版本；正在解析 {snapshot.ingestion.indexing} 个版本。</p></div> : null}
-      </Panel> : null}
-      {view === "overview" || view === "exceptions" ? <Panel title={view === "overview" ? "需要关注" : "运行异常"} caption={view === "exceptions" ? "仅显示分类与数量，不包含用户任务内容或私人资料" : undefined} bodyFull>
-        {exceptions.length ? <div className="admin-exceptions">{exceptions.map((item) => <div className="admin-exception" key={item.name}><Icon name="warning" size={19} /><div><h3>{item.name}<span>{item.count}</span></h3><p>{item.note}</p></div></div>)}</div>
-          : <div className="admin-empty"><Icon name="check" size={28} /><strong>当前任务统计范围内暂无异常</strong><p>{snapshot.services.worker_heartbeat === "ready" ? "已检测到工作器；任务是否完成请查看任务记录。" : snapshot.services.worker_heartbeat === "offline" ? "尚未检测到任务工作器，请检查工作器是否已启动。" : "工作器状态检查失败，请检查消息服务后刷新。"}</p></div>}
       </Panel> : null}
     </> : null}
     <dialog ref={dialog} className="admin-inspection-dialog" aria-labelledby="admin-inspection-title" onClose={() => setDetail(null)}>

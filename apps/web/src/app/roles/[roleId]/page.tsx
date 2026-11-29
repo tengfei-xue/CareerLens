@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import PageHeader from "../../../components/ui/page-header";
-import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
+import PageHeader, { Panel } from "../../../components/ui/page-header";
+import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import SideDrawer from "../../../components/ui/overlays";
 import { RoleApiError, roleContextMatches, roleDiscoverySourceName, roleSourceLines, type RequirementDecisionStatus, type RolePreparationContext, type RoleRecord, type RoleRequirementDecision, fetchRolePreparationContext, fetchRoles, saveRoleRequirementDecision } from "../../../lib/roles-api";
+import "./role-detail.css";
+
+const REQUIREMENT_PREVIEW_COUNT = 5;
 
 type SourceDrawerState = {
   roleId: string;
@@ -25,6 +28,7 @@ export default function RolePreparationPage() {
   const [rolesError, setRolesError] = useState(false);
   const [error, setError] = useState<"profile" | "role" | "service" | null>(null);
   const [sourceDrawer, setSourceDrawer] = useState<SourceDrawerState | null>(null);
+  const [showAllRequirements, setShowAllRequirements] = useState(false);
   const requestGeneration = useRef(0);
   const load = useCallback(async () => {
     const generation = ++requestGeneration.current;
@@ -89,9 +93,19 @@ export default function RolePreparationPage() {
       : item.status === "not_mentioned" ? [{ line: item.line, text: item.text, practice: false }] : [];
   }).slice(0, 3);
 
-  return <div className="role-match-page">
-    <PageHeader eyebrow={<Link href="/roles">返回目标岗位</Link>} title="岗位匹配与能力差距"
-      subtitle="每个岗位分别与个人背景对照，帮助你确定下一步准备重点。" />
+  const roleSubtitle = role
+    ? [role.company, role.location, role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位", "第 " + role.revision + " 版"].filter(Boolean).join(" · ")
+    : "逐项对照岗位要求与你已保存的个人背景，确定下一步准备重点。";
+  const visibleRequirements = showAllRequirements ? comparison?.requirements ?? [] : comparison?.requirements.slice(0, REQUIREMENT_PREVIEW_COUNT) ?? [];
+
+  return <div className="role-match-page role-detail-page">
+    <PageHeader eyebrow={<Link href="/roles">返回目标岗位</Link>} title={role?.title ?? "岗位匹配与能力差距"}
+      subtitle={roleSubtitle}
+      actions={role ? <>
+        {role.source_url ? <a className="btn btn-secondary" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a> : null}
+        <Link className="btn btn-secondary" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>查看准备计划</Link>
+        <Link className="btn btn-primary" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link>
+      </> : undefined} />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
     {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href={profileHref}>完善个人背景</Link>}>
       保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
@@ -119,32 +133,15 @@ export default function RolePreparationPage() {
         <Link className="role-match-add" href="/roles">管理目标岗位</Link>
       </nav>
 
-      <section className="role-match-detail" aria-label="当前岗位匹配情况">
-        <header className="role-match-heading">
-          <div>
-            <h2>{role.title}{role.company ? " · " + role.company : ""}</h2>
-            <p>{role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位"} · 第 {role.revision} 版{role.location ? " · " + role.location : ""}</p>
-          </div>
-          <div className="role-match-heading-actions">
-            {role.source_url ? <a className="btn btn-secondary" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a> : null}
-            <Link className="btn btn-secondary" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>查看准备计划</Link>
-            <Link className="btn btn-primary" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link>
-          </div>
-        </header>
-
-        <Callout tone="info" title="背景未提及，不代表你不具备">
-          对照只使用当前保存的个人背景和岗位原文。补充个人背景后，重新打开本页查看更新后的匹配情况。
-        </Callout>
-
-        <div className="role-match-section-heading">
-          <h3>岗位要求与个人背景</h3>
-          <div className="role-match-source-actions">
+      <div className="layout-duo">
+        <Panel title="岗位要求与个人背景"
+          caption="「未提及」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充背景后重新打开本页即可更新。"
+          headAction={<div className="role-match-source-actions">
             <button className="role-source-trigger" type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
             {role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
-          </div>
-        </div>
+          </div>}>
         {comparison.requirements.length ? <section className="role-requirement-list" aria-label="岗位要求与个人背景逐项对照">
-          {comparison.requirements.map((item) => {
+          {visibleRequirements.map((item) => {
             const mentioned = item.skill_coverage?.filter((skill) => skill.mentioned).map((skill) => skill.name) ?? [];
             const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name) ?? [];
             const priority = item.priority === "required" ? "必须项"
@@ -191,16 +188,25 @@ export default function RolePreparationPage() {
         </section> : <EmptyState title="岗位描述中暂未识别到逐项要求">
           可编辑目标岗位，补充清晰的岗位职责和要求后再查看匹配。
         </EmptyState>}
+        {comparison.requirements.length > REQUIREMENT_PREVIEW_COUNT ? <div className="role-detail-list-toggle">
+          <button className="role-source-trigger" type="button" aria-expanded={showAllRequirements}
+            onClick={() => setShowAllRequirements((value) => !value)}>
+            {showAllRequirements ? "收起要求列表" : "查看全部 " + comparison.requirements.length + " 项要求"}
+          </button>
+        </div> : null}
+        </Panel>
 
-        {focus.length ? <section className="role-preparation-focus" aria-labelledby="role-preparation-focus-title">
-          <h3 id="role-preparation-focus-title">本次建议准备重点</h3>
+        <aside className="role-detail-side">
+        {focus.length ? <Panel title="本次建议准备重点" headAction={<Link className="section-link" href={profileHref}>补充个人背景</Link>}>
+          <div className="role-preparation-focus">
           <ul>{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对可用于说明"}「{item.text}」{item.practice ? "" : "的经历"}</li>)}</ul>
           <div className="role-match-source-actions">
-            <Link href={profileHref}>补充个人背景</Link>
             <Link href={"/sources?" + new URLSearchParams({ roleId: role.id })}>查找学习资料</Link>
           </div>
-        </section> : null}
-      </section>
+          </div>
+        </Panel> : null}
+        </aside>
+      </div>
       <RoleSourceDrawer
         open={drawerOpen}
         role={role}

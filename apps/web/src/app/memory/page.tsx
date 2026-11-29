@@ -300,7 +300,7 @@ export default function MemoryPage() {
       ) : null}
 
       {!disabled ? (
-        <div className="two-col memory-layout">
+        <div className="layout-duo memory-layout">
           <div>{editor}</div>
           <div>
             <Panel

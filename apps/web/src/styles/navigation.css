@@ -13,10 +13,17 @@
 .task-recovery form { margin-top: var(--space-5); }
 .task-catalog-table .row-title { color: var(--ink); text-decoration: none; }
 .task-catalog-table .row-title:hover { text-decoration: underline; }
+.task-catalog-filters .toolbar { align-items: end; }
+.task-catalog-filters .search { flex: 1 1 240px; min-width: 0; max-width: 420px; }
 .task-catalog-filters select.filter-select { min-width: 0; max-width: 100%; }
 .catalog-date-range { display: flex; flex: none; align-items: center; gap: var(--space-2); }
 .tabs .tab[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; opacity: .7; }
 @media (max-width: 767px) {
+  .task-catalog-filters .toolbar { align-items: stretch; }
+  .task-catalog-filters .search { flex: 1 1 100%; max-width: none; }
+  .task-catalog-filters .filter-select { flex: 1 1 calc(50% - var(--space-2)); min-height: var(--touch-min); }
+  .catalog-date-range { flex: 1 1 100%; }
+  .catalog-date-range .filter-select { flex: 1; min-width: 0; }
   .task-catalog-table { margin: 0; }
   .task-catalog-table table.data { display: block; min-width: 0; }
   .task-catalog-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

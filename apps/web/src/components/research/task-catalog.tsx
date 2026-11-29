@@ -164,7 +164,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
         subtitle={resultsOnly ? "集中阅读 Agent 为你整理的面试准备成果。" : "查看每项准备的进展，继续未完成的工作。"}
         actions={<Link className="btn btn-primary" href="/research/new">新建准备</Link>} />
-      <form className="task-catalog-filters" onSubmit={search}>
+      <form className="task-catalog-filters layout-single" onSubmit={search}>
         <Toolbar>
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID" />
           <button className="btn btn-secondary btn-sm" type="submit">搜索</button>

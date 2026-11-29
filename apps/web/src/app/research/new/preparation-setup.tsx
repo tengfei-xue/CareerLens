@@ -183,7 +183,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<button className="btn btn-secondary" onClick={() => void load(recoveryId.current)}>重新读取</button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
-      <div className="setup-workspace">
+      <div className="setup-workspace layout-duo">
       <section className="setup-form" aria-label="准备设置">
       {receipt?.snapshot.followup_answers?.length ? <p role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。

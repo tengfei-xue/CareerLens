@@ -109,8 +109,10 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       {draftId ? <Link className="link-action" href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link> : null}
       <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
       <SourceCatalog />
-      <h2 className="source-history-heading">成果引用过的资料</h2>
-      <div className="source-library-tools"><Link href={savedHref} className="btn btn-secondary">管理我的收藏</Link></div>
+      <div className="source-history-heading">
+        <h2>成果引用过的资料</h2>
+        <Link href={savedHref} className="btn btn-secondary">管理我的收藏</Link>
+      </div>
       <p className="tiny muted" role="status" aria-live="polite">{notice}</p>
 
       {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}

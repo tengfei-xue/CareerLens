@@ -233,7 +233,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
   /* ---------------- creation (S05) ---------------- */
   if (!reviewOnly && !plan) {
     return (
-      <div className="form-layout">
+      <div className="layout-duo">
         <form className="plan-create" onSubmit={submit} aria-labelledby="create-heading">
           <h2 className="visually-hidden" id="create-heading">背景、岗位与来源</h2>
           <fieldset className="form-sections" disabled={busy || memoryBusy}>
@@ -421,7 +421,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
       ) : null}
       {error ? <ErrorNotice title="这次操作没有完成">{error}</ErrorNotice> : null}
 
-      <div className="form-layout">
+      <div className="layout-duo">
         <div>
           <fieldset className="form-sections" disabled={busy || !pending || stale}>
             <Panel title="要回答的问题" caption="每行一个问题，1–8 个。报告的章节会按这些问题组织。">

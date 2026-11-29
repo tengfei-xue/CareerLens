@@ -11,9 +11,17 @@
 .settings-section { padding: var(--space-6) 0; border-bottom: 1px solid var(--line-quiet); }
 .settings-section h2 { margin: 0 0 var(--space-4); font-size: var(--text-16); font-weight: var(--weight-section); }
 .settings-section p { margin: var(--space-2) 0 0; font-size: var(--text-13); line-height: var(--line-prose); color: var(--ink-secondary); }
-.settings-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-6); align-items: start; }
+.settings-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: var(--space-6); }
 .settings-row + .settings-row { margin-top: var(--space-4); }
-.settings-row > label, .settings-field-label { font-size: var(--text-14); font-weight: var(--weight-control); padding-top: var(--space-2); }
+.settings-row > label, .settings-field-label {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h-lg);
+  padding-top: 0;
+  font-size: var(--text-14);
+  font-weight: var(--weight-control);
+  line-height: var(--line-body);
+}
 .settings-radio-group { display: flex; flex-wrap: wrap; gap: var(--space-6); border: 0; padding: 0; margin: 0; min-width: 0; }
 .settings-radio-group label { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h-lg); cursor: pointer; font-size: var(--text-14); }
 .settings-sheet input[type=radio] { width: 18px; height: 18px; accent-color: var(--action); }

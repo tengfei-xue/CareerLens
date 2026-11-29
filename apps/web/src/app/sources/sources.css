@@ -75,8 +75,18 @@
 .learning-dismissal-notice .link-action { margin: 0; }
 .learning-resource-list li { align-items: center; }
 .learning-resource-body p + p { margin-top: var(--space-1); }
-.source-history-heading { margin: var(--space-6) 0 var(--space-4); font-size: var(--text-18); }
+.source-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 var(--space-4);
+}
+
+.source-history-heading h2 { margin: 0; font-size: var(--text-18); }
 @media (max-width: 760px) {
+  .source-history-heading { align-items: stretch; flex-direction: column; gap: var(--space-3); }
+  .source-history-heading .btn { width: 100%; justify-content: center; }
   .learning-discovery { padding: var(--space-5); }
   .learning-heading { display: block; }
   .learning-scope { display: block; margin-top: var(--space-3); }

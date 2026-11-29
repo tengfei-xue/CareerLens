@@ -133,7 +133,7 @@ export default function OverviewPage() {
         </div>
       </div>
 
-      <div className="overview-attention-grid">
+      <div className="layout-pair">
         <TaskRemindersOverview />
         <LearningUpdatesOverview />
       </div>

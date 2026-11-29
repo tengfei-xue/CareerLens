@@ -9,15 +9,15 @@
   --action-tint-strong: #dcece6;
   --cobalt: #315c9b;
   --cobalt-tint: #edf2f7;
-  --canvas: #f5f8f7;
+  --canvas: #f4f7f6;
   --paper: #ffffff;
   --surface-muted: #eaf0ee;
   --surface-soft: #eef3f1;
   --surface-row: #f7f9f8;
   --ink: #15241f;
   --ink-secondary: #4c5b56;
-  --ink-muted: #697873;
-  --line: #e3e9e6;
+  --ink-muted: #5f6e69;
+  --line: #dfe6e3;
   --line-quiet: #e8eeeb;
   --line-strong: #d2dcd8;
 
@@ -50,10 +50,13 @@
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
 
+  --text-11: 0.6875rem;
   --text-12: 0.75rem;
   --text-13: 0.8125rem;
   --text-14: 0.875rem;
+  --text-15: 0.9375rem;
   --text-16: 1rem;
+  --text-18: 1.125rem;
   --text-20: 1.25rem;
   --text-26: 1.625rem;
   --text-32: 2rem;
@@ -63,9 +66,9 @@
   --weight-section: 600;
   --weight-title: 650;
 
-  --line-body: 1.45;
+  --line-body: 1.5;
   --line-heading: 1.25;
-  --line-prose: 1.55;
+  --line-prose: 1.65;
 
   /* Spacing */
   --space-1: 4px;
@@ -78,6 +81,10 @@
   --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+
+  --space-page: var(--space-8);
+  --space-card: var(--space-4);
+  --space-card-pad: var(--space-5);
 
   /* Frame */
   --rail-width: 224px;
@@ -92,10 +99,12 @@
   /* Shape */
   /* Exactly four semantic values: marker / control / card / pill. */
   --radius-marker: 2px;
-  --radius-control: 8px;
-  --radius-card: 12px;
+  --radius-control: 6px;
+  --radius-card: 10px;
   --radius-pill: 999px;
-  --shadow-card: none;
+  --radius-tag: 4px;
+  --shadow-card: 0 1px 2px rgba(16, 32, 28, 0.04);
+  --shadow-raised: 0 1px 3px rgba(16, 32, 28, 0.08), 0 4px 12px rgba(16, 32, 28, 0.04);
   --shadow-float: 0 12px 32px rgba(24, 35, 32, 0.16);
   /* Control heights: sm / md / lg only. Phone touch targets reach 44. */
   --control-h-sm: 32px;

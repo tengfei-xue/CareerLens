@@ -151,6 +151,31 @@ def _strict_json(document: bytes | str):
     return json.loads(document, object_pairs_hook=pairs, parse_constant=constant)
 
 
+# The tool schema declares evidence references as strings, yet some providers emit
+# bare integers. Only that exact deviation is repaired, in a new object; every
+# other shape is left for Pydantic to reject under the unchanged contract.
+def _normalize_evidence_keys(value: object) -> object:
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            if key == "evidence_ids" and isinstance(item, list):
+                result[key] = [_evidence_key(entry) for entry in item]
+            elif key == "evidence_id":
+                result[key] = _evidence_key(item)
+            else:
+                result[key] = _normalize_evidence_keys(item)
+        return result
+    if isinstance(value, list):
+        return [_normalize_evidence_keys(item) for item in value]
+    return value
+
+
+def _evidence_key(item: object) -> object:
+    if type(item) is int and 1 <= item <= 99:
+        return f"e{item}"
+    return item
+
+
 # Only names this module itself declares may appear in an observation. Every
 # other location segment is provider-chosen text (an unknown JSON key, or a
 # value used as a mapping key) and is replaced wholesale, because even a purely
@@ -338,6 +363,7 @@ def decode_report(
         # Parse before Pydantic to reject duplicate keys and NaN rather than normalize.
         failure_stage = "tool_arguments_json"
         parsed_arguments = _strict_json(arguments)
+        parsed_arguments = _normalize_evidence_keys(parsed_arguments)
         failure_stage = "report_schema"
         schema_failure = None
         try:

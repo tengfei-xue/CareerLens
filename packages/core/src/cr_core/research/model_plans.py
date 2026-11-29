@@ -35,6 +35,20 @@ def _fail(code: str) -> Never:
     raise ModelPlanError(code)
 
 
+# The plan-confirmation guard raises 23514 both for "background answers are
+# still pending" and for genuine consent-snapshot failures. Only the first is
+# a distinct, recoverable state the caller can act on, so it gets its own code.
+_PENDING_ANSWERS_MESSAGE = "complete background questions before consent"
+
+
+def _check_violation_message(exc: DBAPIError) -> str:
+    orig = getattr(exc, "orig", None)
+    primary = getattr(getattr(orig, "diag", None), "message_primary", None)
+    if primary:
+        return str(primary)
+    return str(orig) if orig is not None else ""
+
+
 def _uuid(value: object) -> UUID:
     if not isinstance(value, UUID):
         _fail("model_plan_invalid")
@@ -507,6 +521,8 @@ def decide_model_plan(
         if sqlstate == "55000":
             _fail("database_not_ready")
         if sqlstate == "23514":
+            if _PENDING_ANSWERS_MESSAGE in _check_violation_message(exc):
+                _fail("interaction_answers_required")
             _fail("model_consent_invalid")
         raise
     return get_model_plan(engine, identity, task_id)

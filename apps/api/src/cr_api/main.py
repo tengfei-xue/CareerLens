@@ -731,6 +731,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "model_quota_exceeded": (409, "Model allowance is insufficient"),
             "plan_authorization_denied": (403, "Plan authorization was denied"),
             "model_consent_invalid": (409, "Model consent changed; review the plan again"),
+            "interaction_answers_required": (
+                409,
+                "Complete the background questions before confirming the plan",
+            ),
             "plan_not_found": (404, "Research plan not found"),
             "task_not_found": (404, "Research task not found"),
             "task_id_conflict": (409, "Task id conflicts with an existing request"),

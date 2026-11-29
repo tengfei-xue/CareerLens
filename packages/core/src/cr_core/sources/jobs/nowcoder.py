@@ -414,7 +414,13 @@ class NowcoderJobAdapter:
                 if elapsed < DETAIL_INTERVAL_SECONDS:
                     await asyncio.sleep(DETAIL_INTERVAL_SECONDS - elapsed)
             url = DETAIL_URL.format(job_id=job_id)
-            html = await self._fetch_with_retry(url, detail=True)
+            try:
+                html = await self._fetch_with_retry(url, detail=True)
+            except PlatformUnavailable:
+                last_detail_request = time.monotonic()
+                scanned += 1
+                skipped += 1
+                continue
             last_detail_request = time.monotonic()
             scanned += 1
             record = parse_nowcoder_detail(html, job_id)

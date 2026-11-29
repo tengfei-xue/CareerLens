@@ -4,7 +4,6 @@
 .diagnostic-page {
   display: grid;
   gap: var(--space-5);
-  max-width: min(var(--content-max), 100%);
 }
 
 .citation-source {
@@ -1344,7 +1343,7 @@
 .reader-rail > .panel + .panel { margin-top: var(--space-4); }
 
 /* Personal background */
-.profile-page { max-width: min(var(--content-max), 100%); margin: 0 auto; padding-bottom: var(--space-16); }
+.profile-page { padding-bottom: var(--space-16); }
 .profile-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-6); margin-bottom: var(--space-6); }
 .profile-heading h1 { margin: 0; color: var(--ink); font-size: var(--text-24); line-height: 1.25; font-weight: var(--weight-title); }
 .profile-kicker { margin: 0 0 var(--space-1); color: var(--ink-secondary); font-size: var(--text-12); }
@@ -1881,7 +1880,7 @@
 .summary-line strong { word-break: break-all; }
 
 /* Target-role workspace: recommendations and user-added roles share one clear context. */
-.roles-workspace { max-width: min(var(--content-max), 100%); margin-inline: auto; }
+.roles-workspace { min-width: 0; }
 .roles-workspace .page-head { align-items: center; }
 .career-intent-main { display:flex; align-items:baseline; gap:var(--space-3); min-width:0; color:var(--ink-secondary); font-size:var(--text-13); }
 .career-intent-main strong { color:var(--ink); font-size:var(--text-16); font-weight:var(--weight-section); }
@@ -1897,7 +1896,7 @@
 .role-discovery-scope > div { display:grid; gap:var(--space-1); }
 .role-discovery-scope strong { color:var(--ink); font-weight:var(--weight-section); }
 .role-discovery-scope span, .role-discovery-scope p { color:var(--ink-secondary); line-height:1.6; }
-.role-discovery-scope p { margin:0; max-width:360px; }
+.role-discovery-scope p { margin:0; max-width:var(--measure-form); }
 .role-discovery-scope button, .role-discovery-reason button { border:0; background:none; padding:0; font:inherit; cursor:pointer; text-align:left; }
 .role-platform-statuses { margin:0 0 var(--space-3); border-top:1px solid var(--line); }
 .role-platform-status { display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); align-items:center; gap:var(--space-5); min-height:58px; padding:var(--space-2) var(--space-4); border-bottom:1px solid var(--line-quiet); background:var(--paper); }
@@ -1933,7 +1932,7 @@
 .role-discovery-freshness { color:var(--ink-muted); font-size:var(--text-12); margin:var(--space-2) 0 var(--space-4); }
 .role-source-empty-note { margin:var(--space-3) 0; color:var(--ink-muted); font-size:var(--text-12); }
 .role-discovery-filters { display:flex; align-items:center; gap:var(--space-5); flex-wrap:wrap; margin:var(--space-5) 0 var(--space-3); font-size:var(--text-13); color:var(--ink-secondary); }
-.role-discovery-filters .search.is-fluid { flex:1; min-width:180px; max-width:400px; }
+.role-discovery-filters .search.is-fluid { flex:1; min-width:180px; max-width:var(--measure-form); }
 .role-discovery-filters > label { display:flex; align-items:center; gap:var(--space-2); }
 .role-discovery-filters select { max-width:260px; min-height:var(--control-h-lg); padding:var(--space-1) var(--space-2); border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); color:var(--ink); font:inherit; }
 .role-discovery-list { list-style:none; padding:0; margin:0; border-top:1px solid var(--line); }
@@ -2022,7 +2021,7 @@
 }
 
 /* Single-role interview preparation setup */
-.preparation-setup { max-width: min(var(--content-max), 100%); margin-inline: auto; }
+.preparation-setup { min-width: 0; }
 .preparation-setup .page-head { margin-bottom: var(--space-6); }
 .preparation-setup .page-eyebrow a { color: var(--action); text-decoration: none; }
 .setup-role-context { padding: var(--space-4) var(--space-5) var(--space-4); border: 1px solid var(--line); border-left: 3px solid var(--action); background: var(--paper); }
@@ -2119,7 +2118,7 @@
 .setup-capability-note svg { flex: none; margin-top: var(--space-1); }
 .setup-draft-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); color: var(--action); font-size: var(--text-13); }
 .setup-draft-status a { margin-left: auto; }
-.preparation-review { max-width: 1080px; margin-inline: auto; }
+.preparation-review { min-width: 0; }
 .preparation-review .page-head { margin-bottom: var(--space-6); }
 .preparation-review .page-eyebrow a { color: var(--action); text-decoration: none; }
 .review-version { display: inline-flex; margin-left: var(--space-3); color: var(--action); font-size: var(--text-12); }

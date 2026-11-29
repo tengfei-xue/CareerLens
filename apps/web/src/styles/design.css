@@ -183,7 +183,7 @@ blockquote pre {
 
 /* ---------------- comparison matrix (S04) ---------------- */
 
-.role-match-page { max-width: min(var(--content-max), 100%); margin: 0 auto; }
+.role-match-page { min-width: 0; }
 .role-match-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 .role-match-index, .role-match-detail { min-width: 0; border: 1px solid var(--line); background: var(--paper); }
 .role-match-index { display: flex; align-items: center; gap: var(--space-2); overflow-x: auto; padding: var(--space-2) var(--space-3); }

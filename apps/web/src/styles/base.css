@@ -62,6 +62,22 @@ a {
   text-decoration: none;
 }
 
+a,
+.link-action,
+.review-source-details summary,
+.role-source-trigger {
+  color: var(--action);
+}
+
+@media (max-width: 767px) {
+  a,
+  .link-action,
+  .review-source-details summary,
+  .role-source-trigger {
+    color: var(--action-text);
+  }
+}
+
 a:hover {
   color: var(--action-hover);
   text-decoration: underline;

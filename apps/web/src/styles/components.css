@@ -367,7 +367,7 @@
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-marker);
   background: var(--surface-muted);
-  color: #52635c;
+  color: var(--ink-secondary);
   font-size: var(--text-12);
   line-height: 1.4;
   white-space: nowrap;
@@ -677,7 +677,7 @@ select.control:focus {
   flex: 1;
   width: auto;
   min-width: 180px;
-  max-width: 400px;
+  max-width: var(--measure-form);
 }
 
 .search.is-fluid input {

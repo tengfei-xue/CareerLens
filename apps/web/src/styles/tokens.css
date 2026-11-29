@@ -4,6 +4,7 @@
 
   /* Color — brand & surfaces */
   --action: #0f5f56;
+  --action-text: #08403a;
   --action-hover: #0b4c45;
   --action-tint: #e6f0ed;
   --action-tint-strong: #dcece6;
@@ -14,6 +15,10 @@
   --surface-muted: #eaf0ee;
   --surface-soft: #eef3f1;
   --surface-row: #f7f9f8;
+  --surface-page: var(--canvas);
+  --surface-panel: var(--paper);
+  --surface-emphasis: var(--action-tint);
+  --surface-topbar: rgb(255 255 255 / 96%);
   --ink: #15241f;
   --ink-secondary: #4c5b56;
   --ink-muted: #5f6e69;
@@ -93,6 +98,8 @@
   --topbar-height: 64px;
   --content-max: 1224px;
   --admin-content-max: 1440px;
+  --measure-page: var(--content-max);
+  --measure-admin-page: var(--admin-content-max);
   --content-pad: 32px;
   --measure-form: 760px;
   --rail-context: 320px;

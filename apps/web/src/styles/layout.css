@@ -226,7 +226,7 @@
   gap: var(--space-5);
   height: var(--topbar-height);
   padding: 0 var(--content-pad);
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--surface-topbar);
   border-bottom: 1px solid var(--line);
 }
 
@@ -322,7 +322,7 @@
 
 .content {
   width: 100%;
-  max-width: var(--content-max);
+  max-width: var(--measure-page);
   margin: 0 auto;
   padding: var(--space-8) var(--content-pad) var(--space-16);
   flex: 1;

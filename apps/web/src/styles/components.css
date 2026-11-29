@@ -1335,44 +1335,6 @@ select.control:focus {
     min-width: 0;
   }
 
-  .data-cards table.data {
-    display: block;
-    min-width: 0;
-  }
-
-  .data-cards thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .data-cards tbody {
-    display: block;
-  }
-
-  .data-cards tbody tr {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-4);
-    border-bottom: 1px solid var(--line);
-  }
-
-  .data-cards tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .data-cards tbody td {
-    display: block;
-    width: 100%;
-    min-width: 0;
-    height: auto;
-    padding: 0;
-    border: 0;
-  }
-
   .drawer {
     width: 100%;
   }

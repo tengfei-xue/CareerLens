@@ -1,7 +1,12 @@
 "use client";
 
+import "../diagnostics.css";
+
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import PageHeader from "../../../components/ui/page-header";
+import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
+import StatusLabel from "../../../components/ui/status";
 import { DiagnosticApiError, fetchDiagnostic, fetchDiagnosticResult, reviseDiagnostic, transitionDiagnostic,
   type DiagnosticResult, type DiagnosticSession, type Requirement } from "../../../lib/diagnostic-api";
 
@@ -23,6 +28,12 @@ const categoryLabels: Record<string, string> = {
   other: "其他",
 };
 const priorities = ["required", "preferred", "responsibility", "constraint", "unspecified"];
+const stateLabels = {
+  draft: { label: "待审阅", tone: "amber" },
+  reviewed: { label: "已审阅，待确认", tone: "amber" },
+  confirmed: { label: "已确认，待执行", tone: "blue" },
+  executed: { label: "诊断完成", tone: "green" },
+} as const;
 const priorityLabels: Record<string, string> = {
   required: "必需",
   preferred: "优先考虑",
@@ -72,14 +83,18 @@ export default function DiagnosticSessionPage() {
       return updated;
     });
   }
-  if (!session) return <div className="diagnostic-page"><p role="status">{error || "正在读取诊断会话…"}</p></div>;
+  if (!session) return <div className="diagnostic-page">{error ? <ErrorNotice title="无法读取此诊断会话" actions={<button className="btn btn-secondary" type="button" onClick={() => { setError(""); void reload().catch(() => setError("无法读取此诊断会话。")); }}>重试</button>}>请检查诊断服务后重试。</ErrorNotice> : <LoadingRegion label="正在读取诊断会话…" />}</div>;
   const editable = session.state === "draft";
   const dirty = Object.keys(edits).length > 0;
+  const forwardAction = !result && editable && session.state === "draft" ? <button className="btn btn-primary" type="button" disabled={busy || stale || dirty || session.review.requirements.length === 0} onClick={() => void transition("reviewed")}>完成审阅</button>
+    : !result && session.state === "reviewed" ? <button className="btn btn-primary" type="button" disabled={busy || stale} onClick={() => void transition("confirmed")}>确认岗位要求</button>
+    : !result && session.state === "confirmed" ? <button className="btn btn-primary" type="button" disabled={busy || stale} onClick={() => void transition("execute")}>执行诊断</button> : null;
   return <div className="diagnostic-page">
-    <header className="page-head"><div>
-      <h1 className="page-title">{session.snapshot.request.job.title}</h1><p className={"state state-" + session.state}>{session.state === "draft" ? "待审阅" : session.state === "reviewed" ? "已审阅，待确认" : session.state === "confirmed" ? "已确认，待执行" : "诊断完成"}</p>
-      <p className="page-subtitle">第 {session.revision} 版 · {session.review.coverage_note}</p></div></header>
-    {error && <p className="notice" role="alert">{error}</p>}
+    <div className="diagnostic-session-head">
+    <PageHeader title={<>{session.snapshot.request.job.title} <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} /></>}
+      subtitle={"第 " + session.revision + " 版 · " + session.review.coverage_note} actions={forwardAction} />
+    </div>
+    {error && <ErrorNotice>{error}</ErrorNotice>}
     {stale && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</button>}
     {!result && <section className="section" aria-labelledby="requirements-heading"><h2 id="requirements-heading">岗位要求</h2>
       <p className="section-intro">逐项核对岗位原文、类别和优先级。你可以修正或排除不相关项，确认后再生成匹配分析。</p>
@@ -97,10 +112,7 @@ export default function DiagnosticSessionPage() {
         </article>;
       })}
       {session.review.requirements.length === 0 && <p className="notice">没有抽取到可审阅要求，本次尚不能进入诊断执行。</p>}
-      {editable && <div className="row diagnostic-actions">{dirty && <button className="btn btn-secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</button>}
-        <button className="btn btn-primary" disabled={busy || stale || dirty || session.review.requirements.length === 0} onClick={() => void transition("reviewed")}>完成审阅</button></div>}
-      {session.state === "reviewed" && <div className="row diagnostic-actions"><p>确认这份岗位要求后，系统会据此生成匹配分析。</p><button className="btn btn-primary" disabled={busy || stale} onClick={() => void transition("confirmed")}>确认岗位要求</button></div>}
-      {session.state === "confirmed" && <div className="row diagnostic-actions"><p>只有此时才能触发诊断执行。</p><button className="btn btn-primary" disabled={busy || stale} onClick={() => void transition("execute")}>执行诊断</button></div>}
+      {editable && dirty && <div className="diagnostic-dirty-bar"><button className="btn btn-secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</button></div>}
     </section>}
     {result && <>
       <section className="section diagnostic-result"><h2>诊断结果</h2><p className={"state state-" + result.outcome}>{result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全产出诊断"}</p>

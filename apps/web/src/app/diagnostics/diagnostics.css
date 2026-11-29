@@ -1,0 +1,91 @@
+/* Diagnostics pages. Compositions only; all values come from tokens.css. */
+
+/* Record list */
+.diagnostic-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.diagnostic-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.diagnostic-item-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-15);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.diagnostic-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--text-12);
+}
+
+.diagnostic-item-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  color: var(--action);
+  font-size: var(--text-13);
+}
+
+.diagnostic-item-link:hover {
+  color: var(--action-hover);
+}
+
+.diagnostic-expand {
+  justify-self: start;
+}
+
+.diagnostic-pagination {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.diagnostic-pagination p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+}
+
+/* New diagnostic form */
+.diagnostic-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.diagnostic-dirty-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The session header carries the state label and the primary advance action,
+   so it stays visible while the long requirement list is scrolled. */
+.diagnostic-session-head {
+  position: sticky;
+  top: calc(var(--topbar-height) + var(--space-4));
+  z-index: 1;
+  padding: var(--space-4) 0;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--line);
+}
+
+@media (max-width: 767px) {
+  .diagnostic-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

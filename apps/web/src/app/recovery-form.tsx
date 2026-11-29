@@ -44,7 +44,7 @@ export default function RecoveryForm({ busy = false }: { busy?: boolean }) {
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? "recovery-error" : undefined}
         onChange={(event) => { setValue(event.target.value); setError(null); }}
-        style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}
+        className="mono"
       />
       <div className="row">
         <button className="btn btn-secondary" type="submit" disabled={!canSubmitRecoveryTask(hydrated, busy, value)}>

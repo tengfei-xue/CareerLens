@@ -19,7 +19,7 @@ export function SourceField({ id, value, onChange, disabled }: {
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}
       placeholder={"https://raw.githubusercontent.com/langchain-ai/langgraph/{commit}/README.md"}
-      style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}
+      className="mono"
     />
   );
 }

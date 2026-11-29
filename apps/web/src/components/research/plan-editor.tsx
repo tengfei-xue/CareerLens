@@ -222,7 +222,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
         required
         disabled={busy || memoryBusy}
         pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-        style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}
+        className="mono"
       />
       <button className="btn btn-secondary" disabled={busy || memoryBusy || !lookup.trim()}>
         {dirty ? "重新加载并放弃未保存修改" : hasDraft ? "加载计划并替换当前未保存资料" : "加载最新计划"}

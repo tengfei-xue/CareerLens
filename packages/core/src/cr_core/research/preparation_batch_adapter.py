@@ -110,9 +110,16 @@ def _batch_envelope(
     # Name the mandatory keys explicitly, derived from the schema so the
     # instruction cannot drift from the contract.
     required_keys = ", ".join(schema.get("required", []))
+    section_required = ", ".join(schema["properties"]["sections"]["items"]["required"])
+    item_required = ", ".join(
+        schema["properties"]["sections"]["items"]["properties"]["items"]["items"]["required"]
+    )
     instruction = (
         f"{prompt} The JSON object must contain exactly these top-level keys: {required_keys}."
         " Omitting any of them, or adding any other key, is invalid."
+        f" Every sections[] object must contain exactly: {section_required}."
+        f" Every sections[].items[] object must contain exactly: {item_required}."
+        " Always include evidence_ids, using an empty array when no evidence applies."
         f" The JSON object must match this schema exactly: {schema_text}"
     )
     return _json(
@@ -202,14 +209,29 @@ def _adapt_json_content(response: bytes, config: GenerationConfig) -> bytes:
     raise GenerationError("model_output_rejected", outcome="rejected", safe_failure_stage=stage)
 
 
-def answer_batch_artifact_hashes(*, legacy: bool = False) -> dict[str, str]:
+LEGACY_ARTIFACT_HASHES = (
+    {
+        "prompt_version": "45c6d4aa09585da2fd74e22e8c5760fcf5831c4b23d1efbfec1472b0a61e973f",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "9f81884269e9796ed3c7c3067abbe5e130f13ce9985e75d891b1aae6225b8573"
+        ),
+    },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "a429c7d325e1db37921e49185087b0c5c2f063ca81dcae6a63348b7b63fb111b"
+        ),
+    },
+)
+
+
+def answer_batch_artifact_hashes() -> dict[str, str]:
     modules = (answer_batches, generation, model_preparation, model_v2, user_questions)
-    if not legacy:
-        modules += (experience_followups,)
+    modules += (experience_followups,)
     return {
-        "prompt_version": hashlib.sha256(
-            (LEGACY_SYSTEM_PROMPT if legacy else SYSTEM_PROMPT).encode()
-        ).hexdigest(),
+        "prompt_version": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
         "schema_sha256": canonical_sha256(report_tool_schema(report_type=ModelPreparationReport)),
         "payload_builder_sha256": canonical_sha256(
             {
@@ -219,13 +241,27 @@ def answer_batch_artifact_hashes(*, legacy: bool = False) -> dict[str, str]:
                 for module in modules
             }
             | {
-                # Source digest of the unchanged V5 payload builder shipped at 5c4915e.
-                "adapter": "9a26044ab629ad96fe611212db82897f13c723b3726b338be61cea6905c1c03c"
-                if legacy
-                else hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+                "adapter": hashlib.sha256(
+                    Path(__file__).read_bytes().replace(b"\r\n", b"\n")
+                ).hexdigest()
             }
         ),
     }
+
+
+def answer_batch_artifact_candidates() -> tuple[dict[str, str], ...]:
+    return (answer_batch_artifact_hashes(), *LEGACY_ARTIFACT_HASHES)
+
+
+def _candidate_matches(processing, authorization_config: dict, candidate: dict[str, str]) -> bool:
+    return (
+        processing.prompt_sha256 == candidate["prompt_version"]
+        and processing.tool_schema_sha256 == candidate["schema_sha256"]
+        and authorization_config.get("prompt_version") == candidate["prompt_version"]
+        and authorization_config.get("schema_sha256") == candidate["schema_sha256"]
+        and authorization_config.get("payload_builder_sha256")
+        == candidate["payload_builder_sha256"]
+    )
 
 
 @dataclass(frozen=True)
@@ -244,10 +280,19 @@ def prepare_batched_preparation_report(
     authorization_config: dict,
 ):
     processing = snapshot.plan.model_consent.processing
-    hashes = answer_batch_artifact_hashes()
-    followups_enabled = processing.prompt_sha256 == hashes["prompt_version"]
-    if not followups_enabled:
-        hashes = answer_batch_artifact_hashes(legacy=True)
+    hashes = next(
+        (
+            candidate
+            for candidate in answer_batch_artifact_candidates()
+            if _candidate_matches(processing, authorization_config, candidate)
+        ),
+        None,
+    )
+    if hashes is None:
+        raise GenerationError("model_config_mismatch", outcome="not_sent")
+    followups_enabled = (
+        processing.prompt_sha256 == hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()
+    )
     if (
         snapshot.plan.status != "confirmed"
         or snapshot.preparation != context.binding

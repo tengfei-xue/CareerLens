@@ -16,6 +16,7 @@ from cr_core.research.preparation_batch_adapter import (
     ADAPTER_VERSION as BATCH_ADAPTER_VERSION,
 )
 from cr_core.research.preparation_batch_adapter import (
+    answer_batch_artifact_candidates,
     answer_batch_artifact_hashes,
 )
 from cr_core.tenancy import WorkspaceContext
@@ -96,7 +97,7 @@ def load_preparation_model_policy(
             raise ValueError("policy_artifacts_changed")
         candidates = [artifact_hashes()]
         if policy.config.adapter_version == BATCH_ADAPTER_VERSION:
-            candidates.append(answer_batch_artifact_hashes(legacy=True))
+            candidates = list(answer_batch_artifact_candidates())
         if not any(
             all(getattr(policy.config, key) == digest for key, digest in candidate.items())
             for candidate in candidates

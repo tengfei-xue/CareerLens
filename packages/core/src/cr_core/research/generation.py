@@ -180,7 +180,21 @@ def _evidence_key(item: object) -> object:
 # other location segment is provider-chosen text (an unknown JSON key, or a
 # value used as a mapping key) and is replaced wholesale, because even a purely
 # alphanumeric token can be a credential or a copy of the evidence.
-_SCHEMA_FIELDS = frozenset({"claims", "unknowns", "kind", "text", "citations", "evidence_id"})
+_SCHEMA_FIELDS = frozenset(
+    {
+        "claims",
+        "unknowns",
+        "kind",
+        "text",
+        "citations",
+        "evidence_id",
+        "sections",
+        "items",
+        "requirement_line",
+        "actions",
+        "evidence_ids",
+    }
+)
 _EXTRA_FIELD = "<extra>"
 _SAFE_TYPE = re.compile(r"[^a-z_]")
 

@@ -128,7 +128,21 @@ _FAILURE_STAGES = frozenset(
 )
 _FAILURE_VALUES = frozenset({"length", "stop", "content_filter", "other"})
 _REPORT_SCHEMA_FIELDS = frozenset(
-    {"claims", "unknowns", "kind", "text", "citations", "evidence_id", "<extra>", "<root>"}
+    {
+        "claims",
+        "unknowns",
+        "kind",
+        "text",
+        "citations",
+        "evidence_id",
+        "sections",
+        "items",
+        "requirement_line",
+        "actions",
+        "evidence_ids",
+        "<extra>",
+        "<root>",
+    }
 )
 
 

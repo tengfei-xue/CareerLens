@@ -13,6 +13,7 @@ const LEAF_CRUMBS: Record<string, string> = {
 } satisfies Record<string, string>;
 
 const RESEARCH_PARENT: Crumb = { href: "/research/history", label: "准备任务" };
+const OPERATIONS_PARENT: Crumb = { href: "/admin/operations", label: "运营管理" };
 
 interface SubpageRule {
   pattern: RegExp;
@@ -22,6 +23,11 @@ interface SubpageRule {
 
 // Ordered most-specific first so a section page never falls into a task-id fallback.
 const SUBPAGE_RULES: SubpageRule[] = [
+  { pattern: /^\/admin\/operations\/audit(\/|$)/, parent: OPERATIONS_PARENT, label: "审计日志" },
+  { pattern: /^\/admin\/operations\/connections(\/|$)/, parent: OPERATIONS_PARENT, label: "连接配置" },
+  { pattern: /^\/admin\/operations\/exceptions(\/|$)/, parent: OPERATIONS_PARENT, label: "异常处理" },
+  { pattern: /^\/admin\/operations\/services(\/|$)/, parent: OPERATIONS_PARENT, label: "服务状态" },
+  { pattern: /^\/admin\/operations(\/|$)/, parent: OPERATIONS_PARENT, label: "运营总览" },
   { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "准备任务" },
   { pattern: /^\/research\/new$/, parent: ROOT_CRUMB, label: "新建准备" },
   { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: RESEARCH_PARENT, label: "方案确认" },
@@ -29,6 +35,7 @@ const SUBPAGE_RULES: SubpageRule[] = [
   { pattern: /^\/research\/[^/]+\/recovery(\/|$)/, parent: RESEARCH_PARENT, label: "中断恢复" },
   { pattern: /^\/research\/[^/]+\/sources(\/|$)/, parent: RESEARCH_PARENT, label: "任务资料" },
   { pattern: /^\/research\/[^/]+(\/|$)/, parent: RESEARCH_PARENT, label: "任务进展" },
+  { pattern: /^\/roles\/compare(\/|$)/, parent: { href: "/roles", label: LEAF_CRUMBS["/roles"] }, label: "岗位对比" },
   { pattern: /^\/roles\/[^/]+(\/|$)/, parent: { href: "/roles", label: LEAF_CRUMBS["/roles"] }, label: "岗位详情" },
   { pattern: /^\/sources\/saved(\/|$)/, parent: { href: "/sources", label: LEAF_CRUMBS["/sources"] }, label: "已保存资料" },
   { pattern: /^\/diagnostics\/new(\/|$)/, parent: { href: "/diagnostics", label: LEAF_CRUMBS["/diagnostics"] }, label: "新建诊断" },

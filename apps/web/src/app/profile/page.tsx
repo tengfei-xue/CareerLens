@@ -148,8 +148,10 @@ export default function ProfilePage({ searchParams }: {
           <p className="profile-subtitle">维护你的经历，让面试准备更贴合你。</p>
         </div>
         <div className="profile-heading-actions">
+          <span className="profile-save-state" role="status">{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span>
+          <button className="btn btn-primary" type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</button>
           <span className="profile-updated"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
-          <button className="btn btn-primary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
+          <button className="btn btn-secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </button>
         </div>
@@ -158,7 +160,6 @@ export default function ProfilePage({ searchParams }: {
       {error ? <div className="notice" role="alert">{error}<button type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</button></div> : null}
       {notice ? <div className="notice" role="status">{notice}</div> : null}
 
-      {dirty ? <p className="profile-import-hint">请先保存当前修改，再导入简历。</p> : null}
       <fieldset className="profile-editable" disabled={saving}>
       <section className="profile-section profile-basics" aria-labelledby="profile-basics">
         <div className="profile-section-head"><h2 id="profile-basics">基本信息</h2><button className="btn btn-secondary" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}><Icon name="person" size={16} /> 编辑基本信息</button></div>
@@ -195,8 +196,6 @@ export default function ProfilePage({ searchParams }: {
         </details> : null}
 
       </fieldset>
-      <footer className="profile-savebar"><span>{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span><button className="btn btn-primary" type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</button></footer>
-
       {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}
       {importing && snapshot ? <ResumeImportDrawer base={snapshot.content} onClose={() => setImporting(false)} onSave={async (value) => { await persist(value, true); }} onReload={async () => {
         const current = await fetchProfile();

@@ -62,7 +62,7 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
     } finally { sending.current = false; setBusy(false); }
   }
 
-  return <section className="preparation-result" aria-labelledby="experience-followups">
+  return <section className="preparation-result" id="experience-followups-section" aria-labelledby="experience-followups">
     <h2 id="experience-followups">补充你的经历</h2>
     <p>这些问题根据你此前的回答生成。任选一题补充，保存后可审阅新版准备方案。</p>
     <form onSubmit={(event) => { event.preventDefault(); void save(); }}>

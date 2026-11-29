@@ -168,8 +168,14 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   }
 
   return <div className="preparation-setup">
-    <PageHeader eyebrow={<Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link>}
-      title="设置本次面试准备" subtitle="选择想要的产出，以及本次准备的时间上限。" />
+    <PageHeader
+      title="设置本次面试准备"
+      subtitle={<><Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link> · 选择想要的产出，以及本次准备的时间上限。</>}
+      actions={!loading && !loadError && role ? <>
+        {receipt || stale ? <Link className="btn btn-secondary" href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link> : null}
+        <button className="btn btn-primary" type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
+          {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}</button>
+      </> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <EmptyState title="先选择一个目标岗位" actions={<Link className="btn btn-primary" href="/roles">选择目标岗位</Link>}>面试准备需要对应一份明确的岗位要求。</EmptyState> : null}
@@ -206,11 +212,6 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         actions={needsSources ? <Link className="btn btn-secondary" href={sourcesHref}>查看岗位学习资料</Link> : null}>{error}</ErrorNotice> : null}
       {receipt ? <p className="setup-draft-status" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
         <Link href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
-      <footer className="setup-footer">
-        {receipt || stale ? <Link className="btn btn-secondary" href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link> : null}
-        <button className="btn btn-primary" type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
-          {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}</button>
-      </footer>
       </section>
       <aside className="setup-context" aria-label="当前岗位与准备重点">
         <h2>本次目标岗位</h2>

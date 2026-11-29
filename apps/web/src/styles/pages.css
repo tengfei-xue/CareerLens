@@ -1485,6 +1485,7 @@
 .profile-subtitle { margin: var(--space-2) 0 0; color: var(--ink-secondary); font-size: var(--text-14); }
 .profile-heading-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
 .profile-updated { display: inline-flex; align-items: center; gap: var(--space-1); margin-right: var(--space-1); color: var(--ink-secondary); font-size: var(--text-12); white-space: nowrap; }
+.profile-save-state { color: var(--ink-muted); font-size: var(--text-13); white-space: nowrap; }
 .profile-coming { margin-left: var(--space-1); padding: var(--space-1) var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-marker); color: var(--ink-muted); font-size: var(--text-12); }
 .profile-section { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .profile-editable > .profile-section + .profile-section { margin-top: var(--space-4); }
@@ -1523,9 +1524,6 @@
 .profile-change-list li:last-child { border-bottom: 0; }
 .profile-change-list time { flex: none; color: var(--ink-secondary); font-size: var(--text-12); }
 .profile-recent-empty { margin: var(--space-1) var(--space-6) var(--space-5); color: var(--ink-secondary); font-size: var(--text-14); line-height: 1.6; }
-.profile-savebar { position: fixed; z-index: 5; right: 0; bottom: 0; left: var(--rail-width); display: flex; justify-content: flex-end; align-items: center; gap: var(--space-4); min-height: 62px; padding: var(--space-2) var(--space-8); border-top: 1px solid var(--line); background: var(--paper); }
-.profile-savebar > span { color: var(--ink-muted); font-size: var(--text-13); }
-.profile-savebar .btn { min-width: 152px; }
 .profile-page .notice { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin-top: calc(-1 * var(--space-2)); }
 .profile-page .notice button { margin-left: auto; border: 0; background: transparent; color: var(--action); font: inherit; font-weight: 600; cursor: pointer; }
 @media (max-width: 767px) { .profile-page .notice button { min-height: var(--touch-min); padding: 0 var(--space-2); } }
@@ -1545,7 +1543,6 @@
   .profile-heading-actions { justify-content: flex-start; }
   .profile-entry { grid-template-columns: 40px minmax(0, 2fr) minmax(0, 3fr); }
   .profile-entry-actions { grid-column: 2 / -1; justify-content: flex-end; padding-bottom: var(--space-3); }
-  .profile-savebar { left: var(--rail-width-compact); padding-inline: var(--space-5); }
 }
 @media (max-width: 767px) {
   .profile-page { padding-bottom: 0; }
@@ -1554,6 +1551,7 @@
   .profile-subtitle { font-size: var(--text-14); }
   .profile-heading-actions { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; gap: var(--space-2); }
   .profile-updated { grid-column: auto; }
+  .profile-save-state { grid-column: auto; }
   .profile-heading-actions .btn { width: 100%; justify-content: center; padding-inline: var(--space-2); }
   .profile-coming { display: none; }
   .profile-section-head { padding: var(--space-4) var(--space-4) var(--space-3); }
@@ -1577,9 +1575,6 @@
   .profile-recent-empty { margin-right: var(--space-4); margin-left: var(--space-4); }
   .profile-change-list { padding: 0 var(--space-4) var(--space-2); }
   .profile-change-list li { align-items: flex-start; flex-direction: column; gap: var(--space-1); }
-  .profile-savebar { position: static; left: 0; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom)); }
-  .profile-savebar > span { max-width: 44%; font-size: var(--text-12); }
-  .profile-savebar .btn { min-width: 140px; }
   .profile-modal-backdrop { align-items: end; padding: 0; }
   .profile-modal { width: 100%; max-height: 88vh; border-radius: var(--radius-card) var(--radius-card) 0 0; }
 }
@@ -2052,6 +2047,7 @@
 .nowcoder-recommendations { padding-top:var(--space-2); }
 .nowcoder-recommendations > .section-head { margin-top:var(--space-5); }
 .nowcoder-job-list { list-style:none; margin:0; padding:0; border-top:1px solid var(--line); }
+.nowcoder-show-all { display:flex; align-items:center; min-height:var(--touch-min); margin-left:var(--space-3); }
 .nowcoder-job-row { display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr) auto; align-items:center; gap:var(--space-5); padding:var(--space-4) var(--space-3); border-bottom:1px solid var(--line-quiet); background:var(--paper); }
 .nowcoder-job-main { display:grid; gap:var(--space-1); min-width:0; }
 .nowcoder-job-main > span { color:var(--ink-secondary); font-size:var(--text-13); }
@@ -2297,6 +2293,7 @@
 .review-source-details li { margin-top: var(--space-2); overflow-wrap: anywhere; }
 .review-source-details code { display: block; font-size: var(--text-12); color: var(--ink-muted); }
 .review-decision { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.review-decision-top { margin-top: var(--space-5); margin-bottom: var(--space-6); padding-top: var(--space-4); padding-bottom: var(--space-4); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .review-consent-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); font-size: var(--text-12); }
 .review-consent-line label { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--ink); cursor: pointer; }
 .review-consent-line input { flex: none; width: 16px; height: 16px; margin: var(--space-1) 0 0; accent-color: var(--action); }
@@ -2419,7 +2416,6 @@
 
 /* Resume import uses the approved profile surfaces and shared drawer. */
 .profile-editable { border: 0; margin: 0; padding: 0; min-width: 0; }
-.profile-import-hint { color: var(--ink-muted); font-size: var(--text-13); margin-bottom: var(--space-4); }
 .resume-import { display: grid; gap: var(--space-5); font-size: var(--text-14); }
 .resume-import p { color: var(--ink-secondary); line-height: 1.65; margin: 0; }
 .resume-import .resume-privacy { padding: var(--space-3) var(--space-3); background: var(--surface-soft); border-left: 2px solid var(--action); font-size: var(--text-13); }

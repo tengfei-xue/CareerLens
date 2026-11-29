@@ -103,6 +103,7 @@ export default function RoleRecommendations({
   const [nowcoderError, setNowcoderError] = useState<string | null>(null);
   const [nowcoderLoading, setNowcoderLoading] = useState(false);
   const [nowcoderRefresh, setNowcoderRefresh] = useState(0);
+  const [showAllNowcoder, setShowAllNowcoder] = useState(false);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
 
@@ -244,15 +245,17 @@ export default function RoleRecommendations({
   const needle = query.trim().toLocaleLowerCase();
   const records = nowcoder?.records ?? [];
   const locations = [...new Set(records.flatMap((item) => item.city ? [item.city] : []))].sort();
-  const nowcoderRecords = records.filter((item) => (!location || item.city === location) &&
+  const filterChanged = () => setShowAllNowcoder(false);
+  const matchedRecords = records.filter((item) => (!location || item.city === location) &&
     (!needle || `${item.title} ${item.company ?? ""} ${item.career ?? ""}`.toLocaleLowerCase().includes(needle)));
+  const nowcoderRecords = showAllNowcoder ? matchedRecords : matchedRecords.slice(0, 5);
+  const hiddenCount = matchedRecords.length - nowcoderRecords.length;
   const latestRun = nowcoder?.latest_run ?? null;
   const currentRunActive = latestRun !== null && ["queued", "running"].includes(latestRun.status);
   const nowcoderStatus = nowcoderLoading || currentRunActive ? "正在查找" :
     nowcoder?.status === "available" ? "已连接" :
     nowcoder?.status === "temporarily_unavailable" ? "暂时不可用" : "等待查找";
-  return <section className="recommendation-section" aria-labelledby="recommendation-title">
-    <SectionHead title={<span id="recommendation-title">岗位推荐</span>} />
+  return <section className="recommendation-section" aria-labelledby="nowcoder-recommendations-title">
     {nowcoderError ? <ErrorNotice title="牛客岗位状态暂不可用" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重试</button>}>{nowcoderError}</ErrorNotice> : null}
     {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<button className="btn btn-secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
     {saveError ? <p className="field-error" role="alert">{saveError}</p> : null}
@@ -325,9 +328,9 @@ export default function RoleRecommendations({
         本轮查找覆盖 {latestRun.scanned_count} 个岗位，其中 {latestRun.skipped_count} 个未能读取。{records.length ? "页面保留可用结果。" : "在已查找的岗位中没有匹配结果。"}
       </p> : null}
       {records.length ? <div className="role-discovery-filters">
-        <label className="search is-fluid"><input type="search" aria-label="搜索推荐岗位或公司" placeholder="搜索岗位或公司" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <label>岗位地区<select aria-label="岗位地区" value={location} onChange={(event) => setLocation(event.target.value)}><option value="">全部地区</option>{locations.map((value) => <option key={value}>{value}</option>)}</select></label>
-        <span aria-live="polite">{nowcoderRecords.length} 个岗位</span>
+        <label className="search is-fluid"><input type="search" aria-label="搜索推荐岗位或公司" placeholder="搜索岗位或公司" value={query} onChange={(event) => { setQuery(event.target.value); filterChanged(); }} /></label>
+        <label>岗位地区<select aria-label="岗位地区" value={location} onChange={(event) => { setLocation(event.target.value); filterChanged(); }}><option value="">全部地区</option>{locations.map((value) => <option key={value}>{value}</option>)}</select></label>
+        <span aria-live="polite">{matchedRecords.length} 个岗位</span>
       </div> : null}
       {nowcoderRecords.length ? <ul className="nowcoder-job-list">{nowcoderRecords.map((item) => (
         <li className="nowcoder-job-row" key={`${item.platform}:${item.platform_job_id}`}>
@@ -346,11 +349,12 @@ export default function RoleRecommendations({
           <div className="role-discovery-row-actions">{actions(item)}</div>
         </li>
       ))}</ul> : records.length ? <EmptyState title="没有匹配筛选的岗位"
-        actions={<button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setLocation(""); }}>清除筛选</button>}
+        actions={<button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setLocation(""); filterChanged(); }}>清除筛选</button>}
       >试试其他岗位名称或地区。</EmptyState> : nowcoder && !nowcoderLoading && !currentRunActive ? <EmptyState
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}
         actions={<button className="btn btn-secondary" type="button" onClick={onAdd}>添加心仪岗位</button>}
       >系统会保留用户添加的岗位；也可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
+      {hiddenCount > 0 ? <button className="link-action nowcoder-show-all" type="button" onClick={() => setShowAllNowcoder(true)}>查看全部 {matchedRecords.length} 个岗位</button> : null}
       {nowcoder?.last_success_at ? <p className="local-storage-note">岗位来自最近一次成功查找。职位状态和完整信息请以牛客招聘原页为准。</p> : null}
     </section>
     {preview ? <SideDrawer

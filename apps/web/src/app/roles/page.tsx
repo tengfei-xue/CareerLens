@@ -352,8 +352,8 @@ function RolesWorkspace() {
       {profileReady && profileUnavailable ? <Callout tone="warning" title="暂时无法读取个人背景">岗位仍可手动添加。个人背景服务恢复后，系统才能结合你的经历整理岗位建议。<Link href="/profile">打开个人背景</Link></Callout> : null}
 
       <div className="role-tabs" aria-label="岗位列表">
-        <button type="button" aria-pressed={tab === "recommended"} onClick={() => setTab("recommended")}>岗位推荐</button>
         <button type="button" aria-pressed={tab === "saved"} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span>{roles.length}</span> : null}</button>
+        <button type="button" aria-pressed={tab === "recommended"} onClick={() => setTab("recommended")}>岗位推荐</button>
       </div>
 
       {tab === "recommended" ? (

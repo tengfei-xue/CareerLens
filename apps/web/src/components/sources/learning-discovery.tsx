@@ -58,6 +58,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   const [hiddenUrls, setHiddenUrls] = useState<ReadonlySet<string>>(() => new Set());
   const [lastDismissed, setLastDismissed] = useState<{ url: string; title: string } | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  const [showAllItems, setShowAllItems] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const automaticController = useRef<AbortController | null>(null);
   const dismissalController = useRef<AbortController | null>(null);
@@ -91,6 +92,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     closePreview();
     setLastDismissed(null);
     setContext(null); setResults(null); setTopic(""); setError(""); setNotice("");
+    setShowAllItems(false);
     setLoading(Boolean(roleId));
     if (roleId) void fetchLearningContext(roleId, request.signal).then((value) => {
       if (!request.signal.aborted) { setContext(value); setTopic(value.topics[0] ?? ""); }
@@ -125,7 +127,8 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   const shownAutomatically = Boolean(!matchingResults && automaticResult &&
     (!searchedResult || Date.parse(automaticResult.checked_at) > Date.parse(searchedResult.checked_at)));
   const displayedResults = shownAutomatically ? automaticResult : searchedResult;
-  const visibleItems = displayedResults?.items.filter((item) => !hiddenUrls.has(item.url.toLowerCase())) ?? [];
+  const allVisibleItems = displayedResults?.items.filter((item) => !hiddenUrls.has(item.url.toLowerCase())) ?? [];
+  const visibleItems = showAllItems ? allVisibleItems : allVisibleItems.slice(0, 5);
   const displayedTopicReason = displayedResults && learningResultsMatchContext(displayedResults, currentContext, topic)
     ? context?.topic_reasons?.[displayedResults.topic]
     : undefined;
@@ -145,6 +148,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     setLastDismissed(null);
     const request = new AbortController(); controller.current = request;
     setLoading(true); setError(""); setNotice("");
+    setShowAllItems(false);
     try {
       const value = await discoverLearningResources(currentContext.role_id, topic, request.signal);
       if (!request.signal.aborted && learningResultsMatchContext(value, currentContext, topic)) setResults(value);
@@ -231,14 +235,13 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   }
 
   return <section className="learning-discovery panel" aria-labelledby="learning-discovery-title">
-    <div className="learning-heading"><div><h2 id="learning-discovery-title">为目标岗位查找学习资料</h2>
-      <p>优先关注个人背景中尚未提及的技术要求；资料未提及不代表你不会。</p></div>
+    <div className="learning-heading"><h2 id="learning-discovery-title">为目标岗位查找学习资料</h2>
       <span className="learning-scope">GitHub 公开仓库</span></div>
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" /> : null}
     {roles?.length === 0 ? <EmptyState title="先添加一个目标岗位" actions={<Link className="btn btn-primary" href="/roles">添加目标岗位</Link>}>
       保存岗位和个人背景后，系统会从岗位要求中提取准备方向。
     </EmptyState> : null}
-    {roles && roles.length > 0 ? <div className="learning-controls">
+    {roles && roles.length > 0 ? <div className="learning-controls learning-controls-top">
       <label>目标岗位<select value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </select></label>
@@ -251,19 +254,24 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       }}>
         {!context?.topics.length ? <option value="">{loading ? "正在提取准备方向…" : "暂无可检索的技术方向"}</option> : context.topics.map((value) => <option key={value}>{value}</option>)}
       </select></label>
-      <button className="btn btn-primary" type="button" onClick={() => void search()} disabled={!topic || loading}>
+      <button className="btn btn-primary" type="button" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
         {loading && context ? "正在查找…" : "查找资料"}</button>
     </div> : null}
     {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
     {error ? <ErrorNotice title="学习资料暂不可读">{error} <button type="button" className="link-action"
       onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
       {currentContext && topic ? "重新查找" : "重新读取"}</button></ErrorNotice> : null}
-    {automaticError ? <p className="learning-note" role="status">{automaticError} <button type="button" className="link-action" onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</button></p> : null}
-    {automaticLoading && context?.topics.length && !displayedResults ? <p className="learning-note" role="status">正在读取最近的自动检查结果…</p> : null}
-    {automatic?.status === "waiting" && !displayedResults ? <p className="learning-note">自动检查尚未生成完整结果；你可以立即手动查找。</p> : null}
-    {automatic?.status === "unavailable" && !automaticResult ? <p className="learning-note">自动检查暂时不可用；本次旧结果已停用，仍可手动查找。</p> : null}
-    {context && !context.topics.length && !loading ? <p className="learning-note">当前岗位尚未识别到支持的技术方向。你仍可在我的收藏中保存链接和笔记。</p> : null}
-    {context?.topics.length && !displayedResults && !loading && !automaticLoading && !error ? <p className="learning-note">已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。只向 GitHub 发送所选技术关键词。</p> : null}
+    {(() => {
+      const notes: string[] = [];
+      if (automaticError) notes.push(`${automaticError}可点击「重试自动检查」。`);
+      if (automaticLoading && context?.topics.length && !displayedResults) notes.push("正在读取最近的自动检查结果…");
+      if (automatic?.status === "waiting" && !displayedResults) notes.push("自动检查尚未生成完整结果；你可以立即手动查找。");
+      if (automatic?.status === "unavailable" && !automaticResult) notes.push("自动检查暂时不可用；本次旧结果已停用，仍可手动查找。");
+      if (context && !context.topics.length && !loading) notes.push("当前岗位尚未识别到支持的技术方向。你仍可在我的收藏中保存链接和笔记。");
+      if (context?.topics.length && !displayedResults && !loading && !automaticLoading && !error) notes.push("已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。只向 GitHub 发送所选技术关键词。");
+      return notes.length ? <p className="learning-note" role="status">{notes.join(" ")}
+        {automaticError ? <button type="button" className="link-action" onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</button> : null}</p> : null;
+    })()}
     {loading && context ? <LoadingRegion label="正在查找公开学习资料…" /> : null}
     <div className="saved-notice learning-dismissal-notice">
       <span role="status" aria-live="polite">{notice}</span>
@@ -275,10 +283,11 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     </div>
     {displayedResults ? <div className="learning-results">
       <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
-      {displayedTopicReason ? <p className="learning-note" style={{ overflowWrap: "anywhere" }}>
-        {displayedTopicReason.background_status === "not_mentioned"
+      {displayedTopicReason || displayedResults.incomplete ? <p className="learning-note" style={{ overflowWrap: "anywhere" }}>
+        {displayedTopicReason?.background_status === "not_mentioned"
           ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中尚未提及；资料未提及不代表你不会。`
-          : `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中也已提及。`}
+          : displayedTopicReason ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中也已提及。` : ""}
+        {displayedResults.incomplete ? " 来源仅返回了部分匹配结果，你可以稍后重新查找。" : ""}
       </p> : null}
       {shownAutomatically && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
       {displayedResults.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
@@ -301,6 +310,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
             {dismissing === item.url ? "正在隐藏…" : "不感兴趣"}</button>
         </div></li>)}
       </ul>}
+      {!showAllItems && allVisibleItems.length > visibleItems.length ? <button type="button" className="link-action learning-show-all" onClick={() => setShowAllItems(true)}>查看全部 {allVisibleItems.length} 项资料</button> : null}
       <p className="learning-note">候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
     </div> : null}
     <SideDrawer open={preview !== null} title="README 预览" caption={preview?.item.title}

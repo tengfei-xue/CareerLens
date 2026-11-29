@@ -32,14 +32,6 @@ function when(value: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-const journey = [
-  { label: "个人背景", href: "/profile", icon: "person" },
-  { label: "目标岗位", href: "/roles", icon: "briefcase" },
-  { label: "岗位匹配", href: "/roles?view=saved", icon: "briefcase" },
-  { label: "学习资料", href: "/sources", icon: "file" },
-  { label: "准备计划", href: "/preparation", icon: "clock" },
-];
-
 export default function OverviewPage() {
   const [overview, setOverview] = useState<Awaited<ReturnType<typeof fetchTaskOverview>> | null>(null);
   const [error, setError] = useState(false);
@@ -67,18 +59,6 @@ export default function OverviewPage() {
           <Link className="btn btn-primary" href="/research/new">新建准备</Link>
         </div>
       </header>
-
-      <nav className="overview-journey" aria-label="面试准备流程">
-        {journey.map((step, index) => (
-          <div className="overview-journey-step" key={step.label}>
-            <Link href={step.href}>
-              <span className="overview-journey-icon"><Icon name={step.icon} size={19} /></span>
-              <span>{step.label}</span>
-            </Link>
-            {index < journey.length - 1 ? <Icon className="overview-journey-arrow" name="chevron" size={16} /> : null}
-          </div>
-        ))}
-      </nav>
 
       {error ? <ErrorNotice title="暂时无法读取准备任务" actions={
         <button className="btn btn-secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</button>

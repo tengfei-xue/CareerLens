@@ -193,53 +193,6 @@
 
 .overview-page-head .page-title { font-size: var(--text-24); line-height: 1.3; }
 
-.overview-journey {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-items: center;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  background: var(--surface-row);
-}
-
-.overview-journey-step {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-.overview-journey-step > a {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--ink);
-  font-size: var(--text-12);
-  font-weight: var(--weight-section);
-  text-decoration: none;
-}
-
-.overview-journey-step > a:hover { color: var(--action); }
-
-.overview-journey-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  color: var(--action);
-}
-
-.overview-journey-arrow {
-  flex: none;
-  color: var(--ink-muted);
-  transform: rotate(-90deg);
-}
-
 .overview-current-task { padding-bottom: var(--space-1); }
 
 .overview-current-task .panel-head { padding: var(--space-4) var(--space-5) 0; }
@@ -301,8 +254,6 @@
 .overview-workspace .panel { box-shadow: none; }
 
 @media (max-width: 1023px) {
-  .overview-journey { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-3); }
-  .overview-journey-step { justify-content: flex-start; }
   .overview-workspace-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -310,10 +261,6 @@
   .overview-workspace { gap: var(--space-3); }
   .overview-page-head { align-items: flex-start; }
   .overview-page-head .page-title { font-size: var(--text-20); }
-  .overview-journey { margin-right: 0; padding: var(--space-3); column-gap: var(--space-2); }
-  .overview-journey-step { min-width: 0; gap: var(--space-1); }
-  .overview-journey-step > a { flex-direction: column; gap: var(--space-1); text-align: center; font-size: var(--text-12); }
-  .overview-journey-arrow { display: none; }
   .overview-current-body { align-items: flex-start; flex-direction: column; gap: var(--space-4); }
   .overview-current-body > .btn { width: 100%; justify-content: center; }
   .overview-plan-empty { align-items: flex-start; flex-direction: column; gap: var(--space-1); }

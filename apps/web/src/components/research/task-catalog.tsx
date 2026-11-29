@@ -24,7 +24,9 @@ const filters = [
   { value: "cancelled", label: "已取消" },
 ];
 
-function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
+const PREVIEW_COUNT = 6;
+
+export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
   const [drafts, setDrafts] = useState<PreparationDraftSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +82,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
@@ -154,6 +157,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   function taskLink(path: string) {
     return taskHrefWithCatalog(path, catalogFilters, resultsOnly);
   }
+  const shownRows = expanded ? rows : rows.slice(0, PREVIEW_COUNT);
+  const hiddenCount = rows.length - shownRows.length;
   return (
     <>
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
@@ -199,7 +204,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </EmptyState> : null}
         {rows.length ? <div className="table-wrap task-catalog-table"><table className="data">
           <thead><tr><th scope="col">{resultsOnly ? "准备成果" : "准备目标"}</th><th scope="col">状态</th><th scope="col">{resultsOnly ? "生成时间" : "创建时间"}</th><th scope="col">操作</th></tr></thead>
-          <tbody>{rows.map((row) => <tr key={row.task_id}>
+          <tbody>{shownRows.map((row) => <tr key={row.task_id}>
             <td><Link className="row-title" href={taskLink(`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`)}>{row.goal}</Link>
               <span className="row-sub">{row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理"}</span>
               <span className="row-sub mono">{row.task_id}</span></td>
@@ -215,9 +220,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             </td>
           </tr>)}</tbody>
         </table></div> : null}
+        {hiddenCount > 0 ? <button type="button" className="btn btn-ghost btn-sm" aria-expanded={expanded}
+          onClick={() => setExpanded(true)}>查看全部记录（还有 {hiddenCount} 项）</button> : null}
       </Panel>
       {cursor ? <div className="row"><span className="tiny muted">已显示 {rows.length} 项</span><button type="button" className="btn btn-secondary" disabled={loading} onClick={() => void load(cursor)}>{loading ? "正在加载…" : "加载更多"}</button></div> : null}
-      {resultsOnly ? null : <SavedDrafts timezone={timezone} />}
     </>
   );
 }

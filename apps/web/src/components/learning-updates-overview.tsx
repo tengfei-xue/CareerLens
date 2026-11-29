@@ -8,16 +8,22 @@ import { Panel } from "./ui/page-header";
 
 export default function LearningUpdatesOverview() {
   const [newCount, setNewCount] = useState(0);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     let active = true;
     fetchAutomaticLearningResources()
-      .then((value) => { if (active) setNewCount(value.new_count); })
-      .catch(() => { if (active) setNewCount(0); });
+      .then((value) => { if (active) { setNewCount(value.new_count); setError(false); } })
+      .catch(() => { if (active) setError(true); });
     return () => { active = false; };
   }, []);
 
-  if (!newCount) return null;
+  if (error) {
+    return <Panel title="学习资料提醒"><p className="panel-empty" role="status">学习资料提醒暂时无法读取，请稍后刷新页面。</p></Panel>;
+  }
+  if (!newCount) {
+    return <Panel title="学习资料提醒"><p className="panel-empty">当前没有新的学习资料</p></Panel>;
+  }
 
   return (
     <Panel title="学习资料提醒">

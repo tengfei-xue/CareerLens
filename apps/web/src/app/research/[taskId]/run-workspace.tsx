@@ -200,9 +200,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       </div>
       <div className="run-next-actions">
         {needsDecision ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/plan`}>审阅并确认方案</Link> : null}
-        {reportAvailable ? <Link className="btn btn-primary btn-sm" href={`/research/${validId}/report`}>查看准备成果</Link> : null}
         {reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
-        {terminal && !reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/recovery`}>查看中断与恢复</Link> : null}
         <Link className="link-action" href="/research/new">设置另一项准备</Link>
       </div>
     </Panel>
@@ -215,7 +213,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
       <div className="run-head">
         <div>
-          <span className="page-eyebrow">任务进展</span>
           <h1 className="page-title">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="run-goal">{status.goal}</p> : null}
           {summary ? <p className="page-subtitle">{summary.detail}</p> : null}

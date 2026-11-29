@@ -86,12 +86,17 @@ export default function SettingsPage() {
     setDraftLearningUpdates((value) => ({ ...value, notify_new: notifyNew })); setNotice("");
   }
   function reload() { if (!dirty || window.confirm("重新读取将放弃当前未保存的修改，是否继续？")) void load(); }
+  const saveState = notice || (dirty ? "有未保存的修改" : saved?.updated_at ? "上次保存 " + formatPreferenceTime(saved.updated_at, saved.timezone) : "正在使用默认偏好");
 
   return <>
-    <PageHeader title="使用偏好" subtitle="让每次面试准备按你的习惯开始。" />
+    <PageHeader title="使用偏好" subtitle="让每次面试准备按你的习惯开始。" actions={saved ? <>
+      <button className="btn btn-primary" type="submit" form="preferences-form" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</button>
+      <button className="btn btn-secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</button>
+      <span className={"settings-save-state" + (dirty ? " is-dirty" : "")} role="status" aria-live="polite">{saveState}</span>
+    </> : null} />
     {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
     {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<button type="button" className="btn btn-secondary" disabled={loading || saving} onClick={reload}>重新读取</button>}>{error}</ErrorNotice> : null}
-    {saved ? <form onSubmit={(event) => void submit(event)} aria-busy={saving}>
+    {saved ? <form id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
       <section className="settings-section" aria-labelledby="defaults-heading">
         <h2 id="defaults-heading">默认任务设置</h2>
         <div className="settings-row">
@@ -134,11 +139,6 @@ export default function SettingsPage() {
         <div className="settings-row"><label htmlFor="display-language">界面语言</label><div><select id="display-language" disabled aria-describedby="language-hint"><option>简体中文</option></select><p id="language-hint">当前提供简体中文界面。</p></div></div>
         <div className="settings-row"><label htmlFor="display-timezone">时区</label><div><select id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select><p className="settings-preview">当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p><p>保存后用于准备任务与成果列表的日期显示。</p></div></div>
       </section>
-      <footer className="settings-actions">
-        <button className="btn btn-primary" type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</button>
-        <button className="btn btn-secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</button>
-        <span className={"settings-save-state" + (dirty ? " is-dirty" : "")} role="status" aria-live="polite">{notice || (dirty ? "有未保存的修改" : saved.updated_at ? "上次保存 " + formatPreferenceTime(saved.updated_at, saved.timezone) : "正在使用默认偏好")}</span>
-      </footer>
     </form> : null}
   </>;
 }

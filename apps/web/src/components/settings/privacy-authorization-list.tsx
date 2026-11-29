@@ -42,6 +42,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   sealed_source_evidence: "封存来源证据",
 };
 
+const PREVIEW_COUNT = 4;
+
 function mergeItems(previous: ModelAuthorization[], incoming: ModelAuthorization[]) {
   const items = new Map(previous.map((item) => [item.run_id, item]));
   for (const item of incoming) items.set(item.run_id, item);
@@ -66,6 +68,7 @@ export default function PrivacyAuthorizationList() {
   const [selected, setSelected] = useState<ModelAuthorization | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
   const withdrawalRef = useRef<AbortController | null>(null);
   const generationRef = useRef(0);
@@ -190,7 +193,7 @@ export default function PrivacyAuthorizationList() {
       每次任务确认的授权范围将在这里显示。
     </EmptyState> : null}
     {items.length ? <ol className="settings-authorization-list" aria-label="模型授权记录">
-      {items.map((item) => <li className="settings-authorization-item" key={item.run_id}>
+      {(expanded ? items : items.slice(0, PREVIEW_COUNT)).map((item) => <li className="settings-authorization-item" key={item.run_id}>
         <div className="settings-authorization-head">
           <div>
             <h3>{PROVIDER_LABELS[item.provider] ?? item.provider} · {item.model}</h3>
@@ -224,6 +227,8 @@ export default function PrivacyAuthorizationList() {
         </details>
       </li>)}
     </ol> : null}
+    {!expanded && items.length > PREVIEW_COUNT ? <button type="button" className="btn btn-ghost btn-sm settings-authorization-show-all"
+      aria-expanded={false} onClick={() => setExpanded(true)}>查看全部授权记录（共 {items.length} 条）</button> : null}
     {items.length ? <div className="settings-authorization-pagination">
       <span className="tiny muted">{nextOffset === null ? `已显示全部 ${items.length} 条记录` : `已显示 ${items.length} 条记录`}</span>
       {nextOffset !== null ? <button type="button" className="btn btn-secondary" disabled={loading}

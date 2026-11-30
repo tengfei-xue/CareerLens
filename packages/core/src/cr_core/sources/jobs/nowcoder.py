@@ -370,7 +370,14 @@ class NowcoderJobAdapter:
             raise PlatformUnavailable("empty_sitemap")
         return ordered_jobs[:MAX_LISTINGS]
 
-    async def discover(self, query: str, city: str | None, limit: int) -> DiscoveryBatch:
+    async def discover(
+        self,
+        query: str,
+        city: str | None,
+        limit: int,
+        *,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> DiscoveryBatch:
         if (
             not isinstance(query, str)
             or not query.strip()
@@ -420,17 +427,27 @@ class NowcoderJobAdapter:
                 last_detail_request = time.monotonic()
                 scanned += 1
                 skipped += 1
+                if progress is not None:
+                    progress(scanned, skipped)
                 continue
             last_detail_request = time.monotonic()
             scanned += 1
             record = parse_nowcoder_detail(html, job_id)
             if record is None or record.status is JobStatus.EXPIRED:
                 skipped += 1
+                if progress is not None:
+                    progress(scanned, skipped)
                 continue
             fields = f"{record.title}\n{record.career or ''}\n{record.requirements}".casefold()
             if not any(all(term.search(fields) for term in direction) for direction in directions):
+                if progress is not None:
+                    progress(scanned, skipped)
                 continue
             if city_key and city_key not in {value.casefold() for value in record.city.split("/")}:
+                if progress is not None:
+                    progress(scanned, skipped)
                 continue
             records.append(record)
+            if progress is not None:
+                progress(scanned, skipped)
         return DiscoveryBatch(tuple(records), scanned, skipped, partial)

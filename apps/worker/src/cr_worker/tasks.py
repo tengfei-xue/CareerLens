@@ -11,6 +11,7 @@ from cr_core.sources.jobs.storage import (
     claim_discovery_run,
     complete_discovery_run,
     fail_discovery_run,
+    update_discovery_progress,
 )
 from cr_core.tenancy import WorkspaceContext, personal_data_operation, require_application_role
 from sqlalchemy import text
@@ -150,11 +151,25 @@ def discover_jobs(self, payload: dict) -> dict:
     run = claim_discovery_run(engine(), identity, run_id, lease_owner)
     if run is None:
         return {"run_id": str(run_id), "status": "not_claimed"}
+
+    def report_progress(scanned: int, skipped: int) -> None:
+        try:
+            update_discovery_progress(engine(), identity, run_id, lease_owner, scanned, skipped)
+        except Exception:
+            pass
+
     try:
         if run["platform"] != "nowcoder":
             raise PlatformUnavailable("platform_retired")
         adapter = NowcoderJobAdapter()
-        batch = asyncio.run(adapter.discover(run["query"], run["city"], run["result_limit"]))
+        batch = asyncio.run(
+            adapter.discover(
+                run["query"],
+                run["city"],
+                run["result_limit"],
+                progress=report_progress,
+            )
+        )
         result = complete_discovery_run(engine(), identity, run_id, lease_owner, batch)
         return {"run_id": str(run_id), "status": result["status"]}
     except PlatformUnavailable as exc:

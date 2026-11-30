@@ -371,6 +371,46 @@ def claim_discovery_run(
 
 
 @personal_data_operation()
+def update_discovery_progress(
+    engine: Engine,
+    identity: WorkspaceContext,
+    run_id: UUID,
+    lease_owner: str,
+    scanned_count: int,
+    skipped_count: int,
+) -> bool:
+    if (
+        type(scanned_count) is not int
+        or type(skipped_count) is not int
+        or scanned_count < 0
+        or skipped_count < 0
+        or skipped_count > scanned_count
+    ):
+        raise JobDiscoveryError("invalid_result")
+    with workspace_session(engine, identity) as session:
+        row = session.execute(
+            text("""
+            UPDATE job_discovery_runs
+            SET scanned_count=:scanned,skipped_count=:skipped,
+                updated_at=transaction_timestamp()
+            WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id
+              AND status='running' AND lease_owner=:worker
+              AND lease_until>transaction_timestamp()
+            RETURNING id
+            """),
+            {
+                "scanned": scanned_count,
+                "skipped": skipped_count,
+                "workspace": identity.workspace_id,
+                "owner": identity.actor_id,
+                "id": run_id,
+                "worker": lease_owner,
+            },
+        ).first()
+        return row is not None
+
+
+@personal_data_operation()
 def complete_discovery_run(
     engine: Engine,
     identity: WorkspaceContext,

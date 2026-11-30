@@ -427,7 +427,7 @@ class NowcoderJobAdapter:
             if record is None or record.status is JobStatus.EXPIRED:
                 skipped += 1
                 continue
-            fields = f"{record.title}\n{record.career or ''}".casefold()
+            fields = f"{record.title}\n{record.career or ''}\n{record.requirements}".casefold()
             if not any(all(term.search(fields) for term in direction) for direction in directions):
                 continue
             if city_key and city_key not in {value.casefold() for value in record.city.split("/")}:

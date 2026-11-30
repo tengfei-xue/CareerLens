@@ -61,21 +61,27 @@ export default function AccountSecurityPage() {
     </section> : null}
     {state === "oidc" || state === "controlled_local" || state === "unassigned" ? <>
       <section className="settings-section" aria-labelledby="session-heading">
-        <h2 id="session-heading">当前会话</h2>
-        <dl className="settings-data-use">
-          <div><dt>登录方式</dt><dd>{state === "controlled_local" ? "本地工作区" : "组织账号登录"}</dd></div>
-          <div><dt>状态</dt><dd>{
-            state === "controlled_local" ? "本地访问已启用" : state === "unassigned" ? "账户没有可用的工作区" : "已登录"
-          }</dd></div>
-        </dl>
-        {state === "oidc" ? <p>密码和登录凭据由你的组织管理。</p> : null}
+        <div className="settings-row">
+          <h2 id="session-heading">当前会话</h2>
+          <dl className="settings-data-use">
+            <div><dt>登录方式</dt><dd>{state === "controlled_local" ? "本地工作区" : "组织账号登录"}</dd></div>
+            <div><dt>状态</dt><dd>{
+              state === "controlled_local" ? "本地访问已启用" : state === "unassigned" ? "账户没有可用的工作区" : "已登录"
+            }</dd></div>
+          </dl>
+          {state === "oidc" ? <p>密码和登录凭据由你的组织管理。</p> : null}
+        </div>
       </section>
       {state !== "controlled_local" ? <section className="settings-section" aria-labelledby="logout-heading">
-        <h2 id="logout-heading">结束会话</h2>
-        <button className="btn btn-secondary" type="button" disabled={loggingOut} onClick={() => void logout()}>
-          {loggingOut ? "正在退出…" : "退出登录"}
-        </button>
-        {logoutFailed ? <ErrorNotice>暂时无法确认已退出，请重试。</ErrorNotice> : null}
+        <div className="settings-row">
+          <h2 id="logout-heading">结束会话</h2>
+          <div>
+            <button className="btn btn-secondary" type="button" disabled={loggingOut} onClick={() => void logout()}>
+              {loggingOut ? "正在退出…" : "退出登录"}
+            </button>
+            {logoutFailed ? <ErrorNotice>暂时无法确认已退出，请重试。</ErrorNotice> : null}
+          </div>
+        </div>
       </section> : null}
     </> : null}
   </>;

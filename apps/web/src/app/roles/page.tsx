@@ -376,16 +376,16 @@ function RolesWorkspace() {
             <button type="button" aria-pressed={!archived} disabled={saving} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
             <button type="button" aria-pressed={archived} disabled={saving} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>
           </div>
-          {loading ? <div className="role-list-loading" role="status">正在读取工作区岗位…</div> : null}
+          {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}
           {!loading && !listError && roles?.length === 0 ? <EmptyState title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <button className="btn btn-primary" type="button" onClick={() => openDraft()}>添加岗位</button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}
           {roles?.length && !visible.length ? <EmptyState title="没有匹配的岗位">试试其他岗位名称或公司名。</EmptyState> : null}
           {visible.length ? <div className="saved-role-list">{visible.map((role) => (
-            <article className="saved-role-row" key={role.id}>
+            <article className="saved-role-row row" key={role.id}>
               <div className="saved-role-title"><strong>{role.title}</strong><span>{role.company || "公司未填写"}{role.location ? ` · ${role.location}` : ""}</span></div>
               <div className="saved-role-source"><span>{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"}</span><small>{role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页</a> : "手动填写的岗位"}</small></div>
               <div className="saved-role-updated">更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}</div>
-              <div className="saved-role-actions">
-                {!role.archived ? <Link className="link-action" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link> : null}
+              <div className="saved-role-actions row">
+                {!role.archived ? <Link className="btn btn-primary btn-sm" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link> : null}
                 {!role.archived ? <Link className="link-action" href={"/roles/" + encodeURIComponent(role.id)}>查看能力差距</Link> : <span className="role-gap-unavailable">已归档</span>}
                 {!role.archived ? <button className="link-action" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</button> : null}
                 <button className="link-action" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</button>
@@ -396,11 +396,13 @@ function RolesWorkspace() {
           {roles && !listError && !loading ? <p className="local-storage-note">已读取当前工作区的{archived ? "归档" : "关注"}岗位。</p> : null}
           {legacy.length ? <section aria-label="此浏览器的旧岗位草稿">
             <SectionHead title="此浏览器的旧岗位草稿" note="这些内容尚未导入工作区。确认内容后再保存，原草稿将在保存成功后移除。" />
-            {legacy.map((item) => <article className="saved-role-row" key={item.id}>
+            {legacy.map((item) => <article className="saved-role-row row" key={item.id}>
               <div className="saved-role-title"><strong>{item.title}</strong><span>{item.company}</span></div>
               <span className="tiny muted">仅保存在此浏览器</span>
-              <button className="link-action" type="button" disabled={saving} onClick={() => { openDraft({ id: crypto.randomUUID(), revision: 0, legacyId: item.id, title: item.title, company: item.company ?? "", location: "", text: item.text, url: item.sourceUrl ?? "", sourceKind: item.sourceUrl ? "user_url" : "manual" }); setManual(true); }}>查看并导入</button>
-              <button className="link-action" type="button" disabled={saving} onClick={() => { if (window.confirm(`删除此浏览器中的「${item.title}」草稿？`)) setLegacy(deleteRole(item.id)); }}>删除草稿</button>
+              <div className="saved-role-actions row">
+                <button className="btn btn-secondary btn-sm" type="button" disabled={saving} onClick={() => { openDraft({ id: crypto.randomUUID(), revision: 0, legacyId: item.id, title: item.title, company: item.company ?? "", location: "", text: item.text, url: item.sourceUrl ?? "", sourceKind: item.sourceUrl ? "user_url" : "manual" }); setManual(true); }}>查看并导入</button>
+                <button className="link-action" type="button" disabled={saving} onClick={() => { if (window.confirm(`删除此浏览器中的「${item.title}」草稿？`)) setLegacy(deleteRole(item.id)); }}>删除草稿</button>
+              </div>
             </article>)}
           </section> : null}
         </section>

@@ -156,6 +156,11 @@
   margin-top: 0;
 }
 
+.research-flow .setup-form .setup-duration-group {
+  margin-top: var(--space-5);
+  min-width: 0;
+}
+
 .research-flow .setup-deliverables,
 .research-flow .setup-duration-options {
   display: grid;

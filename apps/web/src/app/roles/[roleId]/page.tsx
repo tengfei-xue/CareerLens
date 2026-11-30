@@ -133,7 +133,7 @@ export default function RolePreparationPage() {
         <Link className="role-match-add" href="/roles">管理目标岗位</Link>
       </nav>
 
-      <div className="layout-duo role-match-main">
+      <div className="role-match-main layout-duo">
         <Panel title="岗位要求与个人背景"
           caption="「未提及」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充背景后重新打开本页即可更新。"
           headAction={<div className="role-match-source-actions">

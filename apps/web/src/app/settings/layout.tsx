@@ -16,7 +16,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         <Link href="/settings/privacy" aria-current={pathname === "/settings/privacy" ? "page" : undefined}>数据与隐私</Link>
         <Link href="/settings/account" aria-current={accountPath ? "page" : undefined}>账户与安全</Link>
       </nav>
-      <div className="settings-sheet">{children}</div>
+      <div className="settings-body">{children}</div>
     </div>
   </div>;
 }

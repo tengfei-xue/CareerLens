@@ -103,7 +103,7 @@ export default function DeletionPreview() {
     </div>
     <div id="deletion-preview" aria-busy={loading}>
       {loading ? <p role="status">正在读取数据数量与任务状态…</p> : null}
-      {error ? <p className="notice" role="alert">{error}</p> : null}
+      {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
       {preview ? <>
         <h3>当前数据范围</h3>
         <p role="status">查询完成，未提交删除申请。统计时间：<time dateTime={preview.snapshot_at}>{new Date(preview.snapshot_at).toLocaleString("zh-CN", { hour12: false })}</time>。</p>
@@ -124,19 +124,22 @@ export default function DeletionPreview() {
       </> : null}
     </div>
     <div ref={resultRef} tabIndex={-1} className="settings-deletion-result">
-    {receipt ? <div className="settings-clean-result" role="status" aria-live="polite">
-      <strong>个人数据已删除</strong><p>本工作区内属于你的预览范围数据已清除。共享资料、浏览器记录、已下载文件和外部副本不在本次范围内。</p>
-      <p>请求编号：<code>{receipt.requestId}</code></p>
-      <p>完成时间：<time dateTime={receipt.completedAt}>{new Date(receipt.completedAt).toLocaleString("zh-CN", { hour12: false })}</time></p>
-    </div> : null}
-    {deleting ? <p role="status" aria-live="polite">正在删除并核对结果，请勿新增或修改个人数据…</p> : null}
-    {deleteError ? <p className="notice" role="alert">{deleteError}</p> : null}
-    {retryRequestId && !deleting ? <div className="settings-deletion-pending">
-      <p>有一项删除请求尚未确认结果。请勿新增或修改个人数据；重试会沿用原编号，完成尚未执行的删除或读取已完成回执。</p>
-      <p>请求编号：<code>{retryRequestId}</code></p>
-      <button type="button" className="btn btn-secondary" onClick={() => void erase()}>使用原请求重试</button>
-      <p><Link href="/research/history">查看并处理准备任务 →</Link></p>
-    </div> : null}
+      {receipt ? <div className="settings-clean-result" role="status" aria-live="polite">
+        <strong>个人数据已删除</strong>
+        <p>本工作区内属于你的预览范围数据已清除。共享资料、浏览器记录、已下载文件和外部副本不在本次范围内。</p>
+        <p>请求编号：<code>{receipt.requestId}</code></p>
+        <p>完成时间：<time dateTime={receipt.completedAt}>{new Date(receipt.completedAt).toLocaleString("zh-CN", { hour12: false })}</time></p>
+      </div> : null}
+      {deleting ? <p role="status" aria-live="polite">正在删除并核对结果，请勿新增或修改个人数据…</p> : null}
+      {deleteError ? <p className="notice notice-error" role="alert">{deleteError}</p> : null}
+      {retryRequestId && !deleting ? <div className="settings-deletion-pending">
+        <p>有一项删除请求尚未确认结果。请勿新增或修改个人数据；重试会沿用原编号，完成尚未执行的删除或读取已完成回执。</p>
+        <p>请求编号：<code>{retryRequestId}</code></p>
+        <div className="row">
+          <button type="button" className="btn btn-secondary" onClick={() => void erase()}>使用原请求重试</button>
+        </div>
+        <p><Link href="/research/history">查看并处理准备任务 →</Link></p>
+      </div> : null}
     </div>
     <ConfirmDialog open={confirmed} title="确认删除本工作区个人数据？" confirmLabel="永久删除个人数据" danger busy={deleting} confirmDisabled={!acknowledged} onClose={() => setConfirmed(false)} onConfirm={() => void erase()}>
       <p>此操作会删除预览中列出的个人背景、岗位、准备计划、收藏、任务、补充回答、成果、记录、偏好和长期记忆；其他成员数据及共享资料原文件不受影响。</p>

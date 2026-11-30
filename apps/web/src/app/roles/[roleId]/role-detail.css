@@ -215,6 +215,10 @@ tr[data-done="true"] .checklist-text {
   font-size: var(--text-16);
 }
 
+.role-detail-page .role-match-main {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
 .role-detail-page .panel-head {
   align-items: flex-start;
 }
@@ -242,6 +246,13 @@ tr[data-done="true"] .checklist-text {
   min-width: 0;
 }
 
+.role-detail-side .panel,
+.role-detail-side .panel-body,
+.role-detail-side .role-preparation-focus {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .role-detail-side .role-preparation-focus {
   margin-top: 0;
   padding-top: 0;
@@ -254,6 +265,11 @@ tr[data-done="true"] .checklist-text {
 
 .role-detail-page .page-actions {
   flex-wrap: wrap;
+}
+
+.role-detail-page .page-title,
+.role-detail-page .page-subtitle {
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 767px) {

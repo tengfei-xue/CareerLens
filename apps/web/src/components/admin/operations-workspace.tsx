@@ -107,7 +107,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
     </> : null}
     <dialog ref={dialog} className="admin-inspection-dialog" aria-labelledby="admin-inspection-title" onClose={() => setDetail(null)}>
       <div><h2 id="admin-inspection-title">{detail?.title}</h2><button className="btn btn-icon" type="button" aria-label="关闭检查说明" onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>
-      <p>{detail?.body}</p><button className="btn btn-primary" type="button" onClick={() => dialog.current?.close()}>知道了</button>
+      <p>{detail?.body}</p><button className="btn btn-secondary" type="button" onClick={() => dialog.current?.close()}>知道了</button>
     </dialog>
   </>;
 }

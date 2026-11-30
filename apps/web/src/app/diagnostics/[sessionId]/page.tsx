@@ -90,12 +90,17 @@ export default function DiagnosticSessionPage() {
     : !result && session.state === "reviewed" ? <button className="btn btn-primary" type="button" disabled={busy || stale} onClick={() => void transition("confirmed")}>确认岗位要求</button>
     : !result && session.state === "confirmed" ? <button className="btn btn-primary" type="button" disabled={busy || stale} onClick={() => void transition("execute")}>执行诊断</button> : null;
   return <div className="diagnostic-page">
-    <div className="diagnostic-session-head">
-    <PageHeader title={<>{session.snapshot.request.job.title} <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} /></>}
-      subtitle={"第 " + session.revision + " 版 · " + session.review.coverage_note} actions={forwardAction} />
-    </div>
-    {error && <ErrorNotice>{error}</ErrorNotice>}
-    {stale && <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</button>}
+    <header className="diagnostic-session-head">
+      <div className="diagnostic-session-title">
+        <h1>{session.snapshot.request.job.title} <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} /></h1>
+        <p>第 {session.revision} 版 · {session.review.coverage_note}</p>
+      </div>
+      <div className="diagnostic-session-actions">
+        {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
+        {stale ? <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</button> : null}
+        {forwardAction}
+      </div>
+    </header>
     {!result && <section className="section" aria-labelledby="requirements-heading"><h2 id="requirements-heading">岗位要求</h2>
       <p className="section-intro">逐项核对岗位原文、类别和优先级。你可以修正或排除不相关项，确认后再生成匹配分析。</p>
       {session.review.requirements.map((req) => { const value = { ...req, ...edits[req.requirement_id] };
@@ -115,8 +120,13 @@ export default function DiagnosticSessionPage() {
       {editable && dirty && <div className="diagnostic-dirty-bar"><button className="btn btn-secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</button></div>}
     </section>}
     {result && <>
-      <section className="section diagnostic-result"><h2>诊断结果</h2><p className={"state state-" + result.outcome}>{result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全产出诊断"}</p>
-        <h3>{result.headline}</h3><p>已评估 {result.coverage.assessed} / {result.coverage.accepted} 项已接受要求</p>
+      <section className="section diagnostic-result" aria-labelledby="diagnostic-result-heading">
+        <h2 id="diagnostic-result-heading">诊断结果</h2>
+        <div className="diagnostic-result-summary">
+          <p className={"state state-" + result.outcome}>{result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全产出诊断"}</p>
+          <h3>{result.headline}</h3>
+          <p>已评估 {result.coverage.assessed} / {result.coverage.accepted} 项已接受要求</p>
+        </div>
         {result.limitations.map((item, i) => <p className="notice" key={i}>{item}</p>)}
         {result.review.requirements.filter(r => r.decision === "accepted").map(req => {
           const assessment = result.assessments.find(a => a.requirement_id === req.requirement_id);

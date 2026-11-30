@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 import tempfile
 import time
@@ -63,7 +62,11 @@ from cr_core.research.tasks import (
 )
 from cr_core.research.user_interaction import wait_for_preparation_answers
 from cr_core.sources.acquire import acquire_markdown, normalize_public_markdown_urls, validate_url
-from cr_core.sources.embedding import MAX_TOKENS, EmbeddingBackend, LocalEmbedding
+from cr_core.sources.embedding import (
+    MAX_TOKENS,
+    EmbeddingBackend,
+    create_embedding_backend,
+)
 from cr_core.sources.hybrid import search_hybrid
 from cr_core.sources.keywords import query_expression
 from cr_core.sources.markdown import chunk_markdown, load_bundle
@@ -328,10 +331,7 @@ def _execute_model_v2_claimed_run(
                         source_version_ids=tuple(source_version_ids),
                         before_query=lambda: assert_run_continues(engine, identity, lease, started),
                     )
-                model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
-                if not model_dir:
-                    raise SourceError("model_unavailable")
-                backend = LocalEmbedding(Path(model_dir))
+                backend = create_embedding_backend()
                 source_version_ids: list[UUID] = []
                 try:
                     source_urls = normalize_public_markdown_urls(snapshot.plan.content.source_urls)
@@ -479,7 +479,9 @@ def _bounded_research_queries(
             if exc.code not in {"invalid_keyword_query", "keyword_query_too_large"}:
                 raise
             return False
-        return backend is None or backend.token_count(query) <= MAX_TOKENS
+        return backend is None or backend.token_count(query) <= getattr(
+            backend, "max_tokens", MAX_TOKENS
+        )
 
     joined = "\n".join(questions)
     if fits(joined):
@@ -566,7 +568,6 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
     if not v2:
         require_deterministic_run(engine, identity, lease)
     settings = get_settings()
-    model_dir = os.environ.get("CR_RESEARCH_MODEL_DIR")
     objects = None
     client = None
     started = time.monotonic()
@@ -590,9 +591,7 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 preparation_answers = load_preparation_answers(
                     session, identity, lease.run_id, preparation_context
                 )
-        if not preparation and not model_dir:
-            raise SourceError("model_unavailable")
-        backend = None if preparation else LocalEmbedding(Path(model_dir))
+        backend = None if preparation else create_embedding_backend()
         client = storage_client(settings)
         objects = SnapshotObjects(client, settings.s3_bucket)
         source_version_ids = []
@@ -791,9 +790,7 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                     if key in failure
                 } or None
         try:
-            mark_run_finished(
-                engine, identity, lease, status, code, failure_detail=failure_detail
-            )
+            mark_run_finished(engine, identity, lease, status, code, failure_detail=failure_detail)
         except FencedRunError as fenced:
             # A refused finish is also just a lost race: if this run's UNKNOWN
             # already committed, that is the outcome, not the fencing refusal.

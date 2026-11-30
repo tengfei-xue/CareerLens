@@ -10,15 +10,21 @@ from cr_core.sources.snapshot import SourceError
 
 HYBRID_VERSION = "markdown-hybrid-v1"
 FUSION_CONFIG = {"version": "exact-cosine-rrf-v1", "candidate_k": 10, "rrf_k": 60}
+EMBEDDING_DIMENSION = 4096
 
 
 def register_model(session, workspace_id, config: dict) -> str:
-    if config.get("dimension") != 384:
+    if config.get("dimension") != EMBEDDING_DIMENSION:
         raise SourceError("embedding_configuration_mismatch")
     model_id = model_config_id(config)
     session.execute(
         insert(EmbeddingModel)
-        .values(workspace_id=workspace_id, id=model_id, dimension=384, config_json=config)
+        .values(
+            workspace_id=workspace_id,
+            id=model_id,
+            dimension=EMBEDDING_DIMENSION,
+            config_json=config,
+        )
         .on_conflict_do_nothing()
     )
     check_model(session, workspace_id, config)
@@ -27,7 +33,7 @@ def register_model(session, workspace_id, config: dict) -> str:
 
 def check_model(session, workspace_id, config: dict):
     model = session.get(EmbeddingModel, (workspace_id, model_config_id(config)))
-    if model is None or model.dimension != 384 or model.config_json != config:
+    if model is None or model.dimension != EMBEDDING_DIMENSION or model.config_json != config:
         raise SourceError("embedding_configuration_unavailable")
 
 
@@ -47,7 +53,7 @@ def write_vectors(session, version, embedded: tuple[EmbeddedChunk, ...]):
                 chunk_id=c.id,
                 source_version_id=version.id,
                 model_id=version.embedding_model_id,
-                vector=list(validate_vector(e.vector)),
+                vector=list(validate_vector(e.vector, EMBEDDING_DIMENSION)),
                 windows_json=[
                     {"locator": w.locator.model_dump(mode="json"), "token_count": w.token_count}
                     for w in e.windows
@@ -76,7 +82,7 @@ def check_vectors(session, version, embedded=None):
     if embedded is not None and len(embedded) != len(rows):
         raise SourceError("embedding_index_incomplete")
     for i, (chunk, row) in enumerate(rows):
-        validate_vector(row.vector)
+        validate_vector(row.vector, EMBEDDING_DIMENSION)
         if embedded is not None:
             expected = embedded[i]
             windows = [

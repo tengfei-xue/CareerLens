@@ -523,7 +523,7 @@ def publish_snapshot(
     tokenized = {chunk.ordinal: index_text(chunk.text) for chunk in _stored_chunks(bundle)}
     uri = _canonical_uri(snapshot)
     embedding_config = embedding.config if embedding is not None else None
-    if embedding_config is not None and embedding_config.get("dimension") != 384:
+    if embedding_config is not None and embedding_config.get("dimension") != 4096:
         raise PublicationError("embedding_configuration_mismatch")
     config_id = _config_id(
         snapshot,

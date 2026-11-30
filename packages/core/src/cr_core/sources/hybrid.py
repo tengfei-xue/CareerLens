@@ -46,8 +46,8 @@ WITH eligible AS MATERIALIZED (
     FROM eligible WHERE tsvector @@ to_tsquery('simple',:query)
     ORDER BY score DESC,source_id,source_version_id,ordinal,id LIMIT 10
 ), semantic AS (
-    SELECT id, vector <=> CAST(:vector AS vector(384)) AS distance,
-           row_number() OVER (ORDER BY vector <=> CAST(:vector AS vector(384)),
+SELECT id, vector <=> CAST(:vector AS vector(4096)) AS distance,
+           row_number() OVER (ORDER BY vector <=> CAST(:vector AS vector(4096)),
                               source_id,source_version_id,ordinal,id) AS rank
     FROM eligible
     ORDER BY distance,source_id,source_version_id,ordinal,id LIMIT 10

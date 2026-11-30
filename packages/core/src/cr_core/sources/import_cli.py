@@ -18,7 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine, database_health
-from cr_core.sources.embedding import LocalEmbedding
+from cr_core.sources.embedding import create_embedding_backend
 from cr_core.sources.publication import PublicationError, SnapshotObjects, publish_bundle
 from cr_core.sources.snapshot import SourceError
 from cr_core.storage import storage_client
@@ -29,7 +29,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="受控本地 Markdown 来源发布（不初始化身份/权限）")
     parser.add_argument("run_dir", type=Path)
     parser.add_argument(
-        "--embedding-model-dir", type=Path, help="显式本地模型目录；启用新混合索引版本"
+        "--embedding-model-dir",
+        type=Path,
+        help="本地模型目录；未指定时按 CR_EMBEDDING_PROVIDER 选择",
+    )
+    parser.add_argument(
+        "--keyword-only",
+        action="store_true",
+        help="仅建立关键词索引；默认使用已配置的嵌入后端",
     )
     args = parser.parse_args(argv)
     engine = client = None
@@ -47,9 +54,9 @@ def main(argv: list[str] | None = None) -> int:
             engine,
             identity,
             SnapshotObjects(client, settings.s3_bucket),
-            embedding=LocalEmbedding(args.embedding_model_dir)
-            if args.embedding_model_dir
-            else None,
+            embedding=None
+            if args.keyword_only
+            else create_embedding_backend(model_dir=args.embedding_model_dir),
         )
         print(json.dumps({"success": True, **asdict(result)}, default=str))
         return 0

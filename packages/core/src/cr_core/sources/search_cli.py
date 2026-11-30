@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine, database_health
-from cr_core.sources.embedding import LocalEmbedding
+from cr_core.sources.embedding import create_embedding_backend
 from cr_core.sources.hybrid import search_hybrid
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.response import write_response
@@ -36,7 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     hybrid = commands.add_parser("hybrid")
     hybrid.add_argument("query")
     hybrid.add_argument("--top-k", type=int, default=10)
-    hybrid.add_argument("--model-dir", type=Path, required=True)
+    hybrid.add_argument(
+        "--model-dir", type=Path, help="本地模型目录；默认按 CR_EMBEDDING_PROVIDER 选择"
+    )
     evidence = commands.add_parser("evidence")
     evidence.add_argument("reference", type=Path)
     args = parser.parse_args(argv)
@@ -53,7 +55,11 @@ def main(argv: list[str] | None = None) -> int:
                 search_keywords(engine, identity, args.query, top_k=args.top_k)
                 if args.command == "query"
                 else search_hybrid(
-                    engine, identity, args.query, LocalEmbedding(args.model_dir), top_k=args.top_k
+                    engine,
+                    identity,
+                    args.query,
+                    create_embedding_backend(model_dir=args.model_dir),
+                    top_k=args.top_k,
                 )
             )
             result = {"hits": [hit.model_dump(mode="json") for hit in hits]}

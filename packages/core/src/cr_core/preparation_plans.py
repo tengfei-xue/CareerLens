@@ -391,6 +391,11 @@ def create_preparation_plan(
                 {"line": answer.line, "prompt": questions[answer.line]}
                 for answer in request.followup_answers
             ]
+            answered = {answer.line for answer in request.followup_answers}
+            for item in snapshot["preparation_focus"]:
+                if item["line"] in answered:
+                    item["self_report_status"] = "has_experience"
+                    item["skip_background_question"] = True
         if request.memory_references:
             copies = select_fact_copies(session, identity, request.memory_references, lock=True)
             snapshot["memory_selection"] = [

@@ -6,6 +6,7 @@ import { SectionHead } from "./ui/page-header";
 import { EmptyState, ErrorNotice } from "./ui/states";
 import { TextField } from "./ui/form";
 import SideDrawer from "./ui/overlays";
+import { discoveryPollDeadline } from "../lib/job-discovery-poll";
 import { createJobDiscovery, fetchJobDiscovery, fetchJobDiscoveryRun, fetchNowcoderComparison, fetchRoles, RoleApiError, saveNowcoderRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type JobPostingRecommendation, type NowcoderComparison, type RoleRecord } from "../lib/roles-api";
 
 function failure(cause: unknown): string {
@@ -138,7 +139,14 @@ export default function RoleRecommendations({
     };
     async function poll(runId: string) {
       const startedAt = Date.now();
-      const deadline = startedAt + 3 * 60 * 1000;
+      const first = await fetchJobDiscoveryRun(runId);
+      setRun(first);
+      if (!["queued", "running"].includes(first.status)) {
+        const latest = await fetchJobDiscovery();
+        if (active) setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
+        return;
+      }
+      const deadline = discoveryPollDeadline(first.started_at, startedAt);
       while (active && Date.now() < deadline) {
         const delay = Date.now() - startedAt < 90_000 ? 3000 : 10000;
         await new Promise((resolve) => window.setTimeout(resolve, delay));

@@ -618,6 +618,7 @@ export type JobDiscoveryRun = {
   skipped_count: number;
   discovered_count: number;
   created_at: string;
+  started_at?: string | null;
   updated_at: string;
 };
 
@@ -661,7 +662,8 @@ function discoveryRun(value: unknown): JobDiscoveryRun {
       !["queued", "running", "succeeded", "partial", "failed"].includes(String(data.status)) ||
       !(data.error_code === null || typeof data.error_code === "string" && /^[a-z_]{1,64}$/.test(data.error_code)) ||
       ![data.scanned_count, data.skipped_count, data.discovered_count].every((value) => Number.isSafeInteger(value) && (value as number) >= 0) ||
-      !timestamp(data.created_at) || !timestamp(data.updated_at)) {
+      !timestamp(data.created_at) || !timestamp(data.updated_at) ||
+      (data.started_at != null && !timestamp(data.started_at))) {
     throw new Error("岗位查找状态格式无法识别");
   }
   return data as unknown as JobDiscoveryRun;

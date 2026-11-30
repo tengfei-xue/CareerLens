@@ -394,7 +394,8 @@ def decode_report(
             safe_failure_value = schema_failure
             raise ValueError()
         failure_stage = "report_content"
-        if not result.claims and not result.unknowns:
+        sections = getattr(result, "sections", ())
+        if not result.claims and not result.unknowns and not sections:
             raise ValueError()
         if any(not unknown.strip() or len(unknown) > 4000 for unknown in result.unknowns):
             raise ValueError()

@@ -16,6 +16,7 @@ import type { MemoryReference } from "../../../lib/memory-api";
 import { recordTask } from "../../../lib/task-ledger";
 import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, preparationMemoryReferences, RoleApiError,
   type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext } from "../../../lib/roles-api";
+import "../research-flow.css";
 
 function requestMessage(error: unknown): string {
   if (error instanceof RoleApiError || error instanceof ApiError) {
@@ -167,7 +168,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     } finally { busy.current = false; if (mounted.current) setSaving(false); }
   }
 
-  return <div className="preparation-setup">
+  return <div className="preparation-setup research-flow">
     <PageHeader
       title="设置本次面试准备"
       subtitle={<><Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link> · 选择想要的产出，以及本次准备的时间上限。</>}

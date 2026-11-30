@@ -15,6 +15,7 @@ import ModelPlanView from "../../../../lib/model-plan-view";
 import { saveSessionTaskId } from "../../../../lib/task-session";
 import { recordTask } from "../../../../lib/task-ledger";
 import { shouldLoadTaskReport } from "../../../../lib/task-polling";
+import "../../research-flow.css";
 
 export default function PlanWorkspace({ taskId }: { taskId: string }) {
   const router = useRouter();
@@ -43,14 +44,14 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
     saveSessionTaskId(id); recordTask({ taskId: id, kind: "task", goal: null });
     router.push(taskHref(`/research/${encodeURIComponent(id)}`));
   }, [router, taskHref]);
-  if (loading) return <><PageHeader title="任务方案" /><LoadingRegion label="正在读取任务方案…" /></>;
-  if (error) return <><PageHeader title="任务方案" /><ErrorNotice title="读取未完成" actions={<>
-    <button className="btn btn-secondary" onClick={() => void load()}>重试</button><Link href="/research/history">返回准备任务</Link></>}>{error}</ErrorNotice></>;
-  if (plan?.snapshot.preparation) return <PreparationPlanReview key={plan.task_id} initialPlan={plan} onTrack={track} onAnswersSaved={load} />;
-  if (modelPlan?.snapshot.preparation) return <PreparationPlanReview key={`${modelPlan.task_id}:${modelPlan.digest}`} initialPlan={modelPlan} onTrack={track} onAnswersSaved={load} />;
-  if (modelPlan) return <><PageHeader title="任务方案" subtitle="已保存的模型任务方案与处理说明" /><TaskTabs taskId={taskId} reportAvailable={shouldLoadTaskReport(modelPlan.task_status)} /><ModelPlanView plan={modelPlan} /></>;
+  if (loading) return <div className="research-flow"><PageHeader title="任务方案" /><LoadingRegion label="正在读取任务方案…" /></div>;
+  if (error) return <div className="research-flow"><PageHeader title="任务方案" /><ErrorNotice title="读取未完成" actions={<>
+    <button className="btn btn-secondary" onClick={() => void load()}>重试</button><Link href="/research/history">返回准备任务</Link></>}>{error}</ErrorNotice></div>;
+  if (plan?.snapshot.preparation) return <div className="research-flow"><PreparationPlanReview key={plan.task_id} initialPlan={plan} onTrack={track} onAnswersSaved={load} /></div>;
+  if (modelPlan?.snapshot.preparation) return <div className="research-flow"><PreparationPlanReview key={`${modelPlan.task_id}:${modelPlan.digest}`} initialPlan={modelPlan} onTrack={track} onAnswersSaved={load} /></div>;
+  if (modelPlan) return <div className="research-flow"><PageHeader title="任务方案" subtitle="已保存的模型任务方案与处理说明" /><TaskTabs taskId={taskId} reportAvailable={shouldLoadTaskReport(modelPlan.task_status)} /><ModelPlanView plan={modelPlan} /></div>;
   return (
-    <>
+    <div className="research-flow">
       <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
       <TaskTabs taskId={taskId} reportAvailable={Boolean(plan && shouldLoadTaskReport(plan.task_status))} />
       <PlanEditor
@@ -58,6 +59,6 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
         initialTaskId={taskId}
         onTrack={track}
       />
-    </>
+    </div>
   );
 }

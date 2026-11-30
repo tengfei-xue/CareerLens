@@ -15,6 +15,7 @@ import TaskNotice from "../../../../lib/task-notice";
 import { summarizeStatus } from "../../../../lib/task-summary";
 import { ApiError, fetchProfilePlan, fetchResearchStatus, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
+import "../../research-flow.css";
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -27,7 +28,7 @@ function failureMessage(error: unknown): string {
 
 export default function RecoveryWorkspace({ taskId }: { taskId: string }) {
   const validId = normalizeTaskId(taskId);
-  if (!validId) return <ErrorNotice title="任务链接无效">请回到<Link href="/research/history">准备任务</Link>重新打开。</ErrorNotice>;
+  if (!validId) return <div className="research-flow"><ErrorNotice title="任务链接无效">请回到<Link href="/research/history">准备任务</Link>重新打开。</ErrorNotice></div>;
   return <RecoveryDetail key={validId} taskId={validId} />;
 }
 
@@ -60,7 +61,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   const roleId = samePlan ? plan.snapshot.preparation?.role_id : undefined;
   const newHref = roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}&new=1` : "/research/new";
 
-  return <div className="recovery-workspace">
+  return <div className="recovery-workspace research-flow">
     <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
     <TaskTabs taskId={taskId} reportAvailable={reportAvailable && fresh} />
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}

@@ -16,6 +16,7 @@ import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
 import PreviousReportLink from "../../../../components/research/previous-report-link";
+import "../../research-flow.css";
 
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
@@ -73,10 +74,10 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
   if (!validId) {
     return (
-      <>
+      <div className="research-flow">
         <ErrorNotice title="准备成果链接无效">{error}</ErrorNotice>
         <Link className="btn btn-secondary" href="/research/history">回到准备任务</Link>
-      </>
+      </div>
     );
   }
 
@@ -84,7 +85,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const evidence = report && openClaim ? evidenceForClaim(report, openClaim) : [];
 
   return (
-    <>
+    <div className="research-flow">
       <Link className="back-link" href={resultsHref ?? `/research/${validId}`}>
         <Icon name="arrowLeft" size={14} />{resultsHref ? "返回我的成果" : "任务进展"}
       </Link>
@@ -175,6 +176,6 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         </ol>
       </SideDrawer>
 
-    </>
+    </div>
   );
 }

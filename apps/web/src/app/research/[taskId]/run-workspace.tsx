@@ -22,6 +22,7 @@ import TaskTabs from "../../../components/research/task-tabs";
 import TaskActivity from "../../../components/research/task-activity";
 import TaskControls from "../../../components/research/task-controls";
 import TaskQuestions from "../../../components/research/task-questions";
+import "../research-flow.css";
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
@@ -172,10 +173,10 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
   if (!validId) {
     return (
-      <>
+      <div className="research-flow">
         <ErrorNotice title="找不到这项任务">{error}</ErrorNotice>
         <Link className="btn btn-secondary" href="/research/history">回到准备任务</Link>
-      </>
+      </div>
     );
   }
 
@@ -207,7 +208,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   );
 
   return (
-    <>
+    <div className="research-flow">
       <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
       <TaskTabs taskId={validId} reportAvailable={reportAvailable} />
 
@@ -287,6 +288,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         </div>
 
       </div>
-    </>
+    </div>
   );
 }

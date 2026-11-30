@@ -10,6 +10,7 @@ import { fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
 import ScheduleOverview from "../components/schedule-overview";
 import TaskRemindersOverview from "../components/task-reminders-overview";
 import LearningUpdatesOverview from "../components/learning-updates-overview";
+import "./research/research-flow.css";
 
 function primaryAction(row: OverviewTask): { href: string; label: string } {
   const href = `/research/${row.task_id}`;
@@ -49,7 +50,7 @@ export default function OverviewPage() {
   const action = current ? primaryAction(current) : null;
 
   return (
-    <div className="overview-workspace">
+    <div className="overview-workspace research-flow">
       <header className="page-head overview-page-head">
         <div>
           <h1 className="page-title">工作台</h1>

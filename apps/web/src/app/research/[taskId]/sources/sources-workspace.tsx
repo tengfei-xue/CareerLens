@@ -10,6 +10,7 @@ import { EmptyState, ErrorNotice, LoadingRegion } from "../../../../components/u
 import { fetchResearchReport, type ResearchReport } from "../../../../lib/research-api";
 import { evidenceForClaim } from "../../../../lib/report-view";
 import { normalizeTaskId } from "../../../../lib/task-session";
+import "../../research-flow.css";
 
 type SourceGroup = {
   key: string;
@@ -73,14 +74,14 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
   }, [load, validId]);
 
   if (!validId) {
-    return <ErrorNotice title="链接无效">{error}</ErrorNotice>;
+    return <div className="research-flow"><ErrorNotice title="链接无效">{error}</ErrorNotice></div>;
   }
 
   const groups = report ? groupSources(report) : [];
   const totalChunks = groups.reduce((sum, group) => sum + group.chunks, 0);
 
   return (
-    <div className="sources-workspace">
+    <div className="sources-workspace research-flow">
       <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
@@ -121,7 +122,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           <div className="table-wrap">
             <table className="data">
               <thead>
-                <tr><th scope="col">结论</th><th scope="col">引用原文</th><th scope="col">定位</th></tr>
+                <tr><th scope="col">结论</th><th scope="col">引用原文</th><th scope="col">行号</th></tr>
               </thead>
               <tbody>
                 {group.claims.map((claim) => (

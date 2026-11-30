@@ -18,6 +18,15 @@
   white-space: nowrap;
 }
 
+.profile-page .page-actions {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.profile-page .page-actions > * {
+  max-width: 100%;
+}
+
 .profile-updated {
   display: inline-flex;
   align-items: center;
@@ -383,6 +392,11 @@
 
   .profile-page .notice {
     margin-top: 0;
+  }
+
+  .profile-save-state,
+  .profile-updated {
+    white-space: normal;
   }
 
   .profile-entry-list {

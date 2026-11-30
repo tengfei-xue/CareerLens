@@ -209,3 +209,68 @@ tr[data-done="true"] .checklist-text {
   font-size: var(--text-13);
   color: var(--ink-muted);
 }
+
+/* Role detail page layout. */
+.role-detail-page .panel-title {
+  font-size: var(--text-16);
+}
+
+.role-detail-page .panel-head {
+  align-items: flex-start;
+}
+
+.role-detail-page .panel + .panel {
+  margin-top: 0;
+}
+
+.role-detail-page .role-requirement-list {
+  margin-top: var(--space-3);
+  border-top: 0;
+}
+
+.role-detail-page .role-requirement-row {
+  padding: var(--space-4) 0;
+}
+
+.role-detail-page .role-requirement-copy p {
+  margin-top: var(--space-1);
+}
+
+.role-detail-side {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.role-detail-side .role-preparation-focus {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.role-detail-list-toggle {
+  margin-top: var(--space-3);
+}
+
+.role-detail-page .page-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  .role-detail-page .page-actions {
+    width: 100%;
+  }
+
+  .role-detail-page .page-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .role-detail-page .panel-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .role-detail-page .role-match-source-actions {
+    justify-content: flex-start;
+  }
+}

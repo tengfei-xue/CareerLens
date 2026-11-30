@@ -1,56 +1,58 @@
-/* Design tokens — single source of truth for the CR web visual system. */
+/* Design tokens — single source of truth for the CR web visual system.
+   One definition per token; every other layer consumes these names only. */
 :root {
   color-scheme: light;
 
   /* Color — brand & surfaces */
-  --action: #0f5f56;
-  --action-text: #08403a;
-  --action-hover: #0b4c45;
-  --action-tint: #e6f0ed;
-  --action-tint-strong: #dcece6;
-  --cobalt: #315c9b;
-  --cobalt-tint: #edf2f7;
-  --canvas: #f4f7f6;
+  --action: #0e6b5e;
+  --action-text: #0a4a41;
+  --action-hover: #0b5a4f;
+  --action-active: #094a41;
+  --action-tint: #e7f1ee;
+  --action-tint-strong: #d8e9e3;
+  --cobalt: #2f5f9e;
+  --cobalt-tint: #e9eef6;
+  --canvas: #f5f7f5;
   --paper: #ffffff;
-  --surface-muted: #eaf0ee;
-  --surface-soft: #eef3f1;
-  --surface-row: #f7f9f8;
+  --surface-muted: #eef2ef;
+  --surface-soft: #f2f5f3;
+  --surface-row: #f8faf9;
   --surface-page: var(--canvas);
   --surface-panel: var(--paper);
   --surface-emphasis: var(--action-tint);
   --surface-topbar: rgb(255 255 255 / 96%);
-  --ink: #15241f;
-  --ink-secondary: #4c5b56;
-  --ink-muted: #5f6e69;
-  --line: #dfe6e3;
-  --line-quiet: #e8eeeb;
-  --line-strong: #d2dcd8;
+  --ink: #16201c;
+  --ink-secondary: #4d5a54;
+  --ink-muted: #6c766f;
+  --line: #e3e8e4;
+  --line-quiet: #ecefed;
+  --line-strong: #d4dcd7;
 
   /* Color — semantic states */
-  --success: #26724e;
-  --success-tint: #e8f2eb;
+  --success: #25704c;
+  --success-tint: #e8f2ec;
   --warning: #9a5a12;
   --warning-tint: #f8efdf;
-  --danger: #a33d37;
+  --danger: #a83a32;
   --danger-tint: #f6e9e7;
-  --info: #315c9b;
+  --info: #2f5f9e;
   --info-tint: #e9eef6;
-  --neutral: #5e6c66;
+  --neutral: #5f6b65;
   --neutral-tint: #edf0ef;
 
-  /* Color — sidebar */
-  --sidebar: #0e4a45;
-  --sidebar-ink: #f3f8f6;
-  --sidebar-muted: #a8c3be;
-  --sidebar-active: #17645b;
-  --sidebar-hover: #12544d;
+  /* Color — sidebar (dark rail) */
+  --sidebar: #0c453e;
+  --sidebar-ink: #f2f7f5;
+  --sidebar-muted: #a6c0b9;
+  --sidebar-active: #156054;
+  --sidebar-hover: #105248;
+  --sidebar-line: rgb(255 255 255 / 10%);
 
-  /* Color — accent pills */
+  /* Accent pill */
   --mint: #e3f1ea;
   --mint-ink: #14655c;
 
-  /* Typography */
-  /* System font stack: no external font request, no layout shift. */
+  /* Typography — local system stack, no external font request. */
   --font-ui: system-ui, -apple-system, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
@@ -95,29 +97,36 @@
   /* Frame */
   --rail-width: 224px;
   --rail-width-compact: 76px;
-  --topbar-height: 64px;
-  --content-max: 1224px;
+  --topbar-height: 60px;
+  --content-max: 1180px;
   --admin-content-max: 1440px;
   --measure-page: var(--content-max);
   --measure-admin-page: var(--admin-content-max);
-  --content-pad: 32px;
+  --content-pad: 28px;
   --measure-form: 760px;
   --rail-context: 320px;
 
-  /* Shape */
-  /* Exactly four semantic values: marker / control / card / pill. */
+  /* Shape — exactly four semantic radii plus tag. */
   --radius-marker: 2px;
   --radius-control: 6px;
-  --radius-card: 10px;
+  --radius-card: 8px;
   --radius-pill: 999px;
   --radius-tag: 4px;
-  --shadow-card: 0 1px 2px rgba(16, 32, 28, 0.04);
-  --shadow-raised: 0 1px 3px rgba(16, 32, 28, 0.08), 0 4px 12px rgba(16, 32, 28, 0.04);
-  --shadow-float: 0 12px 32px rgba(24, 35, 32, 0.16);
-  /* Control heights: sm / md / lg only. Phone touch targets reach 44. */
+
+  /* Shadow — restrained; no heavy multi-layer cards. */
+  --shadow-card: 0 1px 2px rgba(16, 32, 28, 0.05);
+  --shadow-raised: 0 1px 2px rgba(16, 32, 28, 0.06);
+  --shadow-float: 0 10px 30px rgba(20, 32, 28, 0.14);
+
+  /* Control heights — sm / md / lg; phone touch targets reach 44px. */
   --control-h-sm: 32px;
   --control-h: 36px;
   --control-h-lg: 40px;
   --touch-min: 44px;
-  --focus-ring: 0 0 0 3px rgba(15, 95, 86, 0.22);
+
+  --focus-ring: 0 0 0 3px rgba(14, 107, 94, 0.25);
+
+  /* Motion */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
 }

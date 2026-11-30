@@ -149,6 +149,12 @@ svg {
   gap: var(--space-3);
 }
 
+@keyframes cr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

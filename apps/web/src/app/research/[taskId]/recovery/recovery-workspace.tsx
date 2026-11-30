@@ -60,7 +60,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   const roleId = samePlan ? plan.snapshot.preparation?.role_id : undefined;
   const newHref = roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}&new=1` : "/research/new";
 
-  return <>
+  return <div className="recovery-workspace">
     <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
     <TaskTabs taskId={taskId} reportAvailable={reportAvailable && fresh} />
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}
@@ -96,5 +96,5 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
         <div><dt>错误分类</dt><dd>{status.error_code ?? "无"}</dd></div>
       </dl></details>
     </> : null}
-  </>;
+  </div>;
 }

@@ -22,12 +22,14 @@ export default function HistoryPage() {
   return (
     <>
       <Suspense fallback={<LoadingRegion label="正在读取准备任务…" />}><TaskCatalog /></Suspense>
-      <DraftsPanel />
-      <details className="local-task-records task-recovery">
-        <summary>按任务 ID 找回</summary>
-        <RecoveryForm />
-      </details>
-      <LocalTaskRecords />
+      <div className="research-history-aux">
+        <DraftsPanel />
+        <details className="local-task-records task-recovery">
+          <summary>按任务 ID 找回</summary>
+          <RecoveryForm />
+        </details>
+        <LocalTaskRecords />
+      </div>
     </>
   );
 }

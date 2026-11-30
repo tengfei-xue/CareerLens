@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import styles from "./page-header.module.css";
 
 export default function PageHeader({ eyebrow, title, subtitle, actions }: {
   eyebrow?: ReactNode;
@@ -7,23 +8,23 @@ export default function PageHeader({ eyebrow, title, subtitle, actions }: {
   actions?: ReactNode;
 }) {
   return (
-    <header className="page-head">
+    <header className={styles.pageHead}>
       <div>
-        {eyebrow ? <span className="page-eyebrow">{eyebrow}</span> : null}
-        <h1 className="page-title">{title}</h1>
-        {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+        {eyebrow ? <span className={styles.pageEyebrow}>{eyebrow}</span> : null}
+        <h1 className={styles.pageTitle}>{title}</h1>
+        {subtitle ? <p className={styles.pageSubtitle}>{subtitle}</p> : null}
       </div>
-      {actions ? <div className="page-actions">{actions}</div> : null}
+      {actions ? <div className={styles.pageActions}>{actions}</div> : null}
     </header>
   );
 }
 
 export function SectionHead({ title, note, action }: { title: ReactNode; note?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="section-head">
+    <div className={styles.sectionHead}>
       <div>
-        <h2 className="section-title">{title}</h2>
-        {note ? <p className="section-note">{note}</p> : null}
+        <h2 className={styles.sectionTitle}>{title}</h2>
+        {note ? <p className={styles.sectionNote}>{note}</p> : null}
       </div>
       {action}
     </div>
@@ -39,17 +40,17 @@ export function Panel({ title, caption, headAction, children, surface = false, b
   bodyFull?: boolean;
 }) {
   return (
-    <section className={`panel${surface ? " panel-surface" : ""}`}>
+    <section className={`${styles.panel}${surface ? ` ${styles.panelSurface}` : ""}`}>
       {title || headAction ? (
-        <div className="panel-head">
+          <div className={styles.panelHead}>
           <div>
-            {title ? <h2 className="panel-title">{title}</h2> : null}
-            {caption ? <p className="panel-caption">{caption}</p> : null}
+            {title ? <h2 className={styles.panelTitle}>{title}</h2> : null}
+            {caption ? <p className={styles.panelCaption}>{caption}</p> : null}
           </div>
           {headAction}
         </div>
       ) : null}
-      <div className={bodyFull || !title ? "panel-body-full" : "panel-body"}>{children}</div>
+      <div className={bodyFull || !title ? styles.panelBodyFull : styles.panelBody}>{children}</div>
     </section>
   );
 }

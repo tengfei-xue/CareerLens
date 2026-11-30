@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import Icon from "./icon";
+import styles from "./overlays.module.css";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -65,15 +66,15 @@ export default function SideDrawer({ open, title, caption, children, footer, onC
   if (!open) return null;
   return (
     <>
-      <div className="layer-backdrop" onClick={onClose} aria-hidden="true" />
+      <div className={styles.layerBackdrop} onClick={onClose} aria-hidden="true" />
       <div
-        className={wide ? "drawer drawer-wide" : "drawer"}
+        className={wide ? `${styles.drawer} ${styles.drawerWide}` : styles.drawer}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy ?? "drawer-title"}
         ref={rootRef}
       >
-        <div className="drawer-head">
+        <div className={styles.drawerHead}>
           <div>
             <h2 id={labelledBy ?? "drawer-title"}>{title}</h2>
             {caption ? <p>{caption}</p> : null}
@@ -82,8 +83,8 @@ export default function SideDrawer({ open, title, caption, children, footer, onC
             <Icon name="close" />
           </button>
         </div>
-        <div className="drawer-body">{children}</div>
-        {footer ? <div className="drawer-foot">{footer}</div> : null}
+        <div className={styles.drawerBody}>{children}</div>
+        {footer ? <div className={styles.drawerFoot}>{footer}</div> : null}
       </div>
     </>
   );
@@ -107,11 +108,11 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
   if (!open) return null;
   return (
     <>
-      <div className="dialog-backdrop" onClick={busy ? undefined : onClose} aria-hidden="true" />
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" ref={rootRef}>
+      <div className={styles.dialogBackdrop} onClick={busy ? undefined : onClose} aria-hidden="true" />
+      <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="dialog-title" ref={rootRef}>
         <h2 id="dialog-title">{title}</h2>
-        <div className="dialog-content">{children}</div>
-        <div className="dialog-actions">
+        <div className={styles.dialogContent}>{children}</div>
+        <div className={styles.dialogActions}>
           <button className="btn btn-secondary" type="button" onClick={onClose} disabled={busy}>{cancelLabel}</button>
           <button
             className={`btn ${danger ? "btn-danger-solid" : "btn-primary"}`}
@@ -119,7 +120,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
             onClick={onConfirm}
             disabled={busy || confirmDisabled}
           >
-            {busy ? <><span className="spinner" aria-hidden="true" />处理中…</> : confirmLabel}
+            {busy ? <><span className={styles.spinner} aria-hidden="true" />处理中…</> : confirmLabel}
           </button>
         </div>
       </div>

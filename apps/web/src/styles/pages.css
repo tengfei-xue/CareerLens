@@ -265,11 +265,6 @@
   line-height: 1.55;
 }
 
-.overview-grid > div > .section-head:first-child,
-.overview-grid > aside > .section-head:first-child {
-  margin-top: var(--space-2);
-}
-
 .overview-rail {
   display: flex;
   flex-direction: column;

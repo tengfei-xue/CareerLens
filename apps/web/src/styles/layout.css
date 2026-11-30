@@ -324,7 +324,7 @@
   width: 100%;
   max-width: var(--measure-page);
   margin: 0 auto;
-  padding: var(--space-8) var(--content-pad) var(--space-16);
+  padding: var(--space-8) var(--content-pad) var(--space-12);
   flex: 1;
 }
 

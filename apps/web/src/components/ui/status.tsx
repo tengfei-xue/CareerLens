@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Icon from "./icon";
+import styles from "./status.module.css";
 
 export type StatusTone = "green" | "amber" | "blue" | "red" | "gray";
 
@@ -67,7 +68,7 @@ const EVIDENCE_LABEL: Record<EvidenceClass, string> = {
 
 export function EvidenceClassLabel({ value, children }: { value: EvidenceClass; children?: ReactNode }) {
   return (
-    <span className="evidence-class" data-class={value}>
+    <span className={styles.evidenceClass} data-class={value}>
       {children ?? EVIDENCE_LABEL[value]}
     </span>
   );
@@ -84,7 +85,7 @@ export function ReviewLabel({ value }: { value: string }) {
 
 export function CapabilityGap({ children }: { children: ReactNode }) {
   return (
-    <p className="gap-note">
+    <p className={styles.gapNote}>
       <Icon name="info" size={14} />
       <span>{children}</span>
     </p>

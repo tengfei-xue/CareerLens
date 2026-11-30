@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import styles from "./form.module.css";
 
 function useFieldId(id: string | undefined, hasHint: boolean): { id: string; hintId?: string } {
   const generated = useId();
@@ -17,11 +18,11 @@ export function FieldShell({ id, label, hint, hintId, error, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="field">
-      <label className="field-label" htmlFor={id}>{label}</label>
-      {hint ? <p className="field-hint" id={hintId}>{hint}</p> : null}
+    <div className={styles.field}>
+      <label className={styles.fieldLabel} htmlFor={id}>{label}</label>
+      {hint ? <p className={styles.fieldHint} id={hintId}>{hint}</p> : null}
       {children}
-      {error ? <p className="field-error" role="alert">{error}</p> : null}
+      {error ? <p className={styles.fieldError} role="alert">{error}</p> : null}
     </div>
   );
 }
@@ -63,7 +64,7 @@ export function CheckboxRow({ checked, onChange, disabled, children }: {
   checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; children: ReactNode;
 }) {
   return (
-    <label className="checkbox-row">
+    <label className={styles.checkboxRow}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span>{children}</span>
     </label>
@@ -75,7 +76,7 @@ export function Switch({ checked, onChange, disabled, label }: {
 }) {
   return (
     <button
-      className="switch"
+      className={styles.switch}
       type="button"
       role="switch"
       aria-checked={checked}

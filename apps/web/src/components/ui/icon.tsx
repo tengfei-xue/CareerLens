@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import styles from "./icon.module.css";
 
 const PATHS: Record<string, ReactNode> = {
   overview: (
@@ -152,7 +153,7 @@ export type IconName = keyof typeof PATHS;
 export default function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
   return (
     <svg
-      className={className}
+      className={className ? `${styles.icon} ${className}` : styles.icon}
       width={size}
       height={size}
       viewBox="0 0 24 24"

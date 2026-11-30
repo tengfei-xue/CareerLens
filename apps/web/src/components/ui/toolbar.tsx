@@ -2,9 +2,10 @@
 
 import type { ReactNode } from "react";
 import Icon from "./icon";
+import styles from "./toolbar.module.css";
 
 export function Toolbar({ children }: { children: ReactNode }) {
-  return <div className="toolbar">{children}</div>;
+  return <div className={styles.toolbar}>{children}</div>;
 }
 
 export function SearchInput({ value, onChange, placeholder, label }: {
@@ -40,5 +41,5 @@ export function FilterSelect({ label, value, onChange, options }: {
 }
 
 export function ToolbarSpacer() {
-  return <span className="toolbar-spacer" />;
+  return <span className={styles.toolbarSpacer} />;
 }

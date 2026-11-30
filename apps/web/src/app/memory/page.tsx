@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import PageHeader, { Panel } from "../../components/ui/page-header";
+import "./memory.css";
 import { CapabilityGap } from "../../components/ui/status";
 import StatusLabel from "../../components/ui/status";
 import { CheckboxRow, SelectField, Switch, TextAreaField } from "../../components/ui/form";
@@ -309,8 +310,8 @@ export default function MemoryPage() {
               headAction={<button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新资料</button>}
             >
               {busy && !loaded ? <LoadingRegion label="正在读取记忆事实…" /> : null}
-              {!loaded && !busy ? <p className="panel-empty">暂时无法读取已保存的记忆，请刷新资料后重试。</p> : null}
-              {loaded && !facts.length && !busy ? <p className="panel-empty">还没有保存的背景事实。</p> : null}
+              {!loaded && !busy ? <ErrorNotice>暂时无法读取已保存的记忆，请刷新资料后重试。</ErrorNotice> : null}
+              {loaded && !facts.length && !busy ? <EmptyState title="还没有保存的背景事实">保存一条你确认过的经历后，它会显示在这里。</EmptyState> : null}
               <ul className="memory-list">
                 {facts.map((item) => (
                   <li key={item.id} className="memory-fact" data-state={factState(item)}>
@@ -392,7 +393,7 @@ export default function MemoryPage() {
               <button className="btn btn-secondary btn-sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</button>
             }>已确认的记忆仍可查看和编辑。</ErrorNotice>
           ) : !suggestions ? <LoadingRegion label="正在读取记忆建议…" />
-            : !suggestions.suggestions.length ? <p className="panel-empty">没有待审核的建议。</p>
+            : !suggestions.suggestions.length ? <EmptyState title="没有待审核的建议">来源内容更新后，新的建议会显示在这里。</EmptyState>
             : <ul className="memory-list">
               {suggestions.suggestions.map((candidate) => (
                 <li key={candidate.id} className="memory-fact">

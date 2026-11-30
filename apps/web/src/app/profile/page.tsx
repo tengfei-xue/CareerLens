@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
+import { LoadingRegion } from "../../components/ui/states";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
+import "./profile.css";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
 
 import { normalizeTaskId } from "../../lib/task-session";
@@ -139,23 +142,21 @@ export default function ProfilePage({ searchParams }: {
 
   return (
     <div className="profile-page">
-      <header className="profile-heading">
-        <div>
-          <p className="profile-kicker">{returnHref ? <Link href={returnHref} onNavigate={(event) => {
-            if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
-          }}>{preparationHref ? "返回面试准备" : "返回岗位对照"}</Link> : null}</p>
-          <h1>个人背景</h1>
-          <p className="profile-subtitle">维护你的经历，让面试准备更贴合你。</p>
-        </div>
-        <div className="profile-heading-actions">
+      <PageHeader
+        eyebrow={returnHref ? <Link href={returnHref} onNavigate={(event) => {
+          if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
+        }}>{preparationHref ? "返回面试准备" : "返回岗位对照"}</Link> : null}
+        title="个人背景"
+        subtitle="维护你的经历，让面试准备更贴合你。"
+        actions={<>
           <span className="profile-save-state" role="status">{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span>
           <button className="btn btn-primary" type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</button>
           <span className="profile-updated"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
           <button className="btn btn-secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </button>
-        </div>
-      </header>
+        </>}
+      />
 
       {error ? <div className="notice" role="alert">{error}<button type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</button></div> : null}
       {notice ? <div className="notice" role="status">{notice}</div> : null}
@@ -173,7 +174,7 @@ export default function ProfilePage({ searchParams }: {
         <div className="profile-tabs" role="tablist" aria-label="经历类型">
           {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span>{draft?.[item.id].length ?? 0}</span></button>)}
         </div>
-        {loading ? <div className="profile-loading" role="status">正在读取个人背景…</div> : null}
+        {loading ? <LoadingRegion label="正在读取个人背景…" /> : null}
         {!loading && !error && entries.length === 0 ? <div className="empty-state"><h3>还没有{sectionLabel}</h3><p>可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
         {!loading && entries.length > 0 ? <div className="profile-entry-list">{entries.map((item) => <article className="profile-entry" key={item.id}>
           <div className="profile-entry-mark" aria-hidden="true"><Icon name={section === "work" ? "briefcase" : section === "projects" ? "overview" : "file"} size={20} /></div>

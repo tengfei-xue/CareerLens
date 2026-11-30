@@ -13,6 +13,7 @@ import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource,
   previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
   uploadSavedResourceFile, type ResourcePage, type ResourceSort, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
 import "../sources.css";
+import "./saved.css";
 
 type Draft = { id: string; revision: number; title: string; url: string; category: string; note: string;
   tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;

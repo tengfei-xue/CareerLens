@@ -1,0 +1,122 @@
+/* Long-term memory: page layout only; all interface primitives come from the shared layers. */
+.memory-layout {
+  align-items: stretch;
+}
+
+.memory-fact-editor {
+  min-width: 0;
+  scroll-margin-top: calc(var(--topbar-height) + var(--space-4));
+}
+
+.memory-fact-editor .field-set {
+  gap: var(--space-4);
+}
+
+.memory-fact-editor .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.memory-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memory-fact {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-quiet);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.memory-fact[data-state="已失效"],
+.memory-fact[data-state="已过期"] {
+  background: var(--surface-row);
+  border-style: dashed;
+}
+
+.memory-fact-statement {
+  color: var(--ink);
+  font-size: var(--text-13);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.memory-fact blockquote {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--line-strong);
+  background: var(--surface-row);
+  color: var(--ink-secondary);
+  font-size: var(--text-12);
+  line-height: 1.6;
+}
+
+.memory-fact-meta,
+.memory-fact-actions,
+.memory-fact-last-used {
+  overflow-wrap: anywhere;
+}
+
+.memory-fact-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.memory-fact-last-used {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-12);
+}
+
+.memory-fact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.memory-decision {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--danger-tint);
+  color: var(--ink-secondary);
+  font-size: var(--text-12);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.memory-decision .row {
+  margin-top: var(--space-2);
+}
+
+.memory-pagination {
+  margin-top: var(--space-4);
+}
+
+.memory-reuse-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023px) {
+  .memory-layout .memory-fact-editor {
+    order: 2;
+  }
+}

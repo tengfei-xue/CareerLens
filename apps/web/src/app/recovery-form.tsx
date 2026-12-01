@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "../components/ui/shadcn/button";
 import { TextField } from "../components/ui/form";
 import { canSubmitRecoveryTask, normalizeTaskId, saveSessionTaskId } from "../lib/task-session";
 
@@ -26,7 +27,7 @@ export default function RecoveryForm({ busy = false }: { busy?: boolean }) {
 
   return (
     <form
-      className="recovery-form"
+      className="flex min-w-0 flex-col gap-3"
       onSubmit={submit}
       aria-label="恢复已有任务"
       aria-busy={!hydrated}
@@ -46,10 +47,10 @@ export default function RecoveryForm({ busy = false }: { busy?: boolean }) {
         onChange={(event) => { setValue(event.target.value); setError(null); }}
         className="mono"
       />
-      <div className="row">
-        <button className="btn btn-secondary" type="submit" disabled={!canSubmitRecoveryTask(hydrated, busy, value)}>
+      <div className="row mt-3">
+        <Button variant="secondary" type="submit" disabled={!canSubmitRecoveryTask(hydrated, busy, value)}>
           打开任务
-        </button>
+        </Button>
       </div>
       {error ? <p id="recovery-error" className="field-error" role="alert">{error}</p> : null}
     </form>

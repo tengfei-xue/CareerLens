@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "../ui/shadcn/button";
 import {
   fetchModelAuthorizations,
   findModelAuthorization,
@@ -43,6 +44,10 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const PREVIEW_COUNT = 4;
+
+const CLEAN_RESULT = "text-13 leading-(--line-prose) text-success [overflow-wrap:anywhere] [&_strong]:mb-1 [&_strong]:block [&_strong]:font-(--weight-section) [&_code]:text-12 [&_code]:[overflow-wrap:anywhere] [&_p]:mt-1 [&_p:first-child]:mt-0";
+const FACTS = "m-3 mx-0 grid gap-3 [&>div]:grid [&>div]:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>div]:gap-x-4 [&>div]:gap-y-2 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-12 [&_dt]:font-(--weight-control) [&_dt]:text-ink-secondary [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere] [&_code]:text-12 [&_code]:[overflow-wrap:anywhere]";
+const DETAILS = "mt-3 [&>summary]:flex [&>summary]:min-h-(--control-h-sm) [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:text-13 [&>summary]:font-(--weight-control) [&>summary]:text-action [&>a]:inline-block [&>a]:text-13 max-[720px]:[&>summary]:min-h-(--touch-min) max-[720px]:[&>a]:min-h-(--touch-min)";
 
 function mergeItems(previous: ModelAuthorization[], incoming: ModelAuthorization[]) {
   const items = new Map(previous.map((item) => [item.run_id, item]));
@@ -180,24 +185,24 @@ export default function PrivacyAuthorizationList() {
     void load(0, false);
   }
 
-  return <div className="settings-authorization" aria-busy={loading}>
+  return <div className="mt-4" aria-busy={loading}>
     {error ? <ErrorNotice title="授权记录暂未更新" actions={
-      <button type="button" className="btn btn-secondary btn-sm" disabled={loading} onClick={retry}>重新读取</button>
+      <Button variant="secondary" size="sm" disabled={loading} onClick={retry}>重新读取</Button>
     }>{error}</ErrorNotice> : null}
-    {feedback?.tone === "success" ? <p className="settings-clean-result" role="status" aria-live="polite">{feedback.message}</p> : null}
+    {feedback?.tone === "success" ? <p className={CLEAN_RESULT} role="status" aria-live="polite">{feedback.message}</p> : null}
     {feedback?.tone === "error" ? <ErrorNotice title="撤回未完成" actions={
-      <button type="button" className="btn btn-secondary btn-sm" disabled={loading} onClick={refreshAfterWithdrawal}>重新读取授权记录</button>
+      <Button variant="secondary" size="sm" disabled={loading} onClick={refreshAfterWithdrawal}>重新读取授权记录</Button>
     }>{feedback.message}</ErrorNotice> : null}
     {loading && !items.length ? <LoadingRegion label="正在读取模型授权记录…" /> : null}
     {loaded && !loading && !error && !items.length ? <EmptyState title="暂无可用授权记录">
       每次任务确认的授权范围将在这里显示。
     </EmptyState> : null}
-    {items.length ? <ol className="settings-authorization-list" aria-label="模型授权记录">
-      {(expanded ? items : items.slice(0, PREVIEW_COUNT)).map((item) => <li className="settings-authorization-item" key={item.run_id}>
-        <div className="settings-authorization-head">
+    {items.length ? <ol className="m-0 list-none p-0" aria-label="模型授权记录">
+      {(expanded ? items : items.slice(0, PREVIEW_COUNT)).map((item) => <li className="border-t border-line-quiet py-5" key={item.run_id}>
+        <div className="flex items-start justify-between gap-4 max-[720px]:flex-col max-[720px]:items-stretch">
           <div>
-            <h3>{PROVIDER_LABELS[item.provider] ?? item.provider} · {item.model}</h3>
-            <p>{PURPOSE_LABELS[item.purpose] ?? item.purpose}</p>
+            <h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{PROVIDER_LABELS[item.provider] ?? item.provider} · {item.model}</h3>
+            <p className="mt-1 text-13 leading-(--line-prose) text-ink-secondary">{PURPOSE_LABELS[item.purpose] ?? item.purpose}</p>
           </div>
           <div className="row">
             <AuthorizationStatus value={item.status} />
@@ -205,7 +210,7 @@ export default function PrivacyAuthorizationList() {
               onClick={() => { setSelected(item); setFeedback(null); }}>撤回授权</button> : null}
           </div>
         </div>
-        <p className="settings-authorization-summary">
+        <p className="m-0 mt-3 flex flex-wrap gap-x-2 text-12 leading-(--line-prose) text-ink-secondary">
           确认于 <time dateTime={item.confirmed_at}>{formatTime(item.confirmed_at)}</time>
           <span aria-hidden="true"> · </span>
           有效期至 <time dateTime={item.expires_at}>{formatTime(item.expires_at)}</time>
@@ -214,9 +219,9 @@ export default function PrivacyAuthorizationList() {
             撤回于 <time dateTime={item.withdrawn_at}>{formatTime(item.withdrawn_at)}</time>
           </> : null}
         </p>
-        <details className="settings-authorization-details">
+        <details className={DETAILS}>
           <summary>查看授权范围</summary>
-          <dl className="settings-authorization-facts">
+          <dl className={FACTS}>
             <div><dt>数据类别</dt><dd>{item.data_categories.length
               ? item.data_categories.map((category) => CATEGORY_LABELS[category] ?? category).join("、")
               : "服务端未提供数据类别"}</dd></div>
@@ -227,12 +232,12 @@ export default function PrivacyAuthorizationList() {
         </details>
       </li>)}
     </ol> : null}
-    {!expanded && items.length > PREVIEW_COUNT ? <button type="button" className="btn btn-ghost btn-sm settings-authorization-show-all"
-      aria-expanded={false} onClick={() => setExpanded(true)}>查看全部授权记录（共 {items.length} 条）</button> : null}
-    {items.length ? <div className="settings-authorization-pagination">
+    {!expanded && items.length > PREVIEW_COUNT ? <Button variant="ghost" size="sm" className="mt-4"
+      aria-expanded={false} onClick={() => setExpanded(true)}>查看全部授权记录（共 {items.length} 条）</Button> : null}
+    {items.length ? <div className="flex items-center justify-between gap-4 border-t border-line-quiet pt-4 max-[720px]:flex-col max-[720px]:items-stretch">
       <span className="tiny muted">{nextOffset === null ? `已显示全部 ${items.length} 条记录` : `已显示 ${items.length} 条记录`}</span>
-      {nextOffset !== null ? <button type="button" className="btn btn-secondary" disabled={loading}
-        onClick={() => void load(nextOffset, true)}>{loading ? "正在加载…" : "加载更多"}</button> : null}
+      {nextOffset !== null ? <Button variant="secondary" disabled={loading}
+        onClick={() => void load(nextOffset, true)}>{loading ? "正在加载…" : "加载更多"}</Button> : null}
     </div> : null}
     <ConfirmDialog open={selected !== null} title="撤回这次模型授权？" confirmLabel="撤回授权" danger
       busy={withdrawing || Boolean(selected && selected.status !== "active")}

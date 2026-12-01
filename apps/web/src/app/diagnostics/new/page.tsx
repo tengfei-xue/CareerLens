@@ -2,9 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "../../../components/ui/shadcn/button";
 import PageHeader, { Panel } from "../../../components/ui/page-header";
 import { ErrorNotice } from "../../../components/ui/states";
-import "../diagnostics.css";
 import { createDiagnostic, type DiagnosticInput } from "../../../lib/diagnostic-api";
 
 export default function NewDiagnosticPage() {
@@ -19,23 +19,23 @@ export default function NewDiagnosticPage() {
     try { const created = await createDiagnostic(input); router.push("/diagnostics/" + created.session_id); }
     catch { setError("诊断服务暂时不可用或输入无效。请检查材料后重试。"); setBusy(false); }
   }
-  const submitButton = <button className="btn btn-primary" type="submit" form="diagnostic-new-form" disabled={!ready}>{busy ? "正在抽取要求…" : "提交并抽取要求"}</button>;
-  return <div className="diagnostic-page">
+  const submitButton = <Button type="submit" form="diagnostic-new-form" disabled={!ready}>{busy ? "正在抽取要求…" : "提交并抽取要求"}</Button>;
+  return <div className="min-w-0 *:min-w-0">
     <PageHeader title="分析一个目标岗位" subtitle="粘贴岗位描述并填写相关经历。系统先整理岗位要求，待你审阅确认后再生成匹配分析。" actions={submitButton} />
     {error && <ErrorNotice>{error}</ErrorNotice>}
-    <form id="diagnostic-new-form" className="diagnostic-form" onSubmit={submit}>
+    <form id="diagnostic-new-form" className="grid gap-4 min-w-0" onSubmit={submit}>
       <Panel title="目标岗位">
         <div className="field"><label htmlFor="diagnostic-title">岗位名称</label><input id="diagnostic-title" maxLength={120} value={title} required onChange={e => setTitle(e.target.value)} /></div>
         <div className="field"><label htmlFor="diagnostic-jd">Job Description</label><textarea id="diagnostic-jd" maxLength={12000} value={jd} required onChange={e => setJd(e.target.value)} /></div>
       </Panel>
       <Panel title="个人经历与技能" caption="每条填写一项经历、项目或学习内容。系统会区分实际实践与学习接触。">
-        <div className="diagnostic-facts">
-          {facts.map((fact, i) => <div className="diagnostic-fact-row" key={i}>
+        <div className="grid gap-3 min-w-0">
+          {facts.map((fact, i) => <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start max-md:grid-cols-[minmax(0,1fr)]" key={i}>
             <div className="field"><label htmlFor={"diagnostic-fact-" + i}>个人事实 {i + 1}</label><textarea id={"diagnostic-fact-" + i} className="is-compact" maxLength={500} value={fact} required onChange={e => setFacts(items => items.map((v, n) => n === i ? e.target.value : v))} /></div>
-            {facts.length > 1 ? <div className="diagnostic-fact-remove"><button className="btn btn-danger btn-sm" type="button" aria-label={"移除第 " + (i + 1) + " 条个人事实"} onClick={() => setFacts(items => items.filter((_, n) => n !== i))}>移除</button></div> : null}
+            {facts.length > 1 ? <div className="mt-2"><Button variant="destructive" size="sm" type="button" aria-label={"移除第 " + (i + 1) + " 条个人事实"} onClick={() => setFacts(items => items.filter((_, n) => n !== i))}>移除</Button></div> : null}
           </div>)}
         </div>
-        {facts.length < 12 && <div className="row"><button className="btn btn-secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>添加事实</button></div>}
+        {facts.length < 12 && <div className="row"><Button variant="secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>添加事实</Button></div>}
       </Panel>
     </form>
   </div>;

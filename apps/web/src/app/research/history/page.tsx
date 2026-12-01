@@ -7,7 +7,6 @@ import { fetchPreferences, type DisplayTimezone } from "../../../lib/preferences
 import { LoadingRegion } from "../../../components/ui/states";
 import LocalTaskRecords from "../../../components/research/local-task-records";
 import RecoveryForm from "../../recovery-form";
-import "../research-flow.css";
 
 function DraftsPanel() {
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
@@ -21,11 +20,11 @@ function DraftsPanel() {
 
 export default function HistoryPage() {
   return (
-    <div className="research-flow">
+    <div className="grid min-w-0 gap-5 *:min-w-0">
       <Suspense fallback={<LoadingRegion label="正在读取准备任务…" />}><TaskCatalog /></Suspense>
-      <div className="research-history-aux">
+      <div className="grid gap-4 max-md:gap-3">
         <DraftsPanel />
-        <details className="local-task-records task-recovery">
+        <details className="task-recovery border-t border-line pt-5 max-md:pt-4 [&>summary]:cursor-pointer [&>summary]:text-13 [&>summary]:font-(--weight-section) [&>summary]:text-ink">
           <summary>按任务 ID 找回</summary>
           <RecoveryForm />
         </details>

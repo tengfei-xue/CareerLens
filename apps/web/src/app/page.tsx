@@ -10,7 +10,7 @@ import { fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
 import ScheduleOverview from "../components/schedule-overview";
 import TaskRemindersOverview from "../components/task-reminders-overview";
 import LearningUpdatesOverview from "../components/learning-updates-overview";
-import "./research/research-flow.css";
+import { Button } from "../components/ui/shadcn";
 
 function primaryAction(row: OverviewTask): { href: string; label: string } {
   const href = `/research/${row.task_id}`;
@@ -50,87 +50,87 @@ export default function OverviewPage() {
   const action = current ? primaryAction(current) : null;
 
   return (
-    <div className="overview-workspace research-flow">
-      <header className="page-head overview-page-head">
+    <div className="grid min-w-0 gap-4 *:min-w-0 max-md:gap-3">
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-6 max-md:items-start">
         <div>
-          <h1 className="page-title">工作台</h1>
-          <p className="page-subtitle">查看正在推进的面试准备，并安排下一步行动。</p>
+          <h1 className="m-0 text-24 leading-[1.3] font-(--weight-title) [overflow-wrap:anywhere] max-md:text-20">工作台</h1>
+          <p className="mt-2 mb-0 max-w-[62ch] text-14 leading-normal text-ink-secondary">查看正在推进的面试准备，并安排下一步行动。</p>
         </div>
-        <div className="page-actions">
-          <Link className="btn btn-primary" href="/research/new">新建准备</Link>
+        <div className="flex shrink-0 gap-2 pt-1">
+          <Button asChild><Link href="/research/new">新建准备</Link></Button>
         </div>
       </header>
 
       {error ? <ErrorNotice title="暂时无法读取准备任务" actions={
-        <button className="btn btn-secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</button>
+        <Button variant="secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</Button>
       }>请检查连接后重试。</ErrorNotice> : !overview ?
         <Panel title="准备任务"><LoadingRegion label="正在读取准备任务…" /></Panel> : !current ?
-        <section className="overview-current-task" aria-labelledby="overview-empty-heading">
-          <h2 className="overview-current-heading" id="overview-empty-heading">当前准备任务</h2>
+        <section className="min-w-0 pb-1" aria-labelledby="overview-empty-heading">
+          <h2 className="m-0 text-14 font-(--weight-section) text-ink" id="overview-empty-heading">当前准备任务</h2>
           <div className="empty-state">
             <h3>还没有准备任务</h3>
             <p>选择一个目标岗位，开始整理这次面试的准备内容。</p>
             <div className="row">
-              <Link className="btn btn-secondary" href="/roles">查看目标岗位<Icon name="chevron" size={14} /></Link>
+              <Button variant="secondary" asChild><Link href="/roles">查看目标岗位<Icon name="chevron" size={14} /></Link></Button>
             </div>
           </div>
         </section> : null}
 
       {current ? (
-        <section className="overview-current-task" aria-labelledby="overview-current-heading">
-          <div className="overview-current-head">
-            <h2 className="overview-current-heading" id="overview-current-heading">当前准备任务</h2>
-            <Link className="section-link" href="/research/history">全部准备任务 <Icon name="chevron" size={13} /></Link>
+        <section className="min-w-0 pb-1" aria-labelledby="overview-current-heading">
+          <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet pb-2">
+            <h2 className="m-0 text-14 font-(--weight-section) text-ink" id="overview-current-heading">当前准备任务</h2>
+            <Link className="inline-flex items-center gap-1 text-12 font-semibold whitespace-nowrap text-action no-underline" href="/research/history">全部准备任务 <Icon name="chevron" size={13} /></Link>
           </div>
-          <div className="overview-current-body">
-            <div className="overview-current-copy">
-              <h3>{current.goal}</h3>
-              <div className="hero-meta">
+          <div className="flex items-center justify-between gap-6 py-2 pb-3 max-md:flex-col max-md:items-start max-md:gap-4">
+            <div className="min-w-0">
+              <h3 className="m-0 text-20 leading-[1.45] [overflow-wrap:anywhere]">{current.goal}</h3>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
                 <StatusLabel value={current.pending_action === "confirmation" ? "pending_confirmation" : current.status} />
-                <span className="tiny muted">最近更新 {when(current.updated_at)}</span>
+                <span className="text-12 text-ink-muted">最近更新 {when(current.updated_at)}</span>
               </div>
             </div>
-            {action ? <Link className="btn btn-primary" href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link> : null}
+            {action ? <Button asChild className="max-md:w-full"><Link href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link></Button> : null}
           </div>
         </section>
       ) : null}
 
-      <div className="overview-workspace-grid layout-duo">
-        <Panel title="接下来准备安排" headAction={<Link className="section-link" href="/preparation">查看准备计划 <Icon name="chevron" size={13} /></Link>}>
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Panel title="接下来准备安排" headAction={<Link className="inline-flex items-center gap-1 text-12 font-semibold whitespace-nowrap text-action no-underline" href="/preparation">查看准备计划 <Icon name="chevron" size={13} /></Link>}>
           <ScheduleOverview />
         </Panel>
-        <div className="overview-followup-column">
-          <Panel title="待你确认" headAction={<Link className="section-link" href="/research/history">查看准备任务 <Icon name="chevron" size={13} /></Link>}>
+        <div className="grid min-w-0 gap-4">
+          <Panel title="待你确认" headAction={<Link className="inline-flex items-center gap-1 text-12 font-semibold whitespace-nowrap text-action no-underline" href="/research/history">查看准备任务 <Icon name="chevron" size={13} /></Link>}>
             {overview?.waiting.length ? (
-              <ul className="decision-list">
+              <ul className="m-0 list-none p-0">
                 {overview.waiting.map((row) => (
-                  <li key={row.task_id} className="decision-item">
-                    <span className="decision-copy">
-                      <strong>{row.goal}</strong>
-                      <small>{row.pending_action === "confirmation" ? "任务方案等待你确认" : "准备任务需要你补充信息"}</small>
+                  <li key={row.task_id} className="flex items-center gap-3 border-b border-line py-3 first:pt-0 last:border-b-0 last:pb-0">
+                    <span className="min-w-0 flex-1">
+                      <strong className="block text-14 font-(--weight-section) [overflow-wrap:anywhere]">{row.goal}</strong>
+                      <small className="mt-1 block text-12 leading-[1.55] text-ink-muted">{row.pending_action === "confirmation" ? "任务方案等待你确认" : "准备任务需要你补充信息"}</small>
                     </span>
-                    <Link className="btn btn-primary btn-sm" href={primaryAction(row).href}>去处理</Link>
+                    <Button size="sm" asChild><Link href={primaryAction(row).href}>去处理</Link></Button>
                   </li>
                 ))}
               </ul>
-            ) : overview ? <p className="panel-empty">当前没有待确认事项</p> : null}
+            ) : overview ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">当前没有待确认事项</p> : null}
           </Panel>
-          <Panel title="已生成成果" headAction={<Link className="section-link" href="/results">查看我的成果 <Icon name="chevron" size={13} /></Link>}>
+          <Panel title="已生成成果" headAction={<Link className="inline-flex items-center gap-1 text-12 font-semibold whitespace-nowrap text-action no-underline" href="/results">查看我的成果 <Icon name="chevron" size={13} /></Link>}>
             {overview?.results.length ? (
-              <ul className="decision-list">
+              <ul className="m-0 list-none p-0">
                 {overview.results.map((row) => (
-                  <li key={row.task_id} className="decision-item">
-                    <span className="decision-copy"><strong>{row.goal}</strong><small>最近更新 {when(row.updated_at)}</small></span>
-                    <Link className="btn btn-secondary btn-sm" href={`/research/${row.task_id}/report`}>查看成果</Link>
+                  <li key={row.task_id} className="flex items-center gap-3 border-b border-line py-3 first:pt-0 last:border-b-0 last:pb-0">
+                    <span className="min-w-0 flex-1"><strong className="block text-14 font-(--weight-section) [overflow-wrap:anywhere]">{row.goal}</strong><small className="mt-1 block text-12 leading-[1.55] text-ink-muted">最近更新 {when(row.updated_at)}</small></span>
+                    <Button variant="secondary" size="sm" asChild><Link href={`/research/${row.task_id}/report`}>查看成果</Link></Button>
                   </li>
                 ))}
               </ul>
-            ) : overview ? <p className="panel-empty">还没有已生成的准备成果</p> : null}
+            ) : overview ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">还没有已生成的准备成果</p> : null}
           </Panel>
         </div>
       </div>
 
-      <div className="layout-pair">
+      <div className="grid min-w-0 items-start gap-4 md:grid-cols-2">
         <TaskRemindersOverview />
         <LearningUpdatesOverview />
       </div>

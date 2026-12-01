@@ -4,6 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchTaskInteraction, saveTaskAnswerDraft, submitTaskAnswers } from "../../lib/research-api";
 import { answerCommand, answerLabels, type TaskAnswer, type TaskInteraction, type SubmitAnswers } from "../../lib/task-interaction";
+import { Button } from "../ui/shadcn";
+
+/* Same reading surface as the task page: the section is the page, not a boxed card. */
+const SECTION = "min-w-0";
+const INTRO = "flex items-start justify-between gap-4 max-md:flex-col";
+const LIST = "mt-4 list-none p-0 [&_li]:border-t [&_li]:border-line-quiet [&_li]:py-5";
+const FOOTER = "border-t border-line pt-5 grid gap-3 [&_.page-actions]:items-stretch";
 
 export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
   taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void; review?: boolean;
@@ -106,23 +113,23 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       ? review ? "提交本批并审阅方案" : "提交回答，继续执行"
       : "提交本批并继续"
     : review ? "提交回答并审阅方案" : "提交回答，继续执行";
-  return <section className="task-questions panel" aria-labelledby="questions-heading" aria-busy={busy}>
-    <div className="questions-intro">
-      <div><span className="page-eyebrow">需要你补充</span><h2 id="questions-heading">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
+  return <section className={SECTION} aria-labelledby="questions-heading" aria-busy={busy}>
+    <div className={`questions-intro ${INTRO}`}>
+      <div><span className="page-eyebrow">需要你补充</span><h2 id="questions-heading" className="text-18!">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
         <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p></div>
-      {interaction ? <span className="questions-count">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}
+      {interaction ? <span className="questions-count pt-1! text-ink-muted!">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}
     </div>
     {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
     {notice ? <p className="notice" role="status">{notice}</p> : null}
     {!view && busy ? <p className="panel-empty">正在读取本次需要补充的问题…</p> : null}
     {view && !interaction ? <p className="panel-empty">当前没有可填写的补充问题。可重新查询任务状态，或查看任务方案。</p> : null}
     {pending ? <form onSubmit={event => { event.preventDefault(); if (!incomplete) void save(true); }}>
-      <ol className="question-list">{interaction.questions.map((q, index) => {
+      <ol className={`question-list ${LIST}`}>{interaction.questions.map((q, index) => {
         const answer = answers.find(a => a.question_id === q.id);
         return <li key={q.id}><fieldset disabled={busy || Boolean(attempt)}>
-          <legend><span className="question-number">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
+          <legend className="text-14!"><span className="question-number">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
           <p className="question-prompt">{q.prompt}</p>
-          <div className="answer-options">{Object.entries(answerLabels).map(([value, label]) => <label key={value}>
+          <div className="answer-options gap-x-5">{Object.entries(answerLabels).map(([value, label]) => <label key={value}>
             <input type="radio" name={`answer-${q.id}`} value={value} checked={answer?.status === value}
               onChange={() => change(q.id, { status: value as TaskAnswer["status"] })} />{label}
           </label>)}</div>
@@ -135,10 +142,10 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
           </label> : null}
         </fieldset></li>;
       })}</ol>
-      <div className="question-footer"><p>补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="link-action" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
+      <div className={`question-footer ${FOOTER}`}><p>补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="link-action" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
         <div className="page-actions">
-          <button className="btn btn-secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</button>
-          <button className="btn btn-primary" type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</button>
+          <Button variant="secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</Button>
+          <Button type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</Button>
         </div>
         {invalidDraft ? <p className="tiny muted">选择“有相关经历”后，请先写下实际经历再保存。</p> : null}
       </div>

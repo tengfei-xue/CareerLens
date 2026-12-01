@@ -13,10 +13,28 @@ import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
 import SideDrawer, { ConfirmDialog } from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
+import { Badge, Button, Card } from "../../../../components/ui/shadcn";
 import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
 import PreviousReportLink from "../../../../components/research/previous-report-link";
-import "../../research-flow.css";
+
+const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+/* Reader overrides that used to live in research-flow.css: content, not boxed cards. */
+const READER = "[&_.report-header]:mb-0 [&_.report-header]:border-b [&_.report-header]:border-line-quiet [&_.report-header]:pb-5 "
+  + "[&_.report-section-nav]:mt-0 [&_.report-section-nav]:border-b [&_.report-section-nav]:border-line [&_.report-section-nav]:pb-3 "
+  + "[&_.report-section]:gap-6 [&_.report-reading]:gap-5 [&_.report-reading]:items-start "
+  + "[&_.preparation-results]:m-0 [&_.preparation-results]:gap-5 [&_.preparation-result]:m-0 "
+  + "[&_.preparation-result-heading]:border-b [&_.preparation-result-heading]:border-line [&_.preparation-result-heading]:pb-3 "
+  + "[&_.preparation-item]:border-line-quiet [&_.preparation-item]:py-4 [&_.preparation-item]:last:border-b-0 "
+  + "[&_.claim]:rounded-none [&_.claim]:border-0 [&_.claim]:bg-transparent [&_.claim]:p-0 "
+  + "[&_.report-outline]:rounded-none [&_.report-outline]:border-0 [&_.report-outline]:bg-transparent [&_.report-outline]:p-0 "
+  + "[&_.unknowns]:rounded-none [&_.unknowns]:border-0 [&_.unknowns]:bg-transparent [&_.unknowns]:p-0 "
+  + "[&_.report-tools]:mt-5 [&_.report-tools]:gap-x-3 "
+  + "[&_.report-kicker]:gap-2 [&_.report-header]:min-w-0 [&_.report-section]:min-w-0 [&_.report-reading]:min-w-0 "
+  + "[&_.report-goal]:min-w-0 [&_.report-goal]:[overflow-wrap:anywhere] [&_.report-summary]:min-w-0 [&_.report-summary]:[overflow-wrap:anywhere] "
+  + "[&_.claim-text]:min-w-0 [&_.claim-text]:[overflow-wrap:anywhere] [&_.citation-quote]:min-w-0 [&_.citation-quote]:[overflow-wrap:anywhere]";
+const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
+const TECH_DETAILS = "mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&_.meta-grid]:mt-3";
 
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
@@ -74,9 +92,9 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
   if (!validId) {
     return (
-      <div className="research-flow">
+      <div className={FLOW}>
         <ErrorNotice title="准备成果链接无效">{error}</ErrorNotice>
-        <Link className="btn btn-secondary" href="/research/history">回到准备任务</Link>
+        <Button variant="secondary" asChild><Link href="/research/history">回到准备任务</Link></Button>
       </div>
     );
   }
@@ -85,8 +103,8 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const evidence = report && openClaim ? evidenceForClaim(report, openClaim) : [];
 
   return (
-    <div className="research-flow">
-      <Link className="back-link" href={resultsHref ?? `/research/${validId}`}>
+    <div className={`${FLOW} ${READER}`}>
+      <Link className={BACK_LINK} href={resultsHref ?? `/research/${validId}`}>
         <Icon name="arrowLeft" size={14} />{resultsHref ? "返回我的成果" : "任务进展"}
       </Link>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
@@ -96,8 +114,8 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         <ErrorNotice
           title="准备成果暂时无法读取"
           actions={<>
-            <button className="btn btn-secondary btn-sm" type="button" onClick={() => void load(validId)}>重新读取</button>
-            <Link className="btn btn-quiet btn-sm" href={`/research/${validId}`}>返回任务进展</Link>
+            <Button variant="secondary" size="sm" type="button" onClick={() => void load(validId)}>重新读取</Button>
+            <Button variant="quiet" size="sm" asChild><Link href={`/research/${validId}`}>返回任务进展</Link></Button>
           </>}
         >
           {error} 本页不会生成替代内容。
@@ -105,15 +123,15 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
       ) : null}
 
       {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} onExport={setExportFormat} preparationAction={<>
-        <a className="btn btn-primary" href="#experience-followups-section">补充经历，生成新版</a>
+        <Button asChild><a href="#experience-followups-section">补充经历，生成新版</a></Button>
         <PreviousReportLink taskId={validId} report={report} />
         <ReportPlanAction key={validId} taskId={validId} />
-        {report.role_id ? <Link className="btn btn-secondary" href={learningResourcesHref("/sources", report.role_id)}>查看岗位学习资料</Link> : null}
+        {report.role_id ? <Button variant="secondary" asChild><Link href={learningResourcesHref("/sources", report.role_id)}>查看岗位学习资料</Link></Button> : null}
       </>} /> : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}
 
       {report ? (
-        <details className="disclosure plan-details">
+        <details className={TECH_DETAILS}>
           <summary>技术信息</summary>
           <dl className="meta-grid">
             <div><dt>任务 ID</dt><dd>{validId}</dd></div>
@@ -142,21 +160,21 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         caption="查看与这条内容绑定的资料原文与保存版本"
         onClose={() => setOpenClaim(null)}
         labelledBy="evidence-title"
-        footer={<button className="btn btn-secondary" type="button" onClick={() => setOpenClaim(null)}>关闭</button>}
+        footer={<Button variant="secondary" type="button" onClick={() => setOpenClaim(null)}>关闭</Button>}
       >
-        {claim ? <p className="evidence-claim-text">{claim.text}</p> : null}
-        <ol className="evidence-list">
+        {claim ? <p className="mb-4 rounded-control bg-surface-row px-3 py-3 text-12 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{claim.text}</p> : null}
+        <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {evidence.map(({ citation, locator, sameAsClaim }) => (
-            <li key={`${citation.chunk_id}-${citation.ordinal}`} className="panel evidence-item">
-              <div className="evidence-head">
-                <span className="evidence-label">{sameAsClaim ? "原文出处" : "来源原文"}</span>
+            <li key={`${citation.chunk_id}-${citation.ordinal}`} className="rounded-card border border-line bg-paper px-4 py-3">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="text-12 font-(--weight-section) text-ink">{sameAsClaim ? "原文出处" : "来源原文"}</span>
                 {locator.filter((entry) => entry.label === "文件" || entry.label === "行").map((entry) => (
-                  <span className="tiny muted" key={entry.label}>{entry.value}</span>
+                  <span className="text-12 text-ink-muted" key={entry.label}>{entry.value}</span>
                 ))}
               </div>
-              {sameAsClaim ? null : <p className="evidence-quote">{citation.quote}</p>}
+              {sameAsClaim ? null : <p className="mt-2 mb-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]">{citation.quote}</p>}
               <CitationSourcePreview taskId={validId} chunkId={citation.chunk_id} />
-              <dl className="meta-grid">
+              <dl className="meta-grid mt-3 grid-cols-1! gap-0 *:grid *:grid-cols-[48px_minmax(0,1fr)] *:items-baseline *:gap-3 *:py-2 *:min-w-0">
                 {locator.filter((entry) => entry.label !== "源码链接").map((entry) => (
                   <div key={entry.label}><dt>{entry.label}</dt><dd>{entry.value}</dd></div>
                 ))}
@@ -166,10 +184,10 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
               {(() => {
                 const link = locator.find((entry) => entry.label === "源码链接");
                 return link?.href ? (
-                  <a className="link-action" href={link.href} target="_blank" rel="noopener noreferrer">
+                  <a className="inline-flex items-center gap-1 border-0 bg-none px-0 py-1 text-action text-12 font-semibold no-underline hover:text-action-hover hover:underline" href={link.href} target="_blank" rel="noopener noreferrer">
                     {link.value}<Icon name="external" size={12} />
                   </a>
-                ) : <p className="tiny muted">没有可打开的原文链接</p>;
+                ) : <p className="m-0 text-12 text-ink-muted">没有可打开的原文链接</p>;
               })()}
             </li>
           ))}

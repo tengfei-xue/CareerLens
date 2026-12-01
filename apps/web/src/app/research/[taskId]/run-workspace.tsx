@@ -18,14 +18,16 @@ import Icon from "../../../components/ui/icon";
 import StatusLabel from "../../../components/ui/status";
 import { ErrorNotice } from "../../../components/ui/states";
 import { Panel } from "../../../components/ui/page-header";
+import { Button } from "../../../components/ui/shadcn";
 import TaskTabs from "../../../components/research/task-tabs";
 import TaskActivity from "../../../components/research/task-activity";
 import TaskControls from "../../../components/research/task-controls";
 import TaskQuestions from "../../../components/research/task-questions";
-import "../research-flow.css";
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
+const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -173,9 +175,9 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
   if (!validId) {
     return (
-      <div className="research-flow">
+      <div className={FLOW}>
         <ErrorNotice title="找不到这项任务">{error}</ErrorNotice>
-        <Link className="btn btn-secondary" href="/research/history">回到准备任务</Link>
+        <Button variant="secondary" asChild><Link href="/research/history">回到准备任务</Link></Button>
       </div>
     );
   }
@@ -192,37 +194,37 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const showProgressFirst = status?.status === "running";
   const scope = (
     <Panel title="本次准备" caption="任务目标与已保存的方案范围">
-      <p className="run-scope-goal">{status?.goal ?? "正在读取准备目标…"}</p>
-      <div className="run-scope-grid">
-        <div><span>任务方案</span><strong>{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong></div>
-        <div><span>资料数量</span><strong>{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "未知"}</strong></div>
-        <div><span>结果上限</span><strong>{plan ? plan.snapshot.request.budget.max_results : "未知"}</strong></div>
-        <div><span>任务时长上限</span><strong>{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "未知"}</strong></div>
+      <p className="m-0 text-14 leading-[1.65] text-ink [overflow-wrap:anywhere]">{status?.goal ?? "正在读取准备目标…"}</p>
+      <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line-quiet pt-3 min-md:grid-cols-4 max-md:grid-cols-1">
+        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">任务方案</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong></div>
+        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">资料数量</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "未知"}</strong></div>
+        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">结果上限</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? plan.snapshot.request.budget.max_results : "未知"}</strong></div>
+        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">任务时长上限</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "未知"}</strong></div>
       </div>
-      <div className="run-next-actions">
-        {needsDecision ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/plan`}>审阅并确认方案</Link> : null}
-        {reportAvailable ? <Link className="btn btn-secondary btn-sm" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
-        <Link className="link-action" href="/research/new">设置另一项准备</Link>
+      <div className="mt-3 flex flex-wrap items-center gap-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
+        {needsDecision ? <Button variant="secondary" size="sm" asChild><Link href={`/research/${validId}/plan`}>审阅并确认方案</Link></Button> : null}
+        {reportAvailable ? <Button variant="secondary" size="sm" asChild><Link href={`/research/${validId}/sources`}>查看相关资料</Link></Button> : null}
+        <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold" href="/research/new">设置另一项准备</Link>
       </div>
     </Panel>
   );
 
   return (
-    <div className="research-flow">
-      <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
+    <div className={FLOW}>
+      <Link className={BACK_LINK} href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
       <TaskTabs taskId={validId} reportAvailable={reportAvailable} />
 
-      <div className="run-head">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start border-b border-line-quiet pb-4 max-md:grid-cols-1 max-md:gap-3 max-md:border-b-0">
         <div>
-          <h1 className="page-title">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
-          {status ? <p className="run-goal">{status.goal}</p> : null}
-          {summary ? <p className="page-subtitle">{summary.detail}</p> : null}
+          <h1 className="m-0 text-24 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
+          {status ? <p className="mt-2 mb-0 max-w-[72ch] text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{status.goal}</p> : null}
+          {summary ? <p className="mt-2 mb-0 max-w-[62ch] text-14 leading-normal text-ink-secondary">{summary.detail}</p> : null}
         </div>
-        <div className="page-actions">
+        <div className="flex shrink-0 flex-wrap gap-2 pt-1 max-md:w-full max-md:pt-0">
           {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}
-          {reportAvailable ? <Link className="btn btn-primary" href={`/research/${validId}/report`}>查看准备成果</Link> : null}
-          {needsDecision ? <Link className="btn btn-primary" href={`/research/${validId}/plan`}>审阅并确认计划</Link> : null}
-          {terminal && !reportAvailable ? <Link className="btn btn-secondary" href={`/research/${validId}/recovery`}>失败与恢复</Link> : null}
+          {reportAvailable ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/report`}>查看准备成果</Link></Button> : null}
+          {needsDecision ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/plan`}>审阅并确认计划</Link></Button> : null}
+          {terminal && !reportAvailable ? <Button variant="secondary" asChild className="max-md:flex-1"><Link href={`/research/${validId}/recovery`}>失败与恢复</Link></Button> : null}
         </div>
       </div>
 
@@ -231,32 +233,32 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       {status ? <TaskControls key={validId} status={status} resumeAvailable={plan?.task_id === validId && plan.run_id === status.current_run_id && currentPlan === "confirmed" && !modelPlan} onRefresh={() => startPolling(validId)} /> : null}
 
       {status && !terminal ? (
-        <div className="live-strip" role="status">
-          <span className={`live-dot${busy && !pollingPaused ? " is-pulsing" : ""}`} aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-3 text-12 text-ink-secondary" role="status">
+          <span className={`h-[7px] w-[7px] flex-none rounded-full bg-action${busy && !pollingPaused ? " animate-pulse" : ""}`} aria-hidden="true" />
           <span>{pollingPaused ? "页面回到前台后继续自动刷新。" : busy ? "每 2.5 秒向服务端读取一次状态" : "已停止自动刷新"}</span>
-          <span className="tiny muted">最多 {MAX_POLLS} 次；离开页面不会取消任务。</span>
-          {!busy ? <button className="btn btn-secondary btn-sm" type="button" onClick={() => startPolling(validId)}>继续查询</button> : null}
+          <span className="text-12 text-ink-muted">最多 {MAX_POLLS} 次；离开页面不会取消任务。</span>
+          {!busy ? <Button variant="secondary" size="sm" className="ml-auto max-md:ml-0" type="button" onClick={() => startPolling(validId)}>继续查询</Button> : null}
         </div>
       ) : null}
 
       {!status && !busy ? (
-        <button className="btn btn-secondary" type="button" onClick={() => startPolling(validId)}>继续查询</button>
+        <Button variant="secondary" type="button" onClick={() => startPolling(validId)}>继续查询</Button>
       ) : null}
 
-      <div className="run-layout">
-        <div className="run-main">
+      <div className="grid min-w-0 grid-cols-1">
+        <div className="flex min-w-0 flex-col gap-4">
           {status?.status === "waiting_user" && !needsDecision ?
             <TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
               runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /> : null}
           {showProgressFirst ? null : scope}
 
           <Panel title="执行阶段" caption="按服务端状态推导，不是事件流">
-            <div className="stage-trail">
+            <div className="grid">
               {stages.map((stage) => (
-                <div className="stage" data-state={stage.state} key={stage.key}>
-                  <span className="stage-dot" aria-hidden="true" />
-                  <h4>{stage.title}</h4>
-                  <p>{stage.note}</p>
+                <div className="grid grid-cols-[26px_minmax(0,1fr)] items-start gap-x-3 gap-y-0 border-b border-line-quiet py-3 last:border-b-0" data-state={stage.state} key={stage.key}>
+                  <span className="mt-1 size-[9px] justify-self-center rounded-full border border-current" aria-hidden="true" />
+                  <h4 className="m-0 text-13 leading-normal text-ink">{stage.title}</h4>
+                  <p className="col-start-2 m-0 text-12 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{stage.note}</p>
                 </div>
               ))}
             </div>
@@ -266,14 +268,14 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           {showProgressFirst ? scope : null}
 
           {modelPlan ? (
-            <details className="disclosure plan-details">
+            <details className="mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3">
               <summary>模型处理计划（只读）</summary>
               <ModelPlanView plan={modelPlan} />
             </details>
           ) : null}
-          {planState === "error" ? <p className="panel-empty">v2 模型计划暂不可用；任务状态读取保持独立。</p> : null}
+          {planState === "error" ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">v2 模型计划暂不可用；任务状态读取保持独立。</p> : null}
 
-          <details className="disclosure plan-details">
+          <details className="mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&_.meta-grid]:mt-3">
             <summary>技术信息</summary>
             <dl className="meta-grid">
               <div><dt>任务 ID</dt><dd>{validId}</dd></div>

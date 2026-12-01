@@ -7,6 +7,7 @@ import PreparationSteps from "../../../components/research/preparation-steps";
 import PreparationMemory from "../../../components/research/preparation-memory";
 import PageHeader from "../../../components/ui/page-header";
 import Icon from "../../../components/ui/icon";
+import { Button } from "../../../components/ui/shadcn";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import { fetchPreferences } from "../../../lib/preferences-api";
 import { clearSetupDraft, PREPARATION_OUTPUTS, readSetupDraft, resolvePreparationRequest, saveSetupDraft, updatePendingSetupDuration, type SetupDraft } from "../../../lib/preparation-setup";
@@ -16,7 +17,15 @@ import type { MemoryReference } from "../../../lib/memory-api";
 import { recordTask } from "../../../lib/task-ledger";
 import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, preparationMemoryReferences, RoleApiError,
   type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext } from "../../../lib/roles-api";
-import "../research-flow.css";
+
+const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+const FIELDSET = "m-0 min-w-0 border-0 p-0 pb-5 border-b border-line disabled:opacity-60";
+const LEGEND = "flex items-baseline gap-2 p-0 text-16 font-(--weight-section) text-ink";
+const HINT = "mb-3 mt-1 text-12 leading-[1.55] text-ink-muted";
+const CHOICE_GRID = "mt-3 grid grid-cols-2 gap-2 max-md:grid-cols-1";
+const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 rounded-control border border-line bg-paper px-3 py-3 has-checked:border-action has-checked:bg-action-tint max-md:min-h-(--touch-min) max-md:items-center";
+const CHOICE_TEXT = "flex min-w-0 flex-col gap-1";
+const CHOICE_INPUT = "mt-1 size-4 flex-none accent-action";
 
 function requestMessage(error: unknown): string {
   if (error instanceof RoleApiError || error instanceof ApiError) {
@@ -168,66 +177,66 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     } finally { busy.current = false; if (mounted.current) setSaving(false); }
   }
 
-  return <div className="preparation-setup research-flow">
+  return <div className={FLOW}>
     <PageHeader
       title="设置本次面试准备"
       subtitle={<><Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link> · 选择想要的产出，以及本次准备的时间上限。</>}
       actions={!loading && !loadError && role ? <>
-        {receipt || stale ? <Link className="btn btn-secondary" href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link> : null}
-        <button className="btn btn-primary" type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
-          {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}</button>
+        {receipt || stale ? <Button variant="secondary" asChild><Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link></Button> : null}
+        <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
+          {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}</Button>
       </> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
-    {!loading && loadError === "missing_role" ? <EmptyState title="先选择一个目标岗位" actions={<Link className="btn btn-primary" href="/roles">选择目标岗位</Link>}>面试准备需要对应一份明确的岗位要求。</EmptyState> : null}
-    {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href={profileHref}>完善个人背景</Link>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
-    {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
-    {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<button className="btn btn-secondary" onClick={() => void load(recoveryId.current)}>重新读取</button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
+    {!loading && loadError === "missing_role" ? <EmptyState title="先选择一个目标岗位" actions={<Button asChild><Link href="/roles">选择目标岗位</Link></Button>}>面试准备需要对应一份明确的岗位要求。</EmptyState> : null}
+    {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
+    {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
+    {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<Button variant="secondary" onClick={() => void load(recoveryId.current)}>重新读取</Button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
-      <div className="setup-workspace layout-duo">
-      <section className="setup-form" aria-label="准备设置">
+      <div className="mt-5 grid items-start gap-4 min-lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <section className="grid min-w-0 items-start gap-4 self-start pt-5 pb-6" aria-label="准备设置">
       {receipt?.snapshot.followup_answers?.length ? <p role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
-      <fieldset className="setup-choice-group" disabled={saving || Boolean(receipt)}>
-        <legend>需要哪些产出</legend><p className="setup-field-hint">可多选，至少选择一项。</p>
-        <div className="setup-deliverables">{PREPARATION_OUTPUTS.map((item) => <label className="setup-deliverable" key={item.id}>
-          <input type="checkbox" checked={selected.includes(item.id)} onChange={() => changeDeliverable(item.id)} />
-          <span><strong>{item.title}</strong><small>{item.detail}</small></span></label>)}</div>
-        {!selected.length ? <p className="setup-validation" role="alert">请至少选择一项产出。</p> : null}
+      <fieldset className={FIELDSET} disabled={saving || Boolean(receipt)}>
+        <legend className={LEGEND}>需要哪些产出</legend><p className={HINT}>可多选，至少选择一项。</p>
+        <div className={CHOICE_GRID}>{PREPARATION_OUTPUTS.map((item) => <label className={CHOICE} key={item.id}>
+          <input className={CHOICE_INPUT} type="checkbox" checked={selected.includes(item.id)} onChange={() => changeDeliverable(item.id)} />
+          <span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{item.title}</strong><small className="text-12 leading-[1.45] text-ink-muted">{item.detail}</small></span></label>)}</div>
+        {!selected.length ? <p className="m-0 mt-2 text-12 text-danger" role="alert">请至少选择一项产出。</p> : null}
       </fieldset>
-      <fieldset className="setup-choice-group setup-duration-group" disabled={saving || Boolean(receipt)}>
-        <legend>本次任务时长上限</legend><p className="setup-field-hint">单次任务的执行时间上限。</p>
-        <div className="setup-duration-options">{([600, 1200] as const).map((seconds) => <label className="setup-duration-option" key={seconds}>
-          <input type="radio" name="duration" checked={duration === seconds} onChange={() => {
+      <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
+        <legend className={LEGEND}>本次任务时长上限</legend><p className={HINT}>单次任务的执行时间上限。</p>
+        <div className={CHOICE_GRID}>{([600, 1200] as const).map((seconds) => <label className={CHOICE} key={seconds}>
+          <input className={CHOICE_INPUT} type="radio" name="duration" checked={duration === seconds} onChange={() => {
             durationChosen.current = true; identity.current = null; setDuration(seconds); setError(null); remember(selected, seconds, null);
-          }} /><span><strong>{seconds / 60} 分钟</strong><small>{seconds === 600 ? "较短任务" : "较长任务"}</small></span></label>)}</div>
-        {preferenceWarning ? <p className="setup-field-hint" role="status">默认时长读取失败，请确认当前选择。</p> : null}
+          }} /><span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong><small className="text-12 leading-[1.45] text-ink-muted">{seconds === 600 ? "较短任务" : "较长任务"}</small></span></label>)}</div>
+        {preferenceWarning ? <p className="m-0 text-12 text-ink-muted" role="status">默认时长读取失败，请确认当前选择。</p> : null}
       </fieldset>
-      {receipt ? memory.length > 0 ? <p className="setup-field-hint">本次草案选用了 {memory.length} 条长期记忆。</p> : null :
+      {receipt ? memory.length > 0 ? <p className="m-0 text-12 text-ink-muted">本次草案选用了 {memory.length} 条长期记忆。</p> : null :
         <PreparationMemory value={memory} disabled={saving} onChange={(refs) => {
           identity.current = null; setMemory(refs); setError(null); remember(selected, duration, null, refs);
         }} />}
-      <p className="setup-capability-note"><Icon name="info" size={14} />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
+      <p className="m-0 flex items-start gap-2 border-t border-line-quiet pt-4 text-12 leading-[1.6] text-ink-secondary"><Icon name="info" size={14} className="mt-1" />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
       {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
-        actions={needsSources ? <Link className="btn btn-secondary" href={sourcesHref}>查看岗位学习资料</Link> : null}>{error}</ErrorNotice> : null}
-      {receipt ? <p className="setup-draft-status" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
-        <Link href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
+        actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位学习资料</Link></Button> : null}>{error}</ErrorNotice> : null}
+      {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
+        <Link className="ml-auto" href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
       </section>
-      <aside className="setup-context" aria-label="当前岗位与准备重点">
-        <h2>本次目标岗位</h2>
-        <div className="setup-role-title"><strong>{role.title}</strong>{role.company ? <span>{role.company}</span> : null}</div>
-        <div className="setup-context-meta"><span>岗位版本 {role.revision} · 背景版本 {profileRevision}</span><Link href={profileHref}>查看个人背景</Link></div>
+      <aside className="grid min-w-0 items-start gap-5 pt-5 pb-6 [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
+        <h2 className="m-0 text-16 font-(--weight-section) text-ink">本次目标岗位</h2>
+        <div className="grid min-w-0 gap-1"><strong className="text-20 font-(--weight-title) [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-14 text-ink-secondary">{role.company}</span> : null}</div>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-12 text-ink-secondary"><span>岗位版本 {role.revision} · 背景版本 {profileRevision}</span><Link href={profileHref}>查看个人背景</Link></div>
         <section aria-labelledby="setup-focus-heading">
-          <h2 id="setup-focus-heading">本次准备重点</h2>
-          {focus.length ? <ul className="setup-focus-list">{focus.slice(0, 4).map((item) => <li key={item.line}>
-            <span>{item.text}</span>
-            <small>{item.selfReport === "has_experience" ? "已补充相关经历"
+          <h2 className="m-0 text-16 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
+          {focus.length ? <ul className="mt-3 grid gap-0 border-t border-line-quiet p-0">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 gap-1 border-b border-line-quiet py-3 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
+            <span className="min-w-0">{item.text}</span>
+            <small className="text-12 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
               : item.selfReport === "no_experience" ? "标记为暂未做过"
               : item.selfReport === "unsure" ? "标记为暂不确定"
               : item.status === "related_background" ? "个人背景有提及" : "个人背景待补充"}</small>
-          </li>)}</ul> : <p className="setup-focus-empty">请先在目标岗位补充岗位要求。</p>}
-          <div className="setup-context-links">
+          </li>)}</ul> : <p className="mt-3 mb-0 text-13 text-ink-muted">请先在目标岗位补充岗位要求。</p>}
+          <div className="mt-3 flex flex-wrap gap-3 text-13">
             <Link href={`/roles/${encodeURIComponent(role.id)}`}>查看岗位对照</Link>
             <Link href={sourcesHref}>查看岗位学习资料</Link>
           </div>

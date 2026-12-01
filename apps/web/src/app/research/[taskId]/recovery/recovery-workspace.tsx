@@ -15,7 +15,10 @@ import TaskNotice from "../../../../lib/task-notice";
 import { summarizeStatus } from "../../../../lib/task-summary";
 import { ApiError, fetchProfilePlan, fetchResearchStatus, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
-import "../../research-flow.css";
+import { Button } from "../../../../components/ui/shadcn";
+
+const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -28,7 +31,7 @@ function failureMessage(error: unknown): string {
 
 export default function RecoveryWorkspace({ taskId }: { taskId: string }) {
   const validId = normalizeTaskId(taskId);
-  if (!validId) return <div className="research-flow"><ErrorNotice title="任务链接无效">请回到<Link href="/research/history">准备任务</Link>重新打开。</ErrorNotice></div>;
+  if (!validId) return <div className={FLOW}><ErrorNotice title="任务链接无效">请回到<Link href="/research/history">准备任务</Link>重新打开。</ErrorNotice></div>;
   return <RecoveryDetail key={validId} taskId={validId} />;
 }
 
@@ -61,36 +64,36 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   const roleId = samePlan ? plan.snapshot.preparation?.role_id : undefined;
   const newHref = roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}&new=1` : "/research/new";
 
-  return <div className="recovery-workspace research-flow">
-    <Link className="back-link" href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
+  return <div className={FLOW}>
+    <Link className={BACK_LINK} href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
     <TaskTabs taskId={taskId} reportAvailable={reportAvailable && fresh} />
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}
       subtitle={statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。" : status?.status === "queued" || status?.status === "running"
         ? "任务已进入执行流程。返回任务进展可自动查看更新，也可以在本页重新读取状态。"
         : summary?.detail ?? "正在核对当前任务与保存的方案。"}
-      actions={<><button className="btn btn-secondary" type="button" disabled={busy} onClick={() => void load()}><Icon name="refresh" size={14} />{busy ? "读取中…" : "重新读取状态"}</button>
-        <Link className="btn btn-secondary" href={`/research/${taskId}`}>返回任务进展</Link></>} />
+      actions={<><Button variant="secondary" type="button" disabled={busy} onClick={() => void load()}><Icon name="refresh" size={14} />{busy ? "读取中…" : "重新读取状态"}</Button>
+        <Button variant="secondary" asChild><Link href={`/research/${taskId}`}>返回任务进展</Link></Button></>} />
     {statusError ? <ErrorNotice title="状态读取没有完成">{statusError}</ErrorNotice> : null}
     {busy && !status ? <LoadingRegion label="正在读取任务与方案…" /> : null}
     {status ? <>
       <Panel title="本次准备" caption={statusError ? "上次成功读取的内容" : "保留原任务、已保存的进度和执行记录"}>
-        <div className="row"><StatusLabel value={status.status} /><strong>{status.goal}</strong></div>
+        <div className="flex flex-wrap items-center gap-3"><StatusLabel value={status.status} /><strong className="min-w-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{status.goal}</strong></div>
         <TaskNotice status={status} />
         <RetryFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
-        {unknown ? <div className="callout callout-warning recovery-notice"><strong>先核对本次执行</strong><p>保留本任务与已保存的进度。系统会核对能否继续发布；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
+        {unknown ? <div className="callout callout-warning"><strong>先核对本次执行</strong><p>保留本任务与已保存的进度。系统会核对能否继续发布；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
         <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />
-        {status.status === "paused" && !resumeAvailable ? <p className="tiny muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
+        {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
         <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
-        <div className="row">
-          {status.status === "waiting_user" ? <Link className="btn btn-primary" href={`/research/${taskId}/plan`}>查看待处理方案</Link> : null}
-          {reportAvailable && fresh ? <Link className="btn btn-primary" href={`/research/${taskId}/report`}>查看准备成果</Link> : null}
-          {samePlan && status.status !== "waiting_user" ? <Link className="btn btn-secondary" href={`/research/${taskId}/plan`}>查看任务方案</Link> : null}
-          {fresh && ["failed", "cancelled", "partial", "succeeded"].includes(status.status) ? <Link className="btn btn-secondary" href={newHref}>设置另一项准备</Link> : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {status.status === "waiting_user" ? <Button asChild><Link href={`/research/${taskId}/plan`}>查看待处理方案</Link></Button> : null}
+          {reportAvailable && fresh ? <Button asChild><Link href={`/research/${taskId}/report`}>查看准备成果</Link></Button> : null}
+          {samePlan && status.status !== "waiting_user" ? <Button variant="secondary" asChild><Link href={`/research/${taskId}/plan`}>查看任务方案</Link></Button> : null}
+          {fresh && ["failed", "cancelled", "partial", "succeeded"].includes(status.status) ? <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button> : null}
         </div>
-        {status.status === "failed" || status.status === "cancelled" ? <p className="tiny muted">本次没有生成准备成果。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
+        {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成准备成果。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
       </Panel>
       <TaskActivity taskId={taskId} version={status.version} />
-      <details className="technical-details"><summary>技术信息</summary><dl className="meta-grid recovery-meta">
+      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&_.meta-grid]:mt-3"><summary>技术信息</summary><dl className="meta-grid">
         <div><dt>任务编号</dt><dd className="mono">{taskId}</dd></div>
         <div><dt>当前运行</dt><dd className="mono">{status.current_run_id ?? "未返回"}</dd></div>
         <div><dt>任务版本</dt><dd>{status.version}</dd></div>

@@ -10,7 +10,10 @@ import { EmptyState, ErrorNotice, LoadingRegion } from "../../../../components/u
 import { fetchResearchReport, type ResearchReport } from "../../../../lib/research-api";
 import { evidenceForClaim } from "../../../../lib/report-view";
 import { normalizeTaskId } from "../../../../lib/task-session";
-import "../../research-flow.css";
+import { Button } from "../../../../components/ui/shadcn";
+
+const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
 
 type SourceGroup = {
   key: string;
@@ -74,29 +77,29 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
   }, [load, validId]);
 
   if (!validId) {
-    return <div className="research-flow"><ErrorNotice title="链接无效">{error}</ErrorNotice></div>;
+    return <div className={FLOW}><ErrorNotice title="链接无效">{error}</ErrorNotice></div>;
   }
 
   const groups = report ? groupSources(report) : [];
   const totalChunks = groups.reduce((sum, group) => sum + group.chunks, 0);
 
   return (
-    <div className="sources-workspace research-flow">
-      <Link className="back-link" href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
+    <div className={FLOW}>
+      <Link className={BACK_LINK} href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
-      <div className="page-head">
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-6 border-b border-line-quiet pb-4 max-md:items-start">
         <div>
-          <h1 className="page-title">本次任务的引用与原文</h1>
-          <p className="page-subtitle">
+          <h1 className="m-0 text-24 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere] max-md:text-20">本次任务的引用与原文</h1>
+          <p className="mt-2 mb-0 max-w-[62ch] text-14 leading-normal text-ink-secondary">
             下面按来源文件列出被结论引用的原文片段。条目数量直接来自报告引用，不是预先设定的资料库。
           </p>
         </div>
-        <div className="page-actions">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
           {report ? <StatusLabel label={`${groups.length} 个来源 · ${totalChunks} 条引用`} tone="blue" /> : null}
-          <Link className="btn btn-secondary" href={`/research/${validId}/report`}>返回报告</Link>
+          <Button variant="secondary" asChild className="max-md:w-full"><Link href={`/research/${validId}/report`}>返回报告</Link></Button>
         </div>
-      </div>
+      </header>
 
       {busy ? <LoadingRegion label="正在读取报告引用…" /> : null}
       {error ? <ErrorNotice title="来源列表不可用">{error}</ErrorNotice> : null}
@@ -114,12 +117,12 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           caption={group.commit ? `固定提交 ${group.commit}` : "提交未返回"}
           bodyFull
           headAction={group.link ? (
-            <a className="btn btn-secondary btn-sm" href={group.link} target="_blank" rel="noopener noreferrer">
+            <Button variant="secondary" size="sm" asChild><a href={group.link} target="_blank" rel="noopener noreferrer">
               打开源码<Icon name="external" size={12} />
-            </a>
+            </a></Button>
           ) : null}
         >
-          <div className="table-wrap">
+          <div className="overflow-auto">
             <table className="data">
               <thead>
                 <tr><th scope="col">结论</th><th scope="col">引用原文</th><th scope="col">行号</th></tr>
@@ -127,13 +130,13 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
               <tbody>
                 {group.claims.map((claim) => (
                   <tr key={`${claim.claimId}-${claim.line ?? claim.index}`}>
-                    <td><Link className="link-action" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link></td>
+                    <td><Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link></td>
                     <td>
                       {claim.quote
-                        ? <span className="row-sub source-quote">{claim.quote}</span>
-                        : <span className="tiny muted">—</span>}
+                        ? <span className="block mt-1 max-h-[144px] overflow-auto text-12 text-ink-muted [overflow-wrap:anywhere]">{claim.quote}</span>
+                        : <span className="text-12 text-ink-muted">—</span>}
                     </td>
-                    <td className="tiny muted nowrap">{claim.line ?? "未提供行号"}</td>
+                    <td className="text-12 whitespace-nowrap text-ink-muted">{claim.line ?? "未提供行号"}</td>
                   </tr>
                 ))}
               </tbody>

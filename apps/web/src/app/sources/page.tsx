@@ -12,6 +12,7 @@ import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-ap
 import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
 import { fetchTaskCatalog } from "../../lib/task-catalog";
+import { Button } from "../../components/ui/shadcn";
 import SourceCatalog from "./source-catalog";
 import "./sources.css";
 
@@ -103,23 +104,23 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <PageHeader
         title="学习资料"
         subtitle="查找面试准备所需的资料，保存有用的链接和笔记。"
-        actions={<button className="btn btn-primary" type="button" disabled={rows === null} onClick={() => setRefresh((value) => value + 1)}>刷新成果引用</button>}
+        actions={<Button type="button" disabled={rows === null} onClick={() => setRefresh((value) => value + 1)}>刷新成果引用</Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      {draftId ? <Link className="link-action" href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link> : null}
+      {draftId ? <Link className="link-action inline-flex min-h-(--touch-min) items-center" href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link> : null}
       <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
       <SourceCatalog />
-      <div className="source-history-heading">
-        <h2>成果引用过的资料</h2>
-        <Link href={savedHref} className="btn btn-secondary">管理我的收藏</Link>
+      <div className="mt-6 mb-4 flex items-center justify-between gap-4 border-b border-line pb-3 max-md:flex-col max-md:items-stretch max-md:gap-3">
+        <h2 className="m-0 text-18 text-ink">成果引用过的资料</h2>
+        <Button variant="secondary" asChild className="max-md:w-full max-md:justify-center"><Link href={savedHref}>管理我的收藏</Link></Button>
       </div>
-      <p className="tiny muted" role="status" aria-live="polite">{notice}</p>
+      <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>
 
       {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
       {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取成果引用"}>{error}</ErrorNotice> : null}
 
       {rows && !rows.length && !error ? (
-        <EmptyState title="还没有可汇总的资料" actions={<Link className="btn btn-primary" href={savedHref}>添加资料</Link>}>
+        <EmptyState title="还没有可汇总的资料" actions={<Button asChild><Link href={savedHref}>添加资料</Link></Button>}>
           你可以先保存自己的学习链接；准备任务完成后，成果引用也会汇总到这里。
         </EmptyState>
       ) : null}
@@ -129,7 +130,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
           <div className="toolbar">
             <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" />
             <span className="toolbar-spacer" />
-            <span className="tiny muted">最近 {scanned} 份成果 · {rows.length} 个来源</span>
+            <span className="text-12 text-ink-muted">最近 {scanned} 份成果 · {rows.length} 个来源</span>
           </div>
 
           <div className="table-wrap panel">
@@ -150,8 +151,8 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                       <span className="row-title mono">{row.file}</span>
                       <span className="row-sub">结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>
                     </td>
-                    <td className="tiny muted mono nowrap">{row.commit ? row.commit.slice(0, 12) : "未返回"}</td>
-                    <td className="tiny muted nowrap">{row.chunks} 条</td>
+                    <td className="mono whitespace-nowrap text-ink-muted">{row.commit ? row.commit.slice(0, 12) : "未返回"}</td>
+                    <td className="text-12 whitespace-nowrap text-ink-muted">{row.chunks} 条</td>
                     <td>
                       {row.tasks.slice(0, 2).map((task) => (
                         <Link className="link-action block-link" key={task.taskId} href={`/research/${task.taskId}/sources`}>
@@ -161,8 +162,8 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                     </td>
                     <td className="cell-actions">
                       {row.link
-                        ? <><a className="link-action" href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a>
-                          <button type="button" className="link-action" disabled={saving !== null} onClick={async () => {
+                        ? <><a className="link-action inline-flex items-center" href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a>
+                          <button type="button" className="link-action inline-flex items-center" disabled={saving !== null} onClick={async () => {
                             setSaving(row.key);
                             try {
                               await saveResource(crypto.randomUUID(), { expected_revision: 0, title: row.file.slice(0,160), url: row.link,
@@ -171,18 +172,18 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                             } catch (cause) { setNotice(resourceErrorMessage(cause)); }
                             finally { setSaving(null); }
                           }}>{saving === row.key ? "正在收藏…" : "收藏"}</button></>
-                        : <span className="tiny muted">无链接</span>}
+                        : <span className="text-12 text-ink-muted">无链接</span>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {!filtered.length ? <p className="panel-empty">按「{query}」没有匹配的来源文件。</p> : null}
+          {!filtered.length ? <p className="m-0 p-4 text-13 text-ink-muted">按「{query}」没有匹配的来源文件。</p> : null}
         </>
       ) : null}
 
-      <p className="tiny muted source-footnote">汇总当前工作区最近 12 份成果的引用。<Link href="/results">查看全部成果</Link></p>
+      <p className="mt-5 mb-0 border-t border-line-quiet pt-4 text-12 text-ink-muted">汇总当前工作区最近 12 份成果的引用。<Link className="text-action underline-offset-3" href="/results">查看全部成果</Link></p>
     </>
   );
 }

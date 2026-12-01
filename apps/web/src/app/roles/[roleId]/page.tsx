@@ -6,10 +6,11 @@ import { useParams } from "next/navigation";
 import PageHeader, { Panel } from "../../../components/ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import SideDrawer from "../../../components/ui/overlays";
+import { Button, Textarea } from "../../../components/ui/shadcn";
 import { RoleApiError, roleContextMatches, roleDiscoverySourceName, roleSourceLines, type RequirementDecisionStatus, type RolePreparationContext, type RoleRecord, type RoleRequirementDecision, fetchRolePreparationContext, fetchRoles, saveRoleRequirementDecision } from "../../../lib/roles-api";
-import "./role-detail.css";
 
 const REQUIREMENT_PREVIEW_COUNT = 5;
+const SOURCE_TRIGGER = "inline-flex min-h-7 cursor-pointer items-center border-0 bg-transparent p-0 text-left text-13 text-action underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action max-md:min-h-(--touch-min)";
 
 type SourceDrawerState = {
   roleId: string;
@@ -98,49 +99,49 @@ export default function RolePreparationPage() {
     : "逐项对照岗位要求与你已保存的个人背景，确定下一步准备重点。";
   const visibleRequirements = showAllRequirements ? comparison?.requirements ?? [] : comparison?.requirements.slice(0, REQUIREMENT_PREVIEW_COUNT) ?? [];
 
-  return <div className="role-match-page role-detail-page">
+  return <div className="min-w-0">
     <PageHeader eyebrow={<Link href="/roles">返回目标岗位</Link>} title={role?.title ?? "岗位匹配与能力差距"}
       subtitle={roleSubtitle}
       actions={role ? <>
-        {role.source_url ? <a className="btn btn-secondary" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a> : null}
-        <Link className="link-action" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>查看准备计划</Link>
-        <Link className="btn btn-primary" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link>
+        {role.source_url ? <Button variant="secondary" asChild><a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a></Button> : null}
+        <Button variant="link" asChild className="self-center"><Link href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>查看准备计划</Link></Button>
+        <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button>
       </> : undefined} />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
-    {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Link className="btn btn-primary" href={profileHref}>完善个人背景</Link>}>
+    {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>
       保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
     </EmptyState> : null}
-    {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Link className="btn btn-secondary" href="/roles">返回目标岗位</Link>}>
+    {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>
       该岗位可能已归档或已删除，请从目标岗位列表重新选择。
     </ErrorNotice> : null}
-    {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<button className="btn btn-secondary" type="button" onClick={() => void load()}>重试</button>}>
+    {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重试</Button>}>
       岗位或背景服务暂时无法连接。现有资料没有被更改。
     </ErrorNotice> : null}
-    {!loading && role && comparison && currentContext ? <div className="role-match-layout">
-      <nav className="role-match-index" aria-label="目标岗位">
-        <h2>目标岗位</h2>
-        {rolesError ? <p className="tiny muted">岗位列表暂不可用</p> : null}
+    {!loading && role && comparison && currentContext ? <div className="grid grid-cols-1 items-start gap-5">
+      <nav className="flex items-center gap-2 overflow-x-auto border-b border-line pb-2" aria-label="目标岗位">
+        <h2 className="mr-2 flex-none text-16 text-ink max-lg:text-14">目标岗位</h2>
+        {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用</p> : null}
         {roles?.filter((item) => !item.archived).map((item) => <Link
-          className="role-match-index-item"
+          className="grid min-w-45 flex-[0_1_250px] gap-1 border-b-2 border-b-transparent px-3 py-2 text-ink no-underline hover:bg-surface-row data-[active=true]:border-b-action data-[active=true]:text-action-text max-lg:min-w-40 max-lg:px-2"
           data-active={item.id === role.id ? "true" : "false"}
           href={"/roles/" + encodeURIComponent(item.id)}
           key={item.id}
           aria-current={item.id === role.id ? "page" : undefined}
         >
-          <strong>{item.title}</strong>
-          <span>{[item.company, item.location].filter(Boolean).join(" · ") || "公司与地点待补充"}</span>
+          <strong className="text-14 leading-[1.35]">{item.title}</strong>
+          <span className="text-13 text-ink-secondary">{[item.company, item.location].filter(Boolean).join(" · ") || "公司与地点待补充"}</span>
         </Link>)}
-        <Link className="role-match-add" href="/roles">管理目标岗位</Link>
+        <Link className="ml-auto flex-none text-13 font-semibold text-action underline-offset-3 max-md:inline-flex max-md:min-h-(--touch-min) max-md:items-center" href="/roles">管理目标岗位</Link>
       </nav>
 
-      <div className="role-match-main layout-duo">
+      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5 max-md:grid-cols-1">
         <Panel title="岗位要求与个人背景"
           caption="「未提及」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充背景后重新打开本页即可更新。"
-          headAction={<div className="role-match-source-actions">
-            <button className="role-source-trigger" type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
-            {role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
+          headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
+            <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
+            {role.source_url ? <a className="text-13 text-action underline-offset-3" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
           </div>}>
-        {comparison.requirements.length ? <section className="role-requirement-list" aria-label="岗位要求与个人背景逐项对照">
+        {comparison.requirements.length ? <section className="mt-3" aria-label="岗位要求与个人背景逐项对照">
           {visibleRequirements.map((item) => {
             const mentioned = item.skill_coverage?.filter((skill) => skill.mentioned).map((skill) => skill.name) ?? [];
             const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name) ?? [];
@@ -149,10 +150,10 @@ export default function RolePreparationPage() {
               : item.priority === "unspecified" ? "未标注优先级" : null;
             const decision = decisions.get(item.line);
             const sourceLine = item.source_line && item.source_text ? item.source_line : null;
-            return <article className="role-requirement-row" key={item.line}>
-              <div className="role-requirement-copy">
+            return <article className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-6 border-b border-line py-4 max-lg:grid-cols-1 max-lg:gap-3" key={item.line}>
+              <div className="min-w-0">
                 <button
-                  className="role-source-trigger"
+                  className={SOURCE_TRIGGER}
                   type="button"
                   aria-label={"查看岗位要求 " + item.line + (sourceLine ? "，原文第 " + sourceLine + " 行" : "")}
                   onClick={() => setSourceDrawer({
@@ -164,17 +165,17 @@ export default function RolePreparationPage() {
                 >
                   岗位要求 {item.line}{sourceLine ? " · 原文第 " + sourceLine + " 行" : ""}
                 </button>
-                {priority ? <span className="role-requirement-priority">{priority}</span> : null}
-                <p>{item.text}</p>
+                {priority ? <span className="mt-1 block text-12 text-ink-secondary">{priority}</span> : null}
+                <p className="mt-1 mb-0 leading-[1.7] whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{item.text}</p>
               </div>
-              <div className={"role-requirement-match " + (item.status === "related_background" ? "is-related" : "is-unknown")}>
-                <strong>{mentioned.length && unmentioned.length ? "个人背景提及部分要求" : item.status === "related_background" ? "个人背景中找到相关经历" : "个人背景暂未提及"}</strong>
-                {mentioned.length ? <p>已提及：{mentioned.join("、")}</p> : null}
-                {unmentioned.length ? <p>未提及：{unmentioned.join("、")}</p> : null}
-                {item.profile_entries.length ? <ul>{item.profile_entries.map((entry) => <li key={entry.id}>
-                  <Link href={profileHref}>{entry.title}</Link>
-                  {entry.excerpt ? <details className="role-profile-excerpt"><summary>查看相关内容</summary><p>{entry.excerpt}</p></details> : null}
-                </li>)}</ul> : <p>可补充个人背景后再次查看</p>}
+              <div className="min-w-0 self-start text-ink-secondary [overflow-wrap:anywhere]">
+                <strong className="text-14">{mentioned.length && unmentioned.length ? "个人背景提及部分要求" : item.status === "related_background" ? "个人背景中找到相关经历" : "个人背景暂未提及"}</strong>
+                {mentioned.length ? <p className="mt-1 mb-0 text-13">已提及：{mentioned.join("、")}</p> : null}
+                {unmentioned.length ? <p className="mt-1 mb-0 text-13">未提及：{unmentioned.join("、")}</p> : null}
+                {item.profile_entries.length ? <ul className="m-0 mt-2 flex flex-wrap list-none gap-x-4 gap-y-2 p-0">{item.profile_entries.map((entry) => <li key={entry.id}>
+                  <Link className="text-action underline underline-offset-3" href={profileHref}>{entry.title}</Link>
+                  {entry.excerpt ? <details className="mt-1 max-w-[46ch] leading-[1.55] whitespace-pre-wrap text-ink"><summary className="cursor-pointer">查看相关内容</summary><p className="m-0">{entry.excerpt}</p></details> : null}
+                </li>)}</ul> : <p className="mt-1 mb-0 text-13">可补充个人背景后再次查看</p>}
               </div>
               {decision ? <RequirementDecisionEditor
                 key={role.id + ":" + decision.requirement_sha256}
@@ -188,20 +189,20 @@ export default function RolePreparationPage() {
         </section> : <EmptyState title="岗位描述中暂未识别到逐项要求">
           可编辑目标岗位，补充清晰的岗位职责和要求后再查看匹配。
         </EmptyState>}
-        {comparison.requirements.length > REQUIREMENT_PREVIEW_COUNT ? <div className="role-detail-list-toggle">
-          <button className="role-source-trigger" type="button" aria-expanded={showAllRequirements}
+        {comparison.requirements.length > REQUIREMENT_PREVIEW_COUNT ? <div className="mt-3">
+          <button className={SOURCE_TRIGGER} type="button" aria-expanded={showAllRequirements}
             onClick={() => setShowAllRequirements((value) => !value)}>
             {showAllRequirements ? "收起要求列表" : "查看全部 " + comparison.requirements.length + " 项要求"}
           </button>
         </div> : null}
         </Panel>
 
-        <aside className="role-detail-side">
+        <aside className="grid min-w-0 gap-5 [&>*]:min-w-0">
         {focus.length ? <Panel title="本次建议准备重点" headAction={<Link className="section-link" href={profileHref}>补充个人背景</Link>}>
-          <div className="role-preparation-focus">
-          <ul>{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对可用于说明"}「{item.text}」{item.practice ? "" : "的经历"}</li>)}</ul>
-          <div className="role-match-source-actions">
-            <Link href={"/sources?" + new URLSearchParams({ roleId: role.id })}>查找学习资料</Link>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+          <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对可用于说明"}「{item.text}」{item.practice ? "" : "的经历"}</li>)}</ul>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link className="text-action underline-offset-3" href={"/sources?" + new URLSearchParams({ roleId: role.id })}>查找学习资料</Link>
           </div>
           </div>
         </Panel> : null}
@@ -263,42 +264,43 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
     }
   }
 
-  return <div className="role-decision">
-    {decision.status ? <div className="role-decision-summary">
+  return <div className="col-[1/-1] min-w-0 text-13">
+    {decision.status ? <div className="border-l-2 border-line-strong pl-3 [overflow-wrap:anywhere]">
       <strong>{DECISION_LABELS[decision.status]}</strong>
-      {decision.detail ? <p>{decision.detail}</p> : null}
-    </div> : decision.revision > 0 ? <p className="role-decision-stale">岗位或背景已更新，请重新确认。</p> : null}
-    <details className="role-decision-editor" ref={details}>
-      <summary>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</summary>
+      {decision.detail ? <p className="mt-1 mb-2 whitespace-pre-wrap">{decision.detail}</p> : null}
+    </div> : decision.revision > 0 ? <p className="mt-0 mb-2 text-ink-secondary">岗位或背景已更新，请重新确认。</p> : null}
+    <details className="rounded-control open:border open:border-line open:p-3" ref={details}>
+      <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center text-action max-md:min-h-(--touch-min)">{decision.is_current ? "编辑我的情况" : "补充我的情况"}</summary>
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-        <fieldset disabled={saving}>
-          <legend>这项要求你有相关经历吗？</legend>
-          <div className="role-decision-options">
+        <fieldset disabled={saving} className="m-1 mb-3 min-w-0 border-0 p-0">
+          <legend className="p-0 font-semibold">这项要求你有相关经历吗？</legend>
+          <div className="my-1 flex flex-wrap gap-x-4 gap-y-1">
             {(Object.entries(DECISION_LABELS) as [RequirementDecisionStatus, string][]).map(([value, label]) => (
-              <label key={value}>
+              <label key={value} className="flex min-h-8 items-center gap-1 max-md:min-h-(--touch-min)">
                 <input type="radio" name={"role-decision-" + decision.requirement_line} checked={status === value}
+                  className="size-4 flex-none accent-action max-md:size-4.5"
                   onChange={() => setStatus(value)} />
                 {label}
               </label>
             ))}
           </div>
-          {status ? <label className="role-decision-detail">
+          {status ? <label className="grid max-w-[560px] gap-1">
             <span>{status === "has_experience" ? "简单描述你做过的事" : "补充说明（选填）"}</span>
-            <textarea rows={3} maxLength={4000} value={detail} onChange={(event) => setDetail(event.target.value)}
-              required={status === "has_experience"} />
+            <Textarea rows={3} maxLength={4000} value={detail} onChange={(event) => setDetail(event.target.value)}
+              className="min-h-24 resize-y text-13" required={status === "has_experience"} />
           </label> : null}
         </fieldset>
-        <button className="btn btn-secondary" type="submit"
+        <Button variant="secondary" type="submit"
           disabled={saving || !status || (status === "has_experience" && !detail.trim())}>
           {saving ? "正在保存…" : "保存我的情况"}
-        </button>
+        </Button>
       </form>
     </details>
-    {notice === "saved" ? <p className="role-decision-notice" role="status">已保存</p> : null}
-    {notice === "retry" ? <p className="role-decision-notice" role="alert">暂时无法确认保存结果，请重试。</p> : null}
-    {notice === "refresh" || notice === "conflict" ? <div className="role-decision-notice" role="alert">
-      <p>{notice === "refresh" ? "已保存，请重新读取查看结果。" : "岗位、背景或记录已更新，请重新读取后再确认。"}</p>
-      <button type="button" className="role-source-trigger" onClick={onReload}>重新读取</button>
+    {notice === "saved" ? <p className="mt-1 mb-0 text-ink-secondary" role="status">已保存</p> : null}
+    {notice === "retry" ? <p className="mt-1 mb-0 text-ink-secondary" role="alert">暂时无法确认保存结果，请重试。</p> : null}
+    {notice === "refresh" || notice === "conflict" ? <div className="mt-1 text-ink-secondary" role="alert">
+      <p className="m-0 mb-1">{notice === "refresh" ? "已保存，请重新读取查看结果。" : "岗位、背景或记录已更新，请重新读取后再确认。"}</p>
+      <button type="button" className={SOURCE_TRIGGER} onClick={onReload}>重新读取</button>
     </div> : null}
   </div>;
 }
@@ -316,6 +318,16 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
   onClose: () => void;
 }) {
   const sourceLines = roleSourceLines(role.description);
+  const meta: Array<[string, string]> = [
+    ["岗位", role.title],
+    ["公司", role.company ?? "未填写"],
+    ["版本", "第 " + role.revision + " 版"],
+  ];
+  if (role.discovery_provider) meta.push(["招聘平台", roleDiscoverySourceName(role.discovery_provider)]);
+  if (role.fetched_at) meta.push(["收录时间", formatSourceTime(role.fetched_at)]);
+  if (role.published_at) meta.push(["发布时间", formatSourceTime(role.published_at)]);
+  if (role.availability === "listed_at_fetch") meta.push(["收录时状态", "可见于来源"]);
+  meta.push(["定位", selectedLine ? "原文第 " + selectedLine + " 行" : "完整岗位原文"]);
   return <SideDrawer
     open={open}
     title="岗位原文"
@@ -323,41 +335,36 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
     labelledBy="role-source-drawer-title"
     onClose={onClose}
     footer={role.source_url
-      ? <a className="btn btn-primary" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a>
-      : <span className="tiny muted">该岗位没有可访问的招聘原页链接</span>}
+      ? <Button asChild><a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a></Button>
+      : <span className="text-12 text-ink-muted">该岗位没有可访问的招聘原页链接</span>}
   >
-    <dl className="meta-grid role-source-meta">
-      <div><dt>岗位</dt><dd>{role.title}</dd></div>
-      <div><dt>公司</dt><dd>{role.company ?? "未填写"}</dd></div>
-      <div><dt>版本</dt><dd>第 {role.revision} 版</dd></div>
-      {role.discovery_provider ? <div><dt>招聘平台</dt><dd>{roleDiscoverySourceName(role.discovery_provider)}</dd></div> : null}
-      {role.fetched_at ? <div><dt>收录时间</dt><dd><time dateTime={role.fetched_at}>{formatSourceTime(role.fetched_at)}</time></dd></div> : null}
-      {role.published_at ? <div><dt>发布时间</dt><dd><time dateTime={role.published_at}>{formatSourceTime(role.published_at)}</time></dd></div> : null}
-      {role.availability === "listed_at_fetch" ? <div><dt>收录时状态</dt><dd>可见于来源</dd></div> : null}
-      <div><dt>定位</dt><dd>{selectedLine ? "原文第 " + selectedLine + " 行" : "完整岗位原文"}</dd></div>
+    <dl className="m-0 mb-6 grid grid-cols-1">
+      {meta.map(([label, value]) => <div key={label} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-3 py-2">
+        <dt className="text-12 whitespace-normal text-ink-muted [overflow-wrap:anywhere]">{label}</dt><dd className="m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]">{value}</dd>
+      </div>)}
     </dl>
-    {selectedLine && selectedSourceText ? <section className="role-source-selected" aria-label="当前岗位要求原文">
-      <h3>当前定位</h3>
-      <p className="role-source-requirement">{requirementText}</p>
-      <ol className="role-source-line-list" start={selectedLine}>
-        <li className="role-source-line is-current" data-source-line={selectedLine}>
-          <span>原文第 {selectedLine} 行</span>
-          <pre>{selectedSourceText}</pre>
+    {selectedLine && selectedSourceText ? <section className="[overflow-wrap:anywhere]" aria-label="当前岗位要求原文">
+      <h3 className="m-0 mb-2 text-16 text-ink">当前定位</h3>
+      <p className="m-0 mb-3 leading-[1.6] text-ink-secondary">{requirementText}</p>
+      <ol className="m-0 grid gap-2 list-none p-0" start={selectedLine}>
+        <li className="grid grid-cols-[86px_minmax(0,1fr)] gap-2 border-l-2 border-action bg-action-tint px-2 py-2" data-source-line={selectedLine}>
+          <span className="text-12 text-ink-secondary">原文第 {selectedLine} 行</span>
+          <pre className="m-0 font-[inherit] text-13 leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{selectedSourceText}</pre>
         </li>
       </ol>
     </section> : null}
-    <section className="role-source-full" aria-label="完整岗位原文">
-      <h3>完整岗位原文</h3>
-      <ol className="role-source-line-list">
+    <section className="mt-6 [overflow-wrap:anywhere]" aria-label="完整岗位原文">
+      <h3 className="m-0 mb-2 text-16 text-ink">完整岗位原文</h3>
+      <ol className="m-0 grid gap-2 list-none p-0">
         {sourceLines.map((line, index) => {
           const lineNumber = index + 1;
           return <li
-            className={"role-source-line" + (lineNumber === selectedLine ? " is-current" : "")}
+            className={"grid grid-cols-[86px_minmax(0,1fr)] gap-2 border-l-2 px-2 py-2 " + (lineNumber === selectedLine ? "border-action bg-action-tint" : "border-transparent")}
             data-source-line={lineNumber}
             key={lineNumber}
           >
-            <span>第 {lineNumber} 行</span>
-            <pre>{line}</pre>
+            <span className="text-12 text-ink-secondary">第 {lineNumber} 行</span>
+            <pre className="m-0 font-[inherit] text-13 leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{line}</pre>
           </li>;
         })}
       </ol>

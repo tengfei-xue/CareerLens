@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import PageHeader, { Panel } from "../../components/ui/page-header";
-import "./memory.css";
 import { CapabilityGap } from "../../components/ui/status";
 import StatusLabel from "../../components/ui/status";
 import { CheckboxRow, SelectField, Switch, TextAreaField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import { Button } from "../../components/ui/shadcn";
 import {
   acceptMemorySuggestion, correctMemory, deleteMemory, dismissMemorySuggestion, fetchMemory, fetchMemorySuggestions,
   invalidateMemory, saveMemory, fetchMemoryReuse, saveMemoryReuse, MemoryApiError,
@@ -227,10 +227,10 @@ export default function MemoryPage() {
   }
 
   const editor = (
-    <div id="memory-fact-editor" className="memory-fact-editor">
+    <div id="memory-fact-editor" className="min-w-0 scroll-mt-[calc(var(--topbar-height)+var(--space-4))]">
       <Panel title={editing ? "纠正这条事实" : "添加一条背景事实"} caption="保存只代表你的自述，不代表经过核验">
         <form onSubmit={save}>
-          <fieldset className="field-set" disabled={busy}>
+          <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled={busy}>
             <legend className="visually-hidden">背景事实编辑</legend>
             <TextAreaField
               id="memory-statement"
@@ -243,7 +243,7 @@ export default function MemoryPage() {
               placeholder="例如：用 FastAPI 做过两年后端服务"
               onChange={(event) => { setStatement(event.target.value); setConfirmed(false); }}
             />
-            <div className="form-grid">
+            <div className="grid min-w-0 grid-cols-1 gap-4 [&>*]:min-w-0">
               <SelectField
                 id="memory-evidence"
                 label="事实状态"
@@ -254,8 +254,8 @@ export default function MemoryPage() {
                 <option value="insufficient">证据不足</option>
               </SelectField>
             </div>
-            <details className="disclosure" open={Boolean(excerpt)}>
-              <summary>附原文片段（可选）</summary>
+            <details className="mt-4" open={Boolean(excerpt)}>
+              <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center text-12 text-ink-muted hover:text-ink open:mb-3 max-md:min-h-(--touch-min)">附原文片段（可选）</summary>
               <TextAreaField
                 id="memory-excerpt"
                 label="原文片段"
@@ -269,11 +269,11 @@ export default function MemoryPage() {
             <CheckboxRow checked={confirmed} onChange={setConfirmed}>
               我已核对这段资料，并明确确认保存。保存只代表你的自述，不代表经过核验。
             </CheckboxRow>
-            <div className="row submit-bar-inline">
-              <button className="btn btn-primary" type="submit" disabled={!confirmed}>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-quiet pt-4">
+              <Button type="submit" disabled={!confirmed}>
                 {editing ? "确认纠正并保存" : "确认保存事实"}
-              </button>
-              {editing ? <button className="btn btn-quiet" type="button" onClick={reset}>取消纠正</button> : null}
+              </Button>
+              {editing ? <Button variant="quiet" type="button" onClick={reset}>取消纠正</Button> : null}
             </div>
           </fieldset>
         </form>
@@ -286,7 +286,7 @@ export default function MemoryPage() {
       <PageHeader
         title="长期记忆"
         subtitle="保存已确认的经历，需要时可在后续任务中选用。"
-        actions={<a className="btn btn-primary" href="#memory-fact-editor">确认保存事实</a>}
+        actions={<Button asChild><a href="#memory-fact-editor">确认保存事实</a></Button>}
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
@@ -294,61 +294,61 @@ export default function MemoryPage() {
 
       {disabled ? (
         <Panel title="用户已确认的记忆">
-          <EmptyState title="当前没有已确认的记忆" actions={<Link className="btn btn-primary" href="/profile">改用本机背景草稿</Link>}>
+          <EmptyState title="当前没有已确认的记忆" actions={<Button asChild><Link href="/profile">改用本机背景草稿</Link></Button>}>
             长期记忆当前不可用。你仍可在个人背景中维护经历。
           </EmptyState>
         </Panel>
       ) : null}
 
       {!disabled ? (
-        <div className="layout-duo memory-layout">
-          <div className="memory-secondary">{editor}</div>
-          <div className="memory-primary">
+        <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>*]:min-w-0">
+          <div>{editor}</div>
+          <div>
             <Panel
               title="用户已确认的记忆"
               caption={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "服务端记忆事实"}
-              headAction={<button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新资料</button>}
+              headAction={<Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新资料</Button>}
             >
               {busy && !loaded ? <LoadingRegion label="正在读取记忆事实…" /> : null}
               {!loaded && !busy ? <ErrorNotice>暂时无法读取已保存的记忆，请刷新资料后重试。</ErrorNotice> : null}
               {loaded && !facts.length && !busy ? <EmptyState title="还没有保存的背景事实">保存一条你确认过的经历后，它会显示在这里。</EmptyState> : null}
-              <ul className="memory-list">
+              <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
                 {facts.map((item) => (
-                  <li key={item.id} className="memory-fact" data-state={factState(item)}>
-                    <p className="memory-fact-statement">{item.statement}</p>
-                    {item.excerpt ? <blockquote><p>{item.excerpt}</p></blockquote> : null}
-                    <p className="memory-fact-meta">
+                  <li key={item.id} className="min-w-0 border-b border-line-quiet py-4 data-[state=已失效]:text-ink-secondary data-[state=已过期]:text-ink-secondary" data-state={factState(item)}>
+                    <p className="m-0 text-14 leading-[1.6] text-ink [overflow-wrap:anywhere]">{item.statement}</p>
+                    {item.excerpt ? <blockquote className="mt-2 mb-0 border-l-2 border-line-strong pl-3 text-12 leading-[1.6] text-ink-secondary"><p className="m-0">{item.excerpt}</p></blockquote> : null}
+                    <p className="mt-2 mb-0 flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
                       <StatusLabel
                         label={factState(item)}
                         tone={factState(item) === "有效" ? "green" : factState(item) === "已过期" ? "amber" : "gray"}
                       />
-                      <span className="tiny muted">{item.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
-                      <span className="tiny muted" title={item.provenance_kind}>来源：{FACT_PROVENANCE[item.provenance_kind]}</span>
-                      <span className="tiny muted">版本 {item.revision}</span>
-                      <span className="tiny muted" title={`确认于 ${date(item.confirmed_at)}`}>更新于 {date(item.updated_at)}</span>
-                      {item.expires_at ? <span className="tiny muted">到期 {date(item.expires_at)}</span> : null}
+                      <span className="text-12 text-ink-muted">{item.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
+                      <span className="text-12 text-ink-muted" title={item.provenance_kind}>来源：{FACT_PROVENANCE[item.provenance_kind]}</span>
+                      <span className="text-12 text-ink-muted">版本 {item.revision}</span>
+                      <span className="text-12 text-ink-muted" title={`确认于 ${date(item.confirmed_at)}`}>更新于 {date(item.updated_at)}</span>
+                      {item.expires_at ? <span className="text-12 text-ink-muted">到期 {date(item.expires_at)}</span> : null}
                     </p>
                     {item.last_used_at && item.last_used_task_id ? (
-                      <p className="memory-fact-last-used">
+                      <p className="mt-2 mb-0 flex flex-wrap items-baseline gap-2 text-12 text-ink-secondary [overflow-wrap:anywhere]">
                         最近用于准备任务 <Link href={`/research/${item.last_used_task_id}`} prefetch={false}>查看任务</Link>
                         <time dateTime={item.last_used_at}>{date(item.last_used_at)}</time>
                       </p>
-                    ) : <p className="memory-fact-last-used muted">尚无实际使用记录</p>}
-                    <div className="memory-fact-actions">
-                      <button type="button" className="link-action" disabled={busy} onClick={() => edit(item)}>纠正事实</button>
-                      <button type="button" className="link-action" disabled={busy || item.status === "invalidated"} onClick={() => setDecision({ fact: item, action: "invalidate" })}>使其失效</button>
-                      <button type="button" className="link-action is-danger" disabled={busy} onClick={() => setDecision({ fact: item, action: "delete" })}>删除正文</button>
+                    ) : <p className="mt-2 mb-0 text-12 text-ink-muted">尚无实际使用记录</p>}
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                      <button type="button" className="link-action inline-flex min-h-(--touch-min) items-center max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy} onClick={() => edit(item)}>纠正事实</button>
+                      <button type="button" className="link-action inline-flex min-h-(--touch-min) items-center max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy || item.status === "invalidated"} onClick={() => setDecision({ fact: item, action: "invalidate" })}>使其失效</button>
+                      <button type="button" className="link-action is-danger inline-flex min-h-(--touch-min) items-center max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy} onClick={() => setDecision({ fact: item, action: "delete" })}>删除正文</button>
                     </div>
                     {decision?.fact.id === item.id ? (
-                      <div className="memory-decision" role="group" aria-label="确认资料变更">
-                        <p>{decision.action === "delete"
+                      <div className="mt-3 bg-danger-tint p-3 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" role="group" aria-label="确认资料变更">
+                        <p className="m-0">{decision.action === "delete"
                           ? "这将永久删除当前记忆的正文与原文片段。已有任务中的资料、报告和备份仍保留。"
                           : "失效后无法在新任务中选择这条记忆。已确认的任务仍保留原资料。"}</p>
-                        <div className="row">
-                          <button type="button" className={decision.action === "delete" ? "btn btn-danger btn-sm" : "btn btn-primary btn-sm"} disabled={busy} onClick={() => void decide()}>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Button type="button" variant={decision.action === "delete" ? "destructive" : "default"} size="sm" disabled={busy} onClick={() => void decide()}>
                             {decision.action === "delete" ? "确认删除正文" : "确认失效"}
-                          </button>
-                          <button type="button" className="btn btn-quiet btn-sm" disabled={busy} onClick={() => setDecision(null)}>取消</button>
+                          </Button>
+                          <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => setDecision(null)}>取消</Button>
                         </div>
                       </div>
                     ) : null}
@@ -356,21 +356,21 @@ export default function MemoryPage() {
                 ))}
               </ul>
               {page > 0 || facts.length >= 20 ? (
-                <nav className="row memory-pagination" aria-label="背景资料分页">
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={busy || page === 0} onClick={() => void perform(() => load(page - 1))}>上一页</button>
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={busy || facts.length < 20} onClick={() => void perform(() => load(page + 1))}>下一页</button>
+                <nav className="mt-4 flex flex-wrap items-center gap-2" aria-label="背景资料分页">
+                  <Button variant="secondary" size="sm" type="button" disabled={busy || page === 0} onClick={() => void perform(() => load(page - 1))}>上一页</Button>
+                  <Button variant="secondary" size="sm" type="button" disabled={busy || facts.length < 20} onClick={() => void perform(() => load(page + 1))}>下一页</Button>
                 </nav>
               ) : null}
               <CapabilityGap>
                 关闭复用会阻止新的选用操作。已确认的任务不受影响。
               </CapabilityGap>
-              <div className="memory-reuse-control">
+              <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4 [overflow-wrap:anywhere] max-md:items-start">
                 <span>复用已确认的记忆</span>
                 <Switch label="复用已确认的记忆" checked={reuse?.enabled ?? false}
                   disabled={busy || !reuse} onChange={changeReuse} />
               </div>
               {reuseError ? <ErrorNotice actions={
-                <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</button>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
               }>{reuseError}</ErrorNotice> : null}
             </Panel>
           </div>
@@ -378,34 +378,34 @@ export default function MemoryPage() {
       ) : null}
       {!disabled && loaded ? (
         <Panel title="待审核建议" caption="确认后才会加入长期记忆。" headAction={
-          <button className="btn btn-secondary btn-sm" type="button" disabled={busy}
+          <Button variant="secondary" size="sm" type="button" disabled={busy}
             aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
               setSuggestions(null);
               setSuggestionError(false);
               setIncludeTaskAnswers((value) => !value);
             }}>
             {includeTaskAnswers ? "收起任务经历建议" : "查看任务经历建议"}
-          </button>
+          </Button>
         }>
           <div id="memory-suggestion-results">
           {suggestionError ? (
             <ErrorNotice title="暂时无法读取建议" actions={
-              <button className="btn btn-secondary btn-sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</button>
+              <Button variant="secondary" size="sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</Button>
             }>已确认的记忆仍可查看和编辑。</ErrorNotice>
           ) : !suggestions ? <LoadingRegion label="正在读取记忆建议…" />
             : !suggestions.suggestions.length ? <EmptyState title="没有待审核的建议">来源内容更新后，新的建议会显示在这里。</EmptyState>
-            : <ul className="memory-list">
+            : <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
               {suggestions.suggestions.map((candidate) => (
-                <li key={candidate.id} className="memory-fact">
-                  <p className="memory-fact-statement">{candidate.statement}</p>
-                  <div className="memory-fact-meta">
-                    <span className="tiny muted">{SUGGESTION_SOURCE[candidate.source]}</span>
+                <li key={candidate.id} className="min-w-0 border-b border-line-quiet py-4 last:border-b-0">
+                  <p className="m-0 text-14 leading-[1.6] text-ink [overflow-wrap:anywhere]">{candidate.statement}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+                    <span className="text-12 text-ink-muted">{SUGGESTION_SOURCE[candidate.source]}</span>
                     <StatusLabel label="待审核" tone="amber" />
                     {candidate.source === "task_answer" && <Link href={`/research/${candidate.task_id}`} prefetch={false}>查看原任务</Link>}
                   </div>
-                  <div className="memory-fact-actions">
-                    <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</button>
-                    <button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</button>
+                  <div className="mt-3 flex flex-wrap gap-x-2 gap-y-4 max-md:[&>button]:flex-[1_1_auto] max-md:[&>button]:justify-center">
+                    <Button size="sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</Button>
+                    <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
                   </div>
                 </li>
               ))}

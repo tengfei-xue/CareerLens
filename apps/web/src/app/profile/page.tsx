@@ -4,9 +4,9 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
-import { LoadingRegion } from "../../components/ui/states";
+import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
-import "./profile.css";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "../../components/ui/shadcn";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
 
 import { normalizeTaskId } from "../../lib/task-session";
@@ -141,7 +141,7 @@ export default function ProfilePage({ searchParams }: {
   }
 
   return (
-    <div className="profile-page">
+    <div className="mx-auto max-w-(--measure-form) pb-16 max-md:pb-0">
       <PageHeader
         eyebrow={returnHref ? <Link href={returnHref} onNavigate={(event) => {
           if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
@@ -149,48 +149,52 @@ export default function ProfilePage({ searchParams }: {
         title="个人背景"
         subtitle="维护你的经历，让面试准备更贴合你。"
         actions={<>
-          <span className="profile-save-state" role="status">{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span>
-          <button className="btn btn-primary" type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</button>
-          <span className="profile-updated"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
-          <button className="btn btn-secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
+          <span className="text-13 whitespace-nowrap text-ink-muted max-md:whitespace-normal" role="status">{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span>
+          <Button type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</Button>
+          <span className="inline-flex items-center gap-1 text-12 whitespace-nowrap text-ink-secondary max-md:whitespace-normal"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
+          <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
-          </button>
+          </Button>
         </>}
       />
 
-      {error ? <div className="notice" role="alert">{error}<button type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</button></div> : null}
-      {notice ? <div className="notice" role="status">{notice}</div> : null}
+      {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</Button>}>{error}</ErrorNotice> : null}
+      {notice ? <p className="notice" role="status">{notice}</p> : null}
 
-      <fieldset className="profile-editable" disabled={saving}>
-      <section className="profile-section profile-basics" aria-labelledby="profile-basics">
-        <div className="profile-section-head"><h2 id="profile-basics">基本信息</h2><button className="btn btn-secondary" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}><Icon name="person" size={16} /> 编辑基本信息</button></div>
-        <dl><div><dt>所在城市</dt><dd>{draft?.basics.city || "尚未填写"}</dd></div><div><dt>求职方向</dt><dd>{draft?.basics.target || "尚未填写"}</dd></div><div className="profile-summary-line"><dt>职业概况</dt><dd>{draft?.basics.summary || "尚未填写"}</dd></div></dl>
+      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={saving}>
+      <section className="min-w-0 rounded-control border border-line bg-paper [overflow-wrap:anywhere]" aria-labelledby="profile-basics">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-5 pb-3 max-md:px-4 max-md:pt-4"><h2 className="m-0 text-20 leading-(--line-heading) text-ink max-md:text-16" id="profile-basics">基本信息</h2><Button variant="secondary" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}><Icon name="person" size={16} /> 编辑基本信息</Button></div>
+        <dl className="m-0 mt-1 mb-5 grid gap-4 px-6 max-md:px-4">
+          <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 max-md:grid-cols-[76px_minmax(0,1fr)] max-md:gap-2"><dt className="text-13 text-ink-muted">所在城市</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</dd></div>
+          <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 max-md:grid-cols-[76px_minmax(0,1fr)] max-md:gap-2"><dt className="text-13 text-ink-muted">求职方向</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</dd></div>
+          <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 max-md:grid-cols-1 max-md:gap-1"><dt className="text-13 text-ink-muted">职业概况</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</dd></div>
+        </dl>
       </section>
-      <section className="profile-section" aria-labelledby="profile-experiences">
-        <div className="profile-section-head">
-          <h2 id="profile-experiences">我的经历</h2>
-          <button className="btn btn-secondary" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</button>
+      <section className="mt-4 min-w-0 rounded-control border border-line bg-paper [overflow-wrap:anywhere]" aria-labelledby="profile-experiences">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-5 pb-3 max-md:px-4 max-md:pt-4">
+          <h2 className="m-0 text-20 leading-(--line-heading) text-ink max-md:text-16" id="profile-experiences">我的经历</h2>
+          <Button variant="secondary" size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>
         </div>
-        <div className="profile-tabs" role="tablist" aria-label="经历类型">
-          {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span>{draft?.[item.id].length ?? 0}</span></button>)}
+        <div className="flex gap-5 overflow-x-auto border-b border-line-quiet px-6 max-md:gap-3 max-md:px-4" role="tablist" aria-label="经历类型">
+          {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className="inline-flex min-h-(--control-h) flex-none cursor-pointer items-center gap-2 border-0 border-b-2 border-b-transparent bg-transparent px-1 text-14 text-ink-secondary aria-selected:border-b-action aria-selected:font-(--weight-section) aria-selected:text-action-text max-md:min-h-(--touch-min) max-md:text-13" onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="text-12 text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
         </div>
         {loading ? <LoadingRegion label="正在读取个人背景…" /> : null}
-        {!loading && !error && entries.length === 0 ? <div className="empty-state"><h3>还没有{sectionLabel}</h3><p>可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
-        {!loading && entries.length > 0 ? <div className="profile-entry-list">{entries.map((item) => <article className="profile-entry" key={item.id}>
-          <div className="profile-entry-mark" aria-hidden="true"><Icon name={section === "work" ? "briefcase" : section === "projects" ? "overview" : "file"} size={20} /></div>
-          <div className="profile-entry-title"><h3>{item.title || "未命名经历"}</h3><p>{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>
-          <p className="profile-entry-description">{item.description || "尚未填写经历描述"}</p>
-          <div className="profile-entry-actions"><button className="btn btn-secondary" type="button" onClick={() => editEntry(item)}>编辑</button><button className="btn btn-quiet-danger" type="button" onClick={() => removeEntry(item)}>删除</button></div>
+        {!loading && !error && entries.length === 0 ? <div className="empty-state border-0 bg-transparent px-6 py-8 text-left max-md:px-4"><h3>还没有{sectionLabel}</h3><p>可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
+        {!loading && entries.length > 0 ? <div className="min-w-0 px-6 pt-1 max-md:px-4">{entries.map((item) => <article className="grid grid-cols-[42px_minmax(0,3fr)_minmax(0,2fr)_auto] items-center gap-4 border-b border-line-quiet py-4 last:border-b-0 max-lg:grid-cols-[40px_minmax(0,3fr)_minmax(0,2fr)] max-md:grid-cols-[36px_minmax(0,1fr)_auto] max-md:gap-2 max-md:py-3" key={item.id}>
+          <div className="grid size-10 place-items-center rounded-control bg-action-tint text-action-text max-md:size-8.5" aria-hidden="true"><Icon name={section === "work" ? "briefcase" : section === "projects" ? "overview" : "file"} size={20} /></div>
+          <div className="min-w-0"><h3 className="m-0 text-16 leading-[1.4] text-ink [overflow-wrap:anywhere] max-md:text-14">{item.title || "未命名经历"}</h3><p className="mt-1 mb-0 text-13 text-ink-muted [overflow-wrap:anywhere] max-md:text-12">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>
+          <p className="m-0 text-14 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere] max-md:col-[2/-1] max-md:text-13">{item.description || "尚未填写经历描述"}</p>
+          <div className="flex items-center gap-2 max-lg:col-[2/-1] max-lg:justify-end max-lg:pb-3 max-md:justify-start"><Button variant="secondary" size="sm" type="button" onClick={() => editEntry(item)}>编辑</Button><Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item)}>删除</Button></div>
         </article>)}</div> : null}
       </section>
 
-      {changes.length ? <details className="profile-section profile-recent">
-          <summary className="profile-section-head">最近更新</summary>
-            <ol className="profile-change-list">
+      {changes.length ? <details className="mt-4 min-w-0 rounded-control border border-line bg-paper [overflow-wrap:anywhere]">
+          <summary className="flex cursor-pointer list-item px-6 pt-5 pb-3 font-(--weight-section) text-ink max-md:px-4 max-md:pt-4">最近更新</summary>
+            <ol className="m-0 grid list-none px-6 pb-2 max-md:px-4">
               {changes.slice(0, 5).map((change) => (
-                <li key={change.revision}>
-                  <span>{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</span>
-                  <time dateTime={change.created_at}>{formatDate(change.created_at)}</time>
+                <li key={change.revision} className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-3 last:border-b-0 max-md:flex-col max-md:items-start max-md:gap-1">
+                  <span className="text-14 text-ink [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</span>
+                  <time className="flex-none text-12 text-ink-secondary" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
                 </li>
               ))}
             </ol>
@@ -215,11 +219,29 @@ function ProfileEditor({ editor, basics, onClose, onSaveEntry, onSaveBasics }: {
   const [entry, setEntry] = useState<ProfileEntry | null>(editor.section === "basics" ? null : { ...editor.entry! });
   const [basicDraft, setBasicDraft] = useState(basics);
   const isBasics = editor.section === "basics";
-  return <div className="profile-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
-      <header><div><p className="profile-kicker">个人背景</p><h2 id="profile-modal-title">{isBasics ? "编辑基本信息" : entry?.title ? "编辑经历" : "添加经历"}</h2></div><button className="btn btn-icon" type="button" aria-label="关闭" onClick={onClose}><Icon name="close" /></button></header>
-      {isBasics ? <div className="profile-modal-fields"><label>所在城市<input autoFocus maxLength={80} value={basicDraft.city} onChange={(event) => setBasicDraft({ ...basicDraft, city: event.target.value })} /></label><label>期望方向<input maxLength={160} value={basicDraft.target} onChange={(event) => setBasicDraft({ ...basicDraft, target: event.target.value })} /></label><label>职业概况<textarea rows={4} maxLength={1200} value={basicDraft.summary} onChange={(event) => setBasicDraft({ ...basicDraft, summary: event.target.value })} /></label></div> : <div className="profile-modal-fields"><label>名称<input autoFocus maxLength={160} required value={entry?.title ?? ""} onChange={(event) => setEntry({ ...entry!, title: event.target.value })} /></label><label>单位 / 组织<input maxLength={160} value={entry?.organization ?? ""} onChange={(event) => setEntry({ ...entry!, organization: event.target.value })} /></label><label>时间<input maxLength={80} placeholder="例如：2022.06 – 2024.03" value={entry?.period ?? ""} onChange={(event) => setEntry({ ...entry!, period: event.target.value })} /></label><label>经历描述<textarea rows={5} maxLength={2400} value={entry?.description ?? ""} onChange={(event) => setEntry({ ...entry!, description: event.target.value })} /></label></div>}
-      <footer><button className="btn btn-secondary" type="button" onClick={onClose}>取消</button><button className="btn btn-primary" type="button" disabled={!isBasics && !entry?.title.trim()} onClick={() => isBasics ? onSaveBasics(basicDraft) : entry?.title.trim() ? onSaveEntry(entry) : undefined}>{isBasics ? "完成" : "保存经历"}</button></footer>
-    </section>
-  </div>;
+  const FIELD = "grid min-w-0 gap-1 text-13 text-ink-secondary";
+  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <DialogContent className="max-w-[560px] max-h-[min(760px,calc(100vh-40px))] overflow-auto gap-0 p-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[88vh] max-md:translate-y-0 max-md:rounded-b-none">
+      <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-line-quiet px-5 py-4">
+        <div>
+          <p className="m-0 mb-1 text-12 text-ink-secondary [overflow-wrap:anywhere]">个人背景</p>
+          <DialogTitle>{isBasics ? "编辑基本信息" : entry?.title ? "编辑经历" : "添加经历"}</DialogTitle>
+        </div>
+      </DialogHeader>
+      {isBasics ? <div className="grid gap-4 p-5">
+        <label className={FIELD}>所在城市<Input autoFocus maxLength={80} value={basicDraft.city} onChange={(event) => setBasicDraft({ ...basicDraft, city: event.target.value })} /></label>
+        <label className={FIELD}>期望方向<Input maxLength={160} value={basicDraft.target} onChange={(event) => setBasicDraft({ ...basicDraft, target: event.target.value })} /></label>
+        <label className={FIELD}>职业概况<Textarea className="min-h-[100px]" rows={4} maxLength={1200} value={basicDraft.summary} onChange={(event) => setBasicDraft({ ...basicDraft, summary: event.target.value })} /></label>
+      </div> : <div className="grid gap-4 p-5">
+        <label className={FIELD}>名称<Input autoFocus maxLength={160} required value={entry?.title ?? ""} onChange={(event) => setEntry({ ...entry!, title: event.target.value })} /></label>
+        <label className={FIELD}>单位 / 组织<Input maxLength={160} value={entry?.organization ?? ""} onChange={(event) => setEntry({ ...entry!, organization: event.target.value })} /></label>
+        <label className={FIELD}>时间<Input maxLength={80} placeholder="例如：2022.06 – 2024.03" value={entry?.period ?? ""} onChange={(event) => setEntry({ ...entry!, period: event.target.value })} /></label>
+        <label className={FIELD}>经历描述<Textarea className="min-h-[120px]" rows={5} maxLength={2400} value={entry?.description ?? ""} onChange={(event) => setEntry({ ...entry!, description: event.target.value })} /></label>
+      </div>}
+      <DialogFooter className="border-t border-line-quiet px-5 py-3">
+        <Button variant="secondary" type="button" onClick={onClose}>取消</Button>
+        <Button type="button" disabled={!isBasics && !entry?.title.trim()} onClick={() => isBasics ? onSaveBasics(basicDraft) : entry?.title.trim() ? onSaveEntry(entry) : undefined}>{isBasics ? "完成" : "保存经历"}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }

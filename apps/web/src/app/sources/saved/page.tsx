@@ -9,6 +9,7 @@ import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/s
 import { FilterSelect, SearchInput } from "../../../components/ui/toolbar";
 import LibraryTabs, { learningSelection, type LearningSearchParams } from "../../../components/sources/library-tabs";
 import SavedList from "../../../components/sources/saved-list";
+import { Button } from "../../../components/ui/shadcn";
 import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource, fetchSavedResources,
   previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
   uploadSavedResourceFile, type ResourcePage, type ResourceSort, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
@@ -216,7 +217,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
 
   return <>
     <PageHeader title="我的收藏" subtitle="整理面试准备中的链接、笔记和文件。" actions={
-      <button className="btn btn-primary" type="button" onClick={() => open()}>添加资料</button>
+      <Button type="button" onClick={() => open()}>添加资料</Button>
     } />
     <LibraryTabs saved roleId={roleId} draftId={draftId} />
     {draftId ? <Link className="link-action" href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link> : null}
@@ -232,8 +233,8 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
         maxLength={32} placeholder="输入标签" /></label>
       <span className="toolbar-spacer" />
-      <button className="btn btn-secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</button>
-      <button className="btn btn-ghost" type="button" onClick={() => open(undefined, false)}>写笔记</button>
+      <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
+      <Button variant="ghost" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
     </div>
     <p className="saved-notice" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新">{listError}<button className="link-action" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></ErrorNotice> : null}
@@ -242,16 +243,16 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
         {page?.items.length ? <>
           <div className="saved-batch-toolbar">
-            <button className="btn btn-secondary btn-sm" type="button" aria-pressed={selectedIds !== null}
+            <Button variant="secondary" size="sm" type="button" aria-pressed={selectedIds !== null}
               disabled={loading || Boolean(listError) || saving}
               onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
               {selectedIds === null ? "批量管理" : "退出批量管理"}
-            </button>
+            </Button>
             {selectedIds !== null ? <>
-              <span className="tiny muted" aria-live="polite">本页已选 {selectedRows.length} 项</span>
-              <button className="btn btn-secondary btn-sm" type="button"
+              <span className="text-12 text-ink-muted" aria-live="polite">本页已选 {selectedRows.length} 项</span>
+              <Button variant="secondary" size="sm" type="button"
                 disabled={!selectedRows.length || loading || Boolean(listError) || saving}
-                onClick={() => confirmRemoval(selectedRows)}>移除所选收藏</button>
+                onClick={() => confirmRemoval(selectedRows)}>移除所选收藏</Button>
             </> : null}
           </div>
           <SavedList rows={page.items} onOpen={open}
@@ -261,25 +262,25 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           onReplaceFile={(row) => open(row, false, true)} />
         </> : null}
         {page && !page.items.length && !loading && !listError ? <EmptyState title={query || category !== undefined || kind || tag ? "没有找到匹配的资料" : "把有用的资料留在这里"}
-          actions={query || category !== undefined || kind || tag ? <button className="btn btn-secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</button>
-            : <button className="btn btn-primary" type="button" onClick={() => open()}>添加第一个链接</button>}>
+          actions={query || category !== undefined || kind || tag ? <Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>
+            : <Button type="button" onClick={() => open()}>添加第一个链接</Button>}>
           {query || category !== undefined || kind || tag ? "试试其他关键词、标签或分类。" : "添加一个链接，或写下项目排查和面试准备中的笔记。"}
         </EmptyState> : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="saved-pagination">
-          <span className="tiny muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
-          <button className="btn btn-secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</button>
-          <button className="btn btn-secondary" type="button" disabled={loading || offset + page.limit >= page.total || offset + page.limit > 10000} onClick={() => setOffset(offset + page.limit)}>下一页</button>
+          <span className="text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
+          <Button variant="secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</Button>
+          <Button variant="secondary" type="button" disabled={loading || offset + page.limit >= page.total || offset + page.limit > 10000} onClick={() => setOffset(offset + page.limit)}>下一页</Button>
         </div> : null}
         <p className="saved-footnote">收藏不代表已学习；移除收藏不会改写历史成果的引用。</p>
       </div>
     </section>
     <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传学习资料" : draft?.isLink ? "添加链接" : "写笔记"}
       caption="仅你可见 · 保存后可继续调整分类和备注" onClose={closeDraft}
-      footer={<><button className="btn btn-secondary" type="button" disabled={saving} onClick={closeDraft}>取消</button>
-        <button className="btn btn-primary" type="submit" form="saved-resource-form"
+      footer={<><Button variant="secondary" type="button" disabled={saving} onClick={closeDraft}>取消</Button>
+        <Button type="submit" form="saved-resource-form"
           disabled={saving || conflict || filePreviewing || Boolean(draft?.isFile &&
             (draft.revision === 0 || file !== null) && (!file || !filePreview))}>
-          {saving ? "正在保存…" : draft?.isFile && draft.revision === 0 ? "保存文件" : "保存资料"}</button></>}>
+          {saving ? "正在保存…" : draft?.isFile && draft.revision === 0 ? "保存文件" : "保存资料"}</Button></>}>
       {draft ? <form id="saved-resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         {error ? <ErrorNotice title="资料尚未保存">{error}</ErrorNotice> : null}
         {conflict ? <section className="saved-conflict-review" aria-label="版本冲突恢复">
@@ -298,15 +299,15 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
               <p><span>标签</span>{latestVersion.tags.join("、") || "无"}</p>
             </div>
             <div className="saved-conflict-actions">
-              <button className="btn btn-secondary" type="button" disabled={saving} onClick={loadLatestVersion}>载入最新内容</button>
-              <button className="btn btn-primary" type="button" disabled={saving} onClick={keepDraftOnLatestVersion}>保留我的草稿并继续编辑</button>
+              <Button variant="secondary" type="button" disabled={saving} onClick={loadLatestVersion}>载入最新内容</Button>
+              <Button type="button" disabled={saving} onClick={keepDraftOnLatestVersion}>保留我的草稿并继续编辑</Button>
             </div>
-            <p className="tiny muted">选择保留草稿不会自动保存；下一次保存仍会检查最新版本。</p>
+            <p className="text-12 text-ink-muted">选择保留草稿不会自动保存；下一次保存仍会检查最新版本。</p>
           </> : null}
         </section> : null}
         <fieldset disabled={saving || filePreviewing} className="saved-fields">
-          {!draft.revision && !draft.isFile ? <div className="saved-kind"><button className="btn btn-secondary" type="button" aria-pressed={draft.isLink} onClick={() => change({ isLink: true })}>粘贴链接</button>
-            <button className="btn btn-secondary" type="button" aria-pressed={!draft.isLink} onClick={() => change({ isLink: false })}>写笔记</button></div> : null}
+          {!draft.revision && !draft.isFile ? <div className="saved-kind"><Button variant="secondary" type="button" aria-pressed={draft.isLink} onClick={() => change({ isLink: true })}>粘贴链接</Button>
+            <Button variant="secondary" type="button" aria-pressed={!draft.isLink} onClick={() => change({ isLink: false })}>写笔记</Button></div> : null}
           <TextField label="资料标题" id="saved-title" value={draft.title} onChange={(e) => change({ title: e.target.value })} maxLength={160} required />
           {draft.isLink ? <TextField label="资料链接" id="saved-url" type="url" value={draft.url} onChange={(e) => change({ url: e.target.value })} maxLength={2048} required
             hint="保存链接不会自动抓取网页正文。" /> : null}
@@ -318,20 +319,20 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
             <label htmlFor="saved-file-input">选择 PDF、TXT 或 Markdown 文件</label>
             <input id="saved-file-input" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
               onChange={(event) => { const selected = event.target.files?.[0] ?? null; setFile(selected); setFilePreview(null); setFileError(null); }} />
-            <span className="tiny muted">单个文件最大 2 MB。保存前会检查文件类型并显示内容预览。</span>
+            <span className="text-12 text-ink-muted">单个文件最大 2 MB。保存前会检查文件类型并显示内容预览。</span>
             {file ? <div className="saved-file-selected"><span>{file.name} · {(file.size / 1024).toFixed(1)} KB</span>
-              <button className="btn btn-secondary" type="button" disabled={filePreviewing} onClick={() => void previewFile()}>
-                {filePreviewing ? "正在预览…" : "预览文件"}</button></div> : null}
+              <Button variant="secondary" type="button" disabled={filePreviewing} onClick={() => void previewFile()}>
+                {filePreviewing ? "正在预览…" : "预览文件"}</Button></div> : null}
             {fileError ? <p className="field-error" role="alert">{fileError}</p> : null}
             {filePreview ? <section className="saved-file-preview" aria-label="文件内容预览">
               <strong>预览 · {filePreview.file_name} · {filePreview.file_size.toLocaleString()} 字节</strong>
               <pre>{filePreview.preview_text || "文件可读取，但没有可显示的文字内容。"}</pre>
-              {filePreview.preview_truncated ? <span className="tiny muted">仅显示前 4,000 个字符</span> : null}
+              {filePreview.preview_truncated ? <span className="text-12 text-ink-muted">仅显示前 4,000 个字符</span> : null}
             </section> : null}
           </div> : null}
           <TextAreaField label={draft.isLink || draft.isFile ? "备注（选填）" : "笔记内容"} id="saved-note" value={draft.note} onChange={(e) => change({ note: e.target.value })} maxLength={12000} rows={8} required={!draft.isLink && !draft.isFile} />
           <TextField label="标签（选填）" id="saved-tags" value={draft.tagsText} onChange={(e) => change({ tagsText: e.target.value })} maxLength={270} hint="以逗号或顿号分隔，最多8个。" />
-          {draft.sourceVersionId ? <p className="tiny muted">已关联固定的任务引用版本。编辑备注不会改变引用内容。</p> : null}
+          {draft.sourceVersionId ? <p className="text-12 text-ink-muted">已关联固定的任务引用版本。编辑备注不会改变引用内容。</p> : null}
         </fieldset>
       </form> : null}
     </SideDrawer>

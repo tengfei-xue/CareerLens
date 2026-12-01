@@ -182,7 +182,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         </>
       ) : null}
 
-      <p className="tiny muted">汇总当前工作区最近 12 份成果的引用。<Link href="/results">查看全部成果</Link></p>
+      <p className="tiny muted source-footnote">汇总当前工作区最近 12 份成果的引用。<Link href="/results">查看全部成果</Link></p>
     </>
   );
 }

@@ -1840,6 +1840,8 @@
 .roles-workspace .page-head { align-items: center; }
 .career-intent-main { display:flex; align-items:baseline; gap:var(--space-3); min-width:0; color:var(--ink-secondary); font-size:var(--text-13); }
 .career-intent-main strong { color:var(--ink); font-size:var(--text-16); font-weight:var(--weight-section); }
+.career-intent { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); }
+.career-intent .link-action { flex:none; }
 .roles-workspace .callout { margin:var(--space-3) 0 var(--space-4); }
 .roles-workspace .callout > strong { flex-shrink:0; }
 .roles-workspace .callout a { margin-left:var(--space-2); font-weight:var(--weight-section); }
@@ -1942,6 +1944,8 @@
 .saved-roles-section .section-head { align-items:center; }
 .saved-role-list { border-top:1px solid var(--line); }
 .saved-role-row { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)) auto; align-items:center; gap:var(--space-4); min-height:76px; padding:var(--space-3) var(--space-3); border-bottom:1px solid var(--line-quiet); background:var(--paper); }
+.saved-role-row .link-action { min-height:var(--control-h); display:inline-flex; align-items:center; }
+.saved-role-row .role-gap-unavailable { min-height:var(--control-h); display:inline-flex; align-items:center; }
 .saved-role-title, .saved-role-source { display:flex; flex-direction:column; gap:var(--space-1); min-width:0; }
 .saved-role-title strong { overflow:hidden; color:var(--ink); font-size:var(--text-14); font-weight:var(--weight-section); text-overflow:ellipsis; white-space:nowrap; }
 .saved-role-title span, .saved-role-source small, .saved-role-updated { color:var(--ink-muted); font-size:var(--text-12); }
@@ -1965,6 +1969,7 @@
   .roles-workspace .callout { display:block; }
   .roles-workspace .callout > strong { display:block; margin-bottom:var(--space-1); }
   .roles-workspace .page-head { align-items:flex-start; }
+  .career-intent { align-items:flex-start; flex-direction:column; gap:var(--space-3); }
   .career-intent-main { flex-wrap:wrap; gap:var(--space-2) var(--space-2); }
   .recommendation-columns { grid-template-columns:1fr 1fr; }
   .recommendation-columns > div { min-width:0; }
@@ -1974,6 +1979,8 @@
   .saved-role-actions { width:100%; }
   .saved-role-actions { grid-column:auto; flex-wrap:wrap; justify-content:flex-start; gap:var(--space-3); }
   .saved-role-updated { display:none; }
+  .saved-role-row .link-action { min-height:var(--touch-min); justify-content:center; flex:1 1 auto; }
+  .saved-role-row .role-gap-unavailable { min-height:var(--touch-min); }
 }
 
 /* Single-role interview preparation setup */

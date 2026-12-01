@@ -73,14 +73,6 @@
   font-weight: var(--weight-section);
 }
 
-.sectionTitle::before {
-  content: "";
-  width: 2px;
-  height: 14px;
-  background: var(--ink-muted);
-  border-radius: var(--radius-marker);
-}
-
 .sectionNote {
   margin: var(--space-1) 0 0;
   color: var(--ink-muted);

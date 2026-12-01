@@ -1,19 +1,19 @@
 /* Feature-specific layout for /roles/[roleId]. */
 .role-match-page { min-width: 0; }
-.role-match-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; }
-.role-match-index, .role-match-detail { min-width: 0; border: 1px solid var(--line); background: var(--paper); }
-.role-match-index { display: flex; align-items: center; gap: var(--space-2); overflow-x: auto; padding: var(--space-2) var(--space-3); }
+.role-match-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.role-match-index, .role-match-detail { min-width: 0; background: var(--paper); }
+.role-match-index { display: flex; align-items: center; gap: var(--space-2); overflow-x: auto; padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
 .role-match-index h2 { flex: none; margin: 0 var(--space-2) 0 0; color: var(--ink); font-size: var(--text-16); }
-.role-match-index-item { display: grid; flex: 0 1 250px; min-width: 180px; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-left: 3px solid transparent; color: var(--ink); text-decoration: none; }
+.role-match-index-item { display: grid; flex: 0 1 250px; min-width: 180px; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-bottom: 2px solid transparent; color: var(--ink); text-decoration: none; }
 .role-match-index-item:hover { background: var(--surface-row); }
-.role-match-index-item[data-active="true"] { border-left-color: var(--action); background: var(--action-tint); }
+.role-match-index-item[data-active="true"] { border-bottom-color: var(--action); color: var(--action-text); }
 .role-match-index-item strong { font-size: var(--text-14); line-height: 1.35; }
 .role-match-index-item span { color: var(--ink-secondary); font-size: var(--text-13); }
 .role-match-add { flex: none; margin-left: auto; color: var(--action); font-size: var(--text-13); font-weight: 600; text-underline-offset: 3px; }
 @media (max-width: 767px) {
   .role-match-add { min-height: var(--touch-min); display: inline-flex; align-items: center; }
 }
-.role-match-detail { padding: var(--space-6) var(--space-6) var(--space-6); }
+.role-match-detail { padding: 0; }
 .role-match-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-5); padding-bottom: var(--space-5); border-bottom: 1px solid var(--line); }
 .role-match-heading h2 { margin: 0; color: var(--ink); font-size: var(--text-26); line-height: 1.2; }
 .role-match-heading p { margin: var(--space-2) 0 0; color: var(--ink-secondary); font-size: var(--text-14); }
@@ -23,7 +23,7 @@
 .role-match-section-heading a { color: var(--action); font-size: var(--text-13); text-underline-offset: 3px; }
 .role-match-source-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
 .role-source-trigger { padding: 0; border: 0; background: transparent; color: var(--action); font: inherit; font-size: var(--text-13); text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.role-source-trigger:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+.role-source-trigger:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 @media (max-width: 767px) {
   .role-source-trigger { min-height: var(--touch-min); display: inline-flex; align-items: center; }
 }
@@ -37,11 +37,11 @@
 .role-preparation-page > .callout { align-items: flex-start; }
 .role-preparation-page > .callout strong { flex: 0 0 auto; }
 .role-preparation-page > .callout p { margin: 0; }
-.role-requirement-list { margin-top: var(--space-6); border-top: 1px solid var(--line); }
+.role-requirement-list { margin-top: var(--space-4); border-top: 1px solid var(--line); }
 .role-requirement-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: var(--space-6); padding: var(--space-5) 0; border-bottom: 1px solid var(--line); }
 .role-requirement-copy p { margin: var(--space-2) 0 0; color: var(--ink); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
-.role-requirement-match { align-self: start; padding-left: var(--space-4); border-left: 3px solid var(--action); }
-.role-requirement-match.is-unknown { border-color: var(--line-strong); }
+.role-requirement-match { align-self: start; color: var(--ink-secondary); }
+.role-requirement-match.is-unknown { color: var(--ink-secondary); }
 .role-requirement-match strong { font-size: var(--text-14); }
 .role-requirement-match p { margin: var(--space-1) 0 0; color: var(--ink-secondary); font-size: var(--text-13); }
 .role-requirement-match ul { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
@@ -90,7 +90,7 @@
 .role-source-line > span { color: var(--ink-secondary); font-size: var(--text-12); }
 .role-source-line pre { margin: 0; color: var(--ink); font: inherit; font-size: var(--text-13); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 1023px) {
-  .role-match-index { padding: var(--space-2) var(--space-2); }
+  .role-match-index { padding-bottom: var(--space-2); }
   .role-match-index h2 { font-size: var(--text-14); }
   .role-match-index-item { min-width: 160px; padding: var(--space-2); }
   .role-requirement-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
@@ -279,6 +279,11 @@ tr[data-done="true"] .checklist-text {
 
   .role-detail-page .page-actions .btn {
     flex: 1 1 auto;
+  }
+
+  .role-detail-page .page-actions .btn,
+  .role-detail-page .role-match-source-actions .btn {
+    min-height: var(--touch-min);
   }
 
   .role-detail-page .panel-head {

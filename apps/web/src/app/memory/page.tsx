@@ -302,8 +302,8 @@ export default function MemoryPage() {
 
       {!disabled ? (
         <div className="layout-duo memory-layout">
-          <div>{editor}</div>
-          <div>
+          <div className="memory-secondary">{editor}</div>
+          <div className="memory-primary">
             <Panel
               title="用户已确认的记忆"
               caption={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "服务端记忆事实"}

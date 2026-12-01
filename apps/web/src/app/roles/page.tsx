@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader, { SectionHead } from "../../components/ui/page-header";
+import Icon from "../../components/ui/icon";
 import SideDrawer from "../../components/ui/overlays";
 import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
@@ -336,10 +337,10 @@ function RolesWorkspace() {
   return (
     <div className="roles-workspace">
       <PageHeader title="目标岗位" subtitle="围绕你的求职方向查看岗位，逐个了解需要准备的能力。" actions={<button className="btn btn-primary" type="button" disabled={saving} onClick={() => openDraft()}>添加岗位</button>} />
-      {notice ? <p role="status">{notice}</p> : null}
+      {notice ? <p className="notice" role="status">{notice}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<button className="btn btn-secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</button>}>{listError}</ErrorNotice> : null}
 
-      <section className="notice" aria-label="求职方向">
+      <section className="notice career-intent" aria-label="求职方向">
         <div className="career-intent-main">
           <span className="muted">求职方向</span>
           <strong>{profileReady ? (profileUnavailable ? "个人背景暂不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "等待你确认系统建议" : "尚未设置")) : "正在读取个人背景…"}</strong>
@@ -371,7 +372,7 @@ function RolesWorkspace() {
         />
       ) : (
         <section className="saved-roles-section" aria-labelledby="saved-roles-title">
-          <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<label className="search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />
+          <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<label className="search is-fluid"><Icon name="search" size={14} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />
           <div className="role-tabs" aria-label="归档筛选">
             <button type="button" aria-pressed={!archived} disabled={saving} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
             <button type="button" aria-pressed={archived} disabled={saving} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>
@@ -385,7 +386,7 @@ function RolesWorkspace() {
               <div className="saved-role-source"><span>{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"}</span><small>{role.source_url ? <a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页</a> : "手动填写的岗位"}</small></div>
               <div className="saved-role-updated">更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}</div>
               <div className="saved-role-actions row">
-                {!role.archived ? <Link className="btn btn-primary btn-sm" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link> : null}
+                {!role.archived ? <Link className="btn btn-secondary btn-sm" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link> : null}
                 {!role.archived ? <Link className="link-action" href={"/roles/" + encodeURIComponent(role.id)}>查看能力差距</Link> : <span className="role-gap-unavailable">已归档</span>}
                 {!role.archived ? <button className="link-action" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</button> : null}
                 <button className="link-action" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</button>

@@ -23,6 +23,15 @@
   flex-wrap: wrap;
 }
 
+.profile-page .page-actions .btn-primary {
+  flex: none;
+}
+
+.profile-page .page-actions .link-action,
+.profile-page .page-actions .profile-updated {
+  align-self: center;
+}
+
 .profile-page .page-actions > * {
   max-width: 100%;
 }
@@ -265,6 +274,12 @@
   font: inherit;
   font-weight: var(--weight-section);
   cursor: pointer;
+}
+
+.profile-page .notice[role="status"] {
+  border-left-color: var(--success);
+  background: var(--success-tint);
+  color: var(--success);
 }
 
 .profile-modal-backdrop {

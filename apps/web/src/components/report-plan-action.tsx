@@ -25,10 +25,10 @@ export default function ReportPlanAction({ taskId }: { taskId: string }) {
   }
 
   const added = importedCount !== null && importedCount > 0;
-  return <div className="report-plan-action">
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
     <button className="btn btn-primary" type="button" disabled={busy || importedCount !== null} onClick={() => void addActions()}>{busy ? "正在加入…" : added ? "已加入准备计划" : importedCount === 0 ? "未新增行动" : "加入准备计划"}</button>
     {importedCount !== null || error ? <Link className="link-action" href={added ? "/preparation?view=pending" : "/preparation?view=all"}>{added ? "安排练习时间" : error ? "核对准备计划" : "查看准备计划"}</Link> : null}
-    {importedCount !== null ? <p role="status">{added ? `已加入 ${importedCount} 项准备行动，待安排时间。` : "本次未新增行动；已有或已移除的建议保留了你的调整。"}</p> : null}
-    {error ? <p role="alert">{error}</p> : null}
+    {importedCount !== null ? <p role="status" className="flex-basis-full text-13 leading-[1.6] m-0 max-w-[60ch] text-success">{added ? `已加入 ${importedCount} 项准备行动，待安排时间。` : "本次未新增行动；已有或已移除的建议保留了你的调整。"}</p> : null}
+    {error ? <p role="alert" className="flex-basis-full text-13 leading-[1.6] m-0 max-w-[60ch] text-danger">{error}</p> : null}
   </div>;
 }

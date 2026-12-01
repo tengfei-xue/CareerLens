@@ -208,7 +208,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
 
   const lookupForm = (
     <form
-      className="inline-lookup"
+      className="flex flex-col gap-3 mt-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (!memoryBusyRef.current) void perform(() => fetchProfilePlan(lookup.trim()));
@@ -233,10 +233,10 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
   /* ---------------- creation (S05) ---------------- */
   if (!reviewOnly && !plan) {
     return (
-      <div className="layout-duo">
-        <form className="plan-create" onSubmit={submit} aria-labelledby="create-heading">
+      <div className="grid gap-5 items-start min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-lg:grid-cols-1">
+        <form onSubmit={submit} aria-labelledby="create-heading">
           <h2 className="visually-hidden" id="create-heading">背景、岗位与来源</h2>
-          <fieldset className="form-sections" disabled={busy || memoryBusy}>
+          <fieldset className="flex flex-col gap-4 m-0 p-0 border-0 min-w-0" disabled={busy || memoryBusy}>
             <Panel title="研究目标">
               <TextAreaField
                 id="profile-goal"
@@ -255,11 +255,11 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                 onCopy={(copied) => setFacts(appendMemoryProfile(facts, copied))}
                 onBusyChange={(value) => { memoryBusyRef.current = value; setMemoryBusy(value); }}
               />
-              <ol className="fact-list">
+              <ol className="flex flex-col gap-4 my-4 p-0 list-none">
                 {facts.map((fact, index) => (
-                  <li className="fact-row" key={index}>
-                    <div className="fact-row-head">
-                      <span className="fact-index">经历 {index + 1}</span>
+                  <li className="p-4 border border-line rounded-control bg-surface-row [&>.field]:mt-3" key={index}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-ink-secondary text-12 font-semibold">经历 {index + 1}</span>
                       {facts.length > 1 ? (
                         <button
                           className="link-action is-danger"
@@ -345,8 +345,8 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
               </details>
             </Panel>
 
-            <div className="submit-bar">
-              <div className="submit-copy">
+            <div className="flex items-center justify-between gap-5 p-4 px-5 border border-line rounded-control bg-paper max-md:flex-col max-md:items-stretch">
+              <div className="[&_strong]:block [&_strong]:text-13 [&_strong]:font-semibold [&_span]:block [&_span]:mt-1 [&_span]:max-w-[60ch] [&_span]:text-ink-muted [&_span]:text-12 [&_span]:leading-[1.55]">
                 <strong>{busy ? "正在提交…" : "提交后先生成待确认计划"}</strong>
                 <span>只填写虚构的经历与岗位，不要填写真实简历或密钥。</span>
               </div>
@@ -358,9 +358,9 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
           {error ? <ErrorNotice title="提交没有完成">{error}</ErrorNotice> : null}
         </form>
 
-        <aside className="reader-rail">
+        <aside className="sticky top-[calc(var(--topbar-height)+var(--space-4))] flex flex-col gap-4 max-lg:static">
           <Panel title="提交后会发生什么" caption="现有后端契约">
-            <ul className="rule-list">
+            <ul className="m-0 p-0 list-none [&_li]:flex [&_li]:items-start [&_li]:gap-2 [&_li]:py-2 [&_li]:text-ink-secondary [&_li]:text-12 [&_li]:leading-[1.6] [&_li]:border-b [&_li]:border-line-quiet [&_li]:last:border-0 [&_.tag]:flex-none [&_.tag]:mt-1">
               <li><span className="tag tag-strong">计划</span>先保存一版研究计划，状态为等待你确认。</li>
               <li><span className="tag tag-strong">确认</span>你确认具体版本后才排队执行。</li>
               <li><span className="tag tag-strong">修改</span>计划每改一次就生成新版本，旧版本保留。</li>
@@ -394,7 +394,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
   const sourceCount = content.source_urls.filter((url) => url.trim()).length;
 
   return (
-    <div className="plan-review">
+      <div>
       <PageHeader
         eyebrow={`研究计划 · 第 ${plan.snapshot.plan.revision} 版`}
         title={request.goal}
@@ -421,9 +421,9 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
       ) : null}
       {error ? <ErrorNotice title="这次操作没有完成">{error}</ErrorNotice> : null}
 
-      <div className="layout-duo">
+      <div className="grid gap-5 items-start min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-lg:grid-cols-1">
         <div>
-          <fieldset className="form-sections" disabled={busy || !pending || stale}>
+          <fieldset className="flex flex-col gap-4 m-0 p-0 border-0 min-w-0" disabled={busy || !pending || stale}>
             <Panel title="要回答的问题" caption="每行一个问题，1–8 个。报告的章节会按这些问题组织。">
               <QuestionsField
                 id="research-questions"
@@ -469,15 +469,15 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
           </fieldset>
 
           {pending ? (
-            <section className="decision-bar" aria-label="计划决定">
-              <p className="decision-note">
+            <section className="flex flex-col gap-3 mt-4 p-4 px-5 border border-line-strong border-l-[3px] border-l-action rounded-control bg-paper" aria-label="计划决定">
+              <p className="text-ink-secondary text-12 leading-[1.55]">
                 {stale
                   ? "计划已在别处变化，请先重新加载最新版本。"
                   : dirty
                     ? "你修改了计划。保存为新版本后才能确认。"
                     : `当前是第 ${plan.snapshot.plan.revision} 版。确认后按这一版开始研究；拒绝则不会执行。`}
               </p>
-              <div className="decision-actions">
+              <div className="flex gap-2 flex-wrap max-md:flex-col [&>.btn]:max-md:w-full">
                 {dirty ? (
                   <button className="btn btn-secondary" type="button" disabled={busy || atLimit} onClick={() => void save()}>
                     保存为下一版本
@@ -494,11 +494,11 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
             </section>
           ) : null}
 
-          <details className="disclosure plan-details">
+          <details className="disclosure mt-4">
             <summary>你提交的背景与岗位</summary>
-            <div className="plan-source">
-              <h3 className="plan-source-title">背景事实</h3>
-              <ul className="plan-fact-list">
+            <div className="grid gap-2 min-w-0">
+              <h3 className="my-4 mb-2 text-13 font-semibold first:mt-0">背景事实</h3>
+              <ul className="flex flex-col gap-2 m-0 p-0 list-none [&_li]:p-3 [&_li]:border [&_li]:border-line-quiet [&_li]:rounded-control [&_li]:text-ink [&_li]:text-13 [&_li]:leading-[1.6] [&_.tag]:ml-2 [&_blockquote]:my-2 [&_blockquote]:pl-3 [&_blockquote]:border-l [&_blockquote]:border-l-2 [&_blockquote]:border-l-line-strong [&_blockquote]:text-ink-muted [&_blockquote]:text-12">
                 {request.profile.map((fact, index) => (
                   <li key={index}>
                     <span>{fact.statement}</span>
@@ -507,15 +507,15 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                   </li>
                 ))}
               </ul>
-              <h3 className="plan-source-title">{request.job.title}</h3>
-              <pre className="plan-text">{request.job.text}</pre>
+              <h3 className="my-4 mb-2 text-13 font-semibold first:mt-0">{request.job.title}</h3>
+              <pre className="m-0 p-3 max-h-[320px] overflow-auto border border-line-quiet rounded-control bg-surface-row text-ink-secondary font-ui text-12 leading-[1.65] whitespace-pre-wrap">{request.job.text}</pre>
             </div>
           </details>
 
-          <details className="disclosure plan-details">
+          <details className="disclosure mt-4">
             <summary>版本记录</summary>
             {plan.history ? (
-              <ol className="plan-history">
+              <ol className="flex flex-col gap-2 m-0 p-0 list-none [&_li]:p-3 [&_li]:border [&_li]:border-line-quiet [&_li]:rounded-control [&_strong]:flex [&_strong]:items-center [&_strong]:gap-2 [&_strong]:text-12 [&_strong]:font-semibold [&_p]:mt-1 [&_p]:text-ink-muted [&_p]:text-12 [&_p]:leading-[1.55]">
                 {plan.history.map((item, index) => (
                   <li key={index}>
                     <strong>第 {item.revision} 版 · <StatusLabel value={item.status} /></strong>
@@ -524,11 +524,11 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                 ))}
               </ol>
             ) : (
-              <p className="panel-empty">重新加载计划后可查看版本记录。</p>
+              <p className="py-2 text-ink-muted text-12 leading-[1.6]">重新加载计划后可查看版本记录。</p>
             )}
           </details>
 
-          <details className="disclosure plan-details">
+          <details className="disclosure mt-4">
             <summary>技术信息</summary>
             <dl className="meta-grid">
               <div><dt>任务 ID</dt><dd>{plan.task_id}</dd></div>
@@ -558,16 +558,16 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
           ) : null}
         </div>
 
-        <aside className="reader-rail">
+        <aside className="sticky top-[calc(var(--topbar-height)+var(--space-4))] flex flex-col gap-4 max-lg:static">
           <Panel title="计划摘要" caption="与服务端返回一致">
-            <div className="summary-line"><span>状态</span><strong><StatusLabel value={status} /></strong></div>
-            <div className="summary-line"><span>版本</span><strong>{plan.snapshot.plan.revision} / 20</strong></div>
-            <div className="summary-line"><span>研究问题</span><strong>{content.research_questions.filter((q) => q.trim()).length} 个</strong></div>
-            <div className="summary-line"><span>差距问题</span><strong>{content.gap_questions.filter((q) => q.trim()).length} 个</strong></div>
-            <div className="summary-line"><span>来源</span><strong>{sourceCount} / 3</strong></div>
-            <div className="summary-line"><span>结果上限</span><strong>{content.budget.max_results}</strong></div>
-            <div className="summary-line"><span>超时</span><strong>{content.budget.timeout_seconds} 秒</strong></div>
-            <div className="summary-line"><span>费用</span><strong className="muted">未接入估算</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>状态</span><strong><StatusLabel value={status} /></strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>版本</span><strong>{plan.snapshot.plan.revision} / 20</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>研究问题</span><strong>{content.research_questions.filter((q) => q.trim()).length} 个</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>差距问题</span><strong>{content.gap_questions.filter((q) => q.trim()).length} 个</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>来源</span><strong>{sourceCount} / 3</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>结果上限</span><strong>{content.budget.max_results}</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>超时</span><strong>{content.budget.timeout_seconds} 秒</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>费用</span><strong className="muted">未接入估算</strong></div>
           </Panel>
           <Panel title="加载其他计划" caption="需要任务 ID">
             {lookupForm}

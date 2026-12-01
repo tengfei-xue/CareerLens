@@ -119,7 +119,7 @@ export default function ScheduleOverview() {
   const completed = visible.filter((item) => item.status === "completed").length;
   const previewTitles = new Map((preview?.items ?? []).map((item) => [item.id, item.title]));
 
-  return <div className="overview-schedule">
+  return <div className="[&_.tabs]:mb-3 [&_p]:leading-[1.7]">
     <div className="tabs" role="tablist" aria-label="准备安排时间范围" onKeyDown={(event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
@@ -131,16 +131,16 @@ export default function ScheduleOverview() {
     {!schedule && !error ? <LoadingRegion label="正在读取准备安排…" /> : null}
     {schedule ? <div id="overview-schedule-actions" role="tabpanel" aria-labelledby={`overview-schedule-${tab}`}>
       <p className="tiny muted">{schedule.availability ? `每周 ${schedule.availability.weekly_minutes} 分钟 · 每天最多 ${schedule.availability.daily_minutes} 分钟` : "还未设置可投入时间"}<br />{schedule.today} · {schedule.timezone}{error ? " · 以下为上次读取的安排" : ""}</p>
-      {visible.length ? <><ul className="overview-schedule-list">{visible.slice(0, 4).map((item) => <li key={item.id}>
+      {visible.length ? <><ul className="list-none my-4 p-0">{visible.slice(0, 4).map((item) => <li key={item.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 border-b border-line-quiet py-3 [&_.tiny]:col-start-2">
         <span className={`state ${item.status === "completed" ? "green" : "gray"}`}>{statusLabels[item.status]}</span>
-        <Link href={`/preparation?view=${tab}`}>{item.title}</Link>
+        <Link href={`/preparation?view=${tab}`} className="text-14 leading-[1.65] [overflow-wrap:anywhere]">{item.title}</Link>
         <span className="tiny muted">{tab === "week" ? `${item.scheduled_date?.slice(5)} · ` : ""}{item.estimated_minutes} 分钟</span>
-        {!["completed", "skipped"].includes(item.status) ? <div className="overview-schedule-actions">
+        {!["completed", "skipped"].includes(item.status) ? <div className="col-start-2 flex flex-wrap gap-3">
           <button className="link-action" type="button" disabled={busy} aria-label={`记录完成：${item.title}`} onClick={() => { setFinishing(item); setCompletionNote(""); }}>完成</button>
           <button className="link-action" type="button" disabled={busy} aria-label={`跳过：${item.title}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
         </div> : null}
-      </li>)}</ul><p className="tiny muted">{tab === "today" ? "今天" : "本周"}安排 {minutes} 分钟 · 已完成 {completed} / {visible.length} 项{visible.length > 4 ? " · 更多行动见准备计划" : ""}</p></> : <p className="overview-schedule-empty">{tab === "today" ? "今天" : "本周"}还没有安排。可从成果加入建议，再根据时间安排练习。</p>}
-      <div className="overview-schedule-links"><Link className="link-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link>{pending ? <Link className="link-action" href="/preparation?view=pending">{pending} 项待安排</Link> : null}</div>
+      </li>)}</ul><p className="tiny muted">{tab === "today" ? "今天" : "本周"}安排 {minutes} 分钟 · 已完成 {completed} / {visible.length} 项{visible.length > 4 ? " · 更多行动见准备计划" : ""}</p></> : <p className="text-14 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有安排。可从成果加入建议，再根据时间安排练习。</p>}
+      <div className="flex flex-wrap gap-x-5 gap-y-1 py-1 text-14"><Link className="link-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link>{pending ? <Link className="link-action" href="/preparation?view=pending">{pending} 项待安排</Link> : null}</div>
     </div> : null}
     <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={() => finishing && void recordFeedback(finishing, "complete")}>
       <p>{finishing?.title}</p>

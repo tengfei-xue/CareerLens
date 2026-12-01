@@ -1,9 +1,0 @@
-.toolbarSpacer {
-  flex: 1;
-}
-
-@media (max-width: 767px) {
-  .toolbarSpacer {
-    display: none;
-  }
-}

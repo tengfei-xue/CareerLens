@@ -2,23 +2,32 @@
 
 import type { ReactNode } from "react";
 import Icon from "./icon";
-import styles from "./toolbar.module.css";
+import { Input } from "./shadcn";
+import { cn } from "./lib/utils";
 
-export function Toolbar({ children }: { children: ReactNode }) {
-  return <div className={styles.toolbar}>{children}</div>;
+export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("toolbar", className)}>{children}</div>;
 }
 
-export function SearchInput({ value, onChange, placeholder, label }: {
+export function SearchInput({ value, onChange, placeholder, label, fluid = false }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   label: string;
+  fluid?: boolean;
 }) {
   return (
-    <div className="search">
+    <div className={cn("search", fluid && "is-fluid")}>
       <Icon name="search" size={14} />
       <label className="visually-hidden" htmlFor="toolbar-search">{label}</label>
-      <input id="toolbar-search" type="search" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <Input
+        id="toolbar-search"
+        type="search"
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-auto border-0 bg-transparent px-0 text-12 shadow-none focus-visible:ring-0"
+      />
     </div>
   );
 }
@@ -41,5 +50,5 @@ export function FilterSelect({ label, value, onChange, options }: {
 }
 
 export function ToolbarSpacer() {
-  return <span className={styles.toolbarSpacer} />;
+  return <span className="toolbar-spacer" />;
 }

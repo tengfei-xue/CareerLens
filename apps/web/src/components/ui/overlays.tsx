@@ -1,56 +1,23 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./shadcn/dialog";
+import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./shadcn/sheet";
+import { Button } from "./shadcn/button";
+import { cn } from "./lib/utils";
 import Icon from "./icon";
-import styles from "./overlays.module.css";
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-function useLayerBehaviour(open: boolean, onClose: () => void, rootRef: React.RefObject<HTMLDivElement | null>) {
-  const triggerRef = useRef<Element | null>(null);
-  const closeRef = useRef(onClose);
-
-  useEffect(() => { closeRef.current = onClose; }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    triggerRef.current = document.activeElement;
-    const root = rootRef.current;
-    root?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        closeRef.current();
-        return;
-      }
-      if (event.key !== "Tab" || !root) return;
-      const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((node) => node.offsetParent !== null);
-      if (!items.length) return;
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      if (triggerRef.current instanceof HTMLElement && triggerRef.current.isConnected) {
-        triggerRef.current.focus();
-      } else {
-        document.querySelector<HTMLElement>("main button, main a[href]")?.focus();
-      }
-    };
-  }, [open, rootRef]);
-}
-
-export default function SideDrawer({ open, title, caption, children, footer, onClose, labelledBy, wide }: {
+export default function SideDrawer({
+  open,
+  title,
+  caption,
+  children,
+  footer,
+  onClose,
+  labelledBy,
+  wide = false,
+}: {
   open: boolean;
   title: ReactNode;
   caption?: ReactNode;
@@ -60,37 +27,72 @@ export default function SideDrawer({ open, title, caption, children, footer, onC
   labelledBy?: string;
   wide?: boolean;
 }) {
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  useLayerBehaviour(open, onClose, rootRef);
-
-  if (!open) return null;
   return (
-    <>
-      <div className={styles.layerBackdrop} onClick={onClose} aria-hidden="true" />
-      <div
-        className={wide ? `${styles.drawer} ${styles.drawerWide}` : styles.drawer}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy ?? "drawer-title"}
-        ref={rootRef}
-      >
-        <div className={styles.drawerHead}>
-          <div>
-            <h2 id={labelledBy ?? "drawer-title"}>{title}</h2>
-            {caption ? <p>{caption}</p> : null}
-          </div>
-          <button className="btn btn-icon" type="button" onClick={onClose} aria-label="关闭">
-            <Icon name="close" />
-          </button>
-        </div>
-        <div className={styles.drawerBody}>{children}</div>
-        {footer ? <div className={styles.drawerFoot}>{footer}</div> : null}
-      </div>
-    </>
+    <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          className={cn(
+            "fixed inset-0 z-30 bg-overlay-soft",
+            "data-[state=open]:animate-in data-[state=open]:fade-in-0",
+            "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+          )}
+        />
+        <DialogPrimitive.Content
+          aria-labelledby={labelledBy}
+          className={cn(
+            "fixed inset-y-0 right-0 z-31 flex w-full flex-col bg-paper shadow-drawer outline-none",
+            wide ? "max-w-[900px]" : "max-w-[520px]",
+            "data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=open]:duration-300",
+            "data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=closed]:duration-200",
+          )}
+          onOpenAutoFocus={(event) => {
+            // Match the previous hand-rolled layer: focus the first tabbable element inside the drawer.
+            event.preventDefault();
+            const root = event.currentTarget as HTMLElement | null;
+            root?.querySelector<HTMLElement>("button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")?.focus();
+          }}
+        >
+          <SheetHeader className="flex-row items-start justify-between gap-4 border-b border-line pr-4 pb-4">
+            <div className="min-w-0">
+              <SheetTitle id={labelledBy} className="text-16 leading-tight">
+                {title}
+              </SheetTitle>
+              {caption ? (
+                <SheetDescription className="mt-1 text-12 leading-[1.55]">
+                  {caption}
+                </SheetDescription>
+              ) : null}
+            </div>
+            <DialogPrimitive.Close asChild>
+              <Button variant="icon" aria-label="关闭" className="-mr-2 -mt-1">
+                <Icon name="close" />
+              </Button>
+            </DialogPrimitive.Close>
+          </SheetHeader>
+          <div className="flex-1 overflow-auto p-5">{children}</div>
+          {footer ? (
+            <SheetFooter className="flex-row flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
+              {footer}
+            </SheetFooter>
+          ) : null}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 
-export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = "取消", danger = false, busy = false, confirmDisabled = false, onConfirm, onClose }: {
+export function ConfirmDialog({
+  open,
+  title,
+  children,
+  confirmLabel,
+  cancelLabel = "取消",
+  danger = false,
+  busy = false,
+  confirmDisabled = false,
+  onConfirm,
+  onClose,
+}: {
   open: boolean;
   title: ReactNode;
   children: ReactNode;
@@ -102,28 +104,49 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
   onConfirm: () => void;
   onClose: () => void;
 }) {
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  useLayerBehaviour(open, () => { if (!busy) onClose(); }, rootRef);
-
-  if (!open) return null;
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
   return (
-    <>
-      <div className={styles.dialogBackdrop} onClick={busy ? undefined : onClose} aria-hidden="true" />
-      <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="dialog-title" ref={rootRef}>
-        <h2 id="dialog-title">{title}</h2>
-        <div className={styles.dialogContent}>{children}</div>
-        <div className={styles.dialogActions}>
-          <button className="btn btn-secondary" type="button" onClick={onClose} disabled={busy}>{cancelLabel}</button>
-          <button
-            className={`btn ${danger ? "btn-danger-solid" : "btn-primary"}`}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => { if (!next && !busy) onClose(); }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        className="dialog gap-2"
+        onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
+        onInteractOutside={(event) => { if (busy) event.preventDefault(); }}
+        onOpenAutoFocus={(event) => {
+          // The previous hand-rolled layer focused the first tabbable control.
+          // Keep cancel as the safe default so confirm is never auto-focused.
+          event.preventDefault();
+          cancelRef.current?.focus();
+        }}
+      >
+        <DialogTitle id="dialog-title">{title}</DialogTitle>
+        <DialogDescription className="text-14 leading-normal text-ink-secondary">
+          {children}
+        </DialogDescription>
+        <div className="mt-3 flex justify-end gap-2">
+          <Button ref={cancelRef} variant="secondary" type="button" onClick={onClose} disabled={busy}>
+            {cancelLabel}
+          </Button>
+          <Button
+            variant={danger ? "destructive-solid" : "default"}
             type="button"
             onClick={onConfirm}
             disabled={busy || confirmDisabled}
           >
-            {busy ? <><span className={styles.spinner} aria-hidden="true" />处理中…</> : confirmLabel}
-          </button>
+            {busy ? (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                处理中…
+              </>
+            ) : (
+              confirmLabel
+            )}
+          </Button>
         </div>
-      </div>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import { Badge } from "./shadcn";
 import Icon from "./icon";
-import styles from "./status.module.css";
+import { cn } from "./lib/utils";
 
 export type StatusTone = "green" | "amber" | "blue" | "red" | "gray";
 
@@ -37,9 +38,13 @@ export function statusView(value: string | null | undefined) {
 export default function StatusLabel({ value, label, tone }: { value?: string | null; label?: string; tone?: StatusTone }) {
   const view = statusView(value);
   return (
-    <span className={`state state-${tone ?? view.tone}`} title={label ? undefined : view.note}>
+    <Badge
+      variant={tone ?? view.tone}
+      className="state before:h-1.5 before:w-1.5 before:rounded-full before:bg-current"
+      title={label ? undefined : view.note}
+    >
       {label ?? view.label}
-    </span>
+    </Badge>
   );
 }
 
@@ -66,9 +71,28 @@ const EVIDENCE_LABEL: Record<EvidenceClass, string> = {
   inference: "推断",
 };
 
-export function EvidenceClassLabel({ value, children }: { value: EvidenceClass; children?: ReactNode }) {
+const EVIDENCE_TONE: Record<EvidenceClass, string> = {
+  experience: "text-action",
+  project: "text-cobalt",
+  self_reported: "text-ink-secondary",
+  learning: "text-warning",
+  insufficient: "text-ink-muted",
+  conflict: "text-danger",
+  gap: "text-danger",
+  fact: "text-ink-secondary",
+  inference: "text-ink-secondary",
+};
+
+export function EvidenceClassLabel({ value, children, className }: { value: EvidenceClass; children?: ReactNode; className?: string }) {
   return (
-    <span className={styles.evidenceClass} data-class={value}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 text-12 font-semibold whitespace-nowrap before:h-[5px] before:w-[5px] before:rounded-tag before:bg-current",
+        EVIDENCE_TONE[value],
+        className,
+      )}
+      data-class={value}
+    >
       {children ?? EVIDENCE_LABEL[value]}
     </span>
   );
@@ -85,8 +109,8 @@ export function ReviewLabel({ value }: { value: string }) {
 
 export function CapabilityGap({ children }: { children: ReactNode }) {
   return (
-    <p className={styles.gapNote}>
-      <Icon name="info" size={14} />
+    <p className="m-0 flex items-start gap-2 rounded-control border border-line bg-surface-muted px-4 py-3 text-12 leading-normal text-ink-secondary">
+      <Icon name="info" size={14} className="mt-1 text-ink-muted" />
       <span>{children}</span>
     </p>
   );

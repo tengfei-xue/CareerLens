@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import { FilterSelect } from "../../components/ui/toolbar";
+import { Button, Input } from "../../components/ui/shadcn";
 import { fetchSources, sourceKinds, type SourceKind, type SourcePage } from "../../lib/sources-api";
 
 const KIND_LABELS: Record<SourceKind, string> = {
@@ -10,6 +11,7 @@ const KIND_LABELS: Record<SourceKind, string> = {
 };
 const STATUS_LABELS = { pending: "待处理", active: "可用", disabled: "已停用" };
 const PAGE_SIZE = 25;
+const ROW_ACTION = "inline-flex min-h-(--touch-min) items-center max-md:flex-[1_1_auto] max-md:justify-center";
 
 export default function SourceCatalog() {
   const [open, setOpen] = useState(false);
@@ -37,20 +39,20 @@ export default function SourceCatalog() {
     return () => controller.abort();
   }, [open, query, kind, accessScope, offset, retry]);
 
-  return <details className="source-catalog panel" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>查阅资料目录</summary>
-    {open ? <div className="source-catalog-content">
-      <form className="source-catalog-filters" onSubmit={(event) => {
+  return <details className="panel my-5 px-0 py-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className="w-fit min-h-(--touch-min) cursor-pointer px-4 py-3 text-ink font-semibold">查阅资料目录</summary>
+    {open ? <div className="border-t border-line p-4">
+      <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();
         setOffset(0);
         setQuery(input.trim());
         setRetry((value) => value + 1);
       }}>
-        <label className="source-catalog-search">资料名称
-          <input type="search" value={input} maxLength={160} placeholder="输入文件名或来源地址"
-            onChange={(event) => setInput(event.target.value)} />
+        <label className="grid min-w-0 flex-[1_1_220px] gap-1 text-13">资料名称
+          <Input type="search" value={input} maxLength={160} placeholder="输入文件名或来源地址"
+            onChange={(event) => setInput(event.target.value)} className="min-h-(--touch-min)" />
         </label>
-        <button className="btn btn-secondary" type="submit">搜索目录</button>
+        <Button variant="secondary" type="submit">搜索目录</Button>
         <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as SourceKind | ""); setOffset(0); }}
           options={[{ value: "", label: "全部类型" }, ...sourceKinds.map((value) => ({ value, label: KIND_LABELS[value] }))]} />
         <FilterSelect label="可见范围" value={accessScope}
@@ -58,26 +60,26 @@ export default function SourceCatalog() {
           options={[{ value: "all", label: "全部范围" }, { value: "private", label: "仅自己可见" }, { value: "workspace", label: "工作区共享" }]} />
       </form>
       {failed ? <ErrorNotice title="资料目录暂时无法读取"
-        actions={<button type="button" className="btn btn-secondary" onClick={() => setRetry((value) => value + 1)}>重试读取目录</button>}>
+        actions={<Button variant="secondary" type="button" onClick={() => setRetry((value) => value + 1)}>重试读取目录</Button>}>
         可以继续使用系统查找和我的收藏。
       </ErrorNotice> : page === null ? <LoadingRegion label="正在读取资料目录…" /> : <>
-        {page.items.length ? <ul className="source-catalog-rows">
-          {page.items.map((item) => <li key={item.id}>
-            <div>
+        {page.items.length ? <ul className="m-0 list-none border-t border-line p-0">
+          {page.items.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 overflow-hidden py-3 [overflow-wrap:anywhere] border-b border-line">
+            <div className="grid min-w-0 gap-1">
               <strong>{item.display_name}</strong>
-              <span>{KIND_LABELS[item.kind]} · {item.access_scope === "private" ? "仅自己可见" : "工作区共享"} · {STATUS_LABELS[item.status]}</span>
+              <span className="text-13 text-ink-secondary">{KIND_LABELS[item.kind]} · {item.access_scope === "private" ? "仅自己可见" : "工作区共享"} · {STATUS_LABELS[item.status]}</span>
               {item.active_version?.commit_sha ? <code title={item.active_version.commit_sha}>{item.active_version.commit_sha.slice(0, 12)}</code> : null}
             </div>
-            {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="link-action"
+            {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className={"link-action " + ROW_ACTION}
               aria-label={"打开原始链接 " + item.display_name}>打开原始链接</a> : null}
           </li>)}
         </ul> : <EmptyState title={query || kind || accessScope !== "all" ? "找不到符合条件的资料" : "资料目录为空"} />}
-        {page.total > PAGE_SIZE || offset > 0 ? <div className="source-catalog-pagination" aria-label="资料目录分页">
-          <span>共 {page.total} 条</span>
-          <button className="btn btn-secondary" type="button" disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button>
-          <button className="btn btn-secondary" type="button" disabled={offset + PAGE_SIZE >= page.total || offset + PAGE_SIZE > 10000}
-            onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</button>
+        {page.total > PAGE_SIZE || offset > 0 ? <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="资料目录分页">
+          <span className="mr-auto text-13 text-ink-secondary">共 {page.total} 条</span>
+          <Button variant="secondary" type="button" disabled={offset === 0}
+            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</Button>
+          <Button variant="secondary" type="button" disabled={offset + PAGE_SIZE >= page.total || offset + PAGE_SIZE > 10000}
+            onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</Button>
         </div> : null}
       </>}
     </div> : null}

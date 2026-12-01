@@ -15,11 +15,21 @@ import {
 import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import SideDrawer from "../ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
+import { Button } from "../ui/shadcn";
 import ReviewedSnapshot from "./reviewed-snapshot";
 
 type PreviewState = { item: LearningResource } & (
   { status: "loading" } | { status: "ready"; value: LearningPreview } | { status: "error"; message: string }
 );
+
+const NOTE = "m-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
+const LINK_ACTION = "inline-flex min-h-(--touch-min) items-center";
+const SELECT = "w-full min-w-0 min-h-(--touch-min) rounded-control border border-line bg-paper px-3 py-2 text-ink";
+const RESOURCE_ITEM = "flex items-center gap-6 py-5 border-b border-line-quiet max-md:grid max-md:items-start max-md:gap-4";
+const RESOURCE_BODY = "min-w-0 flex-1";
+const RESOURCE_TITLE = "inline-flex min-h-(--touch-min) items-center text-16 font-(--weight-section) text-action [overflow-wrap:anywhere] hover:underline";
+const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap justify-end gap-2 max-md:justify-start";
+const RESOURCE_ACTION = "max-md:flex-[1_1_auto] max-md:min-w-0";
 
 function readmeUrl(value: string, field: string, sourceUrl: string): string | undefined {
   if (!defaultUrlTransform(value)) return undefined;
@@ -234,18 +244,18 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     }
   }
 
-  return <section className="learning-discovery panel" aria-labelledby="learning-discovery-title">
-    <div className="learning-heading"><h2 id="learning-discovery-title">为目标岗位查找学习资料</h2>
-      <span className="learning-scope">GitHub 公开仓库</span></div>
+  return <section className="panel my-5 mb-6 min-w-0 p-5 max-md:p-4" aria-labelledby="learning-discovery-title">
+    <div className="flex items-start justify-between gap-5 max-md:block"><h2 id="learning-discovery-title" className="m-0 text-16">为目标岗位查找学习资料</h2>
+      <span className="whitespace-nowrap text-13 text-action max-md:mt-3 max-md:block">GitHub 公开仓库</span></div>
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" /> : null}
-    {roles?.length === 0 ? <EmptyState title="先添加一个目标岗位" actions={<Link className="btn btn-primary" href="/roles">添加目标岗位</Link>}>
+    {roles?.length === 0 ? <EmptyState title="先添加一个目标岗位" actions={<Button asChild><Link href="/roles">添加目标岗位</Link></Button>}>
       保存岗位和个人背景后，系统会从岗位要求中提取准备方向。
     </EmptyState> : null}
-    {roles && roles.length > 0 ? <div className="learning-controls learning-controls-top">
-      <label>目标岗位<select value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
+    {roles && roles.length > 0 ? <div className="mt-4 grid items-end gap-4 [grid-template-columns:minmax(0,3fr)_minmax(0,2fr)_auto] max-md:[grid-template-columns:minmax(0,1fr)]">
+      <label className="grid min-w-0 gap-2 text-13 text-ink-secondary">目标岗位<select className={SELECT} value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </select></label>
-      <label>准备方向<select value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {
+      <label className="grid min-w-0 gap-2 text-13 text-ink-secondary">准备方向<select className={SELECT} value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {
         closePreview();
         controller.current?.abort(); busy.current = false;
         setLastDismissed(null);
@@ -254,11 +264,11 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       }}>
         {!context?.topics.length ? <option value="">{loading ? "正在提取准备方向…" : "暂无可检索的技术方向"}</option> : context.topics.map((value) => <option key={value}>{value}</option>)}
       </select></label>
-      <button className="btn btn-primary" type="button" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
-        {loading && context ? "正在查找…" : "查找资料"}</button>
+      <Button type="button" className="min-h-(--touch-min)" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
+        {loading && context ? "正在查找…" : "查找资料"}</Button>
     </div> : null}
     {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
-    {error ? <ErrorNotice title="学习资料暂不可读">{error} <button type="button" className="link-action"
+    {error ? <ErrorNotice title="学习资料暂不可读">{error} <button type="button" className={"link-action " + LINK_ACTION}
       onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
       {currentContext && topic ? "重新查找" : "重新读取"}</button></ErrorNotice> : null}
     {(() => {
@@ -269,55 +279,55 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       if (automatic?.status === "unavailable" && !automaticResult) notes.push("自动检查暂时不可用；本次旧结果已停用，仍可手动查找。");
       if (context && !context.topics.length && !loading) notes.push("当前岗位尚未识别到支持的技术方向。你仍可在我的收藏中保存链接和笔记。");
       if (context?.topics.length && !displayedResults && !loading && !automaticLoading && !error) notes.push("已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。只向 GitHub 发送所选技术关键词。");
-      return notes.length ? <p className="learning-note" role="status">{notes.join(" ")}
-        {automaticError ? <button type="button" className="link-action" onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</button> : null}</p> : null;
+      return notes.length ? <p className={NOTE} role="status">{notes.join(" ")}
+        {automaticError ? <button type="button" className={"link-action " + LINK_ACTION} onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</button> : null}</p> : null;
     })()}
     {loading && context ? <LoadingRegion label="正在查找公开学习资料…" /> : null}
-    <div className="saved-notice learning-dismissal-notice">
+    <div className="m-0 flex min-h-[22px] flex-wrap items-center gap-2 text-13 text-ink-secondary [overflow-wrap:anywhere]">
       <span role="status" aria-live="polite">{notice}</span>
-      {lastDismissed ? <button type="button" className="link-action" disabled={dismissing !== null || saving !== null}
+      {lastDismissed ? <button type="button" className={"link-action m-0 " + LINK_ACTION} disabled={dismissing !== null || saving !== null}
         aria-label={`撤销隐藏 ${lastDismissed.title}`} aria-busy={dismissing === lastDismissed.url}
         onClick={() => void setDismissed(lastDismissed.url, lastDismissed.title, false)}>
         {dismissing === lastDismissed.url ? "正在撤销…" : "撤销"}
       </button> : null}
     </div>
-    {displayedResults ? <div className="learning-results">
-      <div className="learning-result-summary"><h3>{displayedResults.topic} 资料候选</h3><span>{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
-      {displayedTopicReason || displayedResults.incomplete ? <p className="learning-note" style={{ overflowWrap: "anywhere" }}>
+    {displayedResults ? <div className="min-w-0">
+      <div className="flex items-center justify-between gap-4 border-b border-line pb-4 max-md:flex-col max-md:items-start max-md:gap-2"><h3 className="m-0 text-16 [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>
         {displayedTopicReason?.background_status === "not_mentioned"
           ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中尚未提及；资料未提及不代表你不会。`
           : displayedTopicReason ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中也已提及。` : ""}
         {displayedResults.incomplete ? " 来源仅返回了部分匹配结果，你可以稍后重新查找。" : ""}
       </p> : null}
-      {shownAutomatically && automatic?.status === "unavailable" ? <p className="learning-note">自动检查暂时不可用，以下保留上次完整结果。</p> : null}
-      {displayedResults.incomplete ? <p className="learning-note">来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
+      {shownAutomatically && automatic?.status === "unavailable" ? <p className={NOTE}>自动检查暂时不可用，以下保留上次完整结果。</p> : null}
+      {displayedResults.incomplete ? <p className={NOTE}>来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
       {!visibleItems.length ? <EmptyState title={displayedResults.items.length ? "候选资料已全部隐藏" : "暂无匹配资料"}>
         {displayedResults.items.length
           ? lastDismissed ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "可以更换准备方向或重新查找资料。"
           : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
-      </EmptyState> : <ul className="learning-resource-list">
-        {visibleItems.map((item) => <li key={item.url}><div className="learning-resource-body">
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className="learning-resource-title">{item.title}</a>
-          <p>{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
-          <span className="learning-meta">{item.language ?? "未标注语言"} · 仓库更新 {item.updated_at.slice(0,10)}</span>
-        </div><div className="learning-resource-actions">
-          <button type="button" className="btn btn-secondary" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览资料</button>
-          <button type="button" className="btn btn-secondary" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
-            {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</button>
-          <button type="button" className="btn btn-quiet" disabled={saving !== null || dismissing !== null}
+      </EmptyState> : <ul className="m-0 list-none p-0">
+        {visibleItems.map((item) => <li key={item.url} className={RESOURCE_ITEM}><div className={RESOURCE_BODY}>
+          <a href={item.url} target="_blank" rel="noopener noreferrer" className={RESOURCE_TITLE}>{item.title}</a>
+          <p className="m-2 text-14 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
+          <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 仓库更新 {item.updated_at.slice(0,10)}</span>
+        </div><div className={RESOURCE_ACTIONS}>
+          <Button variant="secondary" type="button" className={RESOURCE_ACTION} aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览资料</Button>
+          <Button variant="secondary" type="button" className={RESOURCE_ACTION} disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
+            {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</Button>
+          <Button variant="quiet" type="button" className={RESOURCE_ACTION} disabled={saving !== null || dismissing !== null}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
             onClick={() => void setDismissed(item.url, item.title, true)}>
-            {dismissing === item.url ? "正在隐藏…" : "不感兴趣"}</button>
+            {dismissing === item.url ? "正在隐藏…" : "不感兴趣"}</Button>
         </div></li>)}
       </ul>}
-      {!showAllItems && allVisibleItems.length > visibleItems.length ? <button type="button" className="link-action learning-show-all" onClick={() => setShowAllItems(true)}>查看全部 {allVisibleItems.length} 项资料</button> : null}
-      <p className="learning-note">候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
+      {!showAllItems && allVisibleItems.length > visibleItems.length ? <button type="button" className={"link-action mt-3 " + LINK_ACTION} onClick={() => setShowAllItems(true)}>查看全部 {allVisibleItems.length} 项资料</button> : null}
+      <p className={NOTE}>候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
     </div> : null}
     <SideDrawer open={preview !== null} title="README 预览" caption={preview?.item.title}
       labelledBy="learning-preview-title" onClose={closePreview} wide
-      footer={preview ? <a className="btn btn-secondary" href={preview.item.url} target="_blank" rel="noopener noreferrer">打开原仓库</a> : null}>
+      footer={preview ? <Button variant="secondary" asChild><a href={preview.item.url} target="_blank" rel="noopener noreferrer">打开原仓库</a></Button> : null}>
       {preview?.status === "loading" ? <LoadingRegion label="正在读取 README…" /> : null}
-      {preview?.status === "error" ? <ErrorNotice actions={<button type="button" className="btn btn-secondary" onClick={() => void showPreview(preview.item)}>重试预览</button>}>{preview.message}</ErrorNotice> : null}
+      {preview?.status === "error" ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void showPreview(preview.item)}>重试预览</Button>}>{preview.message}</ErrorNotice> : null}
       {preview?.status === "ready" ? <article className="learning-readme" aria-label="README 正文">
         <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw, rehypeSanitize]}
           urlTransform={(value, field) => readmeUrl(value, field, preview.value.sourceUrl)}

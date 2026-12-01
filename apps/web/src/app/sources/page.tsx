@@ -14,7 +14,6 @@ import { evidenceForClaim } from "../../lib/report-view";
 import { fetchTaskCatalog } from "../../lib/task-catalog";
 import { Button } from "../../components/ui/shadcn";
 import SourceCatalog from "./source-catalog";
-import "./sources.css";
 
 type SourceRow = {
   key: string;
@@ -27,6 +26,8 @@ type SourceRow = {
   sourceId: string;
   versionId: string;
 };
+
+const SOURCE_TABLE = "table-wrap panel max-lg:[&_table]:block max-lg:[&_table]:w-full max-lg:[&_table]:min-w-0 max-lg:[&_thead]:absolute max-lg:[&_thead]:h-px max-lg:[&_thead]:w-px max-lg:[&_thead]:overflow-hidden max-lg:[&_thead]:[clip-path:inset(50%)] max-lg:[&_tbody]:block max-lg:[&_tbody_tr]:flex max-lg:[&_tbody_tr]:flex-col max-lg:[&_tbody_tr]:gap-1 max-lg:[&_tbody_tr]:border-b max-lg:[&_tbody_tr]:border-line max-lg:[&_tbody_tr]:p-4 max-lg:[&_tbody_tr:last-child]:border-b-0 max-lg:[&_tbody_td]:block max-lg:[&_tbody_td]:h-auto max-lg:[&_tbody_td]:w-full max-lg:[&_tbody_td]:min-w-0 max-lg:[&_tbody_td]:border-0 max-lg:[&_tbody_td]:p-0 max-lg:[&_tbody_td:nth-child(2)]:before:content-['固定提交：'] max-lg:[&_tbody_td:nth-child(3)]:before:content-['被引用：'] max-lg:[&_tbody_td:nth-child(4)]:before:content-['相关准备任务：'] max-lg:[&_tbody_td:nth-child(2)]:before:text-ink-muted max-lg:[&_tbody_td:nth-child(3)]:before:text-ink-muted max-lg:[&_tbody_td:nth-child(4)]:before:block max-lg:[&_tbody_td:nth-child(4)]:before:text-ink-muted max-lg:[&_tbody_td.cell-actions]:flex max-lg:[&_tbody_td.cell-actions]:flex-wrap max-lg:[&_tbody_td.cell-actions]:items-center max-lg:[&_tbody_td.cell-actions]:gap-2 max-lg:[&_tbody_td.cell-actions]:justify-start max-lg:[&_tbody_td_.link-action]:min-w-max max-lg:[&_tbody_td_.nowrap]:whitespace-normal max-lg:[&_tbody_td_.nowrap]:[overflow-wrap:anywhere]";
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
   const selection = learningSelection(use(searchParams));
@@ -133,7 +134,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
             <span className="text-12 text-ink-muted">最近 {scanned} 份成果 · {rows.length} 个来源</span>
           </div>
 
-          <div className="table-wrap panel">
+          <div className={SOURCE_TABLE}>
             <table className="data">
               <thead>
                 <tr>

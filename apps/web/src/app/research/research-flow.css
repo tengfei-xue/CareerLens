@@ -336,3 +336,525 @@
     text-align: center;
   }
 }
+
+/* Flow pages use panels as containment, not stacked decoration. */
+.research-flow .panel {
+  min-width: 0;
+}
+
+.research-flow > .panel {
+  margin-top: 0;
+}
+
+/* Workspace overview: current task first, secondary panels subordinate. */
+.overview-workspace {
+  gap: var(--space-5);
+}
+
+.overview-workspace-grid.layout-duo,
+.overview-followup-column,
+.layout-pair {
+  gap: var(--space-4);
+}
+
+.overview-current-task {
+  min-width: 0;
+}
+
+.overview-current-head,
+.overview-current-copy,
+.overview-current-body {
+  min-width: 0;
+}
+
+.overview-current-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line-quiet);
+}
+
+.overview-current-heading {
+  color: var(--ink);
+  font-size: var(--text-14);
+  font-weight: var(--weight-section);
+}
+
+.overview-current-copy h3 {
+  font-size: var(--text-18);
+  line-height: 1.45;
+}
+
+.hero-meta {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.decision-item {
+  align-items: center;
+}
+
+.decision-copy strong {
+  font-size: var(--text-14);
+}
+
+/* History: one scan order for filters, records, drafts and local recovery. */
+.research-flow > .task-catalog-filters {
+  margin-bottom: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.research-flow > .task-catalog-filters .toolbar {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.research-history-aux {
+  margin-top: 0;
+  gap: var(--space-4);
+}
+
+.research-history-aux .local-task-records {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.local-task-records summary {
+  color: var(--ink);
+  font-size: var(--text-13);
+  font-weight: var(--weight-section);
+}
+
+.local-task-records li {
+  gap: var(--space-3);
+  border-bottom-color: var(--line-quiet);
+  color: var(--ink-secondary);
+  font-size: var(--text-13);
+}
+
+/* Plan setup: the form is the page; context reads as adjacent reference. */
+.preparation-setup .setup-workspace {
+  align-items: stretch;
+}
+
+.preparation-setup .setup-form,
+.preparation-setup .setup-context {
+  align-self: start;
+}
+
+.preparation-setup .setup-workspace > .setup-form,
+.preparation-setup .setup-workspace > .setup-context {
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-6);
+}
+
+.preparation-setup .setup-context {
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-6);
+}
+
+/* Task progress: one status header, quiet controls, and readable details. */
+.research-flow .run-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  margin-bottom: 0;
+}
+
+.research-flow .run-head .page-actions {
+  padding-top: var(--space-1);
+}
+
+.research-flow .run-main {
+  gap: var(--space-4);
+}
+
+.research-flow .task-controls {
+  margin-block: 0;
+}
+
+.research-flow .task-controls > p {
+  margin-top: var(--space-2);
+}
+
+.research-flow .run-scope-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.research-flow .run-scope-grid > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+}
+
+.research-flow .run-scope-grid span {
+  text-align: left;
+}
+
+.research-flow .run-scope-grid strong {
+  text-align: left;
+  font-size: var(--text-13);
+}
+
+.research-flow .stage-trail {
+  display: flex;
+  flex-direction: column;
+}
+
+.research-flow .live-strip {
+  margin-bottom: 0;
+  border: 0;
+  background: transparent;
+}
+
+.research-flow .live-strip .btn {
+  margin-left: auto;
+}
+
+/* Plan review and follow-ups share the task-page reading surface. */
+.preparation-review .review-sheet {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.preparation-review .review-focus-summary {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.preparation-review .review-focus-summary > svg {
+  display: none;
+}
+
+.preparation-review .review-focus-summary span,
+.preparation-review .review-focus-summary strong,
+.preparation-review .review-focus-summary small {
+  color: inherit;
+}
+
+.preparation-review .review-focus-summary strong {
+  font-size: var(--text-18);
+}
+
+.preparation-review .review-focus-summary small,
+.preparation-review .review-focus-summary span {
+  color: var(--ink-muted);
+}
+
+.preparation-review .review-decision-top {
+  margin-top: var(--space-5);
+  margin-bottom: 0;
+  padding-block: 0;
+  border-block: 0;
+}
+
+.preparation-review .review-section-head {
+  align-items: center;
+  margin-top: var(--space-8);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.preparation-review .review-arrangement th {
+  padding-inline: 0;
+  border-block: 0;
+  color: var(--ink-muted);
+  font-weight: var(--weight-section);
+}
+
+.preparation-review .review-arrangement td {
+  padding-inline: 0;
+  color: var(--ink-secondary);
+}
+
+.preparation-review .review-settings-summary {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--space-5);
+}
+
+.preparation-review .review-limit-note {
+  max-width: 78ch;
+}
+
+.preparation-review .review-limit-note svg {
+  color: var(--ink-muted);
+}
+
+.preparation-review .review-source-details summary {
+  color: var(--ink-secondary);
+  font-weight: var(--weight-section);
+}
+
+.research-flow > .task-questions.panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.research-flow .questions-intro {
+  gap: var(--space-4);
+}
+
+.research-flow .questions-intro h2 {
+  font-size: var(--text-18);
+}
+
+.research-flow .questions-count {
+  color: var(--ink-muted);
+  padding-top: var(--space-1);
+}
+
+.research-flow .question-list {
+  margin-top: var(--space-4);
+}
+
+.research-flow .question-list > li {
+  padding: var(--space-5) 0;
+  border-top-color: var(--line-quiet);
+}
+
+.research-flow .question-list legend {
+  font-size: var(--text-14);
+  font-weight: var(--weight-section);
+}
+
+.research-flow .answer-options {
+  gap: var(--space-2) var(--space-5);
+}
+
+.research-flow .question-footer {
+  border-top-color: var(--line);
+}
+
+.research-flow .question-footer .page-actions {
+  align-items: stretch;
+}
+
+/* Report reader: content, not another layer of boxed cards. */
+.research-flow .report-header {
+  margin-bottom: 0;
+  padding-bottom: var(--space-5);
+}
+
+.research-flow .report-kicker {
+  gap: var(--space-2);
+}
+
+.research-flow .report-section-nav {
+  margin-top: 0;
+  padding-bottom: var(--space-3);
+}
+
+.research-flow .report-section {
+  gap: var(--space-6);
+}
+
+.research-flow .preparation-results {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.research-flow .preparation-result {
+  margin: 0;
+}
+
+.research-flow .preparation-result-heading {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.research-flow .preparation-item {
+  padding: var(--space-4) 0;
+  border-bottom-color: var(--line-quiet);
+}
+
+.research-flow .preparation-item:last-child {
+  border-bottom: 0;
+}
+
+.research-flow .claim {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.research-flow .report-outline {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.research-flow .unknowns {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.research-flow .report-tools {
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-5);
+}
+
+/* Task sources use the same row density as the report. */
+.sources-workspace .page-head {
+  margin-bottom: 0;
+}
+
+.sources-workspace .page-actions {
+  align-items: center;
+}
+
+.sources-workspace .panel-body-full > .table-wrap {
+  margin-inline: 0;
+}
+
+.sources-workspace .source-quote {
+  max-height: 144px;
+}
+
+/* Recovery: operation groups stay ordered, technical data stays quiet. */
+.recovery-workspace {
+  gap: var(--space-5);
+}
+
+.recovery-workspace > .technical-details {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.recovery-workspace .technical-details > summary {
+  width: fit-content;
+  color: var(--ink-muted);
+  font-size: var(--text-12);
+  font-weight: var(--weight-section);
+  cursor: pointer;
+}
+
+.recovery-workspace .technical-details > summary:hover {
+  color: var(--ink);
+}
+
+.recovery-workspace .row {
+  align-items: center;
+}
+
+.recovery-workspace .row strong {
+  min-width: 0;
+  font-size: var(--text-14);
+  overflow-wrap: anywhere;
+}
+
+.recovery-workspace .retry-failed-task {
+  border-top: 1px solid var(--line);
+}
+
+.recovery-workspace .task-controls {
+  margin-block: 0;
+}
+
+/* Focus and long-content safeguards for the four approved breakpoints. */
+.research-flow :is(a, button, summary, input, textarea, select):focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+.research-flow .setup-focus-list,
+.research-flow .stage p,
+.research-flow .run-scope-grid,
+.research-flow .report-reading,
+.research-flow .review-arrangement,
+.research-flow .sources-workspace .table-wrap,
+.research-flow .technical-details .meta-grid {
+  min-width: 0;
+}
+
+.research-flow .setup-focus-list li,
+.research-flow .report-goal,
+.research-flow .report-summary,
+.research-flow .review-arrangement td,
+.research-flow .source-quote,
+.research-flow .evidence-quote,
+.research-flow .claim-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1024px) {
+  .preparation-review .review-settings-summary {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  }
+}
+
+@media (max-width: 1023px) {
+  .research-flow .run-scope-grid,
+  .preparation-review .review-settings-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .overview-workspace,
+  .overview-workspace-grid.layout-duo,
+  .overview-followup-column,
+  .layout-pair {
+    gap: var(--space-4);
+  }
+
+  .overview-current-body > .btn {
+    align-self: stretch;
+    justify-content: center;
+  }
+
+  .research-history-aux .local-task-records {
+    padding-top: var(--space-4);
+  }
+
+  .research-flow .run-head,
+  .research-flow .run-scope-grid,
+  .preparation-review .review-settings-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .research-flow .run-head .page-actions {
+    width: 100%;
+  }
+
+  .research-flow .live-strip .btn {
+    margin-left: 0;
+  }
+
+  .preparation-review .review-section-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .preparation-review .review-arrangement th {
+    padding-inline: 0;
+  }
+
+  .preparation-review .review-arrangement td {
+    padding-inline: 0;
+  }
+
+  .sources-workspace .page-actions {
+    width: 100%;
+  }
+
+  .sources-workspace .page-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

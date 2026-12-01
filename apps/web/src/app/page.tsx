@@ -65,10 +65,8 @@ export default function OverviewPage() {
         <button className="btn btn-secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</button>
       }>请检查连接后重试。</ErrorNotice> : !overview ?
         <Panel title="准备任务"><LoadingRegion label="正在读取准备任务…" /></Panel> : !current ?
-        <section className="panel overview-current-task" aria-labelledby="overview-empty-heading">
-          <div className="panel-head">
-            <h2 className="panel-title" id="overview-empty-heading">当前准备任务</h2>
-          </div>
+        <section className="overview-current-task" aria-labelledby="overview-empty-heading">
+          <h2 className="overview-current-heading" id="overview-empty-heading">当前准备任务</h2>
           <div className="empty-state">
             <h3>还没有准备任务</h3>
             <p>选择一个目标岗位，开始整理这次面试的准备内容。</p>
@@ -79,9 +77,9 @@ export default function OverviewPage() {
         </section> : null}
 
       {current ? (
-        <section className="panel overview-current-task" aria-labelledby="overview-current-heading">
-          <div className="panel-head">
-            <h2 className="panel-title" id="overview-current-heading">当前准备任务</h2>
+        <section className="overview-current-task" aria-labelledby="overview-current-heading">
+          <div className="overview-current-head">
+            <h2 className="overview-current-heading" id="overview-current-heading">当前准备任务</h2>
             <Link className="section-link" href="/research/history">全部准备任务 <Icon name="chevron" size={13} /></Link>
           </div>
           <div className="overview-current-body">
@@ -92,7 +90,7 @@ export default function OverviewPage() {
                 <span className="tiny muted">最近更新 {when(current.updated_at)}</span>
               </div>
             </div>
-            {action ? <Link className="btn btn-secondary" href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link> : null}
+            {action ? <Link className="btn btn-primary" href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link> : null}
           </div>
         </section>
       ) : null}
@@ -107,7 +105,6 @@ export default function OverviewPage() {
               <ul className="decision-list">
                 {overview.waiting.map((row) => (
                   <li key={row.task_id} className="decision-item">
-                    <span className="decision-mark" aria-hidden="true"><Icon name="file" size={16} /></span>
                     <span className="decision-copy">
                       <strong>{row.goal}</strong>
                       <small>{row.pending_action === "confirmation" ? "任务方案等待你确认" : "准备任务需要你补充信息"}</small>
@@ -123,7 +120,6 @@ export default function OverviewPage() {
               <ul className="decision-list">
                 {overview.results.map((row) => (
                   <li key={row.task_id} className="decision-item">
-                    <span className="decision-mark" aria-hidden="true"><Icon name="file" size={16} /></span>
                     <span className="decision-copy"><strong>{row.goal}</strong><small>最近更新 {when(row.updated_at)}</small></span>
                     <Link className="btn btn-secondary btn-sm" href={`/research/${row.task_id}/report`}>查看成果</Link>
                   </li>

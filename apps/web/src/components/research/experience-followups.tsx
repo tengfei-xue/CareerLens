@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { ResearchReport } from "../../lib/research-api";
 import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, RoleApiError } from "../../lib/roles-api";
+import { Button } from "../ui/shadcn";
 
 const PREFIX = "经历追问：";
 
@@ -62,21 +63,21 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
     } finally { sending.current = false; setBusy(false); }
   }
 
-  return <section className="preparation-result" id="experience-followups-section" aria-labelledby="experience-followups">
+  return <section className="my-6 [scroll-margin-top:20px]" id="experience-followups-section" aria-labelledby="experience-followups">
     <h2 id="experience-followups">补充你的经历</h2>
     <p>这些问题根据你此前的回答生成。任选一题补充，保存后可审阅新版准备方案。</p>
     <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <fieldset className="setup-choice-group" disabled={busy}>
-        {questions.map(({ line, prompt }) => <label key={line} className="field">
+      <fieldset className="min-w-0 m-0 p-0 pb-5 border-0 border-b border-line last:border-b-0" disabled={busy}>
+        {questions.map(({ line, prompt }) => <label key={line} className="flex flex-col gap-1 min-w-0">
           <span>{prompt}</span>
-          <textarea className="control" rows={3} maxLength={400} value={answers[line] ?? ""}
+          <textarea className="w-full min-h-28 min-w-0 py-2 px-2 rounded-control border border-line-strong bg-paper text-ink text-13 leading-normal resize-y outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" rows={3} maxLength={400} value={answers[line] ?? ""}
             onChange={(event) => setAnswers({ ...answers, [line]: event.target.value })} />
         </label>)}
       </fieldset>
       {error ? <p role="alert">{error}</p> : null}
-      <button type="submit" className="btn btn-primary" disabled={busy || !selected.length}>
+      <Button type="submit" disabled={busy || !selected.length}>
         {busy ? "正在保存…" : "保存补充并建立新版草案"}
-      </button>
+      </Button>
     </form>
   </section>;
 }

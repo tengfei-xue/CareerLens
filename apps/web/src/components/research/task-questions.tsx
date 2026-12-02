@@ -8,9 +8,9 @@ import { Button } from "../ui/shadcn";
 
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
 const SECTION = "min-w-0";
-const INTRO = "flex items-start justify-between gap-4 max-md:flex-col";
-const LIST = "mt-4 list-none p-0 [&_li]:border-t [&_li]:border-line-quiet [&_li]:py-5";
-const FOOTER = "border-t border-line pt-5 grid gap-3 [&_.page-actions]:items-stretch";
+const INTRO = "flex items-start justify-between gap-6 max-md:flex-col max-md:gap-1 [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
+const LIST = "mt-6 list-none p-0 [&>li]:border-t [&>li]:border-line [&>li]:py-6";
+const FOOTER = "border-t border-line pt-5 grid gap-3 max-md:[&_button]:min-h-(--touch-min)";
 
 export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
   taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void; review?: boolean;
@@ -114,43 +114,43 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       : "提交本批并继续"
     : review ? "提交回答并审阅方案" : "提交回答，继续执行";
   return <section className={SECTION} aria-labelledby="questions-heading" aria-busy={busy}>
-    <div className={`questions-intro ${INTRO}`}>
-      <div><span className="page-eyebrow">需要你补充</span><h2 id="questions-heading" className="text-18!">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
+    <div className={INTRO}>
+      <div><span className="mb-2 block text-12 text-ink-muted">需要你补充</span><h2 id="questions-heading" className="my-2 text-18 leading-[1.4]">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
         <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p></div>
-      {interaction ? <span className="questions-count pt-1! text-ink-muted!">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}
+      {interaction ? <span className="shrink-0 pt-1 text-13 text-ink-muted tabular-nums">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}
     </div>
-    {error ? <p className="notice notice-error" role="alert">{error}</p> : null}
-    {notice ? <p className="notice" role="status">{notice}</p> : null}
-    {!view && busy ? <p className="panel-empty">正在读取本次需要补充的问题…</p> : null}
-    {view && !interaction ? <p className="panel-empty">当前没有可填写的补充问题。可重新查询任务状态，或查看任务方案。</p> : null}
+    {error ? <p className="block my-4 rounded-control border-l-3 border-l-danger bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">{error}</p> : null}
+    {notice ? <p className="block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
+    {!view && busy ? <p className="m-0 py-5 text-13 text-ink-secondary">正在读取本次需要补充的问题…</p> : null}
+    {view && !interaction ? <p className="m-0 py-5 text-13 text-ink-secondary">当前没有可填写的补充问题。可重新查询任务状态，或查看任务方案。</p> : null}
     {pending ? <form onSubmit={event => { event.preventDefault(); if (!incomplete) void save(true); }}>
-      <ol className={`question-list ${LIST}`}>{interaction.questions.map((q, index) => {
+      <ol className={LIST}>{interaction.questions.map((q, index) => {
         const answer = answers.find(a => a.question_id === q.id);
-        return <li key={q.id}><fieldset disabled={busy || Boolean(attempt)}>
-          <legend className="text-14!"><span className="question-number">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
-          <p className="question-prompt">{q.prompt}</p>
-          <div className="answer-options gap-x-5">{Object.entries(answerLabels).map(([value, label]) => <label key={value}>
+        return <li key={q.id}><fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy || Boolean(attempt)}>
+          <legend className="text-14 font-semibold leading-[1.6] [overflow-wrap:anywhere]"><span className="mr-3 text-13 text-action tabular-nums">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
+          <p className="my-3 max-w-[76ch] text-14 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{q.prompt}</p>
+          <div className="mt-4 mb-0 flex flex-wrap gap-y-2 gap-x-5 max-md:grid max-md:grid-cols-2 max-md:gap-1 max-md:gap-x-3">{Object.entries(answerLabels).map(([value, label]) => <label key={value} className="inline-flex min-h-(--touch-min) items-center gap-2 text-14 cursor-pointer">
             <input type="radio" name={`answer-${q.id}`} value={value} checked={answer?.status === value}
               onChange={() => change(q.id, { status: value as TaskAnswer["status"] })} />{label}
           </label>)}</div>
-          {answer && answer.status !== "skipped" ? <label className="answer-detail">
+          {answer && answer.status !== "skipped" ? <label className="grid max-w-[800px] gap-2 text-14 font-medium">
             {answer.status === "has_experience" ? "你实际做过什么？" : "补充说明（可选）"}
             <textarea rows={4} maxLength={4000} value={answer.detail} required={answer.status === "has_experience"}
               placeholder="可以描述项目背景、你负责的部分和实际结果，无需组织成完整面试回答。"
               onChange={event => change(q.id, { detail: event.target.value })} />
-            <span className="tiny muted">{answer.detail.length} / 4000</span>
+            <span className="text-right text-12 text-ink-muted">{answer.detail.length} / 4000</span>
           </label> : null}
         </fieldset></li>;
       })}</ol>
-      <div className={`question-footer ${FOOTER}`}><p>补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="link-action" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
-        <div className="page-actions">
+      <div className={FOOTER}><p className="m-0 text-13 leading-[1.6] text-ink-secondary">补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
+        <div className="flex shrink-0 flex-wrap gap-2 pt-1 max-md:w-full max-md:flex-col max-md:items-stretch max-md:pt-0 max-md:[&>*]:min-h-(--touch-min)">
           <Button variant="secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</Button>
           <Button type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</Button>
         </div>
-        {invalidDraft ? <p className="tiny muted">选择“有相关经历”后，请先写下实际经历再保存。</p> : null}
+        {invalidDraft ? <p className="text-12 text-ink-muted">选择“有相关经历”后，请先写下实际经历再保存。</p> : null}
       </div>
     </form> : null}
-    <button type="button" className="link-action questions-refresh" disabled={busy} onClick={() => {
+    <button type="button" className="inline-block mt-4 min-h-(--touch-min) border-0 bg-none px-0 py-1 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" disabled={busy} onClick={() => {
       if (!dirty || window.confirm("重新查询会替换当前未保存的回答，是否继续？")) void load();
     }}>重新查询补充状态</button>
   </section>;

@@ -19,22 +19,11 @@ import CitationSourcePreview from "../../../../components/research/citation-sour
 import PreviousReportLink from "../../../../components/research/previous-report-link";
 
 const FLOW = "grid min-w-0 gap-5 *:min-w-0";
-/* Reader overrides that used to live in research-flow.css: content, not boxed cards. */
-const READER = "[&_.report-header]:mb-0 [&_.report-header]:border-b [&_.report-header]:border-line-quiet [&_.report-header]:pb-5 "
-  + "[&_.report-section-nav]:mt-0 [&_.report-section-nav]:border-b [&_.report-section-nav]:border-line [&_.report-section-nav]:pb-3 "
-  + "[&_.report-section]:gap-6 [&_.report-reading]:gap-5 [&_.report-reading]:items-start "
-  + "[&_.preparation-results]:m-0 [&_.preparation-results]:gap-5 [&_.preparation-result]:m-0 "
-  + "[&_.preparation-result-heading]:border-b [&_.preparation-result-heading]:border-line [&_.preparation-result-heading]:pb-3 "
-  + "[&_.preparation-item]:border-line-quiet [&_.preparation-item]:py-4 [&_.preparation-item]:last:border-b-0 "
-  + "[&_.claim]:rounded-none [&_.claim]:border-0 [&_.claim]:bg-transparent [&_.claim]:p-0 "
-  + "[&_.report-outline]:rounded-none [&_.report-outline]:border-0 [&_.report-outline]:bg-transparent [&_.report-outline]:p-0 "
-  + "[&_.unknowns]:rounded-none [&_.unknowns]:border-0 [&_.unknowns]:bg-transparent [&_.unknowns]:p-0 "
-  + "[&_.report-tools]:mt-5 [&_.report-tools]:gap-x-3 "
-  + "[&_.report-kicker]:gap-2 [&_.report-header]:min-w-0 [&_.report-section]:min-w-0 [&_.report-reading]:min-w-0 "
-  + "[&_.report-goal]:min-w-0 [&_.report-goal]:[overflow-wrap:anywhere] [&_.report-summary]:min-w-0 [&_.report-summary]:[overflow-wrap:anywhere] "
-  + "[&_.claim-text]:min-w-0 [&_.claim-text]:[overflow-wrap:anywhere] [&_.citation-quote]:min-w-0 [&_.citation-quote]:[overflow-wrap:anywhere]";
 const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
-const TECH_DETAILS = "mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&_.meta-grid]:mt-3";
+const TECH_DETAILS = "mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3";
+const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
+const META_DT = "text-12 text-ink-muted whitespace-nowrap";
+const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
 
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
@@ -103,7 +92,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const evidence = report && openClaim ? evidenceForClaim(report, openClaim) : [];
 
   return (
-    <div className={`${FLOW} ${READER}`}>
+    <div className={FLOW}>
       <Link className={BACK_LINK} href={resultsHref ?? `/research/${validId}`}>
         <Icon name="arrowLeft" size={14} />{resultsHref ? "返回我的成果" : "任务进展"}
       </Link>
@@ -133,13 +122,13 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
       {report ? (
         <details className={TECH_DETAILS}>
           <summary>技术信息</summary>
-          <dl className="meta-grid">
-            <div><dt>任务 ID</dt><dd>{validId}</dd></div>
-            <div><dt>结构版本</dt><dd>{report.body_json.schema_version}</dd></div>
-            <div><dt>整理方式</dt><dd>{report.body_json.adapter}</dd></div>
-            <div><dt>结论数</dt><dd>{report.body_json.claims.length}</dd></div>
-            <div><dt>引用数</dt><dd>{report.citations.length}</dd></div>
-            <div><dt>发布记录</dt><dd>{report.publication ? "有" : "无"}</dd></div>
+          <dl className={META_GRID}>
+            <div><dt className={META_DT}>任务 ID</dt><dd className={META_DD}>{validId}</dd></div>
+            <div><dt className={META_DT}>结构版本</dt><dd className={META_DD}>{report.body_json.schema_version}</dd></div>
+            <div><dt className={META_DT}>整理方式</dt><dd className={META_DD}>{report.body_json.adapter}</dd></div>
+            <div><dt className={META_DT}>结论数</dt><dd className={META_DD}>{report.body_json.claims.length}</dd></div>
+            <div><dt className={META_DT}>引用数</dt><dd className={META_DD}>{report.citations.length}</dd></div>
+            <div><dt className={META_DT}>发布记录</dt><dd className={META_DD}>{report.publication ? "有" : "无"}</dd></div>
           </dl>
         </details>
       ) : null}
@@ -174,7 +163,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
               </div>
               {sameAsClaim ? null : <p className="mt-2 mb-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]">{citation.quote}</p>}
               <CitationSourcePreview taskId={validId} chunkId={citation.chunk_id} />
-              <dl className="meta-grid mt-3 grid-cols-1! gap-0 *:grid *:grid-cols-[48px_minmax(0,1fr)] *:items-baseline *:gap-3 *:py-2 *:min-w-0">
+              <dl className="mt-3 grid-cols-1! gap-0 *:grid *:grid-cols-[48px_minmax(0,1fr)] *:items-baseline *:gap-3 *:py-2 *:min-w-0 [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]">
                 {locator.filter((entry) => entry.label !== "源码链接").map((entry) => (
                   <div key={entry.label}><dt>{entry.label}</dt><dd>{entry.value}</dd></div>
                 ))}

@@ -19,6 +19,9 @@ import { Button } from "../../../../components/ui/shadcn";
 
 const FLOW = "grid min-w-0 gap-5 *:min-w-0";
 const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
+const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
+const META_DT = "text-12 text-ink-muted whitespace-nowrap";
+const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -80,7 +83,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
         <div className="flex flex-wrap items-center gap-3"><StatusLabel value={status.status} /><strong className="min-w-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{status.goal}</strong></div>
         <TaskNotice status={status} />
         <RetryFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
-        {unknown ? <div className="callout callout-warning"><strong>先核对本次执行</strong><p>保留本任务与已保存的进度。系统会核对能否继续发布；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
+        {unknown ? <div className="my-4 rounded-control border-l-3 border-l-warning bg-warning-tint px-4 py-3 text-13 leading-normal text-(--color-notice-warning-ink) [&_p+p]:mt-2 [&_strong]:mb-1 [&_strong]:font-semibold"><strong className="block">先核对本次执行</strong><p>保留本任务与已保存的进度。系统会核对能否继续发布；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
         <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />
         {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
         <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
@@ -93,11 +96,11 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
         {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成准备成果。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
       </Panel>
       <TaskActivity taskId={taskId} version={status.version} />
-      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&_.meta-grid]:mt-3"><summary>技术信息</summary><dl className="meta-grid">
-        <div><dt>任务编号</dt><dd className="mono">{taskId}</dd></div>
-        <div><dt>当前运行</dt><dd className="mono">{status.current_run_id ?? "未返回"}</dd></div>
-        <div><dt>任务版本</dt><dd>{status.version}</dd></div>
-        <div><dt>错误分类</dt><dd>{status.error_code ?? "无"}</dd></div>
+      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&>dl]:mt-3"><summary>技术信息</summary><dl className={META_GRID}>
+        <div><dt className={META_DT}>任务编号</dt><dd className={META_DD}>{taskId}</dd></div>
+        <div><dt className={META_DT}>当前运行</dt><dd className={META_DD}>{status.current_run_id ?? "未返回"}</dd></div>
+        <div><dt className={META_DT}>任务版本</dt><dd className={META_DD}>{status.version}</dd></div>
+        <div><dt className={META_DT}>错误分类</dt><dd className={META_DD}>{status.error_code ?? "无"}</dd></div>
       </dl></details>
     </> : null}
   </div>;

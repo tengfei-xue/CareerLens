@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchModelRecovery, recoverModelPublication } from "../../lib/research-api";
 import { parseRecoveryAttempt, recoveryStorageKey, type ModelRecovery, type ModelRecoveryAttempt } from "../../lib/model-recovery";
 import { ConfirmDialog } from "../ui/overlays";
+import { Button } from "../ui/shadcn";
 
 const explanations: Record<ModelRecovery["reason"], string> = {
   ready: "分析结果已保存。系统可以重新核对引用资料和访问权限，再尝试发布成果。",
@@ -102,26 +103,26 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
   }
 
   if (state?.reason === "unsupported" && !pending && !error && !storageError) return null;
-  return <section className="task-controls" aria-label="成果发布恢复">
+  return <section className="my-4" aria-label="成果发布恢复">
     <h3>成果发布</h3>
-    <p className="tiny muted">{loading && !state ? "正在核对已保存的分析结果…" : state ? explanations[state.reason] : "恢复条件尚未读取。"}</p>
+    <p className="mt-2">{loading && !state ? "正在核对已保存的分析结果…" : state ? explanations[state.reason] : "恢复条件尚未读取。"}</p>
     {error ? <p role="alert">{error}</p> : null}
     {storageError ? <p role="alert">无法安全保存或读取本标签页的恢复编号，暂不可提交。请保留任务链接，并检查浏览器会话存储。</p> : null}
-    {pending ? <p className="tiny muted">有一项恢复请求待核对。刷新不会自动提交，请沿用原请求确认结果。</p> : null}
-    <div className="row">
-      {pending ? <button className="btn btn-primary btn-sm" type="button" disabled={blocked} onClick={() => void submit(pending)}>{busy ? "核对中…" : "使用原请求核对结果"}</button>
-        : state?.eligible ? <button className="btn btn-primary btn-sm" type="button" disabled={blocked || loading || !!error || state.run_id !== runId} onClick={() => {
+    {pending ? <p className="mt-2 text-12 text-ink-muted">有一项恢复请求待核对。刷新不会自动提交，请沿用原请求确认结果。</p> : null}
+    <div className="flex flex-wrap items-center gap-3">
+      {pending ? <Button variant="default" size="sm" type="button" disabled={blocked} onClick={() => void submit(pending)}>{busy ? "核对中…" : "使用原请求核对结果"}</Button>
+        : state?.eligible ? <Button variant="default" size="sm" type="button" disabled={blocked || loading || !!error || state.run_id !== runId} onClick={() => {
           if (state.run_id && state.resume_no !== null) setChoice({ taskId, runId: state.run_id, resumeNo: state.resume_no, requestId: crypto.randomUUID() });
-        }}>重新核对并发布成果</button> : null}
-      <button className="btn btn-secondary btn-sm" type="button" disabled={busy || loading} onClick={() => void load()}>核对恢复条件</button>
-      {storageError ? <button className="btn btn-secondary btn-sm" type="button" disabled={busy || unavailable || loading || !state || state.run_id !== runId} onClick={() => setRepairStorage(true)}>修复本地恢复记录</button> : null}
+        }}>重新核对并发布成果</Button> : null}
+      <Button variant="secondary" size="sm" type="button" disabled={busy || loading} onClick={() => void load()}>核对恢复条件</Button>
+      {storageError ? <Button variant="secondary" size="sm" type="button" disabled={busy || unavailable || loading || !state || state.run_id !== runId} onClick={() => setRepairStorage(true)}>修复本地恢复记录</Button> : null}
     </div>
     {message ? <p ref={result} tabIndex={-1} role="status">{message}</p> : null}
     <ConfirmDialog open={!!choice} title="重新核对并发布成果？" confirmLabel="确认恢复发布" onClose={() => setChoice(null)}
       confirmDisabled={blocked || loading || !!error || !state?.eligible || state.run_id !== choice?.runId || state.resume_no !== choice?.resumeNo}
       onConfirm={() => { if (choice) void submit(choice); }}>
       <p>保留原任务与分析结果，重新检查引用资料和访问权限，通过后发布成果。本次恢复不会重新调用模型生成内容。</p>
-      <p className="tiny muted">如果资料仍不可用，任务会保留结果并再次等待处理。恢复请求被接受不代表成果已经发布。</p>
+      <p className="text-12 text-ink-muted">如果资料仍不可用，任务会保留结果并再次等待处理。恢复请求被接受不代表成果已经发布。</p>
     </ConfirmDialog>
     <ConfirmDialog open={repairStorage} title="清理本标签页的恢复记录？" confirmLabel="清理并重新核对" onClose={() => setRepairStorage(false)}
       confirmDisabled={busy || unavailable || loading || !state || state.run_id !== runId} onConfirm={repairLocalRecord}>

@@ -28,6 +28,9 @@ const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
 const FLOW = "grid min-w-0 gap-5 *:min-w-0";
 const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
+const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
+const META_DT = "text-12 text-ink-muted whitespace-nowrap";
+const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -275,16 +278,16 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           ) : null}
           {planState === "error" ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">v2 模型计划暂不可用；任务状态读取保持独立。</p> : null}
 
-          <details className="mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&_.meta-grid]:mt-3">
+          <details className="mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3">
             <summary>技术信息</summary>
-            <dl className="meta-grid">
-              <div><dt>任务 ID</dt><dd>{validId}</dd></div>
-              {status?.current_run_id ? <div><dt>运行 ID</dt><dd>{status.current_run_id}</dd></div> : null}
-              {status ? <div><dt>任务状态</dt><dd>{status.status}</dd></div> : null}
-              {status ? <div><dt>运行状态</dt><dd>{status.run_status ?? "未返回"}</dd></div> : null}
-              {status ? <div><dt>任务版本</dt><dd>{status.version}</dd></div> : null}
-              {status ? <div><dt>代次</dt><dd>{status.generation ?? "未返回"}</dd></div> : null}
-              {status ? <div><dt>错误分类</dt><dd>{status.error_code ?? "无"}</dd></div> : null}
+            <dl className={META_GRID}>
+              <div><dt className={META_DT}>任务 ID</dt><dd className={META_DD}>{validId}</dd></div>
+              {status?.current_run_id ? <div><dt className={META_DT}>运行 ID</dt><dd className={META_DD}>{status.current_run_id}</dd></div> : null}
+              {status ? <div><dt className={META_DT}>任务状态</dt><dd className={META_DD}>{status.status}</dd></div> : null}
+              {status ? <div><dt className={META_DT}>运行状态</dt><dd className={META_DD}>{status.run_status ?? "未返回"}</dd></div> : null}
+              {status ? <div><dt className={META_DT}>任务版本</dt><dd className={META_DD}>{status.version}</dd></div> : null}
+              {status ? <div><dt className={META_DT}>代次</dt><dd className={META_DD}>{status.generation ?? "未返回"}</dd></div> : null}
+              {status ? <div><dt className={META_DT}>错误分类</dt><dd className={META_DD}>{status.error_code ?? "无"}</dd></div> : null}
             </dl>
           </details>
         </div>

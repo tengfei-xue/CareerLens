@@ -123,20 +123,20 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           ) : null}
         >
           <div className="overflow-auto">
-            <table className="data">
+            <table className="w-full border-collapse text-left text-12">
               <thead>
-                <tr><th scope="col">结论</th><th scope="col">引用原文</th><th scope="col">行号</th></tr>
+                <tr><th className="h-[38px] border-b border-line bg-surface-row px-3 text-12 font-semibold text-ink-muted" scope="col">结论</th><th className="h-[38px] border-b border-line bg-surface-row px-3 text-12 font-semibold text-ink-muted" scope="col">引用原文</th><th className="h-[38px] border-b border-line bg-surface-row px-3 text-12 font-semibold text-ink-muted" scope="col">行号</th></tr>
               </thead>
-              <tbody>
+              <tbody className="[&>tr:hover>td]:bg-surface-row [&>tr:last-child>td]:border-b-0">
                 {group.claims.map((claim) => (
                   <tr key={`${claim.claimId}-${claim.line ?? claim.index}`}>
-                    <td><Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link></td>
-                    <td>
+                    <td className="h-(--touch-min) border-b border-line-quiet px-3 py-2 align-middle text-ink-secondary"><Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link></td>
+                    <td className="h-(--touch-min) border-b border-line-quiet px-3 py-2 align-middle text-ink-secondary">
                       {claim.quote
                         ? <span className="block mt-1 max-h-[144px] overflow-auto text-12 text-ink-muted [overflow-wrap:anywhere]">{claim.quote}</span>
                         : <span className="text-12 text-ink-muted">—</span>}
                     </td>
-                    <td className="text-12 whitespace-nowrap text-ink-muted">{claim.line ?? "未提供行号"}</td>
+                    <td className="h-(--touch-min) border-b border-line-quiet px-3 py-2 align-middle text-12 whitespace-nowrap text-ink-muted">{claim.line ?? "未提供行号"}</td>
                   </tr>
                 ))}
               </tbody>

@@ -36,6 +36,8 @@ const unknown: Explanation = [
   "请保留上方任务 ID，联系维护者检查当前任务与运行记录后再决定后续操作。",
 ];
 
+const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_p+p]:mt-2";
+
 // A pure component, written without JSX so the existing Node strip-types runner can render it.
 export default function TaskNotice({ status }: { status: TaskState | null }) {
   if (!status) return null;
@@ -46,27 +48,27 @@ export default function TaskNotice({ status }: { status: TaskState | null }) {
       : status.delivery_recovery.status === "waiting"
         ? "任务恢复投递尚未确认，系统正在等待下一次检查。"
         : `自动恢复次数已耗尽（${status.delivery_recovery.attempts}/${status.delivery_recovery.limit}）。`;
-    return createElement("p", { className: "notice", role: "status" }, detail);
+    return createElement("p", { className: NOTICE, role: "status" }, detail);
   }
   if (status.status === "paused" || status.status === "cancelled") {
-    return createElement("p", { className: "notice", role: "status" }, status.status === "paused"
+    return createElement("p", { className: NOTICE, role: "status" }, status.status === "paused"
       ? "任务已暂停，准备尚未完成。请核对当前状态后选择继续执行或取消任务。"
       : "任务已取消，准备尚未完成。已有记录会保留，可在技术信息中查看任务编号。");
   }
   if (status.status === "reconciling") {
     // UNKNOWN is authoritative: the model result cannot be established, the
     // reservation is kept and nothing may be re-sent from this view.
-    return createElement("p", { className: "notice", role: "status" },
+    return createElement("p", { className: NOTICE, role: "status" },
       "模型结果不确定，系统不会自动重新生成。请保留任务 ID，由维护者核对操作与费用记录；核对不代表已结算。");
   }
   if (status.status === "failed" && status.error_code === "worker_lost" && status.retry_available) {
-    return createElement("div", { className: "notice", role: "alert" },
+    return createElement("div", { className: NOTICE, role: "alert" },
       createElement("p", null, "执行进程失去有效租约，本次运行已失败。你可以在下方确认后重新执行。"),
       createElement("p", null, "已有记录会保留，系统会创建一条关联的新运行。"));
   }
   if (status.status !== "failed" || !status.error_code) return null;
   const [reason, nextStep] = explanations.get(status.error_code) ?? unknown;
-  return createElement("div", { className: "notice", role: "alert" },
+  return createElement("div", { className: NOTICE, role: "alert" },
     createElement("p", null, `研究未完成：${reason}`),
     createElement("p", null, `下一步：${nextStep}`));
 }

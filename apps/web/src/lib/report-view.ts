@@ -15,6 +15,43 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   project_story: "项目讲述",
   behavioral_answer: "行为面试回答",
 };
+const REPORT_HEADER = "mb-0 min-w-0 border-b border-line-quiet pb-5";
+const REPORT_KICKER = "flex items-center justify-between gap-2 text-12 text-ink-muted";
+const REPORT_KICKER_COUNT = "rounded-(--radius-marker) bg-surface-muted px-2 py-1 text-12 text-ink-secondary";
+const REPORT_GOAL = "mt-3 min-w-0 text-20 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere]";
+const REPORT_SUMMARY = "mt-2 max-w-[68ch] min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
+const REPORT_TOOLS = "mt-5 flex flex-wrap items-center gap-x-3 gap-y-2";
+const PANEL_TITLE = "text-15 font-semibold";
+const REPORT_NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary";
+const REPORT_OUTLINE = "rounded-none border-0 bg-transparent p-0";
+const REPORT_OUTLINE_LIST = "mt-3 pl-4 list-decimal text-12 leading-[1.5] text-ink-secondary [&_li]:min-w-0 [&_li+li]:mt-1 [&_li]:[overflow-wrap:anywhere]";
+const CLAIMS_LIST = "m-0 flex list-none flex-col gap-4 p-0";
+const CLAIM = "min-w-0 rounded-none border-0 bg-transparent p-0 [scroll-margin-top:calc(var(--topbar-height)+16px)]";
+const CLAIM_HEADING = "flex items-center gap-3 text-12 text-ink-muted";
+const CLAIM_NUMBER = "border-l-3 border-l-action pl-2 font-(--weight-section) text-ink";
+const CLAIM_TEXT = "mt-3 min-w-0 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]";
+const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} max-h-[220px] overflow-auto rounded-control bg-surface-row px-3 py-3 whitespace-pre-wrap text-12 text-ink-secondary`;
+const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
+const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
+const REPORT_SECTION = "min-w-0 grid gap-6";
+const REPORT_SECTION_NAV = "mt-0 flex flex-wrap gap-5 border-b border-line pb-3 [&_a]:inline-flex [&_a]:items-center [&_a]:no-underline [&_a]:text-13 [&_a]:text-ink-secondary max-md:[&_a]:min-h-(--touch-min) [&_a:first-child]:font-(--weight-section) [&_a:first-child]:text-action";
+const REPORT_READING = "grid min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5 max-lg:grid-cols-1";
+const REPORT_MAIN = "min-w-0";
+const REPORT_SECTION_TITLE = "m-0 mb-4 text-16 font-(--weight-section) text-ink";
+const PREPARATION_RESULTS = "m-0 min-w-0";
+const PREPARATION_METHOD = "mb-6 text-13 text-ink-secondary";
+const PREPARATION_RESULT = "m-0 [scroll-margin-top:20px]";
+const PREPARATION_RESULT_HEADING = "flex items-baseline justify-between gap-4 border-b border-line pb-3 [&_h2]:m-0 [&_h2]:text-16 [&>span]:whitespace-nowrap [&>span]:text-12 [&>span]:text-ink-secondary max-md:flex-col max-md:items-start max-md:gap-1";
+const PREPARATION_ITEMS = "m-0 list-none p-0";
+const PREPARATION_ITEM = "border-b border-line-quiet py-4 last:border-b-0 [overflow-wrap:anywhere]";
+const PREPARATION_REQUIREMENT = "flex items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
+const PREPARATION_LINE = "text-12 text-ink-secondary tabular-nums";
+const PREPARATION_BACKGROUND = "shrink-0 rounded-control border border-line bg-surface-row px-2 py-1 text-12 text-ink-secondary max-md:ml-6";
+const PREPARATION_ITEM_BODY = "pl-6 max-md:pl-0";
+const PREPARATION_BACKGROUND_TEXT = "mt-2 mb-3 text-13 text-ink-secondary";
+const PREPARATION_ACTIONS = "pl-5 text-14 leading-[1.85] [&_li+li]:mt-1";
+const PREPARATION_MATERIALS = "mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12 text-ink-secondary";
+const CITATION_QUOTE = "mt-2 min-w-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]";
 
 // Pure presentational component, written without JSX so the repository's
 // `node --experimental-strip-types --test` runner can render it directly.
@@ -34,69 +71,69 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     : `${claims.length} 条内容 · ${report.citations.length} 条引用`;
   const itemLabel = excerptsOnly ? "摘录" : "结论";
   const contentLabel = excerptsOnly ? "资料摘录" : "准备内容";
-  const header = createElement("header", { className: "report-header" },
-    createElement("p", { className: "report-kicker" },
+  const header = createElement("header", { className: REPORT_HEADER },
+    createElement("p", { className: REPORT_KICKER },
       createElement("span", { id: "report-heading" }, preparation ? preparationTitle(preparation.method) : excerptsOnly ? "资料摘录整理" : "准备成果"),
       createElement("span", null, kickerCount)),
-    createElement("h1", { className: "report-goal" }, goal),
-    createElement("p", { className: "report-summary" }, preparation
+    createElement("h1", { className: REPORT_GOAL }, goal),
+    createElement("p", { className: REPORT_SUMMARY }, preparation
       ? `已按你的选择整理 ${preparation.sections.length} 类准备内容，覆盖 ${preparation.sections[0].items.length} 项岗位要求。先查看背景对照，再按建议练习；待补充不代表你不会。`
       : claims.length === 0
       ? "这次准备任务没有生成可核验的内容。"
       : excerptsOnly
         ? `本次整理了 ${claims.length} 条相关资料原文。它们不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表你已经掌握。`
         : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
-    createElement("div", { className: "report-tools" },
+    createElement("div", { className: REPORT_TOOLS },
       preparation ? preparationAction : null,
       onExport ? createElement("button", {
-        className: "btn btn-secondary report-export", type: "button", onClick: () => onExport("markdown"),
+        className: "inline-flex min-h-(--control-h) items-center justify-center gap-2 rounded-control border border-line-strong bg-paper px-4 text-13 font-medium leading-[1.2] text-ink transition-colors duration-(--motion-fast) hover:bg-surface-row hover:text-ink disabled:pointer-events-none disabled:opacity-52", type: "button", onClick: () => onExport("markdown"),
       }, "导出 Markdown") : null,
       onExport ? createElement("button", {
-        className: "btn btn-quiet", type: "button", onClick: () => onExport("print"),
+        className: "inline-flex min-h-(--control-h) items-center justify-center gap-2 rounded-control border border-transparent bg-transparent px-2 text-13 font-medium leading-[1.2] text-ink-secondary transition-colors duration-(--motion-fast) hover:bg-surface-muted hover:text-ink disabled:pointer-events-none disabled:opacity-52", type: "button", onClick: () => onExport("print"),
       }, "打印") : null));
 
   const unresolved = unknowns.length > 0
-    ? createElement("aside", { className: "unknowns panel", id: "report-unknowns", "aria-label": "尚未确认" },
-      createElement("h2", { className: "panel-title" }, "尚未确认"),
-      createElement("p", { className: "unknowns-lead" }, "以下内容没有找到足够依据。暂未提到不代表你不会，建议补充背景或进一步核对。"),
-      createElement("ul", null, unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` }, item))))
+    ? createElement("aside", { className: "min-w-0 rounded-none border-0 bg-transparent p-0", id: "report-unknowns", "aria-label": "尚未确认" },
+      createElement("h2", { className: PANEL_TITLE }, "尚未确认"),
+      createElement("p", { className: "mt-2 text-12 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]" }, "以下内容没有找到足够依据。暂未提到不代表你不会，建议补充背景或进一步核对。"),
+      createElement("ul", { className: "mt-3 pl-4 flex flex-col gap-2 text-12 leading-[1.6] text-ink-secondary [&_li]:[overflow-wrap:anywhere]" }, unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` }, item))))
     : null;
 
   const empty = claims.length === 0 && !preparation
-    ? createElement("p", { className: "notice" }, "当前没有可核验的内容；可以先检查引用资料或完善个人背景。")
+    ? createElement("p", { className: REPORT_NOTICE }, "当前没有可核验的内容；可以先检查引用资料或完善个人背景。")
     : null;
 
   const outline = claims.length > 3
-    ? createElement("nav", { className: "report-outline panel", "aria-label": `${itemLabel}目录` },
-      createElement("h2", { className: "panel-title" }, `${itemLabel}目录`),
-      createElement("ol", null, claims.map((claim, index) => createElement("li", { key: claim.id },
+    ? createElement("nav", { className: REPORT_OUTLINE, "aria-label": `${itemLabel}目录` },
+      createElement("h2", { className: PANEL_TITLE }, `${itemLabel}目录`),
+      createElement("ol", { className: REPORT_OUTLINE_LIST }, claims.map((claim, index) => createElement("li", { key: claim.id },
         createElement("a", { href: `#claim-${index + 1}` }, outlineText(claim.text))))))
     : null;
 
-  const body = createElement("ol", { className: "claims" }, claims.map((claim, index) =>
+  const body = createElement("ol", { className: CLAIMS_LIST }, claims.map((claim, index) =>
     createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence, excerptsOnly))));
 
   const publication = report.publication
-    ? createElement("details", { className: "disclosure report-provenance" },
+    ? createElement("details", { className: "mt-4 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3" },
       createElement("summary", null, "成果校验信息"),
-      createElement("dl", { className: "publication-provenance meta-grid" },
+      createElement("dl", { className: META_GRID },
         metaRow("发布操作", report.publication.operation_id),
         metaRow("结果摘要", report.publication.result_sha256),
         metaRow("回读摘要", report.publication.readback_sha256)))
     : null;
 
-  return createElement("section", { className: "report-section", "aria-labelledby": "report-heading" },
+  return createElement("section", { className: REPORT_SECTION, "aria-labelledby": "report-heading" },
     header,
-    createElement("nav", { className: "report-section-nav", "aria-label": "成果内容" },
+    createElement("nav", { className: REPORT_SECTION_NAV, "aria-label": "成果内容" },
       preparation?.sections.map((section) => createElement("a", { key: section.kind, href: `#preparation-${section.kind}` }, preparationOutputLabels[section.kind])),
       interviewExpressions ? createElement("a", { href: "#interview-expressions" }, "面试表达") : null,
       createElement("a", { href: "#report-content" }, contentLabel),
       unknowns.length ? createElement("a", { href: "#report-unknowns" }, "尚未确认") : null),
     preparation ? preparationSections(report, onOpenEvidence) : null,
     interviewExpressions ? interviewExpressionSection(interviewExpressions) : null,
-    createElement("div", { className: "report-reading layout-duo", id: "report-content" },
-      createElement("div", { className: "report-main" },
-        claims.length || !preparation ? createElement("h2", { className: "report-section-title" }, contentLabel) : null,
+    createElement("div", { className: REPORT_READING, id: "report-content" },
+      createElement("div", { className: REPORT_MAIN },
+        claims.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE }, contentLabel) : null,
         outline, empty, body, publication),
       unresolved));
 }
@@ -157,32 +194,32 @@ export function exportReportMarkdown(report: ResearchReport): string {
 
 function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: string) => void) {
   const preparation = report.body_json.preparation!;
-  return createElement("div", { className: "preparation-results" },
-    createElement("details", { className: "disclosure preparation-method" },
+  return createElement("div", { className: PREPARATION_RESULTS },
+    createElement("details", { className: `${PREPARATION_METHOD} [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>ul]:m-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:leading-[1.6]` },
       createElement("summary", null, "了解本次内容的生成方式"),
       createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item)))),
     preparation.sections.map((section) => createElement("section", {
-      key: section.kind, className: "preparation-result", id: `preparation-${section.kind}`,
+      key: section.kind, className: PREPARATION_RESULT, id: `preparation-${section.kind}`,
       "aria-labelledby": `preparation-heading-${section.kind}`,
     },
-    createElement("div", { className: "preparation-result-heading" },
+    createElement("div", { className: PREPARATION_RESULT_HEADING },
       createElement("h2", { id: `preparation-heading-${section.kind}` }, preparationOutputLabels[section.kind]),
       createElement("span", null, `${section.items.length} 项岗位要求`)),
-    createElement("ol", { className: "preparation-items" }, section.items.map((item) => {
+    createElement("ol", { className: PREPARATION_ITEMS }, section.items.map((item) => {
       const boundClaims = report.body_json.claims.filter((claim) => claim.citation_ids.some((id) => item.citation_ids.includes(id)));
       return createElement("li", { key: item.requirement_line },
-        createElement("article", { className: "preparation-item" },
-          createElement("div", { className: "preparation-requirement" },
-            createElement("span", { className: "preparation-line" }, String(item.requirement_line).padStart(2, "0")),
+        createElement("article", { className: PREPARATION_ITEM },
+          createElement("div", { className: PREPARATION_REQUIREMENT },
+            createElement("span", { className: PREPARATION_LINE }, String(item.requirement_line).padStart(2, "0")),
             createElement("h3", null, item.requirement),
-            createElement("span", { className: `preparation-background ${item.background_status}` }, preparationBackgroundLabel(item))),
-          createElement("div", { className: "preparation-item-body" },
-            createElement("p", { className: "preparation-background-text" }, item.related_background.length
+            createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
+          createElement("div", { className: PREPARATION_ITEM_BODY },
+            createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
               ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : preparationBackgroundText(item)),
-            createElement("ol", { className: "preparation-actions" }, item.actions.map((action, index) => createElement("li", { key: index }, action))),
-            createElement("div", { className: "preparation-materials" }, item.citation_ids.length
+            createElement("ol", { className: PREPARATION_ACTIONS }, item.actions.map((action, index) => createElement("li", { key: index }, action))),
+            createElement("div", { className: PREPARATION_MATERIALS }, item.citation_ids.length
               ? [createElement("span", { key: "label" }, item.material_status === "model_referenced" ? "参考资料" : "关键词相关资料"), ...boundClaims.map((claim) => onOpenEvidence
-                ? createElement("button", { key: claim.id, className: "link-action", type: "button", onClick: () => onOpenEvidence(claim.id) }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)
+                ? createElement("button", { key: claim.id, className: LINK_ACTION, type: "button", onClick: () => onOpenEvidence(claim.id) }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)
                 : createElement("a", { key: claim.id, href: `#claim-${report.body_json.claims.indexOf(claim) + 1}` }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`))]
               : createElement("span", null, "相关资料待补充")))));
     })))));
@@ -190,44 +227,44 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
 
 function interviewExpressionSection(value: InterviewExpressions) {
   return createElement("section", {
-    className: "preparation-results",
+    className: PREPARATION_RESULTS,
     id: "interview-expressions",
     "aria-labelledby": "interview-expressions-heading",
   },
-  createElement("div", { className: "preparation-result-heading" },
+  createElement("div", { className: PREPARATION_RESULT_HEADING },
     createElement("div", null,
-      createElement("p", { className: "preparation-line" }, "面试表达"),
+      createElement("p", { className: PREPARATION_LINE }, "面试表达"),
       createElement("h2", { id: "interview-expressions-heading" }, "把已有经历练成能说清楚的回答")),
     createElement("span", null, `围绕${value.role_title}`)),
-  createElement("p", { className: "preparation-background-text" },
+  createElement("p", { className: PREPARATION_BACKGROUND_TEXT },
     `围绕${value.role_title}，先核对原文，再按提纲补充自己的职责、取舍和结果。`),
-  createElement("ol", { className: "preparation-items" },
+  createElement("ol", { className: PREPARATION_ITEMS },
     value.outlines.map((outline) => createElement("li", { key: outline.kind },
       interviewExpressionItem(outline)))));
 }
 
 function interviewExpressionItem(outline: InterviewExpressionOutline) {
   const label = interviewExpressionLabels[outline.kind];
-  return createElement("article", { className: "preparation-item" },
-    createElement("div", { className: "preparation-requirement" },
+  return createElement("article", { className: PREPARATION_ITEM },
+    createElement("div", { className: PREPARATION_REQUIREMENT },
       createElement("h3", null, label),
-      createElement("span", { className: "preparation-background" },
+      createElement("span", { className: PREPARATION_BACKGROUND },
         outline.kind === "behavioral_answer" ? "对应岗位要求" : "个人表达")),
     outline.requirement
-      ? createElement("p", { className: "preparation-background-text" },
+      ? createElement("p", { className: PREPARATION_BACKGROUND_TEXT },
         createElement("strong", null, `要求 ${String(outline.requirement.line).padStart(2, "0")}`),
         ` · ${outline.requirement.text}`)
       : null,
     outline.source
-      ? createElement("div", { className: "preparation-method" },
+      ? createElement("div", { className: PREPARATION_METHOD },
         createElement("p", null,
           createElement("strong", null, outline.source.origin === "profile" ? "个人背景原文" : "你的自述"),
           ` · ${outline.source.label}`),
-        createElement("blockquote", { className: "citation-quote" }, outline.source.excerpt))
+        createElement("blockquote", { className: CITATION_QUOTE }, outline.source.excerpt))
       : interviewExpressionEmptyState(outline.kind),
-    createElement("div", { className: "preparation-item-body" },
-      createElement("p", { className: "preparation-background-text" }, "待练习内容"),
-      createElement("ol", { className: "preparation-actions" },
+    createElement("div", { className: PREPARATION_ITEM_BODY },
+      createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, "待练习内容"),
+      createElement("ol", { className: PREPARATION_ACTIONS },
         outline.prompts.map((prompt, index) => createElement("li", { key: index }, prompt)))));
 }
 
@@ -237,7 +274,7 @@ function interviewExpressionEmptyState(kind: InterviewExpressionKind) {
     : kind === "project_story"
       ? "还没有可用的项目经历原文。补充个人背景中的项目经历后，再回来完善项目讲述。"
       : "还没有你的补充说明。先按下面的问题练习，或回到任务中补充这段经历。";
-  return createElement("div", { className: "preparation-method", role: "note" },
+  return createElement("div", { className: PREPARATION_METHOD, role: "note" },
     createElement("strong", null, "可以先补齐这段信息"),
     createElement("p", null, message));
 }
@@ -315,21 +352,21 @@ function markdownInline(value: string): string {
 function claimArticle(claim: Claim, index: number, citations: readonly Citation[], onOpenEvidence?: (claimId: string) => void, excerptsOnly = false) {
   const bound = citedBy(claim, citations);
   const copiedFact = excerptsOnly && claim.type === "fact";
-  const heading = createElement("p", { className: "claim-heading" },
-    createElement("span", { className: "claim-number" }, `${excerptsOnly ? "摘录" : "结论"} ${index + 1}`),
+  const heading = createElement("p", { className: CLAIM_HEADING },
+    createElement("span", { className: CLAIM_NUMBER }, `${excerptsOnly ? "摘录" : "结论"} ${index + 1}`),
     createElement("span", null, copiedFact ? "资料原文" : claimTypeLabel(claim.type)),
-    createElement("span", { className: `review review-${claim.review_status}` }, copiedFact && claim.review_status === "verified" ? "原文已核对" : reviewLabel(claim.review_status)));
+    createElement("span", { className: `ml-auto rounded-(--radius-marker) px-2 py-1 text-12 ${claim.review_status === "verified" ? "bg-success-tint text-success" : "bg-warning-tint text-warning"}` }, copiedFact && claim.review_status === "verified" ? "原文已核对" : reviewLabel(claim.review_status)));
   const quotes = bound.map((citation) => citationBlock(citation, citation.quote === claim.text));
   const evidenceAction = onOpenEvidence && bound.length
     ? createElement("button", {
-      className: "link-action claim-evidence-action",
+      className: `${LINK_ACTION} mt-2`,
       type: "button",
       onClick: () => onOpenEvidence(claim.id),
     }, `查看引用出处（${bound.length}）`)
     : null;
-  return createElement("article", { className: "claim" },
+  return createElement("article", { className: CLAIM },
     heading,
-    createElement("p", { className: claim.type === "fact" && claim.text.includes("\n") ? "claim-text is-excerpt" : "claim-text" }, claim.text),
+    createElement("p", { className: claim.type === "fact" && claim.text.includes("\n") ? CLAIM_TEXT_EXCERT : CLAIM_TEXT }, claim.text),
     evidenceAction,
     quotes);
 }
@@ -338,26 +375,26 @@ function citationBlock(citation: Citation, sameAsClaim: boolean) {
   const locator = locatorEntries(citation.locator_json);
   const value = (label: string) => locator.find((entry) => entry.label === label);
   const file = value("文件"); const line = value("行"); const commit = value("提交"); const link = value("源码链接");
-  const where = createElement("p", { className: "citation-where" },
-    createElement("span", { className: "citation-label" }, sameAsClaim ? "原文出处" : "来源原文"),
+  const where = createElement("p", { className: "flex flex-wrap items-center gap-2 text-12 text-ink-muted" },
+    createElement("span", { className: "font-(--weight-section) text-ink-secondary" }, sameAsClaim ? "原文出处" : "来源原文"),
     file ? createElement("span", null, file.value) : null,
     line ? createElement("span", null, line.value) : null,
-    commit ? createElement("span", { className: "citation-commit", title: commit.value }, commit.value) : null,
+    commit ? createElement("span", { className: "max-w-[18ch] truncate whitespace-nowrap font-mono text-12", title: commit.value }, commit.value) : null,
     link?.href ? createElement("a", { href: link.href, target: "_blank", rel: "noopener noreferrer" }, link.value) : null);
-  const details = createElement("details", { className: "citation-details" },
+  const details = createElement("details", { className: "mt-2 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-2 max-md:[&>summary]:inline-flex max-md:[&>summary]:min-h-(--touch-min) max-md:[&>summary]:items-center" },
     createElement("summary", null, "完整定位信息"),
-    createElement("dl", { className: "meta-grid" },
+    createElement("dl", { className: META_GRID },
       metaRow("来源", citation.source_id),
       metaRow("版本", citation.source_version_id),
       ...locator.filter((entry) => entry.label !== "源码链接").map((entry) => metaRow(entry.label, entry.value))),
     createElement("button", {
-      className: "link-action citation-copy",
+      className: LINK_ACTION,
       type: "button",
       onClick: () => { void copyEvidence(citation, locator); },
     }, "复制证据摘要"));
   return createElement("blockquote", { key: `${citation.chunk_id}-${citation.ordinal}` },
     where,
-    sameAsClaim ? null : createElement("p", { className: "citation-quote" }, citation.quote),
+    sameAsClaim ? null : createElement("p", { className: CITATION_QUOTE }, citation.quote),
     details);
 }
 

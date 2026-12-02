@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, controlResearchTask, resumeResearchTask, type ResearchStatus } from "../../lib/research-api";
+import { Button } from "../ui/shadcn";
 
 export default function TaskControls({ status, onRefresh, resumeAvailable = false, unavailable = false }: { status: ResearchStatus; onRefresh: () => void; resumeAvailable?: boolean; unavailable?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -46,26 +47,26 @@ export default function TaskControls({ status, onRefresh, resumeAvailable = fals
   }
 
   if (!canPause && !canCancel && !canResume && !attempt) return null;
-  return <section className="task-controls" aria-label="任务操作">
-    <div className="row">
-      {canResume ? <button className="btn btn-primary btn-sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "resume", version: status.version })}>继续执行</button> : null}
-      {canPause ? <button className="btn btn-secondary btn-sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "pause", version: status.version })}>暂停任务</button> : null}
-      {canCancel ? <button className="btn btn-secondary btn-sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "cancel", version: status.version })}>取消任务</button> : null}
-      {attempt && !busy ? <button className="btn btn-secondary btn-sm" type="button" onClick={onRefresh}>读取最新状态</button> : null}
+  return <section className="my-4" aria-label="任务操作">
+    <div className="flex flex-wrap items-center gap-3">
+      {canResume ? <Button variant="default" size="sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "resume", version: status.version })}>继续执行</Button> : null}
+      {canPause ? <Button variant="secondary" size="sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "pause", version: status.version })}>暂停任务</Button> : null}
+      {canCancel ? <Button variant="secondary" size="sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "cancel", version: status.version })}>取消任务</Button> : null}
+      {attempt && !busy ? <Button variant="secondary" size="sm" type="button" onClick={onRefresh}>读取最新状态</Button> : null}
     </div>
-    <p className="tiny muted" role="status">{busy ? "正在提交操作…" : status.cancel_requested && status.status !== "cancelled"
+    <p className="mt-2 text-12 text-ink-muted" role="status">{busy ? "正在提交操作…" : status.cancel_requested && status.status !== "cancelled"
       ? "已收到取消请求，等待执行进程在安全位置停止。"
       : status.pause_requested && status.status !== "paused"
         ? "已收到暂停请求，等待执行进程在安全位置暂停。"
         : attempt?.version === status.version ? attempt.message
           : "暂停或取消会保留已有记录；已发出的外部请求可能仍在处理。"}</p>
-    <dialog ref={dialog} className="task-control-dialog" aria-labelledby="task-control-title" onCancel={() => setChoice(null)} onClose={() => setChoice(null)}>
-      <h2 id="task-control-title">{choice?.action === "resume" ? "继续这项任务？" : choice?.action === "pause" ? "暂停这项任务？" : "取消这项任务？"}</h2>
-      <p>{choice?.action === "resume" ? "系统会从已保存的进度继续本次执行，保留原任务与记录。提交后请以更新后的任务状态为准。" : <>{choice?.action === "pause" ? "系统会在安全位置暂停，并保留已完成的记录。" : "系统会请求停止本次执行，保留已有记录。取消后不会自动重新执行。"} 已发出的外部请求可能继续处理，请以更新后的任务状态为准。</>}</p>
+    <dialog ref={dialog} className="w-[min(520px,calc(100%-32px))] max-h-[calc(100dvh-32px)] m-auto p-6 rounded-card border border-line bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(12,32,27,0.38)]" aria-labelledby="task-control-title" onCancel={() => setChoice(null)} onClose={() => setChoice(null)}>
+      <h2 id="task-control-title" className="mb-3 text-20 leading-[1.4]">{choice?.action === "resume" ? "继续这项任务？" : choice?.action === "pause" ? "暂停这项任务？" : "取消这项任务？"}</h2>
+      <p className="m-0 text-14 leading-[1.7] text-ink-secondary">{choice?.action === "resume" ? "系统会从已保存的进度继续本次执行，保留原任务与记录。提交后请以更新后的任务状态为准。" : <>{choice?.action === "pause" ? "系统会在安全位置暂停，并保留已完成的记录。" : "系统会请求停止本次执行，保留已有记录。取消后不会自动重新执行。"} 已发出的外部请求可能继续处理，请以更新后的任务状态为准。</>}</p>
       {choice && choice.version !== status.version ? <p role="alert">任务状态已更新，请关闭后重新选择操作。</p> : null}
-      <div className="row">
-        <button className="btn btn-secondary" type="button" autoFocus onClick={close}>暂不操作</button>
-        <button className="btn btn-primary" type="button" disabled={busy || blocked || choice?.version !== status.version} onClick={() => void confirm()}>{choice?.action === "resume" ? "确认继续执行" : choice?.action === "pause" ? "确认暂停" : "确认取消任务"}</button>
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <Button variant="secondary" type="button" autoFocus onClick={close}>暂不操作</Button>
+        <Button type="button" disabled={busy || blocked || choice?.version !== status.version} onClick={() => void confirm()}>{choice?.action === "resume" ? "确认继续执行" : choice?.action === "pause" ? "确认暂停" : "确认取消任务"}</Button>
       </div>
     </dialog>
   </section>;

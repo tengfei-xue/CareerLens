@@ -14,16 +14,16 @@ const TABS = [
 export default function TaskTabs({ taskId, reportAvailable = false }: { taskId: string; reportAvailable?: boolean }) {
   const pathname = usePathname() ?? "";
   return (
-    <nav className="tabs" aria-label="任务内导航">
+    <nav className="mb-4 flex gap-5 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="任务内导航">
       {TABS.map((tab) => {
         const href = `/research/${taskId}${tab.suffix}`;
         const current = tab.suffix === "" ? pathname === `/research/${taskId}` : pathname === href;
         const resultTab = tab.suffix === "/report" || tab.suffix === "/sources";
         const access = taskResultNavigation(reportAvailable);
-        if (resultTab && access.disabled && !current) return <span key={tab.suffix} className="tab"
+        if (resultTab && access.disabled && !current) return <span key={tab.suffix} className="inline-flex min-h-(--touch-min) min-w-(--touch-min) -mb-px items-center justify-center border-0 border-b-2 border-b-transparent px-1 text-12 text-ink-muted opacity-60"
           aria-disabled="true" title={access.reason}>{tab.label}</span>;
         return (
-          <Link key={tab.suffix || "run"} className={`tab${current ? " is-active" : ""}`} href={href} aria-current={current ? "page" : undefined}>
+          <Link key={tab.suffix || "run"} className={`inline-flex min-h-(--touch-min) min-w-(--touch-min) -mb-px items-center justify-center border-0 border-b-2 border-b-transparent px-1 text-12 text-ink-muted hover:text-ink no-underline ${current ? "border-action font-semibold text-action" : ""}`} href={href} aria-current={current ? "page" : undefined}>
             {tab.label}
           </Link>
         );

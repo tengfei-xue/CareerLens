@@ -53,13 +53,17 @@ function text(value: unknown): string {
   return value;
 }
 
+function optionalText(value: unknown): string {
+  return value === undefined || value === null ? "" : text(value);
+}
+
 function entry(value: unknown): ProfileEntry {
   const data = record(value);
   return {
     id: text(data.id),
     title: text(data.title),
-    organization: text(data.organization),
-    period: text(data.period),
+    organization: optionalText(data.organization),
+    period: optionalText(data.period),
     description: text(data.description),
   };
 }

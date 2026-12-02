@@ -21,7 +21,7 @@
   --color-surface-topbar: rgb(255 255 255 / 96%);
   --color-ink: #16201c;
   --color-ink-secondary: #4d5a54;
-  --color-ink-muted: #6c766f;
+  --color-ink-muted: #5d675f;
   --color-line: #e3e8e4;
   --color-line-quiet: #ecefed;
   --color-line-strong: #d4dcd7;
@@ -47,7 +47,7 @@
   /* Color — sidebar (dark rail) */
   --color-sidebar: #0c453e;
   --color-sidebar-ink: #f2f7f5;
-  --color-sidebar-muted: #a6c0b9;
+  --color-sidebar-muted: #cfe0da;
   --color-sidebar-active: #156054;
   --color-sidebar-hover: #105248;
   --color-sidebar-line: rgb(255 255 255 / 10%);

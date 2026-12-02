@@ -12,7 +12,7 @@ import { getBreadcrumb } from "./breadcrumb";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
-  const breadcrumb = getBreadcrumb(pathname);
+  const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);

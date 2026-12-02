@@ -1,8 +1,8 @@
 export type NavItem = { href: string; label: string; icon: string };
 export const NEW_PREPARATION: NavItem = { href: "/research/new", label: "新建准备", icon: "plus" };
+export const WORKSPACE: NavItem = { href: "/", label: "工作台", icon: "overview" };
 export const NAV_GROUPS = [
   { label: "面试准备", items: [
-    { href: "/", label: "工作台", icon: "overview" },
     { href: "/preparation", label: "准备计划", icon: "clock" },
     { href: "/research/history", label: "准备任务", icon: "briefcase" },
     { href: "/results", label: "我的成果", icon: "file" },
@@ -16,7 +16,7 @@ export const NAV_GROUPS = [
   ] },
 ];
 export const SETTINGS: NavItem = { href: "/settings", label: "设置", icon: "gear" };
-export const PRIMARY_NAV = [NEW_PREPARATION, ...NAV_GROUPS.flatMap((group) => group.items), SETTINGS];
+export const PRIMARY_NAV = [NEW_PREPARATION, WORKSPACE, ...NAV_GROUPS.flatMap((group) => group.items), SETTINGS];
 
 export function currentNavItem(pathname: string, pendingPlanPath?: string | null): NavItem | undefined {
   if (pathname === "/research/new" || (pathname === pendingPlanPath && /^\/research\/[^/]+\/plan$/.test(pathname))) return NEW_PREPARATION;

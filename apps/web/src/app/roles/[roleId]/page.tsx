@@ -198,7 +198,7 @@ export default function RolePreparationPage() {
         </Panel>
 
         <aside className="grid min-w-0 gap-5 [&>*]:min-w-0">
-        {focus.length ? <Panel title="本次建议准备重点" headAction={<Link className="section-link" href={profileHref}>补充个人背景</Link>}>
+        {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
           <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对可用于说明"}「{item.text}」{item.practice ? "" : "的经历"}</li>)}</ul>
           <div className="flex flex-wrap items-center gap-3">

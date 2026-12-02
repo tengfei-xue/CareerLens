@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader, { SectionHead } from "../../components/ui/page-header";
-import Icon from "../../components/ui/icon";
 import SideDrawer from "../../components/ui/overlays";
 import { Button } from "../../components/ui/shadcn";
+import { SearchInput } from "../../components/ui/toolbar";
 import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
@@ -17,7 +17,7 @@ import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type Persona
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
 const TAB = "inline-flex min-h-(--control-h) cursor-pointer items-center border-0 border-b-2 border-b-transparent bg-transparent px-1 text-14 text-ink-secondary aria-pressed:border-b-action aria-pressed:font-(--weight-section) aria-pressed:text-action disabled:cursor-not-allowed disabled:opacity-60 max-md:min-h-(--touch-min)";
-const LINK_ACTION = "link-action inline-flex min-h-(--control-h) items-center max-md:min-h-(--touch-min) max-md:flex-[1_1_auto] max-md:justify-center";
+const NOTICE = "my-3 mb-4 flex items-center justify-between gap-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary max-md:flex-col max-md:items-start max-md:gap-3";
 
 function toDraft(role: RoleRecord): Draft {
   return { id: role.id, revision: role.revision, title: role.title, company: role.company ?? "", location: role.location ?? "", text: role.description, url: role.source_url ?? "", sourceKind: role.source_kind };
@@ -340,17 +340,17 @@ function RolesWorkspace() {
   return (
     <div className="min-w-0">
       <PageHeader title="目标岗位" subtitle="围绕你的求职方向查看岗位，逐个了解需要准备的能力。" actions={<Button type="button" disabled={saving} onClick={() => openDraft()}>添加岗位</Button>} />
-      {notice ? <p className="notice" role="status">{notice}</p> : null}
+      {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</Button>}>{listError}</ErrorNotice> : null}
 
-      <section className="notice my-3 mb-4 flex items-center justify-between gap-4 max-md:flex-col max-md:items-start max-md:gap-3" aria-label="求职方向">
+      <section className={NOTICE} aria-label="求职方向">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-2 text-13 text-ink-secondary max-md:gap-2">
           <span className="text-ink-muted">求职方向</span>
           <strong className="text-16 font-(--weight-section) text-ink">{profileReady ? (profileUnavailable ? "个人背景暂不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "等待你确认系统建议" : "尚未设置")) : "正在读取个人背景…"}</strong>
           <span aria-hidden="true">/</span>
           <span>{profileReady ? (profile?.basics.city || "城市未设置") : ""}</span>
         </div>
-        <Link className="link-action inline-flex flex-none items-center max-md:min-h-(--touch-min)" href="/profile">调整个人背景</Link>
+        <Button variant="link" className="flex-none self-center max-md:min-h-(--touch-min)" asChild><Link href="/profile">调整个人背景</Link></Button>
       </section>
       {profileReady && !profile && !profileUnavailable ? <div className="my-3 mb-4 [&_strong]:flex-none [&_a]:ml-2 [&_a]:font-(--weight-section) max-md:[&_strong]:block"><Callout tone="warning" title="先完善个人背景">系统需要了解你的经历和求职方向，才能推荐相关岗位并整理每个岗位的准备重点。<Link href="/profile">完善个人背景</Link></Callout></div> : null}
       {profileReady && profileUnavailable ? <div className="my-3 mb-4 [&_strong]:flex-none [&_a]:ml-2 [&_a]:font-(--weight-section) max-md:[&_strong]:block"><Callout tone="warning" title="暂时无法读取个人背景">岗位仍可手动添加。个人背景服务恢复后，系统才能结合你的经历整理岗位建议。<Link href="/profile">打开个人背景</Link></Callout></div> : null}
@@ -375,7 +375,7 @@ function RolesWorkspace() {
         />
       ) : (
         <section className="pt-2" aria-labelledby="saved-roles-title">
-          <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<label className="search is-fluid"><Icon name="search" size={14} /><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索岗位或公司" aria-label="搜索岗位或公司" /></label>} />
+          <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />} />
           <div className="mt-3 flex gap-6 border-b border-line max-md:gap-3" aria-label="归档筛选">
             <button type="button" aria-pressed={!archived} disabled={saving} className={TAB} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
             <button type="button" aria-pressed={archived} disabled={saving} className={TAB} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>
@@ -390,9 +390,9 @@ function RolesWorkspace() {
               <div className="text-12 text-ink-muted max-lg:col-[1/-1] max-md:hidden">更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}</div>
               <div className="flex items-center justify-end gap-3 whitespace-nowrap max-lg:col-[1/-1] max-lg:justify-start max-md:w-full max-md:flex-wrap max-md:gap-3">
                 {!role.archived ? <Button variant="secondary" size="sm" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : null}
-                {!role.archived ? <Link className={LINK_ACTION} href={"/roles/" + encodeURIComponent(role.id)}>查看能力差距</Link> : <span className="inline-flex min-h-(--control-h) items-center text-12 text-ink-muted max-md:min-h-(--touch-min) max-md:flex-[1_1_auto] max-md:justify-center">已归档</span>}
-                {!role.archived ? <button className={LINK_ACTION} type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</button> : null}
-                <button className={LINK_ACTION} type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</button>
+                {!role.archived ? <Button variant="link" asChild><Link href={"/roles/" + encodeURIComponent(role.id)}>查看能力差距</Link></Button> : <span className="inline-flex min-h-(--control-h) items-center text-12 text-ink-muted max-md:min-h-(--touch-min) max-md:flex-[1_1_auto] max-md:justify-center">已归档</span>}
+                {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
+                <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
               </div>
             </article>
           ))}</div> : null}
@@ -405,7 +405,7 @@ function RolesWorkspace() {
               <span className="text-12 text-ink-muted max-lg:col-[1/-1]">仅保存在此浏览器</span>
               <div className="col-[1/-1] flex items-center justify-start gap-3 max-md:w-full max-md:flex-wrap">
                 <Button variant="secondary" size="sm" type="button" disabled={saving} onClick={() => { openDraft({ id: crypto.randomUUID(), revision: 0, legacyId: item.id, title: item.title, company: item.company ?? "", location: "", text: item.text, url: item.sourceUrl ?? "", sourceKind: item.sourceUrl ? "user_url" : "manual" }); setManual(true); }}>查看并导入</Button>
-                <button className={LINK_ACTION} type="button" disabled={saving} onClick={() => { if (window.confirm(`删除此浏览器中的「${item.title}」草稿？`)) setLegacy(deleteRole(item.id)); }}>删除草稿</button>
+                <Button variant="link" type="button" disabled={saving} onClick={() => { if (window.confirm(`删除此浏览器中的「${item.title}」草稿？`)) setLegacy(deleteRole(item.id)); }}>删除草稿</Button>
               </div>
             </article>)}
           </section> : null}
@@ -427,7 +427,7 @@ function RolesWorkspace() {
           <TextField id="role-location" label="岗位城市（选填）" maxLength={120} value={draft.location} onChange={(event) => setDraft({ ...draft, location: event.target.value })} />
           <TextAreaField id="role-text" label="岗位要求" hint={`${draft.text.length} / 12000`} maxLength={12000} rows={10} value={draft.text} onChange={(event) => setDraft({ ...draft, text: event.target.value })} />
           </> : null}
-          {error ? <p className="field-error" role="alert">{error}</p> : null}
+          {error ? <p className="m-0 text-12 text-danger" role="alert">{error}</p> : null}
           {conflict ? <Button variant="secondary" type="button" onClick={() => void reloadDraft()}>读取最新岗位版本</Button> : null}
           </fieldset>
         </div> : null}

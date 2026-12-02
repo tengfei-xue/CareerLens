@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import PageHeader from "../../../components/ui/page-header";
+import { Toolbar, ToolbarSpacer } from "../../../components/ui/toolbar";
 import SideDrawer, { ConfirmDialog } from "../../../components/ui/overlays";
 import { TextAreaField, TextField } from "../../../components/ui/form";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
@@ -18,9 +19,9 @@ type Draft = { id: string; revision: number; title: string; url: string; categor
   tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;
   sourceId: string | null; sourceVersionId: string | null };
 
-const TOOLBAR = "mt-5 items-end max-md:gap-2 [&_.search]:min-w-[200px] [&_.search]:max-w-[480px] [&_.search]:flex-[1_1_260px] max-md:[&_.search]:basis-full max-md:[&_.search]:max-w-none max-md:[&_.filter-select]:max-w-[42%] max-md:[&_.filter-select]:min-h-(--touch-min)";
+const TOOLBAR = "mt-5 items-end max-md:gap-2 [&>div:nth-child(1)]:min-w-[200px] [&>div:nth-child(1)]:max-w-[480px] [&>div:nth-child(1)]:flex-[1_1_260px] max-md:[&>div:nth-child(1)]:basis-full max-md:[&>div:nth-child(1)]:max-w-none max-md:[&>select]:max-w-[42%] max-md:[&>div>select]:min-h-(--touch-min) max-md:[&>select]:min-h-(--touch-min)";
 const TAG_FILTER_INPUT = "h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-3 py-2 text-ink";
-const BATCH_TOOLBAR = "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-4 py-3 max-md:[&_.btn]:min-h-(--touch-min)";
+const BATCH_TOOLBAR = "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-4 py-3 max-md:[&>button]:min-h-(--touch-min)";
 const CONFLICT_LATEST_FIELD = "m-2 my-2 grid grid-cols-[100px_minmax(0,1fr)] gap-3 text-13 leading-normal [overflow-wrap:anywhere]";
 
 export default function SavedResourcesPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
@@ -223,8 +224,8 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       <Button type="button" onClick={() => open()}>添加资料</Button>
     } />
     <LibraryTabs saved roleId={roleId} draftId={draftId} />
-    {draftId ? <Link className="link-action" href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link> : null}
-    <div className={"toolbar " + TOOLBAR}>
+    {draftId ? <Button variant="link" asChild><Link href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link></Button> : null}
+    <Toolbar className={TOOLBAR}>
       <SearchInput value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
       <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}
         options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
@@ -235,12 +236,12 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       <label className="grid min-w-[150px] gap-1 text-12 text-ink-secondary"><span>按标签筛选</span><input aria-label="按标签筛选" className={TAG_FILTER_INPUT} value={tag}
         onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
         maxLength={32} placeholder="输入标签" /></label>
-      <span className="toolbar-spacer" />
+      <ToolbarSpacer />
       <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
       <Button variant="ghost" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
-    </div>
+    </Toolbar>
     <p className="m-0 min-h-[22px] text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
-    {listError ? <ErrorNotice title="收藏暂时无法更新">{listError}<button className="link-action" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</button></ErrorNotice> : null}
+    {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
     <section className="min-w-0 border-t border-line bg-paper" aria-label="我的收藏" aria-busy={loading}>
       <div className="min-w-0 [overflow-wrap:anywhere]">
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
@@ -290,7 +291,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           <h3 className="m-0 mb-2 text-16">这份资料已在别处更新</h3>
           <p>你的草稿保留在编辑框中。先核对最新已保存版本，再选择如何继续。</p>
           {conflictLoading ? <p role="status">正在读取最新版本…</p> : null}
-          {conflictLoadError ? <p role="alert">{conflictLoadError} <button className="link-action" type="button" onClick={() => void readConflictVersion(draft.id)}>重试读取</button></p> : null}
+          {conflictLoadError ? <p role="alert" className="m-0 text-13 leading-[1.55] text-ink-secondary">{conflictLoadError} <Button variant="link" type="button" onClick={() => void readConflictVersion(draft.id)}>重试读取</Button></p> : null}
           {resourceRemoved ? <p role="alert">这份资料已从收藏中移除，当前草稿未丢失，也不能覆盖已移除的资料。</p> : null}
           {latestVersion ? <>
             <div className="mt-3 min-w-0 rounded-control border border-line bg-paper p-4">
@@ -314,7 +315,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           <TextField label="资料标题" id="saved-title" value={draft.title} onChange={(e) => change({ title: e.target.value })} maxLength={160} required />
           {draft.isLink ? <TextField label="资料链接" id="saved-url" type="url" value={draft.url} onChange={(e) => change({ url: e.target.value })} maxLength={2048} required
             hint="保存链接不会自动抓取网页正文。" /> : null}
-          {draft.revision > 0 && draft.isLink && safeResourceUrl(draft.url) ? <p className="m-0"><a className="link-action" href={draft.url} target="_blank" rel="noopener noreferrer">在新标签页打开链接 ↗</a></p> : null}
+          {draft.revision > 0 && draft.isLink && safeResourceUrl(draft.url) ? <p className="m-0"><Button variant="link" asChild><a href={draft.url} target="_blank" rel="noopener noreferrer">在新标签页打开链接 ↗</a></Button></p> : null}
           <TextField label="分类（选填）" id="saved-category" value={draft.category} onChange={(e) => change({ category: e.target.value })} maxLength={48} list="saved-category-options" placeholder="例如：检索评估" />
           <datalist id="saved-category-options">{categories.filter((item) => item.name).map((item) => <option key={item.name} value={item.name} />)}</datalist>
           {draft.isFile && draft.fileAvailable ? <p className="p-3 text-13 text-ink-secondary [overflow-wrap:anywhere]">已保存附件：<strong>{draft.fileName}</strong> · 下载前会校验文件完整性。</p> : null}
@@ -327,7 +328,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
             {file ? <div className="flex flex-wrap items-center justify-between gap-3 text-13 text-ink-secondary"><span>{file.name} · {(file.size / 1024).toFixed(1)} KB</span>
               <Button variant="secondary" type="button" disabled={filePreviewing} onClick={() => void previewFile()}>
                 {filePreviewing ? "正在预览…" : "预览文件"}</Button></div> : null}
-            {fileError ? <p className="field-error" role="alert">{fileError}</p> : null}
+            {fileError ? <p className="m-0 text-12 text-danger" role="alert">{fileError}</p> : null}
             {filePreview ? <section className="min-w-0 border-y border-line py-3" aria-label="文件内容预览">
               <strong className="block text-13 [overflow-wrap:anywhere]">预览 · {filePreview.file_name} · {filePreview.file_size.toLocaleString()} 字节</strong>
               <pre className="mt-3 mb-0 max-h-[220px] overflow-auto whitespace-pre-wrap font-mono text-12 leading-[1.6] [overflow-wrap:anywhere]">{filePreview.preview_text || "文件可读取，但没有可显示的文字内容。"}</pre>

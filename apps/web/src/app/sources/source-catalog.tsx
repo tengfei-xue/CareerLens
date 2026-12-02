@@ -11,7 +11,7 @@ const KIND_LABELS: Record<SourceKind, string> = {
 };
 const STATUS_LABELS = { pending: "待处理", active: "可用", disabled: "已停用" };
 const PAGE_SIZE = 25;
-const ROW_ACTION = "inline-flex min-h-(--touch-min) items-center max-md:flex-[1_1_auto] max-md:justify-center";
+const ROW_ACTION = "min-h-(--touch-min) max-md:flex-[1_1_auto] max-md:justify-center";
 
 export default function SourceCatalog() {
   const [open, setOpen] = useState(false);
@@ -39,7 +39,7 @@ export default function SourceCatalog() {
     return () => controller.abort();
   }, [open, query, kind, accessScope, offset, retry]);
 
-  return <details className="panel my-5 px-0 py-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+  return <details className="my-5 rounded-card border border-line bg-paper" onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className="w-fit min-h-(--touch-min) cursor-pointer px-4 py-3 text-ink font-semibold">查阅资料目录</summary>
     {open ? <div className="border-t border-line p-4">
       <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
@@ -70,8 +70,9 @@ export default function SourceCatalog() {
               <span className="text-13 text-ink-secondary">{KIND_LABELS[item.kind]} · {item.access_scope === "private" ? "仅自己可见" : "工作区共享"} · {STATUS_LABELS[item.status]}</span>
               {item.active_version?.commit_sha ? <code title={item.active_version.commit_sha}>{item.active_version.commit_sha.slice(0, 12)}</code> : null}
             </div>
-            {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className={"link-action " + ROW_ACTION}
-              aria-label={"打开原始链接 " + item.display_name}>打开原始链接</a> : null}
+            {item.url ? <Button variant="link" asChild className={ROW_ACTION}>
+              <a href={item.url} target="_blank" rel="noreferrer" aria-label={"打开原始链接 " + item.display_name}>打开原始链接</a>
+            </Button> : null}
           </li>)}
         </ul> : <EmptyState title={query || kind || accessScope !== "all" ? "找不到符合条件的资料" : "资料目录为空"} />}
         {page.total > PAGE_SIZE || offset > 0 ? <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="资料目录分页">

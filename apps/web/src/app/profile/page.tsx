@@ -159,7 +159,7 @@ export default function ProfilePage({ searchParams }: {
       />
 
       {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</Button>}>{error}</ErrorNotice> : null}
-      {notice ? <p className="notice" role="status">{notice}</p> : null}
+      {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       <fieldset className="m-0 min-w-0 border-0 p-0" disabled={saving}>
       <section className="min-w-0 rounded-control border border-line bg-paper [overflow-wrap:anywhere]" aria-labelledby="profile-basics">
@@ -179,7 +179,7 @@ export default function ProfilePage({ searchParams }: {
           {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className="inline-flex min-h-(--control-h) flex-none cursor-pointer items-center gap-2 border-0 border-b-2 border-b-transparent bg-transparent px-1 text-14 text-ink-secondary aria-selected:border-b-action aria-selected:font-(--weight-section) aria-selected:text-action-text max-md:min-h-(--touch-min) max-md:text-13" onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="text-12 text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
         </div>
         {loading ? <LoadingRegion label="正在读取个人背景…" /> : null}
-        {!loading && !error && entries.length === 0 ? <div className="empty-state border-0 bg-transparent px-6 py-8 text-left max-md:px-4"><h3>还没有{sectionLabel}</h3><p>可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
+        {!loading && !error && entries.length === 0 ? <div className="px-6 py-8 text-left max-md:px-4"><h3 className="m-0 mb-2 text-16">还没有{sectionLabel}</h3><p className="m-0 text-13 leading-normal text-ink-secondary">可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
         {!loading && entries.length > 0 ? <div className="min-w-0 px-6 pt-1 max-md:px-4">{entries.map((item) => <article className="grid grid-cols-[42px_minmax(0,3fr)_minmax(0,2fr)_auto] items-center gap-4 border-b border-line-quiet py-4 last:border-b-0 max-lg:grid-cols-[40px_minmax(0,3fr)_minmax(0,2fr)] max-md:grid-cols-[36px_minmax(0,1fr)_auto] max-md:gap-2 max-md:py-3" key={item.id}>
           <div className="grid size-10 place-items-center rounded-control bg-action-tint text-action-text max-md:size-8.5" aria-hidden="true"><Icon name={section === "work" ? "briefcase" : section === "projects" ? "overview" : "file"} size={20} /></div>
           <div className="min-w-0"><h3 className="m-0 text-16 leading-[1.4] text-ink [overflow-wrap:anywhere] max-md:text-14">{item.title || "未命名经历"}</h3><p className="mt-1 mb-0 text-13 text-ink-muted [overflow-wrap:anywhere] max-md:text-12">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>

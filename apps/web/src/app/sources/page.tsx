@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
+import { Toolbar, ToolbarSpacer } from "../../components/ui/toolbar";
 import LibraryTabs, { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../components/sources/library-tabs";
 import LearningDiscovery from "../../components/sources/learning-discovery";
 import { SearchInput } from "../../components/ui/toolbar";
@@ -27,7 +28,10 @@ type SourceRow = {
   versionId: string;
 };
 
-const SOURCE_TABLE = "table-wrap panel max-lg:[&_table]:block max-lg:[&_table]:w-full max-lg:[&_table]:min-w-0 max-lg:[&_thead]:absolute max-lg:[&_thead]:h-px max-lg:[&_thead]:w-px max-lg:[&_thead]:overflow-hidden max-lg:[&_thead]:[clip-path:inset(50%)] max-lg:[&_tbody]:block max-lg:[&_tbody_tr]:flex max-lg:[&_tbody_tr]:flex-col max-lg:[&_tbody_tr]:gap-1 max-lg:[&_tbody_tr]:border-b max-lg:[&_tbody_tr]:border-line max-lg:[&_tbody_tr]:p-4 max-lg:[&_tbody_tr:last-child]:border-b-0 max-lg:[&_tbody_td]:block max-lg:[&_tbody_td]:h-auto max-lg:[&_tbody_td]:w-full max-lg:[&_tbody_td]:min-w-0 max-lg:[&_tbody_td]:border-0 max-lg:[&_tbody_td]:p-0 max-lg:[&_tbody_td:nth-child(2)]:before:content-['固定提交：'] max-lg:[&_tbody_td:nth-child(3)]:before:content-['被引用：'] max-lg:[&_tbody_td:nth-child(4)]:before:content-['相关准备任务：'] max-lg:[&_tbody_td:nth-child(2)]:before:text-ink-muted max-lg:[&_tbody_td:nth-child(3)]:before:text-ink-muted max-lg:[&_tbody_td:nth-child(4)]:before:block max-lg:[&_tbody_td:nth-child(4)]:before:text-ink-muted max-lg:[&_tbody_td.cell-actions]:flex max-lg:[&_tbody_td.cell-actions]:flex-wrap max-lg:[&_tbody_td.cell-actions]:items-center max-lg:[&_tbody_td.cell-actions]:gap-2 max-lg:[&_tbody_td.cell-actions]:justify-start max-lg:[&_tbody_td_.link-action]:min-w-max max-lg:[&_tbody_td_.nowrap]:whitespace-normal max-lg:[&_tbody_td_.nowrap]:[overflow-wrap:anywhere]";
+const TABLE_BASE = "w-full border-collapse text-left text-12 [&_th]:h-[38px] [&_th]:bg-surface-row [&_th]:px-3 [&_th]:border-b [&_th]:border-line [&_th]:text-ink-muted [&_th]:font-semibold [&_th]:whitespace-nowrap [&_td]:h-(--touch-min) [&_td]:border-b [&_td]:border-line-quiet [&_td]:px-3 [&_td]:py-2 [&_td]:text-ink-secondary [&_td]:align-middle [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-surface-row";
+const ACTIONS_CELL = "text-right whitespace-nowrap";
+const LINK = "inline-flex items-center";
+const SOURCE_TABLE = "overflow-auto rounded-card border border-line bg-paper max-lg:[&_table]:block max-lg:[&_table]:w-full max-lg:[&_table]:min-w-0 max-lg:[&_thead]:absolute max-lg:[&_thead]:h-px max-lg:[&_thead]:w-px max-lg:[&_thead]:overflow-hidden max-lg:[&_thead]:[clip-path:inset(50%)] max-lg:[&_tbody]:block max-lg:[&_tbody_tr]:flex max-lg:[&_tbody_tr]:flex-col max-lg:[&_tbody_tr]:gap-1 max-lg:[&_tbody_tr]:border-b max-lg:[&_tbody_tr]:border-line max-lg:[&_tbody_tr]:p-4 max-lg:[&_tbody_tr:last-child]:border-b-0 max-lg:[&_tbody_td]:block max-lg:[&_tbody_td]:h-auto max-lg:[&_tbody_td]:w-full max-lg:[&_tbody_td]:min-w-0 max-lg:[&_tbody_td]:border-0 max-lg:[&_tbody_td]:p-0 max-lg:[&_tbody_td:nth-child(2)]:before:content-['固定提交：'] max-lg:[&_tbody_td:nth-child(3)]:before:content-['被引用：'] max-lg:[&_tbody_td:nth-child(4)]:before:content-['相关准备任务：'] max-lg:[&_tbody_td:nth-child(2)]:before:text-ink-muted max-lg:[&_tbody_td:nth-child(3)]:before:text-ink-muted max-lg:[&_tbody_td:nth-child(4)]:before:block max-lg:[&_tbody_td:nth-child(4)]:before:text-ink-muted max-lg:[&_tbody_td:last-child]:flex max-lg:[&_tbody_td:last-child]:flex-wrap max-lg:[&_tbody_td:last-child]:items-center max-lg:[&_tbody_td:last-child]:gap-2 max-lg:[&_tbody_td:last-child]:justify-start max-lg:[&_tbody_td:last-child_button]:min-w-max max-lg:[&_tbody_td:nth-child(2)]:whitespace-normal max-lg:[&_tbody_td:nth-child(3)]:whitespace-normal max-lg:[&_tbody_td:nth-child(2)]:[overflow-wrap:anywhere] max-lg:[&_tbody_td:nth-child(3)]:[overflow-wrap:anywhere]";
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
   const selection = learningSelection(use(searchParams));
@@ -108,7 +112,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         actions={<Button type="button" disabled={rows === null} onClick={() => setRefresh((value) => value + 1)}>刷新成果引用</Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      {draftId ? <Link className="link-action inline-flex min-h-(--touch-min) items-center" href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link> : null}
+      {draftId ? <Button variant="link" asChild className="min-h-(--touch-min)"><Link href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link></Button> : null}
       <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
       <SourceCatalog />
       <div className="mt-6 mb-4 flex items-center justify-between gap-4 border-b border-line pb-3 max-md:flex-col max-md:items-stretch max-md:gap-3">
@@ -128,43 +132,45 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
 
       {rows && rows.length ? (
         <>
-          <div className="toolbar">
+          <Toolbar className="items-end">
             <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" />
-            <span className="toolbar-spacer" />
+            <ToolbarSpacer />
             <span className="text-12 text-ink-muted">最近 {scanned} 份成果 · {rows.length} 个来源</span>
-          </div>
+          </Toolbar>
 
           <div className={SOURCE_TABLE}>
-            <table className="data">
+            <table className={TABLE_BASE}>
               <thead>
                 <tr>
                   <th scope="col">来源文件</th>
                   <th scope="col">固定提交</th>
                   <th scope="col">被引用</th>
                   <th scope="col">相关准备任务</th>
-                  <th scope="col" className="cell-actions">源码</th>
+                  <th scope="col" className="text-right">源码</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((row) => (
                   <tr key={row.key}>
                     <td>
-                      <span className="row-title mono">{row.file}</span>
-                      <span className="row-sub">结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>
+                      <span className="block font-mono text-13 font-semibold text-ink [overflow-wrap:anywhere]">{row.file}</span>
+                      <span className="mt-1 block text-12 text-ink-muted [overflow-wrap:anywhere]">结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>
                     </td>
-                    <td className="mono whitespace-nowrap text-ink-muted">{row.commit ? row.commit.slice(0, 12) : "未返回"}</td>
+                    <td className="font-mono whitespace-nowrap text-ink-muted">{row.commit ? row.commit.slice(0, 12) : "未返回"}</td>
                     <td className="text-12 whitespace-nowrap text-ink-muted">{row.chunks} 条</td>
                     <td>
                       {row.tasks.slice(0, 2).map((task) => (
-                        <Link className="link-action block-link" key={task.taskId} href={`/research/${task.taskId}/sources`}>
+                        <Button variant="link" asChild key={task.taskId} className="block h-auto whitespace-normal text-left [overflow-wrap:anywhere]">
+                          <Link href={`/research/${task.taskId}/sources`}>
                           {task.goal.length > 18 ? task.goal.slice(0, 18) + "…" : task.goal}
-                        </Link>
+                          </Link>
+                        </Button>
                       ))}
                     </td>
-                    <td className="cell-actions">
+                    <td className={ACTIONS_CELL}>
                       {row.link
-                        ? <><a className="link-action inline-flex items-center" href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a>
-                          <button type="button" className="link-action inline-flex items-center" disabled={saving !== null} onClick={async () => {
+                        ? <><Button variant="link" asChild className={LINK}><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
+                          <Button variant="link" type="button" className={LINK} disabled={saving !== null} onClick={async () => {
                             setSaving(row.key);
                             try {
                               await saveResource(crypto.randomUUID(), { expected_revision: 0, title: row.file.slice(0,160), url: row.link,
@@ -172,7 +178,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                               setNotice("已加入我的收藏，可继续添加分类和备注。");
                             } catch (cause) { setNotice(resourceErrorMessage(cause)); }
                             finally { setSaving(null); }
-                          }}>{saving === row.key ? "正在收藏…" : "收藏"}</button></>
+                          }}>{saving === row.key ? "正在收藏…" : "收藏"}</Button></>
                         : <span className="text-12 text-ink-muted">无链接</span>}
                     </td>
                   </tr>

@@ -290,7 +290,7 @@ export default function MemoryPage() {
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
-      {notice ? <p className="notice" role="status">{notice}</p> : null}
+      {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       {disabled ? (
         <Panel title="用户已确认的记忆">
@@ -335,9 +335,9 @@ export default function MemoryPage() {
                       </p>
                     ) : <p className="mt-2 mb-0 text-12 text-ink-muted">尚无实际使用记录</p>}
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-                      <button type="button" className="link-action inline-flex min-h-(--touch-min) items-center max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy} onClick={() => edit(item)}>纠正事实</button>
-                      <button type="button" className="link-action inline-flex min-h-(--touch-min) items-center max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy || item.status === "invalidated"} onClick={() => setDecision({ fact: item, action: "invalidate" })}>使其失效</button>
-                      <button type="button" className="link-action is-danger inline-flex min-h-(--touch-min) items-center max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy} onClick={() => setDecision({ fact: item, action: "delete" })}>删除正文</button>
+                      <Button variant="link" type="button" className="min-h-(--touch-min) max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy} onClick={() => edit(item)}>纠正事实</Button>
+                      <Button variant="link" type="button" className="min-h-(--touch-min) max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy || item.status === "invalidated"} onClick={() => setDecision({ fact: item, action: "invalidate" })}>使其失效</Button>
+                      <Button variant="link" type="button" className="min-h-(--touch-min) text-danger hover:text-danger max-md:flex-[1_1_auto] max-md:justify-center" disabled={busy} onClick={() => setDecision({ fact: item, action: "delete" })}>删除正文</Button>
                     </div>
                     {decision?.fact.id === item.id ? (
                       <div className="mt-3 bg-danger-tint p-3 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" role="group" aria-label="确认资料变更">

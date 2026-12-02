@@ -112,7 +112,7 @@ export function ConfirmDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="dialog gap-2"
+        className="gap-2"
         onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
         onInteractOutside={(event) => { if (busy) event.preventDefault(); }}
         onOpenAutoFocus={(event) => {

@@ -19,7 +19,7 @@ export function SearchInput({ value, onChange, placeholder, label, fluid = false
   return (
     <div className={cn("flex items-center gap-2 w-[280px] h-(--control-h) px-3 rounded-control border border-line-strong bg-paper text-ink-muted focus-within:border-action focus-within:ring-[3px] focus-within:ring-(--focus-ring-color)/25 max-md:w-full max-md:h-(--touch-min)", fluid && "flex-1 w-auto min-w-[180px] max-w-(--measure-form)")}>
       <Icon name="search" size={14} className="inline-grid place-items-center text-inherit" />
-      <label className="visually-hidden" htmlFor="toolbar-search">{label}</label>
+      <label className="sr-only" htmlFor="toolbar-search">{label}</label>
       <Input
         id="toolbar-search"
         type="search"
@@ -41,7 +41,7 @@ export function FilterSelect({ label, value, onChange, options }: {
   const id = `filter-${label.replace(/\s+/g, "-")}`;
   return (
     <>
-      <label className="visually-hidden" htmlFor={id}>{label}</label>
+      <label className="sr-only" htmlFor={id}>{label}</label>
       <select id={id} className="h-(--control-h) min-h-(--control-h) w-auto px-2 rounded-control border border-line-strong bg-paper text-ink text-12 max-md:text-16" value={value} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>

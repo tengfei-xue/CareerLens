@@ -340,7 +340,7 @@ function RolesWorkspace() {
       <PageHeader
         title="目标岗位"
         subtitle={<>围绕你的求职方向查看岗位，逐个了解需要准备的能力。{profileReady ? (<span className="block mt-1">求职方向：{profileUnavailable ? "个人背景暂不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "等待你确认系统建议" : "尚未设置")}{profile?.basics.city ? ` · ${profile.basics.city}` : ""}<Button variant="link" className="ml-1 h-auto p-0 text-14" asChild><Link href="/profile">调整</Link></Button></span>) : null}</>}
-        actions={<Button type="button" disabled={saving} onClick={() => openDraft()}>添加岗位</Button>}
+        actions={<Button type="button" variant={tab === "recommended" ? "secondary" : "default"} disabled={saving} onClick={() => openDraft()}>添加岗位</Button>}
       />
       {notice ? <p className="m-0 my-4 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</Button>}>{listError}</ErrorNotice> : null}
@@ -353,18 +353,41 @@ function RolesWorkspace() {
       </div>
 
       {tab === "recommended" ? (
-        <RoleRecommendations
-          ready={profileReady}
-          target={confirmedTarget}
-          city={profile?.basics.city ?? ""}
-          intent={jobIntent}
-          intentReady={jobIntentReady}
-          intentError={jobIntentError}
-          onConfirmTarget={confirmJobIntent}
-          onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
-          onAdd={() => openDraft()}
-          onSaved={() => setRefresh((value) => value + 1)}
-        />
+        <div className="mt-6 grid min-w-0 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <RoleRecommendations
+            ready={profileReady}
+            target={confirmedTarget}
+            city={profile?.basics.city ?? ""}
+            intent={jobIntent}
+            intentReady={jobIntentReady}
+            intentError={jobIntentError}
+            onConfirmTarget={confirmJobIntent}
+            onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
+            onAdd={() => openDraft()}
+            onSaved={() => setRefresh((value) => value + 1)}
+          />
+          <aside className="min-w-0 lg:border-l lg:border-line-quiet lg:pl-8" aria-label="已关注岗位">
+            <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2">
+              <h2 className="m-0 text-14 font-(--weight-section)">已关注岗位</h2>
+              <Link className="text-12 font-semibold text-action no-underline hover:underline" href="/roles?view=saved">全部 {roles?.length ?? 0}</Link>
+            </div>
+            {loading && !roles ? <p className="m-0 py-4 text-12 text-ink-muted" role="status">正在读取…</p> : null}
+            {roles?.length ? (
+              <ul className="m-0 list-none divide-y divide-line-quiet p-0">
+                {roles.slice(0, 6).map((role) => (
+                  <li key={role.id} className="py-3">
+                    <Link className="block text-13 leading-[1.45] font-(--weight-section) text-ink no-underline hover:text-action hover:underline [overflow-wrap:anywhere]" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>
+                    <div className="mt-1 flex items-baseline justify-between gap-3">
+                      <small className="min-w-0 truncate text-12 text-ink-muted">{role.company || "公司未填写"}{role.location ? ` · ${role.location}` : ""}</small>
+                      <Link className="flex-none text-12 font-semibold text-action no-underline hover:underline" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置准备</Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : !loading ? <p className="m-0 py-4 text-12 text-ink-muted">还没有添加岗位。</p> : null}
+            <Button variant="secondary" className="mt-3 w-full" type="button" onClick={() => openDraft()}>添加岗位</Button>
+          </aside>
+        </div>
       ) : (
         <section className="pt-2" aria-labelledby="saved-roles-title">
           <SectionHead title={<span id="saved-roles-title">我的岗位</span>} note="已关注的推荐岗位，以及通过链接或手动方式添加的岗位。" action={<div className="flex items-center gap-2"><SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" /><div className="flex gap-1" aria-label="归档筛选"><button type="button" aria-pressed={!archived} disabled={saving} className={TAB} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button><button type="button" aria-pressed={archived} disabled={saving} className={TAB} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button></div></div>} />

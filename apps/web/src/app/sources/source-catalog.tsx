@@ -39,9 +39,9 @@ export default function SourceCatalog() {
     return () => controller.abort();
   }, [open, query, kind, accessScope, offset, retry]);
 
-  return <details className="my-5 rounded-card border border-line bg-paper" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary className="w-fit min-h-(--touch-min) cursor-pointer px-4 py-3 text-ink font-semibold">查阅资料目录</summary>
-    {open ? <div className="border-t border-line p-4">
+  return <details className="mt-4 mb-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className="flex w-fit min-h-(--touch-min) cursor-pointer items-baseline gap-2 text-14 font-(--weight-section) text-ink">查阅资料目录<span className="text-12 font-normal text-ink-muted">全部可用来源</span></summary>
+    {open ? <div className="border-t border-line pt-4">
       <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();
         setOffset(0);
@@ -68,7 +68,7 @@ export default function SourceCatalog() {
             <div className="grid min-w-0 gap-1">
               <strong>{item.display_name}</strong>
               <span className="text-13 text-ink-secondary">{KIND_LABELS[item.kind]} · {item.access_scope === "private" ? "仅自己可见" : "工作区共享"} · {STATUS_LABELS[item.status]}</span>
-              {item.active_version?.commit_sha ? <code title={item.active_version.commit_sha}>{item.active_version.commit_sha.slice(0, 12)}</code> : null}
+              {item.active_version?.commit_sha ? <code title={item.active_version.commit_sha} className="text-12 text-ink-muted">{item.active_version.commit_sha.slice(0, 12)}</code> : null}
             </div>
             {item.url ? <Button variant="link" asChild className={ROW_ACTION}>
               <a href={item.url} target="_blank" rel="noreferrer" aria-label={"打开原始链接 " + item.display_name}>打开原始链接</a>

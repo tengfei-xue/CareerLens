@@ -3,9 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchAutomaticLearningResources } from "../lib/learning-resources-api";
-import Icon from "./ui/icon";
-import { Panel } from "./ui/page-header";
-import { Button } from "./ui/shadcn";
 
 export default function LearningUpdatesOverview() {
   const [newCount, setNewCount] = useState(0);
@@ -20,21 +17,17 @@ export default function LearningUpdatesOverview() {
   }, []);
 
   if (error) {
-    return <Panel title="学习资料提醒"><p className="py-2 m-0 text-ink-muted text-12 leading-[1.6]" role="status">学习资料提醒暂时无法读取，请稍后刷新页面。</p></Panel>;
+    return <section aria-label="学习资料提醒"><p className="py-2 m-0 text-ink-muted text-12 leading-[1.6]" role="status">学习资料暂时无法读取，请稍后刷新重试。</p></section>;
   }
   if (!newCount) {
-    return <Panel title="学习资料提醒"><p className="py-2 m-0 text-ink-muted text-12 leading-[1.6]">当前没有新的学习资料</p></Panel>;
+    return <section aria-label="学习资料提醒"><p className="py-2 m-0 text-ink-muted text-12 leading-[1.6]">当前没有新的学习资料</p></section>;
   }
 
-  return (
-    <Panel title="学习资料提醒">
-      <ul className="m-0 list-none p-0">
-        <li className="flex items-start gap-3 py-3 border-b border-line last:border-b-0 last:pb-0 first:pt-0">
-          <span className="grid place-items-center w-[23px] h-[23px] flex-none rounded-full border border-line bg-paper" aria-hidden="true"><Icon name="file" size={14} /></span>
-          <span className="flex-1 min-w-0"><strong className="block text-13 font-(--weight-section) [overflow-wrap:anywhere]">自动检查发现 {newCount} 项新的学习资料</strong><small className="block mt-1 text-ink-muted text-12 leading-[1.55]">结果对应最近保存的有效岗位与准备方向。</small></span>
-          <Button variant="secondary" size="sm" asChild><Link href="/sources">查看资料</Link></Button>
-        </li>
-      </ul>
-    </Panel>
-  );
+  return <section aria-label="学习资料提醒" className="py-3">
+    <strong className="block text-13 leading-[1.45] font-(--weight-section)">自动检查发现 {newCount} 项新的学习资料</strong>
+    <div className="mt-1 flex items-center justify-between gap-3">
+      <small className="text-12 text-ink-muted">对应最近保存的有效岗位与准备方向。</small>
+      <Link className="flex-none text-12 font-semibold text-action no-underline hover:underline" href="/sources">查看资料</Link>
+    </div>
+  </section>;
 }

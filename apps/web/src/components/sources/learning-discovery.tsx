@@ -244,14 +244,16 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     }
   }
 
-  return <section className="my-5 mb-6 min-w-0 rounded-card border border-line bg-paper p-5 max-md:p-4" aria-labelledby="learning-discovery-title">
-    <div className="flex items-start justify-between gap-5 max-md:block"><h2 id="learning-discovery-title" className="m-0 text-16">为目标岗位查找学习资料</h2>
-      <span className="whitespace-nowrap text-13 text-action max-md:mt-3 max-md:block">GitHub 公开仓库</span></div>
+  return <section className="mt-5 min-w-0" aria-label="为目标岗位查找学习资料">
+    <div className="flex items-baseline justify-between gap-5">
+      <span className="text-12 text-ink-muted">只向 GitHub 发送所选技术关键词</span>
+      <span className="whitespace-nowrap text-12 text-ink-muted">GitHub 公开仓库</span>
+    </div>
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" /> : null}
     {roles?.length === 0 ? <EmptyState title="先添加一个目标岗位" actions={<Button asChild><Link href="/roles">添加目标岗位</Link></Button>}>
       保存岗位和个人背景后，系统会从岗位要求中提取准备方向。
     </EmptyState> : null}
-    {roles && roles.length > 0 ? <div className="mt-4 grid items-end gap-4 [grid-template-columns:minmax(0,3fr)_minmax(0,2fr)_auto] max-md:[grid-template-columns:minmax(0,1fr)]">
+    {roles && roles.length > 0 ? <div className="mt-3 grid items-end gap-3 border-t border-line-quiet pt-4 [grid-template-columns:minmax(0,3fr)_minmax(0,2fr)_auto]">
       <SelectField label="目标岗位" className="min-h-(--touch-min)" value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </SelectField>

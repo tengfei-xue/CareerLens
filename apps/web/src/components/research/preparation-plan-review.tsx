@@ -169,17 +169,20 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           <Button type="button" disabled={consent !== consentKey || busy || unknown} onClick={() => void confirm()}>
             {busy ? <><span className="spinner" aria-hidden="true" />正在确认…</> : "确认并开始任务"}</Button><Button variant="secondary" asChild><Link href={editHref}>返回修改</Link></Button></div>
       </div> : null}
-      <div className={`review-section-head ${SECTION_HEAD}`}><h2>任务安排</h2><span>基于岗位版本 {binding.role_revision} · 个人背景版本 {binding.profile_revision}</span></div>
-      <table className={ARRANGEMENT}><thead><tr><th scope="col">准备重点</th><th scope="col">本次将处理</th><th scope="col">当前可生成内容</th></tr></thead>
+      <div className={`review-section-head ${SECTION_HEAD}`}><h2>任务安排</h2><span>{focus.length} 项岗位要求</span></div>
+      <table className={ARRANGEMENT}><thead><tr><th scope="col">准备重点</th><th scope="col">处理方式</th></tr></thead>
         <tbody>{visible.map((item) => <tr key={item.line}><td data-label="准备重点"><strong>{item.role_requirement}</strong>
           <small>{item.status === "related_background" ? `相关经历：${item.related_background.map((entry) => entry.title).join("、")}` : "背景暂未提到，保留为待了解内容"}</small></td>
-          <td data-label="本次将处理">{modelConsent ? "结合个人背景、岗位要求与资料，生成针对性的准备建议" : "对照已保存的背景，关联资料并整理练习步骤"}</td><td data-label="当前可生成内容">{modelConsent ? "所选准备建议、练习清单与参考资料" : "所选准备提纲与相关原文"}</td></tr>)}</tbody></table>
+          <td data-label="处理方式">{modelConsent ? "结合背景与资料生成准备建议" : "关联资料并整理练习步骤"}</td></tr>)}</tbody></table>
       {focus.length > 4 ? <button className="link-action review-expand" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项安排`}</button> : null}
       <div className={SETTINGS_SUMMARY}><div><Icon name="file" size={17} /><span><small>选择的产出</small><strong>{selectedNames.join("、")}</strong></span></div>
         <div><Icon name="clock" size={17} /><span><small>本次任务时长上限</small><strong>{binding.time_budget_seconds / 60} 分钟</strong></span></div>
         {pending ? <Link href={editHref} className="review-edit">修改设置<Icon name="chevron" size={13} /></Link> : null}</div>
       <p className={LIMIT_NOTE}><Icon name="info" size={15} />{modelConsent ? "本次由 AI 结合个人背景生成面试准备建议，不作为能力测评。背景未提到不代表你不会，建议与参考资料需自行核对。" : "本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。"}</p>
-      {modelConsent ? <p className={LIMIT_NOTE}>{providerName} · {modelConsent.processing.model} · 最多 {modelConsent.limits.request_limit} 次模型请求 · 费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}</p> : null}
+      {modelConsent ? <details className={SOURCE_DETAILS}><summary>本次模型与费用</summary>
+        <p>{providerName} · {modelConsent.processing.model}</p>
+        <p>最多 {modelConsent.limits.request_limit} 次模型请求 · 费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}</p>
+        <p>岗位版本 {binding.role_revision} · 个人背景版本 {binding.profile_revision}</p></details> : null}
       {answerRound ? <details className={SOURCE_DETAILS}><summary>查看已补充的经历（{answerRound.answers.length} 项）</summary>
         <p>确认本版方案后，下列回答会随本次请求发送给 {providerName}。</p>
         <ol>{answerRound.questions.map((q, index) => {

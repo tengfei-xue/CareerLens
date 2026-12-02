@@ -11,10 +11,10 @@ const TABS = [
   { suffix: "/sources", label: "相关资料" },
 ];
 
-export default function TaskTabs({ taskId, reportAvailable = false }: { taskId: string; reportAvailable?: boolean }) {
+export default function TaskTabs({ taskId, reportAvailable = false, className = "" }: { taskId: string; reportAvailable?: boolean; className?: string }) {
   const pathname = usePathname() ?? "";
   return (
-    <nav className="mb-4 flex gap-5 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="任务内导航">
+    <nav className={`mb-4 flex gap-5 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`} aria-label="任务内导航">
       {TABS.map((tab) => {
         const href = `/research/${taskId}${tab.suffix}`;
         const current = tab.suffix === "" ? pathname === `/research/${taskId}` : pathname === href;

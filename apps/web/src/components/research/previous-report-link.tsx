@@ -5,6 +5,7 @@ import type { ResearchReport } from "../../lib/research-api";
 import { previousPreparationTaskId } from "../../lib/preparation-lineage";
 import { fetchPreparationPlan } from "../../lib/roles-api";
 import Link from "./task-history-link";
+import { Button } from "../ui/shadcn";
 
 export default function PreviousReportLink({ taskId, report }: { taskId: string; report: ResearchReport }) {
   const draftId = report.body_json.preparation?.draft_id;
@@ -23,6 +24,6 @@ export default function PreviousReportLink({ taskId, report }: { taskId: string;
   }, [draftId, report.body_json.adapter, taskId]);
 
   return previousTaskId
-    ? <Link className="btn btn-secondary" href={`/research/${previousTaskId}/report`}>查看首版报告</Link>
+    ? <Button variant="secondary" asChild><Link href={`/research/${previousTaskId}/report`}>查看首版报告</Link></Button>
     : null;
 }

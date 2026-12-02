@@ -193,8 +193,8 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<Button variant="secondary" onClick={() => void load(recoveryId.current)}>重新读取</Button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
-      <div className="mt-5 grid items-start gap-4 min-lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-      <section className="grid min-w-0 items-start gap-4 self-start pt-5 pb-6" aria-label="准备设置">
+      <div className="mt-4 grid items-start gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+      <section className="grid min-w-0 items-start gap-4 self-start" aria-label="准备设置">
       {receipt?.snapshot.followup_answers?.length ? <p role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
@@ -223,12 +223,16 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
         <Link className="ml-auto" href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
       </section>
-      <aside className="grid min-w-0 items-start gap-5 pt-5 pb-6 [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
-        <h2 className="m-0 text-16 font-(--weight-section) text-ink">本次目标岗位</h2>
-        <div className="grid min-w-0 gap-1"><strong className="text-20 font-(--weight-title) [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-14 text-ink-secondary">{role.company}</span> : null}</div>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-12 text-ink-secondary"><span>岗位版本 {role.revision} · 背景版本 {profileRevision}</span><Link href={profileHref}>查看个人背景</Link></div>
+      <aside className="grid min-w-0 items-start gap-4 self-start border-t border-line pt-5 min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)] min-lg:border-t-0 min-lg:border-l min-lg:pl-8 min-lg:pt-0 [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
+        <p className="m-0 text-12 text-ink-muted">本次目标岗位</p>
+        <div className="grid min-w-0 gap-0.5"><strong className="text-16 font-(--weight-section) leading-snug [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-13 text-ink-secondary">{role.company}</span> : null}</div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-12 text-ink-secondary"><Link href={profileHref}>查看个人背景</Link><Link href={`/roles/${encodeURIComponent(role.id)}`}>查看岗位对照</Link></div>
+        <details className="text-12 text-ink-muted [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink">
+          <summary>数据版本</summary>
+          <p className="mb-0 mt-1">岗位版本 {role.revision} · 背景版本 {profileRevision}</p>
+        </details>
         <section aria-labelledby="setup-focus-heading">
-          <h2 className="m-0 text-16 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
+          <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
           {focus.length ? <ul className="mt-3 grid gap-0 border-t border-line-quiet p-0">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 gap-1 border-b border-line-quiet py-3 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
             <span className="min-w-0">{item.text}</span>
             <small className="text-12 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
@@ -236,10 +240,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
               : item.selfReport === "unsure" ? "标记为暂不确定"
               : item.status === "related_background" ? "个人背景有提及" : "个人背景待补充"}</small>
           </li>)}</ul> : <p className="mt-3 mb-0 text-13 text-ink-muted">请先在目标岗位补充岗位要求。</p>}
-          <div className="mt-3 flex flex-wrap gap-3 text-13">
-            <Link href={`/roles/${encodeURIComponent(role.id)}`}>查看岗位对照</Link>
-            <Link href={sourcesHref}>查看岗位学习资料</Link>
-          </div>
+          <div className="mt-3 flex flex-wrap gap-3 text-13"><Link href={sourcesHref}>查看岗位学习资料</Link></div>
         </section>
       </aside>
       </div>

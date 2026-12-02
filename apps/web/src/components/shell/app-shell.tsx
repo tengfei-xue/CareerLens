@@ -46,7 +46,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               const isLast = index === breadcrumb.length - 1;
               return (
                 <span className="inline-flex min-w-0 items-center gap-2 max-md:flex-none" key={`${item.href}-${item.label}`}>
-                  {index > 0 ? <span className="text-line-strong" aria-hidden="true">/</span> : null}
+                  {index > 0 ? <span className="text-ink-muted" aria-hidden="true">/</span> : null}
                   {isLast ? <strong className="overflow-hidden text-ellipsis whitespace-nowrap text-12 font-(--weight-section) text-ink">{item.label}</strong> : <Link className="min-w-0 overflow-hidden text-ellipsis text-ink-muted no-underline hover:text-action" href={item.href}>{item.label}</Link>}
                 </span>
               );

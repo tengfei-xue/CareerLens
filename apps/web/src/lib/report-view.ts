@@ -23,20 +23,22 @@ const REPORT_SUMMARY = "mt-2 max-w-[68ch] min-w-0 text-13 leading-[1.6] text-ink
 const REPORT_TOOLS = "mt-5 flex flex-wrap items-center gap-x-3 gap-y-2";
 const PANEL_TITLE = "text-15 font-semibold";
 const REPORT_NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary";
-const REPORT_OUTLINE = "rounded-none border-0 bg-transparent p-0";
-const REPORT_OUTLINE_LIST = "mt-3 pl-4 list-decimal text-12 leading-[1.5] text-ink-secondary [&_li]:min-w-0 [&_li+li]:mt-1 [&_li]:[overflow-wrap:anywhere]";
+const REPORT_OUTLINE = "sticky top-[calc(var(--topbar-height)+24px)] max-h-[calc(100vh-var(--topbar-height)-48px)] overflow-y-auto rounded-none border-0 bg-transparent p-0";
+const REPORT_OUTLINE_LIST = "mt-3 flex list-none flex-col gap-1.5 border-l border-line pl-0 text-12 leading-[1.5] text-ink-secondary [&_li]:min-w-0 [&_li]:border-l-2 [&_li]:border-l-transparent [&_li]:pl-3 [&_li]:[overflow-wrap:anywhere] [&_a]:text-ink-secondary [&_a]:no-underline hover:[&_a]:text-action";
 const CLAIMS_LIST = "m-0 flex list-none flex-col gap-4 p-0";
 const CLAIM = "min-w-0 rounded-none border-0 bg-transparent p-0 [scroll-margin-top:calc(var(--topbar-height)+16px)]";
 const CLAIM_HEADING = "flex items-center gap-3 text-12 text-ink-muted";
 const CLAIM_NUMBER = "border-l-3 border-l-action pl-2 font-(--weight-section) text-ink";
 const CLAIM_TEXT = "mt-3 min-w-0 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]";
-const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} max-h-[220px] overflow-auto rounded-control bg-surface-row px-3 py-3 whitespace-pre-wrap text-12 text-ink-secondary`;
+const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} whitespace-pre-wrap text-12 text-ink-secondary`;
+const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2";
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 const REPORT_SECTION = "min-w-0 grid gap-6";
-const REPORT_SECTION_NAV = "mt-0 flex flex-wrap gap-5 border-b border-line pb-3 [&_a]:inline-flex [&_a]:items-center [&_a]:no-underline [&_a]:text-13 [&_a]:text-ink-secondary max-md:[&_a]:min-h-(--touch-min) [&_a:first-child]:font-(--weight-section) [&_a:first-child]:text-action";
-const REPORT_READING = "grid min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5 max-lg:grid-cols-1";
-const REPORT_MAIN = "min-w-0";
+const REPORT_SECTION_NAV = "mt-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-12 text-ink-muted [&_a]:inline-flex [&_a]:items-center [&_a]:no-underline [&_a]:text-12 [&_a]:text-ink-muted hover:[&_a]:text-action max-md:[&_a]:min-h-(--touch-min)";
+const REPORT_READING = "grid min-w-0 items-start gap-x-10 gap-y-6";
+const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;
+const REPORT_MAIN = "min-w-0 max-w-[78ch]";
 const REPORT_SECTION_TITLE = "m-0 mb-4 text-16 font-(--weight-section) text-ink";
 const PREPARATION_RESULTS = "m-0 min-w-0";
 const PREPARATION_METHOD = "mb-6 text-13 text-ink-secondary";
@@ -85,12 +87,11 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
         : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
     createElement("div", { className: REPORT_TOOLS },
       preparation ? preparationAction : null,
-      onExport ? createElement("button", {
-        className: "inline-flex min-h-(--control-h) items-center justify-center gap-2 rounded-control border border-line-strong bg-paper px-4 text-13 font-medium leading-[1.2] text-ink transition-colors duration-(--motion-fast) hover:bg-surface-row hover:text-ink disabled:pointer-events-none disabled:opacity-52", type: "button", onClick: () => onExport("markdown"),
-      }, "导出 Markdown") : null,
-      onExport ? createElement("button", {
-        className: "inline-flex min-h-(--control-h) items-center justify-center gap-2 rounded-control border border-transparent bg-transparent px-2 text-13 font-medium leading-[1.2] text-ink-secondary transition-colors duration-(--motion-fast) hover:bg-surface-muted hover:text-ink disabled:pointer-events-none disabled:opacity-52", type: "button", onClick: () => onExport("print"),
-      }, "打印") : null));
+      onExport ? createElement("details", { className: "relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:border [&>summary]:border-line-strong [&>summary]:bg-paper [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-13 [&>summary]:text-ink [&>summary]:marker:content-none hover:[&>summary]:bg-surface-row [&>summary::-webkit-details-marker]:hidden" },
+        createElement("summary", null, "导出"),
+        createElement("div", { className: "absolute left-0 top-full z-10 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)" },
+          createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("markdown") }, "导出 Markdown"),
+          createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("print") }, "打印"))) : null));
 
   const unresolved = unknowns.length > 0
     ? createElement("aside", { className: "min-w-0 rounded-none border-0 bg-transparent p-0", id: "report-unknowns", "aria-label": "尚未确认" },
@@ -103,15 +104,29 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     ? createElement("p", { className: REPORT_NOTICE }, "当前没有可核验的内容；可以先检查引用资料或完善个人背景。")
     : null;
 
-  const outline = claims.length > 3
+  const longExcerpt = (claim: Claim) => claim.type === "fact" && claim.review_status === "verified" && claim.text.length > 400;
+  const conclusions = claims.filter((claim) => !longExcerpt(claim));
+  const sourceExcerpts = claims.filter(longExcerpt);
+
+  const outline = conclusions.length > 3
     ? createElement("nav", { className: REPORT_OUTLINE, "aria-label": `${itemLabel}目录` },
       createElement("h2", { className: PANEL_TITLE }, `${itemLabel}目录`),
-      createElement("ol", { className: REPORT_OUTLINE_LIST }, claims.map((claim, index) => createElement("li", { key: claim.id },
-        createElement("a", { href: `#claim-${index + 1}` }, outlineText(claim.text))))))
+      createElement("ol", { className: REPORT_OUTLINE_LIST }, conclusions.map((claim, index) => createElement("li", { key: claim.id },
+        createElement("a", { href: `#claim-${index + 1}`, className: "flex gap-2" },
+          createElement("span", { className: "flex-none text-ink-muted tabular-nums" }, String(index + 1).padStart(2, "0")),
+          createElement("span", { className: "min-w-0" }, outlineText(claim.text)))))))
     : null;
 
-  const body = createElement("ol", { className: CLAIMS_LIST }, claims.map((claim, index) =>
+  const body = createElement("ol", { className: CLAIMS_LIST }, conclusions.map((claim, index) =>
     createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence, excerptsOnly))));
+
+  const excerpts = sourceExcerpts.length
+    ? createElement("details", { className: "mt-6 border-t border-line pt-4 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-4" },
+      createElement("summary", null, `资料原文摘录（${sourceExcerpts.length} 条，未作为结论）`),
+      createElement("p", { className: "mb-3 mt-2 text-12 leading-[1.6] text-ink-muted" }, "以下为来源原文拷贝，保留用于核对；它们不是岗位能力诊断或准备建议。"),
+      createElement("ol", { className: CLAIMS_LIST }, sourceExcerpts.map((claim) =>
+        createElement("li", { key: claim.id }, claimArticle(claim, claims.indexOf(claim), report.citations, onOpenEvidence, excerptsOnly)))))
+    : null;
 
   const publication = report.publication
     ? createElement("details", { className: "mt-4 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3" },
@@ -131,11 +146,11 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
       unknowns.length ? createElement("a", { href: "#report-unknowns" }, "尚未确认") : null),
     preparation ? preparationSections(report, onOpenEvidence) : null,
     interviewExpressions ? interviewExpressionSection(interviewExpressions) : null,
-    createElement("div", { className: REPORT_READING, id: "report-content" },
+    createElement("div", { className: outline ? REPORT_READING_WITH_OUTLINE : REPORT_READING, id: "report-content" },
+      createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline),
       createElement("div", { className: REPORT_MAIN },
         claims.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE }, contentLabel) : null,
-        outline, empty, body, publication),
-      unresolved));
+        empty, body, excerpts, unresolved, publication)));
 }
 
 export function exportReportMarkdown(report: ResearchReport): string {
@@ -366,9 +381,23 @@ function claimArticle(claim: Claim, index: number, citations: readonly Citation[
     : null;
   return createElement("article", { className: CLAIM },
     heading,
-    createElement("p", { className: claim.type === "fact" && claim.text.includes("\n") ? CLAIM_TEXT_EXCERT : CLAIM_TEXT }, claim.text),
+    claimText(claim),
     evidenceAction,
     quotes);
+}
+
+function claimText(claim: Claim) {
+  const text = claim.text;
+  const fold = text.length > 360 || text.split("\n").length > 6;
+  if (!fold) {
+    return createElement("p", { className: claim.type === "fact" && text.includes("\n") ? CLAIM_TEXT_EXCERT : CLAIM_TEXT }, text);
+  }
+  const preview = text.split("\n").slice(0, 3).join("\n").slice(0, 320).trim();
+  return createElement("div", { className: "mt-3 min-w-0" },
+    createElement("p", { className: CLAIM_TEXT_EXCERT }, `${preview}…`),
+    createElement("details", { className: CLAIM_FOLD },
+      createElement("summary", null, `展开全文（${text.length} 字符）`),
+      createElement("p", { className: CLAIM_TEXT_EXCERT }, text)));
 }
 
 function citationBlock(citation: Citation, sameAsClaim: boolean) {
@@ -394,18 +423,29 @@ function citationBlock(citation: Citation, sameAsClaim: boolean) {
     }, "复制证据摘要"));
   return createElement("blockquote", { key: `${citation.chunk_id}-${citation.ordinal}` },
     where,
-    sameAsClaim ? null : createElement("p", { className: CITATION_QUOTE }, citation.quote),
+    sameAsClaim ? null : citationQuote(citation.quote),
     details);
+}
+
+function citationQuote(quote: string) {
+  if (quote.length <= 400) return createElement("p", { className: CITATION_QUOTE }, quote);
+  const preview = quote.split("\n").slice(0, 3).join("\n").slice(0, 320).trim();
+  return createElement("div", { className: "mt-2 min-w-0" },
+    createElement("p", { className: `${CITATION_QUOTE} mt-0` }, `${preview}…`),
+    createElement("details", { className: CLAIM_FOLD },
+      createElement("summary", null, `展开原文（${quote.length} 字符）`),
+      createElement("p", { className: CITATION_QUOTE }, quote)));
 }
 
 function outlineText(text: string): string {
   const flat = text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]*>/g, " ")
     .replace(/[#>*_`|-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  return flat.length > 60 ? `${flat.slice(0, 60)}…` : flat;
+  return flat.length > 26 ? `${flat.slice(0, 26)}…` : flat;
 }
 
 async function copyEvidence(citation: Citation, locator: readonly LocatorEntry[]): Promise<void> {

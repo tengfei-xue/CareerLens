@@ -10,13 +10,13 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, classNam
   className?: string;
 }) {
   return (
-    <header className={cn("page-head", className)}>
+    <header className={cn("flex min-w-0 flex-wrap items-start justify-between gap-6 mb-6 max-md:flex-col max-md:gap-3 max-md:mb-5", className)}>
       <div className="min-w-0">
-        {eyebrow ? <span className="page-eyebrow">{eyebrow}</span> : null}
-        <h1 className="page-title">{title}</h1>
-        {subtitle ? <p className="page-subtitle">{subtitle}</p> : null}
+        {eyebrow ? <span className="block m-0 mb-2 text-12 text-ink-muted">{eyebrow}</span> : null}
+        <h1 className="m-0 text-24 font-(--weight-title) leading-(--line-heading) tracking-normal [overflow-wrap:anywhere] max-md:text-20">{title}</h1>
+        {subtitle ? <p className="mt-2 mb-0 max-w-[62ch] text-14 leading-normal text-ink-secondary">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="page-actions">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 gap-2 pt-1 max-md:w-full max-md:pt-0">{actions}</div> : null}
     </header>
   );
 }

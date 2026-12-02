@@ -138,7 +138,7 @@ export function ConfirmDialog({
           >
             {busy ? (
               <>
-                <span className="spinner" aria-hidden="true" />
+                <span className="w-3 h-3 rounded-full border-2 border-current border-r-transparent animate-spin" aria-hidden="true" />
                 处理中…
               </>
             ) : (

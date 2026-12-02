@@ -6,7 +6,7 @@ import { Input } from "./shadcn";
 import { cn } from "./lib/utils";
 
 export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("toolbar", className)}>{children}</div>;
+  return <div className={cn("flex flex-wrap items-center gap-2 mb-3", className)}>{children}</div>;
 }
 
 export function SearchInput({ value, onChange, placeholder, label, fluid = false }: {
@@ -17,8 +17,8 @@ export function SearchInput({ value, onChange, placeholder, label, fluid = false
   fluid?: boolean;
 }) {
   return (
-    <div className={cn("search", fluid && "is-fluid")}>
-      <Icon name="search" size={14} />
+    <div className={cn("flex items-center gap-2 w-[280px] h-(--control-h) px-3 rounded-control border border-line-strong bg-paper text-ink-muted focus-within:border-action focus-within:ring-[3px] focus-within:ring-(--focus-ring-color)/25 max-md:w-full max-md:h-(--touch-min)", fluid && "flex-1 w-auto min-w-[180px] max-w-(--measure-form)")}>
+      <Icon name="search" size={14} className="inline-grid place-items-center text-inherit" />
       <label className="visually-hidden" htmlFor="toolbar-search">{label}</label>
       <Input
         id="toolbar-search"
@@ -26,7 +26,7 @@ export function SearchInput({ value, onChange, placeholder, label, fluid = false
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="h-auto border-0 bg-transparent px-0 text-12 shadow-none focus-visible:ring-0"
+        className={cn("h-auto flex-1 min-w-0 border-0 outline-0 bg-transparent px-0 text-ink text-12 shadow-none focus-visible:ring-0", fluid && "text-13")}
       />
     </div>
   );
@@ -42,7 +42,7 @@ export function FilterSelect({ label, value, onChange, options }: {
   return (
     <>
       <label className="visually-hidden" htmlFor={id}>{label}</label>
-      <select id={id} className="filter-select" value={value} onChange={(event) => onChange(event.target.value)}>
+      <select id={id} className="h-(--control-h) min-h-(--control-h) w-auto px-2 rounded-control border border-line-strong bg-paper text-ink text-12 max-md:text-16" value={value} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </>
@@ -50,5 +50,5 @@ export function FilterSelect({ label, value, onChange, options }: {
 }
 
 export function ToolbarSpacer() {
-  return <span className="toolbar-spacer" />;
+  return <span className="flex-1" />;
 }

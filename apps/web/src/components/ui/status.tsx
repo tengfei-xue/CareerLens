@@ -40,7 +40,7 @@ export default function StatusLabel({ value, label, tone }: { value?: string | n
   return (
     <Badge
       variant={tone ?? view.tone}
-      className="state before:h-1.5 before:w-1.5 before:rounded-full before:bg-current"
+      className="before:h-1.5 before:w-1.5 before:rounded-full before:bg-current"
       title={label ? undefined : view.note}
     >
       {label ?? view.label}

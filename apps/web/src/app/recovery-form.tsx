@@ -47,12 +47,12 @@ export default function RecoveryForm({ busy = false }: { busy?: boolean }) {
         onChange={(event) => { setValue(event.target.value); setError(null); }}
         className="mono"
       />
-      <div className="row mt-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button variant="secondary" type="submit" disabled={!canSubmitRecoveryTask(hydrated, busy, value)}>
           打开任务
         </Button>
       </div>
-      {error ? <p id="recovery-error" className="field-error" role="alert">{error}</p> : null}
+      {error ? <p id="recovery-error" className="m-0 text-danger text-12" role="alert">{error}</p> : null}
     </form>
   );
 }

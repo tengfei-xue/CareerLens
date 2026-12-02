@@ -17,7 +17,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         <Link className={NAV_LINK} href="/settings/privacy" aria-current={pathname === "/settings/privacy" ? "page" : undefined}>数据与隐私</Link>
         <Link className={NAV_LINK} href="/settings/account" aria-current={accountPath ? "page" : undefined}>账户与安全</Link>
       </nav>
-      <div className="min-w-0 [&_.page-head]:mb-0 [&_.page-head]:border-b [&_.page-head]:border-line-quiet [&_.page-head]:pb-5 [&_.page-actions]:flex-wrap [&_.page-actions]:items-center [&_.page-actions]:gap-2 max-[720px]:[&_.page-actions]:w-full max-[720px]:[&_.page-actions_.btn]:flex-1">{children}</div>
+      <div className="min-w-0 [&>header]:mb-0 [&>header]:border-b [&>header]:border-line-quiet [&>header]:pb-5">{children}</div>
     </div>
   </div>;
 }

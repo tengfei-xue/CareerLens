@@ -24,7 +24,7 @@ export default function HistoryPage() {
       <Suspense fallback={<LoadingRegion label="正在读取准备任务…" />}><TaskCatalog /></Suspense>
       <div className="grid gap-4 max-md:gap-3">
         <DraftsPanel />
-        <details className="task-recovery border-t border-line pt-5 max-md:pt-4 [&>summary]:cursor-pointer [&>summary]:text-13 [&>summary]:font-(--weight-section) [&>summary]:text-ink">
+        <details className="border-t border-line pt-5 max-md:pt-4 [&>summary]:cursor-pointer [&>summary]:text-13 [&>summary]:font-(--weight-section) [&>summary]:text-ink [&>form]:mt-5">
           <summary>按任务 ID 找回</summary>
           <RecoveryForm />
         </details>

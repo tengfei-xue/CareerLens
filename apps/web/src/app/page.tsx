@@ -67,10 +67,10 @@ export default function OverviewPage() {
         <Panel title="准备任务"><LoadingRegion label="正在读取准备任务…" /></Panel> : !current ?
         <section className="min-w-0 pb-1" aria-labelledby="overview-empty-heading">
           <h2 className="m-0 text-14 font-(--weight-section) text-ink" id="overview-empty-heading">当前准备任务</h2>
-          <div className="empty-state">
-            <h3>还没有准备任务</h3>
-            <p>选择一个目标岗位，开始整理这次面试的准备内容。</p>
-            <div className="row">
+          <div className="max-md:py-6 max-md:px-4 py-10 px-5 rounded-control border border-dashed border-line bg-transparent text-center">
+            <h3 className="m-0 mb-2 text-16">还没有准备任务</h3>
+            <p className="max-w-[52ch] mx-auto m-0 text-13 leading-normal text-ink-secondary">选择一个目标岗位，开始整理这次面试的准备内容。</p>
+            <div className="max-md:flex-col max-md:items-stretch max-md:gap-2 max-md:mt-3 mt-4 flex justify-center">
               <Button variant="secondary" asChild><Link href="/roles">查看目标岗位<Icon name="chevron" size={14} /></Link></Button>
             </div>
           </div>

@@ -5,6 +5,7 @@ import { API_CREDENTIALS, API_ORIGIN } from "../../lib/api-credentials";
 import { endAccountSession } from "../../lib/account-session";
 import { fetchOperationsAccess, OperationsApiError } from "../../lib/operations-api";
 import Icon from "../ui/icon";
+import { Button } from "../ui/shadcn";
 
 const oidc = API_CREDENTIALS === "include";
 
@@ -42,26 +43,31 @@ export default function AccountMenu() {
       setLogoutError(true); setSigningOut(false); logoutActive.current = false;
     }
   }
-  if (state === "signed_out") return <a className="btn btn-primary" href={API_ORIGIN + "/auth/login"}>登录</a>;
+  if (state === "signed_out") return (
+    <Button asChild>
+      <a href={API_ORIGIN + "/auth/login"}>登录</a>
+    </Button>
+  );
   const canLogout = oidc && (state === "allowed" || state === "denied" || state === "unassigned");
-  return <details className="account-menu" onToggle={(event) => {
+  return <details className="group relative" onToggle={(event) => {
     if (event.currentTarget.open && !logoutActive.current) check();
     else if (!oidc) active.current?.abort();
   }}>
-    <summary aria-label="账户菜单">
-      <span className="rail-avatar" aria-hidden="true"><Icon name="person" size={17} /></span>
-      {oidc ? null : <span className="account-mode-label">本机验收</span>}
+    <summary aria-label="账户菜单" className="flex min-h-(--control-h) cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-ink hover:bg-surface-muted outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden">
+      <span className="grid size-[26px] flex-none place-items-center rounded-pill bg-mint text-[13px] font-(--weight-section) text-mint-ink" aria-hidden="true"><Icon name="person" size={17} /></span>
+      {oidc ? null : <span className="whitespace-nowrap text-13 font-semibold">本机验收</span>}
       <Icon name="chevron" size={14} />
     </summary>
-    <div className="account-menu-content"><p>{oidc ? "账户" : "当前使用本机测试身份，无需登录。"}</p>
-      {(!oidc || state === "allowed" || state === "denied") ? <Link href="/settings">个人设置</Link> : null}
-      {state === "checking" ? <p role="status">{oidc ? "正在检查登录状态…" : "正在检查管理权限…"}</p> : null}
-      {state === "allowed" ? <Link href="/admin/operations">管理员控制台</Link> : null}
-      {state === "unassigned" ? <p role="status">当前账户没有可用的工作区</p> : null}
-      {state === "error" ? <div className="account-access-error"><p role="status">{oidc ? "暂时无法检查登录状态" : "暂时无法检查管理权限"}</p><button type="button" className="admin-text-button" onClick={check}>{oidc ? "重新检查登录状态" : "重新检查管理权限"}</button></div> : null}
-      {canLogout ? <div className="account-access-error">
-        <button type="button" className="admin-text-button" disabled={signingOut} onClick={() => void logout()}>{signingOut ? "正在退出…" : "退出登录"}</button>
-        {logoutError ? <p role="alert">暂时无法确认已退出，请重试。</p> : null}
+    <div className="absolute right-0 top-full z-35 hidden w-52 rounded-control border border-line bg-paper p-2 shadow-(--shadow-float) group-open:block">
+      <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted">{oidc ? "账户" : "当前使用本机测试身份，无需登录。"}</p>
+      {(!oidc || state === "allowed" || state === "denied") ? <Link className="flex min-h-(--control-h) items-center rounded-control px-3 py-2 text-14 text-ink no-underline hover:bg-surface-muted" href="/settings">个人设置</Link> : null}
+      {state === "checking" ? <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted" role="status">{oidc ? "正在检查登录状态…" : "正在检查管理权限…"}</p> : null}
+      {state === "allowed" ? <Link className="flex min-h-(--control-h) items-center rounded-control px-3 py-2 text-14 text-ink no-underline hover:bg-surface-muted" href="/admin/operations">管理员控制台</Link> : null}
+      {state === "unassigned" ? <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted" role="status">当前账户没有可用的工作区</p> : null}
+      {state === "error" ? <div className="border-t border-line p-2"><p className="m-0" role="status">{oidc ? "暂时无法检查登录状态" : "暂时无法检查管理权限"}</p><Button type="button" variant="link" className="mt-1 text-12" onClick={check}>{oidc ? "重新检查登录状态" : "重新检查管理权限"}</Button></div> : null}
+      {canLogout ? <div className="border-t border-line p-2">
+        <Button type="button" variant="link" className="text-12" disabled={signingOut} onClick={() => void logout()}>{signingOut ? "正在退出…" : "退出登录"}</Button>
+        {logoutError ? <p className="m-0 text-12 text-danger" role="alert">暂时无法确认已退出，请重试。</p> : null}
       </div> : null}
     </div>
   </details>;

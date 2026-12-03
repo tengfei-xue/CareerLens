@@ -409,28 +409,6 @@ function RolesWorkspace() {
                 <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline" onClick={() => setTab("saved")}>管理全部岗位</button>
               </div>
             </section>
-            <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper">
-              <div className="border-b border-line-quiet px-4 py-3">
-                <h2 className="m-0 text-14 font-(--weight-section) text-ink">查找范围</h2>
-              </div>
-              <dl className="m-0 grid gap-2.5 px-4 py-3 text-13">
-                <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-12 text-ink-muted">方向</dt>
-                  <dd className="m-0 min-w-0 truncate text-right text-ink">{displayedTarget || "未设置"}</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-12 text-ink-muted">城市</dt>
-                  <dd className="m-0 min-w-0 truncate text-right text-ink">{profile?.basics.city || "不限"}</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-3">
-                  <dt className="text-12 text-ink-muted">来源</dt>
-                  <dd className="m-0 text-right text-ink">牛客公开岗位</dd>
-                </div>
-              </dl>
-              <div className="border-t border-line-quiet px-4 py-2.5">
-                <Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline" href="/profile">调整求职方向</Link>
-              </div>
-            </section>
           </aside>
         </div>
       ) : (

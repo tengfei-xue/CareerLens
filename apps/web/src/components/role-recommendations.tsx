@@ -13,10 +13,10 @@ import { discoveryPollDeadline } from "../lib/job-discovery-poll";
 import { createJobDiscovery, fetchJobDiscovery, fetchJobDiscoveryRun, fetchNowcoderComparison, fetchRoles, RoleApiError, saveNowcoderRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type JobPostingRecommendation, type NowcoderComparison, type RoleRecord } from "../lib/roles-api";
 
 const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-center justify-start rounded-control border border-line-strong bg-paper px-2 text-left text-13 font-medium text-ink transition-colors duration-(--motion-fast) aria-pressed:border-action aria-pressed:bg-action-tint aria-pressed:text-action max-md:min-h-(--touch-min) max-md:min-w-(--touch-min)";
-const ROW_ACTIONS = "flex flex-col items-start gap-2 self-start justify-self-end pt-0.5 text-13 max-[1023px]:self-end max-md:flex-row max-md:flex-wrap max-md:items-center max-md:self-auto max-md:pt-0";
+const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
 const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
-const JOB_ROW = "grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] items-start gap-5 border-b border-line-quiet bg-paper px-1 py-3.5 max-[1023px]:grid-cols-2 max-[1023px]:gap-x-4 max-[1023px]:gap-y-3 max-md:grid-cols-1 max-md:py-4";
+const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-3 border-b border-line-quiet bg-paper px-1 py-4 max-md:grid-cols-1 max-md:gap-y-3 max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-14 font-(--weight-section) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 
 function failure(cause: unknown): string {
@@ -380,14 +380,14 @@ export default function RoleRecommendations({
           <div className="grid min-w-0 gap-1">
             <a className={JOB_TITLE} href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
             <span className="text-13 text-ink-secondary">{item.company || "公司信息未提供"} · {item.city || "城市未注明"}</span>
-            <small className="text-12 text-ink-muted">来源：牛客公开招聘 · 系统发现 · 更新于 {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</small>
+            <small className="flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-ink-muted">
+              <span>牛客公开招聘 · 更新于 {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</span>
+              <span className="text-ink-secondary">薪酬：{item.salary || "招聘方未公开"}</span>
+              {item.recommendation_reason
+                ? <span className="text-ink-secondary">背景提到 {item.recommendation_reason.skill}（{item.recommendation_reason.profile_title}）</span>
+                : null}
+            </small>
             <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>查看岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
-          </div>
-          <div className="grid min-w-0 gap-1 text-12 text-ink-secondary [overflow-wrap:anywhere]">
-            {item.recommendation_reason
-              ? <strong className="font-semibold text-ink">背景提到 {item.recommendation_reason.skill}（{item.recommendation_reason.profile_title}）</strong>
-              : <span>搜索方向：{nowcoder?.last_success_run?.query || target || "未记录"}</span>}
-            <span>薪酬：{item.salary || "招聘方未公开"}</span>
           </div>
           <div className={ROW_ACTIONS}>{actions(item)}</div>
         </li>

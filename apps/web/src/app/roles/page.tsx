@@ -341,18 +341,19 @@ function RolesWorkspace() {
     <div className="grid min-w-0 gap-5">
       <PageHeader
         title="目标岗位"
-        eyebrow={profileReady ? (
-          <span className="inline-flex flex-wrap items-center gap-x-1.5">
-            <span>{profileUnavailable ? "个人背景暂不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "方向待确认" : "方向未设置")}</span>
-            {profile?.basics.city ? <span className="text-ink-muted">· {profile.basics.city}</span> : null}
-            <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href="/profile">调整</Link>
-          </span>
-        ) : undefined}
-        subtitle={profileReady && !profile && !profileUnavailable
-          ? "还没有个人背景。系统需要了解你的经历才能判断求职方向，也不会提前推荐岗位。"
-          : profileReady && profileUnavailable
-            ? "个人背景服务暂不可用，岗位仍可手动添加。"
-            : "从牛客公开岗位里挑选，或自己粘贴招聘链接、手动填写。"}
+        subtitle={<>
+          {profileReady && !profile && !profileUnavailable
+            ? "还没有个人背景。系统需要了解你的经历才能判断求职方向，也不会提前推荐岗位。"
+            : profileReady && profileUnavailable
+              ? "个人背景服务暂不可用，岗位仍可手动添加。"
+              : "从牛客公开岗位里挑选，或自己粘贴招聘链接、手动填写。"}
+          {profileReady ? <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-ink">当前方向</span>
+            <span className="text-ink">{profileUnavailable ? "个人背景暂不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}</span>
+            {profile?.basics.city ? <span>· {profile.basics.city}</span> : null}
+            <Link className="underline-offset-3 hover:text-action hover:underline" href="/profile">调整</Link>
+          </span> : null}
+        </>}
         className="mb-0"
         actions={<Button variant="secondary" type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>}
       />

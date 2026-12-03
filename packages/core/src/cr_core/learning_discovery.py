@@ -50,6 +50,69 @@ TOPICS = (
     "TensorFlow",
     "RAG",
 )
+# A repo whose primary subject is the topic, described as a study resource,
+# in the topic's usual language is more useful for interview preparation than
+# a popular but unrelated project that merely mentions the topic.
+_TOPIC_LANGUAGES = {
+    "Java": "Java",
+    "Spring": "Java",
+    "Kafka": "Java",
+    "FastAPI": "Python",
+    "LangGraph": "Python",
+    "LangChain": "Python",
+    "Django": "Python",
+    "Flask": "Python",
+    "Python": "Python",
+    "RAG": "Python",
+    "PyTorch": "Python",
+    "TensorFlow": "Python",
+    "React": "TypeScript",
+    "Next.js": "TypeScript",
+    "Vue": "TypeScript",
+    "TypeScript": "TypeScript",
+    "Node.js": "JavaScript",
+    "JavaScript": "JavaScript",
+    "Golang": "Go",
+    "Docker": "Go",
+    "Kubernetes": "Go",
+    "Rust": "Rust",
+    "PostgreSQL": "C",
+    "Redis": "C",
+    "MySQL": "C++",
+}
+_STUDY_WORDS = re.compile(
+    r"(guide|tutorial|best[- ]practices?|interview|awesome|examples?|learn|handbook|"
+    r"cheat[- ]?sheet|面试|教程|指南|实战|手册|笔记|进阶)",
+    re.IGNORECASE,
+)
+_UNRELATED_WORDS = re.compile(
+    r"(algorithms?\b|leetcode|decompiler|cheat[- ]?engine|wallpaper|douyin|tiktok|"
+    r"download|game|music)",
+    re.IGNORECASE,
+)
+_MAX_RESULTS = 8
+_SEARCH_PAGE = 15
+
+
+def _relevance(topic: str, row: dict) -> int:
+    name = row["full_name"].rsplit("/", 1)[-1]
+    description = row.get("description") or ""
+    language = row.get("language") or ""
+    pattern = r"(?<![A-Za-z0-9_])" + re.escape(topic) + r"(?![A-Za-z0-9_])"
+    score = 0
+    if re.search(pattern, name, re.IGNORECASE):
+        score += 3
+    elif topic.casefold() in name.casefold():
+        score += 3
+    if re.search(pattern, description, re.IGNORECASE):
+        score += 3
+    if language and language.casefold() == _TOPIC_LANGUAGES.get(topic, "").casefold():
+        score += 2
+    if _STUDY_WORDS.search(description):
+        score += 2
+    if _UNRELATED_WORDS.search(description) or _UNRELATED_WORDS.search(name):
+        score -= 2
+    return score
 
 
 class LearningDiscoveryError(ValueError):
@@ -143,11 +206,15 @@ def _connect_addresses(addresses: tuple[str, ...]) -> socket.socket:
 
 
 def _read_search(topic: str) -> bytes:
+    language = _TOPIC_LANGUAGES.get(topic)
     target = "/search/repositories?" + urlencode(
         {
-            "q": f"{topic} in:name,description,readme archived:false fork:false",
-            "per_page": 8,
+            "q": f"{topic} in:name,description archived:false fork:false stars:>500"
+            + (f" language:{language}" if language else ""),
+            "per_page": _SEARCH_PAGE,
             "page": 1,
+            "sort": "stars",
+            "order": "desc",
         }
     )
     return _read_github_json(target)
@@ -231,11 +298,11 @@ def search_learning_repositories(topic: str) -> dict:
         if (
             not isinstance(document, dict)
             or not isinstance(document.get("items"), list)
-            or len(document["items"]) > 8
+            or len(document["items"]) > _SEARCH_PAGE
             or type(document.get("incomplete_results")) is not bool
         ):
             raise ValueError()
-        items = []
+        ranked = []
         seen = set()
         for row in document["items"]:
             if not isinstance(row, dict):
@@ -256,26 +323,41 @@ def search_learning_repositories(topic: str) -> dict:
             updated = row.get("updated_at")
             if (
                 description is not None
-                and (not isinstance(description, str) or len(description) > 4000)
+                and not isinstance(description, str)
                 or language is not None
                 and (not isinstance(language, str) or len(language) > 80)
                 or not isinstance(updated, str)
                 or len(updated) > 40
             ):
                 raise ValueError()
+            # A single repository with an over-long description must not fail the
+            # whole search; its metadata is still valid, the text is just trimmed.
+            if isinstance(description, str) and len(description) > 4000:
+                description = description[:4000]
             parsed = datetime.fromisoformat(updated.replace("Z", "+00:00"))
             if parsed.tzinfo is None:
                 raise ValueError()
             seen.add(name.lower())
-            items.append(
-                {
-                    "title": name,
-                    "url": "https://github.com/" + name,
-                    "description": (description or "")[:600],
-                    "language": language,
-                    "updated_at": updated,
-                }
+            stars = row.get("stargazers_count")
+            if stars is None:
+                stars = 0
+            if type(stars) is not int or stars < 0:
+                raise ValueError()
+            ranked.append(
+                (
+                    _relevance(topic, row),
+                    stars,
+                    {
+                        "title": name,
+                        "url": "https://github.com/" + name,
+                        "description": (description or "")[:600],
+                        "language": language,
+                        "updated_at": updated,
+                    },
+                )
             )
+        ranked.sort(key=lambda entry: (-entry[0], -entry[1], entry[2]["title"].lower()))
+        items = [entry[2] for entry in ranked[:_MAX_RESULTS]]
         return {
             "provider": "github-public-repositories",
             "topic": topic,

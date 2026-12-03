@@ -825,21 +825,13 @@ export default function PreparationScheduleWorkspace() {
                       </div>
                     ) : pendingForTab.length ? (
                       <div className="px-5 pb-4 pt-4 max-md:px-4">
-                        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-                          <div className="min-w-0">
-                            <h2 className="m-0 text-16 font-(--weight-section) leading-[1.4] text-ink">
-                              {pendingForTab.length} 项待排进{tab === "today" ? "今天" : tab === "future" ? "后续" : "本周"}
-                            </h2>
-                            <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">
-                              合计 {pendingMinutes} 分钟
-                              {config ? ` · 每周可投入 ${config.weekly_minutes} 分钟 · 每天最多 ${config.daily_minutes} 分钟` : ""}
-                            </p>
-                          </div>
-                          <Button className="flex-none" disabled={busy} onClick={() => (config ? openPreview(config) : updateAvailability(initialAvailability(plan.today)))}>
-                            {config ? (roleLoading ? "正在核对岗位上下文…" : "生成排期预览") : "设置可投入时间"}
-                          </Button>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                          <h2 className="m-0 text-16 font-(--weight-section) leading-[1.4] text-ink">
+                            {pendingForTab.length} 项待排进{tab === "today" ? "今天" : tab === "future" ? "后续" : "本周"}
+                          </h2>
+                          <p className="m-0 text-12 tabular-nums text-ink-muted">合计 {pendingMinutes} 分钟</p>
                         </div>
-                        <ul className="m-0 mt-3 list-none border-t border-line-quiet p-0">
+                        <ul className="m-0 mt-2 list-none border-t border-line-quiet p-0">
                           {pendingForTab.map((item) => (
                             <li key={item.id} className="flex min-w-0 items-center gap-x-5 border-b border-line-quiet py-2.5">
                               <span className="min-w-0 flex-1 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.title}</span>
@@ -850,11 +842,6 @@ export default function PreparationScheduleWorkspace() {
                             </li>
                           ))}
                         </ul>
-                        <div className="mt-3">
-                          <Button variant="link" className="h-auto min-h-0 p-0 text-13" disabled={!plan || busy} onClick={() => edit()}>
-                            自己写一条行动
-                          </Button>
-                        </div>
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-5 py-6 max-md:px-4">
@@ -872,58 +859,39 @@ export default function PreparationScheduleWorkspace() {
                       </div>
                     )}
                     {config ? (
-                      <div className="grid gap-3 border-t border-line-quiet px-5 py-4 max-md:px-4">
-                        <dl className="m-0 grid grid-cols-4 gap-x-6 gap-y-3 max-lg:grid-cols-2">
-                          {[
-                            ["每周可投入", config.weekly_minutes, "分钟"],
-                            ["本周已排", plannedMinutes, "分钟"],
-                            ["本周剩余", Math.max(config.weekly_minutes - plannedMinutes, 0), "分钟"],
-                            ["待安排", pendingForTab.length, "项"],
-                          ].map(([label, value, unit]) => (
-                            <div key={String(label)} className="min-w-0">
-                              <dt className="text-12 text-ink-muted">{label}</dt>
-                              <dd className={`m-0 mt-1 flex items-baseline gap-1 text-20 leading-none font-(--weight-title) tabular-nums ${label === "本周剩余" && plannedMinutes > config.weekly_minutes ? "text-danger" : "text-ink"}`}>
-                                {value}<span className="text-11 font-normal text-ink-muted">{unit}</span>
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                        <div className="flex items-center gap-3 border-t border-line-quiet pt-3">
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-quiet px-5 py-3.5 max-md:px-4">
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <span className={`whitespace-nowrap text-12 tabular-nums ${plannedMinutes > config.weekly_minutes ? "font-(--weight-control) text-danger" : "text-ink-secondary"}`}>
+                            本周已排 {plannedMinutes} / {config.weekly_minutes} 分钟
+                          </span>
                           <div
                             role="progressbar"
                             aria-label="本周已排时间占可投入时间"
                             aria-valuemin={0}
                             aria-valuemax={config.weekly_minutes}
                             aria-valuenow={Math.min(plannedMinutes, config.weekly_minutes)}
-                            className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-line"
+                            className="h-1 w-full max-w-40 min-w-16 overflow-hidden rounded-full bg-line"
                           >
                             <div
                               className={`h-full rounded-full ${plannedMinutes > config.weekly_minutes ? "bg-danger" : "bg-action"}`}
                               style={{ width: `${Math.min(Math.round((plannedMinutes / config.weekly_minutes) * 100), 100)}%` }}
                             />
                           </div>
-                          <span className="flex-none text-11 tabular-nums text-ink-muted">
-                            {config.weekly_minutes ? `${Math.min(Math.round((plannedMinutes / config.weekly_minutes) * 100), 100)}%` : "0%"}
-                          </span>
+                          {plannedMinutes > config.weekly_minutes ? (
+                            <span className="whitespace-nowrap text-12 text-danger">超出后预览会提示顺延</span>
+                          ) : pendingForTab.length ? (
+                            <span className="whitespace-nowrap text-12 text-ink-muted">待安排 {pendingForTab.length} 项</span>
+                          ) : null}
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-3">
-                          <span className={`text-12 ${plannedMinutes > config.weekly_minutes ? "font-(--weight-control) text-danger" : "text-ink-muted"}`}>
-                            {plannedMinutes > config.weekly_minutes
-                              ? "已超出本周可投入时间，预览时会提示需要顺延的安排。"
-                              : tab === "pending" && pendingForTab.length
-                                ? `这 ${pendingForTab.length} 项尚未排进日程，预览后会给出具体时间。`
-                                : "所有行动都已排进日程。"}
-                          </span>
-                          <div className="flex flex-none items-center gap-2">
-                            <Button variant="quiet" size="sm" disabled={busy || roleFocusPending} onClick={() => updateAvailability(config)}>
-                              调整可投入时间
+                        <div className="flex flex-none items-center gap-2">
+                          <Button variant="quiet" size="sm" disabled={busy || roleFocusPending} onClick={() => updateAvailability(config)}>
+                            调整可投入时间
+                          </Button>
+                          {pendingForTab.length ? (
+                            <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                              {roleLoading ? "正在核对岗位上下文…" : "生成排期预览"}
                             </Button>
-                            {tab === "pending" && pendingForTab.length ? (
-                              <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
-                                {roleLoading ? "正在核对岗位上下文…" : "预览新安排"}
-                              </Button>
-                            ) : null}
-                          </div>
+                          ) : null}
                         </div>
                       </div>
                     ) : tab === "pending" && pendingForTab.length ? (

@@ -319,7 +319,10 @@ def prepare_batched_preparation_report(
         if snapshot.answer_batches is None and initial_questions:
             raise ValueError("answer_batches_invalid")
         batches = tuple(snapshot.answer_batches or ())
-        answers = answer_batches.answers_for_focus_batches(context.focus, batches)
+        answers = {
+            **context.self_reports,
+            **answer_batches.answers_for_focus_batches(context.focus, batches),
+        }
     except ValueError:
         raise GenerationError("model_input_invalid", outcome="not_sent") from None
     base = prepare_profile_report(snapshot, references, config, budget)
@@ -367,9 +370,12 @@ def draft_batched_preparation_report(
     prepared: PreparedBatchedPreparationReport, result, restore_quote
 ) -> ReportDraft:
     base = PreparedReport(prepared.document["goal"], prepared.references, prepared.payload)
-    answers = answer_batches.answers_for_focus_batches(
-        prepared.context.focus, prepared.answer_batches
-    )
+    answers = {
+        **prepared.context.self_reports,
+        **answer_batches.answers_for_focus_batches(
+            prepared.context.focus, prepared.answer_batches
+        ),
+    }
     positions = {focus.line: index for index, focus in enumerate(prepared.context.focus)}
     # Restore the reviewed order before the shared validator checks exact coverage.
     ordered_sections = [
@@ -397,12 +403,22 @@ def draft_batched_preparation_report(
             answer = answers.get(item["requirement_line"])
             if answer is not None:
                 item["answer_status"] = answer.status
+                if (
+                    item["requirement_line"] in prepared.context.self_reports
+                    and not any(action.startswith("你补充的经历：") for action in item["actions"])
+                ):
+                    item["actions"].insert(
+                        0,
+                        f"你补充的经历：{answer.detail}。围绕自己的职责、技术选择与实际结果"
+                        "整理回答；这段自述不等于能力已验证。",
+                    )
             if prepared.followups_enabled:
                 item["actions"] = _review_followup_actions(
                     item["actions"],
                     index == 0
                     and remaining > 0
                     and answer is not None
+                    and item["requirement_line"] not in prepared.context.self_reports
                     and answer.status == "has_experience"
                     and bool(answer.detail),
                 )

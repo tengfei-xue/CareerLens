@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+from dataclasses import dataclass, field
 
 from sqlalchemy import text
 
@@ -23,6 +24,7 @@ from cr_core.research.user_questions import (
 class PreparationContext:
     binding: PreparationBinding
     focus: tuple[PreparationFocus, ...]
+    self_reports: dict[int, UserAnswer] = field(default_factory=dict)
 
 
 def load_preparation_context(session, identity, plan: PlanSnapshot) -> PreparationContext:
@@ -63,7 +65,23 @@ def load_preparation_context(session, identity, plan: PlanSnapshot) -> Preparati
         raise ResearchTaskError("preparation_binding_invalid") from None
     if not valid or not focus:
         raise ResearchTaskError("preparation_binding_invalid")
-    return PreparationContext(binding, focus)
+    reports: dict[int, UserAnswer] = {}
+    try:
+        for answer, question in zip(
+            saved.get("followup_answers", []),
+            saved.get("followup_questions", []),
+            strict=True,
+        ):
+            reports[question["line"]] = UserAnswer(
+                question_id=hashlib.sha256(
+                    f"followup-answer-v1:{question['line']}:{question['prompt']}".encode()
+                ).hexdigest()[:24],
+                status="has_experience",
+                detail=answer["answer"],
+            )
+    except (KeyError, TypeError, ValueError):
+        raise ResearchTaskError("preparation_binding_invalid") from None
+    return PreparationContext(binding, focus, reports)
 
 
 def load_preparation_answers(

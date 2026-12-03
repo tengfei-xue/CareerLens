@@ -58,8 +58,8 @@ export function WeekdayPicker({
             <span className={cn("text-13", active ? "font-(--weight-section) text-action-text" : "text-ink-secondary")}>
               {weekday.name}
             </span>
-            <span className={cn("text-11 tabular-nums", active ? "text-action-text" : "text-ink-muted")}>
-              {active ? (minutesPerDay ? `练习 ${minutesPerDay} 分钟` : "练习") : "休息"}
+            <span className={cn("whitespace-nowrap text-11 tabular-nums", active ? "text-action-text" : "text-ink-muted")}>
+              {active ? (minutesPerDay ? `${minutesPerDay} 分钟` : "练习") : "休息"}
             </span>
           </button>
         );

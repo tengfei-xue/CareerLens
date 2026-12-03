@@ -652,7 +652,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 </div>
               ) : null}
-              {weekDays.length && !preview ? (
+              {weekDays.length && !preview && weekDays.some((day) => day.count) ? (
                 <>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line-quiet px-5 pt-3.5 pb-2.5 max-md:px-4">
                     <h2 className="m-0 text-13 font-(--weight-section) text-ink">本周节奏</h2>
@@ -820,35 +820,28 @@ export default function PreparationScheduleWorkspace() {
                         ))}
                       </div>
                     ) : (
-                      <div className="px-5 py-5 max-md:px-4">
-                        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-                          <div className="min-w-0">
-                            <p className="m-0 text-14 font-(--weight-section) text-ink">{tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}</p>
-                            <p className="m-0 mt-1 max-w-[56ch] text-13 leading-[1.6] text-ink-secondary">
-                              {pending
-                                ? `有 ${pending} 项已经写好但还没排进日程，先把它们排进这周的时间。`
-                                : config
-                                  ? "用「添加行动」自己排一项练习，或从已有成果里挑一条转成安排。"
-                                  : "设定可投入时间后，系统会按你的进度给出排期建议。"}
-                            </p>
-                          </div>
-                          <div className="flex flex-none flex-wrap items-center gap-2">
-                            <Button size="sm" disabled={busy} onClick={() => (config ? openPreview(config) : updateAvailability(initialAvailability(plan.today)))}>
-                              {config ? (roleLoading ? "正在核对岗位上下文…" : "排进这周") : "设置可投入时间"}
-                            </Button>
-                            <Button size="sm" variant="secondary" disabled={!plan || busy} onClick={() => edit()}>
-                              添加行动
-                            </Button>
-                          </div>
+                      <div className="px-5 py-6 max-md:px-4">
+                        <div className="max-w-[62ch]">
+                          <h2 className="m-0 text-16 font-(--weight-section) text-ink">{tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}</h2>
+                          <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">
+                            {pending
+                              ? `有 ${pending} 项已经写好但还没排进日程，先把它们排进这周的时间。`
+                              : config
+                                ? "用「添加行动」自己排一项练习，或从已有成果里挑一条转成安排。"
+                                : "设定可投入时间后，系统会按你的进度给出排期建议。"}
+                          </p>
+                        </div>
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                          <Button disabled={busy} onClick={() => (config ? openPreview(config) : updateAvailability(initialAvailability(plan.today)))}>
+                            {config ? (roleLoading ? "正在核对岗位上下文…" : "排进这周") : "设置可投入时间"}
+                          </Button>
+                          <Button variant="secondary" disabled={!plan || busy} onClick={() => edit()}>
+                            添加行动
+                          </Button>
                         </div>
                         {pending ? (
-                          <div className="mt-5 border-t border-line-quiet">
-                            <div className="flex items-baseline justify-between gap-3 pt-3">
-                              <h3 className="m-0 text-12 font-(--weight-control) text-ink-muted">待安排</h3>
-                              <button type="button" className="border-0 bg-transparent p-0 text-12 font-(--weight-control) text-action hover:underline" onClick={() => selectTab("pending")}>
-                                全部查看
-                              </button>
-                            </div>
+                          <div className="mt-6 border-t border-line-quiet">
+                            <h3 className="m-0 pt-3 text-12 font-(--weight-control) text-ink-muted">待安排 · {pending} 项</h3>
                             <ul className="m-0 mt-1 grid list-none grid-cols-2 gap-x-10 p-0 max-lg:grid-cols-1">
                               {(plan.items ?? [])
                                 .filter((item) => (!item.scheduled_date || item.scheduled_date < plan.today) && !["completed", "skipped"].includes(item.status))

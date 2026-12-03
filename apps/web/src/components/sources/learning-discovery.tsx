@@ -316,10 +316,10 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
           <Button variant="secondary" type="button" className={RESOURCE_ACTION} aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览资料</Button>
           <Button variant="secondary" type="button" className={RESOURCE_ACTION} disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
             {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</Button>
-          <Button variant="quiet" type="button" className={RESOURCE_ACTION} disabled={saving !== null || dismissing !== null}
+          <button type="button" className="min-h-(--control-h) px-1 text-12 text-ink-muted underline-offset-3 hover:text-ink hover:underline disabled:opacity-50" disabled={saving !== null || dismissing !== null}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
             onClick={() => void setDismissed(item.url, item.title, true)}>
-            {dismissing === item.url ? "正在隐藏…" : "不感兴趣"}</Button>
+            {dismissing === item.url ? "正在隐藏…" : "不感兴趣"}</button>
         </div></li>)}
       </ul>}
       {!showAllItems && allVisibleItems.length > visibleItems.length ? <Button variant="link" type="button" className={LINK_ACTION + " mt-3"} onClick={() => setShowAllItems(true)}>查看全部 {allVisibleItems.length} 项资料</Button> : null}

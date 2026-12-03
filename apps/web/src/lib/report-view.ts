@@ -211,9 +211,6 @@ export function exportReportMarkdown(report: ResearchReport): string {
 function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: string) => void) {
   const preparation = report.body_json.preparation!;
   return createElement("div", { className: PREPARATION_RESULTS },
-    createElement("details", { className: `${PREPARATION_METHOD} [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>ul]:m-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:leading-[1.6]` },
-      createElement("summary", null, "了解本次内容的生成方式"),
-      createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item)))),
     preparation.sections.map((section) => createElement("section", {
       key: section.kind, className: PREPARATION_RESULT, id: `preparation-${section.kind}`,
       "aria-labelledby": `preparation-heading-${section.kind}`,
@@ -233,7 +230,10 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
             createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
               ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : preparationBackgroundText(item)),
             createElement("ol", { className: PREPARATION_ACTIONS }, item.actions.map((action, index) => createElement("li", { key: index }, action))))));
-    })))));
+    })))),
+    createElement("details", { className: `${PREPARATION_METHOD} [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>ul]:m-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:leading-[1.6]` },
+      createElement("summary", null, "本次内容的生成方式与限制"),
+      createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item)))));
 }
 
 /* One requirement block often shares a single source across every line. Listing

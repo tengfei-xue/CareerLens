@@ -266,8 +266,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           onReplaceFile={(row) => open(row, false, true)} />
         </> : null}
         {page && !page.items.length && !loading && !listError ? <EmptyState title={query || category !== undefined || kind || tag ? "没有找到匹配的资料" : "把有用的资料留在这里"}
-          actions={query || category !== undefined || kind || tag ? <Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>
-            : <Button type="button" onClick={() => open()}>添加第一个链接</Button>}>
+          actions={query || category !== undefined || kind || tag ? <Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button> : undefined}>
           {query || category !== undefined || kind || tag ? "试试其他关键词、标签或分类。" : "添加一个链接，或写下项目排查和面试准备中的笔记。"}
         </EmptyState> : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 p-4">

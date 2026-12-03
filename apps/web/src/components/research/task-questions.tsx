@@ -22,6 +22,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
   const [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false);
   const [attempt, setAttempt] = useState<SubmitAnswers | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
   const lock = useRef(false);
   const active = useRef(true);
   const load = useCallback(async () => {
@@ -50,6 +51,23 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
     return !a || (a.status === "has_experience" && !a.detail.trim());
   }) ?? true;
   const invalidDraft = answers.some(a => a.status === "has_experience" && !a.detail.trim());
+  const missingDetail = (id: string) => {
+    const a = answers.find(a => a.question_id === id);
+    return a?.status === "has_experience" && !a.detail.trim();
+  };
+  function requestSubmit() {
+    if (incomplete) {
+      setShowErrors(true);
+      setError("还有题目缺少经历描述。请为选择“有相关经历”的题目写下实际做过什么，或改为“暂无相关经历”。");
+      const first = interaction?.questions.find(q => {
+        const a = answers.find(a => a.question_id === q.id);
+        return !a || (a.status === "has_experience" && !a.detail.trim());
+      });
+      if (first) document.getElementById(`answer-detail-${first.id}`)?.focus();
+      return;
+    }
+    void save(true);
+  }
   function change(id: string, values: Partial<TaskAnswer>) {
     setAnswers(previous => {
       const old = previous.find(a => a.question_id === id);
@@ -123,7 +141,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
     {notice ? <p className="block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
     {!view && busy ? <p className="m-0 py-5 text-13 text-ink-secondary">正在读取本次需要补充的问题…</p> : null}
     {view && !interaction ? <p className="m-0 py-5 text-13 text-ink-secondary">当前没有可填写的补充问题。可重新查询任务状态，或查看任务方案。</p> : null}
-    {pending ? <form onSubmit={event => { event.preventDefault(); if (!incomplete) void save(true); }}>
+    {pending ? <form noValidate onSubmit={event => { event.preventDefault(); requestSubmit(); }}>
       <ol className={LIST}>{interaction.questions.map((q, index) => {
         const answer = answers.find(a => a.question_id === q.id);
         return <li key={q.id}><fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy || Boolean(attempt)}>
@@ -135,19 +153,25 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
           </label>)}</div>
           {answer && answer.status !== "skipped" ? <label className="grid max-w-[800px] gap-2 text-14 font-medium">
             {answer.status === "has_experience" ? "你实际做过什么？" : "补充说明（可选）"}
-            <textarea rows={4} maxLength={4000} value={answer.detail} required={answer.status === "has_experience"}
+            <textarea id={`answer-detail-${q.id}`} rows={4} maxLength={4000} value={answer.detail}
+              aria-invalid={showErrors && missingDetail(q.id)} aria-describedby={`answer-hint-${q.id}`}
               placeholder="可以描述项目背景、你负责的部分和实际结果，无需组织成完整面试回答。"
               onChange={event => change(q.id, { detail: event.target.value })} />
-            <span className="text-right text-12 text-ink-muted">{answer.detail.length} / 4000</span>
+            <span className="flex items-baseline justify-between gap-3 text-12">
+              <span id={`answer-hint-${q.id}`} className={showErrors && missingDetail(q.id) ? "text-(--color-notice-danger-ink)" : "text-ink-muted"}>
+                {showErrors && missingDetail(q.id) ? "请写下实际经历，或改选其他选项。" : answer.status === "has_experience" ? "建议写清你负责的部分和实际结果。" : ""}
+              </span>
+              <span className="text-ink-muted tabular-nums">{answer.detail.length} / 4000</span>
+            </span>
           </label> : null}
         </fieldset></li>;
       })}</ol>
       <div className={FOOTER}><p className="m-0 text-13 leading-[1.6] text-ink-secondary">补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
         <div className="flex shrink-0 flex-wrap gap-2 pt-1 max-md:w-full max-md:flex-col max-md:items-stretch max-md:pt-0 max-md:[&>*]:min-h-(--touch-min)">
           <Button variant="secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</Button>
-          <Button type="submit" disabled={busy || incomplete}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</Button>
+          <Button type="submit" disabled={busy}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</Button>
         </div>
-        {invalidDraft ? <p className="text-12 text-ink-muted">选择“有相关经历”后，请先写下实际经历再保存。</p> : null}
+        {invalidDraft ? <p className="m-0 text-12 text-ink-muted">选择“有相关经历”的题目需要写下实际经历；也可以直接改为“暂无相关经历”或“暂时跳过”。</p> : null}
       </div>
     </form> : null}
     <button type="button" className="inline-block mt-4 min-h-(--touch-min) border-0 bg-none px-0 py-1 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" disabled={busy} onClick={() => {

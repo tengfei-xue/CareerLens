@@ -160,6 +160,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <PreparationSteps current={confirmed ? 3 : 2} compact />
         <div className="flex items-center gap-3">
+          {confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看任务进展</Button> : null}
           <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回准备任务</Link>
           <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
         </div>
@@ -234,7 +235,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           <code>资料版本 {binding.source_version_ids[index]}</code></li>)}</ul>
         <p>仅在现有公开资料范围内匹配关键词，不代表资料覆盖了岗位的全部要求。</p></details>
       {pending ? null : <div className="review-readonly-footer"><span>{confirmed ? "此方案已确认，内容保持只读。" : "此方案已取消，没有安排执行。"}</span>
-        {confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看任务进展</Button> : <Button asChild><Link href={editHref}>创建新准备</Link></Button>}</div>}
+        {confirmed ? null : <Button asChild><Link href={editHref}>创建新准备</Link></Button>}</div>}
     </section> : null}
     <dialog className="preparation-disclosure" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>

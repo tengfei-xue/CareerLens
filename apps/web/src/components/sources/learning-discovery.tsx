@@ -25,10 +25,10 @@ type PreviewState = { item: LearningResource } & (
 
 const NOTE = "m-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const LINK_ACTION = "inline-flex min-h-(--touch-min) items-center";
-const RESOURCE_ITEM = "flex items-start gap-6 py-5 border-b border-line-quiet max-md:grid max-md:items-start max-md:gap-4";
+const RESOURCE_ITEM = "flex items-start gap-8 border-b border-line-quiet py-3.5 max-md:grid max-md:items-start max-md:gap-2.5";
 const RESOURCE_BODY = "min-w-0 flex-1";
-const RESOURCE_TITLE = "inline-flex min-h-(--touch-min) items-center text-16 font-(--weight-section) text-action [overflow-wrap:anywhere] hover:underline";
-const RESOURCE_ACTIONS = "mt-1.5 flex shrink-0 flex-wrap justify-end gap-2 max-md:mt-0 max-md:justify-start";
+const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
+const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 max-md:mt-0 max-md:justify-start";
 const RESOURCE_ACTION = "max-md:flex-[1_1_auto] max-md:min-w-0";
 
 function readmeUrl(value: string, field: string, sourceUrl: string): string | undefined {
@@ -294,7 +294,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </Button> : null}
     </div> : null}
     {displayedResults ? <div className="min-w-0">
-      <div className="flex items-center justify-between gap-4 border-b border-line pb-4 max-md:flex-col max-md:items-start max-md:gap-2"><h3 className="m-0 text-16 [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2.5 max-md:flex-col max-md:items-start max-md:gap-1"><h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>
         {displayedTopicReason?.background_status === "not_mentioned"
           ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中尚未提及；资料未提及不代表你不会。`
@@ -310,16 +310,16 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </EmptyState> : <ul className="m-0 list-none p-0">
         {visibleItems.map((item) => <li key={item.url} className={RESOURCE_ITEM}><div className={RESOURCE_BODY}>
           <a href={item.url} target="_blank" rel="noopener noreferrer" className={RESOURCE_TITLE}>{item.title}</a>
-          <p className="m-2 line-clamp-2 text-14 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
-          <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 仓库更新 {item.updated_at.slice(0,10)}</span>
+          <p className="m-0 mt-1 line-clamp-1 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
+          <span className="mt-0.5 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
         </div><div className={RESOURCE_ACTIONS}>
-          <Button variant="secondary" type="button" className={RESOURCE_ACTION} aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览资料</Button>
-          <Button variant="secondary" type="button" className={RESOURCE_ACTION} disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
-            {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "加入收藏"}</Button>
-          <button type="button" className="min-h-(--control-h) px-1 text-12 text-ink-muted underline-offset-3 hover:text-ink hover:underline disabled:opacity-50" disabled={saving !== null || dismissing !== null}
+          <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline disabled:opacity-50" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览</button>
+          <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline disabled:opacity-50" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
+            {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "收藏"}</button>
+          <button type="button" className="text-12 text-ink-muted underline-offset-4 hover:text-ink hover:underline disabled:opacity-50" disabled={saving !== null || dismissing !== null}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
             onClick={() => void setDismissed(item.url, item.title, true)}>
-            {dismissing === item.url ? "正在隐藏…" : "不感兴趣"}</button>
+            {dismissing === item.url ? "隐藏中…" : "忽略"}</button>
         </div></li>)}
       </ul>}
       {!showAllItems && allVisibleItems.length > visibleItems.length ? <Button variant="link" type="button" className={LINK_ACTION + " mt-3"} onClick={() => setShowAllItems(true)}>查看全部 {allVisibleItems.length} 项资料</Button> : null}

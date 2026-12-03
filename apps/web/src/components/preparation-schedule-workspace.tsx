@@ -807,7 +807,8 @@ export default function PreparationScheduleWorkspace() {
                         </Button>
                       </div>
                     </div>
-                    <div className="grid min-w-0 lg:min-h-[calc(100vh-19rem)] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                    <div className={`grid min-w-0 ${visible.length ? "lg:min-h-[calc(100vh-19rem)] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}`}>
+                      {visible.length ? (
                       <div className="flex min-w-0 flex-col border-line-quiet px-5 py-4 max-lg:border-b max-md:px-4 lg:border-r">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                           <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">
@@ -819,7 +820,7 @@ export default function PreparationScheduleWorkspace() {
                         </div>
                         {tab === "week" ? (
                           <ol className="m-0 mt-3 flex list-none flex-1 flex-col p-0">
-                            {weekDays.map((day) => (
+                            {weekDays.filter((day) => day.items.length || day.isToday).map((day) => (
                               <li
                                 key={day.key}
                                 className="grid flex-1 grid-cols-[68px_minmax(0,1fr)] items-start gap-x-4 border-t border-line-quiet py-2.5"
@@ -835,9 +836,7 @@ export default function PreparationScheduleWorkspace() {
                                     {day.items.map((item) => renderScheduleItem(item, plan.revision))}
                                   </div>
                                 ) : (
-                                  <p className={`m-0 py-1 leading-[1.6] ${day.isToday ? "text-12 text-ink-secondary" : "text-11 text-ink-muted"}`}>
-                                    {day.isToday ? "今天还没有安排" : "未安排"}
-                                  </p>
+                                  <p className="m-0 py-1 text-12 leading-[1.6] text-ink-secondary">今天还没有安排</p>
                                 )}
                               </li>
                             ))}
@@ -857,24 +856,32 @@ export default function PreparationScheduleWorkspace() {
                           </p>
                         )}
                       </div>
+                      ) : null}
                       <div className="flex min-w-0 flex-col px-5 py-4 max-md:px-4">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                          <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">待安排</h2>
+                          <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">
+                            {visible.length ? "待安排" : "这些行动还没有排进日程"}
+                          </h2>
                           <span className="text-12 tabular-nums text-ink-muted">
                             {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
                           </span>
                         </div>
+                        {!visible.length && queueItems.length ? (
+                          <p className="m-0 mt-1.5 max-w-[70ch] text-13 leading-[1.65] text-ink-secondary">
+                            给它们各定一个时间，确认预览后才会写入日程。
+                          </p>
+                        ) : null}
                         {queueItems.length ? (
-                          <ul className="m-0 mt-3 list-none p-0">
+                          <ul className={`m-0 mt-3 grid list-none gap-0 p-0 ${visible.length ? "" : "lg:grid-cols-2 lg:gap-x-10"}`}>
                             {queueItems.map((item) => (
-                              <li key={item.id} className="border-t border-line-quiet py-2.5">
-                                <p className="m-0 text-13 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.title}</p>
-                                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                              <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t border-line-quiet py-3">
+                                <div className="min-w-0">
+                                  <p className="m-0 text-13 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.title}</p>
                                   <span className="text-11 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟 · {item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规"}</span>
-                                  <Button variant="quiet" size="sm" className="text-action" disabled={busy} onClick={() => edit(item)}>
-                                    安排时间
-                                  </Button>
                                 </div>
+                                <Button variant="secondary" size="sm" disabled={busy} onClick={() => edit(item)}>
+                                  安排时间
+                                </Button>
                               </li>
                             ))}
                           </ul>

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/shadcn/button";
-import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
+import { Surface, SurfaceHead } from "../../../components/ui/page-header";
+import SettingsSection from "../../../components/settings/settings-section";
 import { ConfirmDialog } from "../../../components/ui/overlays";
 import { clearLocalData, inspectLocalData, LOCAL_DATA_GROUPS, type LocalDataGroup } from "../../../lib/privacy-storage";
 import { personalExportErrorMessage, requestPersonalExport, savePersonalExport } from "../../../lib/privacy-api";
@@ -61,7 +62,7 @@ export default function PrivacyPage() {
     setNotice(complete ? "已清理所选浏览器记录，服务端数据仍保留。" : "部分浏览器记录未能清理。请检查浏览器存储权限后重试；服务端数据不受影响。");
   }
   return <>
-    <PageHeader title="数据与隐私" subtitle="了解资料如何使用，查看模型授权记录并管理个人数据。" actions={
+    <SettingsSection description="了解资料如何使用，查看模型授权记录并管理个人数据。" actions={
       <Button variant="secondary" disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>
     } />
     <div className="grid min-w-0 gap-4">

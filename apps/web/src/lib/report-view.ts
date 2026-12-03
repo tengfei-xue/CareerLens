@@ -19,7 +19,8 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
 const REPORT_HEADER = "mb-0 min-w-0 border-b border-line-quiet pb-5";
 const REPORT_KICKER = "flex items-center justify-between gap-2 text-12 text-ink-muted";
 const REPORT_KICKER_COUNT = "rounded-(--radius-marker) bg-surface-muted px-2 py-1 text-12 text-ink-secondary";
-const REPORT_GOAL = "mt-3 min-w-0 text-20 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere]";
+const REPORT_TITLE = "mt-2 min-w-0 text-26 leading-[1.2] font-(--weight-title) tracking-[-0.02em] [overflow-wrap:anywhere]";
+const REPORT_GOAL = "mt-2 min-w-0 max-w-[62ch] text-15 leading-[1.55] font-(--weight-control) text-ink [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2 max-w-[68ch] min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TOOLS = "mt-5 flex flex-wrap items-center gap-x-3 gap-y-2";
 const PANEL_TITLE = "text-15 font-semibold";
@@ -79,9 +80,10 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   const contentLabel = excerptsOnly ? "资料摘录" : "准备内容";
   const header = createElement("header", { className: REPORT_HEADER },
     createElement("p", { className: REPORT_KICKER },
-      createElement("span", { id: "report-heading" }, preparation ? preparationTitle(preparation.method) : excerptsOnly ? "资料摘录整理" : "准备成果"),
-      createElement("span", null, kickerCount)),
-    createElement("h1", { className: REPORT_GOAL }, goal),
+      createElement("span", { className: "text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted" }, "面试准备"),
+      createElement("span", { className: REPORT_KICKER_COUNT }, kickerCount)),
+    createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, preparation ? preparationTitle(preparation.method) : excerptsOnly ? "资料摘录整理" : "准备成果"),
+    createElement("p", { className: REPORT_GOAL }, goal),
     createElement("p", { className: REPORT_SUMMARY }, preparation
       ? `已按你的选择整理 ${preparation.sections.length} 类准备内容，覆盖 ${preparation.sections[0].items.length} 项岗位要求。先查看背景对照，再按建议练习；待补充不代表你不会。`
       : claims.length === 0

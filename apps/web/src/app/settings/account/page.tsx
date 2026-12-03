@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/shadcn/button";
-import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
+import { Surface, SurfaceHead } from "../../../components/ui/page-header";
+import SettingsSection from "../../../components/settings/settings-section";
 import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import { API_CREDENTIALS, API_ORIGIN } from "../../../lib/api-credentials";
 import { endAccountSession } from "../../../lib/account-session";
@@ -57,7 +58,7 @@ export default function AccountSecurityPage() {
   }
 
   return <div className="grid min-w-0 gap-4">
-    <PageHeader title="账户与安全" subtitle="查看当前登录方式与工作区访问状态。" className="mb-0" />
+    <SettingsSection description="查看当前登录方式与工作区访问状态。" />
     {state === "loading" ? <LoadingRegion label="正在读取账户状态…" /> : null}
     {state === "unavailable" ? <ErrorNotice title="账户状态暂不可用" actions={
       <Button variant="secondary" onClick={() => setAttempt(value => value + 1)}>重新读取</Button>

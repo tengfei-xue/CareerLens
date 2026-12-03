@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/shadcn/button";
-import PageHeader from "../../components/ui/page-header";
 import { Surface, SurfaceHead } from "../../components/ui/page-header";
+import SettingsSection from "../../components/settings/settings-section";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import {
   DEFAULT_LEARNING_UPDATES, DEFAULT_PREFERENCES, DEFAULT_REMINDERS, fetchPreferences, formatPreferenceTime,
@@ -99,7 +99,7 @@ export default function SettingsPage() {
   const saveState = notice || (dirty ? "有未保存的修改" : saved?.updated_at ? "上次保存 " + formatPreferenceTime(saved.updated_at, saved.timezone) : "正在使用默认偏好");
 
   return <>
-    <PageHeader title="使用偏好" subtitle="让每次面试准备按你的习惯开始。" actions={saved ? <>
+    <SettingsSection description="让每次面试准备按你的习惯开始。" actions={saved ? <>
       <div className="flex flex-col items-end gap-1.5 max-[720px]:items-start">
         <div className="flex items-center gap-2">
           <Button type="submit" form="preferences-form" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>

@@ -7,7 +7,7 @@ export function hasPendingTaskQuestions(taskId: string, status: { status: string
     view.available && view.interaction && !view.interaction.submitted_at);
 }
 
-export function taskPlanState(taskId: string, profile: ProfilePlan | null, model: ModelPlan | null) {
+export function taskPlanState(taskId: string, profile: ProfilePlan | ModelPlan | null, model: ModelPlan | null) {
   if (profile?.task_id === taskId) return profile.snapshot.plan.status;
   if (model?.task_id === taskId) return model.snapshot.plan.status;
   return "unknown";

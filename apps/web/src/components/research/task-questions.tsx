@@ -9,7 +9,7 @@ import { Button } from "../ui/shadcn";
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
 const SECTION = "min-w-0";
 const INTRO = "flex items-start justify-between gap-6 max-md:flex-col max-md:gap-1 [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
-const LIST = "mt-6 list-none p-0 [&>li]:border-t [&>li]:border-line [&>li]:py-6";
+const LIST = "mt-4 list-none p-0 [&>li]:border-t [&>li]:border-line [&>li]:py-5";
 const FOOTER = "border-t border-line pt-5 grid gap-3 max-md:[&_button]:min-h-(--touch-min)";
 
 export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
@@ -115,7 +115,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
     : review ? "提交回答并审阅方案" : "提交回答，继续执行";
   return <section className={SECTION} aria-labelledby="questions-heading" aria-busy={busy}>
     <div className={INTRO}>
-      <div><span className="mb-2 block text-12 text-ink-muted">需要你补充</span><h2 id="questions-heading" className="my-2 text-18 leading-[1.4]">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
+      <div><h2 id="questions-heading" className="mt-0 mb-2 text-18 leading-[1.4]">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
         <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p></div>
       {interaction ? <span className="shrink-0 pt-1 text-13 text-ink-muted tabular-nums">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}
     </div>

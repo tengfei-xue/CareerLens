@@ -10,8 +10,9 @@ import { fetchPreparationDrafts, fetchRoles, RoleApiError, type PreparationDeliv
 import {
   parseTaskCatalogFilters, taskCatalogHref, taskHrefWithCatalog, type TaskCatalogFilters,
 } from "../../lib/task-history";
-import PageHeader, { Panel } from "../ui/page-header";
+import PageHeader, { Panel, Surface, SurfaceHead } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
+import WorkspaceEmpty from "../ui/workspace-empty";
 import StatusLabel from "../ui/status";
 import { Button } from "../ui/shadcn";
 import { FilterSelect, SearchInput, Toolbar, ToolbarSpacer } from "../ui/toolbar";
@@ -58,16 +59,13 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
     {!loading && !error && !drafts.length
       ? <p className="py-2 m-0 text-12 leading-[1.6] text-ink-muted">暂无已保存的草案。</p>
       : null}
-    {!loading && !error && drafts.length ? <div className="overflow-auto max-md:-mx-4"><table className="w-full border-collapse text-left text-12">
-      <thead><tr><th scope="col" className="h-[38px] px-3 border-b border-line bg-surface-row text-ink-muted font-semibold whitespace-nowrap">目标岗位</th><th scope="col" className="h-[38px] px-3 border-b border-line bg-surface-row text-ink-muted font-semibold whitespace-nowrap">保存时间</th><th scope="col" className="h-[38px] px-3 border-b border-line bg-surface-row text-ink-muted font-semibold whitespace-nowrap">操作</th></tr></thead>
-      <tbody>{drafts.map((draft) => <tr key={draft.id} className="border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
-        <td className="min-h-(--touch-min) py-2 px-3 border-b border-line-quiet text-ink-secondary align-middle">{draft.role_title}</td>
-        <td className="min-h-(--touch-min) py-2 px-3 border-b border-line-quiet text-ink-secondary align-middle text-12 text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</td>
-        <td className="min-h-(--touch-min) py-2 px-3 border-b border-line-quiet text-ink-secondary align-middle text-right whitespace-nowrap">
-          <Link href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
-        </td>
-      </tr>)}</tbody>
-    </table></div> : null}
+    {!loading && !error && drafts.length ? <ul className="m-0 list-none border-t border-line-quiet p-0">
+      {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
+        <Link className="min-w-0 flex-1 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
+        <time className="flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</time>
+        <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
+      </li>)}
+    </ul> : null}
   </Panel>;
 }
 
@@ -149,6 +147,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     else updateFilters({ query: value });
   }
   const hasFilters = Boolean(appliedQuery || status || roleId || taskKind || deliverable || dateFrom || dateTo);
+  const hasAdvancedFilters = Boolean(roleId || taskKind || deliverable || dateFrom || dateTo);
   function clearFilters() {
     setQuery("");
     window.history.replaceState(null, "", taskCatalogHref(resultsOnly, {
@@ -164,67 +163,106 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     <>
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
         subtitle={resultsOnly ? "集中阅读 Agent 为你整理的面试准备成果。" : "查看每项准备的进展，继续未完成的工作。"}
-        actions={<Button asChild><Link href="/research/new">新建准备</Link></Button>} />
-      <form className="grid gap-5 items-start min-w-0 max-lg:grid-cols-1" onSubmit={search}>
-        <Toolbar className="items-end max-md:items-stretch">
-          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID" />
-          <Button variant="secondary" size="sm" type="submit">搜索</Button>
+        actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
+      {rows.length || hasFilters || loading ? <Surface className="mb-5">
+      <form className="grid min-w-0 gap-3 p-4 max-md:p-3" onSubmit={search}>
+        <Toolbar className="mb-0 items-center gap-2 max-md:items-stretch">
+          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
-          <FilterSelect label="按岗位筛选" value={roleId} onChange={(value) => updateFilters({ roleId: value })}
-            options={[{ value: "", label: "全部岗位" }, ...roles.map((role) => ({
-              value: role.id,
-              label: `${role.title}${role.company ? ` · ${role.company}` : ""}${role.archived ? "（已归档）" : ""}`,
-            }))]} />
-          <FilterSelect label="按任务类型筛选" value={taskKind} onChange={(value) => updateFilters({ taskKind: value })} options={[
-            { value: "", label: "全部任务类型" }, { value: "interview_preparation", label: "面试准备" },
-            { value: "profile_report", label: "个人背景报告" }, { value: "source_research", label: "资料整理" },
-          ]} />
-          {resultsOnly ? <FilterSelect label="按成果类型筛选" value={deliverable} onChange={(value) => updateFilters({ deliverable: value })} options={[
-            { value: "", label: "全部成果类型" }, { value: "gap_report", label: "能力差距分析" },
-            { value: "skill_recommendations", label: "技能提升建议" }, { value: "interview_checklist", label: "面试检查清单" },
-          ]} /> : null}
-          <div className="flex flex-none items-center gap-2 max-md:flex-1 max-md:basis-full" role="group" aria-label="日期范围">
-            <label className="visually-hidden" htmlFor="catalog-date-from">开始日期</label>
-            <input id="catalog-date-from" className="h-(--control-h) min-h-(--control-h) w-auto rounded-control border border-line-strong bg-paper px-2 text-12 text-ink max-md:text-16" type="date" aria-label="开始日期" value={dateFrom} max={dateTo || undefined} onChange={(event) => updateFilters({ dateFrom: event.target.value })} />
-            <label className="visually-hidden" htmlFor="catalog-date-to">结束日期</label>
-            <input id="catalog-date-to" className="h-(--control-h) min-h-(--control-h) w-auto rounded-control border border-line-strong bg-paper px-2 text-12 text-ink max-md:text-16" type="date" aria-label="结束日期" value={dateTo} min={dateFrom || undefined} onChange={(event) => updateFilters({ dateTo: event.target.value })} />
-          </div>
+          <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:border [&>summary]:border-line-strong [&>summary]:bg-paper [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:bg-surface-row open:[&>summary]:bg-surface-row open:[&>summary]:text-ink">
+            <summary>更多筛选{hasAdvancedFilters ? " · 已启用" : ""}</summary>
+            <div className="absolute left-0 top-full z-20 mt-1 grid w-[420px] gap-3 rounded-card border border-line bg-paper p-4 shadow-(--shadow-float) max-md:static max-md:w-full max-md:shadow-none">
+              <label className="grid gap-1 text-12 text-ink-muted">岗位
+                <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={roleId} onChange={(event) => updateFilters({ roleId: event.target.value })}>
+                  <option value="">全部岗位</option>
+                  {roles.map((role) => <option key={role.id} value={role.id}>{`${role.title}${role.company ? ` · ${role.company}` : ""}${role.archived ? "（已归档）" : ""}`}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-12 text-ink-muted">任务类型
+                <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={taskKind} onChange={(event) => updateFilters({ taskKind: event.target.value })}>
+                  <option value="">全部任务类型</option><option value="interview_preparation">面试准备</option>
+                  <option value="profile_report">个人背景报告</option><option value="source_research">资料整理</option>
+                </select>
+              </label>
+              {resultsOnly ? <label className="grid gap-1 text-12 text-ink-muted">成果类型
+                <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={deliverable} onChange={(event) => updateFilters({ deliverable: event.target.value })}>
+                  <option value="">全部成果类型</option><option value="gap_report">能力差距分析</option>
+                  <option value="skill_recommendations">技能提升建议</option><option value="interview_checklist">面试检查清单</option>
+                </select>
+              </label> : null}
+              <div className="grid gap-1 text-12 text-ink-muted" role="group" aria-label="日期范围">
+                <span>{resultsOnly ? "生成时间" : "创建时间"}（{timezone}）</span>
+                <div className="flex items-center gap-2">
+                  <label className="sr-only" htmlFor="catalog-date-from">开始日期</label>
+                  <input id="catalog-date-from" className="h-(--control-h) min-w-0 flex-1 rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" type="date" aria-label="开始日期" value={dateFrom} max={dateTo || undefined} onChange={(event) => updateFilters({ dateFrom: event.target.value })} />
+                  <span aria-hidden="true" className="text-ink-muted">至</span>
+                  <label className="sr-only" htmlFor="catalog-date-to">结束日期</label>
+                  <input id="catalog-date-to" className="h-(--control-h) min-w-0 flex-1 rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" type="date" aria-label="结束日期" value={dateTo} min={dateFrom || undefined} onChange={(event) => updateFilters({ dateTo: event.target.value })} />
+                </div>
+              </div>
+              <p className="m-0 text-12 leading-[1.6] text-ink-muted">按{timezone}{timezoneFallback ? "（偏好暂不可读取，使用中国标准时间）" : ""}显示与筛选。</p>
+            </div>
+          </details>
           {hasFilters ? <Button variant="ghost" size="sm" type="button" onClick={clearFilters}>清除筛选</Button> : null}
           <ToolbarSpacer />
-          <Button variant="secondary" size="sm" type="button" disabled={loading} onClick={() => void load()}>刷新</Button>
+          <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load()}>刷新</Button>
         </Toolbar>
       </form>
-      <p className="text-12 text-ink-muted">显示时区：{timezone}{timezoneFallback ? "（偏好暂不可读取，使用中国标准时间）" : ""}</p>
+      </Surface> : null}
       {error ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</Button>}>{error}</ErrorNotice> : null}
-      <Panel>
+      {!loading && !error && !rows.length && !hasFilters ? <WorkspaceEmpty
+        title={resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
+        description={resultsOnly
+          ? "每完成一项准备，报告、能力差距和引用资料都会归档到这里，可随时回看。"
+          : "选定目标岗位后，系统按岗位要求整理能力差距、学习资料与面试练习，确认方案后才开始执行。"}
+        action={<Button asChild><Link href="/research/new">新建准备</Link></Button>}
+        secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
+      /> : null}
+      {rows.length || hasFilters || loading ? <Surface labelledBy="catalog-list-heading">
+        <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
+          note={rows.length ? `共 ${rows.length} 项${cursor ? "，可继续加载" : ""}` : undefined} />
+        <div className="hidden grid-cols-[minmax(0,1fr)_104px_170px_84px] items-center gap-x-6 border-b border-line bg-surface-soft px-5 py-2 text-11 font-(--weight-section) tracking-[0.08em] text-ink-muted uppercase md:grid">
+          <span>目标</span><span>状态</span><span>{resultsOnly ? "完成时间" : "创建时间"}</span><span>操作</span>
+        </div>
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link></Button>}>
           {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "任务生成的内容会出现在这里；部分成果会保留其覆盖范围说明。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
-        {rows.length ? <div className="overflow-auto max-md:-mx-4"><table className="w-full border-collapse text-left text-12">
-          <thead><tr><th scope="col" className="h-[38px] px-3 border-b border-line bg-surface-row text-ink-muted font-semibold whitespace-nowrap">{resultsOnly ? "准备成果" : "准备目标"}</th><th scope="col" className="h-[38px] px-3 border-b border-line bg-surface-row text-ink-muted font-semibold whitespace-nowrap">状态</th><th scope="col" className="h-[38px] px-3 border-b border-line bg-surface-row text-ink-muted font-semibold whitespace-nowrap">{resultsOnly ? "生成时间" : "创建时间"}</th><th scope="col" className="h-[38px] px-3 border-b border-line bg-surface-row text-ink-muted font-semibold whitespace-nowrap">操作</th></tr></thead>
-          <tbody>{shownRows.map((row) => <tr key={row.task_id} className="border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
-            <td className="min-h-(--touch-min) py-2 px-3 border-b border-line-quiet text-ink-secondary align-middle"><Link className="block text-13 font-semibold [overflow-wrap:anywhere] text-ink hover:underline" href={taskLink(`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`)}>{row.goal}</Link>
-              <span className="mt-1 block text-12 text-ink-muted [overflow-wrap:anywhere]">{row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理"}</span>
-              <span className="mt-1 block font-mono text-12 text-ink-muted [overflow-wrap:anywhere]">{row.task_id}</span></td>
-            <td><StatusLabel value={row.status} />{resultsOnly && row.report_available && row.report_revision !== null
-              ? <span className={`inline-flex items-center gap-1 rounded-tag px-2 py-1 text-12 font-semibold leading-snug whitespace-nowrap before:h-1.5 before:w-1.5 before:rounded-full before:bg-current before:content-[''] ${row.status === "partial" ? "bg-warning-tint text-warning" : "bg-success-tint text-success"}`}>v{row.report_revision} {row.status === "partial" ? "部分成果" : "已生成"}</span>
-              : resultsOnly && !row.report_available ? <span className="mt-1 block text-12 text-ink-muted [overflow-wrap:anywhere]">成果暂不可读取</span> : null}</td>
-            <td className="min-h-(--touch-min) py-2 px-3 border-b border-line-quiet align-middle text-12 text-ink-muted">{formatPreferenceTime(resultsOnly ? row.completed_at : row.created_at, timezone)}</td>
-            <td className="min-h-(--touch-min) py-2 px-3 border-b border-line-quiet text-ink-secondary align-middle text-right whitespace-nowrap">
-              {row.report_available ? <Link href={taskLink(`/research/${row.task_id}/report`)}>阅读成果</Link> : null}
-              {!resultsOnly && row.status === "failed"
-                ? <Link href={taskLink(`/research/${row.task_id}/recovery`)}>查看中断与恢复</Link>
-                : <Link href={taskLink(`/research/${row.task_id}`)}>查看任务</Link>}
-            </td>
-          </tr>)}</tbody>
-        </table></div> : null}
-        {hiddenCount > 0 ? <Button variant="ghost" size="sm" type="button" aria-expanded={expanded}
-          onClick={() => setExpanded(true)}>查看全部记录（还有 {hiddenCount} 项）</Button> : null}
-      </Panel>
-      {cursor ? <div className="flex flex-wrap items-center gap-3"><span className="text-12 text-ink-muted">已显示 {rows.length} 项</span><Button variant="secondary" type="button" disabled={loading} onClick={() => void load(cursor)}>{loading ? "正在加载…" : "加载更多"}</Button></div> : null}
+        {rows.length ? <ul className="m-0 list-none p-0">{shownRows.map((row) => {
+          const kindLabel = row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
+          const title = row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : kindLabel;
+          const actionHref = row.report_available
+            ? taskLink(`/research/${row.task_id}/report`)
+            : !resultsOnly && row.status === "failed"
+              ? taskLink(`/research/${row.task_id}/recovery`)
+              : taskLink(`/research/${row.task_id}`);
+          const actionLabel = row.report_available
+            ? resultsOnly ? "阅读成果" : "查看成果"
+            : !resultsOnly && row.status === "failed" ? "中断与恢复" : "任务详情";
+          return <li key={row.task_id} className="group grid grid-cols-[minmax(0,1fr)_104px_170px_84px] items-center gap-x-6 gap-y-2 border-b border-line-quiet px-5 py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)_auto] max-md:px-4">
+            <div className="min-w-0">
+              <Link className="block truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`)} title={`${title}｜${row.goal}`}>{title}</Link>
+              <span className="mt-0.5 block truncate text-12 text-ink-muted">{row.goal}</span>
+            </div>
+            <div className="flex items-center gap-1.5 max-md:col-start-2 max-md:row-span-2">
+              <StatusLabel value={row.status} />
+              {resultsOnly && row.report_available && row.report_revision !== null
+                ? <span className="text-12 tabular-nums text-ink-muted">v{row.report_revision}</span>
+                : resultsOnly && !row.report_available ? <span className="text-12 text-ink-muted">成果暂不可读取</span> : null}
+            </div>
+            <time className="text-12 tabular-nums text-ink-muted max-md:col-start-1 max-md:row-start-2">{formatPreferenceTime(resultsOnly ? row.completed_at : row.created_at, timezone)}</time>
+            <Link className="inline-flex min-h-(--control-h) items-center text-13 font-(--weight-control) text-action no-underline hover:text-action-hover max-md:col-start-2 max-md:row-start-2 max-md:justify-end" href={actionHref}>{actionLabel}</Link>
+          </li>;
+        })}</ul> : null}
+        {hiddenCount > 0 || cursor ? <div className="flex flex-wrap items-center gap-3 border-t border-line-quiet px-5 py-2.5 max-md:px-4">
+          {hiddenCount > 0 ? <Button variant="secondary" size="sm" type="button" aria-expanded={expanded}
+            onClick={() => setExpanded(true)}>显示其余 {hiddenCount} 项</Button> : null}
+          {cursor ? <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load(cursor)}>{loading ? "正在加载…" : "加载更多"}</Button> : null}
+          {cursor ? <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项</span> : null}
+        </div> : null}
+      </Surface> : null}
     </>
   );
 }

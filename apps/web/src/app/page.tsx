@@ -10,6 +10,7 @@ import ScheduleOverview from "../components/schedule-overview";
 import TaskRemindersOverview from "../components/task-reminders-overview";
 import LearningUpdatesOverview from "../components/learning-updates-overview";
 import { Button } from "../components/ui/shadcn";
+import PageHeader, { Surface, SurfaceHead } from "../components/ui/page-header";
 
 function primaryAction(row: OverviewTask): { href: string; label: string } {
   const href = `/research/${row.task_id}`;
@@ -73,16 +74,14 @@ export default function OverviewPage() {
   const results = overview?.results ?? [];
 
   return (
-    <div className="grid min-w-0 gap-6 *:min-w-0">
-      <header className="flex min-w-0 items-start justify-between gap-6 border-b border-line pb-5">
-        <div className="min-w-0">
-          <h1 className="m-0 text-24 leading-[1.3] font-(--weight-title) [overflow-wrap:anywhere]">工作台</h1>
-          <p className="mt-1 mb-0 max-w-[58ch] text-14 leading-normal text-ink-secondary">先处理等你决定的任务，再安排今天的准备。</p>
-        </div>
-        <div className="flex-none pt-1">
-          <Button asChild><Link href="/research/new">新建准备</Link></Button>
-        </div>
-      </header>
+    <div className="grid min-w-0 gap-5 *:min-w-0">
+      <PageHeader
+        title="工作台"
+        subtitle="先处理等你决定的任务，再安排今天的准备。"
+        eyebrow={when(new Date().toISOString()).slice(0, 10)}
+        className="mb-0"
+        actions={<Button variant="secondary" asChild><Link href="/preparation">调整准备节奏</Link></Button>}
+      />
 
       {error ? <ErrorNotice title="暂时无法读取准备任务" actions={
         <Button variant="secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</Button>
@@ -91,99 +90,80 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="grid min-w-0 gap-9">
+        <div className="grid min-w-0 gap-5">
           {current ? (
-            <section className="min-w-0 rounded-card border border-line bg-paper px-6 py-5" aria-labelledby="overview-current-heading">
-              <div className="flex items-start justify-between gap-8">
-                <div className="min-w-0">
-                  <h2 className="m-0 text-12 font-(--weight-section) tracking-[0.08em] text-ink-muted" id="overview-current-heading">当前准备</h2>
-                  <h3 className="mt-2 mb-3 max-w-[46ch] text-22 leading-[1.35] font-(--weight-title) [overflow-wrap:anywhere]">{current.goal}</h3>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <StatusLabel value={current.pending_action === "confirmation" ? "pending_confirmation" : current.status} />
-                    <span className="text-12 text-ink-muted">最近更新 {when(current.updated_at)}</span>
-                  </div>
-                </div>
-                {action ? <Button className="mt-6 flex-none" asChild><Link href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link></Button> : null}
+            <Surface labelledBy="overview-current-heading">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-5 py-3 max-md:px-4">
+                <h2 className="m-0 text-12 font-(--weight-section) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">正在准备</h2>
+                <StatusLabel value={current.pending_action === "confirmation" ? "pending_confirmation" : current.status} />
+                <span className="ml-auto text-12 tabular-nums text-ink-muted">更新于 {when(current.updated_at)}</span>
               </div>
-            </section>
+              <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4 max-md:px-4">
+                <h3 className="m-0 min-w-0 max-w-[62ch] flex-1 text-18 leading-[1.4] font-(--weight-title) tracking-[-0.005em] [overflow-wrap:anywhere]">{current.goal}</h3>
+                {action ? <Button asChild><Link href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link></Button> : null}
+              </div>
+            </Surface>
           ) : (
-            <section className="min-w-0 rounded-card border border-dashed border-line py-10 text-center" aria-labelledby="overview-empty-heading">
-              <p className="m-0 mb-1 text-16 font-(--weight-section)">还没有准备任务</p>
-              <p className="mx-auto m-0 mb-4 max-w-[48ch] text-13 leading-normal text-ink-secondary">选择一个目标岗位，开始整理面试准备内容。</p>
-              <Button variant="secondary" asChild><Link href="/roles">查看目标岗位<Icon name="chevron" size={14} /></Link></Button>
-            </section>
+            <Surface labelledBy="overview-empty-heading">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-5 max-md:px-4">
+                <div className="min-w-0 max-w-[62ch]">
+                  <h2 className="m-0 text-16 font-(--weight-section)" id="overview-empty-heading">还没有准备任务</h2>
+                  <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">先选一个目标岗位，系统会按岗位要求整理能力差距、学习资料和面试练习。整个流程由你确认后才开始执行。</p>
+                </div>
+                <Button asChild><Link href="/roles">选择目标岗位<Icon name="chevron" size={14} /></Link></Button>
+              </div>
+            </Surface>
           )}
 
-          <div className="grid min-w-0 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="grid min-w-0 gap-9">
-              <section className="min-w-0" aria-labelledby="overview-schedule-heading">
-                <div className="mb-3 flex items-baseline justify-between gap-4 border-b border-line pb-2">
-                  <h2 className="m-0 text-16 font-(--weight-section)" id="overview-schedule-heading">接下来准备安排</h2>
-                  <Link className="inline-flex items-center gap-1 text-12 font-semibold text-action no-underline" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>
-                </div>
-                <ScheduleOverview />
-              </section>
+          <div className={`grid min-w-0 items-start gap-5 ${waiting.length || waitingRest ? "xl:grid-cols-[minmax(0,1fr)_320px]" : ""}`}>
+            <div className="grid min-w-0 gap-5">
+              <Surface labelledBy="overview-schedule-heading">
+                <SurfaceHead id="overview-schedule-heading" title="接下来准备安排" note="今天与本周的练习节奏，接受后才会写入计划。"
+                  action={<Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>} />
+                <div className="px-5 py-4 max-md:px-4"><ScheduleOverview /></div>
+              </Surface>
 
-              <section className="min-w-0" aria-labelledby="overview-results-heading">
-                <div className="mb-2 flex items-baseline justify-between gap-4 border-b border-line pb-2">
-                  <h2 className="m-0 text-16 font-(--weight-section)" id="overview-results-heading">最近成果</h2>
-                  <Link className="inline-flex items-center gap-1 text-12 font-semibold text-action no-underline" href="/results">全部成果<Icon name="chevron" size={13} /></Link>
-                </div>
-                {results.length ? (
-                  <table className="w-full border-collapse text-left">
-                    <thead>
-                      <tr className="text-12 text-ink-muted [&_th]:h-9 [&_th]:border-b [&_th]:border-line-quiet [&_th]:font-(--weight-section)]">
-                        <th scope="col">准备内容</th>
-                        <th scope="col" className="w-[120px]">状态</th>
-                        <th scope="col" className="w-[120px] text-right">更新时间</th>
-                        <th scope="col" className="w-[72px]" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {results.map((row) => (
-                        <tr key={row.task_id} className="text-13 [&_td]:border-b [&_td]:border-line-quiet [&_td]:py-3 [&_td]:align-middle">
-                          <td className="pr-4"><Link className="text-ink no-underline hover:text-action hover:underline [overflow-wrap:anywhere]" href={`/research/${row.task_id}/report`}>{row.goal}</Link></td>
-                          <td><StatusLabel value={row.status} /></td>
-                          <td className="whitespace-nowrap text-right text-12 text-ink-muted">{when(row.updated_at).slice(0, 10)}</td>
-                          <td className="text-right"><Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${row.task_id}/report`}>阅读</Link></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : <p className="m-0 py-4 text-12 text-ink-muted">还没有成果</p>}
-              </section>
+              {results.length ? <Surface labelledBy="overview-results-heading">
+                <SurfaceHead id="overview-results-heading" title="最近成果"
+                  action={<Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/results">全部成果<Icon name="chevron" size={13} /></Link>} />
+                <ul className="m-0 list-none p-0">
+                  {results.map((row) => (
+                    <li className="group border-b border-line-quiet last:border-b-0" key={row.task_id}>
+                      <Link className="flex min-w-0 items-center gap-4 px-5 py-3 no-underline max-md:px-4" href={`/research/${row.task_id}/report`}>
+                        <span className="min-w-0 flex-1 truncate text-13 font-(--weight-control) text-ink group-hover:text-action">{row.goal}</span>
+                        <StatusLabel value={row.status} />
+                        <span className="w-20 flex-none text-right text-12 tabular-nums text-ink-muted">{when(row.updated_at).slice(0, 10)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Surface> : null}
             </div>
 
-            <aside className="grid min-w-0 gap-8 lg:border-l lg:border-line-quiet lg:pl-8" aria-label="待处理与提醒">
-              <section className="min-w-0" aria-labelledby="overview-waiting-heading">
-                <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-line pb-2">
-                  <h2 className="m-0 text-14 font-(--weight-section)" id="overview-waiting-heading">待处理</h2>
-                  <span className="text-12 text-ink-muted">{waiting.length + waitingRest} 项</span>
-                </div>
+            {waiting.length || waitingRest ? <aside className="grid min-w-0 gap-5" aria-label="待处理与提醒">
+              <Surface labelledBy="overview-inbox-heading">
+                <SurfaceHead id="overview-inbox-heading" title="待处理" note={`${waiting.length + waitingRest} 项等待你决定`} />
                 {waiting.length ? (
-                  <ul className="m-0 list-none divide-y divide-line-quiet p-0">
+                  <ul className="m-0 list-none p-0">
                     {waiting.map((row) => (
-                      <li key={row.task_id} className="py-3">
-                        <strong className="block text-13 leading-[1.45] font-(--weight-section) [overflow-wrap:anywhere]">{row.goal}</strong>
-                        <div className="mt-1 flex items-center justify-between gap-3">
-                          <small className="text-12 text-ink-muted">{pendingLabel(row)}</small>
-                          <Link className="text-12 font-semibold text-action no-underline hover:underline" href={primaryAction(row).href}>去处理</Link>
-                        </div>
+                      <li key={row.task_id} className="group border-b border-line-quiet last:border-b-0">
+                        <Link className="flex min-w-0 items-center gap-3 px-5 py-2.5 no-underline max-md:px-4" href={primaryAction(row).href}>
+                          <strong className="min-w-0 flex-1 truncate text-13 font-(--weight-control) text-ink group-hover:text-action">{row.goal}</strong>
+                          <span className="flex flex-none items-center gap-1.5 text-12 text-warning"><span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />{pendingLabel(row)}</span>
+                          <Icon name="chevron" size={13} className="flex-none text-ink-muted" />
+                        </Link>
                       </li>
                     ))}
                   </ul>
-                ) : <p className="m-0 py-4 text-12 text-ink-muted">没有待确认事项</p>}
-                {waitingRest ? <Link className="mt-2 inline-flex items-center gap-1 text-12 font-semibold text-action no-underline" href="/research/history">还有 {waitingRest} 项，查看全部<Icon name="chevron" size={13} /></Link> : null}
-              </section>
+                ) : null}
+                {waitingRest ? <div className="border-t border-line-quiet px-5 py-2.5 max-md:px-4"><Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/research/history">还有 {waitingRest} 项，查看全部<Icon name="chevron" size={13} /></Link></div> : null}
 
-              <section className="min-w-0" aria-labelledby="overview-reminders-heading">
-                <h2 className="m-0 mb-2 border-b border-line pb-2 text-14 font-(--weight-section)" id="overview-reminders-heading">提醒</h2>
-                <div className="divide-y divide-line-quiet">
+                <div className="grid gap-0.5 border-t border-line-quiet px-5 py-2 max-md:px-4 empty:hidden empty:border-0 empty:p-0">
                   <TaskRemindersOverview />
                   <LearningUpdatesOverview />
                 </div>
-              </section>
-            </aside>
+              </Surface>
+            </aside> : null}
           </div>
         </div>
       ) : null}

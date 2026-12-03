@@ -22,8 +22,9 @@ export default function TaskRemindersOverview() {
     return () => { active = false; };
   }, []);
 
-  const body = error ? <p className="py-2 m-0 text-ink-muted text-12 leading-[1.6]" role="status">任务提醒暂时无法读取，请稍后刷新页面。</p>
-    : items.length ? <ul className="m-0 list-none divide-y divide-line-quiet p-0">
+  if (error || !items.length) return null;
+
+  const body = <ul className="m-0 list-none divide-y divide-line-quiet p-0">
       {items.map((item) => {
         const copy = REMINDER_COPY[item.kind];
         return (
@@ -36,8 +37,7 @@ export default function TaskRemindersOverview() {
           </li>
         );
       })}
-    </ul>
-    : <p className="py-2 m-0 text-ink-muted text-12 leading-[1.6]">当前没有需要处理的任务提醒</p>;
+    </ul>;
 
   return <section aria-label="任务提醒">{body}</section>;
 }

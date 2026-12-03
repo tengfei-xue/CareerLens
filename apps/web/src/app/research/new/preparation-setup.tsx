@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PreparationSteps from "../../../components/research/preparation-steps";
 import PreparationMemory from "../../../components/research/preparation-memory";
-import PageHeader from "../../../components/ui/page-header";
+import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
 import Icon from "../../../components/ui/icon";
 import { Button } from "../../../components/ui/shadcn";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
@@ -15,15 +15,15 @@ import { ApiError, convertPreparationPlan } from "../../../lib/research-api";
 import { saveSessionProfilePlanId } from "../../../lib/task-session";
 import type { MemoryReference } from "../../../lib/memory-api";
 import { recordTask } from "../../../lib/task-ledger";
-import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, preparationMemoryReferences, RoleApiError,
-  type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext } from "../../../lib/roles-api";
+import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, fetchRoles, preparationMemoryReferences, RoleApiError,
+  type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext, type RoleRecord } from "../../../lib/roles-api";
 
-const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+const FLOW = "grid min-w-0 gap-4 *:min-w-0";
 const FIELDSET = "m-0 min-w-0 border-0 p-0 pb-5 border-b border-line disabled:opacity-60";
-const LEGEND = "flex items-baseline gap-2 p-0 text-16 font-(--weight-section) text-ink";
-const HINT = "mb-3 mt-1 text-12 leading-[1.55] text-ink-muted";
+const LEGEND = "flex items-baseline gap-2 p-0 text-14 font-(--weight-section) text-ink";
+const HINT = "mb-2 mt-0.5 text-12 leading-[1.55] text-ink-muted";
 const CHOICE_GRID = "mt-3 grid grid-cols-2 gap-2 max-md:grid-cols-1";
-const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 rounded-control border border-line bg-paper px-3 py-3 has-checked:border-action has-checked:bg-action-tint max-md:min-h-(--touch-min) max-md:items-center";
+const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 rounded-control border border-line bg-paper px-3 py-2.5 has-checked:border-action has-checked:bg-action-tint max-md:min-h-(--touch-min) max-md:items-center";
 const CHOICE_TEXT = "flex min-w-0 flex-col gap-1";
 const CHOICE_INPUT = "mt-1 size-4 flex-none accent-action";
 
@@ -44,6 +44,8 @@ function requestMessage(error: unknown): string {
 
 export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId: string | null; draftId: string | null; newDraft: boolean }) {
   const router = useRouter();
+  const [roleChoices, setRoleChoices] = useState<RoleRecord[] | null>(null);
+  const [showAllRoles, setShowAllRoles] = useState(false);
   const [context, setContext] = useState<RolePreparationContext | null>(null);
   const [receipt, setReceipt] = useState<PreparationPlanReceipt | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,6 +121,14 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     return () => { active = false; };
   }, [roleId]);
 
+  useEffect(() => {
+    if (roleId) return;
+    let active = true;
+    void fetchRoles().then((items) => { if (active) setRoleChoices(items); })
+      .catch(() => { if (active) setRoleChoices([]); });
+    return () => { active = false; };
+  }, [roleId]);
+
   const role = receipt?.snapshot.role ?? context?.role;
   const preparationRole = role?.id ?? roleId;
   const profileHref = preparationRole ? "/profile?" + new URLSearchParams({
@@ -188,14 +198,42 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
-    {!loading && loadError === "missing_role" ? <EmptyState title="先选择一个目标岗位" actions={<Button asChild><Link href="/roles">选择目标岗位</Link></Button>}>面试准备需要对应一份明确的岗位要求。</EmptyState> : null}
+    {!loading && loadError === "missing_role" ? <div className="grid min-w-0 max-w-[860px] items-start gap-5">
+      <Surface labelledBy="setup-pick-role">
+        <SurfaceHead id="setup-pick-role" title="选择一个目标岗位" note={roleChoices && roleChoices.filter((item) => !item.archived).length ? `${roleChoices.filter((item) => !item.archived).length} 个可用岗位，选定后开始设置本次准备` : "岗位是这次准备的依据"}
+          action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
+        {roleChoices === null ? <div className="px-5 py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
+        {roleChoices && roleChoices.filter((item) => !item.archived).length ? <ul className="m-0 grid list-none p-0">
+          {roleChoices.filter((item) => !item.archived).slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="group min-w-0 border-b border-line-quiet last:border-b-0">
+            <Link className="flex min-w-0 items-center justify-between gap-4 px-5 py-3.5 no-underline transition-colors hover:bg-surface-row max-md:px-4" href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>
+              <span className="min-w-0">
+                <strong className="block truncate text-14 font-(--weight-control) text-ink group-hover:text-action">{item.title}</strong>
+                <span className="mt-0.5 block truncate text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
+                <span className="mt-1 block truncate text-12 leading-[1.5] text-ink-secondary">{item.description.replace(/\s+/g, " ").trim()}</span>
+              </span>
+              <Icon name="chevron" size={14} className="flex-none text-ink-muted" />
+            </Link>
+          </li>)}
+        </ul> : null}
+        {roleChoices && roleChoices.filter((item) => !item.archived).length > 6 && !showAllRoles ? <div className="px-5 py-3"><Button variant="link" size="sm" type="button" onClick={() => setShowAllRoles(true)}>展开全部 {roleChoices.filter((item) => !item.archived).length} 个岗位</Button></div> : null}
+        {roleChoices && !roleChoices.filter((item) => !item.archived).length ? <div className="grid gap-x-10 gap-y-5 px-6 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div className="max-w-[54ch]">
+            <h2 className="m-0 text-16 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink">先保存一个目标岗位</h2>
+            <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">岗位要求是这次准备的依据。保存后，系统会把它拆成一条条要求，与你的个人背景逐条对照。</p>
+          </div>
+          <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
+        </div> : null}
+      </Surface>
+    </div> : null}
     {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<Button variant="secondary" onClick={() => void load(recoveryId.current)}>重新读取</Button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
       <div className="mt-4 grid items-start gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-      <section className="grid min-w-0 items-start gap-4 self-start" aria-label="准备设置">
-      {receipt?.snapshot.followup_answers?.length ? <p role="status">
+      <Surface labelledBy="setup-options-heading" className="self-start">
+      <SurfaceHead id="setup-options-heading" title="本次准备设置" note="先选产出与时长；下一步再核对数据范围与费用上限。" />
+      <div className="grid min-w-0 gap-4 px-5 py-4 max-md:px-4">
+      {receipt?.snapshot.followup_answers?.length ? <p className="m-0 border-l-2 border-l-action pl-3 text-12 leading-[1.6] text-ink-secondary" role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
       <fieldset className={FIELDSET} disabled={saving || Boolean(receipt)}>
@@ -222,26 +260,28 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位学习资料</Link></Button> : null}>{error}</ErrorNotice> : null}
       {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
         <Link className="ml-auto" href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
-      </section>
-      <aside className="grid min-w-0 items-start gap-4 self-start border-t border-line pt-5 min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)] min-lg:border-t-0 min-lg:border-l min-lg:pl-8 min-lg:pt-0 [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
-        <p className="m-0 text-12 text-ink-muted">本次目标岗位</p>
-        <div className="grid min-w-0 gap-0.5"><strong className="text-16 font-(--weight-section) leading-snug [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-13 text-ink-secondary">{role.company}</span> : null}</div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-12 text-ink-secondary"><Link href={profileHref}>查看个人背景</Link><Link href={`/roles/${encodeURIComponent(role.id)}`}>查看岗位对照</Link></div>
-        <details className="text-12 text-ink-muted [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink">
-          <summary>数据版本</summary>
-          <p className="mb-0 mt-1">岗位版本 {role.revision} · 背景版本 {profileRevision}</p>
-        </details>
-        <section aria-labelledby="setup-focus-heading">
-          <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
-          {focus.length ? <ul className="mt-3 grid gap-0 border-t border-line-quiet p-0">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 gap-1 border-b border-line-quiet py-3 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
+      </div>
+      </Surface>
+      <aside className="grid min-w-0 items-start gap-4 self-start min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)] [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
+        <Surface labelledBy="setup-role-heading">
+          <SurfaceHead id="setup-role-heading" title="目标岗位" action={<Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/roles/${encodeURIComponent(role.id)}`}>岗位对照</Link>} />
+          <div className="grid min-w-0 gap-0.5 px-5 py-3 max-md:px-4"><strong className="text-14 font-(--weight-section) leading-snug [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-12 text-ink-secondary">{role.company}</span> : null}</div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line-quiet px-5 py-2 text-12 text-ink-secondary max-md:px-4"><Link href={profileHref}>查看个人背景</Link><Link href={sourcesHref}>岗位学习资料</Link></div>
+          <details className="border-t border-line-quiet text-12 text-ink-muted [&>summary]:w-fit [&>summary]:cursor-pointer">
+            <summary className="mx-5 my-2 max-md:mx-4">数据版本</summary>
+            <p className="mx-5 mb-3 mt-0 max-md:mx-4">岗位版本 {role.revision} · 背景版本 {profileRevision}</p>
+          </details>
+        </Surface>
+        <Surface labelledBy="setup-focus-heading">
+          <SurfaceHead id="setup-focus-heading" title="本次准备重点" note={`共 ${focus.length} 条岗位要求`} />
+          {focus.length ? <ul className="m-0 grid list-none gap-0 px-5 max-md:px-4">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 gap-0.5 border-b border-line-quiet py-2.5 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
             <span className="min-w-0">{item.text}</span>
             <small className="text-12 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
               : item.selfReport === "no_experience" ? "标记为暂未做过"
               : item.selfReport === "unsure" ? "标记为暂不确定"
               : item.status === "related_background" ? "个人背景有提及" : "个人背景待补充"}</small>
-          </li>)}</ul> : <p className="mt-3 mb-0 text-13 text-ink-muted">请先在目标岗位补充岗位要求。</p>}
-          <div className="mt-3 flex flex-wrap gap-3 text-13"><Link href={sourcesHref}>查看岗位学习资料</Link></div>
-        </section>
+          </li>)}</ul> : <p className="mx-5 my-3 text-13 text-ink-muted max-md:mx-4">请先在目标岗位补充岗位要求。</p>}
+        </Surface>
       </aside>
       </div>
     </> : null}

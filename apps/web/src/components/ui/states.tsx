@@ -4,10 +4,12 @@ import { cn } from "./lib/utils";
 
 export function EmptyState({ title, children, actions }: { title: ReactNode; children?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="py-10 px-5 rounded-control border border-dashed border-line bg-transparent text-center">
-      <h3 className="m-0 mb-2 text-16">{title}</h3>
-      {children ? <p className="max-w-[52ch] mx-auto m-0 text-ink-secondary text-13 leading-normal">{children}</p> : null}
-      {actions ? <div className="flex flex-wrap items-center gap-3 justify-center mt-4 max-md:flex-col max-md:items-stretch max-md:gap-2 max-md:mt-3">{actions}</div> : null}
+    <div className="flex min-w-0 items-start gap-4 py-5 max-md:flex-col max-md:gap-3">
+      <div className="grid min-w-0 flex-1 gap-1">
+        <h3 className="m-0 text-14 font-(--weight-section) text-ink">{title}</h3>
+        {children ? <p className="m-0 max-w-[64ch] text-13 leading-[1.6] text-ink-secondary">{children}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-none flex-wrap items-center gap-2 max-md:w-full max-md:items-stretch">{actions}</div> : null}
     </div>
   );
 }
@@ -22,11 +24,26 @@ export function ErrorNotice({ title, children, actions }: { title?: ReactNode; c
   );
 }
 
-export function LoadingRegion({ label, detail }: { label: string; detail?: ReactNode }) {
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden="true" className={cn("animate-pulse rounded-[3px] bg-surface-muted", className)} />;
+}
+
+export function LoadingRegion({ label, detail, rows = 3 }: { label: string; detail?: ReactNode; rows?: number }) {
   return (
-    <div className="flex items-start gap-3 py-5 text-ink-muted text-13 before:content-[''] before:w-3 before:h-3 before:flex-none before:mt-1 before:rounded-full before:border-2 before:border-current before:border-r-transparent before:animate-spin" role="status" aria-live="polite">
-      <p className="m-0">{label}</p>
-      {detail ? <p className="mt-1 text-12 leading-[1.55] text-ink-muted">{detail}</p> : null}
+    <div className="min-w-0 py-1" role="status" aria-live="polite" aria-label={label}>
+      <p className="sr-only">{label}</p>
+      <div className="grid gap-0">
+        {Array.from({ length: rows }, (_, index) => (
+          <div className="flex items-center gap-4 border-b border-line-quiet py-3.5 last:border-b-0" key={index}>
+            <div className="grid min-w-0 flex-1 gap-2">
+              <Skeleton className={index === 0 ? "h-3.5 w-[46%]" : index === 1 ? "h-3.5 w-[62%]" : "h-3.5 w-[38%]"} />
+              <Skeleton className="h-2.5 w-[26%]" />
+            </div>
+            <Skeleton className="h-5 w-16 flex-none" />
+          </div>
+        ))}
+      </div>
+      {detail ? <p className="mt-2 mb-0 text-12 leading-[1.55] text-ink-muted">{detail}</p> : null}
     </div>
   );
 }

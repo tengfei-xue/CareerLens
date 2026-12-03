@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Card } from "./shadcn";
 import { cn } from "./lib/utils";
 
 export default function PageHeader({ eyebrow, title, subtitle, actions, className }: {
@@ -10,25 +9,58 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, classNam
   className?: string;
 }) {
   return (
-    <header className={cn("flex min-w-0 flex-wrap items-start justify-between gap-6 mb-6 max-md:flex-col max-md:gap-3 max-md:mb-5", className)}>
+    <header className={cn("mb-5 flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 max-md:mb-4 max-md:items-start", className)}>
       <div className="min-w-0">
-        {eyebrow ? <span className="block m-0 mb-2 text-12 text-ink-muted">{eyebrow}</span> : null}
-        <h1 className="m-0 text-24 font-(--weight-title) leading-(--line-heading) tracking-normal [overflow-wrap:anywhere] max-md:text-20">{title}</h1>
-        {subtitle ? <p className="mt-2 mb-0 max-w-[62ch] text-14 leading-normal text-ink-secondary">{subtitle}</p> : null}
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.015em] [overflow-wrap:anywhere]">{title}</h1>
+          {eyebrow ? <span className="text-12 text-ink-muted">{eyebrow}</span> : null}
+        </div>
+        {subtitle ? <p className="mt-2 mb-0 max-w-[72ch] text-13 leading-[1.55] text-ink-secondary">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="flex shrink-0 gap-2 pt-1 max-md:w-full max-md:pt-0">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 items-center gap-2 max-md:w-full">{actions}</div> : null}
     </header>
   );
 }
 
 export function SectionHead({ title, note, action }: { title: ReactNode; note?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-4 mt-6 mb-3 first:mt-0 max-md:flex-col max-md:items-start max-md:gap-2 max-md:mt-5">
-      <div className="min-w-0 max-md:w-full">
-        <h2 className="flex items-center gap-2 text-16 font-semibold">{title}</h2>
-        {note ? <p className="mt-1 mb-0 text-12 leading-[1.55] text-ink-muted">{note}</p> : null}
+    <div className="mt-7 mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1.5 first:mt-0 max-md:mt-6">
+      <div className="min-w-0">
+        <h2 className="flex items-center gap-2 text-13 font-(--weight-section) tracking-[0.02em] text-ink">{title}</h2>
+        {note ? <p className="mt-1 mb-0 max-w-[76ch] text-12 leading-[1.55] text-ink-muted">{note}</p> : null}
       </div>
-      {action}
+      {action ? <div className="flex-none max-md:col-start-1 max-md:row-start-2">{action}</div> : null}
+    </div>
+  );
+}
+
+/* Content surface: the single white plane that page sections sit on. */
+export function Surface({ children, className, labelledBy, id, as: Tag = "section" }: {
+  children: ReactNode;
+  className?: string;
+  labelledBy?: string;
+  id?: string;
+  as?: "section" | "div";
+}) {
+  return (
+    <Tag
+      id={id}
+      aria-labelledby={labelledBy}
+      className={cn("min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-(--shadow-card)", className)}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+export function SurfaceHead({ title, note, action, id }: { title: ReactNode; note?: ReactNode; action?: ReactNode; id?: string }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 py-3.5 max-md:px-4">
+      <div className="min-w-0">
+        <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink" id={id}>{title}</h2>
+        {note ? <p className="mt-0.5 mb-0 text-12 leading-[1.5] text-ink-muted">{note}</p> : null}
+      </div>
+      {action ? <div className="flex flex-none flex-wrap items-center gap-2">{action}</div> : null}
     </div>
   );
 }
@@ -43,17 +75,17 @@ export function Panel({ title, caption, headAction, children, surface = false, b
   className?: string;
 }) {
   return (
-    <Card className={cn(surface && "border-transparent bg-surface-muted", className)}>
+    <section className={cn("min-w-0", surface && "rounded-card border border-line bg-paper px-4 py-3.5", className)}>
       {title || headAction ? (
-        <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 pb-3 max-md:flex-col max-md:gap-2 max-md:p-4">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 max-md:flex-col max-md:items-start">
           <div className="min-w-0 max-md:w-full">
-            {title ? <h2 className="text-15 font-semibold">{title}</h2> : null}
-            {caption ? <p className="mt-1 mb-0 text-12 leading-[1.55] text-ink-muted">{caption}</p> : null}
+            {title ? <h2 className="m-0 text-13 font-(--weight-section) tracking-[0.02em]">{title}</h2> : null}
+            {caption ? <p className="mt-0.5 mb-0 text-12 leading-[1.5] text-ink-muted">{caption}</p> : null}
           </div>
           {headAction}
         </div>
       ) : null}
-      <div className={cn(bodyFull || !title ? "p-5 max-md:px-4" : "px-5 pb-5 max-md:px-4")}>{children}</div>
-    </Card>
+      <div className={cn("min-w-0", surface && "px-0")}>{children}</div>
+    </section>
   );
 }

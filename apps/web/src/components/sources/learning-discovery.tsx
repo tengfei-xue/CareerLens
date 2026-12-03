@@ -245,14 +245,14 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   }
 
   return <section className="mt-5 min-w-0" aria-label="为目标岗位查找学习资料">
-    <div className="flex items-baseline justify-between gap-5">
-      <span className="text-12 text-ink-muted">只向 GitHub 发送所选技术关键词</span>
-      <span className="whitespace-nowrap text-12 text-ink-muted">GitHub 公开仓库</span>
-    </div>
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" /> : null}
-    {roles?.length === 0 ? <EmptyState title="先添加一个目标岗位" actions={<Button asChild><Link href="/roles">添加目标岗位</Link></Button>}>
-      保存岗位和个人背景后，系统会从岗位要求中提取准备方向。
-    </EmptyState> : null}
+    {roles?.length === 0 ? <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+      <div className="min-w-0 max-w-[60ch]">
+        <p className="m-0 text-14 font-(--weight-section) text-ink">先添加一个目标岗位</p>
+        <p className="m-0 mt-1 text-13 leading-[1.65] text-ink-secondary">保存岗位和个人背景后，系统会从岗位要求里提取准备方向，再按方向检索公开仓库。</p>
+      </div>
+      <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
+    </div> : null}
     {roles && roles.length > 0 ? <div className="mt-3 grid items-end gap-3 border-t border-line-quiet pt-4 [grid-template-columns:minmax(0,3fr)_minmax(0,2fr)_auto]">
       <SelectField label="目标岗位" className="min-h-(--touch-min)" value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}

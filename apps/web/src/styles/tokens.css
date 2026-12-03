@@ -2,29 +2,29 @@
    One definition per token; every other layer consumes these names only. */
 @theme {
   /* Color — brand & surfaces */
-  --color-action: #0e6b5e;
-  --color-action-text: #0a4a41;
-  --color-action-hover: #0b5a4f;
-  --color-action-active: #094a41;
-  --color-action-tint: #e7f1ee;
-  --color-action-tint-strong: #d8e9e3;
+  --color-action: #0f6b4f;
+  --color-action-text: #0b5340;
+  --color-action-hover: #0b5a42;
+  --color-action-active: #094a37;
+  --color-action-tint: #eaf3ef;
+  --color-action-tint-strong: #d7e9e1;
   --color-cobalt: #2f5f9e;
   --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f5f7f5;
+  --color-canvas: #f6f6f3;
   --color-paper: #ffffff;
-  --color-surface-muted: #eef2ef;
-  --color-surface-soft: #f2f5f3;
-  --color-surface-row: #f8faf9;
+  --color-surface-muted: #f1f1ee;
+  --color-surface-soft: #fafaf8;
+  --color-surface-row: #fafaf8;
   --color-surface-page: var(--color-canvas);
   --color-surface-panel: var(--color-paper);
   --color-surface-emphasis: var(--color-action-tint);
   --color-surface-topbar: rgb(255 255 255 / 96%);
-  --color-ink: #16201c;
-  --color-ink-secondary: #4d5a54;
-  --color-ink-muted: #5d675f;
-  --color-line: #e3e8e4;
-  --color-line-quiet: #ecefed;
-  --color-line-strong: #d4dcd7;
+  --color-ink: #17181a;
+  --color-ink-secondary: #4e5157;
+  --color-ink-muted: #63666d;
+  --color-line: #e4e4df;
+  --color-line-quiet: #eeeeea;
+  --color-line-strong: #d6d6d0;
 
   /* Color — semantic states */
   --color-success: #25704c;
@@ -45,16 +45,16 @@
   --color-neutral-tint: #edf0ef;
 
   /* Color — sidebar (dark rail) */
-  --color-sidebar: #0c453e;
-  --color-sidebar-ink: #f2f7f5;
-  --color-sidebar-muted: #cfe0da;
-  --color-sidebar-active: #156054;
-  --color-sidebar-hover: #105248;
-  --color-sidebar-line: rgb(255 255 255 / 10%);
+  --color-sidebar: #f1f1ee;
+  --color-sidebar-ink: #1d1f22;
+  --color-sidebar-muted: #5c5f66;
+  --color-sidebar-active: #ffffff;
+  --color-sidebar-hover: #e8e8e4;
+  --color-sidebar-line: #e4e4df;
 
   /* Accent pill */
-  --color-mint: #e3f1ea;
-  --color-mint-ink: #14655c;
+  --color-mint: #e8f2ed;
+  --color-mint-ink: #0f6b4f;
 
   /* Typography — local system stack, no external font request. */
   --font-ui: system-ui, -apple-system, "Segoe UI", "PingFang SC",
@@ -99,15 +99,16 @@
   --space-card-pad: var(--space-5);
 
   /* Frame */
-  --rail-width: 224px;
+  --rail-width: 232px;
+  --rail-width-wide: 232px;
   --rail-width-compact: 76px;
-  --topbar-height: 60px;
-  --content-max: 1180px;
+  --topbar-height: 56px;
+  --content-max: 1280px;
   --admin-content-max: 1440px;
   --measure-page: var(--content-max);
   --measure-admin-page: var(--admin-content-max);
-  --content-pad: 28px;
-  --measure-form: 760px;
+  --content-pad: 40px;
+  --measure-form: 720px;
   --rail-context: 320px;
 
   /* Shape — exactly four semantic radii plus tag. */
@@ -118,8 +119,8 @@
   --radius-tag: 4px;
 
   /* Shadow — restrained; no heavy multi-layer cards. */
-  --shadow-card: 0 1px 2px rgba(16, 32, 28, 0.05);
-  --shadow-raised: 0 1px 2px rgba(16, 32, 28, 0.06);
+  --shadow-card: 0 1px 2px rgba(24, 28, 26, 0.04);
+  --shadow-raised: 0 1px 3px rgba(16, 32, 28, 0.07);
   --shadow-float: 0 10px 30px rgba(20, 32, 28, 0.14);
   --shadow-drawer: -12px 0 30px rgb(16 30 24 / 14%);
 
@@ -129,7 +130,7 @@
   --control-h-lg: 40px;
   --touch-min: 44px;
 
-  --focus-ring-color: #0e6b5e;
+  --focus-ring-color: #0f6b4f;
 
   /* Motion */
   --motion-fast: 120ms;

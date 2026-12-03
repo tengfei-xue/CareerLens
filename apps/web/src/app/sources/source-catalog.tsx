@@ -39,8 +39,14 @@ export default function SourceCatalog() {
     return () => controller.abort();
   }, [open, query, kind, accessScope, offset, retry]);
 
-  return <details className="mt-4 mb-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary className="flex w-fit min-h-(--touch-min) cursor-pointer items-baseline gap-2 text-14 font-(--weight-section) text-ink">查阅资料目录<span className="text-12 font-normal text-ink-muted">全部可用来源</span></summary>
+  return <details className="group m-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 text-ink transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
+      <span className="min-w-0 flex-1">
+        <span className="block text-14 leading-[1.4] font-(--weight-section)">查阅资料目录</span>
+        <span className="mt-0.5 block text-12 leading-[1.5] text-ink-muted">全部可用来源，按名称、类型和可见范围检索。</span>
+      </span>
+      <svg aria-hidden="true" className="size-4 flex-none text-ink-muted transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </summary>
     {open ? <div className="border-t border-line pt-4">
       <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();

@@ -11,7 +11,7 @@ import { recordTask } from "../../../lib/task-ledger";
 import { hasPendingTaskQuestions, taskPlanState } from "../../../lib/task-workspace";
 import type { TaskInteraction } from "../../../lib/task-interaction";
 import {
-  ApiError, fetchModelPlan, fetchProfilePlan, fetchResearchStatus,
+  ApiError, fetchModelPlan, fetchResearchPlan, fetchResearchStatus,
   type ModelPlan, type ProfilePlan, type ResearchStatus,
 } from "../../../lib/research-api";
 import Icon from "../../../components/ui/icon";
@@ -27,7 +27,6 @@ import TaskQuestions from "../../../components/research/task-questions";
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
 const FLOW = "grid min-w-0 gap-5 *:min-w-0";
-const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
 const META_DT = "text-12 text-ink-muted whitespace-nowrap";
 const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
@@ -81,7 +80,7 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
 export default function RunWorkspace({ taskId }: { taskId: string }) {
   const [status, setStatus] = useState<ResearchStatus | null>(null);
   const [interaction, setInteraction] = useState<TaskInteraction | null>(null);
-  const [plan, setPlan] = useState<ProfilePlan | null>(null);
+  const [plan, setPlan] = useState<ProfilePlan | ModelPlan | null>(null);
   const [modelPlan, setModelPlan] = useState<ModelPlan | null>(null);
   const [planState, setPlanState] = useState<"idle" | "loading" | "available" | "unavailable" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -154,7 +153,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     }
     saveSessionTaskId(validId);
     recordTask({ taskId: validId, kind: "task", goal: null });
-    void fetchProfilePlan(validId).then((value) => {
+    void fetchResearchPlan(validId).then((value) => {
       if (active && value.task_id === validId) setPlan(value);
     }).catch(() => { if (active) setPlan(null); });
     startPolling(validId);
@@ -200,12 +199,11 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       <p className="m-0 text-14 leading-[1.65] text-ink [overflow-wrap:anywhere]">{status?.goal ?? "正在读取准备目标…"}</p>
       <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line-quiet pt-3 min-md:grid-cols-4 max-md:grid-cols-1">
         <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">任务方案</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong></div>
-        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">资料数量</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "未知"}</strong></div>
-        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">结果上限</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? plan.snapshot.request.budget.max_results : "未知"}</strong></div>
-        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">任务时长上限</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "未知"}</strong></div>
+        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">资料数量</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "暂未核对"}</strong></div>
+        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">结果上限</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? plan.snapshot.request.budget.max_results : "暂未核对"}</strong></div>
+        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">任务时长上限</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "暂未核对"}</strong></div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
-        {needsDecision ? <Button variant="secondary" size="sm" asChild><Link href={`/research/${validId}/plan`}>审阅并确认方案</Link></Button> : null}
         {reportAvailable ? <Button variant="secondary" size="sm" asChild><Link href={`/research/${validId}/sources`}>查看相关资料</Link></Button> : null}
         <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold" href="/research/new">设置另一项准备</Link>
       </div>
@@ -214,22 +212,22 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <div className={FLOW}>
-      <Link className={BACK_LINK} href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
-      <TaskTabs taskId={validId} reportAvailable={reportAvailable} />
-
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start border-b border-line-quiet pb-4 max-md:grid-cols-1 max-md:gap-3 max-md:border-b-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 border-b border-line pb-5 max-md:grid-cols-1 max-md:gap-3">
         <div>
-          <h1 className="m-0 text-24 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
-          {status ? <p className="mt-2 mb-0 max-w-[72ch] text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{status.goal}</p> : null}
-          {summary ? <p className="mt-2 mb-0 max-w-[62ch] text-14 leading-normal text-ink-secondary">{summary.detail}</p> : null}
+          <p className="m-0 mb-2 text-12 font-(--weight-section) tracking-[0.08em] text-ink-muted">任务进展</p>
+          <h1 className="m-0 text-32 leading-[1.15] font-(--weight-title) tracking-[-0.015em] [overflow-wrap:anywhere] max-md:text-24">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
+          {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
+          {summary ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2 pt-1 max-md:w-full max-md:pt-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
           {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}
           {reportAvailable ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/report`}>查看准备成果</Link></Button> : null}
           {needsDecision ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/plan`}>审阅并确认计划</Link></Button> : null}
           {terminal && !reportAvailable ? <Button variant="secondary" asChild className="max-md:flex-1"><Link href={`/research/${validId}/recovery`}>失败与恢复</Link></Button> : null}
         </div>
       </div>
+
+      <TaskTabs taskId={validId} reportAvailable={reportAvailable} />
 
       {error ? <ErrorNotice title="状态读取没有完成">{error}</ErrorNotice> : null}
       {status ? <TaskNotice status={status} /> : null}

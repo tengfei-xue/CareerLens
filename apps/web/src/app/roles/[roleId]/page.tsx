@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import PageHeader, { Panel } from "../../../components/ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import SideDrawer from "../../../components/ui/overlays";
@@ -21,6 +21,7 @@ type SourceDrawerState = {
 
 export default function RolePreparationPage() {
   const params = useParams<{ roleId: string }>();
+  const router = useRouter();
   const roleId = params.roleId;
   const profileHref = "/profile?" + new URLSearchParams({ comparisonRole: roleId });
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
@@ -98,9 +99,25 @@ export default function RolePreparationPage() {
     ? [role.company, role.location, role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位", "第 " + role.revision + " 版"].filter(Boolean).join(" · ")
     : "逐项对照岗位要求与你已保存的个人背景，确定下一步准备重点。";
   const visibleRequirements = showAllRequirements ? comparison?.requirements ?? [] : comparison?.requirements.slice(0, REQUIREMENT_PREVIEW_COUNT) ?? [];
+  const selectableRoles = roles?.filter((item) => !item.archived) ?? [];
 
   return <div className="min-w-0">
-    <PageHeader eyebrow={<Link href="/roles">返回目标岗位</Link>} title={role?.title ?? "岗位匹配与能力差距"}
+    <PageHeader eyebrow={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2">
+      <Link href="/roles">返回目标岗位</Link>
+      {role && selectableRoles.length > 1 ? <label className="flex items-center gap-2 text-12 text-ink-muted">
+        <span>切换岗位</span>
+        <select
+          className="h-(--control-h-sm) max-w-[22rem] truncate rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus-visible:border-action focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25"
+          aria-label="切换目标岗位"
+          value={role.id}
+          onChange={(event) => router.push("/roles/" + encodeURIComponent(event.target.value))}
+        >
+          {selectableRoles.map((item) => <option key={item.id} value={item.id}>
+            {[item.title, item.company].filter(Boolean).join(" · ")}
+          </option>)}
+        </select>
+      </label> : null}
+    </span>} title={role?.title ?? "岗位匹配与能力差距"}
       subtitle={roleSubtitle}
       actions={role ? <>
         {role.source_url ? <Button variant="secondary" asChild><a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a></Button> : null}
@@ -118,23 +135,8 @@ export default function RolePreparationPage() {
       岗位或背景服务暂时无法连接。现有资料没有被更改。
     </ErrorNotice> : null}
     {!loading && role && comparison && currentContext ? <div className="grid grid-cols-1 items-start gap-5">
-      <nav className="flex items-center gap-2 overflow-x-auto border-b border-line pb-2" aria-label="目标岗位">
-        <h2 className="mr-2 flex-none text-16 text-ink max-lg:text-14">目标岗位</h2>
-        {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用</p> : null}
-        {roles?.filter((item) => !item.archived).map((item) => <Link
-          className="grid min-w-45 flex-[0_1_250px] gap-1 border-b-2 border-b-transparent px-3 py-2 text-ink no-underline hover:bg-surface-row data-[active=true]:border-b-action data-[active=true]:text-action-text max-lg:min-w-40 max-lg:px-2"
-          data-active={item.id === role.id ? "true" : "false"}
-          href={"/roles/" + encodeURIComponent(item.id)}
-          key={item.id}
-          aria-current={item.id === role.id ? "page" : undefined}
-        >
-          <strong className="text-14 leading-[1.35]">{item.title}</strong>
-          <span className="text-13 text-ink-secondary">{[item.company, item.location].filter(Boolean).join(" · ") || "公司与地点待补充"}</span>
-        </Link>)}
-        <Link className="ml-auto flex-none text-13 font-semibold text-action underline-offset-3 max-md:inline-flex max-md:min-h-(--touch-min) max-md:items-center" href="/roles">管理目标岗位</Link>
-      </nav>
-
-      <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5 max-md:grid-cols-1">
+      {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
+      <div className="grid grid-cols-[minmax(0,7fr)_minmax(0,3fr)] items-start gap-5 max-lg:grid-cols-1">
         <Panel title="岗位要求与个人背景"
           caption="「未提及」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充背景后重新打开本页即可更新。"
           headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
@@ -168,22 +170,24 @@ export default function RolePreparationPage() {
                 {priority ? <span className="mt-1 block text-12 text-ink-secondary">{priority}</span> : null}
                 <p className="mt-1 mb-0 leading-[1.7] whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{item.text}</p>
               </div>
-              <div className="min-w-0 self-start text-ink-secondary [overflow-wrap:anywhere]">
-                <strong className="text-14">{mentioned.length && unmentioned.length ? "个人背景提及部分要求" : item.status === "related_background" ? "个人背景中找到相关经历" : "个人背景暂未提及"}</strong>
-                {mentioned.length ? <p className="mt-1 mb-0 text-13">已提及：{mentioned.join("、")}</p> : null}
-                {unmentioned.length ? <p className="mt-1 mb-0 text-13">未提及：{unmentioned.join("、")}</p> : null}
-                {item.profile_entries.length ? <ul className="m-0 mt-2 flex flex-wrap list-none gap-x-4 gap-y-2 p-0">{item.profile_entries.map((entry) => <li key={entry.id}>
-                  <Link className="text-action underline underline-offset-3" href={profileHref}>{entry.title}</Link>
-                  {entry.excerpt ? <details className="mt-1 max-w-[46ch] leading-[1.55] whitespace-pre-wrap text-ink"><summary className="cursor-pointer">查看相关内容</summary><p className="m-0">{entry.excerpt}</p></details> : null}
-                </li>)}</ul> : <p className="mt-1 mb-0 text-13">可补充个人背景后再次查看</p>}
+              <div className="grid min-w-0 gap-2 self-start text-ink-secondary [overflow-wrap:anywhere]">
+                <div>
+                  <strong className="text-14">{mentioned.length && unmentioned.length ? "个人背景提及部分要求" : item.status === "related_background" ? "个人背景中找到相关经历" : "个人背景暂未提及"}</strong>
+                  {mentioned.length ? <p className="mt-1 mb-0 text-13">已提及：{mentioned.join("、")}</p> : null}
+                  {unmentioned.length ? <p className="mt-1 mb-0 text-13">未提及：{unmentioned.join("、")}</p> : null}
+                  {item.profile_entries.length ? <ul className="m-0 mt-2 flex flex-wrap list-none gap-x-4 gap-y-2 p-0">{item.profile_entries.map((entry) => <li key={entry.id}>
+                    <Link className="text-action underline underline-offset-3" href={profileHref}>{entry.title}</Link>
+                    {entry.excerpt ? <details className="mt-1 max-w-[46ch] leading-[1.55] whitespace-pre-wrap text-ink"><summary className="cursor-pointer">查看相关内容</summary><p className="m-0">{entry.excerpt}</p></details> : null}
+                  </li>)}</ul> : <p className="mt-1 mb-0 text-13">可补充个人背景后再次查看</p>}
+                </div>
+                {decision ? <RequirementDecisionEditor
+                  key={role.id + ":" + decision.requirement_sha256}
+                  context={currentContext}
+                  decision={decision}
+                  onRefresh={refreshDecisions}
+                  onReload={() => void load()}
+                /> : null}
               </div>
-              {decision ? <RequirementDecisionEditor
-                key={role.id + ":" + decision.requirement_sha256}
-                context={currentContext}
-                decision={decision}
-                onRefresh={refreshDecisions}
-                onReload={() => void load()}
-              /> : null}
             </article>;
           })}
         </section> : <EmptyState title="岗位描述中暂未识别到逐项要求">
@@ -264,7 +268,7 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
     }
   }
 
-  return <div className="col-[1/-1] min-w-0 text-13">
+  return <div className="min-w-0 border-t border-line-quiet pt-2 text-13">
     {decision.status ? <div className="border-l-2 border-line-strong pl-3 [overflow-wrap:anywhere]">
       <strong>{DECISION_LABELS[decision.status]}</strong>
       {decision.detail ? <p className="mt-1 mb-2 whitespace-pre-wrap">{decision.detail}</p> : null}

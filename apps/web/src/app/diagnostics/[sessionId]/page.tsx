@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Link from "next/link";
 import { Button } from "../../../components/ui/shadcn/button";
 import PageHeader from "../../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
@@ -98,18 +99,18 @@ export default function DiagnosticSessionPage() {
   const forwardAction = !result && editable && session.state === "draft" ? <Button type="button" disabled={busy || stale || dirty || session.review.requirements.length === 0} onClick={() => void transition("reviewed")}>完成审阅</Button>
     : !result && session.state === "reviewed" ? <Button type="button" disabled={busy || stale} onClick={() => void transition("confirmed")}>确认岗位要求</Button>
     : !result && session.state === "confirmed" ? <Button type="button" disabled={busy || stale} onClick={() => void transition("execute")}>执行诊断</Button> : null;
-  return <div className="min-w-0 *:min-w-0">
-    <header className="sticky top-(--topbar-height) z-1 flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-line bg-(--color-canvas)/96 py-4 max-md:py-3">
-      <div className="min-w-0">
-        <h1>{session.snapshot.request.job.title} <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} /></h1>
-        <p>第 {session.revision} 版 · {session.review.coverage_note}</p>
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 max-md:w-full max-md:[&_button]:flex-1">
-        {error ? <p className="notice notice-error m-0" role="alert">{error}</p> : null}
+  return <div className="grid min-w-0 max-w-[1080px] gap-6">
+    <PageHeader
+      eyebrow={<Link className="text-ink-muted no-underline hover:text-action" href="/diagnostics">返回岗位诊断</Link>}
+      title={session.snapshot.request.job.title}
+      subtitle={`第 ${session.revision} 版 · ${session.review.coverage_note}`}
+      actions={<>
+        <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} />
         {stale ? <Button variant="secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</Button> : null}
         {forwardAction}
-      </div>
-    </header>
+      </>}
+    />
+    {error ? <p className="m-0 border-l-3 border-l-danger bg-danger-tint px-4 py-3 text-13 text-(--color-notice-danger-ink)" role="alert">{error}</p> : null}
     {!result && <section className={SECTION} aria-labelledby="requirements-heading"><h2 id="requirements-heading">岗位要求</h2>
       <p className={SECTION_INTRO}>逐项核对岗位原文、类别和优先级。你可以修正或排除不相关项，确认后再生成匹配分析。</p>
       {session.review.requirements.map((req) => { const value = { ...req, ...edits[req.requirement_id] };
@@ -129,29 +130,39 @@ export default function DiagnosticSessionPage() {
       {editable && dirty && <div className="mt-4 flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</Button></div>}
     </section>}
     {result && <>
-      <section className="py-5" aria-labelledby="diagnostic-result-heading">
-        <h2 id="diagnostic-result-heading">诊断结果</h2>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-13 leading-(--line-prose) text-ink-secondary [&>h3]:w-full [&>h3]:text-16 [&>h3]:font-(--weight-section)">
-          <p className={"state state-" + result.outcome}>{result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全产出诊断"}</p>
-          <h3>{result.headline}</h3>
-          <p>已评估 {result.coverage.assessed} / {result.coverage.accepted} 项已接受要求</p>
+      <section className="border-t border-line pt-6" aria-labelledby="diagnostic-result-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <h2 className="m-0 text-16 font-(--weight-section)" id="diagnostic-result-heading">诊断结果</h2>
+          <span className="text-12 text-ink-muted">已评估 {result.coverage.assessed} / {result.coverage.accepted} 项已接受要求</span>
         </div>
-        {result.limitations.map((item, i) => <p className="notice" key={i}>{item}</p>)}
+        <div className="mt-3 grid gap-2 rounded-card border border-line bg-paper px-5 py-4">
+          <span className="text-12 font-semibold text-ink-muted">{result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全产出诊断"}</span>
+          <p className="m-0 max-w-[70ch] text-17 font-(--weight-section) leading-[1.5] text-ink">{result.headline}</p>
+        </div>
+        {result.limitations.map((item, i) => <p className="m-0 mt-3 max-w-[76ch] border-l-3 border-l-warning bg-warning-tint px-4 py-2.5 text-13 leading-[1.65] text-(--color-notice-warning-ink)" key={i}>{item}</p>)}
         {result.review.requirements.filter(r => r.decision === "accepted").map(req => {
           const assessment = result.assessments.find(a => a.requirement_id === req.requirement_id);
           const finding = result.findings.find(f => f.requirement_id === req.requirement_id);
           const facts = new Map(result.snapshot.request.facts.map(f => [f.fact_id, f]));
           const evidence = new Map(result.personal_evidence.map(e => [e.evidence_id, e.fact_id]));
-          return <article className="border-t border-line-quiet py-4" id={req.requirement_id} key={req.requirement_id}><div className={REQ_META}><strong>{req.requirement_id}</strong><span>{positions[finding?.position ?? ""] ?? finding?.position ?? "待确认"}</span></div>
-            <h3 className="my-3 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{req.normalized_text}</h3><blockquote className="my-3 border-l-2 border-l-line-strong pl-4 text-13 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]" id={req.job_evidence.evidence_id}><strong>JD 原文 · {req.job_evidence.evidence_id}</strong><br />{req.job_evidence.quote}</blockquote>
-            {assessment ? <><p className="m-0 text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]"><strong>{relations[assessment.relation] ?? assessment.relation}</strong> · {assessment.support_level}</p><p className={PROSE}>{assessment.explanation}</p>
+          return <article className="mt-5 grid gap-3 rounded-card border border-line bg-paper px-5 py-4" id={req.requirement_id} key={req.requirement_id}>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <span className="text-12 text-ink-muted">{req.requirement_id} · {req.job_evidence.evidence_id}</span>
+              <span className="rounded-tag bg-neutral-tint px-2 py-1 text-12 font-semibold text-neutral">{positions[finding?.position ?? ""] ?? finding?.position ?? "待确认"}</span>
+            </div>
+            <h3 className="m-0 text-15 font-(--weight-section) leading-[1.55] text-ink [overflow-wrap:anywhere]">{req.normalized_text}</h3>
+            {req.job_evidence.quote.trim() !== req.normalized_text.trim() ? <blockquote className="m-0 border-l-2 border-l-line-strong pl-3 text-12 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]" id={req.job_evidence.evidence_id}>{req.job_evidence.quote}</blockquote> : <span className="hidden" id={req.job_evidence.evidence_id} />}
+            {assessment ? <div className="grid gap-2 border-t border-line-quiet pt-3">
+              <p className="m-0 text-13 font-(--weight-control) text-ink"><strong>{relations[assessment.relation] ?? assessment.relation}</strong> <span className="ml-1 font-normal text-ink-muted">支持程度 {assessment.support_level}</span></p>
+              <p className={PROSE}>{assessment.explanation}</p>
               {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}><strong>{eid}</strong> · {fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : <p className={UNKNOWN}>暂未找到相关个人经历，这不代表你不具备该能力。</p>}
-              {assessment.unknowns.map((u, i) => <p className={UNKNOWN} key={i}>暂无法判断：{u}</p>)}</> : <p className={UNKNOWN}>该岗位要求尚未完成评估。</p>}
+              {assessment.unknowns.map((u, i) => <p className={UNKNOWN} key={i}>暂无法判断：{u}</p>)}
+            </div> : <p className={UNKNOWN}>该岗位要求尚未完成评估。</p>}
             {req.extraction_status !== "extracted" && <p className={UNKNOWN}>要求含义待确认：{req.unknowns.join("；")}</p>}
           </article>;
         })}
       </section>
-      <section className={SECTION}><h2>后续行动</h2>{result.actions.length ? <ol className="m-0 list-decimal p-0">{result.actions.map(action => <li className={"border-t border-line-quiet py-4 pl-3 " + FINDING_BODY} key={action.action_id}><h3 className="my-3 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{action.title}</h3><p>{action.action}</p><p>{action.why_now}</p><p><strong>关联岗位要求：</strong>{action.target_requirement_ids.map((rid, i) => <span key={rid}>{i > 0 && "、"}<a href={"#" + rid}>{rid}</a></span>)}</p><p><strong>参考个人经历：</strong>{action.basis_evidence_ids.map((eid, i) => <span key={eid}>{i > 0 && "、"}<a href={"#" + eid}>{eid}</a></span>)}</p><p><strong>完成标志：</strong>{action.completion_evidence}</p></li>)}</ol> : <p className="notice">本次分析没有需要新增的行动。{result.no_actions_reason}</p>}</section>
+      <section className={SECTION}><h2>后续行动</h2>{result.actions.length ? <ol className="m-0 grid list-none gap-3 p-0">{result.actions.map((action, index) => <li className="grid gap-2 rounded-card border border-line bg-paper px-5 py-4" key={action.action_id}><h3 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{action.title}</h3><p className={PROSE}>{action.action}</p><p className="m-0 max-w-[76ch] text-13 leading-(--line-prose) text-ink-muted">{action.why_now}</p><p className="m-0 flex flex-wrap gap-x-4 gap-y-1 border-t border-line-quiet pt-2 text-12 text-ink-muted"><span>关联要求：{action.target_requirement_ids.map((rid, i) => <span key={rid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + rid}>{rid}</a></span>)}</span><span>参考经历：{action.basis_evidence_ids.map((eid, i) => <span key={eid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + eid}>{eid}</a></span>)}</span></p><p className="m-0 text-12 leading-[1.6] text-ink-muted">完成标志：{action.completion_evidence}</p></li>)}</ol> : <p className="m-0 border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 text-ink-secondary">本次分析没有需要新增的行动。{result.no_actions_reason}</p>}</section>
       <details className="disclosure"><summary>查看本次使用的材料</summary><h3>个人经历与技能</h3><ul>{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.fact_id} · {f.statement}</li>)}</ul><h3>岗位描述</h3><pre className="plan-text">{result.snapshot.request.job.text}</pre></details>
     </>}
   </div>;

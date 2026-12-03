@@ -16,12 +16,7 @@ export default function LearningUpdatesOverview() {
     return () => { active = false; };
   }, []);
 
-  if (error) {
-    return <section aria-label="学习资料提醒"><p className="py-2 m-0 text-ink-muted text-12 leading-[1.6]" role="status">学习资料暂时无法读取，请稍后刷新重试。</p></section>;
-  }
-  if (!newCount) {
-    return <section aria-label="学习资料提醒"><p className="py-2 m-0 text-ink-muted text-12 leading-[1.6]">当前没有新的学习资料</p></section>;
-  }
+  if (error || !newCount) return null;
 
   return <section aria-label="学习资料提醒" className="py-3">
     <strong className="block text-13 leading-[1.45] font-(--weight-section)">自动检查发现 {newCount} 项新的学习资料</strong>

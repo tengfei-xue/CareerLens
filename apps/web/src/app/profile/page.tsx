@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import PageHeader from "../../components/ui/page-header";
+import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "../../components/ui/shadcn";
+import { SegmentedGroup, segmentedItemClass } from "../../components/ui/segmented";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
 
 import { normalizeTaskId } from "../../lib/task-session";
@@ -141,64 +142,72 @@ export default function ProfilePage({ searchParams }: {
   }
 
   return (
-    <div className="mx-auto max-w-(--measure-form) pb-16 max-md:pb-0">
+    <div className="max-w-[1120px]">
       <PageHeader
         eyebrow={returnHref ? <Link href={returnHref} onNavigate={(event) => {
           if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
         }}>{preparationHref ? "返回面试准备" : "返回岗位对照"}</Link> : null}
         title="个人背景"
-        subtitle="维护你的经历，让面试准备更贴合你。"
+        subtitle={<>维护你的经历，让面试准备更贴合你。<span className="ml-2 text-ink-muted">最近保存：{formatDate(snapshot?.updatedAt)}</span></>}
         actions={<>
-          <span className="text-13 whitespace-nowrap text-ink-muted max-md:whitespace-normal" role="status">{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span>
-          <Button type="button" onClick={() => void persist()} disabled={!dirty || saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</Button>
-          <span className="inline-flex items-center gap-1 text-12 whitespace-nowrap text-ink-secondary max-md:whitespace-normal"><Icon name="clock" size={15} /> 最近保存：{formatDate(snapshot?.updatedAt)}</span>
+          <span className={"text-12 whitespace-nowrap max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span>
           <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </Button>
+          {dirty ? <Button type="button" onClick={() => void persist()} disabled={saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</Button> : null}
         </>}
       />
 
       {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</Button>}>{error}</ErrorNotice> : null}
       {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
-      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={saving}>
-      <section className="min-w-0 rounded-control border border-line bg-paper [overflow-wrap:anywhere]" aria-labelledby="profile-basics">
-        <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-5 pb-3 max-md:px-4 max-md:pt-4"><h2 className="m-0 text-20 leading-(--line-heading) text-ink max-md:text-16" id="profile-basics">基本信息</h2><Button variant="secondary" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}><Icon name="person" size={16} /> 编辑基本信息</Button></div>
-        <dl className="m-0 mt-1 mb-5 grid gap-4 px-6 max-md:px-4">
-          <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 max-md:grid-cols-[76px_minmax(0,1fr)] max-md:gap-2"><dt className="text-13 text-ink-muted">所在城市</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</dd></div>
-          <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 max-md:grid-cols-[76px_minmax(0,1fr)] max-md:gap-2"><dt className="text-13 text-ink-muted">求职方向</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</dd></div>
-          <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3 max-md:grid-cols-1 max-md:gap-1"><dt className="text-13 text-ink-muted">职业概况</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</dd></div>
-        </dl>
-      </section>
-      <section className="mt-4 min-w-0 rounded-control border border-line bg-paper [overflow-wrap:anywhere]" aria-labelledby="profile-experiences">
-        <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-5 pb-3 max-md:px-4 max-md:pt-4">
-          <h2 className="m-0 text-20 leading-(--line-heading) text-ink max-md:text-16" id="profile-experiences">我的经历</h2>
-          <Button variant="secondary" size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>
+      <fieldset className="m-0 grid min-w-0 gap-5 border-0 p-0 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start" disabled={saving}>
+      <div className="grid min-w-0 gap-5">
+      {!changes.length ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-line bg-surface-soft px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <p className="m-0 text-13 font-(--weight-section) text-ink">补齐基本信息与至少一段经历，岗位推荐和差距判断才有依据。</p>
+          <p className="m-0 mt-1 text-12 text-ink-muted">城市与求职方向决定筛选范围；工作、项目或教育经历都可以用来判断能力差距。</p>
         </div>
-        <div className="flex gap-5 overflow-x-auto border-b border-line-quiet px-6 max-md:gap-3 max-md:px-4" role="tablist" aria-label="经历类型">
-          {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className="inline-flex min-h-(--control-h) flex-none cursor-pointer items-center gap-2 border-0 border-b-2 border-b-transparent bg-transparent px-1 text-14 text-ink-secondary aria-selected:border-b-action aria-selected:font-(--weight-section) aria-selected:text-action-text max-md:min-h-(--touch-min) max-md:text-13" onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="text-12 text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
+        <Button variant="link" asChild><Link href="/roles">前往目标岗位</Link></Button>
+      </div> : null}
+      <Surface labelledBy="profile-basics">
+        <SurfaceHead id="profile-basics" title="基本信息" action={<Button variant="quiet" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑</Button>} />
+        <dl className="m-0 grid gap-0 px-5 max-md:px-4">
+          <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-4 border-b border-line-quiet py-2.5 max-md:grid-cols-[76px_minmax(0,1fr)] max-md:gap-2"><dt className="text-12 text-ink-muted">所在城市</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</dd></div>
+          <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-4 border-b border-line-quiet py-2.5 max-md:grid-cols-[76px_minmax(0,1fr)] max-md:gap-2"><dt className="text-12 text-ink-muted">求职方向</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</dd></div>
+          <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-4 py-2.5 max-md:grid-cols-1 max-md:gap-1"><dt className="text-12 text-ink-muted">职业概况</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</dd></div>
+        </dl>
+      </Surface>
+      <Surface labelledBy="profile-experiences">
+        <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant="secondary" size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
+        <div className="border-b border-line-quiet px-5 py-3 max-md:px-4">
+          <SegmentedGroup label="经历类型">
+          {sections.map((item) => <button key={item.id} type="button" aria-pressed={section === item.id} className={segmentedItemClass(section === item.id, "border-0 bg-transparent")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
+          </SegmentedGroup>
         </div>
         {loading ? <LoadingRegion label="正在读取个人背景…" /> : null}
-        {!loading && !error && entries.length === 0 ? <div className="px-6 py-8 text-left max-md:px-4"><h3 className="m-0 mb-2 text-16">还没有{sectionLabel}</h3><p className="m-0 text-13 leading-normal text-ink-secondary">可以导入简历后确认分段，也可以直接添加一段经历。</p></div> : null}
-        {!loading && entries.length > 0 ? <div className="min-w-0 px-6 pt-1 max-md:px-4">{entries.map((item) => <article className="grid grid-cols-[42px_minmax(0,3fr)_minmax(0,2fr)_auto] items-center gap-4 border-b border-line-quiet py-4 last:border-b-0 max-lg:grid-cols-[40px_minmax(0,3fr)_minmax(0,2fr)] max-md:grid-cols-[36px_minmax(0,1fr)_auto] max-md:gap-2 max-md:py-3" key={item.id}>
-          <div className="grid size-10 place-items-center rounded-control bg-action-tint text-action-text max-md:size-8.5" aria-hidden="true"><Icon name={section === "work" ? "briefcase" : section === "projects" ? "overview" : "file"} size={20} /></div>
-          <div className="min-w-0"><h3 className="m-0 text-16 leading-[1.4] text-ink [overflow-wrap:anywhere] max-md:text-14">{item.title || "未命名经历"}</h3><p className="mt-1 mb-0 text-13 text-ink-muted [overflow-wrap:anywhere] max-md:text-12">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>
-          <p className="m-0 text-14 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere] max-md:col-[2/-1] max-md:text-13">{item.description || "尚未填写经历描述"}</p>
-          <div className="flex items-center gap-2 max-lg:col-[2/-1] max-lg:justify-end max-lg:pb-3 max-md:justify-start"><Button variant="secondary" size="sm" type="button" onClick={() => editEntry(item)}>编辑</Button><Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item)}>删除</Button></div>
+        {!loading && !error && entries.length === 0 ? <div className="px-5 py-6 max-md:px-4"><h3 className="m-0 mb-1 text-14 font-(--weight-section)">还没有{sectionLabel}</h3><p className="m-0 max-w-[60ch] text-13 leading-[1.65] text-ink-secondary">可以导入简历后确认分段，也可以直接用上方「添加{sectionLabel}」写一段。写清楚做了什么、解决了什么问题，后面岗位对照会更准。</p></div> : null}
+        {!loading && entries.length > 0 ? <div className="min-w-0 px-5 max-md:px-4">{entries.map((item) => <article className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] items-center gap-4 border-b border-line-quiet py-3.5 last:border-b-0 max-lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-md:grid-cols-1 max-md:gap-2 max-md:py-3" key={item.id}>
+          <div className="min-w-0"><h3 className="m-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{item.title || "未命名经历"}</h3><p className="mt-0.5 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>
+          <p className="m-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere] max-md:text-13">{item.description || "尚未填写经历描述"}</p>
+          <div className="flex items-center gap-1 max-lg:col-[1/-1] max-lg:justify-end"><Button variant="quiet" size="sm" type="button" onClick={() => editEntry(item)}>编辑</Button><Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item)}>删除</Button></div>
         </article>)}</div> : null}
-      </section>
+      </Surface>
+      </div>
 
-      {changes.length ? <details className="mt-4 min-w-0 rounded-control border border-line bg-paper [overflow-wrap:anywhere]">
-          <summary className="flex cursor-pointer list-item px-6 pt-5 pb-3 font-(--weight-section) text-ink max-md:px-4 max-md:pt-4">最近更新</summary>
-            <ol className="m-0 grid list-none px-6 pb-2 max-md:px-4">
-              {changes.slice(0, 5).map((change) => (
-                <li key={change.revision} className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-3 last:border-b-0 max-md:flex-col max-md:items-start max-md:gap-1">
-                  <span className="text-14 text-ink [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</span>
-                  <time className="flex-none text-12 text-ink-secondary" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
-                </li>
-              ))}
-            </ol>
-        </details> : null}
+      <div className="grid min-w-0 gap-5 lg:sticky lg:top-[calc(var(--topbar-height)+24px)]">
+        {changes.length ? <Surface labelledBy="profile-history">
+          <SurfaceHead id="profile-history" title="最近更新" note="按版本记录。" />
+          <ol className="m-0 list-none px-5 py-1 max-md:px-4">
+            {changes.slice(0, 3).map((change) => (
+              <li key={change.revision} className="border-b border-line-quiet py-2.5 last:border-b-0">
+                <p className="m-0 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</p>
+                <time className="mt-0.5 block text-12 tabular-nums text-ink-muted" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
+              </li>
+            ))}
+          </ol>
+        </Surface> : null}
+      </div>
 
       </fieldset>
       {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}

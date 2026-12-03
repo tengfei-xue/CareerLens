@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import PageHeader, { SectionHead } from "../../components/ui/page-header";
+import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import { Toolbar } from "../../components/ui/toolbar";
 import LibraryTabs, { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../components/sources/library-tabs";
 import LearningDiscovery from "../../components/sources/learning-discovery";
 import { SearchInput } from "../../components/ui/toolbar";
-import { EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
@@ -28,10 +28,8 @@ type SourceRow = {
   versionId: string;
 };
 
-const TABLE_BASE = "w-full border-collapse text-left text-12 [&_th]:h-[38px] [&_th]:bg-surface-row [&_th]:px-3 [&_th]:border-b [&_th]:border-line [&_th]:text-ink-muted [&_th]:font-semibold [&_th]:whitespace-nowrap [&_td]:h-(--touch-min) [&_td]:border-b [&_td]:border-line-quiet [&_td]:px-3 [&_td]:py-2 [&_td]:text-ink-secondary [&_td]:align-middle [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:hover_td]:bg-surface-row";
-const ACTIONS_CELL = "text-right whitespace-nowrap";
+const SOURCE_ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1 border-b border-line-quiet px-5 py-3.5 last:border-b-0 hover:bg-surface-row max-md:px-4";
 const LINK = "inline-flex items-center";
-const SOURCE_TABLE = "overflow-auto max-lg:[&_table]:block max-lg:[&_table]:w-full max-lg:[&_table]:min-w-0 max-lg:[&_thead]:absolute max-lg:[&_thead]:h-px max-lg:[&_thead]:w-px max-lg:[&_thead]:overflow-hidden max-lg:[&_thead]:[clip-path:inset(50%)] max-lg:[&_tbody]:block max-lg:[&_tbody_tr]:flex max-lg:[&_tbody_tr]:flex-col max-lg:[&_tbody_tr]:gap-1 max-lg:[&_tbody_tr]:border-b max-lg:[&_tbody_tr]:border-line max-lg:[&_tbody_tr]:p-4 max-lg:[&_tbody_tr:last-child]:border-b-0 max-lg:[&_tbody_td]:block max-lg:[&_tbody_td]:h-auto max-lg:[&_tbody_td]:w-full max-lg:[&_tbody_td]:min-w-0 max-lg:[&_tbody_td]:border-0 max-lg:[&_tbody_td]:p-0 max-lg:[&_tbody_td:nth-child(2)]:before:content-['被引用：'] max-lg:[&_tbody_td:nth-child(3)]:before:content-['相关准备任务：'] max-lg:[&_tbody_td:nth-child(2)]:before:text-ink-muted max-lg:[&_tbody_td:nth-child(3)]:before:block max-lg:[&_tbody_td:nth-child(3)]:before:text-ink-muted max-lg:[&_tbody_td:last-child]:flex max-lg:[&_tbody_td:last-child]:flex-wrap max-lg:[&_tbody_td:last-child]:items-center max-lg:[&_tbody_td:last-child]:gap-2 max-lg:[&_tbody_td:last-child]:justify-start max-lg:[&_tbody_td:last-child_button]:min-w-max max-lg:[&_tbody_td:nth-child(2)]:whitespace-normal max-lg:[&_tbody_td:nth-child(3)]:whitespace-normal max-lg:[&_tbody_td:nth-child(2)]:[overflow-wrap:anywhere] max-lg:[&_tbody_td:nth-child(3)]:[overflow-wrap:anywhere]";
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
   const selection = learningSelection(use(searchParams));
@@ -109,93 +107,89 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <PageHeader
         title="学习资料"
         subtitle="先看成果实际用过的资料，再按需查找和收藏。"
-        actions={<Button asChild><Link href={savedHref}>管理我的收藏</Link></Button>}
+        actions={<Button variant="secondary" asChild><Link href={savedHref}>管理我的收藏</Link></Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      <div className="mt-6 grid min-w-0 gap-9">
-        <section className="min-w-0" aria-labelledby="source-usage-heading">
-          <SectionHead
-            title={<span id="source-usage-heading">成果引用过的资料</span>}
-            note={rows ? `最近 ${scanned} 份成果 · ${rows.length} 个来源` : "正在汇总最近成果的引用"}
-            action={<Button variant="secondary" size="sm" type="button" disabled={rows === null} onClick={() => setRefresh((value) => value + 1)}>刷新成果引用</Button>}
-          />
+      <div className="mt-5 grid min-w-0 gap-4">
+        <Surface labelledBy="source-discovery-heading">
+          <SurfaceHead id="source-discovery-heading" title="按岗位查找资料" note="从目标岗位要求里提取准备方向，检索公开仓库；找到的资料可加入收藏。" />
+          <div className="px-5 py-4 max-md:px-4">
+            <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
+          </div>
+        </Surface>
+
+        <details className="group min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-(--shadow-card)">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3.5 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0">
+              <span className="block text-14 font-(--weight-section) leading-[1.4] text-ink">成果引用过的资料</span>
+              <span className="mt-0.5 block text-12 leading-[1.5] text-ink-muted">{rows ? `最近 ${scanned} 份成果 · ${rows.length} 个来源` : "正在汇总最近成果的引用"}</span>
+            </span>
+            <span className="flex flex-none items-center gap-3">
+              <Button variant="quiet" size="sm" type="button" disabled={rows === null}
+                onClick={(event) => { event.preventDefault(); setRefresh((value) => value + 1); }}>刷新</Button>
+              <svg aria-hidden="true" className="size-4 text-ink-muted transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </span>
+          </summary>
+          <div className="border-t border-line-quiet px-5 py-1 max-md:px-4">
           <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>
 
           {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
           {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取成果引用"}>{error}</ErrorNotice> : null}
 
           {rows && !rows.length && !error ? (
-            <EmptyState title="还没有可汇总的资料" actions={<Button variant="secondary" asChild><Link href={savedHref}>添加资料</Link></Button>}>
-              你可以先保存自己的学习链接；准备任务完成后，成果引用也会汇总到这里。
-            </EmptyState>
+            <div className="grid gap-1 py-5">
+              <p className="m-0 text-13 text-ink-secondary">完成一次准备任务后，成果里引用过的仓库与文件会汇总到这里，并保留固定提交版本。</p>
+            </div>
           ) : null}
 
           {rows && rows.length ? (
             <>
+              <div className="py-2">
               <Toolbar className="items-end">
-                <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" />
+                <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" fluid />
               </Toolbar>
-
-              <div className={SOURCE_TABLE}>
-                <table className={TABLE_BASE}>
-                  <thead>
-                    <tr>
-                      <th scope="col">来源文件</th>
-                      <th scope="col">被引用</th>
-                      <th scope="col">相关准备任务</th>
-                      <th scope="col" className="text-right">源码</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((row) => (
-                      <tr key={row.key}>
-                        <td>
-                          <span className="block font-mono text-13 font-semibold text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
-                          <span className="mt-1 block text-12 text-ink-muted [overflow-wrap:anywhere]">结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>
-                        </td>
-                        <td className="text-12 whitespace-nowrap text-ink-muted">{row.chunks} 条</td>
-                        <td>
-                          {row.tasks.slice(0, 2).map((task) => (
-                            <Button variant="link" asChild key={task.taskId} className="block h-auto whitespace-normal text-left [overflow-wrap:anywhere]">
-                              <Link href={`/research/${task.taskId}/sources`}>
-                              {task.goal.length > 18 ? task.goal.slice(0, 18) + "…" : task.goal}
-                              </Link>
-                            </Button>
-                          ))}
-                        </td>
-                        <td className={ACTIONS_CELL}>
-                          {row.link
-                            ? <><Button variant="link" asChild className={LINK}><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
-                              <Button variant="link" type="button" className={LINK} disabled={saving !== null} onClick={async () => {
-                                setSaving(row.key);
-                                try {
-                                  await saveResource(crypto.randomUUID(), { expected_revision: 0, title: row.file.slice(0,160), url: row.link,
-                                    category: "", note: "", tags: [], source_id: row.sourceId, source_version_id: row.versionId });
-                                  setNotice("已加入我的收藏，可继续添加分类和备注。");
-                                } catch (cause) { setNotice(resourceErrorMessage(cause)); }
-                                finally { setSaving(null); }
-                              }}>{saving === row.key ? "正在收藏…" : "收藏"}</Button></>
-                            : <span className="text-12 text-ink-muted">无链接</span>}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
+
+              <ul className="m-0 list-none p-0">
+                {filtered.map((row) => (
+                  <li className={SOURCE_ROW + " -mx-5 max-md:-mx-4"} key={row.key}>
+                    <div className="grid min-w-0 gap-1">
+                      <span className="font-mono text-13 font-(--weight-control) text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
+                      <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 条引用 · 结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>
+                      {row.tasks.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
+                        {row.tasks.slice(0, 2).map((task) => (
+                          <Link className="min-w-0 text-12 text-ink-secondary no-underline hover:text-action" key={task.taskId} href={`/research/${task.taskId}/sources`}>
+                            {task.goal.length > 28 ? task.goal.slice(0, 28) + "…" : task.goal}
+                          </Link>
+                        ))}
+                      </div> : null}
+                    </div>
+                    <div className="flex flex-none items-center gap-x-4">
+                      {row.link
+                        ? <><Button variant="link" asChild className={LINK}><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
+                          <Button variant="link" type="button" className={LINK} disabled={saving !== null} onClick={async () => {
+                            setSaving(row.key);
+                            try {
+                              await saveResource(crypto.randomUUID(), { expected_revision: 0, title: row.file.slice(0,160), url: row.link,
+                                category: "", note: "", tags: [], source_id: row.sourceId, source_version_id: row.versionId });
+                              setNotice("已加入我的收藏，可继续添加分类和备注。");
+                            } catch (cause) { setNotice(resourceErrorMessage(cause)); }
+                            finally { setSaving(null); }
+                          }}>{saving === row.key ? "正在收藏…" : "收藏"}</Button></>
+                        : <span className="text-12 text-ink-muted">无链接</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
               {!filtered.length ? <p className="m-0 p-4 text-13 text-ink-muted">按「{query}」没有匹配的来源文件。</p> : null}
             </>
           ) : null}
 
-          <p className="mt-5 mb-0 border-t border-line-quiet pt-4 text-12 text-ink-muted">汇总当前工作区最近 12 份成果的引用。<Link className="text-action underline-offset-3" href="/results">查看全部成果</Link></p>
-        </section>
+          {rows?.length ? <p className="mt-4 mb-0 border-t border-line-quiet pt-4 text-12 text-ink-muted">汇总当前工作区最近 12 份成果的引用。<Link className="text-ink-secondary underline-offset-3 hover:text-action" href="/results">查看全部成果</Link></p> : null}
+          </div>
+        </details>
 
-        <section className="min-w-0 border-t border-line pt-7" aria-labelledby="source-discovery-heading">
-          <h2 className="m-0 text-16 font-(--weight-section)" id="source-discovery-heading">按岗位查找资料</h2>
-          <p className="mt-1 mb-0 text-13 text-ink-secondary">从目标岗位要求中提取方向，检索公开仓库；找到的资料可加入收藏。</p>
-          <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
-        </section>
-
-        <SourceCatalog />
+        <Surface><SourceCatalog /></Surface>
       </div>
     </>
   );

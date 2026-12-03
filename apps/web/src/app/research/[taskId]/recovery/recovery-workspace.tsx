@@ -13,7 +13,7 @@ import TaskActivity from "../../../../components/research/task-activity";
 import RetryFailedTask from "../../../../components/research/retry-failed-task";
 import TaskNotice from "../../../../lib/task-notice";
 import { summarizeStatus } from "../../../../lib/task-summary";
-import { ApiError, fetchProfilePlan, fetchResearchStatus, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
+import { ApiError, fetchResearchPlan, fetchResearchStatus, type ModelPlan, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
 import { Button } from "../../../../components/ui/shadcn";
 
@@ -40,14 +40,14 @@ export default function RecoveryWorkspace({ taskId }: { taskId: string }) {
 
 function RecoveryDetail({ taskId }: { taskId: string }) {
   const [status, setStatus] = useState<ResearchStatus | null>(null);
-  const [plan, setPlan] = useState<ProfilePlan | null>(null);
+  const [plan, setPlan] = useState<ProfilePlan | ModelPlan | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
   const epoch = useRef(0);
   const load = useCallback(async () => {
     const current = ++epoch.current;
     setBusy(true);
-    const [taskResult, planResult] = await Promise.allSettled([fetchResearchStatus(taskId), fetchProfilePlan(taskId)]);
+    const [taskResult, planResult] = await Promise.allSettled([fetchResearchStatus(taskId), fetchResearchPlan(taskId)]);
     if (current !== epoch.current) return;
     if (taskResult.status === "fulfilled") {
       setStatus(taskResult.value);

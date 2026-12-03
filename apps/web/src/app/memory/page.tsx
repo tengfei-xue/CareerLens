@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import PageHeader, { Panel } from "../../components/ui/page-header";
+import PageHeader, { Panel, Surface, SurfaceHead } from "../../components/ui/page-header";
 import { CapabilityGap } from "../../components/ui/status";
 import StatusLabel from "../../components/ui/status";
 import { CheckboxRow, SelectField, Switch, TextAreaField } from "../../components/ui/form";
@@ -228,8 +228,9 @@ export default function MemoryPage() {
 
   const editor = (
     <div id="memory-fact-editor" className="min-w-0 scroll-mt-[calc(var(--topbar-height)+var(--space-4))]">
-      <Panel title={editing ? "纠正这条事实" : "添加一条背景事实"} caption="保存只代表你的自述，不代表经过核验">
-        <form onSubmit={save}>
+      <Surface labelledBy="memory-editor-heading">
+        <SurfaceHead id="memory-editor-heading" title={editing ? "纠正这条事实" : "添加一条背景事实"} note="保存只代表你的自述，不代表经过核验" />
+        <form className="px-5 py-4 max-md:px-4" onSubmit={save}>
           <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled={busy}>
             <legend className="visually-hidden">背景事实编辑</legend>
             <TextAreaField
@@ -277,7 +278,7 @@ export default function MemoryPage() {
             </div>
           </fieldset>
         </form>
-      </Panel>
+      </Surface>
     </div>
   );
 
@@ -286,7 +287,7 @@ export default function MemoryPage() {
       <PageHeader
         title="长期记忆"
         subtitle="保存已确认的经历，需要时可在后续任务中选用。"
-        actions={<Button asChild><a href="#memory-fact-editor">确认保存事实</a></Button>}
+        actions={<Button variant="secondary" asChild><a href="#memory-fact-editor">跳到新增事实</a></Button>}
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
@@ -301,14 +302,12 @@ export default function MemoryPage() {
       ) : null}
 
       {!disabled ? (
-        <div className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>*]:min-w-0">
-          <div>{editor}</div>
-          <div>
-            <Panel
-              title="用户已确认的记忆"
-              caption={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "服务端记忆事实"}
-              headAction={<Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新资料</Button>}
-            >
+        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] [&>*]:min-w-0">
+          <Surface labelledBy="memory-facts-heading">
+            <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
+              note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}
+              action={<Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>} />
+            <div className="px-5 py-1 max-md:px-4">
               {busy && !loaded ? <LoadingRegion label="正在读取记忆事实…" /> : null}
               {!loaded && !busy ? <ErrorNotice>暂时无法读取已保存的记忆，请刷新资料后重试。</ErrorNotice> : null}
               {loaded && !facts.length && !busy ? <EmptyState title="还没有保存的背景事实">保存一条你确认过的经历后，它会显示在这里。</EmptyState> : null}
@@ -365,19 +364,20 @@ export default function MemoryPage() {
                 关闭复用会阻止新的选用操作。已确认的任务不受影响。
               </CapabilityGap>
               <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4 [overflow-wrap:anywhere] max-md:items-start">
-                <span>复用已确认的记忆</span>
+                <span className="text-13 text-ink-secondary">复用已确认的记忆</span>
                 <Switch label="复用已确认的记忆" checked={reuse?.enabled ?? false}
                   disabled={busy || !reuse} onChange={changeReuse} />
               </div>
               {reuseError ? <ErrorNotice actions={
                 <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
               }>{reuseError}</ErrorNotice> : null}
-            </Panel>
-          </div>
+            </div>
+          </Surface>
+          <div>{editor}</div>
         </div>
       ) : null}
       {!disabled && loaded ? (
-        <Panel title="待审核建议" caption="确认后才会加入长期记忆。" headAction={
+        <Surface className="mt-5" labelledBy="memory-suggestions-heading"><SurfaceHead id="memory-suggestions-heading" title="待审核建议" note="确认后才会加入长期记忆。" action={
           <Button variant="secondary" size="sm" type="button" disabled={busy}
             aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
               setSuggestions(null);
@@ -386,32 +386,32 @@ export default function MemoryPage() {
             }}>
             {includeTaskAnswers ? "收起任务经历建议" : "查看任务经历建议"}
           </Button>
-        }>
-          <div id="memory-suggestion-results">
+        } />
+          <div className="px-5 py-1 max-md:px-4" id="memory-suggestion-results">
           {suggestionError ? (
             <ErrorNotice title="暂时无法读取建议" actions={
               <Button variant="secondary" size="sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</Button>
             }>已确认的记忆仍可查看和编辑。</ErrorNotice>
           ) : !suggestions ? <LoadingRegion label="正在读取记忆建议…" />
             : !suggestions.suggestions.length ? <EmptyState title="没有待审核的建议">来源内容更新后，新的建议会显示在这里。</EmptyState>
-            : <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
+            : <ul className="m-0 flex min-w-0 list-none flex-col p-0">
               {suggestions.suggestions.map((candidate) => (
-                <li key={candidate.id} className="min-w-0 border-b border-line-quiet py-4 last:border-b-0">
+                <li key={candidate.id} className="grid min-w-0 gap-2 border-b border-line-quiet py-3.5 last:border-b-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6">
                   <p className="m-0 text-14 leading-[1.6] text-ink [overflow-wrap:anywhere]">{candidate.statement}</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+                  <div className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere] md:col-start-1">
                     <span className="text-12 text-ink-muted">{SUGGESTION_SOURCE[candidate.source]}</span>
                     <StatusLabel label="待审核" tone="amber" />
                     {candidate.source === "task_answer" && <Link href={`/research/${candidate.task_id}`} prefetch={false}>查看原任务</Link>}
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-x-2 gap-y-4 max-md:[&>button]:flex-[1_1_auto] max-md:[&>button]:justify-center">
-                    <Button size="sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</Button>
-                    <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 md:col-start-2 md:row-span-2 md:row-start-1">
+                    <Button variant="link" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</Button>
+                    <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
                   </div>
                 </li>
               ))}
             </ul>}
           </div>
-        </Panel>
+        </Surface>
       ) : null}
     </>
   );

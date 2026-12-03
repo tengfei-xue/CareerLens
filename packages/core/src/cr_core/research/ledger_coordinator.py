@@ -525,6 +525,22 @@ async def execute_once(
                 response=body,
             )
             return draft
+    except TimeoutError as exc:
+        # The outer absolute deadline fired. It must not be reported as an
+        # unexplained unknown result: the request was cut by our own budget.
+        try:
+            unknown_operation(engine, identity, lease, permit, "model_timeout_unknown")
+        except Exception:
+            body = prepared = generation_config = transport = result = draft = envelope = (
+                raw_usage
+            ) = None
+            exc = None
+            raise GenerationError("model_state_write_failed", outcome="unknown") from None
+        body = prepared = generation_config = transport = result = draft = envelope = raw_usage = (
+            None
+        )
+        exc = None
+        raise GenerationError("model_timeout_unknown", outcome="unknown") from None
     except BaseException as exc:
         # Failed diagnostic persistence leaves STARTED blocking further calls.
         try:

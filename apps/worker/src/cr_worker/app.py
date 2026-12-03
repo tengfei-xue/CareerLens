@@ -20,9 +20,14 @@ app.conf.update(
     worker_prefetch_multiplier=1,
     broker_connection_retry_on_startup=True,
     broker_connection_timeout=3,
-    broker_transport_options={"socket_connect_timeout": 3, "socket_timeout": 5},
+    # A research task can hold the consumer for minutes while a model request
+    # runs. A 5s socket read timeout made the broker connection expire mid-task
+    # and Celery cancelled the in-flight run; keep the timeout above the longest
+    # task budget instead of treating a long task as a dead socket.
+    broker_transport_options={"socket_connect_timeout": 3, "socket_timeout": 30},
     redis_socket_connect_timeout=3,
-    redis_socket_timeout=5,
+    redis_socket_timeout=30,
+    worker_cancel_long_running_tasks_on_connection_loss=False,
     result_expires=3600,
     task_time_limit=1200,
     task_soft_time_limit=1170,

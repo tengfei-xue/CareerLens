@@ -107,9 +107,11 @@ def run_dispatch_loop(
                             "actor_id": str(identity.actor_id),
                         }
                     )
-        except Exception as exc:
+        except Exception:
             failed = True
-            logger.warning("outbox_dispatch_failed error_type=%s", type(exc).__name__)
+            # Keep the loop alive, but record the failing statement: a bare
+            # error type cannot distinguish a dead pool from a bad payload.
+            logger.exception("outbox_dispatch_failed")
         if not dispatched or failed:
             stop_event.wait(ERROR_RETRY_SECONDS if failed else poll_interval)
 

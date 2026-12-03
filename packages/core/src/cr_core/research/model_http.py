@@ -114,10 +114,17 @@ class DeepSeekHTTPTransport:
                         return bytes(data)
         except GenerationError as exc:
             failure = GenerationError(exc.code, outcome=exc.outcome)
+        except TimeoutError as exc:
+            # `asyncio.timeout` converts its own expiry into TimeoutError. It
+            # must be classified as a deadline, not as an external cancel:
+            # the old order swallowed it as CancelledError and logged a
+            # misleading "request cancelled" while the deadline was the cause.
+            logger.warning("model_deadline_exceeded provider=%s stage=%s", provider, stage)
+            failure = GenerationError("model_timeout_unknown", outcome="unknown")
         except asyncio.CancelledError:
             logger.warning("model_request_cancelled provider=%s stage=%s", provider, stage)
             failure = asyncio.CancelledError()
-        except (TimeoutError, httpx.TimeoutException) as exc:
+        except httpx.TimeoutException as exc:
             if isinstance(exc, httpx.ConnectTimeout):
                 stage = "connect"
             elif isinstance(exc, httpx.PoolTimeout):

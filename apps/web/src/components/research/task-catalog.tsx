@@ -240,7 +240,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       /> : null}
       {rows.length || hasFilters || loading ? <Surface labelledBy="catalog-list-heading">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
-          note={rows.length ? `共 ${rows.length} 项${cursor ? "，可继续加载" : ""}` : undefined} />
+          note={rows.length ? resultsOnly
+            ? `${allResultGroups.length} 个准备目标 · ${rows.length} 份成果${cursor ? "，可继续加载" : ""}`
+            : `共 ${rows.length} 项${cursor ? "，可继续加载" : ""}` : undefined} />
         {!resultsOnly ? <div className="hidden grid-cols-[minmax(0,1fr)_104px_170px_84px] items-center gap-x-6 border-b border-line bg-surface-soft px-5 py-2 text-11 font-(--weight-control) text-ink-muted md:grid">
           <span>目标</span><span>状态</span><span>{resultsOnly ? "完成时间" : "创建时间"}</span><span>操作</span>
         </div> : null}

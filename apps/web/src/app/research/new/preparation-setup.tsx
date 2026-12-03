@@ -124,10 +124,15 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   useEffect(() => {
     if (roleId) return;
     let active = true;
-    void fetchRoles().then((items) => { if (active) setRoleChoices(items); })
+    void fetchRoles().then((items) => {
+      if (!active) return;
+      setRoleChoices(items);
+      const only = items.filter((item) => !item.archived);
+      if (only.length === 1) router.replace(`/research/new?roleId=${encodeURIComponent(only[0].id)}`);
+    })
       .catch(() => { if (active) setRoleChoices([]); });
     return () => { active = false; };
-  }, [roleId]);
+  }, [roleId, router]);
 
   const role = receipt?.snapshot.role ?? context?.role;
   const preparationRole = role?.id ?? roleId;

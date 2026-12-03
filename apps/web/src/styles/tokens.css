@@ -10,7 +10,7 @@
   --color-action-tint-strong: #d7e9e1;
   --color-cobalt: #2f5f9e;
   --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f6f6f3;
+  --color-canvas: #f7f7f4;
   --color-paper: #ffffff;
   --color-surface-muted: #f1f1ee;
   --color-surface-soft: #fafaf8;
@@ -22,8 +22,8 @@
   --color-ink: #17181a;
   --color-ink-secondary: #4e5157;
   --color-ink-muted: #63666d;
-  --color-line: #e4e4df;
-  --color-line-quiet: #eeeeea;
+  --color-line: #e2e2dc;
+  --color-line-quiet: #ecece7;
   --color-line-strong: #d6d6d0;
 
   /* Color — semantic states */
@@ -45,12 +45,12 @@
   --color-neutral-tint: #edf0ef;
 
   /* Color — sidebar (light rail, brighter than the canvas) */
-  --color-sidebar: #ffffff;
+  --color-sidebar: #f3f3ef;
   --color-sidebar-ink: #1d1f22;
   --color-sidebar-muted: #5c5f66;
-  --color-sidebar-active: #eaf3ef;
-  --color-sidebar-hover: #f4f4f0;
-  --color-sidebar-line: #e4e4df;
+  --color-sidebar-active: #ffffff;
+  --color-sidebar-hover: #eaeae5;
+  --color-sidebar-line: #e2e2dc;
 
   /* Accent pill */
   --color-mint: #e8f2ed;
@@ -102,8 +102,8 @@
   --space-card-pad: var(--space-5);
 
   /* Frame */
-  --rail-width: 232px;
-  --rail-width-wide: 232px;
+  --rail-width: 244px;
+  --rail-width-wide: 244px;
   --rail-width-compact: 76px;
   --topbar-height: 56px;
   --content-max: 1280px;
@@ -117,12 +117,12 @@
   /* Shape — exactly four semantic radii plus tag. */
   --radius-marker: 2px;
   --radius-control: 6px;
-  --radius-card: 8px;
+  --radius-card: 10px;
   --radius-pill: 999px;
   --radius-tag: 4px;
 
   /* Shadow — restrained; no heavy multi-layer cards. */
-  --shadow-card: none;
+  --shadow-card: 0 1px 2px rgb(18 26 22 / 4%);
   --shadow-raised: 0 1px 3px rgba(16, 32, 28, 0.07);
   --shadow-float: 0 10px 30px rgba(20, 32, 28, 0.14);
   --shadow-drawer: -12px 0 30px rgb(16 30 24 / 14%);

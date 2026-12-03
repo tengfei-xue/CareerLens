@@ -7,7 +7,6 @@ import PageHeader, { Panel, Surface, SurfaceHead } from "./ui/page-header";
 import SideDrawer, { ConfirmDialog } from "./ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "./ui/states";
 import { Button } from "./ui/shadcn";
-import { SegmentedGroup, segmentedItemClass } from "./ui/segmented";
 import { WeekdayPicker } from "./ui/weekday-picker";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
 import { TIMEZONES } from "../lib/preferences-api";
@@ -701,36 +700,36 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 py-3 max-md:px-4">
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                        <div
-                          className="inline-flex items-center gap-[2px] rounded-[8px] bg-surface-muted p-[3px]"
-                          role="tablist"
-                          aria-label="计划时间范围"
-                          onKeyDown={(event) => {
-                            const count = scheduleTabs.length;
-                            const current = scheduleTabs.findIndex(({ value }) => value === tab);
-                            const next = event.key === "Home" ? 0 : event.key === "End" ? count - 1 : event.key === "ArrowRight" ? (current + 1) % count : event.key === "ArrowLeft" ? (current + count - 1) % count : -1;
-                            if (next < 0) return;
-                            event.preventDefault();
-                            selectTab(scheduleTabs[next]!.value);
-                            event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
-                          }}
-                        >
-                          {scheduleTabs.map(({ value, label }) => (
-                            <button key={value} id={`schedule-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls="schedule-actions" tabIndex={tab === value ? 0 : -1} className={segmentedItemClass(tab === value, "border-0 bg-transparent cursor-pointer")} onClick={() => selectTab(value)}>
-                              {label}
-                              {value === "pending" && pending > 0 ? <span className="tabular-nums text-ink-muted">{pending}</span> : null}
-                            </button>
-                          ))}
-                        </div>
-                        <span className="text-12 text-ink-muted tabular-nums">{visible.length} 项</span>
+                    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 max-md:px-4">
+                      <div
+                        className="-mb-px flex min-w-0 items-center gap-1 overflow-x-auto"
+                        role="tablist"
+                        aria-label="计划时间范围"
+                        onKeyDown={(event) => {
+                          const count = scheduleTabs.length;
+                          const current = scheduleTabs.findIndex(({ value }) => value === tab);
+                          const next = event.key === "Home" ? 0 : event.key === "End" ? count - 1 : event.key === "ArrowRight" ? (current + 1) % count : event.key === "ArrowLeft" ? (current + count - 1) % count : -1;
+                          if (next < 0) return;
+                          event.preventDefault();
+                          selectTab(scheduleTabs[next]!.value);
+                          event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
+                        }}
+                      >
+                        {scheduleTabs.map(({ value, label }) => (
+                          <button key={value} id={`schedule-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls="schedule-actions" tabIndex={tab === value ? 0 : -1} className={`flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 bg-transparent px-2.5 text-13 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color)/50 ${tab === value ? "border-action font-(--weight-section) text-ink" : "border-transparent text-ink-muted hover:text-ink"}`} onClick={() => selectTab(value)}>
+                            {label}
+                            {value === "pending" && pending > 0 ? <span className="rounded-full bg-surface-muted px-1.5 text-11 tabular-nums text-ink-secondary">{pending}</span> : null}
+                          </button>
+                        ))}
                       </div>
-                      {visible.length ? (
-                        <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
-                          添加行动
-                        </Button>
-                      ) : null}
+                      <div className="flex items-center gap-3 pb-2">
+                        {visible.length ? <span className="text-12 tabular-nums text-ink-muted">{visible.length} 项</span> : null}
+                        {visible.length ? (
+                          <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
+                            添加行动
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                     {tab === "pending" && pending > 0 ? (
                       <div className="border-b border-line-quiet bg-surface-row p-4 px-5 text-13 leading-[1.7] max-md:px-4 [&_p]:my-2 [&_p]:text-ink-secondary">

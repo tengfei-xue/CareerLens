@@ -285,14 +285,14 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
         {automaticError ? <Button variant="link" type="button" className={LINK_ACTION} onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</Button> : null}</p> : null;
     })()}
     {loading && context ? <LoadingRegion label="正在查找公开学习资料…" /> : null}
-    <div className="m-0 flex min-h-[22px] flex-wrap items-center gap-2 text-13 text-ink-secondary [overflow-wrap:anywhere]">
+    {notice || lastDismissed ? <div className="m-0 flex flex-wrap items-center gap-2 text-13 text-ink-secondary [overflow-wrap:anywhere]">
       <span role="status" aria-live="polite">{notice}</span>
       {lastDismissed ? <Button variant="link" type="button" className={LINK_ACTION} disabled={dismissing !== null || saving !== null}
         aria-label={`撤销隐藏 ${lastDismissed.title}`} aria-busy={dismissing === lastDismissed.url}
         onClick={() => void setDismissed(lastDismissed.url, lastDismissed.title, false)}>
         {dismissing === lastDismissed.url ? "正在撤销…" : "撤销"}
       </Button> : null}
-    </div>
+    </div> : null}
     {displayedResults ? <div className="min-w-0">
       <div className="flex items-center justify-between gap-4 border-b border-line pb-4 max-md:flex-col max-md:items-start max-md:gap-2"><h3 className="m-0 text-16 [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>

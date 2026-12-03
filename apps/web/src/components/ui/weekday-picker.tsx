@@ -12,9 +12,10 @@ const WEEKDAYS = [
   { day: 7, label: "日", name: "周日" },
 ] as const;
 
-/* Week strip: seven adjacent cells read as one calendar row. Selection is a
-   tinted cell with a bottom rule, so a five-day week does not turn into a
-   solid green block that competes with the primary action. */
+/* One calendar row: seven adjacent cells inside a single frame, so the control
+   reads as a week rather than seven independent buttons. The selected cell is
+   a tinted fill with a bottom rule; a five-day week therefore stays legible
+   without turning into a solid block that competes with the primary action. */
 export function WeekdayPicker({
   value,
   onChange,
@@ -30,7 +31,7 @@ export function WeekdayPicker({
     <div
       role="group"
       aria-label={label}
-      className="grid w-full max-w-[420px] grid-cols-7 overflow-hidden rounded-control border border-line-strong bg-paper"
+      className="grid w-full grid-cols-7 overflow-hidden rounded-control border border-line-strong bg-paper"
     >
       {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
@@ -42,7 +43,7 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "relative inline-flex h-11 items-center justify-center border-r border-line-quiet text-13 tabular-nums outline-none transition-colors last:border-r-0",
+              "relative inline-flex h-10 min-w-0 items-center justify-center border-r border-line-quiet text-13 outline-none transition-colors last:border-r-0",
               "focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action",
               "disabled:cursor-not-allowed disabled:opacity-50",
               active

@@ -3,9 +3,15 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "../../../components/ui/shadcn/button";
-import PageHeader, { Panel } from "../../../components/ui/page-header";
+import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
 import { ErrorNotice } from "../../../components/ui/states";
 import { createDiagnostic, type DiagnosticInput } from "../../../lib/diagnostic-api";
+
+const FIELD = "m-0 grid gap-1.5 text-13 text-ink";
+const LABEL = "font-(--weight-control) text-ink";
+const HINT = "text-12 leading-[1.5] text-ink-muted";
+const INPUT = "h-(--control-h) w-full rounded-control border border-line-strong bg-paper px-3 text-14 text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/35";
+const TEXTAREA = "min-h-[120px] w-full resize-y rounded-control border border-line-strong bg-paper px-3 py-2.5 text-14 leading-[1.65] text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/35";
 
 export default function NewDiagnosticPage() {
   const router = useRouter();
@@ -23,20 +29,34 @@ export default function NewDiagnosticPage() {
   return <div className="min-w-0 *:min-w-0">
     <PageHeader title="分析一个目标岗位" subtitle="粘贴岗位描述并填写相关经历。系统先整理岗位要求，待你审阅确认后再生成匹配分析。" actions={submitButton} />
     {error && <ErrorNotice>{error}</ErrorNotice>}
-    <form id="diagnostic-new-form" className="grid gap-4 min-w-0" onSubmit={submit}>
-      <Panel title="目标岗位">
-        <div className="field"><label htmlFor="diagnostic-title">岗位名称</label><input id="diagnostic-title" maxLength={120} value={title} required onChange={e => setTitle(e.target.value)} /></div>
-        <div className="field"><label htmlFor="diagnostic-jd">Job Description</label><textarea id="diagnostic-jd" maxLength={12000} value={jd} required onChange={e => setJd(e.target.value)} /></div>
-      </Panel>
-      <Panel title="个人经历与技能" caption="每条填写一项经历、项目或学习内容。系统会区分实际实践与学习接触。">
-        <div className="grid gap-3 min-w-0">
-          {facts.map((fact, i) => <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-start max-md:grid-cols-[minmax(0,1fr)]" key={i}>
-            <div className="field"><label htmlFor={"diagnostic-fact-" + i}>个人事实 {i + 1}</label><textarea id={"diagnostic-fact-" + i} className="is-compact" maxLength={500} value={fact} required onChange={e => setFacts(items => items.map((v, n) => n === i ? e.target.value : v))} /></div>
-            {facts.length > 1 ? <div className="mt-2"><Button variant="destructive" size="sm" type="button" aria-label={"移除第 " + (i + 1) + " 条个人事实"} onClick={() => setFacts(items => items.filter((_, n) => n !== i))}>移除</Button></div> : null}
-          </div>)}
+    <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]" onSubmit={submit}>
+      <Surface labelledBy="diagnostic-job-heading">
+        <SurfaceHead id="diagnostic-job-heading" title="目标岗位" note="岗位名称用于区分记录，描述会被拆成一条条可核对的要求。" />
+        <div className="grid gap-4 px-5 py-4 max-md:px-4">
+          <label className={FIELD}>
+            <span className={LABEL}>岗位名称</span>
+            <input className={INPUT} id="diagnostic-title" maxLength={120} value={title} required placeholder="例如：Java 后端工程师 · 某公司" onChange={e => setTitle(e.target.value)} />
+          </label>
+          <label className={FIELD}>
+            <span className={LABEL}>岗位描述</span>
+            <textarea className={`${TEXTAREA} min-h-[260px]`} id="diagnostic-jd" maxLength={12000} value={jd} required placeholder="粘贴完整的招聘要求原文" onChange={e => setJd(e.target.value)} />
+            <span className={HINT}>原文越完整，拆分出的要求越准确。</span>
+          </label>
         </div>
-        {facts.length < 12 && <div className="row"><Button variant="secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>添加事实</Button></div>}
-      </Panel>
+      </Surface>
+      <Surface labelledBy="diagnostic-facts-heading">
+        <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能" note="一条写一项经历、项目或学习内容，系统会区分实际实践与学习接触。" />
+        <div className="grid gap-4 px-5 py-4 max-md:px-4">
+          {facts.map((fact, i) => <div className="grid gap-2" key={i}>
+            <label className={FIELD}>
+              <span className={LABEL}>经历 {i + 1}</span>
+              <textarea className={`${TEXTAREA} min-h-[84px]`} id={"diagnostic-fact-" + i} maxLength={500} value={fact} required placeholder="例如：在订单服务中负责…，把 P99 从 800ms 降到 220ms。" onChange={e => setFacts(items => items.map((v, n) => n === i ? e.target.value : v))} />
+            </label>
+            {facts.length > 1 ? <div><Button variant="quiet" size="sm" type="button" aria-label={"移除第 " + (i + 1) + " 条个人事实"} onClick={() => setFacts(items => items.filter((_, n) => n !== i))}>移除这条</Button></div> : null}
+          </div>)}
+          {facts.length < 12 ? <div><Button variant="secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>再添加一条经历</Button></div> : null}
+        </div>
+      </Surface>
     </form>
   </div>;
 }

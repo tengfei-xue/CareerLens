@@ -94,7 +94,9 @@ export default function OverviewPage() {
           {current ? (
             <Surface labelledBy="overview-current-heading">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-5 py-3 max-md:px-4">
-                <h2 className="m-0 text-12 font-(--weight-section) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">正在准备</h2>
+                <h2 className="m-0 text-12 font-(--weight-section) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">
+                  {current.status === "succeeded" || current.status === "partial" ? "最近一次准备" : "正在准备"}
+                </h2>
                 <StatusLabel value={current.pending_action === "confirmation" ? "pending_confirmation" : current.status} />
                 <span className="ml-auto text-12 tabular-nums text-ink-muted">更新于 {when(current.updated_at)}</span>
               </div>
@@ -116,7 +118,7 @@ export default function OverviewPage() {
           )}
 
           <div className={`grid min-w-0 items-start gap-5 ${waiting.length || waitingRest ? "xl:grid-cols-[minmax(0,1fr)_320px]" : ""}`}>
-            <div className="grid min-w-0 gap-5">
+            <div className={`grid min-w-0 gap-5 ${!waiting.length && !waitingRest && results.length ? "xl:grid-cols-2 xl:items-start" : ""}`}>
               <Surface labelledBy="overview-schedule-heading">
                 <SurfaceHead id="overview-schedule-heading" title="接下来准备安排" note="今天与本周的练习节奏，接受后才会写入计划。"
                   action={<Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>} />

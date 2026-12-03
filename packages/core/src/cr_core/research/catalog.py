@@ -155,6 +155,14 @@ def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
                                    )
                                )
                            ) AS report_available
+                           , EXISTS (
+                               SELECT 1 FROM research_tasks newer
+                               WHERE newer.workspace_id=t.workspace_id
+                                 AND newer.owner_id=t.owner_id
+                                 AND newer.goal=t.goal AND newer.id<>t.id
+                                 AND newer.status IN ('succeeded','partial')
+                                 AND newer.updated_at > t.updated_at
+                           ) AS superseded
                     FROM research_tasks t
                     LEFT JOIN research_runs r ON r.workspace_id=t.workspace_id
                       AND r.task_id=t.id AND r.id=t.current_run_id
@@ -163,8 +171,9 @@ def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
                 (SELECT 'current' AS section, task_id, goal, status, updated_at, pending_action,
                         report_available, updated_at AS section_at
                  FROM owned_tasks
-                 ORDER BY (status IN ('waiting_user','queued','running','retry_wait',
-                                      'reconciling','paused')) DESC, updated_at DESC, task_id DESC
+                 ORDER BY (status IN ('waiting_user','queued','running','retry_wait','paused')
+                           AND NOT superseded) DESC,
+                          updated_at DESC, task_id DESC
                  LIMIT 1)
                 UNION ALL
                 (SELECT 'waiting', task_id, goal, status, updated_at, pending_action, report_available, updated_at

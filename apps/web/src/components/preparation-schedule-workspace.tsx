@@ -374,6 +374,7 @@ export default function PreparationScheduleWorkspace() {
       };
     });
   })();
+  const weekPeakMinutes = Math.max(...weekDays.map((day) => day.minutes), 0);
   const config = plan?.availability;
   const isEmptyPlan = !!plan && (plan.items ?? []).length === 0;
   const invalidAvailability = availabilityProblem(availability);
@@ -659,41 +660,38 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 </div>
               ) : null}
-              {weekDays.length && !preview ? (
-                <>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 pb-2.5 pt-3.5 max-md:px-4">
+              {weekDays.length && !preview && plannedMinutes > 0 ? (
+                <div className="px-5 pb-4 pt-3.5 max-md:px-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                     <h2 className="m-0 text-13 font-(--weight-section) text-ink">本周节奏</h2>
                     <p className="m-0 text-12 tabular-nums text-ink-muted">
-                      {week!.start} 至 {week!.end} · {plannedMinutes ? `已排 ${plannedMinutes} 分钟` : "还没有排定时间"}
+                      {week!.start} 至 {week!.end} · 已排 {plannedMinutes} 分钟
                     </p>
                   </div>
-                  <ol className="m-0 grid list-none grid-cols-7 gap-px bg-line-quiet p-0 max-md:grid-cols-4">
-                    {weekDays.map((day) => (
-                      <li
-                        key={day.key}
-                        className={`min-w-0 px-3.5 py-3 ${day.isToday ? "bg-action-tint" : "bg-paper"}`}
-                      >
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className={`text-12 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary"}`}>周{day.label}</span>
-                          <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
-                        </div>
-                        {day.count ? (
-                          <>
-                            <p className="m-0 mt-1.5 text-13 font-(--weight-section) tabular-nums text-ink">{day.minutes} 分钟</p>
-                            <ul className="m-0 mt-1 list-none space-y-0.5 p-0">
-                              {day.items.slice(0, 2).map((item) => (
-                                <li key={item.id} className="truncate text-11 leading-[1.5] text-ink-muted" title={item.title}>{item.title}</li>
-                              ))}
-                              {day.count > 2 ? <li className="text-11 text-ink-muted">另 {day.count - 2} 项</li> : null}
-                            </ul>
-                          </>
-                        ) : (
-                          <p className="m-0 mt-1.5 text-13 text-ink-muted">空闲</p>
-                        )}
-                      </li>
-                    ))}
+                  <ol className="m-0 mt-3 grid list-none grid-cols-7 items-end gap-2 p-0">
+                    {weekDays.map((day) => {
+                      const ratio = day.minutes / Math.max(weekPeakMinutes, 1);
+                      return (
+                        <li key={day.key} className="min-w-0" title={day.items.map((item) => item.title).join("、") || undefined}>
+                          <div className="flex h-9 items-end">
+                            {day.count ? (
+                              <div
+                                className={`w-full rounded-[2px] ${day.isToday ? "bg-action" : "bg-action/45"}`}
+                                style={{ height: `${Math.max(Math.round(ratio * 100), 6)}%` }}
+                              />
+                            ) : (
+                              <div className="h-px w-full bg-line" />
+                            )}
+                          </div>
+                          <div className={`mt-1.5 flex items-baseline justify-between gap-1 text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>
+                            <span>周{day.label}</span>
+                            <span className="tabular-nums">{day.count ? day.minutes : "—"}</span>
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ol>
-                </>
+                </div>
               ) : null}
             </Surface>
           )}

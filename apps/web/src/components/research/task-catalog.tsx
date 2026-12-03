@@ -167,6 +167,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     return [...groups.values()];
   })();
   const resultGroups = expanded ? allResultGroups : allResultGroups.slice(0, PREVIEW_COUNT);
+  // A single goal would otherwise leave the page with one row; its generation
+  // history is the only real content there, so show the most recent runs inline.
+  const inlineHistory = allResultGroups.length === 1;
+  const HISTORY_INLINE = 4;
   const taskGroups = (() => {
     const groups = new Map<string, CatalogItem[]>();
     for (const row of rows) {
@@ -183,8 +187,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
         subtitle={resultsOnly ? "集中阅读 Agent 为你整理的面试准备成果。" : "查看每项准备的进展，继续未完成的工作。"}
         actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
-      {rows.length || hasFilters || loading ? <Surface className="mb-5">
-      <form className="grid min-w-0 gap-3 p-4 max-md:p-3" onSubmit={search}>
+      {rows.length || hasFilters || loading ? <div className="mb-4 border-b border-line pb-3">
+      <form className="grid min-w-0 gap-3" onSubmit={search}>
         <Toolbar className="mb-0 items-center gap-2 max-md:items-stretch">
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
@@ -228,7 +232,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load()}>刷新</Button>
         </Toolbar>
       </form>
-      </Surface> : null}
+      </div> : null}
       {error ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</Button>}>{error}</ErrorNotice> : null}
       {!loading && !error && !rows.length && !hasFilters ? <WorkspaceEmpty
         title={resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
@@ -276,6 +280,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
                   </div>
                   <p className="mt-1 mb-0 truncate text-12 leading-[1.6] text-ink-muted">{latest.goal}</p>
+                  {latest.deliverables.length ? <p className="mt-1 mb-0 text-11 text-ink-muted">{latest.deliverables.map((item) => item === "gap_report" ? "岗位能力差距报告" : item === "skill_recommendations" ? "技能提升建议" : "面试准备清单").join(" · ")}</p> : null}
                 </div>
                 <div className="flex flex-none items-center gap-2">
                   <StatusLabel value={latest.status} />
@@ -290,23 +295,55 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   {latest.report_available ? "阅读成果" : "任务详情"}
                 </Link>
               </div>
-              {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
-                <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
-                  查看此前 {group.length - 1} 次生成
-                </summary>
-                <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
-                  {group.slice(1).map((row) => {
-                    const rowHref = row.report_available
-                      ? taskLink(`/research/${row.task_id}/report`)
-                      : taskLink(`/research/${row.task_id}`);
-                    return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
-                      <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                      <span className="text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
-                      <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
-                    </li>;
-                  })}
-                </ul>
-              </details> : null}
+              {group.length > 1 ? (inlineHistory
+                ? <>
+                    <ul className="m-0 list-none border-t border-line-quiet px-5 max-md:px-4">
+                      {group.slice(1, 1 + HISTORY_INLINE).map((row) => {
+                        const rowHref = row.report_available
+                          ? taskLink(`/research/${row.task_id}/report`)
+                          : taskLink(`/research/${row.task_id}`);
+                        return <li key={row.task_id} className="flex items-center gap-4 border-b border-line-quiet py-2 last:border-b-0">
+                          <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                          <span className="text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
+                          <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                        </li>;
+                      })}
+                    </ul>
+                    {group.length - 1 > HISTORY_INLINE ? <details className="border-t border-line-quiet">
+                      <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
+                        更早的 {group.length - 1 - HISTORY_INLINE} 次生成
+                      </summary>
+                      <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
+                        {group.slice(1 + HISTORY_INLINE).map((row) => {
+                          const rowHref = row.report_available
+                            ? taskLink(`/research/${row.task_id}/report`)
+                            : taskLink(`/research/${row.task_id}`);
+                          return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
+                            <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                            <span className="text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
+                            <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                          </li>;
+                        })}
+                      </ul>
+                    </details> : null}
+                  </>
+                : <details className="border-t border-line-quiet bg-surface-soft/40">
+                    <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
+                      查看此前 {group.length - 1} 次生成
+                    </summary>
+                    <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
+                      {group.slice(1).map((row) => {
+                        const rowHref = row.report_available
+                          ? taskLink(`/research/${row.task_id}/report`)
+                          : taskLink(`/research/${row.task_id}`);
+                        return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
+                          <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                          <span className="text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
+                          <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                        </li>;
+                      })}
+                    </ul>
+                  </details>) : null}
             </li>;
           })}
         </ul> : null}

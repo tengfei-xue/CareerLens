@@ -33,17 +33,14 @@ export default function WorkspaceEmpty({
         ) : null}
       </div>
       {preview?.length ? (
-        <div className="mt-8 min-w-0">
-          <h3 className="m-0 text-11 font-(--weight-control) text-ink-muted">完成后会看到</h3>
-          <ul className="m-0 mt-2 grid list-none gap-0 p-0 sm:grid-cols-3">
-            {preview.map((item) => (
-              <li className="min-w-0 border-b border-line-quiet py-3 last:border-b-0 sm:border-b-0 sm:border-r sm:pr-6 sm:last:border-r-0 sm:[&:not(:first-child)]:pl-6" key={item.title}>
-                <strong className="block text-13 font-(--weight-control) text-ink">{item.title}</strong>
-                <span className="mt-1 block text-12 leading-[1.6] text-ink-secondary">{item.detail}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <dl className="m-0 mt-7 grid max-w-[70ch] list-none gap-y-2.5 p-0">
+          {preview.map((item) => (
+            <div className="grid grid-cols-[104px_minmax(0,1fr)] items-baseline gap-x-4" key={item.title}>
+              <dt className="text-12 font-(--weight-control) text-ink">{item.title}</dt>
+              <dd className="m-0 text-12 leading-[1.65] text-ink-secondary">{item.detail}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
     </div>
   );

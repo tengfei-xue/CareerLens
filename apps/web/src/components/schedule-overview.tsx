@@ -15,6 +15,7 @@ import {
 import { ConfirmDialog } from "./ui/overlays";
 import { LoadingRegion } from "./ui/states";
 import { Button } from "./ui/shadcn";
+import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
 
 const statusLabels = { suggested: "建议", accepted: "已安排", completed: "已完成", skipped: "已跳过" };
 
@@ -152,13 +153,13 @@ export default function ScheduleOverview() {
       </button>)}
     </div> : null}
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="-mb-px flex items-center gap-1 border-b border-line" role="tablist" aria-label="准备安排时间范围" onKeyDown={(event) => {
+      <div className={segmentedGroupClass} role="tablist" aria-label="准备安排时间范围" onKeyDown={(event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? "today" : event.key === "End" ? "week" : tab === "today" ? "week" : "today";
       setTab(next); event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next === "today" ? 0 : 1]?.focus();
-    }}>{[["today", "今天"], ["week", "本周"]].map(([value, label]) => <button key={value} id={`overview-schedule-${value}`} className={`flex h-9 cursor-pointer items-center whitespace-nowrap border-b-2 bg-transparent px-2.5 text-13 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color)/50 ${tab === value ? "border-action font-(--weight-section) text-ink" : "border-transparent text-ink-muted hover:text-ink"}`} role="tab" tabIndex={tab === value ? 0 : -1} aria-selected={tab === value} aria-controls="overview-schedule-actions" onClick={() => setTab(value!)}>{label}</button>)}</div>
-      {schedule ? <span className="flex-none pb-2 text-12 tabular-nums text-ink-muted">{schedule.availability ? `每周 ${schedule.availability.weekly_minutes} 分钟` : "未设置可投入时间"} · {schedule.today}</span> : null}
+    }}>{[["today", "今天"], ["week", "本周"]].map(([value, label]) => <button key={value} id={`overview-schedule-${value}`} className={segmentedItemClass(tab === value, "cursor-pointer")} role="tab" tabIndex={tab === value ? 0 : -1} aria-selected={tab === value} aria-controls="overview-schedule-actions" onClick={() => setTab(value!)}>{label}</button>)}</div>
+      {schedule ? <span className="flex-none text-12 tabular-nums text-ink-muted">{schedule.availability ? `每周 ${schedule.availability.weekly_minutes} 分钟` : "未设置可投入时间"} · {schedule.today}</span> : null}
     </div>
     {error ? <p role="alert">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
     {notice ? <p className="text-12 text-ink-muted" role="status">{notice}</p> : null}

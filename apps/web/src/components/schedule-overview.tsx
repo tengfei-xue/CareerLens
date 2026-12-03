@@ -138,14 +138,14 @@ export default function ScheduleOverview() {
   })();
 
   return <div className="[&_p]:leading-[1.7]">
-    {weekDays.length ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
+    {weekDays.some((day) => day.minutes > 0) ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
       {weekDays.map((day) => <button key={day.key} type="button" className={`flex min-w-0 flex-col gap-1 px-2 py-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/40 ${day.isToday ? "bg-action-tint" : "bg-paper hover:bg-surface-soft"}`} onClick={() => setTab("week")} aria-label={`${day.key} 周${day.label}，${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "无安排"}`}>
         <span className="flex items-baseline justify-between gap-1">
           <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>周{day.label}</span>
-          <span className="text-10 tabular-nums text-ink-muted">{day.key.slice(8)}</span>
+          <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(8)}</span>
         </span>
         <span className={`text-13 tabular-nums ${day.minutes ? "font-(--weight-section) text-ink" : "text-ink-muted"}`}>{day.minutes ? `${day.minutes}′` : "—"}</span>
-        <span className="truncate text-10 text-ink-muted">{day.count ? `${day.count} 项` : ""}</span>
+        <span className="truncate text-11 text-ink-muted">{day.count ? `${day.count} 项` : ""}</span>
       </button>)}
     </div> : null}
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

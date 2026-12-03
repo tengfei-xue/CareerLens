@@ -455,19 +455,19 @@ export default function PreparationScheduleWorkspace() {
             </p>
           ) : null}
           {!config && isEmptyPlan ? (
-            <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
-              <Surface>
+            <div className="grid min-w-0 gap-5">
+              <Surface className="flex min-w-0 flex-col">
                 <SurfaceHead
                   title="先定一个准备节奏"
-                  note="选好起止日期与练习日，右侧会即时算出总量；确认预览后才会写入日程。"
+                  note="选好起止日期与练习日，下方会即时算出总量；确认预览后才会写入日程。"
                   action={
                     <Button disabled={busy || !!emptyProblem} onClick={() => void requestPreview(emptyForm)}>
                       {busy ? "正在生成…" : "生成安排预览"}
                     </Button>
                   }
                 />
-                <div className="grid min-w-0 gap-6 px-6 py-6">
-                  <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                <div className="grid min-w-0 content-start gap-6 px-6 py-6">
+                  <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="flex min-w-0 flex-col gap-1.5">
                       <span className="text-12 text-ink-secondary">开始日期</span>
                       <input
@@ -556,46 +556,40 @@ export default function PreparationScheduleWorkspace() {
                     </p>
                   ) : null}
                 </div>
-              </Surface>
-              <aside className="grid min-w-0 gap-5 xl:sticky xl:top-[calc(var(--topbar-height)+20px)]">
-                <Surface labelledBy="empty-summary-heading">
-                  <SurfaceHead id="empty-summary-heading" title="预计安排" note="随日期与练习日实时计算" />
-                  <dl className="m-0 divide-y divide-line-quiet">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t border-line bg-surface-soft px-6 py-4">
+                  <dl className="m-0 flex flex-wrap items-baseline gap-x-8 gap-y-2">
                     {[
-                      ["准备期", `${emptySpan} 天`],
-                      ["练习次数", `${emptyPlan.sessions} 次`],
-                      ["合计投入", `${Math.round((emptyPlan.minutes / 60) * 10) / 10} 小时`],
-                    ].map(([label, value]) => (
-                      <div key={label} className="flex items-baseline justify-between gap-4 px-5 py-3">
-                        <dt className="text-13 text-ink-secondary">{label}</dt>
-                        <dd className="m-0 text-16 font-(--weight-title) tabular-nums text-ink">{value}</dd>
+                      ["准备期", `${emptySpan}`, "天"],
+                      ["练习次数", `${emptyPlan.sessions}`, "次"],
+                      ["合计投入", `${Math.round((emptyPlan.minutes / 60) * 10) / 10}`, "小时"],
+                    ].map(([label, value, unit]) => (
+                      <div key={label} className="flex items-baseline gap-2">
+                        <dt className="text-12 text-ink-muted">{label}</dt>
+                        <dd className="m-0 flex items-baseline gap-1 text-16 leading-none font-(--weight-title) tabular-nums text-ink">
+                          {value}<span className="text-11 font-normal text-ink-muted">{unit}</span>
+                        </dd>
                       </div>
                     ))}
                   </dl>
-                </Surface>
-                <Surface labelledBy="empty-weeks-heading">
-                  <SurfaceHead id="empty-weeks-heading" title="按周分布" />
-                  <div className="px-5 pb-4 pt-1">
-                    {emptyPlan.weeks.length ? (
-                      <ol className="m-0 grid list-none gap-0 p-0">
-                        {emptyPlan.weeks.map((week) => (
-                          <li key={week.label} className="flex items-baseline justify-between gap-3 border-b border-line-quiet py-2 text-12 last:border-b-0">
-                            <span className="tabular-nums text-ink-muted">{week.range}</span>
-                            <span className="tabular-nums text-ink-secondary">
-                              {week.days} 天 · {week.minutes} 分钟
-                            </span>
-                          </li>
-                        ))}
-                      </ol>
-                    ) : (
-                      <p className="m-0 text-12 leading-[1.6] text-ink-muted">填好开始与目标日期后，这里会按周列出练习量。</p>
-                    )}
-                    <Link className="mt-3 inline-flex text-12 text-ink-muted no-underline hover:text-action" href="/results">
-                      也可以从已有成果开始
-                    </Link>
-                  </div>
-                </Surface>
-              </aside>
+                  <p className="m-0 text-12 leading-[1.6] text-ink-muted">确认预览后才会写入日程。</p>
+                </div>
+              </Surface>
+              <Surface labelledBy="empty-weeks-heading" className="min-w-0">
+                <SurfaceHead id="empty-weeks-heading" title="按周分布"
+                  action={<Link className="text-12 text-ink-muted no-underline hover:text-action" href="/results">也可以从已有成果开始</Link>} />
+                {emptyPlan.weeks.length ? (
+                  <ol className="m-0 grid list-none grid-cols-2 gap-x-8 px-5 pb-4 pt-1 sm:grid-cols-3 lg:grid-cols-5">
+                    {emptyPlan.weeks.map((week) => (
+                      <li key={week.label} className="min-w-0 border-t border-line-quiet py-2.5">
+                        <span className="block text-12 tabular-nums text-ink-muted">{week.range}</span>
+                        <span className="mt-1 block text-13 tabular-nums text-ink-secondary">{week.days} 天 · {week.minutes} 分钟</span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="m-0 px-5 pb-4 text-12 leading-[1.6] text-ink-muted">填好开始与目标日期后，这里会按周列出练习量。</p>
+                )}
+              </Surface>
             </div>
           ) : (
             <Surface>

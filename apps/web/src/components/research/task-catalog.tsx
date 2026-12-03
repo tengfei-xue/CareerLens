@@ -231,25 +231,54 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading ? <Surface labelledBy="catalog-list-heading">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
           note={rows.length ? `共 ${rows.length} 项${cursor ? "，可继续加载" : ""}` : undefined} />
-        <div className="hidden grid-cols-[minmax(0,1fr)_104px_170px_84px] items-center gap-x-6 border-b border-line bg-surface-soft px-5 py-2 text-11 font-(--weight-section) tracking-[0.08em] text-ink-muted uppercase md:grid">
+        {!resultsOnly ? <div className="hidden grid-cols-[minmax(0,1fr)_104px_170px_84px] items-center gap-x-6 border-b border-line bg-surface-soft px-5 py-2 text-11 font-(--weight-section) tracking-[0.08em] text-ink-muted uppercase md:grid">
           <span>目标</span><span>状态</span><span>{resultsOnly ? "完成时间" : "创建时间"}</span><span>操作</span>
-        </div>
+        </div> : null}
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link></Button>}>
           {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "任务生成的内容会出现在这里；部分成果会保留其覆盖范围说明。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
-        {rows.length ? <ul className="m-0 list-none p-0">{shownRows.map((row) => {
+        {rows.length && resultsOnly ? <ul className="m-0 grid list-none gap-3 p-4 sm:grid-cols-2">
+          {shownRows.map((row) => {
+            const kindLabel = row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
+            const title = row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : kindLabel;
+            const href = row.report_available
+              ? taskLink(`/research/${row.task_id}/report`)
+              : taskLink(`/research/${row.task_id}`);
+            return <li key={row.task_id} className="group flex min-w-0 flex-col rounded-card border border-line bg-paper transition-colors hover:border-line-strong">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-4 pt-3.5 pb-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
+                  <span className="ml-auto flex flex-none items-center gap-1.5">
+                    <StatusLabel value={row.status} />
+                    {row.report_available && row.report_revision !== null
+                      ? <span className="text-11 tabular-nums text-ink-muted">v{row.report_revision}</span> : null}
+                  </span>
+                </div>
+                <Link className="block truncate text-14 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${row.goal}`}>{title}</Link>
+                <span className="line-clamp-2 text-12 leading-[1.6] text-ink-muted">{row.goal}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-line-quiet px-4 py-2.5">
+                <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                <Link className="inline-flex min-h-(--control-h) items-center text-13 font-(--weight-control) text-action no-underline hover:text-action-hover" href={href}>
+                  {row.report_available ? "阅读成果" : "任务详情"}
+                </Link>
+              </div>
+            </li>;
+          })}
+        </ul> : null}
+        {rows.length && !resultsOnly ? <ul className="m-0 list-none p-0">{shownRows.map((row) => {
           const kindLabel = row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
           const title = row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : kindLabel;
           const actionHref = row.report_available
             ? taskLink(`/research/${row.task_id}/report`)
-            : !resultsOnly && row.status === "failed"
+            : row.status === "failed"
               ? taskLink(`/research/${row.task_id}/recovery`)
               : taskLink(`/research/${row.task_id}`);
           const actionLabel = row.report_available
-            ? resultsOnly ? "阅读成果" : "查看成果"
-            : !resultsOnly && row.status === "failed" ? "中断与恢复" : "任务详情";
+            ? "查看成果"
+            : row.status === "failed" ? "中断与恢复" : "任务详情";
           return <li key={row.task_id} className="group grid grid-cols-[minmax(0,1fr)_104px_170px_84px] items-center gap-x-6 gap-y-2 border-b border-line-quiet px-5 py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)_auto] max-md:px-4">
             <div className="min-w-0">
               <Link className="block truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`)} title={`${title}｜${row.goal}`}>{title}</Link>

@@ -224,40 +224,16 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
         </div> : null}
       </Surface>
-      <section aria-labelledby="setup-after-pick-heading" className="min-w-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet pb-2">
-          <h2 className="m-0 text-12 font-(--weight-section) tracking-[0.06em] text-ink-muted uppercase" id="setup-after-pick-heading">选好岗位之后</h2>
-          <p className="m-0 text-12 text-ink-muted">一共三步，确认后才开始执行。需要一份已保存的 <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href="/profile">个人背景</Link>。</p>
-        </div>
-        <ol className="m-0 grid list-none gap-x-10 gap-y-3 p-0 pt-4 md:grid-cols-3">
-          {[
-            { step: "1", title: "设置产出与时间", detail: "勾选需要的成果，并选定单次任务的时间上限。" },
-            { step: "2", title: "确认任务方案", detail: "核对数据范围、引用的资料和费用上限。" },
-            { step: "3", title: "开始执行", detail: "方案确认后才开始执行，期间可以离开页面。" },
-          ].map((item) => (
-            <li className="flex min-w-0 gap-2.5" key={item.step}>
-              <span className="mt-px grid size-5 flex-none place-items-center rounded-full bg-surface-muted text-11 tabular-nums text-ink-secondary" aria-hidden="true">{item.step}</span>
-              <span className="min-w-0">
-                <strong className="block text-13 font-(--weight-control) text-ink">{item.title}</strong>
-                <span className="mt-0.5 block text-12 leading-[1.6] text-ink-secondary">{item.detail}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section aria-labelledby="setup-outputs-heading" className="min-w-0">
-        <div className="border-b border-line-quiet pb-2">
-          <h2 className="m-0 text-12 font-(--weight-section) tracking-[0.06em] text-ink-muted uppercase" id="setup-outputs-heading">这一步可以拿到</h2>
-        </div>
-        <ul className="m-0 grid list-none gap-x-10 gap-y-3 p-0 pt-4 md:grid-cols-3">
-          {PREPARATION_OUTPUTS.map((item) => (
-            <li className="min-w-0" key={item.id}>
-              <strong className="block text-13 font-(--weight-control) text-ink">{item.title}</strong>
-              <span className="mt-0.5 block text-12 leading-[1.6] text-ink-secondary">{item.detail}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line-quiet pt-3 text-12 text-ink-muted">
+        <span className="text-ink-secondary">选好岗位后</span>
+        <span aria-hidden="true">·</span>
+        <span>1 设置产出与时间</span>
+        <span aria-hidden="true">→</span>
+        <span>2 确认任务方案</span>
+        <span aria-hidden="true">→</span>
+        <span>3 开始执行</span>
+        <span className="ml-auto">需要一份已保存的 <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href="/profile">个人背景</Link></span>
+      </p>
     </div> : null}
     {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}

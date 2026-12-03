@@ -239,7 +239,7 @@ export default function MemoryPage() {
               hint="一条一件事，最多 500 字。"
               maxLength={500}
               required
-              rows={4}
+              rows={3}
               value={statement}
               placeholder="例如：用 FastAPI 做过两年后端服务"
               onChange={(event) => { setStatement(event.target.value); setConfirmed(false); }}
@@ -262,7 +262,7 @@ export default function MemoryPage() {
                 label="原文片段"
                 hint="片段必须包含完整的事实陈述。"
                 maxLength={1000}
-                rows={4}
+                rows={3}
                 value={excerpt}
                 onChange={(event) => { setExcerpt(event.target.value); setConfirmed(false); }}
               />
@@ -360,26 +360,26 @@ export default function MemoryPage() {
                   <Button variant="secondary" size="sm" type="button" disabled={busy || facts.length < 20} onClick={() => void perform(() => load(page + 1))}>下一页</Button>
                 </nav>
               ) : null}
-              <section className="mt-5 border-t border-line-quiet pt-4" aria-labelledby="memory-usage-heading">
-                <h3 id="memory-usage-heading" className="m-0 text-12 font-(--weight-section) tracking-[0.04em] text-ink-muted uppercase">记忆如何被使用</h3>
-                <ul className="m-0 mt-2 grid list-none gap-0 p-0">
-                  {[
-                    "每条记忆都由你手动确认后才保存，来源和确认时间都会保留。",
-                    "后续准备任务按需选用；选用记录写回这里，可随时核对。",
-                    "关闭复用只影响新任务，已确认的任务和报告不受影响。",
-                  ].map((line) => (
-                    <li className="border-b border-line-quiet py-2.5 text-12 leading-[1.65] text-ink-secondary last:border-b-0" key={line}>{line}</li>
-                  ))}
-                </ul>
-              </section>
-              <CapabilityGap>
-                关闭复用会阻止新的选用操作。已确认的任务不受影响。
-              </CapabilityGap>
               <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4 [overflow-wrap:anywhere] max-md:items-start">
                 <span className="text-13 text-ink-secondary">复用已确认的记忆</span>
                 <Switch label="复用已确认的记忆" checked={reuse?.enabled ?? false}
                   disabled={busy || !reuse} onChange={changeReuse} />
               </div>
+              <details className="mt-2 border-t border-line-quiet pt-2 text-12 text-ink-muted">
+                <summary className="w-fit cursor-pointer py-1 hover:text-ink">记忆如何被使用</summary>
+                <ul className="m-0 mt-1 grid list-none gap-0 p-0">
+                  {[
+                    "每条记忆都由你手动确认后才保存，来源和确认时间都会保留。",
+                    "后续准备任务按需选用；选用记录写回这里，可随时核对。",
+                    "关闭复用只影响新任务，已确认的任务和报告不受影响。",
+                  ].map((line) => (
+                    <li className="border-b border-line-quiet py-2 leading-[1.65] text-ink-secondary last:border-b-0" key={line}>{line}</li>
+                  ))}
+                </ul>
+                <CapabilityGap>
+                  关闭复用会阻止新的选用操作。已确认的任务不受影响。
+                </CapabilityGap>
+              </details>
               {reuseError ? <ErrorNotice actions={
                 <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
               }>{reuseError}</ErrorNotice> : null}

@@ -138,7 +138,7 @@ export default function ScheduleOverview() {
   })();
 
   return <div className="[&_p]:leading-[1.7]">
-    {weekDays.some((day) => day.count) ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
+    {weekDays.length ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
       {weekDays.map((day) => <button key={day.key} type="button" className={`flex min-w-0 flex-col gap-1 px-2 py-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/40 ${day.isToday ? "bg-action-tint" : "bg-paper hover:bg-surface-soft"}`} onClick={() => setTab("week")} aria-label={`${day.key} 周${day.label}，${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "无安排"}`}>
         <span className="flex items-baseline justify-between gap-1">
           <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>周{day.label}</span>

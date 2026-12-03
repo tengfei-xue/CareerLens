@@ -117,10 +117,10 @@ class ModelProcessing(PlanningModel):
 class ModelLimits(PlanningModel):
     request_limit: One
     input_ceiling: Positive
-    output_ceiling: Annotated[int, Field(ge=1, le=4096)]
+    output_ceiling: Annotated[int, Field(ge=1, le=8192)]
     payload_bytes: Annotated[int, Field(ge=1024, le=131072)]
     response_bytes: Annotated[int, Field(ge=1024, le=262144)]
-    network_deadline_seconds: Annotated[int, Field(ge=1, le=180)]
+    network_deadline_seconds: Annotated[int, Field(ge=1, le=300)]
 
 
 class ModelPrice(PlanningModel):
@@ -132,7 +132,7 @@ class ModelPrice(PlanningModel):
     fixed_micro: UInt
     rounding_rule: Literal["ceil_total_v1"]
     upper_bound_evidence_sha256: Sha
-    billing_output_ceiling: Annotated[int, Field(ge=1, le=4096)]
+    billing_output_ceiling: Annotated[int, Field(ge=1, le=8192)]
 
     def ledger_price(self, limits: ModelLimits) -> dict[str, object]:
         """Rebuild the complete original price, preserving its supplier output ceiling."""
@@ -179,19 +179,19 @@ class ConsentConfig(PlanningModel):
     prompt_version: Sha
     schema_sha256: Sha
     thinking: Literal["disabled", "medium"]
-    max_tokens: Annotated[int, Field(ge=1, le=4096)]
+    max_tokens: Annotated[int, Field(ge=1, le=8192)]
     max_request_bytes: Annotated[int, Field(ge=1024, le=131072)]
     max_response_bytes: Annotated[int, Field(ge=1024, le=262144)]
-    total_timeout_ms: Annotated[int, Field(ge=1000, le=180000, multiple_of=1000)]
+    total_timeout_ms: Annotated[int, Field(ge=1000, le=300000, multiple_of=1000)]
     connect_timeout_ms: Annotated[int, Field(ge=1, le=10000)]
-    io_timeout_ms: Annotated[int, Field(ge=1, le=120000)]
+    io_timeout_ms: Annotated[int, Field(ge=1, le=240000)]
     max_evidence: Annotated[int, Field(ge=1, le=20)]
     max_evidence_bytes: Annotated[int, Field(ge=1, le=16000)]
     max_total_evidence_bytes: Annotated[int, Field(ge=1, le=64000)]
     allow_network: Annotated[bool, BeforeValidator(_explicit_network_consent)]
     max_requests: One
     max_input_bytes: Annotated[int, Field(ge=1, le=131072)]
-    max_output_tokens: Annotated[int, Field(ge=1, le=4096)]
+    max_output_tokens: Annotated[int, Field(ge=1, le=8192)]
     payload_version: PayloadVersion
     payload_builder_sha256: Sha
     consent_version: Literal["model-consent-v1"]

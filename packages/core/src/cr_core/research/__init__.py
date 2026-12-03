@@ -12,6 +12,7 @@ from cr_core.research.tasks import (
     mark_run_finished,
     release_outbox,
     renew_lease,
+    renew_model_lease,
     request_cancel,
     request_pause,
     resume_task,
@@ -32,6 +33,7 @@ __all__ = [
     "request_pause",
     "resume_task",
     "renew_lease",
+    "renew_model_lease",
     "release_outbox",
     "submit_outbox",
 ]

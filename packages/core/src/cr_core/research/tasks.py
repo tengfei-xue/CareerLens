@@ -1058,9 +1058,14 @@ def assert_run_continues(
             and row.lease_owner == lease.owner
             and row.fencing_token == lease.fencing_token
         ):
+            # Never shorten an existing lease: the model ledger requires the
+            # lease to outlive the consent's network deadline plus a margin.
+            # A fixed 5-minute renewal silently broke every 300 s model run.
             renewed = session.execute(
                 text("""
-                UPDATE research_runs SET lease_until=now()+interval '5 minutes'
+                UPDATE research_runs SET lease_until=GREATEST(
+                    lease_until,
+                    now()+(CAST(:seconds AS integer) * interval '1 second'))
                 WHERE workspace_id=:workspace AND id=:run AND status='running'
                   AND lease_owner=:owner AND fencing_token=:token AND lease_until>now()
                 """),
@@ -1069,6 +1074,7 @@ def assert_run_continues(
                     "run": lease.run_id,
                     "owner": lease.owner,
                     "token": lease.fencing_token,
+                    "seconds": max(300, _model_lease_seconds(session, identity, lease.run_id)),
                 },
             ).rowcount
     if row is None or row.lease_owner != lease.owner or row.fencing_token != lease.fencing_token:
@@ -1521,6 +1527,27 @@ def dispatch_one(engine: Engine, identity: WorkspaceContext, send, *, owner: str
     return True
 
 
+def _model_lease_seconds(session, identity: WorkspaceContext, run_id: UUID) -> int:
+    """Run lease that always outlives the consented model network deadline.
+
+    ``cr_model_start_operation`` refuses to start when the lease ends before
+    ``total_timeout_ms + 5s``. Deriving the lease from the same consent keeps
+    the two layers consistent instead of hard-coding a value that silently
+    breaks every longer model call.
+    """
+    timeout_ms = session.scalar(
+        text(
+            """
+            SELECT (config_json->>'total_timeout_ms')::integer
+            FROM model_run_consents
+            WHERE workspace_id=:workspace AND run_id=:run
+            """
+        ),
+        {"workspace": identity.workspace_id, "run": run_id},
+    )
+    return max(240, (timeout_ms or 0) // 1000 + 60)
+
+
 def claim_run(
     engine: Engine,
     identity: WorkspaceContext,
@@ -1528,7 +1555,7 @@ def claim_run(
     owner: str,
     *,
     expected_task_id: UUID | None = None,
-    lease_seconds: int = 240,
+    lease_seconds: int | None = None,
     expected_generation: int | None = None,
     expected_resume_no: int = 0,
     expected_delivery_no: int = 0,
@@ -1540,6 +1567,8 @@ def claim_run(
     if type(expected_delivery_no) is not int or expected_delivery_no < 0:
         raise FencedRunError()
     with workspace_session(engine, identity) as session:
+        if lease_seconds is None:
+            lease_seconds = _model_lease_seconds(session, identity, run_id)
         task = session.execute(
             text("""
             SELECT t.cancel_requested,t.pause_requested,
@@ -1671,6 +1700,13 @@ def renew_lease(
         ).rowcount
     if count != 1:
         raise FencedRunError()
+
+
+def renew_model_lease(engine: Engine, identity: WorkspaceContext, lease: RunLease) -> None:
+    """Renew just before sending, so the lease covers the model deadline from now."""
+    with workspace_session(engine, identity, read_only=True) as session:
+        seconds = _model_lease_seconds(session, identity, lease.run_id)
+    renew_lease(engine, identity, lease, lease_seconds=seconds)
 
 
 def mark_run_finished(

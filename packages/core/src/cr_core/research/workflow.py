@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import tempfile
 import time
@@ -80,6 +81,8 @@ from cr_core.tenancy import (
     personal_data_started_at,
     workspace_session,
 )
+
+logger = logging.getLogger(__name__)
 
 PERMANENT_SOURCE_ERRORS = frozenset({"http_status_404", "http_status_410"})
 
@@ -764,6 +767,12 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
             if isinstance(exc, (GenerationError, SourceError, ResearchTaskError))
             else "research_failed"
         )
+        if code == "research_failed":
+            # Domain errors carry their own codes; anything else is a defect and
+            # must stay diagnosable without widening the client-facing payload.
+            logger.exception(
+                "research run failed with an unmapped %s", type(exc).__name__
+            )
         status = (
             "cancelled"
             if code == "task_cancelled"

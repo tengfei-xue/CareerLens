@@ -71,7 +71,12 @@ from cr_core.research.preparation_batch_adapter import (
 )
 from cr_core.research.preparation_context import load_preparation_context
 from cr_core.research.report import ReportDraft, ReportError, load_published_report
-from cr_core.research.tasks import ResearchTaskError, RunLease, assert_run_continues
+from cr_core.research.tasks import (
+    ResearchTaskError,
+    RunLease,
+    assert_run_continues,
+    renew_model_lease,
+)
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -894,6 +899,10 @@ class _V2GraphRuntime:
             return {}
 
         assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+        # Re-derive the lease immediately before the permit is taken: preparation
+        # and evidence sealing can consume the initial window, and the ledger
+        # rejects a start whose network deadline would outlive the lease.
+        renew_model_lease(self.engine, self.identity, self.lease)
         if self.prepared is None or self.prepared.operation_id != operation_id:
             (
                 self.prepared,

@@ -47,15 +47,17 @@ class GenerationConfig(Contract):
     allow_network: bool = False
     api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     model: Literal["deepseek-flash", "deepseek-ai/DeepSeek-V4.1-Flash"] = MODEL
-    max_tokens: int = Field(default=2048, ge=1, le=4096)
+    max_tokens: int = Field(default=2048, ge=1, le=8192)
     max_request_bytes: int = Field(default=65_536, ge=1024, le=131_072)
     max_response_bytes: int = Field(default=131_072, ge=1024, le=262_144)
     max_evidence: int = Field(default=20, ge=0, le=20)
     max_evidence_bytes: int = Field(default=16_000, ge=1, le=16_000)
     max_total_evidence_bytes: int = Field(default=48_000, ge=1, le=64_000)
     connect_timeout: float = Field(default=5.0, gt=0, le=10)
-    io_timeout: float = Field(default=10.0, gt=0, le=120)
-    total_timeout: float = Field(default=30.0, gt=0, le=180)
+    # Read waits are bounded by total_timeout; this only covers connect-pool
+    # and write phases, and must accept every value ConsentConfig allows.
+    io_timeout: float = Field(default=10.0, gt=0, le=240)
+    total_timeout: float = Field(default=30.0, gt=0, le=300)
 
     def tool_options(self) -> dict:
         if self.model == SILICONFLOW_MODEL:
@@ -71,7 +73,7 @@ class GenerationBudget(Contract):
 
     max_requests: int = Field(ge=0, le=1)
     max_input_bytes: int = Field(ge=0, le=131_072)
-    max_output_tokens: int = Field(ge=0, le=4096)
+    max_output_tokens: int = Field(ge=0, le=8192)
 
 
 class ModelCitation(Contract):

@@ -458,7 +458,7 @@ export default function PreparationScheduleWorkspace() {
             <Surface>
               <SurfaceHead
                 title="先定一个准备节奏"
-                note="选好起止日期与练习日，右侧会即时算出总量；确认预览后才会写入日程。"
+                note="选好起止日期与练习日，下方会即时算出总量；确认预览后才会写入日程。"
                 action={
                   <Button disabled={busy || !!emptyProblem} onClick={() => void requestPreview(emptyForm)}>
                     {busy ? "正在生成…" : "生成安排预览"}
@@ -467,7 +467,7 @@ export default function PreparationScheduleWorkspace() {
               />
               <div className="min-w-0">
                 <div className="grid min-w-0 content-start gap-5 px-6 py-6">
-                  <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="flex min-w-0 flex-col gap-1.5">
                       <span className="text-12 text-ink-secondary">开始日期</span>
                       <input

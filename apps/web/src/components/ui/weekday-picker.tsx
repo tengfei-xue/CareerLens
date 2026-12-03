@@ -12,9 +12,9 @@ const WEEKDAYS = [
   { day: 7, label: "日", name: "周日" },
 ] as const;
 
-/* One connected week strip: seven equal segments in a single frame.
-   Selected days take a tinted fill plus a bottom accent rule, so a five-day
-   week reads at a glance while the primary button keeps the only solid accent. */
+/* Compact day chips, left-aligned and sized to their labels. Selected days take
+   a tinted fill and a solid outline, so a working week reads at a glance while
+   the primary button keeps the only solid accent on the page. */
 export function WeekdayPicker({
   value,
   onChange,
@@ -27,12 +27,8 @@ export function WeekdayPicker({
   disabled?: boolean;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="grid w-full grid-cols-7 overflow-hidden rounded-control border border-line-strong bg-paper"
-    >
-      {WEEKDAYS.map((weekday, index) => {
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+      {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
         return (
           <button
@@ -42,13 +38,12 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "relative inline-flex h-10 min-w-0 items-center justify-center text-13 outline-none transition-colors",
-              index > 0 && "border-l border-line-quiet",
-              "focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action",
+              "inline-flex h-8 w-14 items-center justify-center rounded-control border text-13 outline-none transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
               "disabled:cursor-not-allowed disabled:opacity-50",
               active
-                ? "bg-action-tint font-(--weight-section) text-action-text after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-action"
-                : "text-ink-muted hover:bg-surface-soft hover:text-ink",
+                ? "border-action bg-action-tint font-(--weight-control) text-action-text hover:bg-action-tint-strong"
+                : "border-line-strong bg-paper text-ink-secondary hover:border-line-strong hover:bg-surface-soft hover:text-ink",
             )}
             onClick={() =>
               onChange(

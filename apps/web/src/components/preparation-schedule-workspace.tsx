@@ -755,9 +755,8 @@ export default function PreparationScheduleWorkspace() {
                       </div>
                     </div>
                     {tab === "pending" && pending > 0 ? (
-                      <div className="border-b border-line-quiet bg-surface-row p-4 px-5 text-13 leading-[1.7] max-md:px-4 [&_p]:my-2 [&_p]:text-ink-secondary">
-                        <strong>{pending} 项待安排</strong>
-                        <p>可为尚未接受的系统建议重新排期。已接受和手动调整的练习保留原安排。</p>
+                      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 py-2.5 max-md:px-4">
+                        <p className="m-0 text-12 leading-[1.6] text-ink-muted">已接受和手动调整的练习保留原安排；这里只重排尚未接受的建议。</p>
                         <Button variant="secondary" size="sm" disabled={busy || (!!config && roleFocusPending)} onClick={() => (config ? openPreview(config) : updateAvailability(initialAvailability(plan.today)))}>
                           {config ? (roleLoading ? "正在核对岗位上下文…" : "预览新安排") : "设置可投入时间"}
                         </Button>

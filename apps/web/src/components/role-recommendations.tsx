@@ -360,10 +360,11 @@ export default function RoleRecommendations({
           <FilterSelect label="岗位地区" value={location} onChange={(value) => { setLocation(value); filterChanged(); }} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
           <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个岗位</span>
         </> : null}
-        <p className="m-0 ml-auto flex flex-none flex-wrap items-center gap-x-2 text-12 text-ink-muted">
-          <span>{!ready || !intentReady ? "正在读取个人背景和求职方向…" : nowcoderStatus}</span>
-          {latestRun?.status === "partial" ? <span>· 本轮 {latestRun.scanned_count} 个可读 / {latestRun.skipped_count} 个未读</span> : null}
-        </p>
+        <span className="ml-auto flex flex-none items-center gap-2 text-12 text-ink-muted">
+          <span className={`size-1.5 rounded-full ${nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
+          {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
+          {latestRun?.status === "partial" ? <span className="tabular-nums">· {latestRun.scanned_count} 可读 / {latestRun.skipped_count} 未读</span> : null}
+        </span>
       </div>
       {currentRunActive ? <div className={NOTICE} role="status">
         <strong className="block mb-1 font-semibold">牛客岗位正在后台查找</strong>

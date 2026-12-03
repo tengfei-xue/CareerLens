@@ -394,7 +394,7 @@ function RolesWorkspace() {
           <aside className="grid min-w-0 gap-4 xl:sticky xl:top-[calc(var(--topbar-height)+24px)]" aria-label="已保存岗位">
             <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper">
               <div className="flex items-baseline justify-between gap-3 border-b border-line-quiet px-4 py-3">
-                <h2 className="m-0 text-14 font-(--weight-section) text-ink">我的岗位</h2>
+                <h2 className="m-0 text-14 font-(--weight-section) text-ink">已保存</h2>
                 <span className="text-12 tabular-nums text-ink-muted">{roles?.length ?? 0}</span>
               </div>
               {roles?.length ? <ul className="m-0 list-none p-0">

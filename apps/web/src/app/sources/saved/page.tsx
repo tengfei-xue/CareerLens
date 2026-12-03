@@ -20,7 +20,7 @@ type Draft = { id: string; revision: number; title: string; url: string; categor
   sourceId: string | null; sourceVersionId: string | null };
 
 const TOOLBAR = "mt-5 items-end max-md:gap-2 [&>div:nth-child(1)]:min-w-[200px] [&>div:nth-child(1)]:max-w-[480px] [&>div:nth-child(1)]:flex-[1_1_260px] max-md:[&>div:nth-child(1)]:basis-full max-md:[&>div:nth-child(1)]:max-w-none max-md:[&>select]:max-w-[42%] max-md:[&>div>select]:min-h-(--touch-min) max-md:[&>select]:min-h-(--touch-min)";
-const TAG_FILTER_INPUT = "h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-3 py-2 text-ink";
+const TAG_FILTER_INPUT = "h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-3 text-12 text-ink outline-none placeholder:text-ink-muted focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25";
 const BATCH_TOOLBAR = "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-4 py-3 max-md:[&>button]:min-h-(--touch-min)";
 const CONFLICT_LATEST_FIELD = "m-2 my-2 grid grid-cols-[100px_minmax(0,1fr)] gap-3 text-13 leading-normal [overflow-wrap:anywhere]";
 
@@ -233,9 +233,9 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }, { value: "file", label: "文件" }]} />
       <FilterSelect label="排序方式" value={sort} onChange={(value) => { setSort(value as ResourceSort); setOffset(0); }}
         options={[{ value: "updated_desc", label: "最近更新" }, { value: "title_asc", label: "标题升序" }, { value: "title_desc", label: "标题降序" }]} />
-      <label className="grid min-w-[150px] gap-1 text-12 text-ink-secondary"><span>按标签筛选</span><input aria-label="按标签筛选" className={TAG_FILTER_INPUT} value={tag}
+      <label className="min-w-[150px]"><span className="sr-only">按标签筛选</span><input aria-label="按标签筛选" className={TAG_FILTER_INPUT} value={tag}
         onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
-        maxLength={32} placeholder="输入标签" /></label>
+        maxLength={32} placeholder="按标签筛选" /></label>
       <ToolbarSpacer />
       <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
       <Button variant="ghost" type="button" onClick={() => open(undefined, false)}>写笔记</Button>

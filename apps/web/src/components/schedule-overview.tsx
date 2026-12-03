@@ -158,7 +158,7 @@ export default function ScheduleOverview() {
     {error ? <p role="alert">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
     {notice ? <p className="text-12 text-ink-muted" role="status">{notice}</p> : null}
     {!schedule && !error ? <LoadingRegion label="正在读取准备安排…" /> : null}
-    {schedule ? <div id="overview-schedule-actions" role="tabpanel" aria-labelledby={`overview-schedule-${tab}`} className="grid min-w-0 gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_248px] lg:items-start">
+    {schedule ? <div id="overview-schedule-actions" role="tabpanel" aria-labelledby={`overview-schedule-${tab}`} className={`grid min-w-0 gap-x-8 gap-y-4 lg:items-start ${weekCount ? "lg:grid-cols-[minmax(0,1fr)_248px]" : ""}`}>
       <div className="min-w-0">
       {visible.length ? <><ul className="list-none my-4 p-0">{visible.slice(0, 4).map((item) => <li key={item.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 border-b border-line-quiet py-3 [&_.text-12]:col-start-2">
         <span className={`inline-flex items-center gap-1 py-1 px-2 rounded-tag text-12 font-semibold leading-snug whitespace-nowrap before:content-[''] before:w-1.5 before:h-1.5 before:rounded-full before:bg-current ${item.status === "completed" ? "bg-success-tint text-success" : "bg-neutral-tint text-neutral"}`}>{statusLabels[item.status]}</span>
@@ -186,10 +186,10 @@ export default function ScheduleOverview() {
       </div>}
       {visible.length ? <div className="flex flex-wrap gap-x-5 gap-y-1 py-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link>{pending ? <Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href="/preparation?view=pending">{pending} 项待安排</Link> : null}</div> : null}
       </div>
-      <div className="min-w-0 border-t border-line-quiet pt-3 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+      {weekCount ? <div className="min-w-0 border-t border-line-quiet pt-3 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="m-0 text-12 font-(--weight-control) text-ink-muted">本周逐日</h3>
-          <span className="text-12 tabular-nums text-ink-muted">{weekCount ? `${weekCount} 项 · ${weekMinutes} 分钟` : "空"}</span>
+          <span className="text-12 tabular-nums text-ink-muted">{weekCount} 项 · {weekMinutes} 分钟</span>
         </div>
         <ol className="m-0 mt-2 list-none p-0">
           {weekDays.map((day) => <li key={day.key} className={`flex items-baseline justify-between gap-3 border-t border-line-quiet py-2 first:border-t-0 ${day.isToday ? "text-ink" : "text-ink-secondary"}`}>
@@ -197,7 +197,7 @@ export default function ScheduleOverview() {
             <span className={`text-12 tabular-nums ${day.minutes ? "text-ink" : "text-ink-muted"}`}>{day.count ? `${day.count} 项 · ${day.minutes} 分钟` : "—"}</span>
           </li>)}
         </ol>
-      </div>
+      </div> : null}
     </div> : null}
     <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={() => finishing && void recordFeedback(finishing, "complete")}>
       <p>{finishing?.title}</p>

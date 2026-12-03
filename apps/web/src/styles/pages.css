@@ -2097,14 +2097,13 @@
 .review-focus-summary span { color: var(--ink-secondary); font-size: var(--text-12); }
 .review-focus-summary strong { color: var(--ink); font-size: var(--text-16); font-weight: var(--weight-section); overflow-wrap: anywhere; }
 .review-focus-summary small { color: var(--ink-muted); font-size: var(--text-12); }
-.review-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: var(--space-6) 0 var(--space-3); }
+.review-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-3); }
 .review-section-head h2 { margin: 0; color: var(--ink); font-size: var(--text-16); font-weight: var(--weight-section); }
 .review-section-head > span { color: var(--ink-muted); font-size: var(--text-12); }
 .review-arrangement { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
 .review-arrangement th { padding: var(--space-2) var(--space-3); color: var(--ink-secondary); font-size: var(--text-12); font-weight: var(--weight-control); text-align: left; border-block: 1px solid var(--line); }
-.review-arrangement th:first-child { width: 42%; padding-left: 0; }
-.review-arrangement th:nth-child(2) { width: 34%; }
-.review-arrangement th:last-child { width: 24%; padding-right: 0; }
+.review-arrangement th:first-child { width: 58%; padding-left: 0; }
+.review-arrangement th:last-child { width: 42%; padding-right: 0; }
 .review-arrangement td { padding: var(--space-3) var(--space-3); border-bottom: 1px solid var(--line-quiet); vertical-align: top; color: var(--ink-secondary); font-size: var(--text-13); overflow-wrap: anywhere; line-height: 1.6; }
 .review-arrangement td:first-child { padding-left: 0; }
 .review-arrangement td:last-child { padding-right: 0; }

@@ -15,11 +15,9 @@ import { preparationPlanErrorMessage } from "../../lib/preparation-plan-error";
 import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlanReceipt } from "../../lib/roles-api";
 
 /* Flat reading surface: the review sheet is the page, not another boxed card. */
-const FOCUS_SUMMARY = "grid gap-1 p-0 bg-transparent text-inherit [&>svg]:hidden [&_span]:text-ink-muted [&_small]:text-ink-muted";
 const DECISION_TOP = "mt-5 mb-0 border-t border-b border-line py-0 [&_.review-decision]:mt-0 [&_.review-decision]:pt-4 [&_.review-decision]:pb-4";
-const SECTION_HEAD = "mt-8 items-center border-t border-line pt-5 max-md:flex-col max-md:items-start";
+const SECTION_HEAD = "mt-0 items-center border-t border-line pt-5 max-md:flex-col max-md:items-start";
 const ARRANGEMENT = "review-arrangement [&_th]:border-y-0 [&_th]:px-0 [&_th]:text-ink-muted [&_th]:font-(--weight-section) [&_td]:px-0 [&_td]:text-ink-secondary";
-const SETTINGS_SUMMARY = "review-settings-summary mt-5 grid items-center gap-5 border-b border-line py-4 max-md:grid-cols-2 min-md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] min-lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]";
 const LIMIT_NOTE = "review-limit-note mt-3 mb-0 flex items-start gap-2 text-12 leading-[1.6] text-ink-secondary [&_svg]:mt-1 [&_svg]:text-ink-muted";
 const SOURCE_DETAILS = "review-source-details mt-3 text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:font-(--weight-section) [&_summary]:text-ink-secondary";
 
@@ -167,6 +165,12 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       </div>
       <h1 className="mt-4 mb-0 text-32 leading-[1.15] font-(--weight-title) tracking-[-0.015em] max-md:text-24">{needsQuestions ? "完善面试准备方案" : pending ? "确认任务方案" : confirmed ? "任务方案" : "已取消的任务方案"}</h1>
       <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink-secondary">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""} · 方案第 {plan.snapshot.plan.revision} 版 · {pending ? "待确认" : confirmed ? "已确认" : "已取消"}</p>
+      <dl className="mt-4 mb-0 flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-4 text-12">
+        <div className="flex items-baseline gap-2"><dt className="text-ink-muted">产出</dt><dd className="m-0 text-ink">{selectedNames.join("、")}</dd></div>
+        <div className="flex items-baseline gap-2"><dt className="text-ink-muted">时长上限</dt><dd className="m-0 text-ink">{binding.time_budget_seconds / 60} 分钟</dd></div>
+        <div className="flex items-baseline gap-2"><dt className="text-ink-muted">岗位要求</dt><dd className="m-0 text-ink">{focus.length} 项</dd></div>
+        {pending ? <Link href={editHref} className="ml-auto text-12 text-action no-underline hover:underline">修改设置</Link> : null}
+      </dl>
     </header>
     {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
     {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : rebindable ? "这版方案需要重新授权" : "方案读取未完成"}
@@ -183,18 +187,12 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     {!loading && draft && needsQuestions ? <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
       runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} /> : null}
     {!loading && draft && !needsQuestions ? <section className="min-w-0" aria-label="本次任务方案">
-      <div className={`review-focus-summary ${FOCUS_SUMMARY}`}><Icon name="briefcase" size={22} /><div><span>本次准备重点</span>
-        <strong>{focus.length ? focus.slice(0, 3).map((item) => item.role_requirement).join("；") : plan.snapshot.request.job.title}</strong>
-        {focus.length > 3 ? <small>共 {focus.length} 项岗位要求，详见任务安排</small> : null}</div></div>
-      <div className={`review-section-head ${SECTION_HEAD}`}><h2>任务安排</h2><span>{focus.length} 项岗位要求</span></div>
-      <table className={ARRANGEMENT}><thead><tr><th scope="col">准备重点</th><th scope="col">处理方式</th></tr></thead>
+      <div className={`review-section-head ${SECTION_HEAD}`}><h2>这次会准备什么</h2><span>共 {focus.length} 项岗位要求</span></div>
+      <table className={ARRANGEMENT}><thead><tr><th scope="col">岗位要求</th><th scope="col">你的背景</th></tr></thead>
         <tbody>{visible.map((item) => <tr key={item.line}><td data-label="准备重点"><strong>{item.role_requirement}</strong>
-          <small>{item.status === "related_background" ? `相关经历：${item.related_background.map((entry) => entry.title).join("、")}` : "背景暂未提到，保留为待了解内容"}</small></td>
-          <td data-label="处理方式">{modelConsent ? "结合背景与资料生成准备建议" : "关联资料并整理练习步骤"}</td></tr>)}</tbody></table>
+          </td>
+          <td data-label="你的背景">{item.status === "related_background" ? `有相关经历：${item.related_background.map((entry) => entry.title).join("、")}` : "背景暂未提到，保留为待了解内容"}</td></tr>)}</tbody></table>
       {focus.length > 4 ? <button className="link-action review-expand" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项安排`}</button> : null}
-      <div className={SETTINGS_SUMMARY}><div><Icon name="file" size={17} /><span><small>选择的产出</small><strong>{selectedNames.join("、")}</strong></span></div>
-        <div><Icon name="clock" size={17} /><span><small>本次任务时长上限</small><strong>{binding.time_budget_seconds / 60} 分钟</strong></span></div>
-        {pending ? <Link href={editHref} className="review-edit">修改设置<Icon name="chevron" size={13} /></Link> : null}</div>
       <p className={LIMIT_NOTE}><Icon name="info" size={15} />{modelConsent ? "本次由 AI 结合个人背景生成面试准备建议，不作为能力测评。背景未提到不代表你不会，建议与参考资料需自行核对。" : "本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。"}</p>
       {pending ? <div className={`review-decision ${DECISION_TOP}`}>
         <div className="review-consent-line"><label><input type="checkbox" checked={consent === consentKey}

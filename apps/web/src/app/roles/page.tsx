@@ -389,19 +389,6 @@ function RolesWorkspace() {
             onAdd={() => openDraft()}
             onSaved={() => setRefresh((value) => value + 1)}
           />
-          {roles?.length ? <Surface labelledBy="recent-roles-title">
-            <SurfaceHead id="recent-roles-title" title={<>最近添加的岗位<span className="ml-2 text-12 font-normal text-ink-muted tabular-nums">{roles.length}</span></>}
-              action={<Button variant="link" type="button" onClick={() => setTab("saved")}>查看全部</Button>} />
-            <ul className="m-0 list-none p-0">
-              {roles.slice(0, 5).map((role) => <li key={role.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 border-b border-line-quiet px-5 py-2.5 last:border-b-0 max-md:px-4">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  <Link className="truncate text-13 text-ink hover:text-action hover:underline" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>
-                  <span className="text-12 text-ink-muted">{role.company || "公司未填写"}{role.location ? ` · ${role.location}` : ""}</span>
-                </div>
-                <Button variant="link" size="sm" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置准备</Link></Button>
-              </li>)}
-            </ul>
-          </Surface> : null}
         </div>
       ) : (
         <div>

@@ -76,8 +76,10 @@ export default function OverviewPage() {
   const waitingRest = Math.max(0, waitingOpen.length - waiting.length);
   const results = overview?.results ?? [];
   // 重复发起会产生同名成果；列表按目标去重，保留最新一条。
+  // 最近一次准备已单独占一块，成果列表里不再重复同一条。
   const recentResults = results.filter((row, index) =>
-    results.findIndex((other) => other.goal.trim() === row.goal.trim()) === index).slice(0, 4);
+    results.findIndex((other) => other.goal.trim() === row.goal.trim()) === index
+    && row.goal.trim() !== current?.goal.trim()).slice(0, 4);
 
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-[960px] gap-5 *:min-w-0">
@@ -154,28 +156,21 @@ export default function OverviewPage() {
                 </div>
               </Surface> : null}
 
-              <Surface labelledBy="overview-results-heading">
+              {recentResults.length ? <Surface labelledBy="overview-results-heading">
                 <SurfaceHead id="overview-results-heading" title="最近成果"
                   action={<Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/results">全部成果<Icon name="chevron" size={13} /></Link>} />
-                {recentResults.length ? (
-                  <ul className="m-0 list-none p-0">
-                    {recentResults.map((row) => (
-                      <li className="group border-b border-line-quiet last:border-b-0" key={row.task_id}>
-                        <Link className="flex min-w-0 items-center gap-4 px-5 py-3 no-underline max-md:px-4" href={`/research/${row.task_id}/report`}>
-                          <span className="min-w-0 flex-1 truncate text-14 font-(--weight-control) text-ink group-hover:text-action">{row.goal}</span>
-                          <StatusLabel value={row.status} />
-                          <span className="w-20 flex-none text-right text-12 tabular-nums text-ink-muted">{when(row.updated_at).slice(0, 10)}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="px-5 py-4 max-md:px-4">
-                    <p className="m-0 text-13 leading-[1.6] text-ink-secondary">还没有准备成果。完成一次准备后，报告会出现在这里。</p>
-                    <Button className="mt-3" size="sm" asChild><Link href="/research/new">新建准备</Link></Button>
-                  </div>
-                )}
-              </Surface>
+                <ul className="m-0 list-none p-0">
+                  {recentResults.map((row) => (
+                    <li className="group border-b border-line-quiet last:border-b-0" key={row.task_id}>
+                      <Link className="flex min-w-0 items-center gap-4 px-5 py-3 no-underline max-md:px-4" href={`/research/${row.task_id}/report`}>
+                        <span className="min-w-0 flex-1 truncate text-14 font-(--weight-control) text-ink group-hover:text-action">{row.goal}</span>
+                        <StatusLabel value={row.status} />
+                        <span className="w-20 flex-none text-right text-12 tabular-nums text-ink-muted">{when(row.updated_at).slice(0, 10)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Surface> : null}
             </div>
           </div>
         </div>

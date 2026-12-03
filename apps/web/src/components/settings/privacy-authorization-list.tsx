@@ -233,9 +233,9 @@ export default function PrivacyAuthorizationList() {
       </li>)}
     </ol> : null}
     {!expanded && items.length > PREVIEW_COUNT ? <Button variant="ghost" size="sm" className="mt-4"
-      aria-expanded={false} onClick={() => setExpanded(true)}>查看全部授权记录（共 {items.length} 条）</Button> : null}
+      aria-expanded={false} onClick={() => setExpanded(true)}>展开其余 {items.length - PREVIEW_COUNT} 条</Button> : null}
     {items.length ? <div className="flex items-center justify-between gap-4 border-t border-line-quiet pt-4 max-[720px]:flex-col max-[720px]:items-stretch">
-      <span className="tiny muted">{nextOffset === null ? `已显示全部 ${items.length} 条记录` : `已显示 ${items.length} 条记录`}</span>
+      <span className="tiny muted">{nextOffset === null ? `共 ${items.length} 条记录` : `已显示 ${items.length} 条，还有更早的记录`}</span>
       {nextOffset !== null ? <Button variant="secondary" disabled={loading}
         onClick={() => void load(nextOffset, true)}>{loading ? "正在加载…" : "加载更多"}</Button> : null}
     </div> : null}

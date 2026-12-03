@@ -32,7 +32,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         <summary aria-label="管理员导航菜单" className="flex cursor-pointer list-none items-center gap-2 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"><Icon name="menu" />导航</summary>
         <nav className="absolute left-0 top-full z-25 w-55 rounded-control bg-sidebar p-2 text-sidebar-ink shadow-(--shadow-float)" aria-label="管理员移动导航">{links}<Link className="flex min-h-(--touch-min) items-center gap-3 rounded-control px-2 py-2 no-underline hover:bg-sidebar-hover" href="/">返回个人工作区</Link></nav>
       </details>
-      <div className="flex items-center gap-2 text-14 max-md:gap-1 max-md:text-12"><Link className="text-inherit no-underline max-md:hidden" href="/admin/operations">管理员控制台</Link><span className="text-line-strong max-md:hidden" aria-hidden="true">/</span><span>{current}</span></div>
+      <div className="flex items-center gap-2 text-14 max-md:gap-1 max-md:text-12"><Link className="text-inherit no-underline max-md:hidden" href="/admin/operations">管理员控制台</Link><span className="text-ink-muted max-md:hidden" aria-hidden="true">/</span><span>{current}</span></div>
       <span className="text-13 text-ink-secondary max-md:hidden">当前工作区</span>
     </header><main className="mx-auto w-full max-w-(--measure-admin-page) flex-1 px-(--content-pad) pb-12 pt-6 max-lg:px-6 max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1}>{children}</main></div>
   </div>;

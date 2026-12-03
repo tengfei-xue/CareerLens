@@ -8,6 +8,12 @@ export function preparationPlanErrorMessage(error: unknown): string {
     if (error.code === "PLAN_AUTHORIZATION_DENIED") {
       return "当前模型授权已暂停，无法确认本版方案。方案与回答已保留，请联系维护者核对授权状态。";
     }
+    if (error.code === "MODEL_QUOTA_EXCEEDED") {
+      return "本次模型额度已用完，无法开始执行。方案与回答已保留，请联系维护者补充额度后重新确认。";
+    }
+    if (error.code === "INTERACTION_ANSWERS_REQUIRED") {
+      return "还有待补充的岗位要求没有回答，回答后才能确认本版方案。";
+    }
     if (error.status === 409) return "方案版本或状态已变化，请重新读取并审阅后再确认。";
     if (error.status === 404) return "当前方案已不可用，请返回准备任务检查。";
     if (error.status === 403) return "当前账号没有执行这项操作的权限，方案与回答已保留。";

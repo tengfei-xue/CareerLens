@@ -20,6 +20,7 @@ const SECTION_HEAD = "mt-0 items-center border-t border-line pt-5 max-md:flex-co
 const ARRANGEMENT = "review-arrangement [&_th]:border-y-0 [&_th]:px-0 [&_th]:text-ink-muted [&_th]:font-(--weight-section) [&_td]:px-0 [&_td]:text-ink-secondary";
 const LIMIT_NOTE = "review-limit-note mt-3 mb-0 flex items-start gap-2 text-12 leading-[1.6] text-ink-secondary [&_svg]:mt-1 [&_svg]:text-ink-muted";
 const SOURCE_DETAILS = "review-source-details mt-3 text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:font-(--weight-section) [&_summary]:text-ink-secondary";
+const REBINDABLE_CODES = new Set(["PLAN_AUTHORIZATION_DENIED", "MODEL_QUOTA_EXCEEDED"]);
 
 export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersSaved }: {
   initialPlan: PreparationExecutionPlan; onTrack: (id: string) => void; onAnswersSaved: () => void;
@@ -118,7 +119,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     } catch (cause) {
       if (alive.current) {
         setError(preparationPlanErrorMessage(cause));
-        setRebindable(cause instanceof ApiError && cause.code === "PLAN_AUTHORIZATION_DENIED");
+        setRebindable(cause instanceof ApiError && REBINDABLE_CODES.has(cause.code ?? ""));
       }
     } finally { busyRef.current = false; if (alive.current) setBusy(false); }
   }
@@ -144,7 +145,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         if (latest && latest.snapshot.plan.status !== "confirmed" && alive.current &&
             !confirmationStillUnknown(uncertainAttempt.current, latest)) {
           setError(preparationPlanErrorMessage(cause));
-          setRebindable(cause instanceof ApiError && cause.code === "PLAN_AUTHORIZATION_DENIED");
+          setRebindable(cause instanceof ApiError && REBINDABLE_CODES.has(cause.code ?? ""));
         }
       } catch {
         if (alive.current) setError("确认结果暂时无法核实。请先重新读取当前状态，再决定下一步，避免重复提交。");

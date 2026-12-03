@@ -12,30 +12,25 @@ const WEEKDAYS = [
   { day: 7, label: "日", name: "周日" },
 ] as const;
 
-/* Repeat-on-days control as a segmented week strip: the seven days share one
-   container and selected days fill their segment, so the row reads as a single
-   control rather than seven loose characters. */
+/* Repeat-on-days control as seven independent day buttons. A filled circle
+   marks an active day; the open ring keeps the inactive days legible without
+   drawing a second container around the group. */
 export function WeekdayPicker({
   value,
   onChange,
   label,
   disabled = false,
-  stretch = false,
 }: {
   value: number[];
   onChange: (next: number[]) => void;
   label: string;
   disabled?: boolean;
-  stretch?: boolean;
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={cn(
-        "flex items-stretch gap-0.5 rounded-control border border-line-strong bg-surface-muted p-0.5",
-        stretch ? "w-full" : "w-fit",
-      )}
+      className="flex items-center gap-1.5"
     >
       {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
@@ -47,12 +42,12 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "inline-flex h-8 min-w-9 flex-1 items-center justify-center rounded-[4px] text-13 tabular-nums outline-none transition-colors",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action",
+              "inline-flex size-9 items-center justify-center rounded-full text-13 tabular-nums outline-none transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
               "disabled:cursor-not-allowed disabled:opacity-50",
               active
-                ? "bg-paper font-(--weight-section) text-ink shadow-(--shadow-card) ring-1 ring-line"
-                : "text-ink-muted hover:bg-paper/60 hover:text-ink",
+                ? "bg-action-tint font-(--weight-section) text-action-text ring-1 ring-action/25"
+                : "text-ink-muted hover:bg-surface-muted hover:text-ink",
             )}
             onClick={() =>
               onChange(

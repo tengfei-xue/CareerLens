@@ -244,7 +244,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     }
   }
 
-  return <section className="mt-5 min-w-0" aria-label="为目标岗位查找学习资料">
+  return <section className="min-w-0" aria-label="为目标岗位查找学习资料">
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" /> : null}
     {roles?.length === 0 ? <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
       <div className="min-w-0 max-w-[60ch]">
@@ -253,7 +253,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </div>
       <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
     </div> : null}
-    {roles && roles.length > 0 ? <div className="mt-3 grid items-end gap-3 border-t border-line-quiet pt-4 [grid-template-columns:minmax(0,3fr)_minmax(0,2fr)_auto]">
+    {roles && roles.length > 0 ? <div className="grid items-end gap-3 [grid-template-columns:minmax(0,3fr)_minmax(0,2fr)_auto]">
       <SelectField label="目标岗位" className="min-h-(--touch-min)" value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </SelectField>

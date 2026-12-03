@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/shadcn/button";
 import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
-import WorkspaceEmpty from "../../components/ui/workspace-empty";
 import StatusLabel from "../../components/ui/status";
 import { fetchDiagnosticSessions, type DiagnosticList } from "../../lib/diagnostic-api";
 
@@ -54,29 +53,35 @@ export default function DiagnosticsPage() {
       actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button> : undefined} />
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
-      items.length === 0 ? <WorkspaceEmpty
-        title="还没有诊断记录"
-        description="选一个目标岗位，系统会把它拆成一条条要求，与你已保存的经历逐条对照，指出有依据的部分和仍需补齐的部分。"
-        action={<Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>}
-        secondary={<Button variant="link" asChild><Link href="/roles">先看目标岗位</Link></Button>}
-        aside={
-          <ol className="m-0 list-none p-0">
-            {[
-              ["01", "挑一个目标岗位", "从已保存的岗位里选，或按方向查找一个牛客公开岗位。"],
-              ["02", "逐条对照经历", "每条要求旁边标明你的经历中是否有可用依据。"],
-              ["03", "带走缺口清单", "列出仍需补齐的能力，并给出可以准备的方向。"],
-            ].map(([step, title, detail]) => (
-              <li key={step} className="grid grid-cols-[32px_minmax(0,1fr)] items-baseline gap-x-4 border-t border-line-quiet py-3.5">
+      items.length === 0 ? <div className="min-w-0 border-t border-line pt-8">
+        <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-4">
+          <div className="min-w-0 max-w-[62ch]">
+            <h2 className="m-0 text-20 leading-[1.35] font-(--weight-title) text-ink">还没有诊断记录</h2>
+            <p className="m-0 mt-2.5 text-13 leading-[1.7] text-ink-secondary">
+              选一个目标岗位，系统会把它拆成一条条要求，与你已保存的经历逐条对照，指出有依据的部分和仍需补齐的部分。
+            </p>
+          </div>
+          <div className="flex flex-none flex-wrap items-center gap-x-5 gap-y-2">
+            <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
+            <Button variant="link" asChild><Link href="/roles">先看目标岗位</Link></Button>
+          </div>
+        </div>
+        <ol className="m-0 mt-8 grid list-none gap-0 p-0 lg:grid-cols-3">
+          {[
+            ["01", "挑一个目标岗位", "从已保存的岗位里选，或按方向查找一个牛客公开岗位。"],
+            ["02", "逐条对照经历", "每条要求旁边标明你的经历中是否有可用依据。"],
+            ["03", "带走缺口清单", "列出仍需补齐的能力，并给出可以准备的方向。"],
+          ].map(([step, title, detail]) => (
+            <li key={step} className="min-w-0 border-t border-line px-0 py-4 lg:px-5 lg:first:pl-0 lg:last:pr-0">
+              <div className="flex items-baseline gap-3">
                 <span className="text-11 tabular-nums text-ink-muted">{step}</span>
-                <div className="min-w-0">
-                  <p className="m-0 text-13 font-(--weight-control) text-ink">{title}</p>
-                  <p className="m-0 mt-1 text-12 leading-[1.65] text-ink-secondary">{detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        }
-      /> :
+                <p className="m-0 text-13 font-(--weight-control) text-ink">{title}</p>
+              </div>
+              <p className="m-0 mt-1.5 text-12 leading-[1.65] text-ink-secondary">{detail}</p>
+            </li>
+          ))}
+        </ol>
+      </div> :
       <Surface labelledBy="diagnostics-table-heading">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3 max-md:px-4">
           <span className="text-13 font-(--weight-section)" id="diagnostics-table-heading">全部诊断</span>

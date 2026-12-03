@@ -12,9 +12,9 @@ const WEEKDAYS = [
   { day: 7, label: "日", name: "周日" },
 ] as const;
 
-/* Repeat-on-days control as a segmented switch: one neutral track, the selected
-   day raised to a white chip. Five active days therefore read as "chosen", not
-   as five filled buttons competing with the page's single primary action. */
+/* Repeat-on-days control as a week strip: days are plain letters, a short rule
+   under the letter marks the selected ones. Five practice days therefore read
+   as one continuous week instead of five filled chips. */
 export function WeekdayPicker({
   value,
   onChange,
@@ -32,10 +32,7 @@ export function WeekdayPicker({
     <div
       role="group"
       aria-label={label}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-control bg-surface-muted p-1",
-        stretch ? "w-full" : "w-fit",
-      )}
+      className={cn("flex items-center gap-1", stretch ? "w-full" : "w-fit")}
     >
       {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
@@ -47,13 +44,13 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "inline-flex h-9 items-center justify-center rounded-[5px] text-13 outline-none transition-colors",
-              stretch ? "flex-1" : "w-8",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action",
+              "relative inline-flex h-9 w-8 flex-none items-center justify-center rounded-[4px] text-13 outline-none transition-colors",
+              "after:absolute after:bottom-1 after:left-1/2 after:h-[2px] after:w-4 after:-translate-x-1/2 after:rounded-full after:transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
               "disabled:cursor-not-allowed disabled:opacity-50",
               active
-                ? "bg-paper font-(--weight-section) text-ink shadow-[0_1px_2px_rgba(24,28,26,0.10)]"
-                : "text-ink-muted hover:text-ink",
+                ? "font-(--weight-section) text-ink after:bg-action"
+                : "text-ink-muted after:bg-transparent hover:bg-surface-row hover:text-ink",
             )}
             onClick={() =>
               onChange(

@@ -46,7 +46,7 @@ export function Surface({ children, className, labelledBy, id, as: Tag = "sectio
     <Tag
       id={id}
       aria-labelledby={labelledBy}
-      className={cn("min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-(--shadow-card)", className)}
+      className={cn("min-w-0 overflow-hidden rounded-card border border-line bg-paper", className)}
     >
       {children}
     </Tag>

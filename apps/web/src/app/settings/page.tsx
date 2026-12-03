@@ -103,7 +103,7 @@ export default function SettingsPage() {
       <div className="flex flex-col items-end gap-1.5 max-[720px]:items-start">
         <div className="flex items-center gap-2">
           <Button type="submit" form="preferences-form" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
-          <Button variant="secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</Button>
+          <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</Button>
         </div>
         <span className={"text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status" aria-live="polite">{saveState}</span>
       </div>
@@ -125,10 +125,7 @@ export default function SettingsPage() {
           </div>
         </section>
         <section className={SECTION + " border-b border-line-quiet"} aria-labelledby="notifications-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h2 id="notifications-heading" className="m-0">任务提醒</h2>
-            <p className="m-0 text-12 text-ink-muted">只在工作台显示，不发送站外通知</p>
-          </div>
+          <h2 id="notifications-heading" className="m-0">任务提醒</h2>
           <div className={ROW}>
             <span className={ROW_LABEL} id="task-reminders-label">提醒我</span>
             <div className="min-w-0">

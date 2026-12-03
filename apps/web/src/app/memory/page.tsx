@@ -304,8 +304,8 @@ export default function MemoryPage() {
       ) : null}
 
       {!disabled ? (
-        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] [&>*]:min-w-0">
-          <Surface labelledBy="memory-facts-heading">
+        <div className={`grid min-w-0 items-start gap-5 [&>*]:min-w-0 ${isEmpty ? "max-w-[620px]" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]"}`}>
+          <Surface labelledBy="memory-facts-heading" className={isEmpty ? "order-2" : undefined}>
             <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
               note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}
               action={<Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>} />
@@ -387,7 +387,7 @@ export default function MemoryPage() {
               }>{reuseError}</ErrorNotice> : null}
             </div>
           </Surface>
-          <div>{editor}</div>
+          <div className={isEmpty ? "order-1" : undefined}>{editor}</div>
         </div>
       ) : null}
       {!disabled && loaded ? (

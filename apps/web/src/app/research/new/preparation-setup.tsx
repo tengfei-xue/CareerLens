@@ -199,6 +199,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <div className="grid min-w-0 gap-5">
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
       <Surface labelledBy="setup-pick-role" className="min-w-0">
         <SurfaceHead id="setup-pick-role" title="选择一个目标岗位" note={roleChoices && roleChoices.filter((item) => !item.archived).length ? `${roleChoices.filter((item) => !item.archived).length} 个可用岗位，选定后开始设置本次准备` : "岗位是这次准备的依据"}
           action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
@@ -224,16 +225,28 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
         </div> : null}
       </Surface>
-      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line-quiet pt-3 text-12 text-ink-muted">
-        <span className="text-ink-secondary">选好岗位后</span>
-        <span aria-hidden="true">·</span>
-        <span>1 设置产出与时间</span>
-        <span aria-hidden="true">→</span>
-        <span>2 确认任务方案</span>
-        <span aria-hidden="true">→</span>
-        <span>3 开始执行</span>
-        <span className="ml-auto">需要一份已保存的 <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href="/profile">个人背景</Link></span>
-      </p>
+        <Surface labelledBy="setup-flow-heading" className="self-start">
+          <SurfaceHead id="setup-flow-heading" title="接下来会发生什么" />
+          <ol className="m-0 grid list-none gap-0 p-0">
+            {[
+              ["选产出与时长", "决定要能力差距报告还是面试清单，以及单次任务的时间上限。"],
+              ["确认任务方案", "系统给出数据范围与费用上限，确认后才会开始执行。"],
+              ["生成准备成果", "按岗位要求逐条对照个人背景，产出可回看的报告。"],
+            ].map(([title, detail], index) => (
+              <li key={title} className="flex min-w-0 items-start gap-3 border-b border-line-quiet px-5 py-3 last:border-b-0">
+                <span className="mt-0.5 grid size-5 flex-none place-items-center rounded-full bg-surface-muted text-11 tabular-nums text-ink-secondary" aria-hidden="true">{index + 1}</span>
+                <span className="min-w-0">
+                  <strong className="block text-13 font-(--weight-control) text-ink">{title}</strong>
+                  <span className="mt-0.5 block text-12 leading-[1.6] text-ink-secondary">{detail}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="m-0 border-t border-line-quiet px-5 py-3 text-12 leading-[1.6] text-ink-muted">
+            需要一份已保存的 <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href="/profile">个人背景</Link>。
+          </p>
+        </Surface>
+      </div>
     </div> : null}
     {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}

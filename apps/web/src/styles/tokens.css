@@ -44,12 +44,12 @@
   --color-neutral: #5f6b65;
   --color-neutral-tint: #edf0ef;
 
-  /* Color — sidebar (dark rail) */
-  --color-sidebar: #f1f1ee;
+  /* Color — sidebar (light rail, brighter than the canvas) */
+  --color-sidebar: #ffffff;
   --color-sidebar-ink: #1d1f22;
   --color-sidebar-muted: #5c5f66;
-  --color-sidebar-active: #ffffff;
-  --color-sidebar-hover: #e8e8e4;
+  --color-sidebar-active: #eaf3ef;
+  --color-sidebar-hover: #f4f4f0;
   --color-sidebar-line: #e4e4df;
 
   /* Accent pill */

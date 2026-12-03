@@ -69,9 +69,15 @@ export default function OverviewPage() {
   const current = overview?.current;
   const action = current ? primaryAction(current) : null;
   const waitingAll = overview?.waiting ?? [];
-  const waiting = dedupeWaiting(waitingAll, current?.task_id).slice(0, 5);
-  const waitingRest = Math.max(0, dedupeWaiting(waitingAll, current?.task_id).length - waiting.length);
+  // 同一目标的旧任务也会出现在待处理里，与上方"最近一次准备"重复；按目标一并排除。
+  const waitingOpen = dedupeWaiting(waitingAll, current?.task_id)
+    .filter((row) => row.goal.trim() !== current?.goal.trim());
+  const waiting = waitingOpen.slice(0, 5);
+  const waitingRest = Math.max(0, waitingOpen.length - waiting.length);
   const results = overview?.results ?? [];
+  // 重复发起会产生同名成果；列表按目标去重，保留最新一条。
+  const recentResults = results.filter((row, index) =>
+    results.findIndex((other) => other.goal.trim() === row.goal.trim()) === index).slice(0, 4);
 
   return (
     <div className="grid min-w-0 gap-5 *:min-w-0">
@@ -94,14 +100,14 @@ export default function OverviewPage() {
           {current ? (
             <Surface labelledBy="overview-current-heading">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-5 py-3 max-md:px-4">
-                <h2 className="m-0 text-12 font-(--weight-section) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">
+                <h2 className="m-0 text-12 font-(--weight-control) text-ink-muted" id="overview-current-heading">
                   {current.status === "succeeded" || current.status === "partial" ? "最近一次准备" : "正在准备"}
                 </h2>
                 <StatusLabel value={current.pending_action === "confirmation" ? "pending_confirmation" : current.status} />
                 <span className="ml-auto text-12 tabular-nums text-ink-muted">更新于 {when(current.updated_at)}</span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4 max-md:px-4">
-                <h3 className="m-0 min-w-0 max-w-[62ch] flex-1 text-18 leading-[1.4] font-(--weight-title) tracking-[-0.005em] [overflow-wrap:anywhere]">{current.goal}</h3>
+                <h3 className="m-0 min-w-0 max-w-[62ch] flex-1 text-18 leading-[1.4] font-(--weight-title) [overflow-wrap:anywhere]">{current.goal}</h3>
                 {action ? <Button asChild><Link href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link></Button> : null}
               </div>
             </Surface>
@@ -151,9 +157,9 @@ export default function OverviewPage() {
               <Surface labelledBy="overview-results-heading">
                 <SurfaceHead id="overview-results-heading" title="最近成果"
                   action={<Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/results">全部成果<Icon name="chevron" size={13} /></Link>} />
-                {results.length ? (
+                {recentResults.length ? (
                   <ul className="m-0 list-none p-0">
-                    {results.map((row) => (
+                    {recentResults.map((row) => (
                       <li className="group border-b border-line-quiet last:border-b-0" key={row.task_id}>
                         <Link className="flex min-w-0 items-center gap-4 px-5 py-3 no-underline max-md:px-4" href={`/research/${row.task_id}/report`}>
                           <span className="min-w-0 flex-1 truncate text-13 font-(--weight-control) text-ink group-hover:text-action">{row.goal}</span>

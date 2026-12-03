@@ -214,8 +214,8 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     <div className={FLOW}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 border-b border-line pb-5 max-md:grid-cols-1 max-md:gap-3">
         <div>
-          <p className="m-0 mb-2 text-12 font-(--weight-section) tracking-[0.08em] text-ink-muted">任务进展</p>
-          <h1 className="m-0 text-32 leading-[1.15] font-(--weight-title) tracking-[-0.015em] [overflow-wrap:anywhere] max-md:text-24">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
+          <p className="m-0 mb-2 text-12 font-(--weight-control) text-ink-muted">任务进展</p>
+          <h1 className="m-0 text-32 leading-[1.2] font-(--weight-title) [overflow-wrap:anywhere] max-md:text-24">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
           {summary ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
         </div>

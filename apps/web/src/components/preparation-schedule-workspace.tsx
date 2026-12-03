@@ -362,6 +362,7 @@ export default function PreparationScheduleWorkspace() {
         label: ["一", "二", "三", "四", "五", "六", "日"][index]!,
         minutes,
         count: items.length,
+        items,
         isToday: key === today,
       };
     });
@@ -651,7 +652,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 </div>
               ) : null}
-              {weekDays.some((day) => day.minutes > 0) && !preview ? (
+              {weekDays.length && !preview ? (
                 <>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line-quiet px-5 pt-3.5 pb-2.5 max-md:px-4">
                     <h2 className="m-0 text-13 font-(--weight-section) text-ink">本周节奏</h2>
@@ -669,9 +670,19 @@ export default function PreparationScheduleWorkspace() {
                           <span className={`text-12 ${day.isToday ? "font-(--weight-section) text-ink" : "text-ink-secondary"}`}>周{day.label}</span>
                           <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
                         </div>
-                        <p className={`m-0 mt-1 text-14 tabular-nums ${day.minutes ? "text-ink" : "text-ink-muted"}`}>
-                          {day.minutes ? `${day.minutes} 分钟` : "—"}
-                        </p>
+                        {day.count ? (
+                          <>
+                            <p className="m-0 mt-1 text-13 tabular-nums text-ink">{day.minutes} 分钟</p>
+                            <ul className="m-0 mt-1 list-none space-y-0.5 p-0">
+                              {day.items.slice(0, 2).map((item) => (
+                                <li key={item.id} className="truncate text-11 leading-[1.5] text-ink-muted" title={item.title}>{item.title}</li>
+                              ))}
+                              {day.count > 2 ? <li className="text-11 text-ink-muted">另 {day.count - 2} 项</li> : null}
+                            </ul>
+                          </>
+                        ) : (
+                          <p className="m-0 mt-1 text-13 text-ink-muted">未安排</p>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -809,17 +820,19 @@ export default function PreparationScheduleWorkspace() {
                         ))}
                       </div>
                     ) : (
-                      <div className="grid items-start gap-8 px-5 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)] max-md:px-4">
-                        <div className="min-w-0">
-                          <p className="m-0 text-14 font-(--weight-section) text-ink">{tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}</p>
-                          <p className="m-0 mt-1 max-w-[56ch] text-13 leading-[1.6] text-ink-secondary">
-                            {pending
-                              ? `有 ${pending} 项已经写好但还没排进日程，先把它们排进这周的时间。`
-                              : config
-                                ? "用「添加行动」自己排一项练习，或从已有成果里挑一条转成安排。"
-                                : "设定可投入时间后，系统会按你的进度给出排期建议。"}
-                          </p>
-                          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                      <div className="px-5 py-5 max-md:px-4">
+                        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+                          <div className="min-w-0">
+                            <p className="m-0 text-14 font-(--weight-section) text-ink">{tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}</p>
+                            <p className="m-0 mt-1 max-w-[56ch] text-13 leading-[1.6] text-ink-secondary">
+                              {pending
+                                ? `有 ${pending} 项已经写好但还没排进日程，先把它们排进这周的时间。`
+                                : config
+                                  ? "用「添加行动」自己排一项练习，或从已有成果里挑一条转成安排。"
+                                  : "设定可投入时间后，系统会按你的进度给出排期建议。"}
+                            </p>
+                          </div>
+                          <div className="flex flex-none flex-wrap items-center gap-2">
                             <Button size="sm" disabled={busy} onClick={() => (config ? openPreview(config) : updateAvailability(initialAvailability(plan.today)))}>
                               {config ? (roleLoading ? "正在核对岗位上下文…" : "排进这周") : "设置可投入时间"}
                             </Button>
@@ -829,21 +842,21 @@ export default function PreparationScheduleWorkspace() {
                           </div>
                         </div>
                         {pending ? (
-                          <div className="min-w-0 border-t border-line-quiet pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                            <div className="flex items-baseline justify-between gap-3">
-                              <h3 className="m-0 text-13 font-(--weight-section) text-ink">待安排的 {pending} 项</h3>
+                          <div className="mt-5 border-t border-line-quiet">
+                            <div className="flex items-baseline justify-between gap-3 pt-3">
+                              <h3 className="m-0 text-12 font-(--weight-control) text-ink-muted">待安排</h3>
                               <button type="button" className="border-0 bg-transparent p-0 text-12 font-(--weight-control) text-action hover:underline" onClick={() => selectTab("pending")}>
                                 全部查看
                               </button>
                             </div>
-                            <ul className="m-0 mt-1 list-none p-0">
+                            <ul className="m-0 mt-1 grid list-none grid-cols-2 gap-x-10 p-0 max-lg:grid-cols-1">
                               {(plan.items ?? [])
                                 .filter((item) => (!item.scheduled_date || item.scheduled_date < plan.today) && !["completed", "skipped"].includes(item.status))
-                                .slice(0, 4)
+                                .slice(0, 6)
                                 .map((item) => (
-                                  <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
-                                    <span className="line-clamp-2 min-w-0 text-13 leading-[1.55] text-ink-secondary">{item.title}</span>
-                                    <span className="flex-none pt-px text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
+                                  <li key={item.id} className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
+                                    <span className="min-w-0 truncate text-13 leading-[1.55] text-ink">{item.title}</span>
+                                    <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
                                   </li>
                                 ))}
                             </ul>

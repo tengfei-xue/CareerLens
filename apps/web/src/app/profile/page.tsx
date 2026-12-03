@@ -196,7 +196,7 @@ export default function ProfilePage({ searchParams }: {
       </div>
 
       {changes.length ? <section aria-labelledby="profile-history" className="min-w-0 border-t border-line pt-3">
-        <h2 id="profile-history" className="m-0 text-12 font-(--weight-section) tracking-[0.06em] text-ink-muted">最近更新</h2>
+        <h2 id="profile-history" className="m-0 text-12 font-(--weight-control) text-ink-muted">最近更新</h2>
         <ol className="m-0 mt-1 grid list-none gap-0 p-0 sm:grid-cols-3 sm:gap-x-8">
           {changes.slice(0, 3).map((change) => (
             <li key={change.revision} className="flex items-baseline justify-between gap-3 border-b border-line-quiet py-2 text-12 last:border-b-0 sm:border-b-0 sm:block">

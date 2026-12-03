@@ -12,7 +12,7 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, classNam
     <header className={cn("mb-5 flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 max-md:mb-4 max-md:items-start", className)}>
       <div className="min-w-0">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.015em] [overflow-wrap:anywhere]">{title}</h1>
+          <h1 className="m-0 text-26 leading-[1.2] font-(--weight-title) [overflow-wrap:anywhere]">{title}</h1>
           {eyebrow ? <span className="text-12 text-ink-muted">{eyebrow}</span> : null}
         </div>
         {subtitle ? <p className="mt-2 mb-0 max-w-[72ch] text-13 leading-[1.55] text-ink-secondary">{subtitle}</p> : null}
@@ -26,7 +26,7 @@ export function SectionHead({ title, note, action }: { title: ReactNode; note?: 
   return (
     <div className="mt-7 mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1.5 first:mt-0 max-md:mt-6">
       <div className="min-w-0">
-        <h2 className="flex items-center gap-2 text-13 font-(--weight-section) tracking-[0.02em] text-ink">{title}</h2>
+        <h2 className="flex items-center gap-2 text-13 font-(--weight-section) text-ink">{title}</h2>
         {note ? <p className="mt-1 mb-0 max-w-[76ch] text-12 leading-[1.55] text-ink-muted">{note}</p> : null}
       </div>
       {action ? <div className="flex-none max-md:col-start-1 max-md:row-start-2">{action}</div> : null}
@@ -79,7 +79,7 @@ export function Panel({ title, caption, headAction, children, surface = false, b
       {title || headAction ? (
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 max-md:flex-col max-md:items-start">
           <div className="min-w-0 max-md:w-full">
-            {title ? <h2 className="m-0 text-13 font-(--weight-section) tracking-[0.02em]">{title}</h2> : null}
+            {title ? <h2 className="m-0 text-13 font-(--weight-section)">{title}</h2> : null}
             {caption ? <p className="mt-0.5 mb-0 text-12 leading-[1.5] text-ink-muted">{caption}</p> : null}
           </div>
           {headAction}

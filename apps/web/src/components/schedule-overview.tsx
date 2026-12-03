@@ -138,24 +138,23 @@ export default function ScheduleOverview() {
   })();
 
   return <div className="[&_p]:leading-[1.7]">
-    {weekDays.some((day) => day.minutes > 0) ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
+    {weekDays.length ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
       {weekDays.map((day) => <button key={day.key} type="button" className={`flex min-w-0 flex-col gap-1 px-2 py-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/40 ${day.isToday ? "bg-action-tint" : "bg-paper hover:bg-surface-soft"}`} onClick={() => setTab("week")} aria-label={`${day.key} 周${day.label}，${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "无安排"}`}>
-        <span className="flex items-baseline justify-between gap-1">
+        <span className="flex items-baseline gap-1.5">
           <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>周{day.label}</span>
           <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(8)}</span>
         </span>
-        <span className={`text-13 tabular-nums ${day.minutes ? "font-(--weight-section) text-ink" : "text-ink-muted"}`}>{day.minutes ? `${day.minutes}′` : "—"}</span>
-        <span className="truncate text-11 text-ink-muted">{day.count ? `${day.count} 项` : ""}</span>
+        <span className={`truncate text-12 tabular-nums ${day.minutes ? "font-(--weight-section) text-ink" : "text-ink-muted"}`}>{day.minutes ? `${day.minutes} 分钟` : "空闲"}</span>
       </button>)}
     </div> : null}
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <div className="inline-flex items-center gap-0.5 rounded-control border border-line bg-surface-muted p-0.5" role="tablist" aria-label="准备安排时间范围" onKeyDown={(event) => {
+      <div className="-mb-px flex items-center gap-1 border-b border-line" role="tablist" aria-label="准备安排时间范围" onKeyDown={(event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? "today" : event.key === "End" ? "week" : tab === "today" ? "week" : "today";
       setTab(next); event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next === "today" ? 0 : 1]?.focus();
-    }}>{[["today", "今天"], ["week", "本周"]].map(([value, label]) => <button key={value} id={`overview-schedule-${value}`} className={`inline-flex min-h-7 items-center gap-1 rounded-[5px] border-0 bg-transparent px-2.5 text-12 whitespace-nowrap cursor-pointer no-underline transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action ${tab === value ? "bg-paper font-(--weight-control) text-ink shadow-(--shadow-card)" : "text-ink-secondary hover:text-ink"}`} role="tab" tabIndex={tab === value ? 0 : -1} aria-selected={tab === value} aria-controls="overview-schedule-actions" onClick={() => setTab(value!)}>{label}</button>)}</div>
-      {schedule ? <span className="flex-none text-12 tabular-nums text-ink-muted">{schedule.availability ? `每周 ${schedule.availability.weekly_minutes} 分钟` : "未设置可投入时间"} · {schedule.today}</span> : null}
+    }}>{[["today", "今天"], ["week", "本周"]].map(([value, label]) => <button key={value} id={`overview-schedule-${value}`} className={`flex h-9 cursor-pointer items-center whitespace-nowrap border-b-2 bg-transparent px-2.5 text-13 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color)/50 ${tab === value ? "border-action font-(--weight-section) text-ink" : "border-transparent text-ink-muted hover:text-ink"}`} role="tab" tabIndex={tab === value ? 0 : -1} aria-selected={tab === value} aria-controls="overview-schedule-actions" onClick={() => setTab(value!)}>{label}</button>)}</div>
+      {schedule ? <span className="flex-none pb-2 text-12 tabular-nums text-ink-muted">{schedule.availability ? `每周 ${schedule.availability.weekly_minutes} 分钟` : "未设置可投入时间"} · {schedule.today}</span> : null}
     </div>
     {error ? <p role="alert">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
     {notice ? <p className="text-12 text-ink-muted" role="status">{notice}</p> : null}

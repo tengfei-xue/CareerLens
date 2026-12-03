@@ -755,32 +755,25 @@ export default function PreparationScheduleWorkspace() {
                       </div>
                     </div>
                     {tab === "pending" && pending > 0 ? (
-                      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 py-2.5 max-md:px-4">
-                        <p className="m-0 text-12 leading-[1.6] text-ink-muted">已接受和手动调整的练习保留原安排；这里只重排尚未接受的建议。</p>
-                        <Button variant="secondary" size="sm" disabled={busy || (!!config && roleFocusPending)} onClick={() => (config ? openPreview(config) : updateAvailability(initialAvailability(plan.today)))}>
-                          {config ? (roleLoading ? "正在核对岗位上下文…" : "预览新安排") : "设置可投入时间"}
-                        </Button>
-                      </div>
+                      <p className="m-0 border-b border-line-quiet px-5 py-2.5 text-12 leading-[1.6] text-ink-muted max-md:px-4">
+                        只重排下面这些尚未接受的建议；已接受和手动调整的练习保持原安排。
+                      </p>
                     ) : null}
                     {visible.length ? (
                       <div className="flex flex-col min-w-0">
                         {visible.map((item) => (
-                          <article className={`grid grid-cols-[92px_minmax(0,1fr)_auto] items-start gap-5 border-b border-line-quiet px-5 py-4 last:border-b-0 max-lg:grid-cols-[80px_minmax(0,1fr)] max-lg:gap-4 max-md:grid-cols-1 max-md:gap-3 max-md:px-4 [&.is-done_h2]:text-ink-secondary${item.status === "completed" ? " is-done" : ""}`} key={item.id}>
-                            <div className="grid gap-2 text-13 text-ink-secondary tabular-nums max-md:flex max-md:items-baseline max-md:gap-3">
-                              <strong className="text-ink text-16 font-semibold">{item.scheduled_date?.slice(5).replace("-", " / ") ?? "未安排"}</strong>
-                              <span>{item.estimated_minutes} 分钟</span>
-                            </div>
+                          <article className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 border-b border-line-quiet px-5 py-4 last:border-b-0 max-lg:gap-4 max-md:grid-cols-1 max-md:gap-3 max-md:px-4 [&.is-done_h2]:text-ink-secondary${item.status === "completed" ? " is-done" : ""}`} key={item.id}>
                             <div className="min-w-0">
-                              <div className="flex flex-wrap gap-2 items-center">
-                                <span className={`inline-flex items-center gap-1 rounded-tag px-2 py-1 text-12 font-semibold leading-snug whitespace-nowrap before:h-1.5 before:w-1.5 before:rounded-full before:bg-current before:content-[''] ${item.status === "completed" ? "bg-success-tint text-success" : item.status === "accepted" && !item.scheduled_date ? "bg-warning-tint text-warning" : "bg-neutral-tint text-neutral"}`}>{item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}</span>
-                                <span className="text-12 text-ink-muted">
-                                  {item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规"} · {item.origin === "report" ? "来自成果" : "自己添加"}
-                                  {item.user_override && item.origin === "report" ? " · 已手动调整" : ""}
-                                </span>
+                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                                <h2 className="text-15 font-semibold leading-[1.5] m-0 [overflow-wrap:anywhere]">{item.title}</h2>
+                                <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap before:h-1 before:w-1 before:rounded-full before:bg-current before:content-[''] ${item.status === "completed" ? "bg-success-tint text-success" : item.status === "accepted" && !item.scheduled_date ? "bg-warning-tint text-warning" : "bg-neutral-tint text-neutral"}`}>{item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}</span>
                               </div>
-                              <h2 className="text-16 font-semibold leading-[1.65] my-2 mb-1 [overflow-wrap:anywhere]">{item.title}</h2>
+                              <p className="m-0 mt-1 text-12 tabular-nums text-ink-muted">
+                                {item.scheduled_date ? item.scheduled_date.slice(5).replace("-", " / ") : "未排期"} · {item.estimated_minutes} 分钟 · {item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规"} · {item.origin === "report" ? "来自成果" : "自己添加"}
+                                {item.user_override && item.origin === "report" ? " · 已手动调整" : ""}
+                              </p>
                               {item.instructions ? (
-                                <details className="mt-2 text-ink-secondary text-13 leading-[1.7]">
+                                <details className="mt-1.5 text-ink-secondary text-13 leading-[1.7]">
                                   <summary className="cursor-pointer w-fit">查看建议行动</summary>
                                   <p className="whitespace-pre-line [overflow-wrap:anywhere] my-3">{item.instructions}</p>
                                   {item.source_task_id ? (
@@ -792,7 +785,7 @@ export default function PreparationScheduleWorkspace() {
                               ) : null}
                               {item.completion_note ? <p className="text-12 text-ink-muted">复盘：{item.completion_note}</p> : null}
                             </div>
-                            <div className="flex justify-end items-center gap-x-4 gap-y-2 flex-wrap pt-1 max-lg:col-start-2 max-lg:justify-start max-lg:pt-0 max-md:col-start-1 max-md:gap-x-5 [&_a]:text-13 [&_a]:max-md:min-h-[44px] [&_button]:max-md:min-h-[44px]">
+                            <div className="flex justify-end items-center gap-x-3 gap-y-2 flex-wrap max-md:justify-start max-md:gap-x-4 [&_a]:text-13 [&_button]:max-md:min-h-[44px]">
                               {item.status === "completed" || item.status === "skipped" ? (
                                 <Button variant="link" className="max-md:text-13 max-md:min-h-[44px]" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(plan.revision, item.id, "reopen"), "行动已重新打开。")}>
                                   重新打开
@@ -815,15 +808,15 @@ export default function PreparationScheduleWorkspace() {
                                   >
                                     完成
                                   </Button>
-                                  <Button variant="link" className="max-md:text-13 max-md:min-h-[44px]" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(plan.revision, item.id, "skip"), "已跳过。", true)}>
+                                  <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(plan.revision, item.id, "skip"), "已跳过。", true)}>
                                     跳过
                                   </Button>
                                 </>
                               )}
-                              <Button variant="link" className="max-md:text-13 max-md:min-h-[44px]" disabled={busy} onClick={() => edit(item)}>
+                              <Button variant="quiet" size="sm" disabled={busy} onClick={() => edit(item)}>
                                 调整
                               </Button>
-                              <Button variant="destructive" className="max-md:min-h-[44px]" disabled={busy} onClick={() => setRemoving(item)}>
+                              <Button variant="quiet" size="sm" className="text-danger hover:bg-danger-tint hover:text-danger" disabled={busy} onClick={() => setRemoving(item)}>
                                 移除
                               </Button>
                             </div>
@@ -913,14 +906,32 @@ export default function PreparationScheduleWorkspace() {
                             {config.weekly_minutes ? `${Math.min(Math.round((plannedMinutes / config.weekly_minutes) * 100), 100)}%` : "0%"}
                           </span>
                         </div>
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-                          <span className="text-11 text-ink-muted">
-                            {plannedMinutes > config.weekly_minutes ? "已超出本周可投入时间" : "已接受与手动调整的安排不会被覆盖"}
+                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-3">
+                          <span className={`text-12 ${plannedMinutes > config.weekly_minutes ? "font-(--weight-control) text-danger" : "text-ink-muted"}`}>
+                            {plannedMinutes > config.weekly_minutes
+                              ? "已超出本周可投入时间，预览时会提示需要顺延的安排。"
+                              : tab === "pending" && pendingForTab.length
+                                ? `这 ${pendingForTab.length} 项尚未排进日程，预览后会给出具体时间。`
+                                : "所有行动都已排进日程。"}
                           </span>
-                          <Button variant="link" className="h-auto min-h-0 p-0 text-12" disabled={busy || roleFocusPending} onClick={() => updateAvailability(config)}>
-                            更新后续建议
-                          </Button>
+                          <div className="flex flex-none items-center gap-2">
+                            <Button variant="quiet" size="sm" disabled={busy || roleFocusPending} onClick={() => updateAvailability(config)}>
+                              调整可投入时间
+                            </Button>
+                            {tab === "pending" && pendingForTab.length ? (
+                              <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                                {roleLoading ? "正在核对岗位上下文…" : "预览新安排"}
+                              </Button>
+                            ) : null}
+                          </div>
                         </div>
+                      </div>
+                    ) : tab === "pending" && pendingForTab.length ? (
+                      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet px-5 py-4 max-md:px-4">
+                        <span className="text-12 text-ink-muted">还没有设定可投入时间。定好节奏后，系统才能把这 {pendingForTab.length} 项排进日程。</span>
+                        <Button size="sm" disabled={busy} onClick={() => updateAvailability(initialAvailability(plan.today))}>
+                          设置可投入时间
+                        </Button>
                       </div>
                     ) : null}
                   </>

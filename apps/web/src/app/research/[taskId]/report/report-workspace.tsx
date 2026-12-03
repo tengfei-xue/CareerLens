@@ -18,7 +18,7 @@ import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
 import PreviousReportLink from "../../../../components/research/previous-report-link";
 
-const FLOW = "grid min-w-0 max-w-[960px] gap-4 *:min-w-0";
+const FLOW = "mx-auto grid w-full min-w-0 max-w-[1040px] gap-4 *:min-w-0";
 const BACK_LINK = "inline-flex items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
 const TECH_DETAILS = "mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";

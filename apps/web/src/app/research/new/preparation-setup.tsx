@@ -243,7 +243,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
             ))}
           </ol>
           <p className="m-0 border-t border-line-quiet px-5 py-3 text-12 leading-[1.6] text-ink-muted">
-            需要一份已保存的 <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href="/profile">个人背景</Link>。
+            本次使用已保存的 <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href={profileHref}>个人背景</Link>{profileRevision ? `（第 ${profileRevision} 版）` : ""} 与岗位要求对照。
           </p>
         </Surface>
       </div>

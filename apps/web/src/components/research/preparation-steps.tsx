@@ -3,7 +3,7 @@ const STEPS = ["设置产出与时间", "确认任务方案", "开始执行"];
 export default function PreparationSteps({ current, compact = false }: { current: 1 | 2 | 3; compact?: boolean }) {
   return (
     <ol
-      className={`m-0 grid list-none grid-cols-3 gap-0 p-0 ${compact ? "" : "mb-5"}`}
+      className={`m-0 flex list-none flex-wrap items-center gap-x-2.5 gap-y-1.5 p-0 ${compact ? "" : "mb-5"}`}
       aria-label={`准备流程：第 ${current} 步，共 3 步`}
     >
       {STEPS.map((label, index) => {
@@ -11,16 +11,18 @@ export default function PreparationSteps({ current, compact = false }: { current
         const done = step < current;
         const active = step === current;
         return (
-          <li
-            key={label}
-            aria-current={active ? "step" : undefined}
-            className={`min-w-0 border-t-2 pt-2.5 ${active ? "border-action" : done ? "border-action/40" : "border-line"}`}
-          >
-            <span className={`block text-11 tabular-nums ${active ? "text-action-text" : "text-ink-muted"}`}>
-              {step} / 3
-            </span>
-            <span className={`mt-0.5 block truncate text-12 ${active ? "font-(--weight-section) text-ink" : "text-ink-muted"}`}>
-              {label}
+          <li key={label} className="flex min-w-0 items-center gap-x-2.5" aria-current={active ? "step" : undefined}>
+            {index > 0 ? <span aria-hidden="true" className="text-11 text-ink-muted">/</span> : null}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={`grid size-4 flex-none place-items-center rounded-full text-10 tabular-nums ${active ? "bg-action text-paper" : done ? "bg-action-tint text-action" : "bg-surface-muted text-ink-muted"}`}
+              >
+                {done ? "✓" : step}
+              </span>
+              <span className={`truncate text-12 ${active ? "font-(--weight-section) text-ink" : done ? "text-ink-secondary" : "text-ink-muted"}`}>
+                {label}
+              </span>
             </span>
           </li>
         );

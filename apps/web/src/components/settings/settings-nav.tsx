@@ -17,18 +17,18 @@ export default function SettingsNav() {
     : pathname === href;
 
   return (
-    <nav className="min-w-0 lg:sticky lg:top-[calc(var(--topbar-height)+28px)]" aria-label="设置分类">
-      <div className="flex gap-1 overflow-x-auto border-b border-line pb-2 lg:flex-col lg:gap-0.5 lg:border-b-0 lg:border-l lg:pb-0 lg:pl-3">
+    <nav className="min-w-0 border-b border-line" aria-label="设置分类">
+      <div className="flex gap-1 overflow-x-auto">
         {ITEMS.map((item) => (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active(item.href) ? "page" : undefined}
             className={cn(
-              "block min-w-[132px] rounded-control px-3 py-2 text-13 no-underline transition-colors lg:min-w-0",
+              "-mb-px block whitespace-nowrap border-b-2 px-3 py-2.5 text-13 no-underline transition-colors",
               active(item.href)
-                ? "bg-action-tint font-(--weight-section) text-action-text"
-                : "text-ink-secondary hover:bg-surface-muted hover:text-ink",
+                ? "border-action font-(--weight-section) text-ink"
+                : "border-transparent text-ink-secondary hover:border-line-strong hover:text-ink",
             )}
           >
             {item.label}

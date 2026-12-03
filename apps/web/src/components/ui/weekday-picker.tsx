@@ -20,17 +20,22 @@ export function WeekdayPicker({
   onChange,
   label,
   disabled = false,
+  stretch = false,
 }: {
   value: number[];
   onChange: (next: number[]) => void;
   label: string;
   disabled?: boolean;
+  stretch?: boolean;
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="inline-flex w-fit items-center gap-0.5 rounded-control bg-surface-muted p-0.5"
+      className={cn(
+        "inline-flex items-center gap-1 rounded-control bg-surface-muted p-1",
+        stretch ? "w-full" : "w-fit",
+      )}
     >
       {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
@@ -42,8 +47,9 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "inline-flex h-7 w-8 items-center justify-center rounded-[4px] text-13 outline-none transition-colors",
-              "focus-visible:ring-2 focus-visible:ring-action",
+              "inline-flex h-9 items-center justify-center rounded-[5px] text-13 outline-none transition-colors",
+              stretch ? "flex-1" : "w-8",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action",
               "disabled:cursor-not-allowed disabled:opacity-50",
               active
                 ? "bg-paper font-(--weight-section) text-ink shadow-[0_1px_2px_rgba(24,28,26,0.10)]"

@@ -10,7 +10,7 @@ import Icon from "../ui/icon";
 import { ErrorNotice, LoadingRegion } from "../ui/states";
 import { Button } from "../ui/shadcn";
 import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt, type PreparationExecutionPlan } from "../../lib/preparation-setup";
-import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan } from "../../lib/research-api";
+import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan, rebindModelPlan } from "../../lib/research-api";
 import { preparationPlanErrorMessage } from "../../lib/preparation-plan-error";
 import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlanReceipt } from "../../lib/roles-api";
 
@@ -33,6 +33,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const [consent, setConsent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [unknown, setUnknown] = useState(false);
+  const [rebindable, setRebindable] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [disclosure, setDisclosure] = useState(false);
   const [interaction, setInteraction] = useState<TaskInteraction | null>(null);
@@ -108,6 +109,21 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     catch (cause) { if (alive.current) { setError(preparationPlanErrorMessage(cause)); setUnknown(true); } }
     finally { busyRef.current = false; if (alive.current) setLoading(false); }
   }
+  async function rebind() {
+    if (busyRef.current || !pending || !modelConsent) return;
+    busyRef.current = true; setBusy(true); setError(null); setRebindable(false);
+    try {
+      const result = await rebindModelPlan(plan.task_id, plan.snapshot.plan.revision, plan.snapshot.plan.content);
+      if (draft) assertPreparationDraft(result, draft);
+      if (!alive.current) return;
+      setPlan(result); setConsent(null); setUnknown(false);
+    } catch (cause) {
+      if (alive.current) {
+        setError(preparationPlanErrorMessage(cause));
+        setRebindable(cause instanceof ApiError && cause.code === "PLAN_AUTHORIZATION_DENIED");
+      }
+    } finally { busyRef.current = false; if (alive.current) setBusy(false); }
+  }
   async function confirm() {
     if (busyRef.current || !pending || !draft || needsQuestions || consent !== consentKey || unknown || loading) return;
     busyRef.current = true; setBusy(true); setError(null);
@@ -128,7 +144,10 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       try {
         const latest = await readCurrent(true);
         if (latest && latest.snapshot.plan.status !== "confirmed" && alive.current &&
-            !confirmationStillUnknown(uncertainAttempt.current, latest)) setError(preparationPlanErrorMessage(cause));
+            !confirmationStillUnknown(uncertainAttempt.current, latest)) {
+          setError(preparationPlanErrorMessage(cause));
+          setRebindable(cause instanceof ApiError && cause.code === "PLAN_AUTHORIZATION_DENIED");
+        }
       } catch {
         if (alive.current) setError("确认结果暂时无法核实。请先重新读取当前状态，再决定下一步，避免重复提交。");
       }
@@ -150,8 +169,11 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink-secondary">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""} · 方案第 {plan.snapshot.plan.revision} 版 · {pending ? "待确认" : confirmed ? "已确认" : "已取消"}</p>
     </header>
     {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
-    {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : "方案读取未完成"}
-      actions={<Button variant="secondary" disabled={busy || loading} onClick={() => void reload()}>重新读取当前状态</Button>}>{error}</ErrorNotice> : null}
+    {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : rebindable ? "这版方案需要重新授权" : "方案读取未完成"}
+      actions={<>
+        {rebindable ? <Button disabled={busy || loading} onClick={() => void rebind()}>{busy ? "正在重建…" : "改用当前授权重建方案"}</Button> : null}
+        <Button variant="secondary" disabled={busy || loading} onClick={() => void reload()}>重新读取当前状态</Button>
+      </>}>{error}</ErrorNotice> : null}
     {!loading && memory.length > 0 ? <details className={SOURCE_DETAILS}>
       <summary>本次选用的长期记忆（{memory.length} 条）</summary>
       <ol>{memory.map((fact) => <li key={fact.id}>

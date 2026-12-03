@@ -631,6 +631,19 @@ export async function decideModelPlan(taskId: string, revision: number, digest: 
     jsonPost({ revision, digest, decision })));
 }
 
+/**
+ * Re-bind the pending plan to the currently authorized account.
+ *
+ * A plan keeps the budget account it was created with. When that account is
+ * blocked or used up, confirming fails with PLAN_AUTHORIZATION_DENIED even
+ * though the workspace has a fresh authorization. Revising the plan with
+ * unchanged content makes the server re-issue consent against the active
+ * account and bump the revision, which is the only supported recovery path.
+ */
+export async function rebindModelPlan(taskId: string, revision: number, content: PlanContent): Promise<ModelPlan> {
+  return modelPlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`, jsonPost({ revision, content })));
+}
+
 export type PlanBudget = { max_rounds: number; max_results: number; timeout_seconds: number };
 export type ProfileFact = { statement: string; evidence_status: "self_reported" | "insufficient"; excerpt: string | null };
 export type ProfileInput = {

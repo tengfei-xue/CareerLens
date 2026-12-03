@@ -12,8 +12,9 @@ const WEEKDAYS = [
   { day: 7, label: "日", name: "周日" },
 ] as const;
 
-/* Seven independent day tiles. Selected days take a solid accent fill so the
-   chosen rhythm reads at a glance without turning into a full-width table row. */
+/* One week strip instead of seven detached squares: the days read as a single
+   rhythm, and a chosen day is marked by a tinted cell plus accent text rather
+   than a solid block that competes with the page's primary action. */
 export function WeekdayPicker({
   value,
   onChange,
@@ -29,7 +30,7 @@ export function WeekdayPicker({
     <div
       role="group"
       aria-label={label}
-      className="flex flex-wrap gap-2"
+      className="inline-flex flex-wrap gap-px overflow-hidden rounded-control border border-line-strong bg-line-quiet p-px"
     >
       {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
@@ -41,12 +42,12 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "inline-flex size-10 items-center justify-center rounded-control border text-13 outline-none transition-colors",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+              "relative inline-flex h-10 min-w-11 items-center justify-center border-0 px-2 text-13 outline-none transition-colors",
+              "focus-visible:relative focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action",
               "disabled:cursor-not-allowed disabled:opacity-50",
               active
-                ? "border-action bg-action font-(--weight-control) text-white hover:bg-action-hover"
-                : "border-line-strong bg-paper text-ink-secondary hover:border-line-strong hover:bg-surface-muted hover:text-ink",
+                ? "bg-action-tint font-(--weight-section) text-action-text hover:bg-action-tint-strong"
+                : "bg-paper text-ink-muted hover:bg-surface-muted hover:text-ink",
             )}
             onClick={() =>
               onChange(

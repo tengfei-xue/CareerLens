@@ -354,22 +354,23 @@ export default function RoleRecommendations({
         action={<Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
           {nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
         </Button>} />
-      <p className="mx-5 mt-3 mb-0 text-12 text-ink-muted max-md:mx-4">
-        {nowcoderStatus}{nowcoder?.last_success_at ? ` · 上次成功 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")}` : ""}
-      </p>
-      <div className="px-5 pb-1 max-md:px-4">
+      <div className="border-b border-line-quiet px-5 py-2.5 max-md:px-4">
       {currentRunActive ? <div className={NOTICE} role="status">
         <strong className="block mb-1 font-semibold">牛客岗位正在后台查找</strong>
         <span className="block">{latestRun.status === "queued" ? "任务已排队。可以先浏览已保存岗位，稍后再回来。" : "正在逐条核对公开岗位，查询频率受招聘平台限速。"}</span>
         {!nowcoderLoading ? <span className="block">已暂停自动刷新。稍后可以手动检查进度。</span> : null}
         <Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button>
       </div> : null}
-      {!ready || !intentReady ? <p className="border-y border-line-quiet px-3 py-5 text-13 text-ink-muted" role="status">正在读取个人背景和求职方向…</p> : null}
+      {!ready || !intentReady ? <p className="m-0 py-2 text-13 text-ink-muted" role="status">正在读取个人背景和求职方向…</p> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
-      {latestRun?.status === "partial" ? <p className="mt-2 mb-4 text-12 text-ink-muted" role="status">
-        本轮查找覆盖 {latestRun.scanned_count} 个岗位，其中 {latestRun.skipped_count} 个未能读取。{records.length ? "页面保留可用结果。" : "在已查找的岗位中没有匹配结果。"}
-      </p> : null}
-      {records.length ? <div className="mt-3 mb-1 flex flex-wrap items-center gap-x-5 gap-y-3 text-13 text-ink-secondary max-md:gap-3">
+      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-12 text-ink-muted">
+        <span>{nowcoderStatus}</span>
+        {nowcoder?.last_success_at ? <span>· 上次成功 {new Date(nowcoder.last_success_at).toLocaleString("zh-CN")}</span> : null}
+        {latestRun?.status === "partial" ? <span>· 本轮覆盖 {latestRun.scanned_count} 个岗位，{latestRun.skipped_count} 个未能读取{records.length ? "，保留可用结果" : ""}</span> : null}
+      </p>
+      </div>
+      <div className="px-5 pb-1 max-md:px-4">
+      {records.length ? <div className="my-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-13 text-ink-secondary max-md:gap-3">
         <SearchInput fluid value={query} onChange={(value) => { setQuery(value); filterChanged(); }} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
         <FilterSelect label="岗位地区" value={location} onChange={(value) => { setLocation(value); filterChanged(); }} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
         <span aria-live="polite">{matchedRecords.length} 个岗位</span>

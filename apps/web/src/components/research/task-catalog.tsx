@@ -167,10 +167,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     return [...groups.values()];
   })();
   const resultGroups = expanded ? allResultGroups : allResultGroups.slice(0, PREVIEW_COUNT);
-  // A single goal would otherwise leave the page with one row; its generation
-  // history is the only real content there, so show the most recent runs inline.
-  const inlineHistory = allResultGroups.length === 1;
-  const HISTORY_INLINE = 4;
   const taskGroups = (() => {
     const groups = new Map<string, CatalogItem[]>();
     for (const row of rows) {
@@ -295,39 +291,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   {latest.report_available ? "阅读成果" : "任务详情"}
                 </Link>
               </div>
-              {group.length > 1 ? (inlineHistory
-                ? <>
-                    <ul className="m-0 list-none border-t border-line-quiet px-5 max-md:px-4">
-                      {group.slice(1, 1 + HISTORY_INLINE).map((row) => {
-                        const rowHref = row.report_available
-                          ? taskLink(`/research/${row.task_id}/report`)
-                          : taskLink(`/research/${row.task_id}`);
-                        return <li key={row.task_id} className="flex items-center gap-4 border-b border-line-quiet py-2 last:border-b-0">
-                          <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                          <span className="text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
-                          <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
-                        </li>;
-                      })}
-                    </ul>
-                    {group.length - 1 > HISTORY_INLINE ? <details className="border-t border-line-quiet">
-                      <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
-                        更早的 {group.length - 1 - HISTORY_INLINE} 次生成
-                      </summary>
-                      <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
-                        {group.slice(1 + HISTORY_INLINE).map((row) => {
-                          const rowHref = row.report_available
-                            ? taskLink(`/research/${row.task_id}/report`)
-                            : taskLink(`/research/${row.task_id}`);
-                          return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
-                            <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                            <span className="text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
-                            <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
-                          </li>;
-                        })}
-                      </ul>
-                    </details> : null}
-                  </>
-                : <details className="border-t border-line-quiet bg-surface-soft/40">
+              {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
                     <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
                       查看此前 {group.length - 1} 次生成
                     </summary>
@@ -343,7 +307,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                         </li>;
                       })}
                     </ul>
-                  </details>) : null}
+                  </details> : null}
             </li>;
           })}
         </ul> : null}

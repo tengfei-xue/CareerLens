@@ -547,6 +547,7 @@ export default function PreparationScheduleWorkspace() {
                     <WeekdayPicker
                       label="固定练习日"
                       value={emptyForm.preferred_weekdays}
+                      minutesPerDay={emptyForm.daily_minutes}
                       onChange={(next) => setEmptyAvailability({ ...emptyForm, preferred_weekdays: next })}
                     />
                   </div>
@@ -983,6 +984,7 @@ export default function PreparationScheduleWorkspace() {
               <WeekdayPicker
                 label="通常方便的日子"
                 value={availability.preferred_weekdays}
+                minutesPerDay={availability.daily_minutes}
                 onChange={(next) => updateAvailability({ ...availability, preferred_weekdays: next })}
               />
             </fieldset>

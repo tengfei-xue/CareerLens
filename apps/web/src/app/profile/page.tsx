@@ -179,7 +179,7 @@ export default function ProfilePage({ searchParams }: {
         </dl>
       </Surface>
       <Surface labelledBy="profile-experiences">
-        <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant="secondary" size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
+        <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant={dirty ? "secondary" : "default"} size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
         <div className="border-b border-line-quiet px-5 py-3 max-md:px-4">
           <SegmentedGroup label="经历类型">
           {sections.map((item) => <button key={item.id} type="button" aria-pressed={section === item.id} className={segmentedItemClass(section === item.id, "border-0 bg-transparent")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}

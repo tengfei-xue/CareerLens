@@ -218,6 +218,15 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           : "选定目标岗位后，系统按岗位要求整理能力差距、学习资料与面试练习，确认方案后才开始执行。"}
         action={<Button asChild><Link href="/research/new">新建准备</Link></Button>}
         secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
+        preview={resultsOnly ? [
+          { title: "能力差距报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
+          { title: "面试检查清单", detail: "把差距转成可以逐项练习的条目，完成后回到准备计划记录进展。" },
+          { title: "引用资料", detail: "每条结论对应的公开资料与版本，可点开原文核对。" },
+        ] : [
+          { title: "准备方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
+          { title: "能力差距与练习", detail: "按岗位要求拆成可逐条练习的行动。" },
+          { title: "成果归档", detail: "报告与引用进入我的成果，可随时回看。" },
+        ]}
       /> : null}
       {rows.length || hasFilters || loading ? <Surface labelledBy="catalog-list-heading">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}

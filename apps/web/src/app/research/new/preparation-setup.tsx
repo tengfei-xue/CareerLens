@@ -198,8 +198,8 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
-    {!loading && loadError === "missing_role" ? <div className="grid min-w-0 max-w-[860px] items-start gap-5">
-      <Surface labelledBy="setup-pick-role">
+    {!loading && loadError === "missing_role" ? <div className="grid min-w-0 items-start gap-x-10 gap-y-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+      <Surface labelledBy="setup-pick-role" className="min-w-0">
         <SurfaceHead id="setup-pick-role" title="选择一个目标岗位" note={roleChoices && roleChoices.filter((item) => !item.archived).length ? `${roleChoices.filter((item) => !item.archived).length} 个可用岗位，选定后开始设置本次准备` : "岗位是这次准备的依据"}
           action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
         {roleChoices === null ? <div className="px-5 py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
@@ -224,6 +224,36 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
         </div> : null}
       </Surface>
+      <aside className="grid min-w-0 gap-4 xl:sticky xl:top-[calc(var(--topbar-height)+24px)]" aria-label="本次准备会做什么">
+        <Surface labelledBy="setup-after-pick-heading">
+          <SurfaceHead id="setup-after-pick-heading" title="选好岗位之后" note="一共三步，确认后才开始执行。" />
+          <ol className="m-0 grid list-none gap-0 px-5 py-1 max-md:px-4">
+            {[
+              { step: "1", title: "设置产出与时间", detail: "勾选需要的成果，并选定单次任务的时间上限。" },
+              { step: "2", title: "确认任务方案", detail: "核对数据范围、引用的资料和费用上限。" },
+              { step: "3", title: "开始执行", detail: "方案确认后才开始执行，期间可以离开页面。" },
+            ].map((item) => (
+              <li className="flex min-w-0 gap-3 border-b border-line-quiet py-3 last:border-b-0" key={item.step}>
+                <span className="mt-px grid size-5 flex-none place-items-center rounded-full bg-surface-muted text-11 tabular-nums text-ink-secondary" aria-hidden="true">{item.step}</span>
+                <span className="min-w-0">
+                  <strong className="block text-13 font-(--weight-control) text-ink">{item.title}</strong>
+                  <span className="mt-0.5 block text-12 leading-[1.6] text-ink-secondary">{item.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Surface>
+        <Surface labelledBy="setup-needs-heading">
+          <SurfaceHead id="setup-needs-heading" title="准备前提" />
+          <div className="grid gap-2 px-5 py-3.5 text-12 leading-[1.6] text-ink-secondary max-md:px-4">
+            <p className="m-0">需要一份已保存的个人背景，以及岗位的完整要求。</p>
+            <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href="/profile">查看个人背景</Link>
+              <Link className="text-ink-secondary underline-offset-3 hover:text-action hover:underline" href="/roles">管理目标岗位</Link>
+            </p>
+          </div>
+        </Surface>
+      </aside>
     </div> : null}
     {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}

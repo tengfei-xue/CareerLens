@@ -59,6 +59,11 @@ export default function DiagnosticsPage() {
         description="选一个目标岗位，系统会把它拆成一条条要求，与你已保存的经历逐条对照，指出有依据的部分和仍需补齐的部分。"
         action={<Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>}
         secondary={<Button variant="link" asChild><Link href="/roles">先看目标岗位</Link></Button>}
+        preview={[
+          { title: "逐条对照", detail: "每条岗位要求旁边标明你的经历中是否有可用依据。" },
+          { title: "缺口清单", detail: "列出仍需补齐的能力，并给出可以准备的方向。" },
+          { title: "可继续的进度", detail: "未完成的诊断会保留在列表里，下次接着做。" },
+        ]}
       /> :
       <Surface labelledBy="diagnostics-table-heading">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3 max-md:px-4">

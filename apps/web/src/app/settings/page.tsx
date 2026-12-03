@@ -100,9 +100,13 @@ export default function SettingsPage() {
 
   return <>
     <PageHeader title="使用偏好" subtitle="让每次面试准备按你的习惯开始。" actions={saved ? <>
-      <Button type="submit" form="preferences-form" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
-      <Button variant="secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</Button>
-      <span className={"basis-full text-right text-12 max-[720px]:text-left " + (dirty ? "text-warning" : "text-ink-muted")} role="status" aria-live="polite">{saveState}</span>
+      <div className="flex flex-col items-end gap-1.5 max-[720px]:items-start">
+        <div className="flex items-center gap-2">
+          <Button type="submit" form="preferences-form" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
+          <Button variant="secondary" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</Button>
+        </div>
+        <span className={"text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status" aria-live="polite">{saveState}</span>
+      </div>
     </> : null} />
     {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
     {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}

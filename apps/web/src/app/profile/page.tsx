@@ -161,7 +161,7 @@ export default function ProfilePage({ searchParams }: {
       {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</Button>}>{error}</ErrorNotice> : null}
       {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
-      <fieldset className="m-0 grid min-w-0 gap-5 border-0 p-0 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-start" disabled={saving}>
+      <fieldset className="m-0 grid min-w-0 gap-5 border-0 p-0" disabled={saving}>
       <div className="grid min-w-0 gap-5">
       {!changes.length ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-line bg-surface-soft px-5 py-4">
         <div className="min-w-0 flex-1">
@@ -195,19 +195,17 @@ export default function ProfilePage({ searchParams }: {
       </Surface>
       </div>
 
-      <div className="grid min-w-0 gap-5 lg:sticky lg:top-[calc(var(--topbar-height)+24px)]">
-        {changes.length ? <Surface labelledBy="profile-history">
-          <SurfaceHead id="profile-history" title="最近更新" note="按版本记录。" />
-          <ol className="m-0 list-none px-5 py-1 max-md:px-4">
-            {changes.slice(0, 3).map((change) => (
-              <li key={change.revision} className="border-b border-line-quiet py-2.5 last:border-b-0">
-                <p className="m-0 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</p>
-                <time className="mt-0.5 block text-12 tabular-nums text-ink-muted" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
-              </li>
-            ))}
-          </ol>
-        </Surface> : null}
-      </div>
+      {changes.length ? <section aria-labelledby="profile-history" className="min-w-0 border-t border-line pt-3">
+        <h2 id="profile-history" className="m-0 text-12 font-(--weight-section) tracking-[0.06em] text-ink-muted">最近更新</h2>
+        <ol className="m-0 mt-1 grid list-none gap-0 p-0 sm:grid-cols-3 sm:gap-x-8">
+          {changes.slice(0, 3).map((change) => (
+            <li key={change.revision} className="flex items-baseline justify-between gap-3 border-b border-line-quiet py-2 text-12 last:border-b-0 sm:border-b-0 sm:block">
+              <p className="m-0 truncate text-ink-secondary [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</p>
+              <time className="block text-ink-muted tabular-nums" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
+            </li>
+          ))}
+        </ol>
+      </section> : null}
 
       </fieldset>
       {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}

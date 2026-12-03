@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader, { Panel, Surface, SurfaceHead } from "./ui/page-header";
 import SideDrawer, { ConfirmDialog } from "./ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "./ui/states";
+import Icon from "./ui/icon";
 import { Button } from "./ui/shadcn";
 import { WeekdayPicker } from "./ui/weekday-picker";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
@@ -347,13 +348,6 @@ export default function PreparationScheduleWorkspace() {
     .sort((a, b) => (a.scheduled_date ?? "9999").localeCompare(b.scheduled_date ?? "9999") || a.priority - b.priority);
   const plannedMinutes = plan ? scheduleWeekMinutes(plan) : 0;
   const pending = (plan?.items ?? []).filter((i) => (!i.scheduled_date || i.scheduled_date < plan!.today) && !["completed", "skipped"].includes(i.status)).length;
-  const pendingForTab = (plan?.items ?? []).filter((item) => {
-    if (["completed", "skipped"].includes(item.status)) return false;
-    if (item.status !== "accepted" && item.status !== "suggested") return false;
-    if (!item.scheduled_date || item.scheduled_date < plan!.today) return true;
-    return tab === "today" && item.scheduled_date === plan!.today;
-  });
-  const pendingMinutes = pendingForTab.reduce((sum, item) => sum + item.estimated_minutes, 0);
   const weekDays = (() => {
     if (!plan || !week) return [];
     const day = new Date(week.start + "T00:00:00Z");
@@ -380,6 +374,11 @@ export default function PreparationScheduleWorkspace() {
     (item) => (item.status === "accepted" || item.status === "suggested") && (!item.scheduled_date || item.scheduled_date < plan!.today),
   );
   const queueMinutes = queueItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
+  const recentCompleted = (plan?.items ?? [])
+    .filter((item) => item.status === "completed" && item.completed_at)
+    .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""))
+    .slice(0, 4);
+  const showQueueSide = tab !== "all";
   const dateGroups = (() => {
     const groups = new Map<string, ScheduleItem[]>();
     for (const item of visible) {
@@ -460,6 +459,25 @@ export default function PreparationScheduleWorkspace() {
     );
   }
   const config = plan?.availability;
+  const projectedDays = (() => {
+    if (!config || !week || !queueItems.length) return [];
+    const remaining = [...queueItems];
+    const days: { key: string; label: string; isToday: boolean; items: ScheduleItem[] }[] = [];
+    for (const day of weekDays) {
+      if (!remaining.length || days.length >= 5) break;
+      if (day.key < plan!.today) continue;
+      if (!config.preferred_weekdays.includes(day.weekday)) continue;
+      let capacity = config.daily_minutes;
+      const picked: ScheduleItem[] = [];
+      while (remaining.length && remaining[0]!.estimated_minutes <= capacity) {
+        const next = remaining.shift()!;
+        picked.push(next);
+        capacity -= next.estimated_minutes;
+      }
+      if (picked.length) days.push({ key: day.key, label: day.label, isToday: day.isToday, items: picked });
+    }
+    return days;
+  })();
   const isEmptyPlan = !!plan && (plan.items ?? []).length === 0;
   const invalidAvailability = availabilityProblem(availability);
   const invalidEdit = editing && (!editing.title.trim() || !Number.isInteger(editing.estimated_minutes) || editing.estimated_minutes < 15 || editing.estimated_minutes > 480 || (editing.scheduled_date !== "" && !validDay(editing.scheduled_date))) ? "请填写具体行动、15 至 480 的整数分钟，以及有效日期（可留空）。" : "";
@@ -774,9 +792,9 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 max-md:px-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-5 py-2.5 max-md:px-4">
                       <div
-                        className="flex min-w-0 flex-wrap items-center gap-6"
+                        className="flex min-w-0 flex-wrap items-center gap-1 rounded-control bg-surface-soft p-1"
                         role="tablist"
                         aria-label="计划时间范围"
                         onKeyDown={(event) => {
@@ -797,54 +815,184 @@ export default function PreparationScheduleWorkspace() {
                             aria-selected={tab === value}
                             aria-controls="schedule-actions"
                             tabIndex={tab === value ? 0 : -1}
-                            className={`-mb-px cursor-pointer whitespace-nowrap border-b-2 bg-transparent px-0 pb-3 pt-3.5 text-13 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action ${tab === value ? "border-ink font-(--weight-section) text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
+                            className={`flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-13 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action ${tab === value ? "border border-line bg-paper font-(--weight-section) text-ink" : "border border-transparent text-ink-muted hover:text-ink"}`}
                             onClick={() => selectTab(value)}
                           >
                             {label}
-                            {value === "pending" && pending > 0 ? <span className="ml-1 text-11 tabular-nums text-ink-muted">{pending}</span> : null}
+                            {value === "pending" && pending > 0 ? (
+                              <span className={`rounded-tag px-1.5 py-px text-11 tabular-nums ${tab === value ? "bg-surface-muted text-ink-secondary" : "bg-surface-muted/70 text-ink-muted"}`}>
+                                {pending}
+                              </span>
+                            ) : null}
                           </button>
                         ))}
                       </div>
-                      <div className="flex items-center gap-3">
-                        <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
-                          添加行动
-                        </Button>
-                      </div>
+                      <Button variant="ghost" size="sm" disabled={!plan || busy} onClick={() => edit()}>
+                        <Icon name="plus" size={14} />
+                        添加行动
+                      </Button>
                     </div>
-                    <div className={`grid min-w-0 ${visible.length ? "lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]" : queueItems.length ? "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}`}>
-                      {visible.length ? (
-                      <div className="flex min-w-0 flex-col border-line-quiet px-5 py-4 max-md:px-4 lg:border-r">
+                    {tab === "pending" ? (
+                      <div className="flex min-w-0 flex-col">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet px-5 py-3.5 max-md:px-4">
+                          <div className="flex items-baseline gap-2.5">
+                            <h2 className="m-0 text-15 font-(--weight-section) leading-[1.4] text-ink">待安排</h2>
+                            <span className="text-12 tabular-nums text-ink-muted">
+                              {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
+                            </span>
+                          </div>
+                          {config ? (
+                            <span className="text-12 tabular-nums text-ink-muted">
+                              每周可投入 {config.weekly_minutes} 分钟 · 每天 {config.daily_minutes} 分钟
+                            </span>
+                          ) : null}
+                        </div>
+                        {queueItems.length ? (
+                          <ul className="m-0 list-none divide-y divide-line-quiet p-0">
+                            {queueItems.map((item) => (
+                              <li key={item.id} className="flex min-w-0 items-center gap-4 px-5 py-3.5 max-md:px-4">
+                                <div className="min-w-0 flex-1">
+                                  <p className="m-0 text-15 leading-[1.45] text-ink [overflow-wrap:anywhere]">{item.title}</p>
+                                  <p className="m-0 mt-1 text-12 tabular-nums text-ink-muted">
+                                    {item.estimated_minutes} 分钟 · {item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规"} · {item.origin === "report" ? "来自成果" : "自己添加"}
+                                  </p>
+                                </div>
+                                <Button variant="secondary" size="sm" className="flex-none" disabled={busy} onClick={() => edit(item)}>
+                                  安排时间
+                                </Button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <div className="px-5 py-6 max-md:px-4">
+                            <p className="m-0 text-14 text-ink">待安排的行动都排进日程了。</p>
+                            <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">可以去本周安排里确认每天的练习内容。</p>
+                            <Button variant="secondary" size="sm" className="mt-3" onClick={() => selectTab("week")}>
+                              查看本周安排
+                            </Button>
+                          </div>
+                        )}
+                        {queueItems.length && config ? (
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-line-quiet px-5 py-3 max-md:px-4">
+                            <span className="text-12 tabular-nums text-ink-muted">
+                              按每天 {config.daily_minutes} 分钟，排完这 {queueItems.length} 项约需{" "}
+                              {Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1)} 天
+                            </span>
+                            <Button variant="quiet" size="sm" disabled={busy} onClick={() => updateAvailability(config)}>
+                              调整可投入时间
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : (
+                    <div className={`grid min-w-0 ${showQueueSide ? "lg:grid-cols-[minmax(0,1fr)_336px]" : ""}`}>
+                      <div className={`flex min-w-0 flex-col border-line-quiet px-5 py-4 max-md:px-4 ${showQueueSide ? "lg:border-r" : ""}`}>
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                          <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">
-                            {tab === "today" ? "今天的安排" : tab === "future" ? "本周之后" : tab === "all" ? "全部安排" : tab === "pending" ? "已接受的安排" : `${week!.start.slice(5).replace("-", "/")} – ${week!.end.slice(5).replace("-", "/")}`}
+                          <h2 className="m-0 text-15 font-(--weight-section) leading-[1.4] text-ink">
+                            {tab === "today" ? "今天的安排" : tab === "future" ? "本周之后" : tab === "all" ? "全部安排" : "本周安排"}
                           </h2>
                           <p className="m-0 text-12 tabular-nums text-ink-muted">
-                            {visible.length ? `${visible.length} 项 · ${plannedMinutes} 分钟` : "还没有排入行动"}
+                            {week ? `${week.start.slice(5).replace("-", "/")} – ${week.end.slice(5).replace("-", "/")} · ` : ""}
+                            {visible.length ? `${visible.length} 项 · ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟` : "还没有排入行动"}
                           </p>
                         </div>
-                        {tab === "week" ? (
+                        {tab === "week" && !weekDays.some((day) => day.items.length) ? (
+                          <div className="mt-3 border-t border-line-quiet pt-4">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                              <p className="m-0 text-13 text-ink-secondary">
+                                这七天还没有排入练习，可投入时间按下面的节奏分布。
+                              </p>
+                              {config && queueItems.length ? (
+                                <p className="m-0 text-12 tabular-nums text-ink-muted">
+                                  {queueItems.length} 项待安排 · 共 {queueMinutes} 分钟 · 约需{" "}
+                                  {Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1)} 天
+                                </p>
+                              ) : null}
+                            </div>
+                            <ol className="m-0 mt-4 grid list-none grid-cols-7 gap-x-3 p-0">
+                              {weekDays.map((day) => {
+                                const available = config?.preferred_weekdays.includes(day.weekday) ? config.daily_minutes : 0;
+                                const ratio = config?.daily_minutes ? Math.min(available / config.daily_minutes, 1) : 0;
+                                return (
+                                  <li key={day.key} className="min-w-0">
+                                    <span className={`block text-12 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary"}`}>
+                                      周{day.label}
+                                    </span>
+                                    <span className="mt-0.5 block text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
+                                    <span className="mt-2 block h-1 w-full overflow-hidden rounded-full bg-line-quiet">
+                                      <span className={`block h-full rounded-full ${day.isToday ? "bg-action" : "bg-ink-muted"}`} style={{ width: `${ratio * 100}%` }} />
+                                    </span>
+                                    <span className="mt-1.5 block text-11 tabular-nums text-ink-muted">
+                                      {available ? `${available} 分钟` : "不安排"}
+                                    </span>
+                                  </li>
+                                );
+                              })}
+                            </ol>
+                            {projectedDays.length ? (
+                              <div className="mt-6 border-t border-line-quiet pt-4">
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                                  <h3 className="m-0 text-13 font-(--weight-section) text-ink">按当前节奏会这样排</h3>
+                                  <span className="text-11 text-ink-muted">生成预览后可逐项调整</span>
+                                </div>
+                                <ol className="m-0 mt-2 list-none p-0">
+                                  {projectedDays.map((day) => (
+                                    <li key={day.key} className="grid grid-cols-[72px_minmax(0,1fr)] items-start gap-x-4 border-t border-line-quiet py-2.5">
+                                      <div className="min-w-0">
+                                        <span className={`block text-12 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary"}`}>周{day.label}</span>
+                                        <span className="block text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
+                                      </div>
+                                      <ul className="m-0 grid list-none gap-1 p-0">
+                                        {day.items.map((item) => (
+                                          <li key={item.id} className="flex min-w-0 items-baseline justify-between gap-4">
+                                            <span className="min-w-0 truncate text-13 text-ink">{item.title}</span>
+                                            <span className="flex-none text-11 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </li>
+                                  ))}
+                                </ol>
+                                {projectedDays.reduce((sum, day) => sum + day.items.length, 0) < queueItems.length ? (
+                                  <p className="m-0 mt-2 border-t border-line-quiet pt-2.5 text-12 leading-[1.6] text-ink-muted">
+                                    其余 {queueItems.length - projectedDays.reduce((sum, day) => sum + day.items.length, 0)} 项这周排不下，会顺延到下周。
+                                  </p>
+                                ) : null}
+                              </div>
+                            ) : null}
+                            {recentCompleted.length ? (
+                              <div className="mt-5 border-t border-line-quiet pt-3">
+                                <h3 className="m-0 text-12 font-(--weight-section) text-ink">最近完成</h3>
+                                <ul className="m-0 mt-2 grid list-none gap-0 p-0">
+                                  {recentCompleted.map((item) => (
+                                    <li key={item.id} className="flex min-w-0 items-baseline justify-between gap-4 border-t border-line-quiet py-2 first:border-t-0">
+                                      <span className="min-w-0 truncate text-13 text-ink-secondary">{item.title}</span>
+                                      <span className="flex-none text-11 tabular-nums text-ink-muted">
+                                        {item.completed_at ? item.completed_at.slice(5, 10).replace("-", "/") : ""}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : tab === "week" ? (
                           <ol className="m-0 mt-3 list-none p-0">
-                            {weekDays.map((day) => (
+                            {weekDays.filter((day) => day.items.length).map((day) => (
                               <li
                                 key={day.key}
-                                className={`grid grid-cols-[84px_minmax(0,1fr)] items-start gap-x-4 border-t border-line-quiet py-3 ${day.isToday ? "bg-surface-soft" : ""}`}
+                                className={`grid grid-cols-[88px_minmax(0,1fr)] items-start gap-x-4 border-t border-line-quiet py-3 ${day.isToday ? "bg-surface-soft" : ""}`}
                               >
                                 <div className="min-w-0 pl-2">
                                   <span className={`block text-12 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary"}`}>
                                     周{day.label}
                                   </span>
-                                  <span className="block text-11 tabular-nums text-ink-muted">
-                                    {day.key.slice(5).replace("-", "/")}
-                                    {day.isToday ? " · 今天" : ""}
-                                  </span>
+                                  <span className="block text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
+                                  {day.isToday ? <span className="mt-0.5 block text-11 text-action-text">今天</span> : null}
                                 </div>
-                                {day.items.length ? (
-                                  <div className="min-w-0 divide-y divide-line-quiet">
-                                    {day.items.map((item) => renderScheduleItem(item, plan.revision))}
-                                  </div>
-                                ) : (
-                                  <p className="m-0 py-0.5 text-12 leading-[1.6] text-ink-muted">{day.isToday ? "今天还没有安排" : "未排入"}</p>
-                                )}
+                                <div className="min-w-0 divide-y divide-line-quiet">
+                                  {day.items.map((item) => renderScheduleItem(item, plan.revision))}
+                                </div>
                               </li>
                             ))}
                           </ol>
@@ -859,62 +1007,71 @@ export default function PreparationScheduleWorkspace() {
                           </ol>
                         ) : (
                           <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-13 leading-[1.7] text-ink-secondary">
-                            {tab === "today" ? "今天没有安排。可以从右侧待安排队列挑一项排进来。" : tab === "future" ? "本周之后还没有安排。" : "这里没有行动。"}
+                            {tab === "today" ? "今天没有安排。可以从右侧待安排里挑一项排进来。" : tab === "future" ? "本周之后还没有安排。" : "这里没有行动。"}
                           </p>
                         )}
                       </div>
-                      ) : null}
-                      <div className={`flex min-w-0 flex-col px-5 py-4 max-md:px-4 ${!visible.length && queueItems.length ? "lg:border-r lg:border-line-quiet" : ""}`}>
-                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                          <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">
-                            {visible.length ? "待安排" : "待安排行动"}
-                          </h2>
-                          <span className="text-12 tabular-nums text-ink-muted">
-                            {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
-                          </span>
+                      <div className="flex min-w-0 flex-col">
+                        {showQueueSide ? (
+                        <div className="px-5 py-4 max-md:px-4">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                            <h2 className="m-0 text-13 font-(--weight-section) leading-[1.4] text-ink">待安排</h2>
+                            <span className="text-12 tabular-nums text-ink-muted">
+                              {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
+                            </span>
+                          </div>
+                          {queueItems.length ? (
+                            <ul className="m-0 mt-2 grid list-none gap-0 p-0">
+                              {queueItems.map((item) => (
+                                <li key={item.id} className="flex min-w-0 items-center gap-3 border-t border-line-quiet py-2.5">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="m-0 text-13 leading-[1.45] text-ink [overflow-wrap:anywhere]">{item.title}</p>
+                                    <span className="mt-0.5 block text-11 tabular-nums text-ink-muted">
+                                      {item.estimated_minutes} 分钟{item.priority === 1 ? " · 优先" : item.priority === 3 ? " · 稍后" : ""}
+                                    </span>
+                                  </div>
+                                  <Button variant="quiet" size="sm" className="flex-none" disabled={busy} onClick={() => edit(item)}>
+                                    安排
+                                  </Button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="m-0 mt-2 border-t border-line-quiet pt-2.5 text-12 leading-[1.6] text-ink-muted">
+                              所有行动都已排进日程。
+                            </p>
+                          )}
                         </div>
-                        {queueItems.length ? (
-                          <ul className="m-0 mt-3 grid list-none gap-0 p-0">
-                            {queueItems.map((item) => (
-                              <li key={item.id} className="flex min-w-0 items-center gap-3 border-t border-line-quiet py-2.5">
-                                <span
-                                  aria-hidden="true"
-                                  className={`size-1.5 flex-none rounded-full ${item.priority === 1 ? "bg-danger" : item.priority === 3 ? "bg-line-strong" : "bg-action"}`}
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <p className="m-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{item.title}</p>
-                                  <span className="mt-0.5 block text-12 tabular-nums text-ink-muted">
-                                    {item.estimated_minutes} 分钟{item.priority === 1 ? " · 优先" : item.priority === 3 ? " · 稍后" : ""}
-                                  </span>
-                                </div>
-                                <Button variant="secondary" size="sm" className="flex-none" disabled={busy} onClick={() => edit(item)}>
-                                  安排时间
-                                </Button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-13 leading-[1.65] text-ink-secondary">
-                            {visible.length ? "所有行动都已排进日程。" : "还没有行动。先添加一条要练的事。"}
-                          </p>
-                        )}
-                        {config && visible.length ? (
-                          <div className="mt-auto border-t border-line-quiet pt-3">
-                            <div className="flex items-baseline justify-between gap-3">
-                              <span className={`text-12 tabular-nums ${plannedMinutes > config.weekly_minutes ? "font-(--weight-control) text-danger" : "text-ink-secondary"}`}>
-                                本周已排 {plannedMinutes} / {config.weekly_minutes} 分钟
-                              </span>
+                        ) : null}
+                        {config && week ? (
+                          <div className={`border-t border-line-quiet px-5 py-4 max-md:px-4 ${showQueueSide ? "mt-auto" : ""}`}>
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                              <h2 className="m-0 text-13 font-(--weight-section) leading-[1.4] text-ink">本周投入</h2>
                               <Button variant="quiet" size="sm" disabled={busy || roleFocusPending} onClick={() => updateAvailability(config)}>
-                                调整可投入时间
+                                调整
                               </Button>
                             </div>
+                            <dl className="m-0 mt-3 grid grid-cols-3 gap-x-3 border-y border-line-quiet py-3">
+                              {[
+                                ["可投入", config.weekly_minutes, "分钟"],
+                                ["已排", plannedMinutes, "分钟"],
+                                ["待排", queueMinutes, "分钟"],
+                              ].map(([label, value, unit]) => (
+                                <div key={label as string} className="min-w-0">
+                                  <dt className="text-11 text-ink-muted">{label}</dt>
+                                  <dd className="m-0 mt-1 flex items-baseline gap-1 text-18 leading-none font-(--weight-title) tabular-nums text-ink">
+                                    {value}<span className="text-11 font-normal text-ink-muted">{unit}</span>
+                                  </dd>
+                                </div>
+                              ))}
+                            </dl>
                             <div
                               role="progressbar"
                               aria-label="本周已排时间占可投入时间"
                               aria-valuemin={0}
                               aria-valuemax={config.weekly_minutes}
                               aria-valuenow={Math.min(plannedMinutes, config.weekly_minutes)}
-                              className="mt-2 h-1 w-full overflow-hidden rounded-full bg-line"
+                              className="mt-3 h-1 w-full overflow-hidden rounded-full bg-line"
                             >
                               <div
                                 className={`h-full rounded-full ${plannedMinutes > config.weekly_minutes ? "bg-danger" : "bg-action"}`}
@@ -924,64 +1081,14 @@ export default function PreparationScheduleWorkspace() {
                             {plannedMinutes > config.weekly_minutes ? (
                               <p className="m-0 mt-1.5 text-12 text-danger">超出后预览会提示顺延</p>
                             ) : null}
-                            <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted">
-                              定好时间后用页头「生成排期预览」确认，再写入日程。
+                            <p className="m-0 mt-3 text-11 leading-[1.55] text-ink-muted">
+                              每天 {config.daily_minutes} 分钟 · 每周 {config.preferred_weekdays.length} 天
                             </p>
-                          </div>
-                        ) : !config && tab === "pending" && pendingForTab.length ? (
-                          <div className="mt-4 border-t border-line-quiet pt-3">
-                            <p className="m-0 text-12 leading-[1.6] text-ink-muted">还没有设定可投入时间。定好节奏后，系统才能把这 {pendingForTab.length} 项排进日程。</p>
-                            <Button className="mt-2" size="sm" disabled={busy} onClick={() => updateAvailability(initialAvailability(plan.today))}>
-                              设置可投入时间
-                            </Button>
                           </div>
                         ) : null}
                       </div>
-                      {!visible.length && queueItems.length && config && week ? (
-                        <div className="flex min-w-0 flex-col px-5 py-4 max-md:px-4">
-                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                            <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">本周可投入</h2>
-                            <Button variant="quiet" size="sm" disabled={busy} onClick={() => updateAvailability(config)}>
-                              调整
-                            </Button>
-                          </div>
-                          <dl className="m-0 mt-4 grid grid-cols-3 gap-x-4 border-y border-line-quiet py-3">
-                            {[
-                              ["本周可投入", config.weekly_minutes, "分钟"],
-                              ["待排行动", queueMinutes, "分钟"],
-                              ["排完约需", Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1), "天"],
-                            ].map(([label, value, unit], index) => (
-                              <div key={label as string} className="min-w-0">
-                                <dt className="text-11 text-ink-muted">{label}</dt>
-                                <dd className={`m-0 mt-1 flex items-baseline gap-1 text-18 leading-none font-(--weight-title) tabular-nums ${index === 1 && queueMinutes > config.weekly_minutes ? "text-danger" : "text-ink"}`}>
-                                  {value}<span className="text-11 font-normal text-ink-muted">{unit}</span>
-                                </dd>
-                              </div>
-                            ))}
-                          </dl>
-                          <ol className="m-0 mt-4 grid list-none grid-cols-7 gap-0 p-0">
-                            {weekDays.map((day) => {
-                              const available = config.preferred_weekdays.includes(day.weekday) ? config.daily_minutes : 0;
-                              return (
-                                <li key={day.key} className="min-w-0 border-l border-line-quiet pl-2 first:border-l-0 first:pl-0" title={`${day.key} · ${available ? `可投入 ${available} 分钟` : "不安排"}`}>
-                                  <span className={`block text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>
-                                    周{day.label}
-                                  </span>
-                                  <span
-                                    aria-hidden="true"
-                                    className={`mt-1.5 block size-1.5 rounded-full ${available ? "bg-action" : "bg-line-strong"}`}
-                                  />
-                                  <span className="mt-1.5 block text-11 tabular-nums text-ink-secondary">{available || "—"}</span>
-                                </li>
-                              );
-                            })}
-                          </ol>
-                          <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-12 leading-[1.6] text-ink-muted">
-                            每天最多 {config.daily_minutes} 分钟，本周 {config.preferred_weekdays.length} 天可安排。
-                          </p>
-                        </div>
-                      ) : null}
                     </div>
+                    )}
                   </>
                 )}
               </div>

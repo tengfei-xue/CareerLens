@@ -67,7 +67,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-(--measure-page) flex-1 px-(--content-pad) pb-16 pt-7 outline-none focus:outline-none max-md:px-4 max-md:pb-12 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
+        <main className="mx-auto w-full max-w-(--measure-page) flex-1 px-(--content-pad) pb-8 pt-6 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
           <PendingPlanNav.Provider value={setPendingPlanPath}>{children}</PendingPlanNav.Provider>
         </main>
       </div>

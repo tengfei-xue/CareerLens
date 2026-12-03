@@ -53,35 +53,35 @@ export default function DiagnosticsPage() {
       actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button> : undefined} />
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
-      items.length === 0 ? <div className="min-w-0 border-t border-line pt-8">
-        <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-4">
-          <div className="min-w-0 max-w-[62ch]">
-            <h2 className="m-0 text-20 leading-[1.35] font-(--weight-title) text-ink">还没有诊断记录</h2>
-            <p className="m-0 mt-2.5 text-13 leading-[1.7] text-ink-secondary">
-              选一个目标岗位，系统会把它拆成一条条要求，与你已保存的经历逐条对照，指出有依据的部分和仍需补齐的部分。
+      items.length === 0 ? <Surface labelledBy="diagnostics-empty-heading">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-10 gap-y-4 px-6 py-6 max-md:px-4">
+          <div className="min-w-0 max-w-[58ch]">
+            <h2 id="diagnostics-empty-heading" className="m-0 text-16 leading-[1.4] font-(--weight-section) text-ink">还没有诊断记录</h2>
+            <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">
+              选一个目标岗位，系统把岗位要求拆成一条条，与你已保存的经历逐条对照，标出有依据的部分和需要补齐的部分。
+            </p>
+            <p className="m-0 mt-2 text-12 leading-[1.65] text-ink-muted">
+              一份诊断通常需要几分钟；中途离开会保留进度，回到这条记录可以继续。
             </p>
           </div>
-          <div className="flex flex-none flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2">
             <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
             <Button variant="link" asChild><Link href="/roles">先看目标岗位</Link></Button>
           </div>
         </div>
-        <ol className="m-0 mt-8 grid list-none gap-0 p-0 lg:grid-cols-3">
+        <dl className="m-0 grid grid-cols-3 gap-0 border-t border-line-quiet max-md:grid-cols-1">
           {[
-            ["01", "挑一个目标岗位", "从已保存的岗位里选，或按方向查找一个牛客公开岗位。"],
-            ["02", "逐条对照经历", "每条要求旁边标明你的经历中是否有可用依据。"],
-            ["03", "带走缺口清单", "列出仍需补齐的能力，并给出可以准备的方向。"],
-          ].map(([step, title, detail]) => (
-            <li key={step} className="min-w-0 border-t border-line px-0 py-4 lg:px-5 lg:first:pl-0 lg:last:pr-0">
-              <div className="flex items-baseline gap-3">
-                <span className="text-11 tabular-nums text-ink-muted">{step}</span>
-                <p className="m-0 text-13 font-(--weight-control) text-ink">{title}</p>
-              </div>
-              <p className="m-0 mt-1.5 text-12 leading-[1.65] text-ink-secondary">{detail}</p>
-            </li>
+            ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
+            ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
+            ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
+          ].map(([title, detail]) => (
+            <div key={title} className="min-w-0 border-r border-line-quiet px-5 py-3 last:border-r-0 max-md:border-b max-md:border-r-0 max-md:last:border-b-0">
+              <dt className="m-0 text-12 font-(--weight-section) text-ink">{title}</dt>
+              <dd className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">{detail}</dd>
+            </div>
           ))}
-        </ol>
-      </div> :
+        </dl>
+      </Surface> :
       <Surface labelledBy="diagnostics-table-heading">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3 max-md:px-4">
           <span className="text-13 font-(--weight-section)" id="diagnostics-table-heading">全部诊断</span>

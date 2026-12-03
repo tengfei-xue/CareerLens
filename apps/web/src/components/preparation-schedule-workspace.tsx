@@ -527,17 +527,17 @@ export default function PreparationScheduleWorkspace() {
                     />
                   </label>
                 </div>
-                <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-t border-line-quiet pt-5">
-                  <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-t border-line-quiet pt-5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                     <span id="empty-weekday-label" className="text-12 text-ink-secondary">固定练习日</span>
                     <WeekdayPicker
                       label="固定练习日"
                       value={emptyForm.preferred_weekdays}
                       onChange={(next) => setEmptyAvailability({ ...emptyForm, preferred_weekdays: next })}
                     />
-                    <span className="text-12 tabular-nums text-ink-muted">每周 {emptyForm.preferred_weekdays.length} 天 · 只在选中的日子排入行动</span>
+                    <span className="text-12 tabular-nums text-ink-muted">每周 {emptyForm.preferred_weekdays.length} 天</span>
                   </div>
-                  <dl className="m-0 flex flex-wrap items-baseline gap-x-8 gap-y-3">
+                  <dl className="m-0 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-l border-line-quiet pl-8 max-sm:border-l-0 max-sm:pl-0">
                     <div className="min-w-0">
                       <dd className="m-0 text-22 leading-none font-(--weight-title) tabular-nums text-ink">{emptySpan}</dd>
                       <dt className="mt-1.5 text-12 text-ink-muted">天准备期</dt>

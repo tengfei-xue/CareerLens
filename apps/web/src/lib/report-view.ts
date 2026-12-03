@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import type { ResearchReport } from "./research-api.ts";
-import { preparationOutputLabels, type PreparationReportItem } from "./preparation-report.ts";
+import { preparationOutputLabels, type PreparationReport, type PreparationReportItem } from "./preparation-report.ts";
 import type {
   InterviewExpressionKind,
   InterviewExpressionOutline,
@@ -9,6 +9,7 @@ import type {
 
 type Claim = ResearchReport["body_json"]["claims"][number];
 type Citation = ResearchReport["citations"][number];
+type PreparationReportSection = PreparationReport["sections"][number];
 type LocatorEntry = { label: string; value: string; href?: string };
 const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   self_introduction: "自我介绍",
@@ -217,11 +218,11 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
       key: section.kind, className: PREPARATION_RESULT, id: `preparation-${section.kind}`,
       "aria-labelledby": `preparation-heading-${section.kind}`,
     },
+    sectionSourceLine(report, section, onOpenEvidence),
     createElement("div", { className: PREPARATION_RESULT_HEADING },
       createElement("h2", { id: `preparation-heading-${section.kind}` }, preparationOutputLabels[section.kind]),
       createElement("span", null, `${section.items.length} 项岗位要求`)),
     createElement("ol", { className: PREPARATION_ITEMS }, section.items.map((item) => {
-      const boundClaims = report.body_json.claims.filter((claim) => claim.citation_ids.some((id) => item.citation_ids.includes(id)));
       return createElement("li", { key: item.requirement_line },
         createElement("article", { className: PREPARATION_ITEM },
           createElement("div", { className: PREPARATION_REQUIREMENT },
@@ -231,13 +232,29 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
           createElement("div", { className: PREPARATION_ITEM_BODY },
             createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
               ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : preparationBackgroundText(item)),
-            createElement("ol", { className: PREPARATION_ACTIONS }, item.actions.map((action, index) => createElement("li", { key: index }, action))),
-            createElement("div", { className: PREPARATION_MATERIALS }, item.citation_ids.length
-              ? [createElement("span", { key: "label" }, item.material_status === "model_referenced" ? "参考资料" : "关键词相关资料"), ...boundClaims.map((claim) => onOpenEvidence
-                ? createElement("button", { key: claim.id, className: LINK_ACTION, type: "button", onClick: () => onOpenEvidence(claim.id) }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)
-                : createElement("a", { key: claim.id, href: `#claim-${report.body_json.claims.indexOf(claim) + 1}` }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`))]
-              : createElement("span", null, "相关资料待补充")))));
+            createElement("ol", { className: PREPARATION_ACTIONS }, item.actions.map((action, index) => createElement("li", { key: index }, action))))));
     })))));
+}
+
+/* One requirement block often shares a single source across every line. Listing
+   its excerpts once above the list keeps the section readable instead of
+   repeating the same links under each requirement. */
+function sectionSourceLine(report: ResearchReport, section: PreparationReportSection, onOpenEvidence?: (claimId: string) => void) {
+  const lines = new Set(section.items.flatMap((item) => item.citation_ids));
+  if (!lines.size) return null;
+  const seen = new Set<string>();
+  const claims = report.body_json.claims.filter((claim) => {
+    if (!claim.citation_ids.some((id) => lines.has(id)) || seen.has(claim.id)) return false;
+    seen.add(claim.id);
+    return true;
+  });
+  if (!claims.length) return null;
+  const referenced = section.items.some((item) => item.material_status === "model_referenced");
+  return createElement("div", { className: `${PREPARATION_MATERIALS} mb-3` },
+    createElement("span", { key: "label" }, referenced ? "本页参考资料" : "关键词相关资料"),
+    ...claims.map((claim) => onOpenEvidence
+      ? createElement("button", { key: claim.id, className: LINK_ACTION, type: "button", onClick: () => onOpenEvidence(claim.id) }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)
+      : createElement("a", { key: claim.id, className: LINK_ACTION, href: `#claim-${report.body_json.claims.indexOf(claim) + 1}` }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)));
 }
 
 function interviewExpressionSection(value: InterviewExpressions) {

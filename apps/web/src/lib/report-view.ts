@@ -141,7 +141,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   return createElement("section", { className: REPORT_SECTION, "aria-labelledby": "report-heading" },
     header,
     createElement("nav", { className: REPORT_SECTION_NAV, "aria-label": "成果内容" },
-      preparation?.sections.map((section) => createElement("a", { key: section.kind, href: `#preparation-${section.kind}` }, preparationOutputLabels[section.kind])),
+      preparation ? createElement("a", { href: "#preparation-gap_report" }, "按岗位要求准备") : null,
       interviewExpressions ? createElement("a", { href: "#interview-expressions" }, "面试表达") : null,
       createElement("a", { href: "#report-content" }, contentLabel),
       unknowns.length ? createElement("a", { href: "#report-unknowns" }, "尚未确认") : null),
@@ -210,27 +210,33 @@ export function exportReportMarkdown(report: ResearchReport): string {
 
 function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: string) => void) {
   const preparation = report.body_json.preparation!;
+  const requirements = new Map<number, { item: PreparationReportItem; groups: Array<{ kind: PreparationReportSection["kind"]; actions: string[] }> }>();
+  for (const section of preparation.sections) {
+    for (const item of section.items) {
+      const entry = requirements.get(item.requirement_line) ?? { item, groups: [] };
+      entry.groups.push({ kind: section.kind, actions: item.actions });
+      requirements.set(item.requirement_line, entry);
+    }
+  }
   return createElement("div", { className: PREPARATION_RESULTS },
-    preparation.sections.map((section) => createElement("section", {
-      key: section.kind, className: PREPARATION_RESULT, id: `preparation-${section.kind}`,
-      "aria-labelledby": `preparation-heading-${section.kind}`,
-    },
-    sectionSourceLine(report, section, onOpenEvidence),
-    createElement("div", { className: PREPARATION_RESULT_HEADING },
-      createElement("h2", { id: `preparation-heading-${section.kind}` }, preparationOutputLabels[section.kind]),
-      createElement("span", null, `${section.items.length} 项岗位要求`)),
-    createElement("ol", { className: PREPARATION_ITEMS }, section.items.map((item) => {
-      return createElement("li", { key: item.requirement_line },
-        createElement("article", { className: PREPARATION_ITEM },
-          createElement("div", { className: PREPARATION_REQUIREMENT },
-            createElement("span", { className: PREPARATION_LINE }, String(item.requirement_line).padStart(2, "0")),
-            createElement("h3", null, item.requirement),
-            createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
-          createElement("div", { className: PREPARATION_ITEM_BODY },
-            createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
-              ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : preparationBackgroundText(item)),
-            createElement("ol", { className: PREPARATION_ACTIONS }, item.actions.map((action, index) => createElement("li", { key: index }, action))))));
-    })))),
+    createElement("section", { className: PREPARATION_RESULT, id: "preparation-gap_report", "aria-labelledby": "preparation-heading" },
+      sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
+      createElement("div", { className: PREPARATION_RESULT_HEADING },
+        createElement("h2", { id: "preparation-heading" }, "按岗位要求逐条准备"),
+        createElement("span", null, `${requirements.size} 项岗位要求`)),
+      createElement("ol", { className: PREPARATION_ITEMS }, [...requirements.values()].map(({ item, groups }) =>
+        createElement("li", { key: item.requirement_line },
+          createElement("article", { className: PREPARATION_ITEM },
+            createElement("div", { className: PREPARATION_REQUIREMENT },
+              createElement("span", { className: PREPARATION_LINE }, String(item.requirement_line).padStart(2, "0")),
+              createElement("h3", null, item.requirement),
+              createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
+            createElement("div", { className: PREPARATION_ITEM_BODY },
+              createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
+                ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : preparationBackgroundText(item)),
+              ...groups.map((group) => createElement("div", { key: group.kind, className: "mt-3 first:mt-0" },
+                createElement("p", { className: "m-0 mb-1 text-12 font-(--weight-section) text-ink-muted" }, preparationOutputLabels[group.kind]),
+                createElement("ol", { className: PREPARATION_ACTIONS }, group.actions.map((action, index) => createElement("li", { key: index }, action))))))))))),
     createElement("details", { className: `${PREPARATION_METHOD} [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>ul]:m-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:leading-[1.6]` },
       createElement("summary", null, "本次内容的生成方式与限制"),
       createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item)))));

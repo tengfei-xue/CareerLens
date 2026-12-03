@@ -652,12 +652,12 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 </div>
               ) : null}
-              {weekDays.length && !preview && weekDays.some((day) => day.count) ? (
+              {weekDays.length && !preview ? (
                 <>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line-quiet px-5 pt-3.5 pb-2.5 max-md:px-4">
                     <h2 className="m-0 text-13 font-(--weight-section) text-ink">本周节奏</h2>
                     <p className="m-0 text-12 tabular-nums text-ink-muted">
-                      {week!.start} 至 {week!.end} · 已排 {plannedMinutes} 分钟
+                      {week!.start} 至 {week!.end} · {plannedMinutes ? `已排 ${plannedMinutes} 分钟` : "还没有排定时间"}
                     </p>
                   </div>
                   <ol className="m-0 grid list-none grid-cols-7 gap-px bg-line-quiet p-0 max-md:grid-cols-4">

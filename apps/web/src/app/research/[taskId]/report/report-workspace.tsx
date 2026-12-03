@@ -115,9 +115,11 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
       {report && !busy ? <ReportView report={report} onOpenEvidence={setOpenClaim} onExport={setExportFormat} preparationAction={<>
         <Button asChild><a href="#experience-followups-section">补充经历，生成新版</a></Button>
-        <PreviousReportLink taskId={validId} report={report} />
-        <ReportPlanAction key={validId} taskId={validId} />
-        {report.role_id ? <Button variant="secondary" asChild><Link href={learningResourcesHref("/sources", report.role_id)}>查看岗位学习资料</Link></Button> : null}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-13">
+          <ReportPlanAction key={validId} taskId={validId} />
+          <PreviousReportLink taskId={validId} report={report} />
+          {report.role_id ? <Link className="text-ink-secondary no-underline hover:text-action" href={learningResourcesHref("/sources", report.role_id)}>岗位学习资料</Link> : null}
+        </div>
       </>} /> : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}
 

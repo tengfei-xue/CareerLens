@@ -137,8 +137,12 @@ export default function ScheduleOverview() {
     });
   })();
 
+  const pendingItems = (schedule?.items ?? []).filter((item) =>
+    (!item.scheduled_date || item.scheduled_date < schedule!.today) && !["completed", "skipped"].includes(item.status));
+  const weekHasWork = weekDays.some((day) => day.count > 0);
+
   return <div className="[&_p]:leading-[1.7]">
-    {weekDays.length ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
+    {weekHasWork ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
       {weekDays.map((day) => <button key={day.key} type="button" className={`flex min-w-0 flex-col gap-1 px-2 py-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/40 ${day.isToday ? "bg-action-tint" : "bg-paper hover:bg-surface-soft"}`} onClick={() => setTab("week")} aria-label={`${day.key} 周${day.label}，${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "无安排"}`}>
         <span className="flex items-baseline gap-1.5">
           <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>周{day.label}</span>
@@ -168,9 +172,21 @@ export default function ScheduleOverview() {
           <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" type="button" disabled={busy} aria-label={`记录完成：${item.title}`} onClick={() => { setFinishing(item); setCompletionNote(""); }}>完成</button>
           <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" type="button" disabled={busy} aria-label={`跳过：${item.title}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
         </div> : null}
-      </li>)}</ul><p className="text-12 tabular-nums text-ink-muted">{tab === "today" ? "今天" : "本周"}安排 {minutes} 分钟 · 已完成 {completed} / {visible.length} 项{visible.length > 4 ? " · 更多行动见准备计划" : ""}</p></> : <div className="my-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-line-quiet py-3.5">
+      </li>)}</ul><p className="text-12 tabular-nums text-ink-muted">{tab === "today" ? "今天" : "本周"}安排 {minutes} 分钟 · 已完成 {completed} / {visible.length} 项{visible.length > 4 ? " · 更多行动见准备计划" : ""}</p></> : pendingItems.length ? <div className="my-4 border-y border-line-quiet">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
+          <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有排定时间，下面 {pendingItems.length} 项已经写好。</p>
+          <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/preparation?view=${tab}`}>排进日程</Link>
+        </div>
+        <ul className="m-0 list-none p-0">
+          {pendingItems.slice(0, 4).map((item) => <li key={item.id} className="flex items-baseline justify-between gap-4 border-t border-line-quiet py-2.5">
+            <span className="min-w-0 truncate text-14 text-ink">{item.title}</span>
+            <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
+          </li>)}
+        </ul>
+        {pendingItems.length > 4 ? <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted">另有 {pendingItems.length - 4} 项在准备计划里。</p> : null}
+      </div> : <div className="my-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-line-quiet py-3.5">
         <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有安排。可从成果加入建议，再根据时间安排练习。</p>
-        <div className="flex flex-wrap gap-x-5 gap-y-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link>{pending ? <Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href="/preparation?view=pending">{pending} 项待安排</Link> : null}</div>
+        <div className="flex flex-wrap gap-x-5 gap-y-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link></div>
       </div>}
       {visible.length ? <div className="flex flex-wrap gap-x-5 gap-y-1 py-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link>{pending ? <Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href="/preparation?view=pending">{pending} 项待安排</Link> : null}</div> : null}
     </div> : null}

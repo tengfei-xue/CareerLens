@@ -80,7 +80,7 @@ export default function OverviewPage() {
     results.findIndex((other) => other.goal.trim() === row.goal.trim()) === index).slice(0, 4);
 
   return (
-    <div className="grid min-w-0 gap-5 *:min-w-0">
+    <div className="mx-auto grid w-full min-w-0 max-w-[960px] gap-5 *:min-w-0">
       <PageHeader
         title="工作台"
         subtitle="先处理等你决定的任务，再安排今天的准备。"
@@ -123,14 +123,14 @@ export default function OverviewPage() {
             </Surface>
           )}
 
-          <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+          <div className="grid min-w-0 gap-5">
             <Surface labelledBy="overview-schedule-heading">
               <SurfaceHead id="overview-schedule-heading" title="接下来准备安排" note="今天与本周的练习节奏，接受后才会写入计划。"
                 action={<Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>} />
               <div className="px-5 py-4 max-md:px-4"><ScheduleOverview /></div>
             </Surface>
 
-            <aside className="grid min-w-0 gap-5" aria-label="成果与待处理">
+            <div className="grid min-w-0 gap-5" aria-label="成果与待处理">
               {waiting.length || waitingRest ? <Surface labelledBy="overview-inbox-heading">
                 <SurfaceHead id="overview-inbox-heading" title="待处理" note={`${waiting.length + waitingRest} 项等待你决定`} />
                 {waiting.length ? (
@@ -162,7 +162,7 @@ export default function OverviewPage() {
                     {recentResults.map((row) => (
                       <li className="group border-b border-line-quiet last:border-b-0" key={row.task_id}>
                         <Link className="flex min-w-0 items-center gap-4 px-5 py-3 no-underline max-md:px-4" href={`/research/${row.task_id}/report`}>
-                          <span className="min-w-0 flex-1 truncate text-13 font-(--weight-control) text-ink group-hover:text-action">{row.goal}</span>
+                          <span className="min-w-0 flex-1 truncate text-14 font-(--weight-control) text-ink group-hover:text-action">{row.goal}</span>
                           <StatusLabel value={row.status} />
                           <span className="w-20 flex-none text-right text-12 tabular-nums text-ink-muted">{when(row.updated_at).slice(0, 10)}</span>
                         </Link>
@@ -176,7 +176,7 @@ export default function OverviewPage() {
                   </div>
                 )}
               </Surface>
-            </aside>
+            </div>
           </div>
         </div>
       ) : null}

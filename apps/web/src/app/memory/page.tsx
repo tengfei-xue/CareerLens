@@ -360,6 +360,18 @@ export default function MemoryPage() {
                   <Button variant="secondary" size="sm" type="button" disabled={busy || facts.length < 20} onClick={() => void perform(() => load(page + 1))}>下一页</Button>
                 </nav>
               ) : null}
+              <section className="mt-5 border-t border-line-quiet pt-4" aria-labelledby="memory-usage-heading">
+                <h3 id="memory-usage-heading" className="m-0 text-12 font-(--weight-section) tracking-[0.04em] text-ink-muted uppercase">记忆如何被使用</h3>
+                <ul className="m-0 mt-2 grid list-none gap-0 p-0">
+                  {[
+                    "每条记忆都由你手动确认后才保存，来源和确认时间都会保留。",
+                    "后续准备任务按需选用；选用记录写回这里，可随时核对。",
+                    "关闭复用只影响新任务，已确认的任务和报告不受影响。",
+                  ].map((line) => (
+                    <li className="border-b border-line-quiet py-2.5 text-12 leading-[1.65] text-ink-secondary last:border-b-0" key={line}>{line}</li>
+                  ))}
+                </ul>
+              </section>
               <CapabilityGap>
                 关闭复用会阻止新的选用操作。已确认的任务不受影响。
               </CapabilityGap>
@@ -396,14 +408,14 @@ export default function MemoryPage() {
             : !suggestions.suggestions.length ? <EmptyState title="没有待审核的建议">来源内容更新后，新的建议会显示在这里。</EmptyState>
             : <ul className="m-0 flex min-w-0 list-none flex-col p-0">
               {suggestions.suggestions.map((candidate) => (
-                <li key={candidate.id} className="grid min-w-0 gap-2 border-b border-line-quiet py-3.5 last:border-b-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6">
+                <li key={candidate.id} className="grid min-w-0 gap-1.5 border-b border-line-quiet py-3 last:border-b-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6">
                   <p className="m-0 text-14 leading-[1.6] text-ink [overflow-wrap:anywhere]">{candidate.statement}</p>
                   <div className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere] md:col-start-1">
                     <span className="text-12 text-ink-muted">{SUGGESTION_SOURCE[candidate.source]}</span>
                     <StatusLabel label="待审核" tone="amber" />
                     {candidate.source === "task_answer" && <Link href={`/research/${candidate.task_id}`} prefetch={false}>查看原任务</Link>}
                   </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-2 md:col-start-2 md:row-span-2 md:row-start-1">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 md:col-start-2 md:row-span-2 md:row-start-1">
                     <Button variant="link" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</Button>
                     <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
                   </div>

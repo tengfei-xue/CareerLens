@@ -13,7 +13,7 @@ import { discoveryPollDeadline } from "../lib/job-discovery-poll";
 import { createJobDiscovery, fetchJobDiscovery, fetchJobDiscoveryRun, fetchNowcoderComparison, fetchRoles, RoleApiError, saveNowcoderRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type JobPostingRecommendation, type NowcoderComparison, type RoleRecord } from "../lib/roles-api";
 
 const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-center justify-start rounded-control border border-line-strong bg-paper px-2 text-left text-13 font-medium text-ink transition-colors duration-(--motion-fast) aria-pressed:border-action aria-pressed:bg-action-tint aria-pressed:text-action max-md:min-h-(--touch-min) max-md:min-w-(--touch-min)";
-const ROW_ACTIONS = "flex flex-col items-start gap-3 self-center justify-self-end text-13 max-[1023px]:self-end max-md:flex-row max-md:flex-wrap max-md:items-center max-md:self-auto";
+const ROW_ACTIONS = "flex flex-col items-start gap-2 self-start justify-self-end pt-0.5 text-13 max-[1023px]:self-end max-md:flex-row max-md:flex-wrap max-md:items-center max-md:self-auto max-md:pt-0";
 const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
 const JOB_ROW = "grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] items-start gap-5 border-b border-line-quiet bg-paper px-1 py-3.5 max-[1023px]:grid-cols-2 max-[1023px]:gap-x-4 max-[1023px]:gap-y-3 max-md:grid-cols-1 max-md:py-4";

@@ -12,9 +12,9 @@ const WEEKDAYS = [
   { day: 7, label: "日", name: "周日" },
 ] as const;
 
-/* Repeat-on-days control as seven independent day buttons. A filled circle
-   marks an active day; the open ring keeps the inactive days legible without
-   drawing a second container around the group. */
+/* Week strip: seven adjacent cells read as one calendar row. Selection is a
+   tinted cell with a bottom rule, so a five-day week does not turn into a
+   solid green block that competes with the primary action. */
 export function WeekdayPicker({
   value,
   onChange,
@@ -30,7 +30,7 @@ export function WeekdayPicker({
     <div
       role="group"
       aria-label={label}
-      className="flex items-center gap-1.5"
+      className="grid w-full max-w-[420px] grid-cols-7 overflow-hidden rounded-control border border-line-strong bg-paper"
     >
       {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
@@ -42,12 +42,12 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "inline-flex size-9 items-center justify-center rounded-full text-13 tabular-nums outline-none transition-colors",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+              "relative inline-flex h-11 items-center justify-center border-r border-line-quiet text-13 tabular-nums outline-none transition-colors last:border-r-0",
+              "focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-action",
               "disabled:cursor-not-allowed disabled:opacity-50",
               active
-                ? "bg-action-tint font-(--weight-section) text-action-text ring-1 ring-action/25"
-                : "text-ink-muted hover:bg-surface-muted hover:text-ink",
+                ? "bg-action-tint font-(--weight-section) text-action-text"
+                : "text-ink-muted hover:bg-surface-soft hover:text-ink",
             )}
             onClick={() =>
               onChange(
@@ -58,6 +58,13 @@ export function WeekdayPicker({
             }
           >
             {weekday.label}
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute inset-x-3 bottom-1.5 h-[2px] rounded-full",
+                active ? "bg-action" : "bg-transparent",
+              )}
+            />
           </button>
         );
       })}

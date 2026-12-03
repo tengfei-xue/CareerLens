@@ -661,7 +661,7 @@ export default function PreparationScheduleWorkspace() {
               ) : null}
               {weekDays.length && !preview ? (
                 <>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line-quiet px-5 pt-3.5 pb-2.5 max-md:px-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 pb-2.5 pt-3.5 max-md:px-4">
                     <h2 className="m-0 text-13 font-(--weight-section) text-ink">本周节奏</h2>
                     <p className="m-0 text-12 tabular-nums text-ink-muted">
                       {week!.start} 至 {week!.end} · {plannedMinutes ? `已排 ${plannedMinutes} 分钟` : "还没有排定时间"}
@@ -671,15 +671,15 @@ export default function PreparationScheduleWorkspace() {
                     {weekDays.map((day) => (
                       <li
                         key={day.key}
-                        className={`min-w-0 px-3 pb-3 pt-2.5 ${day.isToday ? "bg-surface-soft" : "bg-paper"}`}
+                        className={`min-w-0 px-3.5 py-3 ${day.isToday ? "bg-action-tint" : "bg-paper"}`}
                       >
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className={`text-12 ${day.isToday ? "font-(--weight-section) text-ink" : "text-ink-secondary"}`}>周{day.label}</span>
+                          <span className={`text-12 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary"}`}>周{day.label}</span>
                           <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
                         </div>
                         {day.count ? (
                           <>
-                            <p className="m-0 mt-1 text-13 tabular-nums text-ink">{day.minutes} 分钟</p>
+                            <p className="m-0 mt-1.5 text-13 font-(--weight-section) tabular-nums text-ink">{day.minutes} 分钟</p>
                             <ul className="m-0 mt-1 list-none space-y-0.5 p-0">
                               {day.items.slice(0, 2).map((item) => (
                                 <li key={item.id} className="truncate text-11 leading-[1.5] text-ink-muted" title={item.title}>{item.title}</li>
@@ -688,7 +688,7 @@ export default function PreparationScheduleWorkspace() {
                             </ul>
                           </>
                         ) : (
-                          <p className="m-0 mt-1 text-13 text-ink-muted">未安排</p>
+                          <p className="m-0 mt-1.5 text-13 text-ink-muted">空闲</p>
                         )}
                       </li>
                     ))}
@@ -718,9 +718,9 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 max-md:px-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line-quiet px-5 py-3 max-md:px-4">
                       <div
-                        className="-mb-px flex min-w-0 items-center gap-1 overflow-x-auto"
+                        className="inline-flex min-w-0 items-center gap-[2px] overflow-x-auto rounded-[8px] bg-surface-muted p-[3px]"
                         role="tablist"
                         aria-label="计划时间范围"
                         onKeyDown={(event) => {
@@ -734,19 +734,26 @@ export default function PreparationScheduleWorkspace() {
                         }}
                       >
                         {scheduleTabs.map(({ value, label }) => (
-                          <button key={value} id={`schedule-tab-${value}`} role="tab" aria-selected={tab === value} aria-controls="schedule-actions" tabIndex={tab === value ? 0 : -1} className={`flex h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 bg-transparent px-2.5 text-13 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--focus-ring-color)/50 ${tab === value ? "border-action font-(--weight-section) text-ink" : "border-transparent text-ink-muted hover:text-ink"}`} onClick={() => selectTab(value)}>
+                          <button
+                            key={value}
+                            id={`schedule-tab-${value}`}
+                            role="tab"
+                            aria-selected={tab === value}
+                            aria-controls="schedule-actions"
+                            tabIndex={tab === value ? 0 : -1}
+                            className={`inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] px-3 text-13 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action ${tab === value ? "bg-paper font-(--weight-section) text-ink shadow-[0_1px_2px_rgba(24,28,26,0.10),0_0_0_1px_rgba(24,28,26,0.04)]" : "text-ink-muted hover:text-ink"}`}
+                            onClick={() => selectTab(value)}
+                          >
                             {label}
-                            {value === "pending" && pending > 0 ? <span className="rounded-full bg-surface-muted px-1.5 text-11 tabular-nums text-ink-secondary">{pending}</span> : null}
+                            {value === "pending" && pending > 0 ? <span className="text-11 tabular-nums text-ink-muted">{pending}</span> : null}
                           </button>
                         ))}
                       </div>
-                      <div className="flex items-center gap-3 pb-2">
+                      <div className="flex items-center gap-4">
                         {visible.length ? <span className="text-12 tabular-nums text-ink-muted">{visible.length} 项</span> : null}
-                        {visible.length ? (
-                          <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
-                            添加行动
-                          </Button>
-                        ) : null}
+                        <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
+                          添加行动
+                        </Button>
                       </div>
                     </div>
                     {tab === "pending" && pending > 0 ? (
@@ -867,15 +874,44 @@ export default function PreparationScheduleWorkspace() {
                         </Button>
                       </div>
                     )}
-                    {plannedMinutes > 0 ? (
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-line-quiet bg-surface-soft px-5 py-2.5 text-12 max-md:px-4">
-                        <strong className="font-(--weight-control) text-13 text-ink">{tab === "future" ? `本周之后 ${visible.length} 项 · 预计 ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟` : `本周已排 ${plannedMinutes} 分钟${config ? `，可投入 ${config.weekly_minutes} 分钟` : ""}`}</strong>
-                        <span className="text-ink-muted">{tab !== "future" && config && plannedMinutes > config.weekly_minutes ? "已超出本周可投入时间，可手动调整。" : "已接受与手动调整的安排不会被覆盖。"}</span>
-                        {config ? (
-                          <Button variant="link" className="ml-auto" disabled={busy || roleFocusPending} onClick={() => updateAvailability(config)}>
+                    {config ? (
+                      <div className="grid gap-3 border-t border-line-quiet bg-surface-soft px-5 py-3.5 max-md:px-4">
+                        <dl className="m-0 flex flex-wrap items-baseline gap-x-8 gap-y-2">
+                          {[
+                            ["每周可投入", config.weekly_minutes, "分钟"],
+                            ["本周已排", plannedMinutes, "分钟"],
+                            ["本周剩余", Math.max(config.weekly_minutes - plannedMinutes, 0), "分钟"],
+                            ["待安排", pendingForTab.length, "项"],
+                          ].map(([label, value, unit]) => (
+                            <div key={String(label)} className="flex items-baseline gap-2">
+                              <dt className="text-12 text-ink-muted">{label}</dt>
+                              <dd className={`m-0 text-14 leading-none font-(--weight-section) tabular-nums ${label === "本周剩余" && plannedMinutes > config.weekly_minutes ? "text-danger" : "text-ink"}`}>
+                                {value}<span className="ml-1 text-11 font-normal text-ink-muted">{unit}</span>
+                              </dd>
+                            </div>
+                          ))}
+                          <Button variant="link" className="ml-auto h-auto min-h-0 p-0 text-12" disabled={busy || roleFocusPending} onClick={() => updateAvailability(config)}>
                             更新后续建议
                           </Button>
-                        ) : null}
+                        </dl>
+                        <div className="flex items-center gap-3">
+                          <div
+                            role="progressbar"
+                            aria-label="本周已排时间占可投入时间"
+                            aria-valuemin={0}
+                            aria-valuemax={config.weekly_minutes}
+                            aria-valuenow={Math.min(plannedMinutes, config.weekly_minutes)}
+                            className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-line"
+                          >
+                            <div
+                              className={`h-full rounded-full ${plannedMinutes > config.weekly_minutes ? "bg-danger" : "bg-action"}`}
+                              style={{ width: `${Math.min(Math.round((plannedMinutes / config.weekly_minutes) * 100), 100)}%` }}
+                            />
+                          </div>
+                          <span className="flex-none text-11 tabular-nums text-ink-muted">
+                            {plannedMinutes > config.weekly_minutes ? "已超出本周可投入时间" : "已接受与手动调整的安排不会被覆盖"}
+                          </span>
+                        </div>
                       </div>
                     ) : null}
                   </>

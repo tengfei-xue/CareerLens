@@ -840,10 +840,11 @@ export default function PreparationScheduleWorkspace() {
                           合计 {pendingMinutes} 分钟
                           {config ? `，当前节奏每周 ${config.weekly_minutes} 分钟、每天最多 ${config.daily_minutes} 分钟` : ""}
                         </p>
-                        <ul className="m-0 mt-4 grid list-none gap-x-10 p-0 lg:grid-cols-2">
-                          {pendingForTab.map((item) => (
-                            <li key={item.id} className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
-                              <span className="min-w-0 truncate text-14 leading-[1.55] text-ink">{item.title}</span>
+                        <ul className="m-0 mt-4 max-w-[76ch] list-none border-t border-line-quiet p-0">
+                          {pendingForTab.map((item, index) => (
+                            <li key={item.id} className="flex items-baseline gap-4 border-b border-line-quiet py-3">
+                              <span className="w-5 flex-none text-12 tabular-nums text-ink-muted">{index + 1}</span>
+                              <span className="min-w-0 flex-1 text-14 leading-[1.55] text-ink">{item.title}</span>
                               <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
                             </li>
                           ))}

@@ -46,13 +46,16 @@ const PREPARATION_METHOD = "mb-6 text-13 text-ink-secondary";
 const PREPARATION_RESULT = "m-0 [scroll-margin-top:20px]";
 const PREPARATION_RESULT_HEADING = "flex items-baseline justify-between gap-4 border-b border-line pb-3 [&_h2]:m-0 [&_h2]:text-16 [&>span]:whitespace-nowrap [&>span]:text-12 [&>span]:text-ink-secondary max-md:flex-col max-md:items-start max-md:gap-1";
 const PREPARATION_ITEMS = "m-0 list-none p-0";
-const PREPARATION_ITEM = "border-b border-line-quiet py-4 last:border-b-0 [overflow-wrap:anywhere]";
-const PREPARATION_REQUIREMENT = "flex items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
+const PREPARATION_ITEM = "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line-quiet py-5 last:border-b-0 [overflow-wrap:anywhere]";
+const PREPARATION_REQUIREMENT = "flex min-w-0 items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
 const PREPARATION_LINE = "text-12 text-ink-secondary tabular-nums";
-const PREPARATION_BACKGROUND = "shrink-0 rounded-control border border-line bg-surface-row px-2 py-1 text-12 text-ink-secondary max-md:ml-6";
-const PREPARATION_ITEM_BODY = "pl-6 max-md:pl-0";
-const PREPARATION_BACKGROUND_TEXT = "mt-2 mb-3 text-13 text-ink-secondary";
-const PREPARATION_ACTIONS = "pl-5 text-14 leading-[1.85] [&_li+li]:mt-1";
+const PREPARATION_BACKGROUND = "shrink-0 text-11 text-ink-muted max-md:ml-8";
+const PREPARATION_ITEM_BODY = "min-w-0";
+const PREPARATION_BACKGROUND_TEXT = "mt-1.5 mb-3 text-12 leading-[1.6] text-ink-muted";
+const PREPARATION_GROUP = "mt-4 first:mt-0";
+const PREPARATION_GROUP_LABEL = "m-0 mb-1.5 text-11 font-(--weight-control) text-ink-muted";
+const PREPARATION_ACTIONS = "m-0 list-none p-0 text-13 leading-[1.75] [&_li+li]:mt-1.5";
+const PREPARATION_CHECK = "m-0 list-none p-0 text-13 leading-[1.75] [&_li+li]:mt-1.5 [&_li]:grid [&_li]:grid-cols-[14px_minmax(0,1fr)] [&_li]:gap-x-2.5";
 const PREPARATION_MATERIALS = "mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12 text-ink-secondary";
 const CITATION_QUOTE = "mt-2 min-w-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]";
 
@@ -227,16 +230,20 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
       createElement("ol", { className: PREPARATION_ITEMS }, [...requirements.values()].map(({ item, groups }) =>
         createElement("li", { key: item.requirement_line },
           createElement("article", { className: PREPARATION_ITEM },
-            createElement("div", { className: PREPARATION_REQUIREMENT },
-              createElement("span", { className: PREPARATION_LINE }, String(item.requirement_line).padStart(2, "0")),
-              createElement("h3", null, item.requirement),
-              createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
+            createElement("span", { className: `${PREPARATION_LINE} pt-0.5` }, String(item.requirement_line).padStart(2, "0")),
             createElement("div", { className: PREPARATION_ITEM_BODY },
+              createElement("div", { className: PREPARATION_REQUIREMENT },
+                createElement("h3", null, item.requirement),
+                createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
               createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
                 ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : preparationBackgroundText(item)),
-              ...groups.map((group) => createElement("div", { key: group.kind, className: "mt-3 first:mt-0" },
-                createElement("p", { className: "m-0 mb-1 text-12 font-(--weight-section) text-ink-muted" }, preparationOutputLabels[group.kind]),
-                createElement("ol", { className: PREPARATION_ACTIONS }, group.actions.map((action, index) => createElement("li", { key: index }, action))))))))))),
+              ...groups.map((group) => createElement("div", { key: group.kind, className: PREPARATION_GROUP },
+                createElement("p", { className: PREPARATION_GROUP_LABEL }, preparationOutputLabels[group.kind]),
+                createElement("ol", { className: group.kind === "interview_checklist" ? PREPARATION_CHECK : PREPARATION_ACTIONS },
+                  group.actions.map((action, index) => createElement("li", { key: index },
+                    group.kind === "interview_checklist"
+                      ? [createElement("span", { key: "box", className: "mt-[5px] block h-3 w-3 rounded-[2px] border border-line-strong", "aria-hidden": true }), createElement("span", { key: "text" }, action)]
+                      : action))))))))))),
     createElement("details", { className: `${PREPARATION_METHOD} [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>ul]:m-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:leading-[1.6]` },
       createElement("summary", null, "本次内容的生成方式与限制"),
       createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item)))));

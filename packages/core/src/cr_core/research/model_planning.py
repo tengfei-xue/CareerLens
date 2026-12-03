@@ -120,7 +120,7 @@ class ModelLimits(PlanningModel):
     output_ceiling: Annotated[int, Field(ge=1, le=4096)]
     payload_bytes: Annotated[int, Field(ge=1024, le=131072)]
     response_bytes: Annotated[int, Field(ge=1024, le=262144)]
-    network_deadline_seconds: Annotated[int, Field(ge=1, le=60)]
+    network_deadline_seconds: Annotated[int, Field(ge=1, le=180)]
 
 
 class ModelPrice(PlanningModel):
@@ -182,9 +182,9 @@ class ConsentConfig(PlanningModel):
     max_tokens: Annotated[int, Field(ge=1, le=4096)]
     max_request_bytes: Annotated[int, Field(ge=1024, le=131072)]
     max_response_bytes: Annotated[int, Field(ge=1024, le=262144)]
-    total_timeout_ms: Annotated[int, Field(ge=1000, le=60000, multiple_of=1000)]
+    total_timeout_ms: Annotated[int, Field(ge=1000, le=180000, multiple_of=1000)]
     connect_timeout_ms: Annotated[int, Field(ge=1, le=10000)]
-    io_timeout_ms: Annotated[int, Field(ge=1, le=30000)]
+    io_timeout_ms: Annotated[int, Field(ge=1, le=120000)]
     max_evidence: Annotated[int, Field(ge=1, le=20)]
     max_evidence_bytes: Annotated[int, Field(ge=1, le=16000)]
     max_total_evidence_bytes: Annotated[int, Field(ge=1, le=64000)]

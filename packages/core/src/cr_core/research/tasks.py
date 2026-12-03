@@ -1060,7 +1060,7 @@ def assert_run_continues(
         ):
             renewed = session.execute(
                 text("""
-                UPDATE research_runs SET lease_until=now()+interval '2 minutes'
+                UPDATE research_runs SET lease_until=now()+interval '5 minutes'
                 WHERE workspace_id=:workspace AND id=:run AND status='running'
                   AND lease_owner=:owner AND fencing_token=:token AND lease_until>now()
                 """),
@@ -1528,7 +1528,7 @@ def claim_run(
     owner: str,
     *,
     expected_task_id: UUID | None = None,
-    lease_seconds: int = 60,
+    lease_seconds: int = 240,
     expected_generation: int | None = None,
     expected_resume_no: int = 0,
     expected_delivery_no: int = 0,
@@ -1652,7 +1652,7 @@ def claim_run(
 
 
 def renew_lease(
-    engine: Engine, identity: WorkspaceContext, lease: RunLease, *, lease_seconds: int = 60
+    engine: Engine, identity: WorkspaceContext, lease: RunLease, *, lease_seconds: int = 240
 ) -> None:
     with workspace_session(engine, identity) as session:
         count = session.execute(

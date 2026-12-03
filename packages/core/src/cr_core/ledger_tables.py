@@ -323,7 +323,7 @@ def ledger_tables(metadata):
         check(
             "attempt_no=1 AND fencing_token>0 AND btrim(owner)<>'' "
             "AND status IN ('STARTED','SUCCEEDED','FAILED','UNKNOWN') "
-            "AND network_deadline>started_at AND network_deadline<=started_at+interval '60 seconds' "
+            "AND network_deadline>started_at AND network_deadline<=started_at+interval '180 seconds' "
             "AND ((status='STARTED' AND ended_at IS NULL) OR (status<>'STARTED' AND ended_at IS NOT NULL AND ended_at>=started_at)) "
             "AND (http_status IS NULL OR http_status BETWEEN 100 AND 599) "
             "AND (response_sha256 IS NULL OR response_sha256 ~ '^[0-9a-f]{64}$')",

@@ -54,8 +54,8 @@ class GenerationConfig(Contract):
     max_evidence_bytes: int = Field(default=16_000, ge=1, le=16_000)
     max_total_evidence_bytes: int = Field(default=48_000, ge=1, le=64_000)
     connect_timeout: float = Field(default=5.0, gt=0, le=10)
-    io_timeout: float = Field(default=10.0, gt=0, le=30)
-    total_timeout: float = Field(default=30.0, gt=0, le=60)
+    io_timeout: float = Field(default=10.0, gt=0, le=120)
+    total_timeout: float = Field(default=30.0, gt=0, le=180)
 
     def tool_options(self) -> dict:
         if self.model == SILICONFLOW_MODEL:

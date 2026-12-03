@@ -203,6 +203,61 @@ def _operation(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> dict
     return dict(row) if row is not None else None
 
 
+def reconcile_expired_started_operation(
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    operation_id: UUID,
+) -> V2ExecutionResult | None:
+    """Classify a STARTED send whose network deadline has passed as UNKNOWN.
+
+    A worker that dies after committing STARTED leaves the attempt behind with
+    its original owner and fence. The successor lease can never resend that
+    attempt, so without this convergence the run is re-leased and returns
+    ``started`` forever. The restricted ledger writer owns the transition; the
+    attempt row is the only source of the owner/fence pair it expects.
+    """
+    with workspace_session(engine, identity) as session:
+        row = (
+            session.execute(
+                text(
+                    """
+                    SELECT a.owner,a.fencing_token,
+                        (a.network_deadline<=clock_timestamp()
+                         AND (r.status<>'running' OR r.lease_owner IS DISTINCT FROM a.owner
+                              OR r.fencing_token<>a.fencing_token OR r.lease_until IS NULL
+                              OR r.lease_until<=clock_timestamp()
+                              OR t.cancel_requested OR t.pause_requested)) AS abandoned
+                    FROM tool_attempts a
+                    JOIN tool_operations o ON o.workspace_id=a.workspace_id
+                        AND o.id=a.operation_id
+                    JOIN research_runs r ON r.workspace_id=o.workspace_id AND r.id=o.run_id
+                    JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
+                    WHERE a.workspace_id=:workspace AND a.operation_id=:operation
+                      AND a.attempt_no=1 AND a.status='STARTED' AND o.status='STARTED'
+                    """
+                ),
+                {"workspace": identity.workspace_id, "operation": operation_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None or not row["abandoned"]:
+            return None
+        session.execute(
+            text(
+                "SELECT cr_model_unknown_operation(:operation,:owner,:fence,"
+                "'model_result_unknown')"
+            ),
+            {
+                "operation": operation_id,
+                "owner": row["owner"],
+                "fence": row["fencing_token"],
+            },
+        )
+    return V2ExecutionResult(None, operation_id, "reconciling", "model_result_unknown")
+
+
 def validate_recovery_bindings(
     engine: Engine,
     identity: WorkspaceContext,
@@ -723,6 +778,14 @@ class _V2GraphRuntime:
             )
             self.route_action = "classify_unknown"
             return
+        if status == "STARTED":
+            reconciled = reconcile_expired_started_operation(
+                self.engine, self.identity, self.lease, UUID(str(self.operation["id"]))
+            )
+            if reconciled is not None:
+                self.result = reconciled
+                self.route_action = "classify_unknown"
+                return
         self.result = V2ExecutionResult(None, UUID(str(self.operation["id"])), str(status).lower())
         self.route_action = END
 
@@ -819,6 +882,13 @@ class _V2GraphRuntime:
             # STARTED is already checkpointed as seal_evidence.  Preserve the
             # existing ledger-first behavior: do not write a new checkpoint for
             # a wait/expired classification that may have released its lease.
+            reconciled = reconcile_expired_started_operation(
+                self.engine, self.identity, self.lease, operation_id
+            )
+            if reconciled is not None:
+                self.result = reconciled
+                self.route_action = "classify_unknown"
+                return {}
             self.result = V2ExecutionResult(None, operation_id, str(status).lower())
             self.route_action = END
             return {}

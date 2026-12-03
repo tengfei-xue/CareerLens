@@ -254,15 +254,15 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           {showProgressFirst ? null : scope}
 
           <Panel title="执行阶段" caption="按服务端状态推导，不是事件流">
-            <div className="grid">
+            <ol className="m-0 grid list-none gap-x-6 gap-y-4 p-0 md:grid-cols-4">
               {stages.map((stage) => (
-                <div className="grid grid-cols-[26px_minmax(0,1fr)] items-start gap-x-3 gap-y-0 border-b border-line-quiet py-3 last:border-b-0" data-state={stage.state} key={stage.key}>
-                  <span className="mt-1 size-[9px] justify-self-center rounded-full border border-current" aria-hidden="true" />
+                <li className="grid min-w-0 content-start gap-1.5 border-t-2 border-line-quiet pt-3" data-state={stage.state} key={stage.key}>
+                  <span className="text-11 tabular-nums text-ink-muted" aria-hidden="true">{String(stages.indexOf(stage) + 1).padStart(2, "0")}</span>
                   <h4 className="m-0 text-13 leading-normal text-ink">{stage.title}</h4>
-                  <p className="col-start-2 m-0 text-12 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{stage.note}</p>
-                </div>
+                  <p className="m-0 text-12 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{stage.note}</p>
+                </li>
               ))}
-            </div>
+            </ol>
           </Panel>
 
           <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />

@@ -127,15 +127,28 @@ class DeepSeekHTTPTransport:
         except httpx.TimeoutException as exc:
             if isinstance(exc, httpx.ConnectTimeout):
                 stage = "connect"
-            elif isinstance(exc, httpx.PoolTimeout):
-                stage = "connection_pool"
-            elif isinstance(exc, httpx.WriteTimeout):
-                stage = "request_write"
-            elif isinstance(exc, httpx.ReadTimeout) and stage == "before_headers":
-                stage = "response_headers"
-            logger.warning("model_transport_timeout provider=%s stage=%s", provider, stage)
-            # Even a connect timeout is conservatively unknown; no auto replay.
-            failure = GenerationError("model_timeout_unknown", outcome="unknown")
+                # A connect deadline expires before any request byte reaches the
+                # provider, so the call was never sent and is safe to retry.
+                # Classifying it as unknown would park the run in reconciling
+                # forever on a single network blip.
+                failure = GenerationError("model_connect_timeout", outcome="not_sent")
+                logger.warning(
+                    "model_transport_timeout provider=%s stage=%s code=%s",
+                    provider,
+                    stage,
+                    failure.code,
+                )
+            else:
+                if isinstance(exc, httpx.PoolTimeout):
+                    stage = "connection_pool"
+                elif isinstance(exc, httpx.WriteTimeout):
+                    stage = "request_write"
+                elif isinstance(exc, httpx.ReadTimeout) and stage == "before_headers":
+                    stage = "response_headers"
+                logger.warning("model_transport_timeout provider=%s stage=%s", provider, stage)
+                # A request that got as far as the socket is conservatively
+                # unknown; no automatic replay.
+                failure = GenerationError("model_timeout_unknown", outcome="unknown")
         except (httpx.HTTPError, OSError):
             failure = GenerationError("model_result_unknown", outcome="unknown")
         finally:

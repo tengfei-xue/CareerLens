@@ -80,6 +80,7 @@ _ERRORS = frozenset(
         "model_network_disabled",
         "model_key_required",
         "model_key_invalid",
+        "model_connect_timeout",
         "model_http_error",
         "model_response_encoding",
         "model_response_type",

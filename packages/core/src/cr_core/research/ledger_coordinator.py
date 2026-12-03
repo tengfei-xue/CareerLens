@@ -544,7 +544,7 @@ async def execute_once(
     except BaseException as exc:
         # Failed diagnostic persistence leaves STARTED blocking further calls.
         try:
-            if isinstance(exc, GenerationError) and exc.outcome == "rejected":
+            if isinstance(exc, GenerationError) and exc.outcome in {"not_sent", "rejected"}:
                 fail_operation(engine, identity, lease, permit, exc.code)
             else:
                 unknown_operation(engine, identity, lease, permit, "model_result_unknown")

@@ -12,9 +12,9 @@ const WEEKDAYS = [
   { day: 7, label: "日", name: "周日" },
 ] as const;
 
-/* A week strip, not a row of buttons: the seven days share one frame so the
-   control reads as a calendar row. Selected days take the same tint used by the
-   preparation calendar below, which keeps one green in the whole page. */
+/* Repeat-on-days control, the shape people already know from calendar apps:
+   seven round day chips on one baseline. Selected days are filled with the same
+   green used by the preparation calendar, so the two read as one system. */
 export function WeekdayPicker({
   value,
   onChange,
@@ -27,11 +27,7 @@ export function WeekdayPicker({
   disabled?: boolean;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex overflow-hidden rounded-control border border-line-strong bg-paper"
-    >
+    <div role="group" aria-label={label} className="flex items-center gap-1.5">
       {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
         return (
@@ -42,12 +38,12 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "h-(--control-h) w-11 border-l border-line-quiet text-13 tabular-nums outline-none transition-colors first:border-l-0",
-              "focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/40 focus-visible:ring-inset",
-              "disabled:cursor-not-allowed disabled:text-ink-muted/50",
+              "size-9 rounded-full border text-13 tabular-nums outline-none transition-colors",
+              "focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/40",
+              "disabled:cursor-not-allowed disabled:border-line-quiet disabled:text-ink-muted/50",
               active
-                ? "bg-action-tint font-(--weight-section) text-action-text hover:bg-action-tint-strong"
-                : "bg-paper text-ink-muted hover:bg-surface-muted hover:text-ink-secondary",
+                ? "border-action bg-action font-(--weight-control) text-white hover:bg-action-hover"
+                : "border-line-strong bg-paper text-ink-secondary hover:border-ink-muted hover:text-ink",
             )}
             onClick={() =>
               onChange(

@@ -534,19 +534,22 @@ export default function PreparationScheduleWorkspace() {
                       </span>
                     </label>
                   </div>
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="flex min-w-0 flex-col gap-2">
                     <span id="empty-weekday-label" className="text-12 text-ink-secondary">
                       固定练习日
                     </span>
-                    <WeekdayPicker
-                      label="固定练习日"
-                      value={emptyForm.preferred_weekdays}
-                      onChange={(next) => setEmptyAvailability({ ...emptyForm, preferred_weekdays: next })}
-                    />
-                    <span className="text-12 tabular-nums text-ink-muted">
-                      {emptyForm.preferred_weekdays.length} 天 · {emptyForm.preferred_weekdays.length * emptyForm.daily_minutes} 分钟/周
-                    </span>
-                    <p className="m-0 w-full text-11 leading-[1.55] text-ink-muted">只在选中的日子排入行动，其余日子留空。</p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <WeekdayPicker
+                        label="固定练习日"
+                        value={emptyForm.preferred_weekdays}
+                        onChange={(next) => setEmptyAvailability({ ...emptyForm, preferred_weekdays: next })}
+                      />
+                      <span className="text-12 tabular-nums text-ink-muted">
+                        每周 {emptyForm.preferred_weekdays.length} 天 ·{" "}
+                        {emptyForm.preferred_weekdays.length * emptyForm.daily_minutes} 分钟
+                      </span>
+                    </div>
+                    <p className="m-0 text-11 leading-[1.55] text-ink-muted">只在选中的日子排入行动，其余日子留空。</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-quiet px-6 py-4">

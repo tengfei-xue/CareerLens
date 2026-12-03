@@ -768,7 +768,7 @@ export default function PreparationScheduleWorkspace() {
                   <>
                     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 max-md:px-4">
                       <div
-                        className="flex min-w-0 items-center gap-5 overflow-x-auto"
+                        className="flex min-w-0 flex-wrap items-center gap-5"
                         role="tablist"
                         aria-label="计划时间范围"
                         onKeyDown={(event) => {

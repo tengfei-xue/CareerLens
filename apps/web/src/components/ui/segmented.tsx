@@ -5,7 +5,7 @@ import { cn } from "./lib/utils";
    Text-only tabs with a neutral underline for the current scope. No track, no
    raised chip: the label carries the state, so the control stays quiet next to
    real content and does not compete with the page's primary action. */
-export const segmentedGroupClass = "inline-flex min-w-0 items-center gap-5 overflow-x-auto";
+export const segmentedGroupClass = "inline-flex min-w-0 flex-wrap items-center gap-5";
 
 export function segmentedItemClass(active: boolean, className?: string) {
   return cn(

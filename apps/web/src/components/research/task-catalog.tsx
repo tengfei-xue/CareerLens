@@ -50,7 +50,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
     return () => { active = false; };
   }, [attempt]);
 
-  return <Panel title="已保存的草案" bodyFull>
+  return <Panel bodyFull>
     {loading ? <LoadingRegion label="正在读取已保存的草案…" /> : null}
     {!loading && error ? <ErrorNotice actions={
       <Button variant="secondary" size="sm" type="button"

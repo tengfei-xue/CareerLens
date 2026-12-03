@@ -465,8 +465,8 @@ export default function PreparationScheduleWorkspace() {
                   </Button>
                 }
               />
-              <div className="grid min-w-0 lg:grid-cols-[minmax(0,1fr)_300px]">
-                <div className="grid min-w-0 content-start gap-6 px-6 py-6">
+              <div className="min-w-0">
+                <div className="grid min-w-0 content-start gap-5 px-6 py-6">
                   <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                     <label className="flex min-w-0 flex-col gap-1.5">
                       <span className="text-12 text-ink-secondary">开始日期</span>
@@ -556,32 +556,39 @@ export default function PreparationScheduleWorkspace() {
                     </p>
                   ) : null}
                 </div>
-                <aside className="min-w-0 border-t border-line-quiet bg-surface-soft px-6 py-6 lg:border-l lg:border-t-0">
-                  <dl className="m-0 grid grid-cols-3 gap-3">
+                <div className="border-t border-line-quiet bg-surface-soft px-6 py-5">
+                  <dl className="m-0 grid grid-cols-3 gap-4">
                     <div className="min-w-0">
-                      <dd className="m-0 text-20 leading-none font-(--weight-title) tabular-nums text-ink">{emptySpan}</dd>
-                      <dt className="mt-1.5 text-11 text-ink-muted">天准备期</dt>
+                      <dt className="text-11 text-ink-muted">天准备期</dt>
+                      <dd className="m-0 mt-1 text-20 leading-none font-(--weight-title) tabular-nums text-ink">{emptySpan}</dd>
                     </div>
-                    <div className="min-w-0">
-                      <dd className="m-0 text-20 leading-none font-(--weight-title) tabular-nums text-ink">{emptyPlan.sessions}</dd>
-                      <dt className="mt-1.5 text-11 text-ink-muted">次练习</dt>
+                    <div className="min-w-0 border-l border-line-quiet pl-4">
+                      <dt className="text-11 text-ink-muted">次练习</dt>
+                      <dd className="m-0 mt-1 text-20 leading-none font-(--weight-title) tabular-nums text-ink">{emptyPlan.sessions}</dd>
                     </div>
-                    <div className="min-w-0">
-                      <dd className="m-0 flex items-baseline gap-1 text-20 leading-none font-(--weight-title) tabular-nums text-ink">
+                    <div className="min-w-0 border-l border-line-quiet pl-4">
+                      <dt className="text-11 text-ink-muted">合计投入</dt>
+                      <dd className="m-0 mt-1 flex items-baseline gap-1 text-20 leading-none font-(--weight-title) tabular-nums text-ink">
                         {Math.round((emptyPlan.minutes / 60) * 10) / 10}
                         <span className="text-11 font-normal text-ink-muted">小时</span>
                       </dd>
-                      <dt className="mt-1.5 text-11 text-ink-muted">合计投入</dt>
                     </div>
                   </dl>
                   <div className="mt-5 border-t border-line-quiet pt-4">
-                    <h3 className="m-0 text-11 font-(--weight-section) tracking-[0.06em] text-ink-muted">按周分布</h3>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <h3 className="m-0 text-11 font-(--weight-section) tracking-[0.06em] text-ink-muted">按周分布</h3>
+                      <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/results">
+                        也可以从已有成果开始
+                      </Link>
+                    </div>
                     {emptyPlan.weeks.length ? (
-                      <ol className="m-0 mt-2 grid list-none gap-0 p-0">
+                      <ol className="m-0 mt-2 grid list-none gap-x-3 gap-y-1 p-0 sm:grid-cols-2 lg:grid-cols-5">
                         {emptyPlan.weeks.map((week) => (
-                          <li key={week.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-line-quiet py-1.5 text-12 last:border-b-0">
-                            <span className="truncate tabular-nums text-ink-secondary">{week.range}</span>
-                            <span className="tabular-nums text-ink-muted">{week.days} 天 · {week.minutes} 分钟</span>
+                          <li key={week.label} className="min-w-0 border-t border-line-quiet py-2 text-12">
+                            <span className="block text-11 tabular-nums text-ink-muted">{week.range}</span>
+                            <span className="mt-0.5 block tabular-nums text-ink-secondary">
+                              {week.days} 天 · {week.minutes} 分钟
+                            </span>
                           </li>
                         ))}
                       </ol>
@@ -589,10 +596,7 @@ export default function PreparationScheduleWorkspace() {
                       <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted">填好开始与目标日期后，这里会按周列出练习量。</p>
                     )}
                   </div>
-                  <Link className="mt-4 inline-block text-12 text-ink-muted no-underline hover:text-action" href="/results">
-                    也可以从已有成果开始
-                  </Link>
-                </aside>
+                </div>
               </div>
             </Surface>
           ) : (

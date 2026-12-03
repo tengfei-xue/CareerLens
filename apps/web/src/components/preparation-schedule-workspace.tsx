@@ -460,100 +460,84 @@ export default function PreparationScheduleWorkspace() {
                 title="设定可投入时间"
                 note="先给出第一版节奏，预览满意后再写入日程。"
               />
-              <div className="grid items-start gap-x-10 gap-y-7 px-6 py-6 max-lg:grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
-                <div className="grid min-w-0 gap-x-4 gap-y-5 sm:grid-cols-2">
-                  <div className="grid min-w-0 gap-x-4 gap-y-5 sm:col-span-2 sm:grid-cols-2">
-                    <label className="flex min-w-0 flex-col gap-1.5">
-                      <span className="text-12 text-ink-secondary">开始日期</span>
-                      <input
-                        aria-label="准备开始日期"
-                        className="h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-2.5 text-13 tabular-nums text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
-                        type="date"
-                        value={emptyForm.start_date}
-                        onChange={(e) =>
-                          setEmptyAvailability({
-                            ...emptyForm,
-                            start_date: e.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                    <label className="flex min-w-0 flex-col gap-1.5">
-                      <span className="text-12 text-ink-secondary">目标日期</span>
-                      <input
-                        aria-label="目标日期"
-                        className="h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-2.5 text-13 tabular-nums text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
-                        type="date"
-                        value={emptyForm.target_date}
-                        onChange={(e) =>
-                          setEmptyAvailability({
-                            ...emptyForm,
-                            target_date: e.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                  </div>
-                  <div className="grid min-w-0 gap-x-4 gap-y-5 sm:col-span-2 sm:grid-cols-2">
-                    <label className="flex min-w-0 flex-col gap-1.5">
-                      <span className="text-12 text-ink-secondary">每天最多</span>
-                      <span className="flex h-(--control-h) items-center rounded-control border border-line-strong bg-paper px-2.5 focus-within:border-action focus-within:ring-[3px] focus-within:ring-(--focus-ring-color)/25">
-                        <input
-                          aria-label="每天最多投入分钟数"
-                          className="w-full min-w-0 border-0 bg-transparent p-0 text-13 tabular-nums text-ink outline-none"
-                          type="number"
-                          min={15}
-                          max={480}
-                          value={emptyForm.daily_minutes}
-                          onChange={(e) =>
-                            setEmptyAvailability({
-                              ...emptyForm,
-                              daily_minutes: Number(e.target.value),
-                            })
-                          }
-                        />
-                        <span className="flex-none pl-1 text-12 text-ink-muted">分钟</span>
-                      </span>
-                    </label>
-                    <label className="flex min-w-0 flex-col gap-1.5">
-                      <span className="text-12 text-ink-secondary">每周最多</span>
-                      <span className="flex h-(--control-h) items-center rounded-control border border-line-strong bg-paper px-2.5 focus-within:border-action focus-within:ring-[3px] focus-within:ring-(--focus-ring-color)/25">
-                        <input
-                          aria-label="每周最多投入分钟数"
-                          className="w-full min-w-0 border-0 bg-transparent p-0 text-13 tabular-nums text-ink outline-none"
-                          type="number"
-                          min={15}
-                          max={3360}
-                          value={emptyForm.weekly_minutes}
-                          onChange={(e) =>
-                            setEmptyAvailability({
-                              ...emptyForm,
-                              weekly_minutes: Number(e.target.value),
-                            })
-                          }
-                        />
-                        <span className="flex-none pl-1 text-12 text-ink-muted">分钟</span>
-                      </span>
-                    </label>
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-2.5 sm:col-span-2">
-                    <span id="empty-weekday-label" className="text-12 text-ink-secondary">
-                      固定练习日
-                    </span>
-                    <div className="flex min-w-0 flex-col gap-2">
-                      <WeekdayPicker
-                        label="固定练习日"
-                        stretch
-                        value={emptyForm.preferred_weekdays}
-                        onChange={(next) => setEmptyAvailability({ ...emptyForm, preferred_weekdays: next })}
-                      />
-                      <span className="text-12 tabular-nums text-ink-muted">每周 {emptyForm.preferred_weekdays.length} 天 · 只在选中的日子排入行动</span>
-                    </div>
-                  </div>
+              <div className="grid min-w-0 gap-y-6 px-6 py-6">
+                <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <label className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-12 text-ink-secondary">开始日期</span>
+                    <input
+                      aria-label="准备开始日期"
+                      className="h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-2.5 text-13 tabular-nums text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
+                      type="date"
+                      value={emptyForm.start_date}
+                      onChange={(e) =>
+                        setEmptyAvailability({
+                          ...emptyForm,
+                          start_date: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-12 text-ink-secondary">目标日期</span>
+                    <input
+                      aria-label="目标日期"
+                      className="h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-2.5 text-13 tabular-nums text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
+                      type="date"
+                      value={emptyForm.target_date}
+                      onChange={(e) =>
+                        setEmptyAvailability({
+                          ...emptyForm,
+                          target_date: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-12 text-ink-secondary">每天最多（分钟）</span>
+                    <input
+                      aria-label="每天最多投入分钟数"
+                      className="h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-2.5 text-13 tabular-nums text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
+                      type="number"
+                      min={15}
+                      max={480}
+                      value={emptyForm.daily_minutes}
+                      onChange={(e) =>
+                        setEmptyAvailability({
+                          ...emptyForm,
+                          daily_minutes: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-12 text-ink-secondary">每周最多（分钟）</span>
+                    <input
+                      aria-label="每周最多投入分钟数"
+                      className="h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-2.5 text-13 tabular-nums text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
+                      type="number"
+                      min={15}
+                      max={3360}
+                      value={emptyForm.weekly_minutes}
+                      onChange={(e) =>
+                        setEmptyAvailability({
+                          ...emptyForm,
+                          weekly_minutes: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </label>
                 </div>
-                <div className="min-w-0 rounded-card border border-line-quiet bg-surface-soft p-5">
-                  <h3 className="m-0 text-12 font-(--weight-section) tracking-[0.02em] text-ink-secondary">这版节奏</h3>
-                  <dl className="m-0 mt-3 grid grid-cols-3 gap-x-4">
+                <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 border-t border-line-quiet pt-5">
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <span id="empty-weekday-label" className="text-12 text-ink-secondary">固定练习日</span>
+                    <WeekdayPicker
+                      label="固定练习日"
+                      value={emptyForm.preferred_weekdays}
+                      onChange={(next) => setEmptyAvailability({ ...emptyForm, preferred_weekdays: next })}
+                    />
+                    <span className="text-12 tabular-nums text-ink-muted">每周 {emptyForm.preferred_weekdays.length} 天 · 只在选中的日子排入行动</span>
+                  </div>
+                  <dl className="m-0 flex flex-wrap items-baseline gap-x-8 gap-y-3">
                     <div className="min-w-0">
                       <dd className="m-0 text-22 leading-none font-(--weight-title) tabular-nums text-ink">{emptySpan}</dd>
                       <dt className="mt-1.5 text-12 text-ink-muted">天准备期</dt>
@@ -570,26 +554,27 @@ export default function PreparationScheduleWorkspace() {
                       <dt className="mt-1.5 text-12 text-ink-muted">合计投入</dt>
                     </div>
                   </dl>
+                </div>
+                <div className="border-t border-line-quiet pt-5">
                   {emptyPlan.weeks.length ? (
-                    <ol className="m-0 mt-5 grid list-none gap-2 border-t border-line-quiet p-0 pt-4">
+                    <ol className="m-0 grid list-none gap-x-10 gap-y-2 p-0 sm:grid-cols-2">
                       {emptyPlan.weeks.map((week) => (
-                        <li key={week.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 text-12">
+                        <li key={week.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 border-b border-line-quiet pb-2 text-12 last:border-b-0">
                           <span className="truncate text-ink-secondary">{week.range}</span>
                           <span className="tabular-nums text-ink-muted">{week.days} 天 · {week.minutes} 分钟</span>
                         </li>
                       ))}
                     </ol>
                   ) : (
-                    <p className="m-0 mt-5 border-t border-line-quiet pt-4 text-12 leading-[1.6] text-ink-muted">填好开始与目标日期后，这里会按周列出练习量。</p>
+                    <p className="m-0 text-12 leading-[1.6] text-ink-muted">填好开始与目标日期后，这里会按周列出练习量。</p>
                   )}
-                  <p className="m-0 mt-4 text-12 leading-[1.6] text-ink-muted">每次 {emptyForm.daily_minutes} 分钟，接受预览前不会写入日程。</p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line-quiet px-6 py-4">
-                <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/results">
-                  从已有成果开始
+              <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-2 border-t border-line-quiet px-6 py-3.5">
+                <Link className="mr-auto text-12 text-ink-muted no-underline hover:text-action" href="/results">
+                  也可以从已有成果开始
                 </Link>
-                <Button className="ml-auto" disabled={busy || !!emptyProblem} onClick={() => void requestPreview(emptyForm)}>
+                <Button disabled={busy || !!emptyProblem} onClick={() => void requestPreview(emptyForm)}>
                   {busy ? "正在生成…" : "生成安排预览"}
                 </Button>
               </div>

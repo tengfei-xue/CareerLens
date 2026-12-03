@@ -36,7 +36,9 @@ MAX_MANUAL_RETRIES = 2
 LOST_MODEL_MESSAGE_AFTER_SECONDS = 300
 # The v2 outbox guard does not allow new delivery rows for model runs. Replaying
 # the original five-field message is therefore limited to runs that never
-# created a tool operation, which proves the model call could not have started.
+# created a tool operation, or whose only operation is still PREPARED with no
+# attempt and no usage hold. Both prove the model call never left the process,
+# so a lost dispatch can be replayed without risking a duplicate request.
 LOST_MODEL_MESSAGE_PREDICATE = """
 published_at<=now()-make_interval(secs=>:lost_after)
 AND (claim_until IS NULL OR claim_until < now())
@@ -58,7 +60,14 @@ AND EXISTS (SELECT 1 FROM research_tasks t JOIN research_runs r
           (t.status='running' AND r.status='running'
            AND r.lease_until<=now()-interval '30 seconds'
            AND NOT EXISTS (SELECT 1 FROM tool_operations o
-               WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id))
+               WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
+                 AND (o.status<>'PREPARED'
+                      OR EXISTS (SELECT 1 FROM tool_attempts a
+                          WHERE a.workspace_id=o.workspace_id
+                            AND a.operation_id=o.id)
+                      OR EXISTS (SELECT 1 FROM usage_ledger u
+                          WHERE u.workspace_id=o.workspace_id
+                            AND u.operation_id=o.id))))
       )
       AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
           WHERE newer.workspace_id=research_outbox_events.workspace_id

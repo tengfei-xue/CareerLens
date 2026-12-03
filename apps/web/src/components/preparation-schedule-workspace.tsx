@@ -821,39 +821,36 @@ export default function PreparationScheduleWorkspace() {
                       </div>
                     ) : (
                       <div className="px-5 py-6 max-md:px-4">
-                        <div className="max-w-[62ch]">
-                          <h2 className="m-0 text-16 font-(--weight-section) text-ink">{tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}</h2>
-                          <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">
-                            {pending
-                              ? `有 ${pending} 项已经写好但还没排进日程，先把它们排进这周的时间。`
-                              : config
-                                ? "用「添加行动」自己排一项练习，或从已有成果里挑一条转成安排。"
-                                : "设定可投入时间后，系统会按你的进度给出排期建议。"}
-                          </p>
-                        </div>
-                        <div className="mt-4 flex flex-wrap items-center gap-2">
-                          <Button disabled={busy} onClick={() => (config ? openPreview(config) : updateAvailability(initialAvailability(plan.today)))}>
-                            {config ? (roleLoading ? "正在核对岗位上下文…" : "排进这周") : "设置可投入时间"}
-                          </Button>
-                          <Button variant="secondary" disabled={!plan || busy} onClick={() => edit()}>
-                            添加行动
+                        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+                          <div className="max-w-[58ch] min-w-0">
+                            <h2 className="m-0 text-16 font-(--weight-section) text-ink">{tab === "today" ? "今天还没有安排" : tab === "week" ? "本周还没有安排" : tab === "future" ? "本周之后还没有安排" : "这里还没有行动"}</h2>
+                            <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">
+                              {pending
+                                ? `下面这 ${pending} 项已经写好，还没排进日程。系统会按你设定的可投入时间分配到本周。`
+                                : config
+                                  ? "用「添加行动」自己排一项练习，或从已有成果里挑一条转成安排。"
+                                  : "设定可投入时间后，系统会按你的进度给出排期建议。"}
+                            </p>
+                            <Button variant="link" className="mt-2 h-auto min-h-0 p-0 text-13" disabled={!plan || busy} onClick={() => edit()}>
+                              自己写一条行动
+                            </Button>
+                          </div>
+                          <Button className="flex-none" disabled={busy} onClick={() => (config ? openPreview(config) : updateAvailability(initialAvailability(plan.today)))}>
+                            {config ? (roleLoading ? "正在核对岗位上下文…" : pending ? `把这 ${pending} 项排进本周` : "排进本周") : "设置可投入时间"}
                           </Button>
                         </div>
                         {pending ? (
-                          <div className="mt-6 border-t border-line-quiet">
-                            <h3 className="m-0 pt-3 text-12 font-(--weight-control) text-ink-muted">待安排 · {pending} 项</h3>
-                            <ul className="m-0 mt-1 grid list-none grid-cols-2 gap-x-10 p-0 max-lg:grid-cols-1">
-                              {(plan.items ?? [])
-                                .filter((item) => (!item.scheduled_date || item.scheduled_date < plan.today) && !["completed", "skipped"].includes(item.status))
-                                .slice(0, 6)
-                                .map((item) => (
-                                  <li key={item.id} className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
-                                    <span className="min-w-0 truncate text-13 leading-[1.55] text-ink">{item.title}</span>
-                                    <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
-                                  </li>
-                                ))}
-                            </ul>
-                          </div>
+                          <ul className="m-0 mt-5 grid list-none grid-cols-2 gap-x-10 p-0 max-lg:grid-cols-1">
+                            {(plan.items ?? [])
+                              .filter((item) => (!item.scheduled_date || item.scheduled_date < plan.today) && !["completed", "skipped"].includes(item.status))
+                              .slice(0, 6)
+                              .map((item) => (
+                                <li key={item.id} className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-3">
+                                  <span className="min-w-0 truncate text-14 leading-[1.55] text-ink">{item.title}</span>
+                                  <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
+                                </li>
+                              ))}
+                          </ul>
                         ) : null}
                       </div>
                     )}

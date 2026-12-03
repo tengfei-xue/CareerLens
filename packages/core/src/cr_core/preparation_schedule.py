@@ -69,6 +69,13 @@ class ScheduleItem(ScheduleContract):
 
     @property
     def protected(self) -> bool:
+        # Closed actions are never reopened by planning.
+        if self.status in {"completed", "skipped", "removed"}:
+            return True
+        # An item without a date has no placement to protect; scheduling it is
+        # the point of asking for a plan.
+        if self.scheduled_date is None:
+            return False
         return self.origin == "manual" or self.user_override or self.status != "suggested"
 
 

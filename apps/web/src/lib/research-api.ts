@@ -482,10 +482,10 @@ function modelPlan(value: unknown): ModelPlan {
   const parsedLimits = {
     request_limit: safeInteger(limits.request_limit, 1, 1),
     input_ceiling: safeInteger(limits.input_ceiling, 1),
-    output_ceiling: safeInteger(limits.output_ceiling, 1, 4096),
+    output_ceiling: safeInteger(limits.output_ceiling, 1, 8192),
     payload_bytes: safeInteger(limits.payload_bytes, 1024, 131072),
     response_bytes: safeInteger(limits.response_bytes, 1024, 262144),
-    network_deadline_seconds: safeInteger(limits.network_deadline_seconds, 1, 180),
+    network_deadline_seconds: safeInteger(limits.network_deadline_seconds, 1, 300),
   };
   const parsedPricing = {
     pricing_version: certificateString(pricing.pricing_version),
@@ -496,7 +496,7 @@ function modelPlan(value: unknown): ModelPlan {
     fixed_micro: safeInteger(pricing.fixed_micro, 0),
     rounding_rule: "ceil_total_v1" as const,
     upper_bound_evidence_sha256: sha256(pricing.upper_bound_evidence_sha256),
-    billing_output_ceiling: safeInteger(pricing.billing_output_ceiling, 1, 4096),
+    billing_output_ceiling: safeInteger(pricing.billing_output_ceiling, 1, 8192),
   };
   const parsedQuota = {
     request_limit: safeInteger(quota.request_limit, 1, 1),

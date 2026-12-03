@@ -19,6 +19,8 @@ from cr_core.research.model_planning import (
     ModelPlanRevision,
     ModelPlanSnapshot,
     ModelQuota,
+    PreparationAnswerBatch,
+    PreparationAnswerRound,
     assemble_consent,
     model_plan_digest,
 )
@@ -103,6 +105,8 @@ def _snapshot(
     config: ConsentConfig,
     quota: ModelQuota,
     preparation: PreparationBinding | None = None,
+    answer_round: PreparationAnswerRound | None = None,
+    answer_batches: list[PreparationAnswerBatch] | None = None,
 ) -> ModelPlanSnapshot:
     try:
         consent = assemble_consent(account, config, quota)
@@ -110,6 +114,8 @@ def _snapshot(
             schema_version="profile-plan-v2",
             request=ProfileInput.model_validate(request.model_dump()),
             preparation=preparation,
+            answer_round=answer_round,
+            answer_batches=answer_batches,
             plan=ModelPlanRevision(
                 revision=revision,
                 status="pending_confirmation",
@@ -415,7 +421,8 @@ def revise_model_plan(
             _fail("plan_version_conflict")
         account = _account(session, identity, account_id)
         candidate = _snapshot(
-            current.request, content, revision, account, config, quota, current.preparation
+            current.request, content, revision, account, config, quota, current.preparation,
+            current.answer_round, current.answer_batches,
         )
         if (
             current.plan.content == content
@@ -425,7 +432,8 @@ def revise_model_plan(
         if revision >= 20:
             _fail("plan_revision_limit")
         revised = _snapshot(
-            current.request, content, revision + 1, account, config, quota, current.preparation
+            current.request, content, revision + 1, account, config, quota, current.preparation,
+            current.answer_round, current.answer_batches,
         )
         digest = model_plan_digest(revised)
         session.execute(

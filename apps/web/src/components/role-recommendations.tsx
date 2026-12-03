@@ -354,41 +354,39 @@ export default function RoleRecommendations({
         action={<Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
           {nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
         </Button>} />
-      <div className="border-b border-line-quiet px-5 py-2.5 max-md:px-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet px-5 py-3 max-md:px-4">
+        {records.length ? <>
+          <SearchInput fluid value={query} onChange={(value) => { setQuery(value); filterChanged(); }} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
+          <FilterSelect label="岗位地区" value={location} onChange={(value) => { setLocation(value); filterChanged(); }} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
+          <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个岗位</span>
+        </> : null}
+        <p className="m-0 ml-auto flex flex-none flex-wrap items-center gap-x-2 text-12 text-ink-muted">
+          <span>{!ready || !intentReady ? "正在读取个人背景和求职方向…" : nowcoderStatus}</span>
+          {latestRun?.status === "partial" ? <span>· 本轮 {latestRun.scanned_count} 个可读 / {latestRun.skipped_count} 个未读</span> : null}
+        </p>
+      </div>
       {currentRunActive ? <div className={NOTICE} role="status">
         <strong className="block mb-1 font-semibold">牛客岗位正在后台查找</strong>
         <span className="block">{latestRun.status === "queued" ? "任务已排队。可以先浏览已保存岗位，稍后再回来。" : "正在逐条核对公开岗位，查询频率受招聘平台限速。"}</span>
         {!nowcoderLoading ? <span className="block">已暂停自动刷新。稍后可以手动检查进度。</span> : null}
         <Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button>
       </div> : null}
-      {!ready || !intentReady ? <p className="m-0 py-2 text-13 text-ink-muted" role="status">正在读取个人背景和求职方向…</p> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
-      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-12 text-ink-muted">
-        <span>{nowcoderStatus}</span>
-        {nowcoder?.last_success_at ? <span>· 上次成功 {new Date(nowcoder.last_success_at).toLocaleString("zh-CN")}</span> : null}
-        {latestRun?.status === "partial" ? <span>· 本轮覆盖 {latestRun.scanned_count} 个岗位，{latestRun.skipped_count} 个未能读取{records.length ? "，保留可用结果" : ""}</span> : null}
-      </p>
-      </div>
-      <div className="px-5 pb-1 max-md:px-4">
-      {records.length ? <div className="my-3 flex flex-wrap items-center gap-x-5 gap-y-3 text-13 text-ink-secondary max-md:gap-3">
-        <SearchInput fluid value={query} onChange={(value) => { setQuery(value); filterChanged(); }} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
-        <FilterSelect label="岗位地区" value={location} onChange={(value) => { setLocation(value); filterChanged(); }} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
-        <span aria-live="polite">{matchedRecords.length} 个岗位</span>
-      </div> : null}
-      </div>
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
         <li className={JOB_ROW + " border-t border-line-quiet px-5 last:border-b-0 max-md:px-4"} key={`${item.platform}:${item.platform_job_id}`}>
-          <div className="grid min-w-0 gap-1">
-            <a className={JOB_TITLE} href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
-            <span className="text-13 text-ink-secondary">{item.company || "公司信息未提供"} · {item.city || "城市未注明"}</span>
-            <small className="flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-ink-muted">
-              <span>牛客公开招聘 · 更新于 {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</span>
-              <span className="text-ink-secondary">薪酬：{item.salary || "招聘方未公开"}</span>
+          <div className="grid min-w-0 gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <a className={JOB_TITLE} href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
+              <span className="text-13 text-ink-secondary">{item.company || "公司信息未提供"} · {item.city || "城市未注明"}</span>
+              <span className="text-13 tabular-nums text-ink-secondary">{item.salary || "薪酬未公开"}</span>
+            </div>
+            <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-ink-muted">
               {item.recommendation_reason
-                ? <span className="text-ink-secondary">背景提到 {item.recommendation_reason.skill}（{item.recommendation_reason.profile_title}）</span>
-                : null}
-            </small>
-            <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>查看岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
+                ? <span className="text-action-text">背景提到 {item.recommendation_reason.skill} · {item.recommendation_reason.profile_title}</span>
+                : <span>未匹配到背景关键词</span>}
+              <span>牛客 · {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</span>
+              <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
+            </p>
           </div>
           <div className={ROW_ACTIONS}>{actions(item)}</div>
         </li>
@@ -399,7 +397,7 @@ export default function RoleRecommendations({
         actions={<><Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button><Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button></>}
       >可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
       {hiddenCount > 0 ? <Button variant="link" className="max-md:min-h-(--touch-min)" type="button" onClick={() => setShowAllNowcoder(true)}>查看全部 {matchedRecords.length} 个岗位</Button> : null}
-      {nowcoder?.last_success_at ? <p className="m-0 border-t border-line-quiet px-5 py-3 text-12 text-ink-muted max-md:px-4">岗位来自最近一次成功查找。职位状态和完整信息请以牛客招聘原页为准。</p> : null}
+      {nowcoder?.last_success_at ? <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-11 text-ink-muted max-md:px-4">来自最近一次成功查找 · 职位状态以牛客原页为准</p> : null}
     </Surface> : null}
     {preview ? <SideDrawer
       open

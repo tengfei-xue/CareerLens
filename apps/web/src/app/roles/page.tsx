@@ -376,19 +376,62 @@ function RolesWorkspace() {
       </div>
 
       {tab === "recommended" ? (
-        <div className="grid min-w-0 gap-5">
-          <RoleRecommendations
-            ready={profileReady}
-            target={confirmedTarget}
-            city={profile?.basics.city ?? ""}
-            intent={jobIntent}
-            intentReady={jobIntentReady}
-            intentError={jobIntentError}
-            onConfirmTarget={confirmJobIntent}
-            onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
-            onAdd={() => openDraft()}
-            onSaved={() => setRefresh((value) => value + 1)}
-          />
+        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+          <div className="grid min-w-0 gap-5">
+            <RoleRecommendations
+              ready={profileReady}
+              target={confirmedTarget}
+              city={profile?.basics.city ?? ""}
+              intent={jobIntent}
+              intentReady={jobIntentReady}
+              intentError={jobIntentError}
+              onConfirmTarget={confirmJobIntent}
+              onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
+              onAdd={() => openDraft()}
+              onSaved={() => setRefresh((value) => value + 1)}
+            />
+          </div>
+          <aside className="grid min-w-0 gap-4 xl:sticky xl:top-[calc(var(--topbar-height)+24px)]" aria-label="已保存岗位">
+            <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper">
+              <div className="flex items-baseline justify-between gap-3 border-b border-line-quiet px-4 py-3">
+                <h2 className="m-0 text-14 font-(--weight-section) text-ink">我的岗位</h2>
+                <span className="text-12 tabular-nums text-ink-muted">{roles?.length ?? 0}</span>
+              </div>
+              {roles?.length ? <ul className="m-0 list-none p-0">
+                {roles.slice(0, 5).map((role) => <li key={role.id} className="border-b border-line-quiet last:border-b-0">
+                  <Link className="group block min-w-0 px-4 py-2.5 no-underline" href={`/roles/${encodeURIComponent(role.id)}`}>
+                    <span className="block truncate text-13 font-(--weight-control) text-ink group-hover:text-action">{role.title}</span>
+                    <span className="mt-0.5 block truncate text-12 text-ink-muted">{role.company || "公司未填写"}{role.location ? ` · ${role.location}` : ""}</span>
+                  </Link>
+                </li>)}
+              </ul> : <p className="m-0 px-4 py-4 text-12 leading-[1.6] text-ink-muted">还没有保存岗位。把感兴趣的推荐加入后，会出现在这里。</p>}
+              <div className="border-t border-line-quiet px-4 py-2.5">
+                <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline" onClick={() => setTab("saved")}>管理全部岗位</button>
+              </div>
+            </section>
+            <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper">
+              <div className="border-b border-line-quiet px-4 py-3">
+                <h2 className="m-0 text-14 font-(--weight-section) text-ink">查找范围</h2>
+              </div>
+              <dl className="m-0 grid gap-2.5 px-4 py-3 text-13">
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-12 text-ink-muted">方向</dt>
+                  <dd className="m-0 min-w-0 truncate text-right text-ink">{displayedTarget || "未设置"}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-12 text-ink-muted">城市</dt>
+                  <dd className="m-0 min-w-0 truncate text-right text-ink">{profile?.basics.city || "不限"}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-12 text-ink-muted">来源</dt>
+                  <dd className="m-0 text-right text-ink">牛客公开岗位</dd>
+                </div>
+              </dl>
+              <div className="border-t border-line-quiet px-4 py-2.5">
+                <Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline" href="/profile">调整求职方向</Link>
+              </div>
+            </section>
+          </aside>
         </div>
       ) : (
         <div>

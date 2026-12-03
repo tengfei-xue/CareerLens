@@ -825,18 +825,22 @@ export default function PreparationScheduleWorkspace() {
                       </div>
                     ) : pendingForTab.length ? (
                       <div className="px-5 pb-4 pt-4 max-md:px-4">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                          <h2 className="m-0 text-16 font-(--weight-section) leading-[1.4] text-ink">
-                            {pendingForTab.length} 项待排进{tab === "today" ? "今天" : tab === "future" ? "后续" : "本周"}
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                          <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">
+                            待排进{tab === "today" ? "今天" : tab === "future" ? "后续" : "本周"}
                           </h2>
-                          <p className="m-0 text-12 tabular-nums text-ink-muted">合计 {pendingMinutes} 分钟</p>
+                          <span className="text-12 tabular-nums text-ink-muted">
+                            {pendingForTab.length} 项 · 合计 {pendingMinutes} 分钟
+                          </span>
                         </div>
-                        <ul className="m-0 mt-2 list-none border-t border-line-quiet p-0">
+                        <ul className="m-0 mt-2.5 list-none border-t border-line-quiet p-0">
                           {pendingForTab.map((item) => (
-                            <li key={item.id} className="flex min-w-0 items-center gap-x-5 border-b border-line-quiet py-2.5">
+                            <li key={item.id} className="flex min-w-0 items-center gap-x-4 border-b border-line-quiet py-2.5">
                               <span className="min-w-0 flex-1 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.title}</span>
-                              <span className="w-14 flex-none text-right text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
-                              <Button variant="link" className="h-auto min-h-0 flex-none p-0 text-12" disabled={busy} onClick={() => edit(item)}>
+                              <span className="flex-none rounded-badge bg-surface-muted px-2 py-0.5 text-11 tabular-nums text-ink-secondary">
+                                {item.estimated_minutes} 分钟
+                              </span>
+                              <Button variant="secondary" size="sm" className="flex-none" disabled={busy} onClick={() => edit(item)}>
                                 安排时间
                               </Button>
                             </li>

@@ -200,7 +200,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           onChange={(event) => setConsent(event.target.checked ? consentKey : null)} disabled={busy || unknown} />
           <span>我已阅读并同意本次任务的数据使用说明</span></label>
           <button className="link-action" type="button" onClick={() => setDisclosure(true)}>数据使用说明</button>
-          <span className="review-terms-unavailable" title="服务条款尚未发布，没有可供同意的有效版本">服务条款未发布</span></div>
+        </div>
         <div className="review-decision-actions"><span>{unknown ? "确认结果待核实，请先重新读取。" : consent !== consentKey ? "阅读并勾选说明后，即可确认本版方案。" : "确认后才会将这项任务加入执行队列。"}</span>
           <Button type="button" disabled={consent !== consentKey || busy || unknown} onClick={() => void confirm()}>
             {busy ? <><span className="spinner" aria-hidden="true" />正在确认…</> : "确认并开始任务"}</Button><Button variant="secondary" asChild><Link href={editHref}>返回修改</Link></Button></div>

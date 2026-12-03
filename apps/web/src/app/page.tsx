@@ -82,7 +82,7 @@ export default function OverviewPage() {
     && row.goal.trim() !== current?.goal.trim()).slice(0, 4);
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-[960px] gap-5 *:min-w-0">
+    <div className="mx-auto grid w-full min-w-0 max-w-[1180px] gap-5 *:min-w-0">
       <PageHeader
         title="工作台"
         subtitle="先处理等你决定的任务，再安排今天的准备。"
@@ -98,7 +98,8 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="grid min-w-0 gap-5">
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
+          <div className="grid min-w-0 gap-5">
           {current ? (
             <Surface labelledBy="overview-current-heading">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-5 py-3 max-md:px-4">
@@ -125,14 +126,14 @@ export default function OverviewPage() {
             </Surface>
           )}
 
-          <div className="grid min-w-0 gap-5">
             <Surface labelledBy="overview-schedule-heading">
               <SurfaceHead id="overview-schedule-heading" title="接下来准备安排" note="今天与本周的练习节奏，接受后才会写入计划。"
                 action={<Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>} />
               <div className="px-5 py-4 max-md:px-4"><ScheduleOverview /></div>
             </Surface>
+          </div>
 
-            <div className="grid min-w-0 gap-5" aria-label="成果与待处理">
+          <div className="grid min-w-0 gap-5" aria-label="成果与待处理">
               {waiting.length || waitingRest ? <Surface labelledBy="overview-inbox-heading">
                 <SurfaceHead id="overview-inbox-heading" title="待处理" note={`${waiting.length + waitingRest} 项等待你决定`} />
                 {waiting.length ? (
@@ -170,8 +171,29 @@ export default function OverviewPage() {
                     </li>
                   ))}
                 </ul>
-              </Surface> : null}
-            </div>
+              </Surface> : (
+                <Surface labelledBy="overview-quick-heading">
+                  <SurfaceHead id="overview-quick-heading" title="从这里开始" note="没有待处理的成果时，直接进入常用入口。" />
+                  <ul className="m-0 list-none p-0">
+                    {[
+                      { href: "/roles", title: "目标岗位", note: "挑选岗位，或按方向查找牛客公开岗位" },
+                      { href: "/research/new", title: "新建准备", note: "基于岗位要求生成能力差距与面试准备" },
+                      { href: "/sources", title: "学习资料", note: "查看成果引用过的资料，按方向查找" },
+                      { href: "/memory", title: "长期记忆", note: "把确认过的经历用于后续准备" },
+                    ].map((item) => (
+                      <li key={item.href} className="border-b border-line-quiet last:border-b-0">
+                        <Link className="group flex min-w-0 items-center gap-3 px-5 py-3 no-underline max-md:px-4" href={item.href}>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-14 font-(--weight-control) text-ink group-hover:text-action">{item.title}</span>
+                            <span className="mt-0.5 block text-12 leading-[1.5] text-ink-muted">{item.note}</span>
+                          </span>
+                          <Icon name="chevron" size={14} className="flex-none text-ink-muted" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Surface>
+              )}
           </div>
         </div>
       ) : null}

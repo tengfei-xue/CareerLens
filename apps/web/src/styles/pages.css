@@ -2130,7 +2130,6 @@
 .review-consent-line label { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--ink); cursor: pointer; }
 .review-consent-line input { flex: none; width: 16px; height: 16px; margin: var(--space-1) 0 0; accent-color: var(--action); }
 .review-consent-line .link-action { font-size: var(--text-12); }
-.review-terms-unavailable { color: var(--ink-muted); font-size: var(--text-12); }
 .review-decision-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .review-decision-actions > span { flex: 1; min-width: 160px; color: var(--ink-muted); font-size: var(--text-12); }
 .review-readonly-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--ink-secondary); font-size: var(--text-13); }

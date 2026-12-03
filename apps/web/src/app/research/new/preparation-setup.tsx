@@ -131,6 +131,8 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
 
   const role = receipt?.snapshot.role ?? context?.role;
   const preparationRole = role?.id ?? roleId;
+  const activeRoles = (roleChoices ?? []).filter((item) => !item.archived);
+  const soleRole = activeRoles.length === 1 ? activeRoles[0] : null;
   const profileHref = preparationRole ? "/profile?" + new URLSearchParams({
     preparationRole,
     ...(receipt ? { preparationDraft: receipt.id } : {}),
@@ -191,7 +193,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     <PageHeader
       title="设置本次面试准备"
       subtitle={<><Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link> · 选择想要的产出，以及本次准备的时间上限。</>}
-      actions={!loading && !loadError && role ? <>
+      actions={!loading && loadError === "missing_role" && soleRole ? <Button asChild>
+        <Link href={`/research/new?roleId=${encodeURIComponent(soleRole.id)}`}>用「{soleRole.title}」开始设置</Link>
+      </Button> : !loading && !loadError && role ? <>
         {receipt || stale ? <Button variant="secondary" asChild><Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link></Button> : null}
         <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
           {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}</Button>
@@ -199,42 +203,22 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <div className="grid min-w-0 gap-5">
-      <Surface labelledBy="setup-flow-heading" className="min-w-0">
-        <SurfaceHead id="setup-flow-heading" title="接下来会发生什么" note="本次使用已保存的个人背景与岗位要求对照。" />
-        <ol className="m-0 grid list-none p-0 md:grid-cols-3">
-          {[
-            ["选产出与时长", "决定要能力差距报告还是面试清单，以及单次任务的时间上限。"],
-            ["确认任务方案", "系统给出数据范围与费用上限，确认后才会开始执行。"],
-            ["生成准备成果", "按岗位要求逐条对照个人背景，产出可回看的报告。"],
-          ].map(([title, detail], index) => (
-            <li key={title} className="flex min-w-0 items-start gap-3 border-b border-line-quiet px-5 py-3.5 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0 max-md:px-4">
-              <span className="mt-0.5 grid size-5 flex-none place-items-center rounded-full bg-surface-muted text-11 tabular-nums text-ink-secondary" aria-hidden="true">{index + 1}</span>
-              <span className="min-w-0">
-                <strong className="block text-13 font-(--weight-control) text-ink">{title}</strong>
-                <span className="mt-0.5 block text-12 leading-[1.6] text-ink-secondary">{detail}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </Surface>
       <Surface labelledBy="setup-pick-role" className="min-w-0">
-        <SurfaceHead id="setup-pick-role" title="选择一个目标岗位" note={roleChoices && roleChoices.filter((item) => !item.archived).length ? `${roleChoices.filter((item) => !item.archived).length} 个可用岗位，选定后开始设置本次准备` : "岗位是这次准备的依据"}
+        <SurfaceHead id="setup-pick-role" title="选择一个目标岗位" note={activeRoles.length ? `${activeRoles.length} 个可用岗位，选定后开始设置本次准备` : "岗位是这次准备的依据"}
           action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
         {roleChoices === null ? <div className="px-5 py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
-        {roleChoices && roleChoices.filter((item) => !item.archived).length ? <ul className="m-0 grid list-none p-0">
-          {roleChoices.filter((item) => !item.archived).slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="group min-w-0 border-b border-line-quiet last:border-b-0">
-            <Link className="flex min-w-0 items-center justify-between gap-4 px-5 py-3.5 no-underline transition-colors hover:bg-surface-row max-md:px-4" href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>
-              <span className="min-w-0">
-                <strong className="block truncate text-14 font-(--weight-control) text-ink group-hover:text-action">{item.title}</strong>
-                <span className="mt-0.5 block truncate text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
-                <span className="mt-1 block truncate text-12 leading-[1.5] text-ink-secondary">{item.description.replace(/\s+/g, " ").trim()}</span>
-              </span>
-              <Icon name="chevron" size={14} className="flex-none text-ink-muted" />
-            </Link>
+        {activeRoles.length ? <ul className="m-0 grid list-none p-0">
+          {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="flex min-w-0 items-center gap-4 border-b border-line-quiet px-5 py-3.5 last:border-b-0 max-md:px-4">
+            <div className="min-w-0 flex-1">
+              <strong className="block truncate text-14 font-(--weight-control) text-ink">{item.title}</strong>
+              <span className="mt-0.5 block truncate text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
+              <span className="mt-1 block truncate text-12 leading-[1.5] text-ink-secondary">{item.description.replace(/\s+/g, " ").trim()}</span>
+            </div>
+            <Button variant="secondary" size="sm" asChild><Link href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>选择</Link></Button>
           </li>)}
         </ul> : null}
-        {roleChoices && roleChoices.filter((item) => !item.archived).length > 6 && !showAllRoles ? <div className="px-5 py-3"><Button variant="link" size="sm" type="button" onClick={() => setShowAllRoles(true)}>展开全部 {roleChoices.filter((item) => !item.archived).length} 个岗位</Button></div> : null}
-        {roleChoices && !roleChoices.filter((item) => !item.archived).length ? <div className="grid gap-x-10 gap-y-5 px-6 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        {activeRoles.length > 6 && !showAllRoles ? <div className="px-5 py-3"><Button variant="link" size="sm" type="button" onClick={() => setShowAllRoles(true)}>展开全部 {activeRoles.length} 个岗位</Button></div> : null}
+        {roleChoices && !activeRoles.length ? <div className="grid gap-x-10 gap-y-5 px-6 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div className="max-w-[54ch]">
             <h2 className="m-0 text-16 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink">先保存一个目标岗位</h2>
             <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">岗位要求是这次准备的依据。保存后，系统会把它拆成一条条要求，与你的个人背景逐条对照。</p>
@@ -242,6 +226,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
         </div> : null}
       </Surface>
+      {activeRoles.length ? <p className="m-0 max-w-[80ch] text-12 leading-[1.7] text-ink-muted">
+        选好岗位后：确认产出与时长 → 核对数据范围与费用上限 → 确认后才会开始执行。
+      </p> : null}
     </div> : null}
     {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}

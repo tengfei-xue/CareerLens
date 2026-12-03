@@ -865,7 +865,7 @@ export default function PreparationScheduleWorkspace() {
                       </div>
                       ) : null}
                       <div className={`flex min-w-0 flex-col px-5 py-4 max-md:px-4 ${!visible.length && queueItems.length ? "lg:border-r lg:border-line-quiet" : ""}`}>
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                           <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">
                             {visible.length ? "待安排" : "待安排行动"}
                           </h2>
@@ -873,26 +873,21 @@ export default function PreparationScheduleWorkspace() {
                             {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
                           </span>
                         </div>
-                        {!visible.length && queueItems.length ? (
-                          <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">
-                            定好日期后，用页头「生成排期预览」排入本周。
-                          </p>
-                        ) : null}
                         {queueItems.length ? (
                           <ul className="m-0 mt-3 grid list-none gap-0 p-0">
                             {queueItems.map((item) => (
-                              <li key={item.id} className="flex min-w-0 items-center gap-3 border-t border-line-quiet py-3">
+                              <li key={item.id} className="flex min-w-0 items-center gap-3 border-t border-line-quiet py-2.5">
                                 <span
                                   aria-hidden="true"
                                   className={`size-1.5 flex-none rounded-full ${item.priority === 1 ? "bg-danger" : item.priority === 3 ? "bg-line-strong" : "bg-action"}`}
                                 />
                                 <div className="min-w-0 flex-1">
-                                  <p className="m-0 text-13 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.title}</p>
-                                  <span className="text-11 tabular-nums text-ink-muted">
+                                  <p className="m-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{item.title}</p>
+                                  <span className="mt-0.5 block text-12 tabular-nums text-ink-muted">
                                     {item.estimated_minutes} 分钟{item.priority === 1 ? " · 优先" : item.priority === 3 ? " · 稍后" : ""}
                                   </span>
                                 </div>
-                                <Button variant="secondary" size="sm" disabled={busy} onClick={() => edit(item)}>
+                                <Button variant="secondary" size="sm" className="flex-none" disabled={busy} onClick={() => edit(item)}>
                                   安排时间
                                 </Button>
                               </li>

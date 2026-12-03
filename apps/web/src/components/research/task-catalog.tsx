@@ -178,6 +178,18 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   })();
   const shownTaskGroups = expanded ? taskGroups : taskGroups.slice(0, PREVIEW_COUNT);
   const hiddenTaskGroups = taskGroups.length - shownTaskGroups.length;
+  const deliverableCounts = (() => {
+    const counts = new Map<PreparationDeliverable, number>();
+    for (const row of rows) {
+      for (const item of row.deliverables) counts.set(item, (counts.get(item) ?? 0) + 1);
+    }
+    return counts;
+  })();
+  const deliverableLabels: Record<PreparationDeliverable, string> = {
+    gap_report: "岗位能力差距报告",
+    skill_recommendations: "技能提升建议",
+    interview_checklist: "面试准备清单",
+  };
   return (
     <>
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
@@ -247,7 +259,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { title: "成果归档", detail: "报告与引用进入我的成果，可随时回看。" },
         ]}
       /> : null}
-      {rows.length || hasFilters || loading ? <Surface labelledBy="catalog-list-heading">
+      {rows.length || hasFilters || loading ? <div className={resultsOnly ? "grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start" : "min-w-0"}>
+      <Surface labelledBy="catalog-list-heading">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
           note={rows.length ? resultsOnly
             ? `${allResultGroups.length} 个准备目标 · ${rows.length} 份成果${cursor ? "，可继续加载" : ""}`
@@ -365,7 +378,55 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           {cursor ? <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load(cursor)}>{loading ? "正在加载…" : "加载更多"}</Button> : null}
           {cursor ? <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项</span> : null}
         </div> : null}
-      </Surface> : null}
+      </Surface>
+      {resultsOnly ? <aside className="grid min-w-0 gap-6" aria-label="成果概览">
+        <Surface labelledBy="catalog-summary-heading">
+          <SurfaceHead id="catalog-summary-heading" title="成果概览" note="按准备目标与产出类型统计。" />
+          <dl className="m-0 grid grid-cols-2 border-b border-line-quiet">
+            <div className="border-r border-line-quiet px-5 py-4">
+              <dt className="text-11 text-ink-muted">准备目标</dt>
+              <dd className="m-0 mt-1 flex items-baseline gap-1 text-20 leading-none font-(--weight-title) tabular-nums text-ink">
+                {allResultGroups.length}<span className="text-11 font-normal text-ink-muted">个</span>
+              </dd>
+            </div>
+            <div className="px-5 py-4">
+              <dt className="text-11 text-ink-muted">成果份数</dt>
+              <dd className="m-0 mt-1 flex items-baseline gap-1 text-20 leading-none font-(--weight-title) tabular-nums text-ink">
+                {rows.length}<span className="text-11 font-normal text-ink-muted">份</span>
+              </dd>
+            </div>
+          </dl>
+          {deliverableCounts.size ? <ul className="m-0 list-none p-0">
+            {[...deliverableCounts.entries()].map(([key, count]) => (
+              <li key={key} className="flex items-baseline justify-between gap-3 border-b border-line-quiet px-5 py-2.5 last:border-b-0">
+                <span className="text-13 text-ink-secondary">{deliverableLabels[key]}</span>
+                <span className="text-12 tabular-nums text-ink-muted">{count} 份</span>
+              </li>
+            ))}
+          </ul> : <p className="m-0 px-5 py-3 text-12 leading-[1.6] text-ink-muted">生成后会按产出类型统计。</p>}
+        </Surface>
+        <Surface labelledBy="catalog-next-heading">
+          <SurfaceHead id="catalog-next-heading" title="接着做什么" />
+          <ul className="m-0 list-none p-0">
+            {[
+              { href: "/preparation", title: "把差距排进日程", detail: "按可投入时间安排练习" },
+              { href: "/roles", title: "换一个目标岗位", detail: "对照另一份岗位要求" },
+              { href: "/diagnostics", title: "查看岗位诊断", detail: "确认当前准备优先级" },
+            ].map((item) => (
+              <li key={item.href} className="group border-b border-line-quiet last:border-b-0">
+                <Link className="flex min-w-0 items-center gap-3 px-5 py-2.5 no-underline" href={item.href}>
+                  <span className="min-w-0 flex-1">
+                    <strong className="block text-13 font-(--weight-control) text-ink group-hover:text-action">{item.title}</strong>
+                    <span className="mt-0.5 block truncate text-12 text-ink-muted">{item.detail}</span>
+                  </span>
+                  <span aria-hidden="true" className="flex-none text-12 text-ink-muted">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Surface>
+      </aside> : null}
+      </div> : null}
     </>
   );
 }

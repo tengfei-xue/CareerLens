@@ -110,9 +110,10 @@ export default function SettingsPage() {
     </> : null} />
     {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
     {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
-    {saved ? <form className="min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
-      <Surface>
-        <section className={SECTION + " border-b border-line-quiet"} aria-labelledby="defaults-heading">
+    {saved ? <form className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
+      <div className="grid min-w-0 gap-6">
+        <Surface>
+          <section className={SECTION} aria-labelledby="defaults-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <h2 id="defaults-heading" className="m-0">默认任务设置</h2>
             <p className="m-0 text-12 text-ink-muted">单次创建时仍可调整</p>
@@ -123,8 +124,10 @@ export default function SettingsPage() {
               {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}
             </fieldset><p className={HINT}>不修改已有任务。每周学习时间请在<Link href="/preparation">准备计划</Link>安排。</p></div>
           </div>
-        </section>
-        <section className={SECTION + " border-b border-line-quiet"} aria-labelledby="notifications-heading">
+          </section>
+        </Surface>
+        <Surface>
+          <section className={SECTION} aria-labelledby="notifications-heading">
           <h2 id="notifications-heading" className="m-0">任务提醒</h2>
           <div className={ROW}>
             <span className={ROW_LABEL} id="task-reminders-label">提醒我</span>
@@ -137,8 +140,12 @@ export default function SettingsPage() {
               <p className={HINT} id="task-reminders-hint">勾选后，相关待办会显示在<Link href="/">工作台</Link>，不会发送站外通知。</p>
             </div>
           </div>
-        </section>
-        <section className={SECTION + " border-b border-line-quiet"} aria-labelledby="resources-heading">
+          </section>
+        </Surface>
+      </div>
+      <div className="grid min-w-0 gap-6">
+        <Surface>
+          <section className={SECTION} aria-labelledby="resources-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <h2 id="resources-heading" className="m-0">学习资料更新</h2>
             <p className="m-0 text-12 text-ink-muted">按最近保存的岗位方向检查公开仓库</p>
@@ -154,16 +161,19 @@ export default function SettingsPage() {
               <p className={HINT}>你也可以继续在<Link href="/sources">学习资料</Link>手动查找、保存资料并管理成果引用。</p>
             </div>
           </div>
-        </section>
-        <section className={SECTION} aria-labelledby="display-heading">
+          </section>
+        </Surface>
+        <Surface>
+          <section className={SECTION} aria-labelledby="display-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
             <h2 id="display-heading" className="m-0">显示</h2>
             <p className="m-0 text-12 text-ink-muted">界面语言与日期显示时区</p>
           </div>
           <div className={ROW}><label className={ROW_LABEL} htmlFor="display-language">界面语言</label><div className="min-w-0"><select className={SELECT} id="display-language" disabled aria-describedby="language-hint"><option>简体中文</option></select><p className={HINT} id="language-hint">当前提供简体中文界面。</p></div></div>
           <div className={ROW + " mt-4"}><label className={ROW_LABEL} htmlFor="display-timezone">时区</label><div className="min-w-0"><select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select><p className={HINT + " tabular-nums"}>当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p><p className={HINT}>保存后用于准备任务与成果列表的日期显示。</p></div></div>
-        </section>
-      </Surface>
+          </section>
+        </Surface>
+      </div>
     </form> : null}
   </>;
 }

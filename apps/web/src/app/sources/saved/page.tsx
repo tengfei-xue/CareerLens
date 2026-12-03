@@ -221,7 +221,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
 
   return <>
     <PageHeader title="我的收藏" subtitle="整理面试准备中的链接、笔记和文件。" actions={
-      <Button type="button" onClick={() => open()}>添加资料</Button>
+      page?.items.length ? <Button type="button" onClick={() => open()}>添加资料</Button> : undefined
     } />
     <LibraryTabs saved roleId={roleId} draftId={draftId} />
     {draftId ? <Button variant="link" asChild><Link href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link></Button> : null}
@@ -265,10 +265,31 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           onDeleteFile={(row) => { setDeleteFileError(null); setDeletingFile(row); }}
           onReplaceFile={(row) => open(row, false, true)} />
         </> : null}
-        {page && !page.items.length && !loading && !listError ? <EmptyState title={query || category !== undefined || kind || tag ? "没有找到匹配的资料" : "把有用的资料留在这里"}
-          actions={query || category !== undefined || kind || tag ? <Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button> : undefined}>
-          {query || category !== undefined || kind || tag ? "试试其他关键词、标签或分类。" : "添加一个链接，或写下项目排查和面试准备中的笔记。"}
-        </EmptyState> : null}
+        {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <EmptyState title="没有找到匹配的资料"
+          actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
+          试试其他关键词、标签或分类。
+        </EmptyState> : <div className="grid min-w-0 gap-6 px-5 py-6 max-md:px-4">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-8 gap-y-4">
+            <div className="min-w-0 max-w-[52ch]">
+              <h3 className="m-0 text-16 leading-[1.35] font-(--weight-title) text-ink">收藏的资料会出现在这里</h3>
+              <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这项岗位时可以直接选用。</p>
+            </div>
+            <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
+          </div>
+          <ol className="m-0 grid list-none gap-0 border-t border-line-quiet p-0 sm:grid-cols-3">
+            {[
+              ["存下来", "链接、笔记或文件，都留在你的工作区。"],
+              ["标好分类", "按岗位方向、主题打标签，查找更快。"],
+              ["用到准备里", "生成方案时引用，成果里保留出处。"],
+            ].map(([title, detail], index) => (
+              <li key={title} className="min-w-0 border-b border-line-quiet py-3 pr-6 last:border-b-0 sm:border-b-0 sm:border-r sm:pl-6 sm:first:pl-0 sm:last:border-r-0">
+                <span className="text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
+                <strong className="mt-1 block text-13 font-(--weight-section) text-ink">{title}</strong>
+                <span className="mt-0.5 block text-12 leading-[1.6] text-ink-muted">{detail}</span>
+              </li>
+            ))}
+          </ol>
+        </div>) : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 p-4">
           <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
           <Button variant="secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</Button>

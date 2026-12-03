@@ -7,7 +7,6 @@ import PageHeader, { Panel, Surface, SurfaceHead } from "./ui/page-header";
 import SideDrawer, { ConfirmDialog } from "./ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "./ui/states";
 import { Button } from "./ui/shadcn";
-import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
 import { WeekdayPicker } from "./ui/weekday-picker";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
 import { TIMEZONES } from "../lib/preferences-api";
@@ -767,9 +766,9 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line-quiet px-5 py-3 max-md:px-4">
+                    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-line-quiet px-5 max-md:px-4">
                       <div
-                        className={`${segmentedGroupClass} min-w-0 overflow-x-auto`}
+                        className="flex min-w-0 items-center gap-5 overflow-x-auto"
                         role="tablist"
                         aria-label="计划时间范围"
                         onKeyDown={(event) => {
@@ -790,15 +789,15 @@ export default function PreparationScheduleWorkspace() {
                             aria-selected={tab === value}
                             aria-controls="schedule-actions"
                             tabIndex={tab === value ? 0 : -1}
-                            className={segmentedItemClass(tab === value, "cursor-pointer")}
+                            className={`-mb-px cursor-pointer whitespace-nowrap border-b-2 bg-transparent px-0 pb-2.5 pt-3 text-13 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action ${tab === value ? "border-ink font-(--weight-section) text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
                             onClick={() => selectTab(value)}
                           >
                             {label}
-                            {value === "pending" && pending > 0 ? <span className="text-11 tabular-nums text-ink-muted">{pending}</span> : null}
+                            {value === "pending" && pending > 0 ? <span className="ml-1.5 text-11 tabular-nums text-ink-muted">{pending}</span> : null}
                           </button>
                         ))}
                       </div>
-                      <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-4 pb-2">
                         <span className="text-12 tabular-nums text-ink-muted">
                           {visible.length ? `已排 ${visible.length} 项` : "暂无已排"}
                           {queueItems.length ? ` · 待安排 ${queueItems.length} 项` : ""}
@@ -808,22 +807,22 @@ export default function PreparationScheduleWorkspace() {
                         </Button>
                       </div>
                     </div>
-                    <div className="grid min-w-0 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                      <div className="min-w-0 border-line-quiet px-5 py-4 max-lg:border-b max-md:px-4 lg:border-r">
+                    <div className="grid min-w-0 lg:min-h-[calc(100vh-19rem)] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                      <div className="flex min-w-0 flex-col border-line-quiet px-5 py-4 max-lg:border-b max-md:px-4 lg:border-r">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                           <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">
-                            {tab === "today" ? "今天的安排" : tab === "future" ? "本周之后的安排" : tab === "all" ? "全部安排" : tab === "pending" ? "已接受的安排" : "本周日程"}
+                            {tab === "today" ? "今天的安排" : tab === "future" ? "本周之后" : tab === "all" ? "全部安排" : tab === "pending" ? "已接受的安排" : `${week!.start.slice(5).replace("-", "/")} – ${week!.end.slice(5).replace("-", "/")}`}
                           </h2>
                           <p className="m-0 text-12 tabular-nums text-ink-muted">
-                            {visible.length ? `已排 ${visible.length} 项 · ${plannedMinutes} 分钟` : "本周还没有排入行动"}
+                            {visible.length ? `${visible.length} 项 · ${plannedMinutes} 分钟` : "还没有排入行动"}
                           </p>
                         </div>
                         {tab === "week" ? (
-                          <ol className="m-0 mt-3 list-none p-0">
+                          <ol className="m-0 mt-3 flex list-none flex-1 flex-col p-0">
                             {weekDays.map((day) => (
                               <li
                                 key={day.key}
-                                className={`grid grid-cols-[68px_minmax(0,1fr)] items-start gap-x-4 border-t border-line-quiet py-2.5 ${day.isToday ? "bg-surface-soft" : ""}`}
+                                className="grid flex-1 grid-cols-[68px_minmax(0,1fr)] items-start gap-x-4 border-t border-line-quiet py-2.5"
                               >
                                 <div className="min-w-0">
                                   <span className={`block text-12 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary"}`}>
@@ -836,8 +835,8 @@ export default function PreparationScheduleWorkspace() {
                                     {day.items.map((item) => renderScheduleItem(item, plan.revision))}
                                   </div>
                                 ) : (
-                                  <p className="m-0 py-1 text-12 leading-[1.6] text-ink-muted">
-                                    {day.isToday ? "今天还没有安排" : "空闲"}
+                                  <p className={`m-0 py-1 leading-[1.6] ${day.isToday ? "text-12 text-ink-secondary" : "text-11 text-ink-muted"}`}>
+                                    {day.isToday ? "今天还没有安排" : "未安排"}
                                   </p>
                                 )}
                               </li>
@@ -858,7 +857,7 @@ export default function PreparationScheduleWorkspace() {
                           </p>
                         )}
                       </div>
-                      <div className="min-w-0 px-5 py-4 max-md:px-4">
+                      <div className="flex min-w-0 flex-col px-5 py-4 max-md:px-4">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                           <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">待安排</h2>
                           <span className="text-12 tabular-nums text-ink-muted">
@@ -885,7 +884,7 @@ export default function PreparationScheduleWorkspace() {
                           </p>
                         )}
                         {config ? (
-                          <div className="mt-4 border-t border-line-quiet pt-3">
+                          <div className="mt-auto border-t border-line-quiet pt-3">
                             <div className="flex items-baseline justify-between gap-3">
                               <span className={`text-12 tabular-nums ${plannedMinutes > config.weekly_minutes ? "font-(--weight-control) text-danger" : "text-ink-secondary"}`}>
                                 本周已排 {plannedMinutes} / {config.weekly_minutes} 分钟
@@ -911,7 +910,7 @@ export default function PreparationScheduleWorkspace() {
                               <p className="m-0 mt-1.5 text-12 text-danger">超出后预览会提示顺延</p>
                             ) : null}
                             {queueItems.length ? (
-                              <Button className="mt-3 w-full" size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                              <Button className="mt-3" size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
                                 {roleLoading ? "正在核对岗位上下文…" : "生成排期预览"}
                               </Button>
                             ) : null}
@@ -919,7 +918,7 @@ export default function PreparationScheduleWorkspace() {
                         ) : tab === "pending" && pendingForTab.length ? (
                           <div className="mt-4 border-t border-line-quiet pt-3">
                             <p className="m-0 text-12 leading-[1.6] text-ink-muted">还没有设定可投入时间。定好节奏后，系统才能把这 {pendingForTab.length} 项排进日程。</p>
-                            <Button className="mt-2 w-full" size="sm" disabled={busy} onClick={() => updateAvailability(initialAvailability(plan.today))}>
+                            <Button className="mt-2" size="sm" disabled={busy} onClick={() => updateAvailability(initialAvailability(plan.today))}>
                               设置可投入时间
                             </Button>
                           </div>

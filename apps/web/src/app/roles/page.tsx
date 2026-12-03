@@ -18,7 +18,7 @@ import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type Persona
 
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
-const SEGMENT = "cursor-pointer border-0 bg-transparent disabled:cursor-not-allowed disabled:opacity-60";
+const SEGMENT = "cursor-pointer bg-transparent disabled:cursor-not-allowed disabled:opacity-60";
 function toDraft(role: RoleRecord): Draft {
   return { id: role.id, revision: role.revision, title: role.title, company: role.company ?? "", location: role.location ?? "", text: role.description, url: role.source_url ?? "", sourceKind: role.source_kind };
 }

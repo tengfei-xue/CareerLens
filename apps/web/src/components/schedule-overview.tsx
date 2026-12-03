@@ -140,10 +140,8 @@ export default function ScheduleOverview() {
 
   const pendingItems = (schedule?.items ?? []).filter((item) =>
     (!item.scheduled_date || item.scheduled_date < schedule!.today) && !["completed", "skipped"].includes(item.status));
-  const weekHasWork = weekDays.some((day) => day.count > 0);
-
   return <div className="[&_p]:leading-[1.7]">
-    {weekHasWork ? <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
+    <div className="mb-4 grid grid-cols-7 gap-px overflow-hidden rounded-control border border-line bg-line-quiet">
       {weekDays.map((day) => <button key={day.key} type="button" className={`flex min-w-0 flex-col gap-1 px-2 py-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/40 ${day.isToday ? "bg-action-tint" : "bg-paper hover:bg-surface-soft"}`} onClick={() => setTab("week")} aria-label={`${day.key} 周${day.label}，${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "无安排"}`}>
         <span className="flex items-baseline gap-1.5">
           <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>周{day.label}</span>
@@ -151,7 +149,7 @@ export default function ScheduleOverview() {
         </span>
         <span className={`truncate text-12 tabular-nums ${day.minutes ? "font-(--weight-section) text-ink" : "text-ink-muted"}`}>{day.minutes ? `${day.minutes} 分钟` : "空闲"}</span>
       </button>)}
-    </div> : null}
+    </div>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className={segmentedGroupClass} role="tablist" aria-label="准备安排时间范围" onKeyDown={(event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;

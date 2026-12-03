@@ -159,6 +159,16 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   }
   const shownRows = expanded ? rows : rows.slice(0, PREVIEW_COUNT);
   const hiddenCount = rows.length - shownRows.length;
+  const allResultGroups = (() => {
+    const groups = new Map<string, CatalogItem[]>();
+    for (const row of rows) {
+      const key = `${row.role_title ?? ""}\u0000${row.goal.trim()}`;
+      const bucket = groups.get(key);
+      if (bucket) bucket.push(row); else groups.set(key, [row]);
+    }
+    return [...groups.values()];
+  })();
+  const resultGroups = expanded ? allResultGroups : allResultGroups.slice(0, PREVIEW_COUNT);
   return (
     <>
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
@@ -239,32 +249,53 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link></Button>}>
           {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "任务生成的内容会出现在这里；部分成果会保留其覆盖范围说明。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
-        {rows.length && resultsOnly ? <ul className="m-0 grid list-none gap-3 p-4 sm:grid-cols-2">
-          {shownRows.map((row) => {
-            const kindLabel = row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
-            const title = row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : kindLabel;
-            const href = row.report_available
-              ? taskLink(`/research/${row.task_id}/report`)
-              : taskLink(`/research/${row.task_id}`);
-            return <li key={row.task_id} className="group flex min-w-0 flex-col rounded-card border border-line bg-paper transition-colors hover:border-line-strong">
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-4 pt-3.5 pb-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
-                  <span className="ml-auto flex flex-none items-center gap-1.5">
-                    <StatusLabel value={row.status} />
-                    {row.report_available && row.report_revision !== null
-                      ? <span className="text-11 tabular-nums text-ink-muted">v{row.report_revision}</span> : null}
-                  </span>
+        {rows.length && resultsOnly ? <ul className="m-0 list-none p-0">
+          {resultGroups.map((group) => {
+            const latest = group[0];
+            const kindLabel = latest.task_kind === "interview_preparation" ? "面试准备" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
+            const title = latest.role_title ? `${latest.role_title}${latest.role_company ? ` · ${latest.role_company}` : ""}` : kindLabel;
+            const href = latest.report_available
+              ? taskLink(`/research/${latest.task_id}/report`)
+              : taskLink(`/research/${latest.task_id}`);
+            return <li key={group.map((row) => row.task_id).join("|")} className="group border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
+              <div className="flex min-w-0 items-center gap-6 px-5 py-3.5 max-md:flex-wrap max-md:gap-y-2 max-md:px-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-baseline gap-2.5">
+                    <Link className="min-w-0 truncate text-14 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${latest.goal}`}>{title}</Link>
+                    <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
+                  </div>
+                  <p className="mt-1 mb-0 truncate text-12 leading-[1.6] text-ink-muted">{latest.goal}</p>
                 </div>
-                <Link className="block truncate text-14 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${row.goal}`}>{title}</Link>
-                <span className="line-clamp-2 text-12 leading-[1.6] text-ink-muted">{row.goal}</span>
-              </div>
-              <div className="flex items-center justify-between gap-3 border-t border-line-quiet px-4 py-2.5">
-                <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                <Link className="inline-flex min-h-(--control-h) items-center text-13 font-(--weight-control) text-action no-underline hover:text-action-hover" href={href}>
-                  {row.report_available ? "阅读成果" : "任务详情"}
+                <div className="flex flex-none items-center gap-2">
+                  <StatusLabel value={latest.status} />
+                  {latest.report_available && latest.report_revision !== null
+                    ? <span className="text-11 tabular-nums text-ink-muted">v{latest.report_revision}</span> : null}
+                </div>
+                <div className="flex w-[150px] flex-none flex-col items-end gap-0.5 max-md:w-auto max-md:items-start">
+                  <time className="text-12 tabular-nums text-ink-secondary">{formatPreferenceTime(latest.completed_at, timezone)}</time>
+                  <span className="text-11 tabular-nums text-ink-muted">{group.length > 1 ? `${group.length} 次生成` : "1 次生成"}</span>
+                </div>
+                <Link className="inline-flex min-h-(--control-h) flex-none items-center text-13 font-(--weight-control) text-action no-underline hover:text-action-hover" href={href}>
+                  {latest.report_available ? "阅读成果" : "任务详情"}
                 </Link>
               </div>
+              {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
+                <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
+                  查看此前 {group.length - 1} 次生成
+                </summary>
+                <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
+                  {group.slice(1).map((row) => {
+                    const rowHref = row.report_available
+                      ? taskLink(`/research/${row.task_id}/report`)
+                      : taskLink(`/research/${row.task_id}`);
+                    return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
+                      <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                      <span className="text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
+                      <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                    </li>;
+                  })}
+                </ul>
+              </details> : null}
             </li>;
           })}
         </ul> : null}
@@ -294,9 +325,16 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             <Link className="inline-flex min-h-(--control-h) items-center text-13 font-(--weight-control) text-action no-underline hover:text-action-hover max-md:col-start-2 max-md:row-start-2 max-md:justify-end" href={actionHref}>{actionLabel}</Link>
           </li>;
         })}</ul> : null}
-        {hiddenCount > 0 || cursor ? <div className="flex flex-wrap items-center gap-3 border-t border-line-quiet px-5 py-2.5 max-md:px-4">
-          {hiddenCount > 0 ? <Button variant="secondary" size="sm" type="button" aria-expanded={expanded}
-            onClick={() => setExpanded(true)}>显示其余 {hiddenCount} 项</Button> : null}
+        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenCount) > 0 || cursor ? <div className="flex flex-wrap items-center gap-3 border-t border-line-quiet px-5 py-2.5 max-md:px-4">
+          {resultsOnly
+            ? allResultGroups.length > resultGroups.length
+              ? <Button variant="secondary" size="sm" type="button" aria-expanded={expanded}
+                onClick={() => setExpanded(true)}>显示其余 {allResultGroups.length - resultGroups.length} 项</Button>
+              : null
+            : hiddenCount > 0
+              ? <Button variant="secondary" size="sm" type="button" aria-expanded={expanded}
+                onClick={() => setExpanded(true)}>显示其余 {hiddenCount} 项</Button>
+              : null}
           {cursor ? <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load(cursor)}>{loading ? "正在加载…" : "加载更多"}</Button> : null}
           {cursor ? <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项</span> : null}
         </div> : null}

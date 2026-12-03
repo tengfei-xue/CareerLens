@@ -652,7 +652,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 </div>
               ) : null}
-              {weekDays.length && !preview ? (
+              {weekDays.length && !preview && plannedMinutes > 0 ? (
                 <>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line-quiet px-5 pt-3.5 pb-2.5 max-md:px-4">
                     <h2 className="m-0 text-13 font-(--weight-section) text-ink">本周节奏</h2>

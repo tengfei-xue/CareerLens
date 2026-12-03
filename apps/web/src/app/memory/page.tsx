@@ -282,12 +282,14 @@ export default function MemoryPage() {
     </div>
   );
 
+  const isEmpty = loaded && !facts.length;
+
   return (
     <>
       <PageHeader
         title="长期记忆"
         subtitle="保存已确认的经历，需要时可在后续任务中选用。"
-        actions={<Button variant="secondary" asChild><a href="#memory-fact-editor">跳到新增事实</a></Button>}
+        actions={isEmpty ? undefined : <Button variant="secondary" asChild><a href="#memory-fact-editor">跳到新增事实</a></Button>}
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
@@ -302,7 +304,10 @@ export default function MemoryPage() {
       ) : null}
 
       {!disabled ? (
-        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] [&>*]:min-w-0">
+        <div className={isEmpty
+          ? "grid min-w-0 max-w-[820px] gap-5"
+          : "grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] [&>*]:min-w-0"}>
+          {isEmpty ? editor : null}
           <Surface labelledBy="memory-facts-heading">
             <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
               note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}
@@ -385,7 +390,7 @@ export default function MemoryPage() {
               }>{reuseError}</ErrorNotice> : null}
             </div>
           </Surface>
-          <div>{editor}</div>
+          {isEmpty ? null : <div>{editor}</div>}
         </div>
       ) : null}
       {!disabled && loaded ? (

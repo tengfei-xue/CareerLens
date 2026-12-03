@@ -549,7 +549,7 @@ export default function PreparationScheduleWorkspace() {
                         {emptyForm.preferred_weekdays.length * emptyForm.daily_minutes} 分钟
                       </span>
                     </div>
-                    <p className="m-0 text-11 leading-[1.55] text-ink-muted">只在选中的日子排入行动，其余日子留空。</p>
+                    <p className="m-0 text-12 leading-[1.55] text-ink-muted">只在选中的日子排入行动，其余日子留空。</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-quiet px-6 py-4">

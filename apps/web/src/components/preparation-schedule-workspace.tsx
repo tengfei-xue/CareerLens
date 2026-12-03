@@ -949,42 +949,42 @@ export default function PreparationScheduleWorkspace() {
                         <div className="flex min-w-0 flex-col px-5 py-4 max-md:px-4">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                             <h2 className="m-0 text-14 font-(--weight-section) leading-[1.4] text-ink">本周可投入</h2>
-                            <span className="text-12 tabular-nums text-ink-muted">已排 {plannedMinutes} / {config.weekly_minutes} 分钟</span>
+                            <Button variant="quiet" size="sm" disabled={busy} onClick={() => updateAvailability(config)}>
+                              调整
+                            </Button>
                           </div>
-                          <div
-                            role="progressbar"
-                            aria-label="本周已排时间占可投入时间"
-                            aria-valuemin={0}
-                            aria-valuemax={config.weekly_minutes}
-                            aria-valuenow={Math.min(plannedMinutes, config.weekly_minutes)}
-                            className="mt-3 h-1 w-full overflow-hidden rounded-full bg-line"
-                          >
-                            <div
-                              className={`h-full rounded-full ${plannedMinutes > config.weekly_minutes ? "bg-danger" : "bg-action"}`}
-                              style={{ width: `${Math.min(Math.round((plannedMinutes / config.weekly_minutes) * 100), 100)}%` }}
-                            />
-                          </div>
-                          <ol className="m-0 mt-4 list-none p-0">
+                          <dl className="m-0 mt-4 grid grid-cols-3 gap-x-4 border-y border-line-quiet py-3">
+                            {[
+                              ["每周可投入", config.weekly_minutes, "分钟"],
+                              ["已排入", plannedMinutes, "分钟"],
+                              ["仍可排", Math.max(config.weekly_minutes - plannedMinutes, 0), "分钟"],
+                            ].map(([label, value, unit], index) => (
+                              <div key={label as string} className="min-w-0">
+                                <dt className="text-11 text-ink-muted">{label}</dt>
+                                <dd className={`m-0 mt-1 flex items-baseline gap-1 text-18 leading-none font-(--weight-title) tabular-nums ${index === 2 && plannedMinutes > config.weekly_minutes ? "text-danger" : "text-ink"}`}>
+                                  {value}<span className="text-11 font-normal text-ink-muted">{unit}</span>
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                          <ol className="m-0 mt-4 grid list-none grid-cols-7 gap-1 p-0">
                             {weekDays.map((day) => {
                               const available = config.preferred_weekdays.includes(day.weekday) ? config.daily_minutes : 0;
                               return (
-                                <li key={day.key} className={`flex items-baseline justify-between gap-3 border-t border-line-quiet py-2.5 first:border-t-0 ${day.isToday ? "text-ink" : "text-ink-secondary"}`}>
-                                  <span className={`text-12 tabular-nums ${day.isToday ? "font-(--weight-section)" : ""}`}>
-                                    周{day.label} <span className="text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
-                                  </span>
-                                  <span className="text-12 tabular-nums text-ink-muted">
-                                    {available ? `可投入 ${available} 分钟` : "不安排"}
-                                  </span>
+                                <li key={day.key} className="min-w-0 text-center" title={`${day.key} · ${available ? `可投入 ${available} 分钟` : "不安排"}`}>
+                                  <span className={`block text-11 tabular-nums ${day.isToday ? "font-(--weight-section) text-ink" : "text-ink-muted"}`}>{day.label}</span>
+                                  <span
+                                    aria-hidden="true"
+                                    className={`mt-1.5 block h-10 w-full rounded-[2px] ${available ? "bg-action-tint-strong" : "bg-surface-muted"}`}
+                                  />
+                                  <span className="mt-1 block text-11 tabular-nums text-ink-muted">{available || "—"}</span>
                                 </li>
                               );
                             })}
                           </ol>
-                          <div className="mt-auto flex items-baseline justify-between gap-3 border-t border-line-quiet pt-3">
-                            <span className="text-12 text-ink-muted">每天最多 {config.daily_minutes} 分钟</span>
-                            <Button variant="quiet" size="sm" disabled={busy} onClick={() => updateAvailability(config)}>
-                              调整可投入时间
-                            </Button>
-                          </div>
+                          <p className="m-0 mt-3 text-12 leading-[1.6] text-ink-muted">
+                            每天最多 {config.daily_minutes} 分钟，{config.preferred_weekdays.length} 天可安排。
+                          </p>
                         </div>
                       ) : null}
                     </div>

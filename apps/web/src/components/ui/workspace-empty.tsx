@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 /**
- * Page-level empty state. Left side answers "what is this page and what do I do
- * now"; the right side states what will appear here once there is data, so the
- * page carries information instead of a block of text above a screen of nothing.
+ * Page-level empty state. Answers "what is this page and what do I do now",
+ * then states what will appear here once there is data — as one block, not as
+ * two islands separated by a divider.
  */
 export default function WorkspaceEmpty({
   title,
@@ -21,10 +21,8 @@ export default function WorkspaceEmpty({
   className?: string;
 }) {
   return (
-    <div
-      className={`grid min-w-0 items-start gap-x-16 gap-y-8 border-t border-line pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] ${className ?? ""}`}
-    >
-      <div className="min-w-0 max-w-[56ch]">
+    <div className={`min-w-0 border-t border-line pt-8 ${className ?? ""}`}>
+      <div className="min-w-0 max-w-[62ch]">
         <h2 className="m-0 text-20 leading-[1.35] font-(--weight-title) text-ink [overflow-wrap:anywhere]">{title}</h2>
         <p className="m-0 mt-2.5 text-13 leading-[1.7] text-ink-secondary">{description}</p>
         {action || secondary ? (
@@ -35,13 +33,13 @@ export default function WorkspaceEmpty({
         ) : null}
       </div>
       {preview?.length ? (
-        <div className="min-w-0 lg:border-l lg:border-line-quiet lg:pl-10">
+        <div className="mt-8 min-w-0">
           <h3 className="m-0 text-11 font-(--weight-control) text-ink-muted">完成后会看到</h3>
-          <ul className="m-0 mt-3 grid list-none gap-0 p-0">
+          <ul className="m-0 mt-2 grid list-none gap-0 p-0 sm:grid-cols-3">
             {preview.map((item) => (
-              <li className="min-w-0 border-b border-line-quiet py-3 first:pt-0 last:border-b-0" key={item.title}>
+              <li className="min-w-0 border-b border-line-quiet py-3 last:border-b-0 sm:border-b-0 sm:border-r sm:pr-6 sm:last:border-r-0 sm:[&:not(:first-child)]:pl-6" key={item.title}>
                 <strong className="block text-13 font-(--weight-control) text-ink">{item.title}</strong>
-                <span className="mt-0.5 block text-12 leading-[1.6] text-ink-secondary">{item.detail}</span>
+                <span className="mt-1 block text-12 leading-[1.6] text-ink-secondary">{item.detail}</span>
               </li>
             ))}
           </ul>

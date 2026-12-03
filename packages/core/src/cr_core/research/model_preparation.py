@@ -129,15 +129,19 @@ def preparation_report_draft(
                     ):
                         raise ValueError()
                     cited.add(key)
-        # Material links need canonical restored extracts in the report, including
-        # when the provider only used that material in its preparation suggestions.
+        # Published claims are the material excerpts a reader can verify. A
+        # preparation conclusion about the candidate's own background cannot be
+        # grounded in a learning source, so provider analysis stays in the
+        # suggestion sections instead of being attached to an unrelated excerpt.
         stage = "preparation_claims"
         canonical = {
             claim.citations[0].evidence_id
             for claim in result.claims
             if claim.kind == "extract" and len(claim.citations) == 1
         }
-        claims = [claim.model_dump(mode="json") for claim in result.claims]
+        claims = [
+            claim.model_dump(mode="json") for claim in result.claims if claim.kind == "extract"
+        ]
         for key in allowed:
             if key in cited and key not in canonical:
                 claims.append(
@@ -179,6 +183,7 @@ def preparation_report_draft(
             "建议由模型依据本次确认的岗位要求、个人背景与资料生成，需结合实际情况检查。",
             "未提到不代表不会；关联经历不代表满足岗位要求。",
             "资料链接保留可核对的原文，不代表已验证模型建议或个人能力。",
+            "资料结论只收录与原文一致的摘录；关于个人背景的分析保留在建议中，不作为资料结论。",
         ],
     )
     return ReportDraft(

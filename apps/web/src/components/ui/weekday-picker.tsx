@@ -12,10 +12,9 @@ const WEEKDAYS = [
   { day: 7, label: "日", name: "周日" },
 ] as const;
 
-/* Repeat-on-days control: seven standalone circular day toggles. No outer frame
-   and no separators, so the group reads as a row of choices rather than a table
-   cell row. Selection is a light brand tint, not a solid fill, so five active
-   days stay quieter than the page's single primary action. */
+/* Repeat-on-days control as a segmented switch: one neutral track, the selected
+   day raised to a white chip. Five active days therefore read as "chosen", not
+   as five filled buttons competing with the page's single primary action. */
 export function WeekdayPicker({
   value,
   onChange,
@@ -31,7 +30,7 @@ export function WeekdayPicker({
     <div
       role="group"
       aria-label={label}
-      className="flex items-center gap-1"
+      className="inline-flex w-fit items-center gap-0.5 rounded-control bg-surface-muted p-0.5"
     >
       {WEEKDAYS.map((weekday) => {
         const active = value.includes(weekday.day);
@@ -43,12 +42,12 @@ export function WeekdayPicker({
             aria-pressed={active}
             aria-label={`${weekday.name}${active ? "，练习日" : "，休息日"}`}
             className={cn(
-              "inline-flex size-8 items-center justify-center rounded-full text-13 outline-none transition-colors",
-              "focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-1 focus-visible:ring-offset-paper",
+              "inline-flex h-7 w-8 items-center justify-center rounded-[4px] text-13 outline-none transition-colors",
+              "focus-visible:ring-2 focus-visible:ring-action",
               "disabled:cursor-not-allowed disabled:opacity-50",
               active
-                ? "bg-action-tint-strong font-(--weight-section) text-action-text hover:bg-action-tint"
-                : "bg-transparent text-ink-muted hover:bg-surface-row hover:text-ink",
+                ? "bg-paper font-(--weight-section) text-ink shadow-[0_1px_2px_rgba(24,28,26,0.10)]"
+                : "text-ink-muted hover:text-ink",
             )}
             onClick={() =>
               onChange(

@@ -16,7 +16,7 @@ const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-
 const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
 const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
-const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-3 border-b border-line-quiet bg-paper px-1 py-4 max-md:grid-cols-1 max-md:gap-y-3 max-md:py-4";
+const JOB_ROW = "grid grid-cols-[minmax(0,1fr)] items-start gap-y-2 border-b border-line-quiet bg-paper px-1 py-4 max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-14 font-(--weight-section) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 
 function failure(cause: unknown): string {
@@ -250,11 +250,11 @@ export default function RoleRecommendations({
   function actions(item: JobPostingRecommendation) {
     const record = saved[item.source_url] ?? knownRoles.find((role) => role.source_url === item.source_url);
     if (record?.archived) return <p className="m-0 text-13 text-action max-md:min-h-(--touch-min)" role="status">此岗位已归档，可在“我的岗位 → 已归档”恢复。</p>;
-    return record ? <div className={ROW_ACTIONS}>
+    return record ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-13">
       <span className="text-13 text-action" role="status">已加入我的岗位</span>
       <Button variant="link" asChild><Link href={"/roles/" + record.id}>查看能力差距</Link></Button>
       <Button size="sm" asChild><Link href={"/research/new?roleId=" + record.id}>设置面试准备</Link></Button>
-    </div> : <div className={ROW_ACTIONS}>
+    </div> : <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-13">
       {canPreview ? <Button variant="link" type="button" onClick={() => setPreview(item)}>查看能力差距</Button> : null}
       <Button variant="secondary" size="sm" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</Button>
     </div>;
@@ -389,7 +389,10 @@ export default function RoleRecommendations({
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
             </p>
           </div>
-          <div className={ROW_ACTIONS}>{actions(item)}</div>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-2.5">
+            <span className="text-12 text-ink-muted">来自牛客公开岗位，职位状态以原页为准</span>
+            {actions(item)}
+          </div>
         </li>
       ))}</ul> : records.length ? <EmptyState title="没有匹配筛选的岗位"
         actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setLocation(""); filterChanged(); }}>清除筛选</Button>}

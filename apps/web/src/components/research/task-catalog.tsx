@@ -61,7 +61,10 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
       : null}
     {!loading && !error && drafts.length ? <ul className="m-0 list-none border-t border-line-quiet p-0">
       {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
-        <Link className="min-w-0 flex-1 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
+        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
+          <Link className="min-w-0 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
+          <span className="flex-none font-mono text-11 tabular-nums text-ink-muted" title={draft.id}>#{draft.id.slice(0, 8)}</span>
+        </div>
         <time className="flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</time>
         <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
       </li>)}
@@ -178,13 +181,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   })();
   const shownTaskGroups = expanded ? taskGroups : taskGroups.slice(0, PREVIEW_COUNT);
   const hiddenTaskGroups = taskGroups.length - shownTaskGroups.length;
-  const deliverableCounts = (() => {
-    const counts = new Map<PreparationDeliverable, number>();
-    for (const row of rows) {
-      for (const item of row.deliverables) counts.set(item, (counts.get(item) ?? 0) + 1);
-    }
-    return counts;
-  })();
   const deliverableLabels: Record<PreparationDeliverable, string> = {
     gap_report: "岗位能力差距报告",
     skill_recommendations: "技能提升建议",
@@ -259,15 +255,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { title: "成果归档", detail: "报告与引用进入我的成果，可随时回看。" },
         ]}
       /> : null}
-      {rows.length || hasFilters || loading ? <div className={resultsOnly ? "grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]" : "min-w-0"}>
+      {rows.length || hasFilters || loading ? <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
           note={rows.length ? resultsOnly
-            ? `${allResultGroups.length} 个准备目标 · ${rows.length} 份成果${deliverableCounts.size ? " · " + [...deliverableCounts.entries()].map(([key, count]) => `${deliverableLabels[key]} ${count}`).join(" · ") : ""}${cursor ? "，可继续加载" : ""}`
+            ? `${allResultGroups.length} 个准备目标 · ${rows.length} 版成果${cursor ? "，可继续加载" : ""}`
             : `${taskGroups.length} 个准备目标 · ${rows.length} 项任务${cursor ? "，可继续加载" : ""}` : undefined} />
-        {!resultsOnly ? <div className="hidden grid-cols-[minmax(0,1fr)_104px_170px_84px] items-center gap-x-6 border-b border-line bg-surface-soft px-5 py-2 text-11 font-(--weight-control) text-ink-muted md:grid">
-          <span>目标</span><span>状态</span><span>{resultsOnly ? "完成时间" : "创建时间"}</span><span>操作</span>
-        </div> : null}
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link></Button>}>
@@ -282,31 +275,33 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               ? taskLink(`/research/${latest.task_id}/report`)
               : taskLink(`/research/${latest.task_id}`);
             return <li key={group.map((row) => row.task_id).join("|")} className="group border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
-              <div className="flex min-w-0 items-center gap-6 px-5 py-3.5 max-md:flex-wrap max-md:gap-y-2 max-md:px-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-baseline gap-2.5">
-                    <Link className="min-w-0 truncate text-14 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${latest.goal}`}>{title}</Link>
-                    <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
+              <div className="grid min-w-0 gap-3 px-5 py-4 max-md:px-4">
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                      <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${latest.goal}`}>{title}</Link>
+                      <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
+                      <StatusLabel value={latest.status} />
+                      {latest.report_available && latest.report_revision !== null
+                        ? <span className="text-11 tabular-nums text-ink-muted">v{latest.report_revision}</span> : null}
+                    </div>
+                    <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>
                   </div>
-                  <p className="mt-1 mb-0 truncate text-12 leading-[1.6] text-ink-muted">{latest.goal}</p>
-                  {latest.deliverables.length ? <p className="mt-1 mb-0 text-11 text-ink-muted">{latest.deliverables.map((item) => item === "gap_report" ? "岗位能力差距报告" : item === "skill_recommendations" ? "技能提升建议" : "面试准备清单").join(" · ")}</p> : null}
+                  <div className="flex flex-none items-center gap-4">
+                    <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.completed_at, timezone)}</time>
+                    <Button variant="secondary" size="sm" asChild>
+                      <Link href={href}>{latest.report_available ? "阅读成果" : "任务详情"}</Link>
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex flex-none items-center gap-2 whitespace-nowrap">
-                  <StatusLabel value={latest.status} />
-                  {latest.report_available && latest.report_revision !== null
-                    ? <span className="text-11 tabular-nums text-ink-muted">v{latest.report_revision}</span> : null}
-                </div>
-                <div className="flex w-[190px] flex-none flex-col items-end gap-0.5 whitespace-nowrap max-md:w-auto max-md:items-start">
-                  <time className="text-12 tabular-nums text-ink-secondary">{formatPreferenceTime(latest.completed_at, timezone)}</time>
-                  <span className="text-11 tabular-nums text-ink-muted">{group.length > 1 ? `共 ${group.length} 版` : "首次生成"}</span>
-                </div>
-                <Link className="inline-flex min-h-(--control-h) flex-none items-center text-13 font-(--weight-control) text-action no-underline hover:text-action-hover" href={href}>
-                  {latest.report_available ? "阅读成果" : "任务详情"}
-                </Link>
+                {latest.report_available && latest.deliverables.length ? <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-ink-secondary">
+                  <span className="text-ink-muted">包含</span>
+                  {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
+                </p> : null}
               </div>
               {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
                     <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
-                      查看此前 {group.length - 1} 个版本
+                      版本历史 · 共 {group.length} 版，展开查看此前 {group.length - 1} 版
                     </summary>
                     <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
                       {group.slice(1).map((row) => {
@@ -337,19 +332,21 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             ? "查看成果"
             : row.status === "failed" ? "中断与恢复" : "任务详情";
           return <li key={row.task_id} className="group border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
-          <div className="grid grid-cols-[minmax(0,1fr)_104px_170px_84px] items-center gap-x-6 gap-y-2 px-5 py-3.5 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:px-4">
-            <div className="min-w-0">
-              <Link className="block truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${row.task_id}${resultsOnly && row.report_available ? "/report" : ""}`)} title={`${title}｜${row.goal}`}>{title}</Link>
-              <span className="mt-0.5 block truncate text-12 text-ink-muted">{row.goal}{group.length > 1 ? ` · 共 ${group.length} 次` : ""}</span>
+          <div className="grid min-w-0 gap-3 px-5 py-4 max-md:px-4">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${row.task_id}`)} title={`${title}｜${row.goal}`}>{title}</Link>
+                  <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
+                  <StatusLabel value={row.status} />
+                </div>
+                <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{row.goal}</p>
+              </div>
+              <div className="flex flex-none items-center gap-4">
+                <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
+                <Button variant="secondary" size="sm" asChild><Link href={actionHref}>{actionLabel}</Link></Button>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 max-md:col-start-2 max-md:row-span-2">
-              <StatusLabel value={row.status} />
-              {resultsOnly && row.report_available && row.report_revision !== null
-                ? <span className="text-12 tabular-nums text-ink-muted">v{row.report_revision}</span>
-                : resultsOnly && !row.report_available ? <span className="text-12 text-ink-muted">成果暂不可读取</span> : null}
-            </div>
-            <time className="text-12 tabular-nums text-ink-muted max-md:col-start-1 max-md:row-start-2">{formatPreferenceTime(resultsOnly ? row.completed_at : row.created_at, timezone)}</time>
-            <Link className="inline-flex min-h-(--control-h) items-center text-13 font-(--weight-control) text-action no-underline hover:text-action-hover max-md:col-start-2 max-md:row-start-2 max-md:justify-end" href={actionHref}>{actionLabel}</Link>
           </div>
           {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
             <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
@@ -379,53 +376,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           {cursor ? <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项</span> : null}
         </div> : null}
       </Surface>
-      {resultsOnly && rows.length ? (
-        <aside className="grid min-w-0 gap-4 xl:sticky xl:top-[calc(var(--topbar-height)+24px)]">
-          <section className="rounded-card border border-line bg-paper px-5 py-4">
-            <h2 className="m-0 text-13 font-(--weight-section) text-ink">成果概览</h2>
-            <dl className="m-0 mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
-              <div>
-                <dt className="text-11 text-ink-muted">准备目标</dt>
-                <dd className="m-0 mt-0.5 text-20 tabular-nums font-(--weight-title) text-ink">{allResultGroups.length}</dd>
-              </div>
-              <div>
-                <dt className="text-11 text-ink-muted">成果份数</dt>
-                <dd className="m-0 mt-0.5 text-20 tabular-nums font-(--weight-title) text-ink">{rows.length}</dd>
-              </div>
-            </dl>
-            {deliverableCounts.size ? (
-              <ul className="m-0 mt-3 grid list-none gap-1.5 border-t border-line-quiet pt-3 p-0">
-                {[...deliverableCounts.entries()].map(([key, count]) => (
-                  <li key={key} className="flex items-baseline justify-between gap-3 text-12">
-                    <span className="min-w-0 text-ink-secondary">{deliverableLabels[key]}</span>
-                    <span className="flex-none tabular-nums text-ink-muted">{count}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-          <section className="rounded-card border border-line bg-paper px-5 py-4">
-            <h2 className="m-0 text-13 font-(--weight-section) text-ink">接下来</h2>
-            <ul className="m-0 mt-2 grid list-none gap-0 p-0">
-              <li className="border-t border-line-quiet first:border-t-0">
-                <Link className="flex items-baseline justify-between gap-3 py-2.5 text-13 text-ink no-underline hover:text-action" href="/preparation">
-                  准备计划<span className="text-11 text-ink-muted">安排练习</span>
-                </Link>
-              </li>
-              <li className="border-t border-line-quiet">
-                <Link className="flex items-baseline justify-between gap-3 py-2.5 text-13 text-ink no-underline hover:text-action" href="/research/history">
-                  准备任务<span className="text-11 text-ink-muted">查看进度</span>
-                </Link>
-              </li>
-              <li className="border-t border-line-quiet">
-                <Link className="flex items-baseline justify-between gap-3 py-2.5 text-13 text-ink no-underline hover:text-action" href="/roles">
-                  目标岗位<span className="text-11 text-ink-muted">换一个方向</span>
-                </Link>
-              </li>
-            </ul>
-          </section>
-        </aside>
-      ) : null}
       </div> : null}
     </>
   );

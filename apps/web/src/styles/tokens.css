@@ -10,11 +10,11 @@
   --color-action-tint-strong: #d7e9e1;
   --color-cobalt: #2f5f9e;
   --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f7f7f4;
+  --color-canvas: #f8f8f6;
   --color-paper: #ffffff;
   --color-surface-muted: #f1f1ee;
-  --color-surface-soft: #fafaf8;
-  --color-surface-row: #fafaf8;
+  --color-surface-soft: #fafafa;
+  --color-surface-row: #f7f8f7;
   --color-surface-page: var(--color-canvas);
   --color-surface-panel: var(--color-paper);
   --color-surface-emphasis: var(--color-action-tint);
@@ -22,9 +22,9 @@
   --color-ink: #17181a;
   --color-ink-secondary: #4e5157;
   --color-ink-muted: #63666d;
-  --color-line: #e2e2dc;
-  --color-line-quiet: #ecece7;
-  --color-line-strong: #d6d6d0;
+  --color-line: #e4e4e0;
+  --color-line-quiet: #eeeeea;
+  --color-line-strong: #d4d4cf;
 
   /* Color — semantic states */
   --color-success: #25704c;
@@ -45,12 +45,12 @@
   --color-neutral-tint: #edf0ef;
 
   /* Color — sidebar (light rail, brighter than the canvas) */
-  --color-sidebar: #f3f3ef;
+  --color-sidebar: #fafaf9;
   --color-sidebar-ink: #1d1f22;
   --color-sidebar-muted: #5c5f66;
-  --color-sidebar-active: #ffffff;
-  --color-sidebar-hover: #eaeae5;
-  --color-sidebar-line: #e2e2dc;
+  --color-sidebar-active: #eef3f0;
+  --color-sidebar-hover: #f0f0ee;
+  --color-sidebar-line: #e6e6e2;
 
   /* Accent pill */
   --color-mint: #e8f2ed;
@@ -102,16 +102,17 @@
   --space-card-pad: var(--space-5);
 
   /* Frame */
-  --rail-width: 244px;
-  --rail-width-wide: 244px;
+  --rail-width: 232px;
+  --rail-width-wide: 232px;
   --rail-width-compact: 76px;
   --topbar-height: 56px;
-  --content-max: 1280px;
+  --content-max: 1040px;
   --admin-content-max: 1440px;
   --measure-page: var(--content-max);
   --measure-admin-page: var(--admin-content-max);
   --content-pad: 40px;
-  --measure-form: 720px;
+  --measure-form: 680px;
+  --measure-prose: 72ch;
   --rail-context: 320px;
 
   /* Shape — exactly four semantic radii plus tag. */

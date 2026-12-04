@@ -40,7 +40,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="ml-(--rail-width) flex min-h-screen flex-col max-lg:ml-(--rail-width-compact) max-md:ml-0">
-        <header className="sticky top-0 z-10 flex h-(--topbar-height) items-center justify-between gap-5 border-b border-line bg-surface-topbar px-(--content-pad) backdrop-blur-sm max-md:px-4">
+        <header className="sticky top-0 z-10 border-b border-line bg-surface-topbar backdrop-blur-sm">
+        <div className="mx-auto flex h-(--topbar-height) w-full max-w-(--measure-page) items-center justify-between gap-5 px-(--content-pad) max-md:px-4">
           <nav className="min-w-0 flex-1 overflow-x-hidden text-12 text-ink-muted max-md:flex-none" aria-label="页面路径">
             {breadcrumb.length > 1 ? breadcrumb.map((item, index) => {
               const isLast = index === breadcrumb.length - 1;
@@ -65,6 +66,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <AccountMenu />
           </div>
+        </div>
         </header>
 
         <main className="mx-auto w-full max-w-(--measure-page) flex-1 px-(--content-pad) pb-8 pt-6 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>

@@ -25,10 +25,10 @@ type PreviewState = { item: LearningResource } & (
 
 const NOTE = "m-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const LINK_ACTION = "inline-flex min-h-(--touch-min) items-center";
-const RESOURCE_ITEM = "flex items-start gap-8 border-b border-line-quiet py-3.5 max-md:grid max-md:items-start max-md:gap-2.5";
+const RESOURCE_ITEM = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-2 border-b border-line-quiet py-3.5 last:border-b-0 max-md:grid-cols-1";
 const RESOURCE_BODY = "min-w-0 flex-1";
 const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
-const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 max-md:mt-0 max-md:justify-start";
+const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 pt-0.5 max-md:justify-start";
 const RESOURCE_ACTION = "max-md:flex-[1_1_auto] max-md:min-w-0";
 
 function readmeUrl(value: string, field: string, sourceUrl: string): string | undefined {
@@ -310,8 +310,8 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </EmptyState> : <ul className="m-0 list-none p-0">
         {visibleItems.map((item) => <li key={item.url} className={RESOURCE_ITEM}><div className={RESOURCE_BODY}>
           <a href={item.url} target="_blank" rel="noopener noreferrer" className={RESOURCE_TITLE}>{item.title}</a>
-          <p className="m-0 mt-1 line-clamp-1 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
-          <span className="mt-0.5 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
+          <p className="m-0 mt-1 line-clamp-2 max-w-[68ch] text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
+          <span className="mt-1 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
         </div><div className={RESOURCE_ACTIONS}>
           <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline disabled:opacity-50" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览</button>
           <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline disabled:opacity-50" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>

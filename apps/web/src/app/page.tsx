@@ -116,7 +116,7 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="grid min-w-0 gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+        <div className={`grid min-w-0 gap-x-10 gap-y-8 ${recentResults.length ? "xl:grid-cols-[minmax(0,1fr)_280px] xl:items-start" : ""}`}>
           <div className="grid min-w-0 gap-8">
             {current ? (
               <section aria-labelledby="overview-current-heading" className="min-w-0 border-b border-line pb-5">
@@ -183,46 +183,26 @@ export default function OverviewPage() {
             </section>
           </div>
 
-          <aside className="grid min-w-0 gap-7">
-            {recentResults.length ? <section className="min-w-0" aria-labelledby="overview-results-heading">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-2">
-                <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="overview-results-heading">最近成果</h2>
-                <Link className="inline-flex items-center gap-1 text-12 text-ink-secondary no-underline hover:text-action" href="/results">全部<Icon name="chevron" size={12} /></Link>
-              </div>
-              <ul className="m-0 list-none p-0">
-                {recentResults.slice(0, 3).map((row) => (
-                  <li className="border-b border-line-quiet last:border-b-0" key={row.task_id}>
-                    <Link className="block min-w-0 py-2.5 no-underline" href={`/research/${row.task_id}/report`}>
-                      <span className="block text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{row.goal}</span>
-                      <span className="mt-1 flex items-baseline gap-2 text-11 tabular-nums text-ink-muted">
-                        <StatusLabel value={row.status} />
-                        <span>{when(row.updated_at).slice(0, 10)}</span>
-                        {row.versions > 1 ? <span>共 {row.versions} 版</span> : null}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section> : null}
-
-            <section className="min-w-0" aria-labelledby="overview-shortcuts-heading">
-              <h2 className="m-0 border-b border-line pb-2 text-13 font-(--weight-section) text-ink" id="overview-shortcuts-heading">常用入口</h2>
-              <ul className="m-0 list-none p-0">
-                {[
-                  ["/preparation", "准备计划", "排每天练什么"],
-                  ["/research/history", "准备任务", "查看执行进度"],
-                  ["/roles", "目标岗位", "换一个方向"],
-                  ["/diagnostics", "岗位诊断", "对照岗位要求"],
-                ].map(([href, label, hint]) => (
-                  <li className="border-b border-line-quiet last:border-b-0" key={href}>
-                    <Link className="flex items-baseline justify-between gap-3 py-2.5 text-13 text-ink no-underline hover:text-action" href={href}>
-                      {label}<span className="text-11 text-ink-muted">{hint}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </aside>
+          {recentResults.length ? <aside className="min-w-0" aria-labelledby="overview-results-heading">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line pb-2">
+              <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="overview-results-heading">最近成果</h2>
+              <Link className="inline-flex items-center gap-1 text-12 text-ink-secondary no-underline hover:text-action" href="/results">全部<Icon name="chevron" size={12} /></Link>
+            </div>
+            <ul className="m-0 list-none p-0">
+              {recentResults.slice(0, 5).map((row) => (
+                <li className="border-b border-line-quiet last:border-b-0" key={row.task_id}>
+                  <Link className="block min-w-0 py-2.5 no-underline" href={`/research/${row.task_id}/report`}>
+                    <span className="block text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{row.goal}</span>
+                    <span className="mt-1 flex items-baseline gap-2 text-11 tabular-nums text-ink-muted">
+                      <StatusLabel value={row.status} />
+                      <span>{when(row.updated_at).slice(0, 10)}</span>
+                      {row.versions > 1 ? <span>共 {row.versions} 版</span> : null}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </aside> : null}
         </div>
       ) : null}
     </div>

@@ -99,7 +99,7 @@ export default function OverviewPage() {
   }, []).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)).slice(0, 4);
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <div className="grid w-full min-w-0 gap-6 *:min-w-0">
+    <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <PageHeader
         title="工作台"
         subtitle={!overview && !error
@@ -126,8 +126,8 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
-          <div className="grid min-w-0 gap-6">
+        <div className="grid min-w-0 flex-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 flex-1 flex-col gap-6">
             {waiting.length || waitingRest ? (
               <Surface labelledBy="overview-inbox-heading" className="border-warning/35">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet pb-2.5">
@@ -163,18 +163,6 @@ export default function OverviewPage() {
                   <LearningUpdatesOverview />
                 </div>
               </Surface>
-            ) : current ? (
-              <Surface labelledBy="overview-current-heading">
-                <h2 className="m-0 text-12 font-(--weight-control) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">最近一次准备</h2>
-                <div className="mt-3 flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-4">
-                  <p className="m-0 min-w-0 flex-1 text-24 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{current.goal}</p>
-                  {action ? <Button asChild size="lg" className="flex-none"><Link href={action.href}>{action.label}<Icon name="chevron" size={14} /></Link></Button> : null}
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <StatusLabel value={current.status} />
-                  <span className="text-12 tabular-nums text-ink-muted">更新于 {when(current.updated_at)}</span>
-                </div>
-              </Surface>
             ) : (
               <Surface labelledBy="overview-empty-heading">
                 <h2 className="m-0 text-24 font-(--weight-title) tracking-[-0.02em]" id="overview-empty-heading">还没有准备任务</h2>
@@ -199,6 +187,17 @@ export default function OverviewPage() {
           </div>
 
           <aside className="grid min-w-0 content-start gap-6" aria-label="侧栏">
+            {current ? (
+              <Surface labelledBy="overview-current-heading">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-quiet pb-2.5">
+                  <h2 className="m-0 text-12 font-(--weight-control) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">最近一次准备</h2>
+                  <StatusLabel value={current.status} />
+                </div>
+                <p className="m-0 mt-3 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{current.goal}</p>
+                <p className="m-0 mt-1.5 text-11 tabular-nums text-ink-muted">更新于 {when(current.updated_at).slice(5)}</p>
+                {action ? <Button asChild size="sm" variant="secondary" className="mt-3 w-full"><Link href={action.href}>{action.label}</Link></Button> : null}
+              </Surface>
+            ) : null}
             {recentResults.length ? <Surface labelledBy="overview-results-heading">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-quiet pb-2.5">
               <h2 className="m-0 text-15 font-(--weight-section) text-ink" id="overview-results-heading">最近成果</h2>
@@ -219,26 +218,6 @@ export default function OverviewPage() {
               ))}
             </ul>
             </Surface> : null}
-            <Surface labelledBy="overview-shortcuts-heading">
-              <h2 className="m-0 border-b border-line-quiet pb-2.5 text-15 font-(--weight-section) text-ink" id="overview-shortcuts-heading">常用入口</h2>
-              <ul className="m-0 list-none p-0">
-                {[
-                  { href: "/roles", label: "目标岗位", note: "挑选或添加想投的岗位" },
-                  { href: "/sources", label: "学习资料", note: "按岗位方向查找公开资料" },
-                  { href: "/profile", label: "个人背景", note: "维护经历与求职方向" },
-                ].map((item) => (
-                  <li key={item.href} className="border-b border-line-quiet last:border-b-0">
-                    <Link className="group flex min-w-0 items-baseline justify-between gap-3 py-3 no-underline" href={item.href}>
-                      <span className="min-w-0">
-                        <span className="block text-13 text-ink group-hover:text-action">{item.label}</span>
-                        <span className="mt-0.5 block text-11 leading-[1.5] text-ink-muted">{item.note}</span>
-                      </span>
-                      <Icon name="chevron" size={13} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Surface>
           </aside>
         </div>
       ) : null}

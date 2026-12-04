@@ -107,7 +107,7 @@ export default function RolePreparationPage() {
   }).length;
   const gapCount = requirements.length - coveredCount;
 
-  return <div className="grid min-w-0 gap-5">
+  return <div className="flex min-w-0 flex-1 flex-col gap-5">
     <PageHeader eyebrow={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2">
       {role && selectableRoles.length > 1 ? <label className="flex items-center gap-2 text-12 text-ink-muted">
         <span>切换岗位</span>
@@ -140,16 +140,16 @@ export default function RolePreparationPage() {
     {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重试</Button>}>
       岗位或背景服务暂时无法连接。现有资料没有被更改。
     </ErrorNotice> : null}
-    {!loading && role && comparison && currentContext ? <div className="grid grid-cols-1 items-start gap-5">
+    {!loading && role && comparison && currentContext ? <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,300px)] items-start gap-6 max-lg:grid-cols-1">
-        <Panel title="岗位要求与个人背景"
+       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,300px)] gap-6 max-lg:grid-cols-1">
+         <Panel className="flex flex-1 flex-col" title="岗位要求与个人背景"
           caption="「未提及」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充背景后重新打开本页即可更新。"
           headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
             <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
             {role.source_url ? <a className="text-13 text-action underline-offset-3" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
           </div>}>
-        {comparison.requirements.length ? <section className="mt-1" aria-label="岗位要求与个人背景逐项对照">
+         {comparison.requirements.length ? <section className="mt-1 flex min-w-0 flex-1 flex-col" aria-label="岗位要求与个人背景逐项对照">
           {visibleRequirements.map((item) => {
             const mentioned = item.skill_coverage?.filter((skill) => skill.mentioned).map((skill) => skill.name) ?? [];
             const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name) ?? [];
@@ -160,7 +160,7 @@ export default function RolePreparationPage() {
             const sourceLine = item.source_line && item.source_text ? item.source_line : null;
             const decisionStatus = decision?.status;
             const matched = decisionStatus === "has_experience" || (!decisionStatus && item.status === "related_background");
-            return <article className="grid grid-cols-[minmax(0,1fr)_minmax(0,240px)] items-start gap-6 border-b border-line-quiet py-4 last:border-b-0 max-lg:grid-cols-1 max-lg:gap-2" key={item.line}>
+             return <article className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,240px)] items-start gap-6 border-b border-line-quiet py-4 last:border-b-0 max-lg:grid-cols-1 max-lg:gap-2" key={item.line}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <span className="text-12 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
@@ -227,7 +227,6 @@ export default function RolePreparationPage() {
             {role.location ? <><dt className="text-ink-muted">地点</dt><dd className="m-0 text-ink">{role.location}</dd></> : null}
           </dl>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
-            <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
             {role.source_url ? <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}
             <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>准备计划</Link>
           </div>

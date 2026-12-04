@@ -103,19 +103,19 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
     !query.trim() || row.file.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <>
+    <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
       <PageHeader
         title="学习资料"
         subtitle="先看成果实际用过的资料，再按需查找和收藏。"
         actions={<Button variant="secondary" asChild><Link href={savedHref}>管理我的收藏</Link></Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      <div className="mt-5 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
-        <div className="grid min-w-0 gap-4">
+      <div className="mt-5 grid min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
         </div>
 
-        <aside className="grid min-w-0 content-start gap-4" aria-label="资料汇总">
+        <aside className="grid min-w-0 gap-4" aria-label="资料汇总">
         <details className="group min-w-0 overflow-hidden rounded-card border border-line bg-paper">
           <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
@@ -190,6 +190,6 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         <Surface flush><div className="px-4"><SourceCatalog /></div></Surface>
         </aside>
       </div>
-    </>
+    </div>
   );
 }

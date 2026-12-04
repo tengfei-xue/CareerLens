@@ -227,7 +227,7 @@ export default function PreparationScheduleWorkspace() {
       setBusy(false);
     }
   }
-  function edit(item?: ScheduleItem) {
+  function edit(item?: ScheduleItem, suggestedDate?: string) {
     setError("");
     setEditingOriginal(item);
     setEditing({
@@ -235,7 +235,7 @@ export default function PreparationScheduleWorkspace() {
       title: item?.title ?? "",
       estimated_minutes: item?.estimated_minutes ?? 30,
       priority: item?.priority ?? 2,
-      scheduled_date: item?.scheduled_date ?? "",
+      scheduled_date: item?.scheduled_date || suggestedDate || "",
     });
   }
   const editValues = editing
@@ -937,7 +937,7 @@ export default function PreparationScheduleWorkspace() {
                                   )}
                                   <div className="flex items-center justify-end gap-2 pt-0.5">
                                     {suggested ? (
-                                      <Button variant="quiet" size="sm" className="flex-none" disabled={busy} onClick={() => edit(entries[0]!)}>
+                                      <Button variant="quiet" size="sm" className="flex-none" disabled={busy} onClick={() => edit(entries[0]!, day.key)}>
                                         按建议安排
                                       </Button>
                                     ) : (

@@ -7,6 +7,7 @@ import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-heade
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import StatusLabel from "../../components/ui/status";
 import { fetchDiagnosticSessions, type DiagnosticList } from "../../lib/diagnostic-api";
+import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 
 const ITEM = "grid grid-cols-[minmax(0,1fr)_120px_170px_76px] items-center gap-x-6 gap-y-2 border-b border-line-quiet px-5 py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)] max-md:px-4";
 const ITEM_LINK = "inline-flex items-center min-h-(--control-h) text-13 font-(--weight-control) text-action hover:text-action-hover max-md:min-h-(--touch-min)";
@@ -30,6 +31,7 @@ export default function DiagnosticsPage() {
   const [pageNotice, setPageNotice] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [roles, setRoles] = useState<RoleRecord[]>([]);
   useEffect(() => {
     let active = true;
     setData(null); setError(false);
@@ -37,6 +39,11 @@ export default function DiagnosticsPage() {
     fetchDiagnosticSessions(offset).then(value => { if (active) setData(value); }).catch(() => { if (active) setError(true); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [offset, attempt]);
+  useEffect(() => {
+    let active = true;
+    fetchRoles().then(value => { if (active) setRoles(value); }).catch(() => { if (active) setRoles([]); });
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     if (data && offset > 0 && data.items.length === 0) {
       setPageNotice(true);
@@ -54,7 +61,7 @@ export default function DiagnosticsPage() {
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
       items.length === 0 ? <Surface labelledBy="diagnostics-empty-heading">
-        <div className="grid min-w-0 gap-8 px-6 py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start max-md:px-4">
+        <div className="grid min-w-0 gap-8 px-6 py-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start max-md:px-4">
           <div className="min-w-0 max-w-[60ch]">
             <h2 id="diagnostics-empty-heading" className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">还没有诊断记录</h2>
             <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">
@@ -65,22 +72,41 @@ export default function DiagnosticsPage() {
               <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
               <Button variant="link" asChild><Link href="/roles">先看目标岗位</Link></Button>
             </div>
+            <ol className="m-0 mt-8 grid list-none gap-0 border-t border-line-quiet p-0">
+              {[
+                ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
+                ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
+                ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
+                ["转为准备", "确认后的缺口可以在目标岗位页直接生成面试准备方案。"],
+              ].map(([title, detail], index) => (
+                <li key={title} className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3 last:border-b-0">
+                  <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
+                  <div className="min-w-0">
+                    <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>
+                    <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
-          <ol className="m-0 grid list-none gap-0 border-t border-line-quiet p-0 lg:border-t-0 lg:border-l lg:pl-7">
-            {[
-              ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
-              ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
-              ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
-            ].map(([title, detail], index) => (
-              <li key={title} className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3 last:border-b-0 lg:border-b-0 lg:py-2">
-                <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
-                <div className="min-w-0">
-                  <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>
-                  <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <div className="min-w-0 border-t border-line-quiet pt-4 lg:border-t-0 lg:border-l lg:pl-7 lg:pt-0">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="m-0 text-13 font-(--weight-section) text-ink">从已保存的岗位开始</h3>
+              <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>
+            </div>
+            {roles.length ? <ul className="m-0 mt-1 list-none p-0">
+              {roles.slice(0, 6).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
+                <Link className="block min-w-0 py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
+                  <span className="block text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
+                  <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "已保存岗位"}</span>
+                </Link>
+              </li>)}
+            </ul> : <p className="m-0 mt-2 text-12 leading-[1.7] text-ink-muted">还没有保存的岗位。先到目标岗位页添加一个，之后就能在这里直接对照。</p>}
+            <div className="mt-4 border-t border-line-quiet pt-4">
+              <p className="m-0 text-12 leading-[1.7] text-ink-muted">没有合适的岗位？到目标岗位页按方向查找牛客公开岗位，保存后再回来对照。</p>
+              <Button className="mt-3" variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
+            </div>
+          </div>
         </div>
       </Surface> :
       <Surface labelledBy="diagnostics-table-heading">

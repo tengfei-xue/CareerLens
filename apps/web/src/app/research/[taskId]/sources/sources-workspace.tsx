@@ -12,7 +12,7 @@ import { evidenceForClaim } from "../../../../lib/report-view";
 import { normalizeTaskId } from "../../../../lib/task-session";
 import { Button } from "../../../../components/ui/shadcn";
 
-const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+const FLOW = "flex min-w-0 flex-1 flex-col gap-5 *:min-w-0";
 
 function plainText(value: string): string {
   return value
@@ -123,6 +123,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
       {groups.map((group) => (
         <Panel
           key={group.key}
+          className="flex-1"
           title={group.file}
           caption={group.commit ? `固定提交 ${group.commit}` : "提交未返回"}
           bodyFull

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import PageHeader, { Panel } from "../../../components/ui/page-header";
+import PageHeader, { Panel, Surface, SurfaceHead } from "../../../components/ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import SideDrawer from "../../../components/ui/overlays";
 import { Button, Textarea } from "../../../components/ui/shadcn";
@@ -107,7 +107,7 @@ export default function RolePreparationPage() {
   }).length;
   const gapCount = requirements.length - coveredCount;
 
-  return <div className="min-w-0">
+  return <div className="grid min-w-0 gap-5">
     <PageHeader eyebrow={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2">
       {role && selectableRoles.length > 1 ? <label className="flex items-center gap-2 text-12 text-ink-muted">
         <span>切换岗位</span>
@@ -124,11 +124,12 @@ export default function RolePreparationPage() {
       </label> : null}
     </span>} title={role?.title ?? "岗位匹配与能力差距"}
       subtitle={roleSubtitle}
-      actions={role ? <>
-        {role.source_url ? <Button variant="secondary" asChild><a href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a></Button> : null}
-        <Button variant="link" asChild className="self-center"><Link href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>查看准备计划</Link></Button>
-        <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button>
-      </> : undefined} />
+      stats={role && comparison ? [
+        { label: "岗位要求", value: requirements.length, hint: "项" },
+        { label: "背景有对应", value: coveredCount, hint: "项" },
+        { label: "待补充", value: gapCount, hint: "项" },
+      ] : undefined}
+      actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : undefined} />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
     {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>
       保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
@@ -141,13 +142,6 @@ export default function RolePreparationPage() {
     </ErrorNotice> : null}
     {!loading && role && comparison && currentContext ? <div className="grid grid-cols-1 items-start gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
-      <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-3 text-13 text-ink-secondary">
-        <span className="tabular-nums">{requirements.length} 项岗位要求</span>
-        <span aria-hidden="true" className="text-ink-muted">/</span>
-        <span className="tabular-nums">{coveredCount} 项背景有对应</span>
-        <span aria-hidden="true" className="text-ink-muted">/</span>
-        <span className={`tabular-nums ${gapCount ? "text-warning" : "text-ink-secondary"}`}>{gapCount} 项待补充</span>
-      </p>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,300px)] items-start gap-6 max-lg:grid-cols-1">
         <Panel title="岗位要求与个人背景"
           caption="「未提及」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充背景后重新打开本页即可更新。"
@@ -222,6 +216,22 @@ export default function RolePreparationPage() {
         </Panel>
 
         <aside className="grid min-w-0 gap-5 [&>*]:min-w-0 lg:sticky lg:top-[calc(var(--topbar-height)+24px)]">
+        <Surface>
+          <SurfaceHead title="岗位信息" />
+          <dl className="m-0 mt-3 grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-2 text-12">
+            <dt className="text-ink-muted">来源</dt>
+            <dd className="m-0 text-ink">{role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位"}</dd>
+            <dt className="text-ink-muted">版本</dt>
+            <dd className="m-0 tabular-nums text-ink">第 {role.revision} 版</dd>
+            {role.company ? <><dt className="text-ink-muted">公司</dt><dd className="m-0 text-ink">{role.company}</dd></> : null}
+            {role.location ? <><dt className="text-ink-muted">地点</dt><dd className="m-0 text-ink">{role.location}</dd></> : null}
+          </dl>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
+            <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
+            {role.source_url ? <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}
+            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>准备计划</Link>
+          </div>
+        </Surface>
         {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
           <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对经历"}「{item.text}」</li>)}</ul>

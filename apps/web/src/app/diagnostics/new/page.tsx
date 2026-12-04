@@ -26,13 +26,13 @@ export default function NewDiagnosticPage() {
     catch { setError("诊断服务暂时不可用或输入无效。请检查材料后重试。"); setBusy(false); }
   }
   const submitButton = <Button type="submit" form="diagnostic-new-form" disabled={!ready}>{busy ? "正在抽取要求…" : "提交并抽取要求"}</Button>;
-  return <div className="min-w-0 *:min-w-0">
+  return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="分析一个目标岗位" subtitle="粘贴岗位描述并填写相关经历。系统先整理岗位要求，待你审阅确认后再生成匹配分析。" actions={submitButton} />
     {error && <ErrorNotice>{error}</ErrorNotice>}
-    <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]" onSubmit={submit}>
-      <Surface labelledBy="diagnostic-job-heading">
+    <form id="diagnostic-new-form" className="grid min-w-0 flex-1 items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]" onSubmit={submit}>
+      <Surface labelledBy="diagnostic-job-heading" className="flex flex-1 flex-col">
         <SurfaceHead id="diagnostic-job-heading" title="目标岗位" note="岗位名称用于区分记录，描述会被拆成一条条可核对的要求。" />
-        <div className="grid gap-4 py-4">
+        <div className="grid flex-1 gap-4 py-4">
           <label className={FIELD}>
             <span className={LABEL}>岗位名称</span>
             <input className={INPUT} id="diagnostic-title" maxLength={120} value={title} required placeholder="例如：Java 后端工程师 · 某公司" onChange={e => setTitle(e.target.value)} />
@@ -44,9 +44,9 @@ export default function NewDiagnosticPage() {
           </label>
         </div>
       </Surface>
-      <Surface labelledBy="diagnostic-facts-heading">
+      <Surface labelledBy="diagnostic-facts-heading" className="flex flex-1 flex-col">
         <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能" note="一条写一项经历、项目或学习内容，系统会区分实际实践与学习接触。" />
-        <div className="grid gap-4 py-4">
+        <div className="grid flex-1 gap-4 py-4">
           {facts.map((fact, i) => <div className="grid gap-2" key={i}>
             <label className={FIELD}>
               <span className={LABEL}>经历 {i + 1}</span>

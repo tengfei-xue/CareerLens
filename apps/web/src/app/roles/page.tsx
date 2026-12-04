@@ -339,7 +339,7 @@ function RolesWorkspace() {
   const displayedTarget = confirmedTarget || target;
 
   return (
-    <div className="grid min-w-0 gap-5">
+    <div className="grid min-w-0 gap-6">
       <PageHeader
         title="目标岗位"
         subtitle={<>
@@ -349,13 +349,15 @@ function RolesWorkspace() {
               ? "个人背景服务暂不可用，岗位仍可手动添加。"
               : "从牛客公开岗位里挑选，或自己粘贴招聘链接、手动填写。"}
           {profileReady ? <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-ink">当前方向</span>
-            <span className="text-ink">{profileUnavailable ? "个人背景暂不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}</span>
-            {profile?.basics.city ? <span>· {profile.basics.city}</span> : null}
-            <Link className="underline-offset-3 hover:text-action hover:underline" href="/profile">调整</Link>
+            <Link className="underline-offset-3 hover:text-action hover:underline" href="/profile">调整求职方向</Link>
           </span> : null}
         </>}
         className="mb-0"
+        stats={profileReady ? [
+          { label: "当前方向", value: <span className="text-15 font-(--weight-section)">{profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}</span>, hint: profile?.basics.city || undefined },
+          { label: "已保存岗位", value: roles?.length ?? "—", hint: "个" },
+          { label: "列表范围", value: <span className="text-15 font-(--weight-section)">{archived ? "已归档" : "当前关注"}</span> },
+        ] : undefined}
         actions={<Button type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>}
       />
       {notice ? <p className="m-0 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
@@ -365,7 +367,7 @@ function RolesWorkspace() {
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
       </div> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3" aria-label="岗位列表">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line pb-2.5" aria-label="岗位列表">
         <div className={tabBarGroupClass} role="tablist" aria-label="岗位列表">
           <button type="button" role="tab" aria-selected={tab === "recommended"} className={tabBarItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
           <button type="button" role="tab" aria-selected={tab === "saved"} className={tabBarItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>
@@ -377,25 +379,7 @@ function RolesWorkspace() {
       </div>
 
       {tab === "recommended" ? (
-        <div className="grid min-w-0 gap-5">
-          <section className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line pb-3" aria-label="已保存岗位">
-            <h2 className="m-0 text-12 font-(--weight-control) tracking-[0.04em] text-ink-muted uppercase">已保存 {roles?.length ?? 0}</h2>
-            {roles?.length ? (
-              <ul className="m-0 flex min-w-0 flex-1 list-none flex-wrap items-center gap-x-5 gap-y-1 p-0">
-                {roles.slice(0, 3).map((role) => (
-                  <li key={role.id} className="min-w-0">
-                    <Link className="group flex min-w-0 items-baseline gap-2 no-underline" href={`/roles/${encodeURIComponent(role.id)}`}>
-                      <span className="truncate text-13 text-ink group-hover:text-action">{role.title}</span>
-                      <span className="truncate text-12 text-ink-muted">{role.company || "公司未填写"}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="m-0 flex-1 text-12 leading-[1.6] text-ink-muted">还没有保存岗位。把感兴趣的推荐加入后，会出现在这里。</p>
-            )}
-            <button type="button" className="ml-auto flex-none text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline" onClick={() => setTab("saved")}>管理全部岗位</button>
-          </section>
+        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
           <div className="grid min-w-0 gap-5">
             <RoleRecommendations
               ready={profileReady}
@@ -410,6 +394,29 @@ function RolesWorkspace() {
               onSaved={() => setRefresh((value) => value + 1)}
             />
           </div>
+          <aside className="grid min-w-0 gap-6" aria-label="已保存岗位">
+            <Surface labelledBy="saved-roles-shortcut">
+              <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet pb-2.5">
+                <h2 className="m-0 text-15 font-(--weight-section) text-ink" id="saved-roles-shortcut">已保存岗位</h2>
+                <button type="button" className="flex-none text-12 text-ink-secondary underline-offset-4 hover:text-action hover:underline" onClick={() => setTab("saved")}>管理全部</button>
+              </div>
+              {roles?.length ? (
+                <ul className="m-0 list-none p-0">
+                  {roles.slice(0, 5).map((role) => (
+                    <li key={role.id} className="border-b border-line-quiet last:border-b-0">
+                      <Link className="group block min-w-0 py-2.5 no-underline" href={`/roles/${encodeURIComponent(role.id)}`}>
+                        <span className="block truncate text-13 text-ink group-hover:text-action">{role.title}</span>
+                        <span className="mt-0.5 block truncate text-11 text-ink-muted">{[role.company || "公司未填写", role.location].filter(Boolean).join(" · ")}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="m-0 py-3 text-12 leading-[1.6] text-ink-muted">还没有保存岗位。把感兴趣的推荐加入后，会出现在这里。</p>
+              )}
+              {roles?.length && roles.length > 5 ? <p className="m-0 border-t border-line-quiet pt-2 text-11 text-ink-muted">另有 {roles.length - 5} 个在「我的岗位」。</p> : null}
+            </Surface>
+          </aside>
         </div>
       ) : (
         <div>

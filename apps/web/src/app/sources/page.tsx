@@ -110,19 +110,17 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         actions={<Button variant="secondary" asChild><Link href={savedHref}>管理我的收藏</Link></Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      <div className="mt-5 grid min-w-0 gap-4">
-        <Surface labelledBy="source-discovery-heading">
-          <SurfaceHead id="source-discovery-heading" title="按岗位查找资料" note="从目标岗位要求里提取准备方向，检索公开仓库；找到的资料可加入收藏。" />
-          <div className="py-4">
-            <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
-          </div>
-        </Surface>
+      <div className="mt-5 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+        <div className="grid min-w-0 gap-4">
+          <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
+        </div>
 
-        <details className="group min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-(--shadow-card)">
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
+        <aside className="grid min-w-0 content-start gap-4" aria-label="资料汇总">
+        <details className="group min-w-0 overflow-hidden rounded-card border border-line bg-paper">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
-              <span className="block text-14 font-(--weight-section) leading-[1.4] text-ink">成果引用过的资料</span>
-              <span className="mt-0.5 block text-12 leading-[1.5] text-ink-muted">{rows ? `最近 ${scanned} 份成果 · ${rows.length} 个来源` : "正在汇总最近成果的引用"}</span>
+              <span className="block text-13 font-(--weight-section) leading-[1.4] text-ink">成果引用过的资料</span>
+              <span className="mt-0.5 block text-11 leading-[1.5] text-ink-muted">{rows ? `最近 ${scanned} 份成果 · ${rows.length} 个来源` : "正在汇总最近成果的引用"}</span>
             </span>
             <span className="flex flex-none items-center gap-3">
               <Button variant="quiet" size="sm" type="button" disabled={rows === null}
@@ -130,7 +128,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
               <svg aria-hidden="true" className="size-4 text-ink-muted transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </span>
           </summary>
-          <div className="border-t border-line-quiet py-1">
+          <div className="border-t border-line-quiet px-4 py-2">
           <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>
 
           {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
@@ -152,7 +150,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
 
               <ul className="m-0 list-none p-0">
                 {filtered.map((row) => (
-                  <li className={SOURCE_ROW + " -mx-5 max-md:-mx-4"} key={row.key}>
+                  <li className={SOURCE_ROW + " -mx-4"} key={row.key}>
                     <div className="grid min-w-0 gap-1">
                       <span className="font-mono text-13 font-(--weight-control) text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
                       <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 条引用 · 结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>
@@ -189,7 +187,8 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
           </div>
         </details>
 
-        <Surface><SourceCatalog /></Surface>
+        <Surface flush><div className="px-4"><SourceCatalog /></div></Surface>
+        </aside>
       </div>
     </>
   );

@@ -219,7 +219,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   }
   const categories = page?.categories ?? [];
 
-  return <>
+  return <div className="flex flex-1 flex-col *:min-w-0">
     <PageHeader title="我的收藏" subtitle="整理面试准备中的链接、笔记和文件。" actions={
       page?.items.length ? <Button type="button" onClick={() => open()}>添加资料</Button> : undefined
     } />
@@ -244,8 +244,8 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     </Toolbar>
     <p className="m-0 min-h-[22px] text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
-    <section className="min-w-0 border-t border-line bg-paper" aria-label="我的收藏" aria-busy={loading}>
-      <div className="min-w-0 [overflow-wrap:anywhere]">
+    <section className="flex min-w-0 flex-1 flex-col border-t border-line bg-paper" aria-label="我的收藏" aria-busy={loading}>
+      <div className="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
         {page?.items.length ? <>
           <div className={BATCH_TOOLBAR}>
@@ -267,10 +267,10 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           onDeleteFile={(row) => { setDeleteFileError(null); setDeletingFile(row); }}
           onReplaceFile={(row) => open(row, false, true)} />
         </> : null}
-        {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <EmptyState title="没有找到匹配的资料"
+        {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <div className="flex flex-1 items-center"><EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState> : <div className="max-w-[58ch] py-8">
+        </EmptyState></div> : <div className="flex flex-1 items-center justify-center">
           <h3 className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">收藏的资料会出现在这里</h3>
           <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这项岗位时可以直接选用，成果里会保留出处。</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -364,5 +364,5 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       <p>{deletingFile?.file_name}</p><p>只会删除文件内容，收藏条目、标题、备注和历史引用会保留。</p>
       {deleteFileError ? <ErrorNotice title="附件尚未删除">{deleteFileError}</ErrorNotice> : null}
     </ConfirmDialog>
-  </>;
+  </div>;
 }

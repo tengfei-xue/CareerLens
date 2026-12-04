@@ -142,7 +142,6 @@ export default function ScheduleOverview() {
     (!item.scheduled_date || item.scheduled_date < schedule!.today) && !["completed", "skipped"].includes(item.status));
   const weekCount = weekDays.reduce((sum, day) => sum + day.count, 0);
   const weekMinutes = weekDays.reduce((sum, day) => sum + day.minutes, 0);
-  const maxDayMinutes = weekDays.reduce((max, day) => Math.max(max, day.minutes), 0);
   return <div className="[&_p]:leading-[1.7]">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className={segmentedGroupClass} role="tablist" aria-label="准备安排时间范围" onKeyDown={(event) => {
@@ -188,19 +187,16 @@ export default function ScheduleOverview() {
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 className="m-0 text-12 font-(--weight-control) text-ink-muted">本周节奏</h3>
           <span className="text-12 tabular-nums text-ink-muted">
-            {weekCount ? `${weekCount} 项 · ${weekMinutes} 分钟` : "本周还没有排入行动"}
+            {`${weekCount} 项 · ${weekMinutes} 分钟`}
             {schedule.availability ? ` · 可投入 ${schedule.availability.weekly_minutes} 分钟` : ""}
           </span>
         </div>
-        <ol className="m-0 mt-2.5 grid list-none grid-cols-7 gap-x-3 p-0 max-lg:gap-x-2">
-          {weekDays.map((day) => <li key={day.key} className="min-w-0">
-            <span className={`block text-12 tabular-nums ${day.isToday ? "font-(--weight-section) text-ink" : "text-ink-muted"}`}>{day.key.slice(5).replace("-", "/")} 周{day.label}</span>
-            <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
-              <span className="block h-full rounded-full bg-action" style={{ width: `${maxDayMinutes ? Math.round((day.minutes / maxDayMinutes) * 100) : 0}%` }} />
-            </span>
-            <span className={`mt-1 block text-12 tabular-nums ${day.minutes ? "text-ink-secondary" : "text-ink-muted"}`}>{day.count ? `${day.minutes} 分钟` : "—"}</span>
+        <ul className="m-0 mt-2 flex min-w-0 list-none flex-wrap gap-x-5 gap-y-1.5 p-0">
+          {weekDays.filter((day) => day.count).map((day) => <li key={day.key} className="flex items-baseline gap-1.5 text-12">
+            <span className={day.isToday ? "font-(--weight-section) text-ink" : "text-ink-secondary"}>周{day.label} {day.key.slice(5).replace("-", "/")}</span>
+            <span className="tabular-nums text-ink-muted">{day.minutes} 分钟</span>
           </li>)}
-        </ol>
+        </ul>
       </div> : null}
     </div> : null}
     <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={() => finishing && void recordFeedback(finishing, "complete")}>

@@ -55,68 +55,67 @@ export default function DiagnosticsPage() {
   const visible = expanded ? items : items.slice(0, PREVIEW_ROWS);
   const pending = items.filter(item => item.state !== "executed").length;
   const finished = items.length - pending;
-  return <div className="min-w-0 *:min-w-0">
+  return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="岗位匹配诊断" subtitle="岗位要求与你的经历逐条对照，未完成的诊断会保留进度。"
+      stats={data ? [
+        { label: "诊断记录", value: items.length, hint: "条" },
+        { label: "进行中", value: pending, hint: "条" },
+        { label: "已完成", value: finished, hint: "条" },
+        { label: "已保存岗位", value: roles.length, hint: "个" },
+      ] : undefined}
+      className="mb-5"
       actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button> : undefined} />
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
-      items.length === 0 ? <Surface labelledBy="diagnostics-empty-heading">
-        <div className="grid min-w-0 gap-8 py-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-          <div className="min-w-0 max-w-[60ch]">
-            <h2 id="diagnostics-empty-heading" className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">还没有诊断记录</h2>
-            <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">
-              选一个目标岗位，系统把岗位要求拆成一条条，与你已保存的经历逐条对照，标出有依据的部分和需要补齐的部分。
-            </p>
-            <p className="m-0 mt-2 text-12 leading-[1.7] text-ink-muted">一份诊断通常需要几分钟；中途离开会保留进度。</p>
-            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-              <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
-              <Button variant="link" asChild><Link href="/roles">先看目标岗位</Link></Button>
-            </div>
-            <ol className="m-0 mt-8 grid list-none gap-0 border-t border-line-quiet p-0">
-              {[
-                ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
-                ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
-                ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
-                ["转为准备", "确认后的缺口可以在目标岗位页直接生成面试准备方案。"],
-              ].map(([title, detail], index) => (
-                <li key={title} className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3 last:border-b-0">
-                  <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
-                  <div className="min-w-0">
-                    <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>
-                    <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+      items.length === 0 ? <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+        <Surface labelledBy="diagnostics-empty-heading">
+          <SurfaceHead id="diagnostics-empty-heading" title="开始第一次诊断" note="选一个目标岗位，系统把岗位要求拆成一条条，与你已保存的经历逐条对照。" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+            <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
+            <Button variant="secondary" asChild><Link href="/roles">先看目标岗位</Link></Button>
+            <span className="text-12 text-ink-muted">一份诊断通常需要几分钟，中途离开会保留进度。</span>
           </div>
-          <div className="min-w-0 border-t border-line-quiet pt-4 lg:border-t-0 lg:border-l lg:pl-7 lg:pt-0">
-            <div className="flex items-baseline justify-between gap-3">
-              <h3 className="m-0 text-13 font-(--weight-section) text-ink">从已保存的岗位开始</h3>
-              <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>
-            </div>
-            {roles.length ? <ul className="m-0 mt-1 list-none p-0">
-              {roles.slice(0, 6).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
-                <Link className="block min-w-0 py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
-                  <span className="block text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
-                  <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "已保存岗位"}</span>
-                </Link>
-              </li>)}
-            </ul> : <p className="m-0 mt-2 text-12 leading-[1.7] text-ink-muted">还没有保存的岗位。先到目标岗位页添加一个，之后就能在这里直接对照。</p>}
-            <div className="mt-4 border-t border-line-quiet pt-4">
-              <p className="m-0 text-12 leading-[1.7] text-ink-muted">没有合适的岗位？到目标岗位页按方向查找牛客公开岗位，保存后再回来对照。</p>
-              <Button className="mt-3" variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
-            </div>
+          <ol className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-0 border-t border-line-quiet p-0">
+            {[
+              ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
+              ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
+              ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
+              ["转为准备", "确认后的缺口可直接生成面试准备方案。"],
+            ].map(([title, detail], index) => (
+              <li key={title} className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-2.5">
+                <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
+                <div className="min-w-0">
+                  <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>
+                  <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Surface>
+        <Surface labelledBy="diagnostics-roles-heading">
+          <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始" note="选一个岗位直接进入对照"
+            action={<Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>} />
+          {roles.length ? <ul className="m-0 list-none p-0">
+            {roles.slice(0, 6).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
+              <Link className="block min-w-0 py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
+                <span className="block text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
+                <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "已保存岗位"}</span>
+              </Link>
+            </li>)}
+          </ul> : <p className="m-0 py-3 text-12 leading-[1.7] text-ink-muted">还没有保存的岗位。先到目标岗位页添加一个，之后就能在这里直接对照。</p>}
+          <div className="mt-2 border-t border-line-quiet pt-3">
+            <Button variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
           </div>
-        </div>
-      </Surface> :
-      <Surface labelledBy="diagnostics-table-heading">
+        </Surface>
+      </div> :
+      <Surface labelledBy="diagnostics-table-heading" className="flex flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 py-3">
           <span className="text-13 font-(--weight-section)" id="diagnostics-table-heading">全部诊断</span>
           <span className="text-12 text-ink-muted"><b className="font-(--weight-section) tabular-nums text-ink">{items.length}</b> 条 · 进行中 <b className="font-(--weight-section) tabular-nums text-ink">{pending}</b> · 已完成 <b className="font-(--weight-section) tabular-nums text-ink">{finished}</b></span>
           <span className="ml-auto text-12 text-ink-muted">{items.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${items.length} 条`}</span>
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>
-        <ul className="m-0 list-none p-0">{visible.map(item => <li className={ITEM} key={item.session_id}>
+        <ul className="m-0 flex flex-1 list-none flex-col p-0">{visible.map(item => <li className={ITEM + " flex-1"} key={item.session_id}>
           <h2 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] [overflow-wrap:anywhere] max-md:col-span-full"><Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link></h2>
           <span className="max-md:col-span-full"><StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} /></span>
           <time className="text-12 tabular-nums text-ink-muted max-md:col-span-full" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>

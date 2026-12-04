@@ -7,7 +7,7 @@ import { fetchPreferences, type DisplayTimezone } from "../../../lib/preferences
 import { LoadingRegion } from "../../../components/ui/states";
 import LocalTaskRecords from "../../../components/research/local-task-records";
 import RecoveryForm from "../../recovery-form";
-import { Surface } from "../../../components/ui/page-header";
+import { Surface, SurfaceHead } from "../../../components/ui/page-header";
 
 function DraftsPanel() {
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
@@ -21,15 +21,14 @@ function DraftsPanel() {
 
 export default function HistoryPage() {
   return (
-    <div className="grid min-w-0 gap-11 *:min-w-0">
+    <div className="grid min-w-0 gap-5 *:min-w-0">
       <Suspense fallback={<LoadingRegion label="正在读取准备任务…" />}><TaskCatalog /></Suspense>
-      <Surface labelledBy="drafts-heading" className="min-w-0 border-t border-line pt-8">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
-          <h2 id="drafts-heading" className="m-0 text-20 font-(--weight-section) leading-[1.25] tracking-[-0.02em] text-ink">未开始的准备</h2>
-          <span className="text-13 text-ink-muted">已保存的草案，可继续填写</span>
-        </div>
+      <Surface labelledBy="drafts-heading" className="min-w-0">
+        <SurfaceHead id="drafts-heading" title="未开始的准备" note="已保存的草案，可继续填写" />
+        <div className="pt-1">
         <DraftsPanel />
-        <details className="mt-4 border-t border-line-quiet pt-3 [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-ink-secondary [&>form]:mt-4">
+        </div>
+        <details className="mt-3 border-t border-line-quiet pt-3 [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-ink-secondary [&>form]:mt-4">
           <summary>按任务 ID 找回</summary>
           <RecoveryForm />
         </details>

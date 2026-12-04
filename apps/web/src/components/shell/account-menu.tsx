@@ -9,7 +9,7 @@ import { Button } from "../ui/shadcn";
 
 const oidc = API_CREDENTIALS === "include";
 
-export default function AccountMenu() {
+export default function AccountMenu({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<"checking" | "allowed" | "denied" | "signed_out" | "unassigned" | "error">("checking");
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
@@ -49,16 +49,18 @@ export default function AccountMenu() {
     </Button>
   );
   const canLogout = oidc && (state === "allowed" || state === "denied" || state === "unassigned");
-  return <details className="group relative" onToggle={(event) => {
+  return <details className="group relative w-full" onToggle={(event) => {
     if (event.currentTarget.open && !logoutActive.current) check();
     else if (!oidc) active.current?.abort();
   }}>
-    <summary aria-label="账户菜单" className="flex min-h-(--control-h) cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-ink hover:bg-surface-muted outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden">
+    <summary aria-label="账户菜单" className={compact
+      ? "flex min-h-(--control-h) w-full cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-ink hover:bg-sidebar-hover outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"
+      : "flex min-h-(--control-h) cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-ink hover:bg-surface-muted outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"}>
       <span className="grid size-[26px] flex-none place-items-center rounded-pill bg-mint text-[13px] font-(--weight-section) text-mint-ink" aria-hidden="true"><Icon name="person" size={17} /></span>
-      {oidc ? null : <span className="whitespace-nowrap text-13 font-semibold">本机验收</span>}
-      <Icon name="chevron" size={14} />
+      {oidc ? null : <span className="min-w-0 flex-1 truncate text-13 font-semibold">本机验收</span>}
+      <Icon name="chevron" size={14} className="flex-none text-ink-muted" />
     </summary>
-    <div className="absolute right-0 top-full z-35 hidden w-52 rounded-control border border-line bg-paper p-2 shadow-(--shadow-float) group-open:block">
+    <div className="absolute bottom-full left-0 z-35 mb-2 hidden w-52 rounded-control border border-line bg-paper p-2 shadow-(--shadow-float) group-open:block">
       <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted">{oidc ? "账户" : "当前使用本机测试身份，无需登录。"}</p>
       {(!oidc || state === "allowed" || state === "denied") ? <Link className="flex min-h-(--control-h) items-center rounded-control px-3 py-2 text-14 text-ink no-underline hover:bg-surface-muted" href="/settings">个人设置</Link> : null}
       {state === "checking" ? <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted" role="status">{oidc ? "正在检查登录状态…" : "正在检查管理权限…"}</p> : null}

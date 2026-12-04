@@ -9,17 +9,13 @@ import { answerLabels, type TaskInteraction } from "../../lib/task-interaction";
 import Icon from "../ui/icon";
 import { ErrorNotice, LoadingRegion } from "../ui/states";
 import { Button } from "../ui/shadcn";
+import PageHeader, { Surface, SurfaceHead } from "../ui/page-header";
 import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt, type PreparationExecutionPlan } from "../../lib/preparation-setup";
 import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan, rebindModelPlan } from "../../lib/research-api";
 import { preparationPlanErrorMessage } from "../../lib/preparation-plan-error";
 import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlanReceipt } from "../../lib/roles-api";
 
-/* Flat reading surface: the review sheet is the page, not another boxed card. */
-const DECISION_TOP = "mt-5 mb-0 border-t border-b border-line py-0 [&_.review-decision]:mt-0 [&_.review-decision]:pt-4 [&_.review-decision]:pb-4";
-const SECTION_HEAD = "mt-0 items-center border-t border-line pt-5 max-md:flex-col max-md:items-start";
-const ARRANGEMENT = "review-arrangement [&_th]:border-y-0 [&_th]:px-0 [&_th]:text-ink-muted [&_th]:font-(--weight-section) [&_td]:px-0 [&_td]:text-ink-secondary";
-const LIMIT_NOTE = "review-limit-note mt-3 mb-0 flex items-start gap-2 text-12 leading-[1.6] text-ink-secondary [&_svg]:mt-1 [&_svg]:text-ink-muted";
-const SOURCE_DETAILS = "review-source-details mt-3 text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:font-(--weight-section) [&_summary]:text-ink-secondary";
+const SOURCE_DETAILS = "mt-0 text-12 text-ink-secondary [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2 [&_ul]:mt-2 [&_ul]:pl-4 [&_ol]:mt-2 [&_ol]:pl-4 [&_li]:mt-1.5 [&_li]:[overflow-wrap:anywhere] [&_p]:mt-1.5 [&_p]:mb-0 [&_p]:leading-[1.6]";
 const REBINDABLE_CODES = new Set(["PLAN_AUTHORIZATION_DENIED", "MODEL_QUOTA_EXCEEDED"]);
 
 export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersSaved }: {
@@ -156,24 +152,25 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const focus = draft?.snapshot.preparation_focus ?? [];
   const visible = expanded ? focus : focus.slice(0, 4);
   return <div className="grid min-w-0 gap-5 *:min-w-0">
-    <header className="border-b border-line pb-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <PreparationSteps current={confirmed ? 3 : 2} compact />
-        <div className="flex items-center gap-3">
-          {confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看任务进展</Button> : null}
-          <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回准备任务</Link>
-          <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <PreparationSteps current={confirmed ? 3 : 2} compact />
+      <div className="flex items-center gap-3">
+        {confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看任务进展</Button> : null}
+        <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回准备任务</Link>
+        <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
       </div>
-      <h1 className="mt-4 mb-0 text-32 leading-[1.15] font-(--weight-title) tracking-[-0.015em] max-md:text-24">{needsQuestions ? "完善面试准备方案" : pending ? "确认任务方案" : confirmed ? "任务方案" : "已取消的任务方案"}</h1>
-      <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink-secondary">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""} · 方案第 {plan.snapshot.plan.revision} 版 · {pending ? "待确认" : confirmed ? "已确认" : "已取消"}</p>
-      <dl className="mt-4 mb-0 flex flex-wrap gap-x-8 gap-y-2 border-t border-line pt-4 text-12">
-        <div className="flex items-baseline gap-2"><dt className="text-ink-muted">产出</dt><dd className="m-0 text-ink">{selectedNames.join("、")}</dd></div>
-        <div className="flex items-baseline gap-2"><dt className="text-ink-muted">时长上限</dt><dd className="m-0 text-ink">{binding.time_budget_seconds / 60} 分钟</dd></div>
-        <div className="flex items-baseline gap-2"><dt className="text-ink-muted">岗位要求</dt><dd className="m-0 text-ink">{focus.length} 项</dd></div>
-        {pending ? <Link href={editHref} className="ml-auto text-12 text-action no-underline hover:underline">修改设置</Link> : null}
-      </dl>
-    </header>
+    </div>
+    <PageHeader
+      eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""} · 方案第 {plan.snapshot.plan.revision} 版</span>}
+      title={needsQuestions ? "完善面试准备方案" : pending ? "确认任务方案" : confirmed ? "任务方案" : "已取消的任务方案"}
+      subtitle={pending ? "审阅产出范围与岗位要求，确认后才会进入执行队列。" : confirmed ? "这版方案已确认，内容保持只读。" : "这版方案已取消，没有安排执行。"}
+      stats={[
+        { label: "状态", value: pending ? "待确认" : confirmed ? "已确认" : "已取消" },
+        { label: "岗位要求", value: focus.length, hint: "项" },
+        { label: "时长上限", value: binding.time_budget_seconds / 60, hint: "分钟" },
+      ]}
+      actions={pending ? <Button asChild><Link href={editHref}>修改设置</Link></Button> : undefined}
+    />
     {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
     {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : rebindable ? "这版方案需要重新授权" : "方案读取未完成"}
       actions={<>
@@ -188,24 +185,54 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     </details> : null}
     {!loading && draft && needsQuestions ? <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
       runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} /> : null}
-    {!loading && draft && !needsQuestions ? <section className="min-w-0" aria-label="本次任务方案">
-      <div className={`review-section-head ${SECTION_HEAD}`}><h2>这次会准备什么</h2><span>共 {focus.length} 项岗位要求</span></div>
-      <table className={ARRANGEMENT}><thead><tr><th scope="col">岗位要求</th><th scope="col">你的背景</th></tr></thead>
-        <tbody>{visible.map((item) => <tr key={item.line}><td data-label="准备重点"><strong>{item.role_requirement}</strong>
-          </td>
-          <td data-label="你的背景">{item.status === "related_background" ? `有相关经历：${item.related_background.map((entry) => entry.title).join("、")}` : "背景暂未提到，保留为待了解内容"}</td></tr>)}</tbody></table>
-      {focus.length > 4 ? <button className="link-action review-expand" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项安排`}</button> : null}
-      <p className={LIMIT_NOTE}><Icon name="info" size={15} />{modelConsent ? "本次由 AI 结合个人背景生成面试准备建议，不作为能力测评。背景未提到不代表你不会，建议与参考资料需自行核对。" : "本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。"}</p>
-      {pending ? <div className={`review-decision ${DECISION_TOP}`}>
-        <div className="review-consent-line"><label><input type="checkbox" checked={consent === consentKey}
-          onChange={(event) => setConsent(event.target.checked ? consentKey : null)} disabled={busy || unknown} />
-          <span>我已阅读并同意本次任务的数据使用说明</span></label>
-          <button className="link-action" type="button" onClick={() => setDisclosure(true)}>数据使用说明</button>
+    {!loading && draft && !needsQuestions ? <section className="grid min-w-0 gap-5" aria-label="本次任务方案">
+      <Surface>
+        <SurfaceHead title="这次会准备什么" note={`按岗位要求逐条对照你的背景，共 ${focus.length} 项。`}
+          action={focus.length > 4 ? <Button variant="quiet" size="sm" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项`}</Button> : null} />
+        <ul className="m-0 mt-1 list-none p-0">
+          {visible.map((item) => (
+            <li key={item.line} className="grid min-w-0 grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] items-start gap-x-8 border-b border-line-quiet py-3 last:border-b-0 max-lg:grid-cols-1 max-lg:gap-y-1">
+              <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}</p>
+              <p className="m-0 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">
+                {item.status === "related_background"
+                  ? `有相关经历：${item.related_background.map((entry) => entry.title).join("、")}`
+                  : "背景暂未提到，保留为待了解内容"}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <p className="m-0 mt-3 flex items-start gap-2 border-t border-line-quiet pt-3 text-12 leading-[1.6] text-ink-muted">
+          <Icon name="info" size={14} className="mt-0.5" />
+          <span>{modelConsent ? "本次由 AI 结合个人背景生成面试准备建议，不作为能力测评。背景未提到不代表你不会，建议与参考资料需自行核对。" : "本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。"}</span>
+        </p>
+      </Surface>
+      {pending ? <Surface className="border-action/30 bg-action-tint/40">
+        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="m-0 text-15 font-(--weight-section) text-ink">确认后开始执行</h2>
+            <p className="m-0 mt-1 max-w-[70ch] text-13 leading-[1.6] text-ink-secondary">
+              {unknown ? "确认结果待核实，请先重新读取。" : consent !== consentKey ? "阅读并勾选数据使用说明后，即可确认本版方案。" : "确认后才会将这项任务加入执行队列。"}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
+              <label className="flex items-start gap-2 text-ink">
+                <input type="checkbox" className="mt-0.5 size-4 flex-none accent-action" checked={consent === consentKey}
+                  onChange={(event) => setConsent(event.target.checked ? consentKey : null)} disabled={busy || unknown} />
+                <span>我已阅读并同意本次任务的数据使用说明</span>
+              </label>
+              <button className="cursor-pointer text-12 font-semibold text-action hover:underline" type="button" onClick={() => setDisclosure(true)}>数据使用说明</button>
+            </div>
+          </div>
+          <div className="flex flex-none flex-wrap items-center gap-2">
+            <Button variant="secondary" asChild><Link href={editHref}>返回修改</Link></Button>
+            <Button type="button" disabled={consent !== consentKey || busy || unknown} onClick={() => void confirm()}>
+              {busy ? "正在确认…" : "确认并开始任务"}
+            </Button>
+          </div>
         </div>
-        <div className="review-decision-actions"><span>{unknown ? "确认结果待核实，请先重新读取。" : consent !== consentKey ? "阅读并勾选说明后，即可确认本版方案。" : "确认后才会将这项任务加入执行队列。"}</span>
-          <Button type="button" disabled={consent !== consentKey || busy || unknown} onClick={() => void confirm()}>
-            {busy ? <><span className="spinner" aria-hidden="true" />正在确认…</> : "确认并开始任务"}</Button><Button variant="secondary" asChild><Link href={editHref}>返回修改</Link></Button></div>
-      </div> : null}
+      </Surface> : null}
+      <Surface>
+        <SurfaceHead title="方案细节" note="模型、补充经历与资料版本，展开查看。" />
+        <div className="mt-3 grid gap-3">
       {modelConsent ? <details className={SOURCE_DETAILS}><summary>本次模型与费用</summary>
         <p>{providerName} · {modelConsent.processing.model}</p>
         <p>最多 {modelConsent.limits.request_limit} 次模型请求 · 费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}</p>
@@ -234,8 +261,12 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <ul>{plan.snapshot.request.source_urls.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a>
           <code>资料版本 {binding.source_version_ids[index]}</code></li>)}</ul>
         <p>仅在现有公开资料范围内匹配关键词，不代表资料覆盖了岗位的全部要求。</p></details>
-      {pending ? null : <div className="review-readonly-footer"><span>{confirmed ? "此方案已确认，内容保持只读。" : "此方案已取消，没有安排执行。"}</span>
-        {confirmed ? null : <Button asChild><Link href={editHref}>创建新准备</Link></Button>}</div>}
+        </div>
+        {pending ? null : <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line-quiet pt-3 text-13 text-ink-secondary">
+          <span>{confirmed ? "此方案已确认，内容保持只读。" : "此方案已取消，没有安排执行。"}</span>
+          {confirmed ? null : <Button asChild><Link href={editHref}>创建新准备</Link></Button>}
+        </div>}
+      </Surface>
     </section> : null}
     <dialog className="preparation-disclosure" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>

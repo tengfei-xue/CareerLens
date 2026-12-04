@@ -13,12 +13,10 @@ import { getBreadcrumb } from "./breadcrumb";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
-  // The current page is already the page's own <h1>. The topbar only shows where
-  // the user came from, so the same words never appear twice on one screen.
-  const trail = breadcrumb.slice(0, -1);
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
+  const trail = breadcrumb.slice(0, -1);
 
   useEffect(() => {
     setNavOpen(false);
@@ -40,34 +38,35 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
         <PrimaryNav pathname={pathname} pendingPlanPath={pendingPlanPath} onNavigate={() => setNavOpen(false)} />
+        <div className="mt-3 flex flex-none items-center justify-between gap-2 border-t border-sidebar-line pt-3 max-lg:justify-center">
+          <AccountMenu compact />
+        </div>
       </aside>
 
-      <div className="ml-(--rail-width) flex min-h-screen flex-col bg-paper max-lg:ml-(--rail-width-compact) max-md:ml-0">
-        <header className="sticky top-0 z-10 bg-surface-topbar backdrop-blur-sm">
-        <div className="mx-auto flex h-(--topbar-height) w-full max-w-(--measure-page) items-center justify-between gap-5 px-(--content-pad) max-md:px-4">
-          <nav className="min-w-0 flex-1 overflow-x-hidden text-12 text-ink-muted max-md:flex-none" aria-label="页面路径">
-            {trail.length ? <Link className="inline-flex min-w-0 items-center gap-1.5 text-12 text-ink-secondary no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>
-              <span aria-hidden="true" className="text-ink-muted">←</span>
-              <span className="overflow-hidden text-ellipsis whitespace-nowrap">{trail[trail.length - 1]!.label}</span>
-            </Link> : null}
-          </nav>
-          <div className="flex flex-none items-center gap-3">
-            <button
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-transparent bg-transparent text-ink-secondary outline-none transition-colors duration-(--motion-fast) focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 hover:bg-surface-muted hover:text-ink md:hidden"
-              type="button"
-              aria-expanded={navOpen}
-              aria-controls="workspace-rail"
-              aria-label={navOpen ? "收起导航" : "展开导航"}
-              onClick={() => setNavOpen((open) => !open)}
-            >
-              <Icon name={navOpen ? "close" : "menu"} />
-            </button>
-            <AccountMenu />
-          </div>
-        </div>
+      <div className="ml-(--rail-width) flex min-h-screen flex-col bg-canvas max-lg:ml-(--rail-width-compact) max-md:ml-0">
+        <header className="sticky top-0 z-10 flex h-(--topbar-height) items-center justify-between gap-4 border-b border-line bg-surface-topbar px-4 backdrop-blur-sm md:hidden">
+          <button
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-transparent bg-transparent text-ink-secondary outline-none transition-colors duration-(--motion-fast) focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 hover:bg-surface-muted hover:text-ink"
+            type="button"
+            aria-expanded={navOpen}
+            aria-controls="workspace-rail"
+            aria-label={navOpen ? "收起导航" : "展开导航"}
+            onClick={() => setNavOpen((open) => !open)}
+          >
+            <Icon name={navOpen ? "close" : "menu"} />
+          </button>
+          <AccountMenu compact />
         </header>
 
-        <main className="mx-auto w-full max-w-(--measure-page) flex-1 px-(--content-pad) pb-16 pt-10 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
+        <main className="mx-auto flex w-full max-w-(--measure-page) flex-1 flex-col min-h-[calc(100vh-2rem)] px-(--content-pad) pb-16 pt-9 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
+          {trail.length ? (
+            <nav className="mb-3 min-w-0 text-12 text-ink-muted" aria-label="页面路径">
+              <Link className="inline-flex min-w-0 items-center gap-1.5 text-12 text-ink-secondary no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>
+                <span aria-hidden="true" className="text-ink-muted">←</span>
+                <span className="overflow-hidden text-ellipsis whitespace-nowrap">{trail[trail.length - 1]!.label}</span>
+              </Link>
+            </nav>
+          ) : null}
           <PendingPlanNav.Provider value={setPendingPlanPath}>{children}</PendingPlanNav.Provider>
         </main>
       </div>

@@ -244,8 +244,13 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     }
   }
 
-  return <section className="min-w-0" aria-label="为目标岗位查找学习资料">
-    {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" /> : null}
+  return <section className="grid min-w-0 gap-4" aria-label="为目标岗位查找学习资料">
+    <div className="grid min-w-0 gap-3 rounded-card border border-line bg-paper px-5 py-4">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <h2 className="m-0 text-15 font-(--weight-section) leading-[1.35] tracking-[-0.01em] text-ink">按岗位查找资料</h2>
+      <span className="text-12 text-ink-muted">只向 GitHub 发送技术关键词，不发送简历或岗位原文</span>
+    </div>
+    {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" rows={2} /> : null}
     {roles?.length === 0 ? <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
       <div className="min-w-0 max-w-[60ch]">
         <p className="m-0 text-14 font-(--weight-section) text-ink">先添加一个目标岗位</p>
@@ -268,7 +273,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </SelectField>
       <Button type="button" className="min-h-(--touch-min)" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
         {loading && context ? "正在查找…" : "查找资料"}</Button>
-      {context?.topics.length ? <p className="col-span-full m-0 text-12 leading-[1.6] text-ink-muted">只向 GitHub 发送所选技术关键词，不发送简历或岗位原文。</p> : null}
     </div> : null}
     {error ? <ErrorNotice title="学习资料暂不可读" actions={<Button variant="secondary" type="button" className={LINK_ACTION}
       onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
@@ -293,7 +297,8 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
         {dismissing === lastDismissed.url ? "正在撤销…" : "撤销"}
       </Button> : null}
     </div> : null}
-    {displayedResults ? <div className="mt-5 min-w-0 border-t border-line pt-4">
+    </div>
+    {displayedResults ? <div className="min-w-0 rounded-card border border-line bg-paper px-5 py-4">
       <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2.5 max-md:flex-col max-md:items-start max-md:gap-1"><h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
       {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>

@@ -197,11 +197,10 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const scope = (
     <Panel title="本次准备" caption="任务目标与已保存的方案范围">
       <p className="m-0 text-14 leading-[1.65] text-ink [overflow-wrap:anywhere]">{status?.goal ?? "正在读取准备目标…"}</p>
-      <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-line-quiet pt-3 min-md:grid-cols-4 max-md:grid-cols-1">
-        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">任务方案</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong></div>
-        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">资料数量</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? plan.snapshot.request.source_urls.filter((url) => url.trim()).length : "暂未核对"}</strong></div>
-        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">结果上限</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? plan.snapshot.request.budget.max_results : "暂未核对"}</strong></div>
-        <div className="grid min-w-0 content-start gap-1"><span className="text-12 text-ink-muted">任务时长上限</span><strong className="text-13 font-normal text-ink [overflow-wrap:anywhere]">{plan ? `${Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟` : "暂未核对"}</strong></div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
+        <span className="text-ink-muted">任务方案</span>
+        <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong>
+        {plan ? <span className="text-ink-muted">{plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料 · 上限 {plan.snapshot.request.budget.max_results} 条结果 · {Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟</span> : null}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
         {reportAvailable ? <Button variant="secondary" size="sm" asChild><Link href={`/research/${validId}/sources`}>查看相关资料</Link></Button> : null}

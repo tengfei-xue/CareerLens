@@ -54,33 +54,34 @@ export default function DiagnosticsPage() {
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
       items.length === 0 ? <Surface labelledBy="diagnostics-empty-heading">
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-10 gap-y-4 px-6 py-6 max-md:px-4">
-          <div className="min-w-0 max-w-[58ch]">
-            <h2 id="diagnostics-empty-heading" className="m-0 text-16 leading-[1.4] font-(--weight-section) text-ink">还没有诊断记录</h2>
-            <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">
+        <div className="grid min-w-0 gap-8 px-6 py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start max-md:px-4">
+          <div className="min-w-0 max-w-[60ch]">
+            <h2 id="diagnostics-empty-heading" className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">还没有诊断记录</h2>
+            <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">
               选一个目标岗位，系统把岗位要求拆成一条条，与你已保存的经历逐条对照，标出有依据的部分和需要补齐的部分。
             </p>
-            <p className="m-0 mt-2 text-12 leading-[1.65] text-ink-muted">
-              一份诊断通常需要几分钟；中途离开会保留进度，回到这条记录可以继续。
-            </p>
-          </div>
-          <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2">
-            <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
-            <Button variant="link" asChild><Link href="/roles">先看目标岗位</Link></Button>
-          </div>
-        </div>
-        <dl className="m-0 grid grid-cols-3 gap-0 border-t border-line-quiet max-md:grid-cols-1">
-          {[
-            ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
-            ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
-            ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
-          ].map(([title, detail]) => (
-            <div key={title} className="min-w-0 border-r border-line-quiet px-5 py-3 last:border-r-0 max-md:border-b max-md:border-r-0 max-md:last:border-b-0">
-              <dt className="m-0 text-12 font-(--weight-section) text-ink">{title}</dt>
-              <dd className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">{detail}</dd>
+            <p className="m-0 mt-2 text-12 leading-[1.7] text-ink-muted">一份诊断通常需要几分钟；中途离开会保留进度。</p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
+              <Button variant="link" asChild><Link href="/roles">先看目标岗位</Link></Button>
             </div>
-          ))}
-        </dl>
+          </div>
+          <ol className="m-0 grid list-none gap-0 border-t border-line-quiet p-0 lg:border-t-0 lg:border-l lg:pl-7">
+            {[
+              ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
+              ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
+              ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
+            ].map(([title, detail], index) => (
+              <li key={title} className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3 last:border-b-0 lg:border-b-0 lg:py-2">
+                <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
+                <div className="min-w-0">
+                  <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>
+                  <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </Surface> :
       <Surface labelledBy="diagnostics-table-heading">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3 max-md:px-4">

@@ -142,16 +142,13 @@ export default function RolePreparationPage() {
     </ErrorNotice> : null}
     {!loading && role && comparison && currentContext ? <div className="grid grid-cols-1 items-start gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
-      <dl className="m-0 grid grid-cols-3 divide-x divide-line rounded-card border border-line bg-paper max-md:grid-cols-3">
-        {[
-          ["岗位要求", `${requirements.length} 项`],
-          ["背景有对应", `${coveredCount} 项`],
-          ["待补充", `${gapCount} 项`],
-        ].map(([label, value], index) => <div className="px-5 py-3.5 max-md:px-3" key={label}>
-          <dt className="text-12 text-ink-muted">{label}</dt>
-          <dd className={`m-0 mt-1 text-20 leading-none font-(--weight-title) tabular-nums ${index === 2 && gapCount ? "text-warning" : "text-ink"}`}>{value}</dd>
-        </div>)}
-      </dl>
+      <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-3 text-13 text-ink-secondary">
+        <span className="tabular-nums">{requirements.length} 项岗位要求</span>
+        <span aria-hidden="true" className="text-ink-muted">/</span>
+        <span className="tabular-nums">{coveredCount} 项背景有对应</span>
+        <span aria-hidden="true" className="text-ink-muted">/</span>
+        <span className={`tabular-nums ${gapCount ? "text-warning" : "text-ink-secondary"}`}>{gapCount} 项待补充</span>
+      </p>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,300px)] items-start gap-6 max-lg:grid-cols-1">
         <Panel title="岗位要求与个人背景"
           caption="「未提及」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充背景后重新打开本页即可更新。"

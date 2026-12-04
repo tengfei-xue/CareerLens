@@ -268,24 +268,27 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState> : <div className="grid min-w-0 gap-6 px-5 py-6 max-md:px-4">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-8 gap-y-4">
-            <div className="min-w-0 max-w-[52ch]">
-              <h3 className="m-0 text-16 leading-[1.35] font-(--weight-title) text-ink">收藏的资料会出现在这里</h3>
-              <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这项岗位时可以直接选用。</p>
+        </EmptyState> : <div className="grid min-w-0 gap-8 px-5 py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start max-md:px-4">
+          <div className="min-w-0 max-w-[58ch]">
+            <h3 className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">收藏的资料会出现在这里</h3>
+            <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这项岗位时可以直接选用。</p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
+              <Button variant="link" type="button" onClick={() => open(undefined, false)}>写一条笔记</Button>
             </div>
-            <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
           </div>
-          <ol className="m-0 grid list-none gap-0 border-t border-line-quiet p-0 sm:grid-cols-3">
+          <ol className="m-0 grid list-none gap-0 border-t border-line-quiet p-0 lg:border-t-0 lg:border-l lg:pl-7">
             {[
               ["存下来", "链接、笔记或文件，都留在你的工作区。"],
               ["标好分类", "按岗位方向、主题打标签，查找更快。"],
               ["用到准备里", "生成方案时引用，成果里保留出处。"],
             ].map(([title, detail], index) => (
-              <li key={title} className="min-w-0 border-b border-line-quiet py-3 pr-6 last:border-b-0 sm:border-b-0 sm:border-r sm:pl-6 sm:first:pl-0 sm:last:border-r-0">
-                <span className="text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
-                <strong className="mt-1 block text-13 font-(--weight-section) text-ink">{title}</strong>
-                <span className="mt-0.5 block text-12 leading-[1.6] text-ink-muted">{detail}</span>
+              <li key={title} className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3 last:border-b-0 lg:border-b-0 lg:py-2">
+                <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
+                <div className="min-w-0">
+                  <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>
+                  <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
+                </div>
               </li>
             ))}
           </ol>

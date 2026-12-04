@@ -377,28 +377,23 @@ function RolesWorkspace() {
 
       {tab === "recommended" ? (
         <div className="grid min-w-0 gap-5">
-          <section className="min-w-0 rounded-card border border-line bg-paper" aria-label="已保存岗位">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet px-5 py-2.5 max-md:px-4">
-              <div className="flex items-baseline gap-2.5">
-                <h2 className="m-0 text-13 font-(--weight-section) text-ink">已保存</h2>
-                <span className="text-12 tabular-nums text-ink-muted">{roles?.length ?? 0} 个岗位</span>
-              </div>
-              <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline" onClick={() => setTab("saved")}>管理全部岗位</button>
-            </div>
+          <section className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line pb-3" aria-label="已保存岗位">
+            <h2 className="m-0 text-12 font-(--weight-control) tracking-[0.04em] text-ink-muted uppercase">已保存 {roles?.length ?? 0}</h2>
             {roles?.length ? (
-              <ul className="m-0 grid list-none divide-y divide-line-quiet p-0 sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-3">
+              <ul className="m-0 flex min-w-0 flex-1 list-none flex-wrap items-center gap-x-5 gap-y-1 p-0">
                 {roles.slice(0, 3).map((role) => (
-                  <li key={role.id} className="min-w-0 sm:border-r sm:border-line-quiet sm:last:border-r-0 xl:[&:nth-child(3n)]:border-r-0">
-                    <Link className="group block min-w-0 px-5 py-3 no-underline max-md:px-4" href={`/roles/${encodeURIComponent(role.id)}`}>
-                      <span className="block truncate text-13 font-(--weight-control) text-ink group-hover:text-action">{role.title}</span>
-                      <span className="mt-0.5 block truncate text-12 text-ink-muted">{role.company || "公司未填写"}{role.location ? ` · ${role.location}` : ""}</span>
+                  <li key={role.id} className="min-w-0">
+                    <Link className="group flex min-w-0 items-baseline gap-2 no-underline" href={`/roles/${encodeURIComponent(role.id)}`}>
+                      <span className="truncate text-13 text-ink group-hover:text-action">{role.title}</span>
+                      <span className="truncate text-12 text-ink-muted">{role.company || "公司未填写"}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="m-0 px-5 py-3 text-12 leading-[1.6] text-ink-muted max-md:px-4">还没有保存岗位。把感兴趣的推荐加入后，会出现在这里。</p>
+              <p className="m-0 flex-1 text-12 leading-[1.6] text-ink-muted">还没有保存岗位。把感兴趣的推荐加入后，会出现在这里。</p>
             )}
+            <button type="button" className="ml-auto flex-none text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline" onClick={() => setTab("saved")}>管理全部岗位</button>
           </section>
           <div className="grid min-w-0 gap-5">
             <RoleRecommendations

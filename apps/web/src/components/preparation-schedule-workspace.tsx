@@ -792,9 +792,9 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-5 py-2.5 max-md:px-4">
+                    <div className="flex flex-wrap items-center justify-between gap-x-6 border-b border-line px-5 max-md:px-4">
                       <div
-                        className="flex min-w-0 flex-wrap items-center gap-1 rounded-control bg-surface-soft p-1"
+                        className="flex min-w-0 flex-wrap items-center gap-6"
                         role="tablist"
                         aria-label="计划时间范围"
                         onKeyDown={(event) => {
@@ -815,12 +815,12 @@ export default function PreparationScheduleWorkspace() {
                             aria-selected={tab === value}
                             aria-controls="schedule-actions"
                             tabIndex={tab === value ? 0 : -1}
-                            className={`flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-13 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action ${tab === value ? "border border-line bg-paper font-(--weight-section) text-ink" : "border border-transparent text-ink-muted hover:text-ink"}`}
+                            className={`relative flex h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap text-13 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action ${tab === value ? "font-(--weight-section) text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-action" : "text-ink-muted hover:text-ink"}`}
                             onClick={() => selectTab(value)}
                           >
                             {label}
                             {value === "pending" && pending > 0 ? (
-                              <span className={`rounded-tag px-1.5 py-px text-11 tabular-nums ${tab === value ? "bg-surface-muted text-ink-secondary" : "bg-surface-muted/70 text-ink-muted"}`}>
+                              <span className={`text-11 tabular-nums ${tab === value ? "text-ink-secondary" : "text-ink-muted"}`}>
                                 {pending}
                               </span>
                             ) : null}

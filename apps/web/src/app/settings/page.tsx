@@ -12,7 +12,7 @@ import {
   type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
-const SECTION = "grid gap-3 px-6 py-5 [&>h2]:text-14 [&>h2]:font-(--weight-section) [&>h2]:tracking-normal";
+const SECTION = "grid gap-x-10 gap-y-4 px-6 py-5 lg:grid-cols-[minmax(0,200px)_minmax(0,1fr)] [&>h2]:text-14 [&>h2]:font-(--weight-section) [&>h2]:tracking-normal";
 const ROW = "grid gap-2";
 const ROW_LABEL = "flex items-center text-13 font-(--weight-control) leading-(--line-body) text-ink-secondary";
 const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
@@ -99,36 +99,28 @@ export default function SettingsPage() {
   const saveState = notice || (dirty ? "有未保存的修改" : saved?.updated_at ? "上次保存 " + formatPreferenceTime(saved.updated_at, saved.timezone) : "正在使用默认偏好");
 
   return <>
-    <SettingsSection description="让每次面试准备按你的习惯开始。" actions={saved ? <>
-      <div className="flex flex-col items-end gap-1.5 max-[720px]:items-start">
-        <div className="flex items-center gap-2">
-          <Button type="submit" form="preferences-form" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
-          <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</Button>
-        </div>
-        <span className={"text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status" aria-live="polite">{saveState}</span>
-      </div>
-    </> : null} />
+    <SettingsSection description="让每次面试准备按你的习惯开始。" />
     {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
     {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
-    {saved ? <form className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
-      <div className="grid min-w-0 gap-6">
+    {saved ? <form className="grid w-full max-w-[1040px] min-w-0 gap-6" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
         <Surface>
           <section className={SECTION} aria-labelledby="defaults-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h2 id="defaults-heading" className="m-0">默认任务设置</h2>
-            <p className="m-0 text-12 text-ink-muted">单次创建时仍可调整</p>
-          </div>
+          <div className="min-w-0"><h2 id="defaults-heading" className="m-0">默认任务设置</h2>
+            <p className="mt-1.5 mb-0 max-w-[28ch] text-12 leading-[1.55] text-ink-muted">单次创建时仍可调整</p></div>
+          <div className="grid min-w-0 gap-4">
           <div className={ROW}>
             <span className={ROW_LABEL} id="budget-label">Agent 任务时长上限</span>
             <div className="min-w-0"><fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
               {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}
             </fieldset><p className={HINT}>不修改已有任务。每周学习时间请在<Link href="/preparation">准备计划</Link>安排。</p></div>
           </div>
+          </div>
           </section>
         </Surface>
         <Surface>
           <section className={SECTION} aria-labelledby="notifications-heading">
           <h2 id="notifications-heading" className="m-0">任务提醒</h2>
+          <div className="grid min-w-0 gap-4">
           <div className={ROW}>
             <span className={ROW_LABEL} id="task-reminders-label">提醒我</span>
             <div className="min-w-0">
@@ -140,16 +132,14 @@ export default function SettingsPage() {
               <p className={HINT} id="task-reminders-hint">勾选后，相关待办会显示在<Link href="/">工作台</Link>，不会发送站外通知。</p>
             </div>
           </div>
+          </div>
           </section>
         </Surface>
-      </div>
-      <div className="grid min-w-0 gap-6">
         <Surface>
           <section className={SECTION} aria-labelledby="resources-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h2 id="resources-heading" className="m-0">学习资料更新</h2>
-            <p className="m-0 text-12 text-ink-muted">按最近保存的岗位方向检查公开仓库</p>
-          </div>
+          <div className="min-w-0"><h2 id="resources-heading" className="m-0">学习资料更新</h2>
+            <p className="mt-1.5 mb-0 max-w-[28ch] text-12 leading-[1.55] text-ink-muted">按最近保存的岗位方向检查公开仓库</p></div>
+          <div className="grid min-w-0 gap-4">
           <div className={ROW}>
             <span className={ROW_LABEL} id="learning-updates-label">自动检查</span>
             <div className="min-w-0">
@@ -161,18 +151,25 @@ export default function SettingsPage() {
               <p className={HINT}>你也可以继续在<Link href="/sources">学习资料</Link>手动查找、保存资料并管理成果引用。</p>
             </div>
           </div>
+          </div>
           </section>
         </Surface>
         <Surface>
           <section className={SECTION} aria-labelledby="display-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h2 id="display-heading" className="m-0">显示</h2>
-            <p className="m-0 text-12 text-ink-muted">界面语言与日期显示时区</p>
-          </div>
+          <div className="min-w-0"><h2 id="display-heading" className="m-0">显示</h2>
+            <p className="mt-1.5 mb-0 max-w-[28ch] text-12 leading-[1.55] text-ink-muted">界面语言与日期显示时区</p></div>
+          <div className="grid min-w-0 gap-4">
           <div className={ROW}><label className={ROW_LABEL} htmlFor="display-language">界面语言</label><div className="min-w-0"><select className={SELECT} id="display-language" disabled aria-describedby="language-hint"><option>简体中文</option></select><p className={HINT} id="language-hint">当前提供简体中文界面。</p></div></div>
-          <div className={ROW + " mt-4"}><label className={ROW_LABEL} htmlFor="display-timezone">时区</label><div className="min-w-0"><select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select><p className={HINT + " tabular-nums"}>当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p><p className={HINT}>保存后用于准备任务与成果列表的日期显示。</p></div></div>
+          <div className={ROW}><label className={ROW_LABEL} htmlFor="display-timezone">时区</label><div className="min-w-0"><select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select><p className={HINT + " tabular-nums"}>当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p><p className={HINT}>保存后用于准备任务与成果列表的日期显示。</p></div></div>
+          </div>
           </section>
         </Surface>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <span className={"text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status" aria-live="polite">{saveState}</span>
+        <div className="flex items-center gap-2">
+          <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</Button>
+          <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
+        </div>
       </div>
     </form> : null}
   </>;

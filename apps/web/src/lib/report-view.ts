@@ -102,9 +102,14 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
 
   const unresolved = unknowns.length > 0
     ? createElement("aside", { className: "min-w-0 rounded-none border-0 bg-transparent p-0", id: "report-unknowns", "aria-label": "尚未确认" },
-      createElement("h2", { className: PANEL_TITLE }, "尚未确认"),
-      createElement("p", { className: "mt-2 text-12 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]" }, "以下内容没有找到足够依据。暂未提到不代表你不会，建议补充背景或进一步核对。"),
-      createElement("ul", { className: "mt-3 pl-4 flex flex-col gap-2 text-12 leading-[1.6] text-ink-secondary [&_li]:[overflow-wrap:anywhere]" }, unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` }, item))))
+      createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-quiet pb-2" },
+        createElement("h2", { className: "m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink" }, "尚未确认"),
+        createElement("span", { className: "text-12 tabular-nums text-ink-muted" }, `${unknowns.length} 项`)),
+      createElement("p", { className: "mt-2 mb-0 max-w-[76ch] text-13 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]" }, "以下内容没有找到足够依据。暂未提到不代表你不会，建议补充背景或进一步核对。"),
+      createElement("ol", { className: "m-0 mt-1 grid list-none gap-x-10 p-0 xl:grid-cols-2 [&>li]:grid [&>li]:grid-cols-[2rem_minmax(0,1fr)] [&>li]:gap-x-2 [&>li]:border-b [&>li]:border-line-quiet [&>li]:py-2.5 [&>li]:text-13 [&>li]:leading-[1.6] [&>li]:text-ink-secondary" },
+        unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` },
+          createElement("span", { className: "flex-none tabular-nums text-12 text-ink-muted" }, String(index + 1).padStart(2, "0")),
+          createElement("span", { className: "min-w-0 [overflow-wrap:anywhere]" }, item)))))
     : null;
 
   const empty = claims.length === 0 && !preparation
@@ -149,14 +154,14 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     createElement("nav", { className: REPORT_SECTION_NAV, "aria-label": "成果内容" },
       preparation ? createElement("a", { href: "#preparation-gap_report" }, "按岗位要求准备") : null,
       interviewExpressions ? createElement("a", { href: "#interview-expressions" }, "面试表达") : null,
-      createElement("a", { href: "#report-content" }, contentLabel),
+      conclusions.length ? createElement("a", { href: "#report-content" }, contentLabel) : null,
       unknowns.length ? createElement("a", { href: "#report-unknowns" }, "尚未确认") : null),
     preparation ? preparationSections(report, onOpenEvidence) : null,
     interviewExpressions ? interviewExpressionSection(interviewExpressions) : null,
     createElement("div", { className: outline ? REPORT_READING_WITH_OUTLINE : REPORT_READING, id: "report-content" },
       createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline),
       createElement("div", { className: REPORT_MAIN },
-        claims.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE }, contentLabel) : null,
+        conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE }, contentLabel) : null,
         empty, body, excerpts, unresolved, publication)));
 }
 

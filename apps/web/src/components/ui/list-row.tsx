@@ -1,0 +1,50 @@
+import type { ReactNode } from "react";
+import { cn } from "./lib/utils";
+
+/* One row shape for every list in the product: title and its meta on the left,
+   actions on the right, optional supporting line underneath. Pages that need a
+   different shape build it from the same parts instead of inventing a new row,
+   so a job posting, a task and a saved source all read at the same rhythm. */
+export function ListRow({
+  title,
+  meta,
+  detail,
+  actions,
+  leading,
+  className,
+  interactive = false,
+}: {
+  title: ReactNode;
+  meta?: ReactNode;
+  detail?: ReactNode;
+  actions?: ReactNode;
+  leading?: ReactNode;
+  className?: string;
+  interactive?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-b border-line-quiet py-4 last:border-b-0",
+        interactive && "transition-colors hover:bg-surface-row",
+        className,
+      )}
+    >
+      {leading ? <div className="flex flex-none items-center pt-0.5">{leading}</div> : null}
+      <div className={cn("min-w-0", !leading && "col-start-1")}>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{title}</span>
+          {meta ? <span className="flex flex-none flex-wrap items-baseline gap-x-2 gap-y-1 text-12 text-ink-muted">{meta}</span> : null}
+        </div>
+        {detail ? <div className="mt-1 min-w-0 text-13 leading-[1.55] text-ink-secondary">{detail}</div> : null}
+      </div>
+      {actions ? <div className="flex flex-none flex-wrap items-center justify-end gap-x-3 gap-y-2">{actions}</div> : null}
+    </div>
+  );
+}
+
+/* Row actions stay text-weight until they are the row's single decision.
+   Two link-weight actions plus one solid button is the maximum a row may carry. */
+export function RowActions({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("flex flex-wrap items-center justify-end gap-x-4 gap-y-2", className)}>{children}</div>;
+}

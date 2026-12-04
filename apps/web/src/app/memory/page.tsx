@@ -230,7 +230,7 @@ export default function MemoryPage() {
     <div id="memory-fact-editor" className="min-w-0 scroll-mt-[calc(var(--topbar-height)+var(--space-4))]">
       <Surface labelledBy="memory-editor-heading">
         <SurfaceHead id="memory-editor-heading" title={editing ? "纠正这条事实" : "添加一条背景事实"} note="保存只代表你的自述，不代表经过核验" />
-        <form className="px-5 py-4 max-md:px-4" onSubmit={save}>
+        <form className="pt-4" onSubmit={save}>
           <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled={busy}>
             <legend className="visually-hidden">背景事实编辑</legend>
             <TextAreaField
@@ -309,7 +309,7 @@ export default function MemoryPage() {
             <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
               note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}
               action={<Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>} />
-            <div className="px-5 py-1 max-md:px-4">
+            <div className="pt-1">
               {busy && !loaded ? <LoadingRegion label="正在读取记忆事实…" /> : null}
               {!loaded && !busy ? <ErrorNotice>暂时无法读取已保存的记忆，请刷新资料后重试。</ErrorNotice> : null}
               {loaded && !facts.length && !busy ? <EmptyState title="还没有保存的背景事实">保存一条你确认过的经历后，它会显示在这里。</EmptyState> : null}
@@ -401,7 +401,7 @@ export default function MemoryPage() {
             {includeTaskAnswers ? "收起任务经历建议" : "查看任务经历建议"}
           </Button>
         } />
-          <div className="px-5 py-1 max-md:px-4" id="memory-suggestion-results">
+          <div className="pt-1" id="memory-suggestion-results">
           {suggestionError ? (
             <ErrorNotice title="暂时无法读取建议" actions={
               <Button variant="secondary" size="sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</Button>

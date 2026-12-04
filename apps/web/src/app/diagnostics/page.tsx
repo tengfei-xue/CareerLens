@@ -9,9 +9,9 @@ import StatusLabel from "../../components/ui/status";
 import { fetchDiagnosticSessions, type DiagnosticList } from "../../lib/diagnostic-api";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 
-const ITEM = "grid grid-cols-[minmax(0,1fr)_120px_170px_76px] items-center gap-x-6 gap-y-2 border-b border-line-quiet px-5 py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)] max-md:px-4";
+const ITEM = "grid grid-cols-[minmax(0,1fr)_120px_170px_76px] items-center gap-x-6 gap-y-2 border-b border-line-quiet  py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)] ";
 const ITEM_LINK = "inline-flex items-center min-h-(--control-h) text-13 font-(--weight-control) text-action hover:text-action-hover max-md:min-h-(--touch-min)";
-const HEAD = "grid grid-cols-[minmax(0,1fr)_120px_170px_76px] items-center gap-x-6 border-b border-line bg-surface-soft px-5 py-2 text-11 font-(--weight-control) text-ink-muted max-md:hidden";
+const HEAD = "grid grid-cols-[minmax(0,1fr)_120px_170px_76px] items-center gap-x-6 border-b border-line bg-surface-soft  py-2 text-11 font-(--weight-control) text-ink-muted max-md:hidden";
 
 const labels = {
   draft: { label: "待审阅", tone: "amber" },
@@ -61,7 +61,7 @@ export default function DiagnosticsPage() {
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
       items.length === 0 ? <Surface labelledBy="diagnostics-empty-heading">
-        <div className="grid min-w-0 gap-8 px-6 py-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start max-md:px-4">
+        <div className="grid min-w-0 gap-8 py-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
           <div className="min-w-0 max-w-[60ch]">
             <h2 id="diagnostics-empty-heading" className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">还没有诊断记录</h2>
             <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">
@@ -110,7 +110,7 @@ export default function DiagnosticsPage() {
         </div>
       </Surface> :
       <Surface labelledBy="diagnostics-table-heading">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3 max-md:px-4">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 py-3">
           <span className="text-13 font-(--weight-section)" id="diagnostics-table-heading">全部诊断</span>
           <span className="text-12 text-ink-muted"><b className="font-(--weight-section) tabular-nums text-ink">{items.length}</b> 条 · 进行中 <b className="font-(--weight-section) tabular-nums text-ink">{pending}</b> · 已完成 <b className="font-(--weight-section) tabular-nums text-ink">{finished}</b></span>
           <span className="ml-auto text-12 text-ink-muted">{items.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${items.length} 条`}</span>
@@ -122,13 +122,13 @@ export default function DiagnosticsPage() {
           <time className="text-12 tabular-nums text-ink-muted max-md:col-span-full" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
           <Link className={ITEM_LINK + " justify-start max-md:col-span-full"} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续"}</Link>
         </li>)}</ul>
-        {items.length > PREVIEW_ROWS || (data && (offset > 0 || data.has_more)) ? <div className="flex flex-wrap items-center gap-2 border-t border-line-quiet px-5 py-2.5 max-md:px-4">
+        {items.length > PREVIEW_ROWS || (data && (offset > 0 || data.has_more)) ? <div className="flex flex-wrap items-center gap-2 border-t border-line-quiet py-2.5">
           {items.length > PREVIEW_ROWS ? <Button variant="quiet" size="sm" type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? "收起" : `查看全部 ${items.length} 条`}</Button> : null}
           {offset > 0 && <Button variant="quiet" size="sm" disabled={loading} onClick={() => setOffset(n => Math.max(0, n - PAGE_SIZE))}>上一页</Button>}
           {data?.has_more && offset < BROWSE_LIMIT && <Button variant="quiet" size="sm" disabled={loading} onClick={() => setOffset(n => n + PAGE_SIZE)}>下一页</Button>}
           {data?.has_more && offset >= BROWSE_LIMIT && <span className="text-12 text-ink-muted">已到达记录浏览上限，较早的记录暂不可查看。</span>}
         </div> : null}
-        {pageNotice && <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-12 text-ink-muted max-md:px-4" role="status">记录列表已更新，已返回最近的可用页面。</p>}
+        {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
       </Surface>}
   </div>;
 }

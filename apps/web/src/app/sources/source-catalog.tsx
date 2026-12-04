@@ -40,7 +40,7 @@ export default function SourceCatalog() {
   }, [open, query, kind, accessScope, offset, retry]);
 
   return <details className="group m-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 text-ink transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
+    <summary className="flex cursor-pointer list-none items-center gap-3 py-3.5 text-ink transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
       <span className="min-w-0 flex-1">
         <span className="block text-14 leading-[1.4] font-(--weight-section)">查阅资料目录</span>
         <span className="mt-0.5 block text-12 leading-[1.5] text-ink-muted">全部可用来源，按名称、类型和可见范围检索。</span>

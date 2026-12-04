@@ -13,6 +13,9 @@ import { getBreadcrumb } from "./breadcrumb";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
+  // The current page is already the page's own <h1>. The topbar only shows where
+  // the user came from, so the same words never appear twice on one screen.
+  const trail = breadcrumb.slice(0, -1);
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
@@ -39,19 +42,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <PrimaryNav pathname={pathname} pendingPlanPath={pendingPlanPath} onNavigate={() => setNavOpen(false)} />
       </aside>
 
-      <div className="ml-(--rail-width) flex min-h-screen flex-col max-lg:ml-(--rail-width-compact) max-md:ml-0">
-        <header className="sticky top-0 z-10 border-b border-line bg-surface-topbar backdrop-blur-sm">
+      <div className="ml-(--rail-width) flex min-h-screen flex-col bg-paper max-lg:ml-(--rail-width-compact) max-md:ml-0">
+        <header className="sticky top-0 z-10 bg-surface-topbar backdrop-blur-sm">
         <div className="mx-auto flex h-(--topbar-height) w-full max-w-(--measure-page) items-center justify-between gap-5 px-(--content-pad) max-md:px-4">
           <nav className="min-w-0 flex-1 overflow-x-hidden text-12 text-ink-muted max-md:flex-none" aria-label="页面路径">
-            {breadcrumb.length > 1 ? breadcrumb.map((item, index) => {
-              const isLast = index === breadcrumb.length - 1;
-              return (
-                <span className="inline-flex min-w-0 items-center gap-2 max-md:flex-none" key={`${item.href}-${item.label}`}>
-                  {index > 0 ? <span className="text-ink-muted" aria-hidden="true">/</span> : null}
-                  {isLast ? <strong className="overflow-hidden text-ellipsis whitespace-nowrap text-12 font-(--weight-section) text-ink">{item.label}</strong> : <Link className="min-w-0 overflow-hidden text-ellipsis text-ink-muted no-underline hover:text-action" href={item.href}>{item.label}</Link>}
-                </span>
-              );
-            }) : null}
+            {trail.length ? <Link className="inline-flex min-w-0 items-center gap-1.5 text-12 text-ink-secondary no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>
+              <span aria-hidden="true" className="text-ink-muted">←</span>
+              <span className="overflow-hidden text-ellipsis whitespace-nowrap">{trail[trail.length - 1]!.label}</span>
+            </Link> : null}
           </nav>
           <div className="flex flex-none items-center gap-3">
             <button
@@ -69,7 +67,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         </header>
 
-        <main className="mx-auto w-full max-w-(--measure-page) flex-1 px-(--content-pad) pb-8 pt-6 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
+        <main className="mx-auto w-full max-w-(--measure-page) flex-1 px-(--content-pad) pb-16 pt-10 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
           <PendingPlanNav.Provider value={setPendingPlanPath}>{children}</PendingPlanNav.Provider>
         </main>
       </div>

@@ -16,8 +16,8 @@ const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-
 const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
 const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
-const JOB_ROW = "grid grid-cols-[minmax(0,1fr)] items-start gap-y-2 border-b border-line-quiet bg-paper px-1 py-4 max-md:py-4";
-const JOB_TITLE = "inline-flex items-center text-14 font-(--weight-section) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
+const JOB_ROW = "grid grid-cols-[minmax(0,1fr)] items-start gap-y-2.5 border-b border-line-quiet bg-paper py-5 max-md:py-4";
+const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
@@ -283,7 +283,7 @@ export default function RoleRecommendations({
       actions={<><Button variant="secondary" type="button" onClick={onRetryIntent}>重新读取</Button><Button variant="secondary" asChild><Link href="/profile">查看个人背景</Link></Button></>}
     >系统不会在方向确认前请求岗位推荐。你仍可通过上方按钮添加招聘链接或手动填写岗位。</ErrorNotice> : intent?.status === "suggested" ? <Surface labelledBy="job-intent-suggestion-title" className="mb-4">
       <SurfaceHead id="job-intent-suggestion-title" title="确认求职方向" note="系统根据已保存的经历整理了方向。选定或改写后确认，才会开始查找岗位。" />
-      <div className="grid gap-x-8 gap-y-4 px-5 py-4 xl:grid-cols-[minmax(0,1fr)_320px] max-md:px-4">
+      <div className="grid gap-x-8 gap-y-4 py-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid min-w-0 gap-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label="系统整理的求职方向建议">
           {intent.candidates.map((candidate, index) => <button
@@ -327,7 +327,7 @@ export default function RoleRecommendations({
         </div>
       </div>
     </Surface> : intent?.status === "insufficient" ? <Surface labelledBy="job-intent-insufficient-title">
-      <div className="grid gap-6 px-6 py-7">
+      <div className="grid gap-6 py-7">
         <div className="max-w-[560px]">
           <h2 className="m-0 text-18 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink" id="job-intent-insufficient-title">还不能可靠判断求职方向</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">依据不足时系统不会猜测方向，也不会提前发起岗位推荐。先补齐下面两项，再回到这里确认。</p>
@@ -354,7 +354,7 @@ export default function RoleRecommendations({
         action={<Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
           {nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
         </Button>} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet px-5 py-3 max-md:px-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
         {records.length ? <>
           <SearchInput fluid value={query} onChange={(value) => { setQuery(value); filterChanged(); }} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
           <FilterSelect label="岗位地区" value={location} onChange={(value) => { setLocation(value); filterChanged(); }} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
@@ -374,23 +374,23 @@ export default function RoleRecommendations({
       </div> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
-        <li className={JOB_ROW + " border-t border-line-quiet px-5 last:border-b-0 max-md:px-4"} key={`${item.platform}:${item.platform_job_id}`}>
-          <div className="grid min-w-0 gap-1.5">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <li className={JOB_ROW + " border-t border-line-quiet  last:border-b-0 "} key={`${item.platform}:${item.platform_job_id}`}>
+          <div className="grid min-w-0 gap-2">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               <a className={JOB_TITLE} href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
-              <span className="text-13 text-ink-secondary">{item.company || "公司信息未提供"} · {item.city || "城市未注明"}</span>
+              <span className="text-13 text-ink-secondary">{item.company || "公司信息未提供"}</span>
+              <span className="text-13 text-ink-muted">{item.city || "城市未注明"}</span>
               <span className="text-13 tabular-nums text-ink-secondary">{item.salary || "薪酬未公开"}</span>
             </div>
-            <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-ink-muted">
+            <div className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-ink-muted">
               {item.recommendation_reason
                 ? <span className="text-action-text">背景提到 {item.recommendation_reason.skill} · {item.recommendation_reason.profile_title}</span>
                 : <span>未匹配到背景关键词</span>}
               <span>牛客 · {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</span>
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
-            </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-2.5">
-            <span className="text-12 text-ink-muted">来自牛客公开岗位，职位状态以原页为准</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             {actions(item)}
           </div>
         </li>
@@ -401,7 +401,7 @@ export default function RoleRecommendations({
         actions={<><Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button><Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button></>}
       >可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
       {hiddenCount > 0 ? <Button variant="link" className="max-md:min-h-(--touch-min)" type="button" onClick={() => setShowAllNowcoder(true)}>查看全部 {matchedRecords.length} 个岗位</Button> : null}
-      {nowcoder?.last_success_at ? <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-11 text-ink-muted max-md:px-4">来自最近一次成功查找 · 职位状态以牛客原页为准</p> : null}
+      {nowcoder?.last_success_at ? <p className="m-0 border-t border-line-quiet py-2.5 text-11 text-ink-muted">来自最近一次成功查找 · 职位状态以牛客原页为准</p> : null}
     </Surface> : null}
     {preview ? <SideDrawer
       open

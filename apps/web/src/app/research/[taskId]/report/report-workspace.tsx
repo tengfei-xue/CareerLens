@@ -19,8 +19,7 @@ import CitationSourcePreview from "../../../../components/research/citation-sour
 import PreviousReportLink from "../../../../components/research/previous-report-link";
 
 const FLOW = "mx-auto grid w-full min-w-0 max-w-[1040px] gap-4 *:min-w-0";
-const BACK_LINK = "inline-flex items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
-const TECH_DETAILS = "mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3";
+const TECH_DETAILS = "mt-0 rounded-card border border-line bg-paper  pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
 const META_DT = "text-12 text-ink-muted whitespace-nowrap";
 const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
@@ -93,12 +92,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <div className={FLOW}>
-      <div className="flex min-w-0 items-end justify-between gap-6 border-b border-line">
-        <TaskTabs taskId={validId} reportAvailable={Boolean(report)} className="mb-0 border-b-0" />
-        <Link className={`${BACK_LINK} mb-2 flex-none`} href={resultsHref ?? `/research/${validId}`}>
-          <Icon name="arrowLeft" size={14} />{resultsHref ? "返回我的成果" : "任务进展"}
-        </Link>
-      </div>
+      <TaskTabs taskId={validId} reportAvailable={Boolean(report)} className="mb-0 border-b border-line" />
 
       {busy ? <LoadingRegion label="正在读取准备成果…" /> : null}
       {error ? (
@@ -118,6 +112,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-13">
           <ReportPlanAction key={validId} taskId={validId} />
           <PreviousReportLink taskId={validId} report={report} />
+          {resultsHref ? <Link className="text-ink-secondary no-underline hover:text-action" href={resultsHref}>返回我的成果</Link> : null}
           {report.role_id ? <Link className="text-ink-secondary no-underline hover:text-action" href={learningResourcesHref("/sources", report.role_id)}>岗位学习资料</Link> : null}
         </div>
       </>} /> : null}

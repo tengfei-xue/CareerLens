@@ -13,7 +13,6 @@ import { normalizeTaskId } from "../../../../lib/task-session";
 import { Button } from "../../../../components/ui/shadcn";
 
 const FLOW = "grid min-w-0 gap-5 *:min-w-0";
-const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
 
 function plainText(value: string): string {
   return value
@@ -97,7 +96,6 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <div className={FLOW}>
-      <Link className={BACK_LINK} href={`/research/${validId}`}><Icon name="arrowLeft" size={14} />任务进展</Link>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
       <header className="flex min-w-0 flex-wrap items-start justify-between gap-6 border-b border-line-quiet pb-4 max-md:items-start">
@@ -136,7 +134,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
         >
           <ol className="m-0 list-none p-0">
             {group.claims.map((claim) => (
-              <li key={`${claim.claimId}-${claim.line ?? claim.index}`} className="border-t border-line-quiet px-5 py-4 first:border-t-0">
+              <li key={`${claim.claimId}-${claim.line ?? claim.index}`} className="border-t border-line-quiet py-4 first:border-t-0">
                 <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                   <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link>
                   <span className="text-12 tabular-nums text-ink-muted">{claim.line ?? "未提供行号"}</span>

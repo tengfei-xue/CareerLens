@@ -281,14 +281,14 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           {scope}
 
           {modelPlan ? (
-            <details className="mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3">
+            <details className="mt-0 rounded-card border border-line bg-paper pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3">
               <summary>模型处理计划（只读）</summary>
               <ModelPlanView plan={modelPlan} />
             </details>
           ) : null}
           {planState === "error" ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">v2 模型计划暂不可用；任务状态读取保持独立。</p> : null}
 
-          <details className="mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3">
+          <details className="mt-0 rounded-card border border-line bg-paper pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3">
             <summary>技术信息</summary>
             <dl className={META_GRID}>
               <div><dt className={META_DT}>任务 ID</dt><dd className={META_DD}>{validId}</dd></div>

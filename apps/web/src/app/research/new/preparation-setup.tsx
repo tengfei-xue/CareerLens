@@ -211,9 +211,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <Surface labelledBy="setup-pick-role" className="min-w-0">
         <SurfaceHead id="setup-pick-role" title="选择一个目标岗位" note={activeRoles.length ? `${activeRoles.length} 个可用岗位，选定后开始设置本次准备` : "岗位是这次准备的依据"}
           action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
-        {roleChoices === null ? <div className="px-5 py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
+        {roleChoices === null ? <div className="py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
         {activeRoles.length ? <ul className="m-0 grid list-none p-0">
-          {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="flex min-w-0 items-center gap-4 border-b border-line-quiet px-5 py-3.5 last:border-b-0 max-md:px-4">
+          {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="flex min-w-0 items-center gap-4 border-b border-line-quiet py-3.5 last:border-b-0">
             <div className="min-w-0 flex-1">
               <strong className="block truncate text-14 font-(--weight-control) text-ink">{item.title}</strong>
               <span className="mt-0.5 block truncate text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
@@ -222,8 +222,8 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
             <Button variant="secondary" size="sm" asChild><Link href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>选择</Link></Button>
           </li>)}
         </ul> : null}
-        {activeRoles.length > 6 && !showAllRoles ? <div className="px-5 py-3"><Button variant="link" size="sm" type="button" onClick={() => setShowAllRoles(true)}>展开全部 {activeRoles.length} 个岗位</Button></div> : null}
-        {roleChoices && !activeRoles.length ? <div className="grid gap-x-10 gap-y-5 px-6 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        {activeRoles.length > 6 && !showAllRoles ? <div className="py-3"><Button variant="link" size="sm" type="button" onClick={() => setShowAllRoles(true)}>展开全部 {activeRoles.length} 个岗位</Button></div> : null}
+        {roleChoices && !activeRoles.length ? <div className="grid gap-x-10 gap-y-5 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div className="max-w-[54ch]">
             <h2 className="m-0 text-16 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink">先保存一个目标岗位</h2>
             <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">岗位要求是这次准备的依据。保存后，系统会把它拆成一条条要求，与你的个人背景逐条对照。</p>
@@ -242,7 +242,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <div className="mt-4 grid items-start gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
       <Surface labelledBy="setup-options-heading" className="self-start">
       <SurfaceHead id="setup-options-heading" title="本次准备设置" note="先选产出与时长；下一步再核对数据范围与费用上限。" />
-      <div className="grid min-w-0 gap-4 px-5 py-4 max-md:px-4">
+      <div className="grid min-w-0 gap-4 py-4">
       {receipt?.snapshot.followup_answers?.length ? <p className="m-0 border-l-2 border-l-action pl-3 text-12 leading-[1.6] text-ink-secondary" role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
@@ -275,8 +275,8 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <aside className="grid min-w-0 items-start gap-4 self-start min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)] [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
         <Surface labelledBy="setup-role-heading">
           <SurfaceHead id="setup-role-heading" title="目标岗位" action={<Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/roles/${encodeURIComponent(role.id)}`}>岗位对照</Link>} />
-          <div className="grid min-w-0 gap-0.5 px-5 py-3 max-md:px-4"><strong className="text-14 font-(--weight-section) leading-snug [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-12 text-ink-secondary">{role.company}</span> : null}</div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line-quiet px-5 py-2 text-12 text-ink-secondary max-md:px-4"><Link href={profileHref}>查看个人背景</Link><Link href={sourcesHref}>岗位学习资料</Link></div>
+          <div className="grid min-w-0 gap-0.5 py-3"><strong className="text-14 font-(--weight-section) leading-snug [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-12 text-ink-secondary">{role.company}</span> : null}</div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line-quiet py-2 text-12 text-ink-secondary"><Link href={profileHref}>查看个人背景</Link><Link href={sourcesHref}>岗位学习资料</Link></div>
           <details className="border-t border-line-quiet text-12 text-ink-muted [&>summary]:w-fit [&>summary]:cursor-pointer">
             <summary className="mx-5 my-2 max-md:mx-4">数据版本</summary>
             <p className="mx-5 mb-3 mt-0 max-md:mx-4">岗位版本 {role.revision} · 背景版本 {profileRevision}</p>
@@ -284,7 +284,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         </Surface>
         <Surface labelledBy="setup-focus-heading">
           <SurfaceHead id="setup-focus-heading" title="本次准备重点" note={`共 ${focus.length} 条岗位要求`} />
-          {focus.length ? <ul className="m-0 grid list-none gap-0 px-5 max-md:px-4">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 gap-0.5 border-b border-line-quiet py-2.5 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
+          {focus.length ? <ul className="m-0 grid list-none gap-0">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 gap-0.5 border-b border-line-quiet py-2.5 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
             <span className="min-w-0">{item.text}</span>
             <small className="text-12 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
               : item.selfReport === "no_experience" ? "标记为暂未做过"

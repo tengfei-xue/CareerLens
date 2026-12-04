@@ -3,19 +3,18 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { forgetTask, readLedger, type LedgerEntry } from "../../lib/task-ledger";
+import { Surface, SurfaceHead } from "../ui/page-header";
 
 export default function LocalTaskRecords() {
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   useEffect(() => { setEntries(readLedger()); }, []);
-  return (
-    <details className="border-t border-line-quiet px-5 py-3.5 [&>summary]:cursor-pointer [&>summary]:text-13 [&>summary]:font-(--weight-section) [&>summary]:text-ink">
-      <summary>本机打开记录（{entries.length}）</summary>
-      <p className="mt-2 mb-0 text-12 text-ink-muted">仅保存在此浏览器中。移除记录不会删除服务端任务或成果。</p>
-      {entries.length ? <ul className="m-0 list-none p-0">{entries.map((entry) => <li key={entry.taskId} className="flex items-baseline justify-between gap-4 py-3 border-b border-line">
-        <Link className="[overflow-wrap:anywhere]" href={`/research/${entry.taskId}${entry.kind === "plan" ? "/plan" : ""}`}>{entry.goal ?? entry.taskId}</Link>
-        <button type="button" className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3 flex-none" onClick={() => setEntries(forgetTask(entry.taskId))}
-          aria-label={`从本机记录中移除 ${entry.goal ?? entry.taskId}`}>移除本机记录</button>
-      </li>)}</ul> : <p className="text-12 text-ink-muted">此浏览器暂无打开记录。</p>}
-    </details>
-  );
+  return <Surface labelledBy="local-records-heading">
+    <SurfaceHead id="local-records-heading" title="本机打开记录"
+      note={`${entries.length} 条 · 仅保存在此浏览器，移除不会删除服务端任务`} />
+    {entries.length ? <ul className="m-0 list-none p-0">{entries.map((entry) => <li key={entry.taskId} className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
+      <Link className="min-w-0 text-13 leading-[1.45] text-ink no-underline hover:text-action [overflow-wrap:anywhere]" href={`/research/${entry.taskId}${entry.kind === "plan" ? "/plan" : ""}`}>{entry.goal ?? entry.taskId}</Link>
+      <button type="button" className="min-h-0 flex-none cursor-pointer border-0 bg-none px-0 py-1 text-12 font-(--weight-control) text-ink-muted underline underline-offset-3 hover:text-danger" onClick={() => setEntries(forgetTask(entry.taskId))}
+        aria-label={`从本机记录中移除 ${entry.goal ?? entry.taskId}`}>移除</button>
+    </li>)}</ul> : <p className="m-0 py-3 text-13 text-ink-muted">此浏览器暂无打开记录。</p>}
+  </Surface>;
 }

@@ -14,7 +14,7 @@ import PrivacyAuthorizationList from "../../../components/settings/privacy-autho
 
 const oidc = API_CREDENTIALS === "include";
 
-const SECTION = "px-5 py-4 [&>p:first-of-type]:max-w-[62ch] [&>p:first-of-type]:text-13 [&>p:first-of-type]:leading-(--line-prose) [&>p:first-of-type]:text-ink-secondary";
+const SECTION = " py-4 [&>p:first-of-type]:max-w-[62ch] [&>p:first-of-type]:text-13 [&>p:first-of-type]:leading-(--line-prose) [&>p:first-of-type]:text-ink-secondary";
 const DATA_USE = "m-0 grid gap-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-2 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-14 [&_dt]:font-(--weight-control) [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 const DATA_ACTION = "flex items-start justify-between gap-6 max-[720px]:flex-col max-[720px]:gap-3 max-[720px]:[&_button]:self-start [&+&]:mt-5";
 const DATA_ACTION_BODY = "min-w-0 [&>strong]:text-14 [&>strong]:font-(--weight-control) [&>p]:m-0 [&>p]:mt-2 [&>p]:max-w-[62ch] [&>p]:text-13 [&>p]:leading-(--line-prose) [&>p]:text-ink-secondary [&>a]:mt-2 [&>a]:inline-block [&>a]:text-13";

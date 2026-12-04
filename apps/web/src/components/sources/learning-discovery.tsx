@@ -253,7 +253,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </div>
       <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
     </div> : null}
-    {roles && roles.length > 0 ? <div className="grid items-end gap-3 [grid-template-columns:minmax(0,3fr)_minmax(0,2fr)_auto]">
+    {roles && roles.length > 0 ? <div className="grid items-end gap-3 [grid-template-columns:minmax(0,1.4fr)_minmax(0,1fr)_auto]">
       <SelectField label="目标岗位" className="min-h-(--touch-min)" value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </SelectField>
@@ -268,6 +268,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </SelectField>
       <Button type="button" className="min-h-(--touch-min)" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
         {loading && context ? "正在查找…" : "查找资料"}</Button>
+      {context?.topics.length ? <p className="col-span-full m-0 text-12 leading-[1.6] text-ink-muted">只向 GitHub 发送所选技术关键词，不发送简历或岗位原文。</p> : null}
     </div> : null}
     {error ? <ErrorNotice title="学习资料暂不可读" actions={<Button variant="secondary" type="button" className={LINK_ACTION}
       onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>

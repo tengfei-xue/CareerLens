@@ -163,7 +163,7 @@ export default function ProfilePage({ searchParams }: {
 
       <fieldset className="m-0 grid min-w-0 gap-5 border-0 p-0" disabled={saving}>
       <div className="grid min-w-0 gap-5">
-      {!changes.length ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-line bg-surface-soft px-5 py-4">
+      {!changes.length ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 border-l-2 border-l-line-strong py-1 pl-4">
         <div className="min-w-0 flex-1">
           <p className="m-0 text-13 font-(--weight-section) text-ink">补齐基本信息与至少一段经历，岗位推荐和差距判断才有依据。</p>
           <p className="m-0 mt-1 text-12 text-ink-muted">城市与求职方向决定筛选范围；工作、项目或教育经历都可以用来判断能力差距。</p>
@@ -172,7 +172,7 @@ export default function ProfilePage({ searchParams }: {
       </div> : null}
       <Surface labelledBy="profile-basics">
         <SurfaceHead id="profile-basics" title="基本信息" action={<Button variant="quiet" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑</Button>} />
-        <dl className="m-0 grid gap-0 px-5 max-md:px-4">
+        <dl className="m-0 grid gap-0 pt-1">
           <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-4 border-b border-line-quiet py-2.5 max-md:grid-cols-[76px_minmax(0,1fr)] max-md:gap-2"><dt className="text-12 text-ink-muted">所在城市</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</dd></div>
           <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-4 border-b border-line-quiet py-2.5 max-md:grid-cols-[76px_minmax(0,1fr)] max-md:gap-2"><dt className="text-12 text-ink-muted">求职方向</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</dd></div>
           <div className="grid grid-cols-[96px_minmax(0,1fr)] items-baseline gap-4 py-2.5 max-md:grid-cols-1 max-md:gap-1"><dt className="text-12 text-ink-muted">职业概况</dt><dd className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</dd></div>
@@ -180,14 +180,14 @@ export default function ProfilePage({ searchParams }: {
       </Surface>
       <Surface labelledBy="profile-experiences">
         <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant={dirty ? "secondary" : "default"} size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
-        <div className="border-b border-line-quiet px-5 py-3 max-md:px-4">
+        <div className="py-3">
           <SegmentedGroup label="经历类型">
-          {sections.map((item) => <button key={item.id} type="button" aria-pressed={section === item.id} className={segmentedItemClass(section === item.id, "cursor-pointer bg-transparent")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
+          {sections.map((item) => <button key={item.id} type="button" aria-pressed={section === item.id} className={segmentedItemClass(section === item.id, "cursor-pointer")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
           </SegmentedGroup>
         </div>
         {loading ? <LoadingRegion label="正在读取个人背景…" /> : null}
-        {!loading && !error && entries.length === 0 ? <div className="px-5 py-6 max-md:px-4"><h3 className="m-0 mb-1 text-14 font-(--weight-section)">还没有{sectionLabel}</h3><p className="m-0 max-w-[60ch] text-13 leading-[1.65] text-ink-secondary">可以导入简历后确认分段，也可以直接用上方「添加{sectionLabel}」写一段。写清楚做了什么、解决了什么问题，后面岗位对照会更准。</p></div> : null}
-        {!loading && entries.length > 0 ? <div className="min-w-0 px-5 max-md:px-4">{entries.map((item) => <article className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] items-center gap-4 border-b border-line-quiet py-3.5 last:border-b-0 max-lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-md:grid-cols-1 max-md:gap-2 max-md:py-3" key={item.id}>
+        {!loading && !error && entries.length === 0 ? <div className="py-6"><h3 className="m-0 mb-1 text-14 font-(--weight-section)">还没有{sectionLabel}</h3><p className="m-0 max-w-[60ch] text-13 leading-[1.65] text-ink-secondary">可以导入简历后确认分段，也可以直接用上方「添加{sectionLabel}」写一段。写清楚做了什么、解决了什么问题，后面岗位对照会更准。</p></div> : null}
+        {!loading && entries.length > 0 ? <div className="min-w-0">{entries.map((item) => <article className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] items-center gap-4 border-b border-line-quiet py-3.5 last:border-b-0 max-lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-md:grid-cols-1 max-md:gap-2 max-md:py-3" key={item.id}>
           <div className="min-w-0"><h3 className="m-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{item.title || "未命名经历"}</h3><p className="mt-0.5 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p></div>
           <p className="m-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere] max-md:text-13">{item.description || "尚未填写经历描述"}</p>
           <div className="flex items-center gap-1 max-lg:col-[1/-1] max-lg:justify-end"><Button variant="quiet" size="sm" type="button" onClick={() => editEntry(item)}>编辑</Button><Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item)}>删除</Button></div>

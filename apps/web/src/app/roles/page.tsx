@@ -12,13 +12,14 @@ import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import { SegmentedGroup, segmentedItemClass } from "../../components/ui/segmented";
+import { ListRow, RowActions } from "../../components/ui/list-row";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
 import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileSnapshot } from "../../lib/profile-api";
 
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
-const SEGMENT = "cursor-pointer bg-transparent disabled:cursor-not-allowed disabled:opacity-60";
+const SEGMENT = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
 function toDraft(role: RoleRecord): Draft {
   return { id: role.id, revision: role.revision, title: role.title, company: role.company ?? "", location: role.location ?? "", text: role.description, url: role.source_url ?? "", sourceKind: role.source_kind };
 }
@@ -416,21 +417,26 @@ function RolesWorkspace() {
           <SurfaceHead id="saved-roles-title" title={<>我的岗位{roles?.length ? <span className="ml-2 text-12 font-normal text-ink-muted">{roles.length}</span> : null}</>}
             note={archived ? "已归档岗位保留原文，可随时恢复。" : "已关注的推荐岗位，以及通过链接或手动方式添加的岗位。"}
             action={<SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />} />
-          <div className="px-5 max-md:px-4">
+          <div>
           {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}
           {!loading && !listError && roles?.length === 0 ? <EmptyState title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <Button variant="secondary" type="button" onClick={() => openDraft()}>添加岗位</Button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}
           {roles?.length && !visible.length ? <EmptyState title="没有匹配的岗位">试试其他岗位名称或公司名。</EmptyState> : null}
           {visible.length ? <div>{visible.map((role) => (
-            <article className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 border-b border-line-quiet py-3.5 last:border-b-0 max-lg:grid-cols-1" key={role.id}>
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5"><strong className="truncate text-14 font-(--weight-control) text-ink max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{role.title}</strong><span className="text-12 text-ink-muted">{role.company || "公司未填写"}{role.location ? ` · ${role.location}` : ""}</span></div>
-              <div className="flex items-center justify-end gap-1 whitespace-nowrap max-lg:justify-start">
-                {!role.archived ? <Button variant="secondary" size="sm" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : <span className="inline-flex min-h-(--control-h) items-center px-2 text-12 text-ink-muted">已归档</span>}
-                {!role.archived ? <Button variant="link" asChild><Link href={"/roles/" + encodeURIComponent(role.id)}>能力差距</Link></Button> : null}
+            <ListRow
+              key={role.id}
+              interactive
+              title={<Link className="text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>}
+              meta={<>
+                <span>{role.company || "公司未填写"}</span>
+                {role.location ? <span className="before:mr-2 before:text-line-strong before:content-['·']">{role.location}</span> : null}
+              </>}
+              detail={<span className="text-12 text-ink-muted">{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"} · 更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}{role.source_url ? <a className="ml-2 text-ink-secondary underline-offset-3 hover:text-action" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}</span>}
+              actions={<RowActions>
                 {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
                 <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
-              </div>
-              <p className="col-span-full m-0 text-12 text-ink-muted">{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"} · 更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}{role.source_url ? <a className="text-ink-secondary underline-offset-3 hover:text-action" href={role.source_url} target="_blank" rel="noreferrer"> · 查看招聘原页</a> : null}</p>
-            </article>
+                {!role.archived ? <Button size="sm" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
+              </RowActions>}
+            />
           ))}</div> : null}
           </div>
           {legacy.length ? <section aria-label="此浏览器的旧岗位草稿">

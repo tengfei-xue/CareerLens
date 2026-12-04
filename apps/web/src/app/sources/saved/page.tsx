@@ -268,7 +268,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState> : <div className="grid min-w-0 gap-8 px-5 py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start max-md:px-4">
+        </EmptyState> : <div className="grid min-w-0 gap-8 py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <div className="min-w-0 max-w-[58ch]">
             <h3 className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">收藏的资料会出现在这里</h3>
             <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这项岗位时可以直接选用。</p>

@@ -187,11 +187,11 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     interview_checklist: "面试准备清单",
   };
   return (
-    <>
+    <div className="grid min-w-0 gap-9 *:min-w-0">
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
-        subtitle={resultsOnly ? "集中阅读 Agent 为你整理的面试准备成果。" : "查看每项准备的进展，继续未完成的工作。"}
+        subtitle={resultsOnly ? "每一项准备完成后的报告、能力差距和引用都归档在这里。" : "查看每项准备的进展，继续未完成的工作。"}
         actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
-      {rows.length || hasFilters || loading ? <div className="mb-4 border-b border-line pb-3">
+      {rows.length || hasFilters || loading ? <div className="border-b border-line-quiet pb-4">
       <form className="grid min-w-0 gap-3" onSubmit={search}>
         <Toolbar className="mb-0 items-center gap-2 max-md:items-stretch">
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
@@ -255,7 +255,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { title: "成果归档", detail: "报告与引用进入我的成果，可随时回看。" },
         ]}
       /> : null}
-      {rows.length || hasFilters || loading ? <div className="min-w-0">
+      {rows.length || hasFilters || loading ? <div className="min-w-0 border-t border-line pt-7">
       <Surface labelledBy="catalog-list-heading">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
           note={rows.length ? resultsOnly
@@ -275,7 +275,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               ? taskLink(`/research/${latest.task_id}/report`)
               : taskLink(`/research/${latest.task_id}`);
             return <li key={group.map((row) => row.task_id).join("|")} className="group border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
-              <div className="grid min-w-0 gap-3 px-5 py-4 max-md:px-4">
+              <div className="grid min-w-0 gap-3 py-4">
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -300,10 +300,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 </p> : null}
               </div>
               {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
-                    <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
+                    <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
                       版本历史 · 共 {group.length} 版，展开查看此前 {group.length - 1} 版
                     </summary>
-                    <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
+                    <ul className="m-0 list-none pb-3">
                       {group.slice(1).map((row) => {
                         const rowHref = row.report_available
                           ? taskLink(`/research/${row.task_id}/report`)
@@ -332,7 +332,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             ? "查看成果"
             : row.status === "failed" ? "中断与恢复" : "任务详情";
           return <li key={row.task_id} className="group border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
-          <div className="grid min-w-0 gap-3 px-5 py-4 max-md:px-4">
+          <div className="grid min-w-0 gap-3 py-4">
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -349,10 +349,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             </div>
           </div>
           {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
-            <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
+            <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
               查看此前 {group.length - 1} 次任务
             </summary>
-            <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
+            <ul className="m-0 list-none pb-3">
               {group.slice(1).map((item) => <li key={item.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
                 <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(item.created_at, timezone)}</time>
                 <StatusLabel value={item.status} />
@@ -362,7 +362,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           </details> : null}
           </li>;
         })}</ul> : null}
-        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTaskGroups) > 0 || cursor ? <div className="flex flex-wrap items-center gap-3 border-t border-line-quiet px-5 py-2.5 max-md:px-4">
+        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTaskGroups) > 0 || cursor ? <div className="flex flex-wrap items-center gap-3 border-t border-line-quiet py-2.5">
           {resultsOnly
             ? allResultGroups.length > resultGroups.length
               ? <Button variant="secondary" size="sm" type="button" aria-expanded={expanded}
@@ -377,6 +377,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </div> : null}
       </Surface>
       </div> : null}
-    </>
+    </div>
   );
 }

@@ -18,7 +18,6 @@ import { normalizeTaskId } from "../../../../lib/task-session";
 import { Button } from "../../../../components/ui/shadcn";
 
 const FLOW = "grid min-w-0 gap-5 *:min-w-0";
-const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
 const META_DT = "text-12 text-ink-muted whitespace-nowrap";
 const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
@@ -68,7 +67,6 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   const newHref = roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}&new=1` : "/research/new";
 
   return <div className={FLOW}>
-    <Link className={BACK_LINK} href="/research/history"><Icon name="arrowLeft" size={14} />准备任务</Link>
     <TaskTabs taskId={taskId} reportAvailable={reportAvailable && fresh} />
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}
       subtitle={statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。" : status?.status === "queued" || status?.status === "running"

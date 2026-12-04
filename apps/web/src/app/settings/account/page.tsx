@@ -10,7 +10,7 @@ import { API_CREDENTIALS, API_ORIGIN } from "../../../lib/api-credentials";
 import { endAccountSession } from "../../../lib/account-session";
 import { fetchOperationsAccess, OperationsApiError } from "../../../lib/operations-api";
 
-const SECTION = "px-5 py-4";
+const SECTION = " py-4";
 const ROW = "grid grid-cols-[minmax(0,220px)_minmax(0,1fr)] items-start gap-x-6 gap-y-2 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-y-1";
 const DATA_USE = "m-0 grid gap-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-2 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-14 [&_dt]:font-(--weight-control) [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 const WORKSPACE_ROW = "flex min-w-0 items-baseline justify-between gap-x-6 border-b border-line-quiet py-3 last:border-b-0";

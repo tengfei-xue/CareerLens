@@ -32,7 +32,7 @@ export default function NewDiagnosticPage() {
     <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]" onSubmit={submit}>
       <Surface labelledBy="diagnostic-job-heading">
         <SurfaceHead id="diagnostic-job-heading" title="目标岗位" note="岗位名称用于区分记录，描述会被拆成一条条可核对的要求。" />
-        <div className="grid gap-4 px-5 py-4 max-md:px-4">
+        <div className="grid gap-4 py-4">
           <label className={FIELD}>
             <span className={LABEL}>岗位名称</span>
             <input className={INPUT} id="diagnostic-title" maxLength={120} value={title} required placeholder="例如：Java 后端工程师 · 某公司" onChange={e => setTitle(e.target.value)} />
@@ -46,7 +46,7 @@ export default function NewDiagnosticPage() {
       </Surface>
       <Surface labelledBy="diagnostic-facts-heading">
         <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能" note="一条写一项经历、项目或学习内容，系统会区分实际实践与学习接触。" />
-        <div className="grid gap-4 px-5 py-4 max-md:px-4">
+        <div className="grid gap-4 py-4">
           {facts.map((fact, i) => <div className="grid gap-2" key={i}>
             <label className={FIELD}>
               <span className={LABEL}>经历 {i + 1}</span>

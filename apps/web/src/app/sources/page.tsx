@@ -28,7 +28,7 @@ type SourceRow = {
   versionId: string;
 };
 
-const SOURCE_ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1 border-b border-line-quiet px-5 py-3.5 last:border-b-0 hover:bg-surface-row max-md:px-4";
+const SOURCE_ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1 border-b border-line-quiet  py-3.5 last:border-b-0 hover:bg-surface-row ";
 const LINK = "inline-flex items-center";
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
@@ -113,13 +113,13 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <div className="mt-5 grid min-w-0 gap-4">
         <Surface labelledBy="source-discovery-heading">
           <SurfaceHead id="source-discovery-heading" title="按岗位查找资料" note="从目标岗位要求里提取准备方向，检索公开仓库；找到的资料可加入收藏。" />
-          <div className="px-5 py-4 max-md:px-4">
+          <div className="py-4">
             <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
           </div>
         </Surface>
 
         <details className="group min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-(--shadow-card)">
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-3.5 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
               <span className="block text-14 font-(--weight-section) leading-[1.4] text-ink">成果引用过的资料</span>
               <span className="mt-0.5 block text-12 leading-[1.5] text-ink-muted">{rows ? `最近 ${scanned} 份成果 · ${rows.length} 个来源` : "正在汇总最近成果的引用"}</span>
@@ -130,7 +130,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
               <svg aria-hidden="true" className="size-4 text-ink-muted transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </span>
           </summary>
-          <div className="border-t border-line-quiet px-5 py-1 max-md:px-4">
+          <div className="border-t border-line-quiet py-1">
           <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>
 
           {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}

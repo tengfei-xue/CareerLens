@@ -109,7 +109,6 @@ export default function RolePreparationPage() {
 
   return <div className="min-w-0">
     <PageHeader eyebrow={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Link href="/roles">返回目标岗位</Link>
       {role && selectableRoles.length > 1 ? <label className="flex items-center gap-2 text-12 text-ink-muted">
         <span>切换岗位</span>
         <select
@@ -225,7 +224,7 @@ export default function RolePreparationPage() {
         <aside className="grid min-w-0 gap-5 [&>*]:min-w-0 lg:sticky lg:top-[calc(var(--topbar-height)+24px)]">
         {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
-          <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对可用于说明"}「{item.text}」{item.practice ? "" : "的经历"}</li>)}</ul>
+          <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对经历"}「{item.text}」</li>)}</ul>
           <div className="flex flex-wrap items-center gap-3">
             <Link className="text-action underline-offset-3" href={"/sources?" + new URLSearchParams({ roleId: role.id })}>查找学习资料</Link>
           </div>

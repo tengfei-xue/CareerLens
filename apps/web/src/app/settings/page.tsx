@@ -12,7 +12,7 @@ import {
   type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
-const SECTION = "grid gap-x-10 gap-y-3 px-6 py-5 lg:grid-cols-[minmax(0,180px)_minmax(0,1fr)] [&>h2]:text-13 [&>h2]:font-(--weight-section) [&>h2]:tracking-normal";
+const SECTION = "grid gap-x-14 gap-y-3 py-5 lg:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>h2]:text-14 [&>h2]:font-(--weight-section) [&>h2]:tracking-normal";
 const ROW = "grid gap-2";
 const ROW_LABEL = "flex items-center text-13 font-(--weight-control) leading-(--line-body) text-ink-secondary";
 const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
@@ -102,7 +102,7 @@ export default function SettingsPage() {
     <SettingsSection description="让每次面试准备按你的习惯开始。" />
     {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
     {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
-    {saved ? <form className="grid w-full max-w-[960px] min-w-0 gap-4" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
+    {saved ? <form className="grid w-full min-w-0 gap-4" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
         <Surface>
           <section className={SECTION} aria-labelledby="defaults-heading">
           <div className="min-w-0"><h2 id="defaults-heading" className="m-0">默认任务设置</h2>
@@ -157,7 +157,7 @@ export default function SettingsPage() {
           <div className={ROW}><label className={ROW_LABEL} htmlFor="display-timezone">时区</label><div className="min-w-0"><select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select><p className={HINT + " tabular-nums"}>当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p><p className={HINT}>保存后用于准备任务与成果列表的日期显示。</p></div></div>
           </div>
           </section>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3.5">
         <span className={"text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status" aria-live="polite">{saveState}</span>
         <div className="flex items-center gap-2">
           <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={() => { if (window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) { setDraft(DEFAULT_PREFERENCES); setDraftReminders(DEFAULT_REMINDERS); setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES); setNotice("已恢复默认选项，请保存后生效"); } }}>恢复默认</Button>

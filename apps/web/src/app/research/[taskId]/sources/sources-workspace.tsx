@@ -21,7 +21,7 @@ type SourceGroup = {
   commit: string | null;
   link: string | null;
   chunks: number;
-  claims: Array<{ index: number; text: string; claimId: string; quote: string; line: string | null }>;
+  claims: Array<{ index: number; text: string; claimId: string; quote: string; sameAsClaim: boolean; line: string | null }>;
 };
 
 function groupSources(report: ResearchReport): SourceGroup[] {
@@ -39,7 +39,8 @@ function groupSources(report: ResearchReport): SourceGroup[] {
         index: index + 1,
         text: claim.text,
         claimId: claim.id,
-        quote: sameAsClaim ? "" : citation.quote,
+        quote: citation.quote,
+        sameAsClaim,
         line,
       });
       groups.set(key, group);
@@ -122,26 +123,24 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
             </a></Button>
           ) : null}
         >
-          <div className="overflow-auto">
-            <table className="w-full border-collapse text-left text-12">
-              <thead>
-                <tr><th className="h-[38px] border-b border-line bg-surface-row px-3 text-12 font-semibold text-ink-muted" scope="col">结论</th><th className="h-[38px] border-b border-line bg-surface-row px-3 text-12 font-semibold text-ink-muted" scope="col">引用原文</th><th className="h-[38px] border-b border-line bg-surface-row px-3 text-12 font-semibold text-ink-muted" scope="col">行号</th></tr>
-              </thead>
-              <tbody className="[&>tr:hover>td]:bg-surface-row [&>tr:last-child>td]:border-b-0">
-                {group.claims.map((claim) => (
-                  <tr key={`${claim.claimId}-${claim.line ?? claim.index}`}>
-                    <td className="h-(--touch-min) border-b border-line-quiet px-3 py-2 align-middle text-ink-secondary"><Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link></td>
-                    <td className="h-(--touch-min) border-b border-line-quiet px-3 py-2 align-middle text-ink-secondary">
-                      {claim.quote
-                        ? <span className="block mt-1 max-h-[144px] overflow-auto text-12 text-ink-muted [overflow-wrap:anywhere]">{claim.quote}</span>
-                        : <span className="text-12 text-ink-muted">—</span>}
-                    </td>
-                    <td className="h-(--touch-min) border-b border-line-quiet px-3 py-2 align-middle text-12 whitespace-nowrap text-ink-muted">{claim.line ?? "未提供行号"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ol className="m-0 list-none p-0">
+            {group.claims.map((claim) => (
+              <li key={`${claim.claimId}-${claim.line ?? claim.index}`} className="border-t border-line-quiet px-5 py-4 first:border-t-0">
+                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link>
+                  <span className="text-12 tabular-nums text-ink-muted">{claim.line ?? "未提供行号"}</span>
+                </div>
+                <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
+                {claim.sameAsClaim ? (
+                  <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">原文与结论一致，未单独摘录。</p>
+                ) : claim.quote ? (
+                  <blockquote className="m-0 mt-2 max-h-[160px] overflow-auto border-l-2 border-line-strong pl-3 text-12 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{claim.quote}</blockquote>
+                ) : (
+                  <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">来源未返回原文片段。</p>
+                )}
+              </li>
+            ))}
+          </ol>
         </Panel>
       ))}
 

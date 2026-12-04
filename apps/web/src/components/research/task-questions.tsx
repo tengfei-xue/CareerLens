@@ -7,10 +7,10 @@ import { answerCommand, answerLabels, type TaskAnswer, type TaskInteraction, typ
 import { Button } from "../ui/shadcn";
 
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
-const SECTION = "min-w-0";
+const SECTION = "flex min-w-0 flex-1 flex-col gap-4";
 const INTRO = "flex items-start justify-between gap-6 max-md:flex-col max-md:gap-1 [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
-const LIST = "mt-4 list-none p-0 [&>li]:border-t [&>li]:border-line [&>li]:py-5";
-const FOOTER = "border-t border-line pt-5 grid gap-3 max-md:[&_button]:min-h-(--touch-min)";
+const LIST = "m-0 flex min-w-0 flex-1 list-none p-0 [&>li]:border-t [&>li]:border-line [&>li]:py-5";
+const FOOTER = "border-t border-line pt-5 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 max-md:grid-cols-1 max-md:[&_button]:min-h-(--touch-min)";
 
 export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
   taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void; review?: boolean;
@@ -137,11 +137,11 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
         <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p></div>
       {interaction ? <span className="shrink-0 pt-1 text-13 text-ink-muted tabular-nums">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}
     </div>
-    {error ? <p className="block my-4 rounded-control border-l-3 border-l-danger bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">{error}</p> : null}
-    {notice ? <p className="block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
+    {error ? <p className="m-0 rounded-control border-l-3 border-l-danger bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">{error}</p> : null}
+    {notice ? <p className="m-0 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
     {!view && busy ? <p className="m-0 py-5 text-13 text-ink-secondary">正在读取本次需要补充的问题…</p> : null}
     {view && !interaction ? <p className="m-0 py-5 text-13 text-ink-secondary">当前没有可填写的补充问题。可重新查询任务状态，或查看任务方案。</p> : null}
-    {pending ? <form noValidate onSubmit={event => { event.preventDefault(); requestSubmit(); }}>
+    {pending ? <form noValidate className="flex min-w-0 flex-1 flex-col" onSubmit={event => { event.preventDefault(); requestSubmit(); }}>
       <ol className={LIST}>{interaction.questions.map((q, index) => {
         const answer = answers.find(a => a.question_id === q.id);
         return <li key={q.id}><fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy || Boolean(attempt)}>

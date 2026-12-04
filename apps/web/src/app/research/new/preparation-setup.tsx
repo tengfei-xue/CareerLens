@@ -18,7 +18,7 @@ import { recordTask } from "../../../lib/task-ledger";
 import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, fetchRoles, preparationMemoryReferences, RoleApiError,
   type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext, type RoleRecord } from "../../../lib/roles-api";
 
-const FLOW = "grid min-w-0 gap-4 *:min-w-0";
+const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-4 *:min-w-0";
 const FIELDSET = "m-0 min-w-0 border-0 p-0 pb-5 border-b border-line disabled:opacity-60";
 const LEGEND = "flex items-baseline gap-2 p-0 text-14 font-(--weight-section) text-ink";
 const HINT = "mb-2 mt-0.5 text-12 leading-[1.55] text-ink-muted";
@@ -207,7 +207,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
-    {!loading && loadError === "missing_role" ? <div className="grid min-w-0 gap-5">
+    {!loading && loadError === "missing_role" ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <Surface labelledBy="setup-pick-role" className="min-w-0">
         <SurfaceHead id="setup-pick-role" title="选择一个目标岗位" note={activeRoles.length ? `${activeRoles.length} 个可用岗位，选定后开始设置本次准备` : "岗位是这次准备的依据"}
           action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
@@ -239,21 +239,21 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<Button variant="secondary" onClick={() => void load(recoveryId.current)}>重新读取</Button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
-      <div className="mt-4 grid items-start gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-      <Surface labelledBy="setup-options-heading" className="self-start">
+      <div className="mt-4 grid min-w-0 flex-1 gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+      <Surface labelledBy="setup-options-heading" className="flex flex-1 flex-col">
       <SurfaceHead id="setup-options-heading" title="本次准备设置" note="先选产出与时长；下一步再核对数据范围与费用上限。" />
-      <div className="grid min-w-0 gap-4 py-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
       {receipt?.snapshot.followup_answers?.length ? <p className="m-0 border-l-2 border-l-action pl-3 text-12 leading-[1.6] text-ink-secondary" role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
-      <fieldset className={FIELDSET} disabled={saving || Boolean(receipt)}>
+      <fieldset className={`${FIELDSET} flex-1`} disabled={saving || Boolean(receipt)}>
         <legend className={LEGEND}>需要哪些产出</legend><p className={HINT}>可多选，至少选择一项。</p>
         <div className={CHOICE_GRID}>{PREPARATION_OUTPUTS.map((item) => <label className={CHOICE} key={item.id}>
           <input className={CHOICE_INPUT} type="checkbox" checked={selected.includes(item.id)} onChange={() => changeDeliverable(item.id)} />
           <span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{item.title}</strong><small className="text-12 leading-[1.45] text-ink-muted">{item.detail}</small></span></label>)}</div>
         {!selected.length ? <p className="m-0 mt-2 text-12 text-danger" role="alert">请至少选择一项产出。</p> : null}
       </fieldset>
-      <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
+      <fieldset className={`${FIELDSET} flex-1 min-w-0`} disabled={saving || Boolean(receipt)}>
         <legend className={LEGEND}>本次任务时长上限</legend><p className={HINT}>单次任务的执行时间上限。</p>
         <div className={CHOICE_GRID}>{([600, 1200] as const).map((seconds) => <label className={CHOICE} key={seconds}>
           <input className={CHOICE_INPUT} type="radio" name="duration" checked={duration === seconds} onChange={() => {
@@ -265,14 +265,16 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         <PreparationMemory value={memory} disabled={saving} onChange={(refs) => {
           identity.current = null; setMemory(refs); setError(null); remember(selected, duration, null, refs);
         }} />}
-      <p className="m-0 flex items-start gap-2 border-t border-line-quiet pt-4 text-12 leading-[1.6] text-ink-secondary"><Icon name="info" size={14} className="mt-1" />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
-      {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
-        actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位学习资料</Link></Button> : null}>{error}</ErrorNotice> : null}
-      {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
-        <Link className="ml-auto" href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
+      </div>
+      <div className="flex min-w-0 flex-col gap-3 border-t border-line-quiet pt-4">
+        <p className="m-0 flex items-start gap-2 text-12 leading-[1.6] text-ink-secondary"><Icon name="info" size={14} className="mt-1" />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
+        {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
+          actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位学习资料</Link></Button> : null}>{error}</ErrorNotice> : null}
+        {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
+          <Link className="ml-auto" href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
       </div>
       </Surface>
-      <aside className="grid min-w-0 items-start gap-4 self-start min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)] [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
+      <aside className="grid min-w-0 gap-4 min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)] [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
         <Surface labelledBy="setup-role-heading">
           <SurfaceHead id="setup-role-heading" title="目标岗位" action={<Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/roles/${encodeURIComponent(role.id)}`}>岗位对照</Link>} />
           <div className="grid min-w-0 gap-0.5 py-3"><strong className="text-14 font-(--weight-section) leading-snug [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-12 text-ink-secondary">{role.company}</span> : null}</div>

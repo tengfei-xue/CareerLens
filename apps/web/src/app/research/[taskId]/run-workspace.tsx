@@ -26,7 +26,7 @@ import TaskQuestions from "../../../components/research/task-questions";
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
-const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
 const META_DT = "text-12 text-ink-muted whitespace-nowrap";
 const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
@@ -245,14 +245,14 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <Button variant="secondary" type="button" onClick={() => startPolling(validId)}>继续查询</Button>
       ) : null}
 
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-1 gap-6 max-lg:flex-col">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           {status?.status === "waiting_user" && !needsDecision ?
-            <TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
-              runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /> : null}
+            <div className="flex-none"><TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
+              runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /></div> : null}
 
-          <Panel title="执行阶段" caption="按服务端状态推导，不是事件流">
-            <ol className="m-0 list-none p-0">
+          <Panel title="执行阶段" caption="按服务端状态推导，不是事件流" className="flex flex-1 flex-col">
+            <ol className="m-0 flex min-w-0 flex-1 list-none p-0">
               {stages.map((stage) => {
                 const done = stage.state === "done";
                 const active = stage.state === "current";
@@ -277,7 +277,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-4">
+        <aside className="flex min-w-0 flex-none self-start flex-col gap-4 xl:w-[320px]">
           {scope}
 
           {modelPlan ? (

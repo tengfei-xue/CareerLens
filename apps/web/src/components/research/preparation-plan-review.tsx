@@ -151,7 +151,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
 
   const focus = draft?.snapshot.preparation_focus ?? [];
   const visible = expanded ? focus : focus.slice(0, 4);
-  return <div className="grid min-w-0 gap-5 *:min-w-0">
+  return <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <PreparationSteps current={confirmed ? 3 : 2} compact />
       <div className="flex items-center gap-3">
@@ -185,8 +185,8 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     </details> : null}
     {!loading && draft && needsQuestions ? <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
       runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} /> : null}
-    {!loading && draft && !needsQuestions ? <section className="grid min-w-0 gap-5" aria-label="本次任务方案">
-      <Surface>
+    {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次任务方案">
+      <Surface className="flex flex-1 flex-col">
         <SurfaceHead title="这次会准备什么" note={`按岗位要求逐条对照你的背景，共 ${focus.length} 项。`}
           action={focus.length > 4 ? <Button variant="quiet" size="sm" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项`}</Button> : null} />
         <ul className="m-0 mt-1 list-none p-0">

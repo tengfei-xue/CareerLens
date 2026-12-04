@@ -17,7 +17,7 @@ import { ApiError, fetchResearchPlan, fetchResearchStatus, type ModelPlan, type 
 import { normalizeTaskId } from "../../../../lib/task-session";
 import { Button } from "../../../../components/ui/shadcn";
 
-const FLOW = "grid min-w-0 gap-5 *:min-w-0";
+const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
 const META_DT = "text-12 text-ink-muted whitespace-nowrap";
 const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
@@ -77,22 +77,24 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
     {statusError ? <ErrorNotice title="状态读取没有完成">{statusError}</ErrorNotice> : null}
     {busy && !status ? <LoadingRegion label="正在读取任务与方案…" /> : null}
     {status ? <>
-      <Panel title="本次准备" caption={statusError ? "上次成功读取的内容" : "保留原任务、已保存的进度和执行记录"}>
-        <div className="flex flex-wrap items-center gap-3"><StatusLabel value={status.status} /><strong className="min-w-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{status.goal}</strong></div>
-        <TaskNotice status={status} />
-        <RetryFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
-        {unknown ? <div className="my-4 rounded-control border-l-3 border-l-warning bg-warning-tint px-4 py-3 text-13 leading-normal text-(--color-notice-warning-ink) [&_p+p]:mt-2 [&_strong]:mb-1 [&_strong]:font-semibold"><strong className="block">先核对本次执行</strong><p>保留本任务与已保存的进度。系统会核对能否继续发布；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
-        <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />
-        {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
-        <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
-        <div className="flex flex-wrap items-center gap-3">
-          {status.status === "waiting_user" ? <Button asChild><Link href={`/research/${taskId}/plan`}>查看待处理方案</Link></Button> : null}
-          {reportAvailable && fresh ? <Button asChild><Link href={`/research/${taskId}/report`}>查看准备成果</Link></Button> : null}
-          {samePlan && status.status !== "waiting_user" ? <Button variant="secondary" asChild><Link href={`/research/${taskId}/plan`}>查看任务方案</Link></Button> : null}
-          {fresh && ["failed", "cancelled", "partial", "succeeded"].includes(status.status) ? <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button> : null}
+      <Panel title="本次准备" caption={statusError ? "上次成功读取的内容" : "保留原任务、已保存的进度和执行记录"} className="flex flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-3"><StatusLabel value={status.status} /><strong className="min-w-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{status.goal}</strong></div>
+          <TaskNotice status={status} />
+          <RetryFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
+          {unknown ? <div className="rounded-control border-l-3 border-l-warning bg-warning-tint px-4 py-3 text-13 leading-normal text-(--color-notice-warning-ink) [&_p+p]:mt-2 [&_strong]:mb-1 [&_strong]:font-semibold"><strong className="block">先核对本次执行</strong><p>保留本任务与已保存的进度。系统会核对能否继续发布；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
+          <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />
+          {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
+          <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
+          {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成准备成果。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
         </div>
-        {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成准备成果。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
       </Panel>
+      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+        {status.status === "waiting_user" ? <Button asChild><Link href={`/research/${taskId}/plan`}>查看待处理方案</Link></Button> : null}
+        {reportAvailable && fresh ? <Button asChild><Link href={`/research/${taskId}/report`}>查看准备成果</Link></Button> : null}
+        {samePlan && status.status !== "waiting_user" ? <Button variant="secondary" asChild><Link href={`/research/${taskId}/plan`}>查看任务方案</Link></Button> : null}
+        {fresh && ["failed", "cancelled", "partial", "succeeded"].includes(status.status) ? <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button> : null}
+      </div>
       <TaskActivity taskId={taskId} version={status.version} />
       <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&>dl]:mt-3"><summary>技术信息</summary><dl className={META_GRID}>
         <div><dt className={META_DT}>任务编号</dt><dd className={META_DD}>{taskId}</dd></div>

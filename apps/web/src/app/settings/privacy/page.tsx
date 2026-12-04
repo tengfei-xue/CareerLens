@@ -66,7 +66,7 @@ export default function PrivacyPage() {
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <SettingsSection description="了解资料如何使用，查看模型授权记录并管理个人数据。" actions={
-        <Button variant="secondary" disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>
+        <Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>
       } />
       {exportNotice ? <p className={(exportFailed ? "notice notice-error" : CLEAN_RESULT) + " m-0"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
       <details className={DETAILS}>

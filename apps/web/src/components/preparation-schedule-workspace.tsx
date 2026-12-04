@@ -896,7 +896,7 @@ export default function PreparationScheduleWorkspace() {
                             {visible.length
                               ? `${visible.length} 项 · ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟`
                               : tab === "week"
-                                ? `已排 0 · 待安排 ${queueItems.length}`
+                                ? `本周已排 ${plannedMinutes} 分钟 · 待安排 ${queueItems.length} 项`
                                 : "暂无"}
                           </p>
                         </div>
@@ -1016,7 +1016,7 @@ export default function PreparationScheduleWorkspace() {
                         {config && week ? (
                           <div className={`flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line-quiet px-5 py-3 max-md:px-4 ${showQueueSide ? "mt-auto" : ""}`}>
                             <p className="m-0 text-12 tabular-nums text-ink-muted">
-                              本周已排 {plannedMinutes} / {config.weekly_minutes} 分钟
+                              本周可投入 {config.weekly_minutes} 分钟
                               {plannedMinutes > config.weekly_minutes ? <span className="text-danger"> · 预览会提示顺延</span> : null}
                             </p>
                             <span className="text-11 text-ink-muted">每天 {config.daily_minutes} 分钟</span>

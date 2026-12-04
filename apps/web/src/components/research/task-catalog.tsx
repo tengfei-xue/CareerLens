@@ -191,7 +191,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
         subtitle={resultsOnly ? "每一项准备完成后的报告、能力差距和引用都归档在这里。" : "查看每项准备的进展，继续未完成的工作。"}
         actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
-      {rows.length || hasFilters || loading ? <div className="border-b border-line-quiet pb-4">
+      {rows.length || hasFilters || loading ? <div className="border-b border-line pb-4">
       <form className="grid min-w-0 gap-3" onSubmit={search}>
         <Toolbar className="mb-0 items-center gap-2 max-md:items-stretch">
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
@@ -255,7 +255,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { title: "成果归档", detail: "报告与引用进入我的成果，可随时回看。" },
         ]}
       /> : null}
-      {rows.length || hasFilters || loading ? <div className="min-w-0 border-t border-line pt-7">
+      {rows.length || hasFilters || loading ? <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
           note={rows.length ? resultsOnly

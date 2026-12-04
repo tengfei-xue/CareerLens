@@ -930,32 +930,31 @@ export default function PreparationScheduleWorkspace() {
                             {visible.length
                               ? `${visible.length} 项 · ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟`
                               : tab === "week"
-                                ? `本周已排 ${plannedMinutes} 分钟 · 待安排 ${queueItems.length} 项`
+                                ? `已排 ${plannedMinutes} 分钟`
                                 : "暂无"}
                           </p>
                         </div>
                         {tab === "week" ? (
                           <>
-                          <div className="mt-4 grid min-w-0 grid-cols-7 gap-x-3 border-y border-line-quiet py-3" role="group" aria-label="本周每天的练习量">
+                          <div className="mt-4 grid min-w-0 grid-cols-7 gap-x-3 border-t border-line-quiet pt-3 pb-2" role="group" aria-label="本周每天的练习量">
                             {weekDays.map((day) => {
                               const entries = day.items.length ? day.items : (projectedDays.find((entry) => entry.key === day.key)?.items ?? []);
                               const minutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
-                              const ratio = weekDays.reduce((max, entry) => Math.max(max, entry.minutes), 0);
                               return <button
                                 key={day.key}
                                 type="button"
                                 disabled={busy || !entries.length}
                                 onClick={() => entries[0] && edit(entries[0], day.key)}
                                 title={entries.length ? `周${day.label} ${minutes} 分钟，点按调整第一项` : `周${day.label} 暂无安排`}
-                                className="group flex min-w-0 flex-col items-start gap-1 rounded-[3px] px-0.5 text-left disabled:cursor-default"
+                                className="group flex min-w-0 flex-col items-start gap-0.5 rounded-[3px] px-0.5 text-left disabled:cursor-default"
                               >
-                                <span className={`text-12 tabular-nums ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>
-                                  周{day.label}<span className="ml-1.5">{day.key.slice(8)}</span>
+                                <span className={`text-11 tabular-nums ${day.isToday ? "text-action-text" : "text-ink-muted"}`}>
+                                  周{day.label}
                                 </span>
-                                <span className="block h-1 w-full overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
-                                  <span className={`block h-full rounded-full ${day.isToday ? "bg-action" : "bg-line-strong group-enabled:group-hover:bg-action"}`} style={{ width: `${ratio ? Math.round((minutes / ratio) * 100) : 0}%` }} />
+                                <span className={`text-15 leading-[1.3] tabular-nums ${day.isToday ? "font-(--weight-section) text-ink" : "text-ink-secondary"}`}>
+                                  {day.key.slice(8)}
                                 </span>
-                                <span className={`text-12 tabular-nums ${minutes ? "text-ink-secondary" : "text-ink-muted"}`}>{minutes ? `${minutes}′` : "—"}</span>
+                                <span className={`text-11 tabular-nums ${minutes ? "text-ink" : "text-ink-muted"}`}>{minutes ? `${minutes}′` : "—"}</span>
                               </button>;
                             })}
                           </div>

@@ -237,8 +237,10 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
         maxLength={32} placeholder="按标签筛选" /></label>
       <ToolbarSpacer />
-      <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
-      <Button variant="ghost" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
+      {page?.items.length ? <>
+        <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
+        <Button variant="ghost" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
+      </> : null}
     </Toolbar>
     <p className="m-0 min-h-[22px] text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
@@ -268,30 +270,13 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState> : <div className="grid min-w-0 gap-8 py-7 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
-          <div className="min-w-0 max-w-[58ch]">
-            <h3 className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">收藏的资料会出现在这里</h3>
-            <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这项岗位时可以直接选用。</p>
-            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-              <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
-              <Button variant="link" type="button" onClick={() => open(undefined, false)}>写一条笔记</Button>
-            </div>
+        </EmptyState> : <div className="max-w-[58ch] py-8">
+          <h3 className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">收藏的资料会出现在这里</h3>
+          <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这项岗位时可以直接选用，成果里会保留出处。</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Button type="button" onClick={() => open(undefined, true)}>添加资料</Button>
+            <Button variant="link" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
           </div>
-          <ol className="m-0 grid list-none gap-0 border-t border-line-quiet p-0 lg:border-t-0 lg:border-l lg:pl-7">
-            {[
-              ["存下来", "链接、笔记或文件，都留在你的工作区。"],
-              ["标好分类", "按岗位方向、主题打标签，查找更快。"],
-              ["用到准备里", "生成方案时引用，成果里保留出处。"],
-            ].map(([title, detail], index) => (
-              <li key={title} className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3 last:border-b-0 lg:border-b-0 lg:py-2">
-                <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
-                <div className="min-w-0">
-                  <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>
-                  <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
         </div>) : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 p-4">
           <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>

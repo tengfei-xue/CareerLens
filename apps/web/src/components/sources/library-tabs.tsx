@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { normalizeTaskId } from "../../lib/task-session";
-import { SegmentedGroup, segmentedItemClass } from "../ui/segmented";
+import { tabBarGroupClass, tabBarItemClass } from "../ui/segmented";
 
 export type LearningSearchParams = { roleId?: string | string[]; draftId?: string | string[] };
 
@@ -21,8 +21,8 @@ export function learningResourcesHref(path: "/sources" | "/sources/saved", roleI
 export default function LibraryTabs({ saved = false, roleId, draftId }: {
   saved?: boolean; roleId?: string; draftId?: string;
 }) {
-  return <SegmentedGroup label="学习资料">
-    <Link className={segmentedItemClass(!saved)} href={learningResourcesHref("/sources", roleId, draftId)} aria-current={!saved ? "page" : undefined}>系统查找</Link>
-    <Link className={segmentedItemClass(saved)} href={learningResourcesHref("/sources/saved", roleId, draftId)} aria-current={saved ? "page" : undefined}>我的收藏</Link>
-  </SegmentedGroup>;
+  return <nav className={tabBarGroupClass} aria-label="学习资料">
+    <Link className={tabBarItemClass(!saved)} href={learningResourcesHref("/sources", roleId, draftId)} aria-current={!saved ? "page" : undefined}>系统查找</Link>
+    <Link className={tabBarItemClass(saved)} href={learningResourcesHref("/sources/saved", roleId, draftId)} aria-current={saved ? "page" : undefined}>我的收藏</Link>
+  </nav>;
 }

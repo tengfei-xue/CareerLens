@@ -104,7 +104,7 @@ export default function DeletionPreview() {
     }
   }
 
-  return <div className="mt-5">
+  return <div className="mt-4">
     <div className={DATA_ACTION}>
       <div className={DATA_ACTION_BODY}><strong>删除服务端个人数据</strong><p id="deletion-description">先查看当前工作区中属于你的数据和需要处理的事项。删除会在提交时再次检查任务和关联记录。</p></div>
       <Button variant="secondary" aria-describedby="deletion-description" aria-controls="deletion-preview" aria-expanded={Boolean(preview)} disabled={loading || deleting || Boolean(retryRequestId)} aria-busy={loading} onClick={check}>{loading ? "正在查询…" : error ? "重试查询" : preview ? "重新查询范围" : "查看删除范围"}</Button>
@@ -131,7 +131,7 @@ export default function DeletionPreview() {
         </div> : null}
       </> : null}
     </div>
-    <div ref={resultRef} tabIndex={-1} className="mt-5 flex min-w-0 flex-col gap-4 outline-none pt-4 border-t border-line-quiet [&_.notice]:m-0">
+    {receipt || deleting || deleteError || retryRequestId ? <div ref={resultRef} tabIndex={-1} className="mt-5 flex min-w-0 flex-col gap-4 outline-none pt-4 border-t border-line-quiet [&_.notice]:m-0">
       {receipt ? <div className={CLEAN_RESULT} role="status" aria-live="polite">
         <strong>个人数据已删除</strong>
         <p>本工作区内属于你的预览范围数据已清除。共享资料、浏览器记录、已下载文件和外部副本不在本次范围内。</p>
@@ -148,7 +148,7 @@ export default function DeletionPreview() {
         </div>
         <p><Link href="/research/history">查看并处理准备任务 →</Link></p>
       </div> : null}
-    </div>
+    </div> : null}
     <ConfirmDialog open={confirmed} title="确认删除本工作区个人数据？" confirmLabel="永久删除个人数据" danger busy={deleting} confirmDisabled={!acknowledged} onClose={() => setConfirmed(false)} onConfirm={() => void erase()}>
       <p>此操作会删除预览中列出的个人背景、岗位、准备计划、收藏、任务、补充回答、成果、记录、偏好和长期记忆；其他成员数据及共享资料原文件不受影响。</p>
       <p><strong>删除后无法恢复。</strong>操作会再次检查任务、模型请求、用量和关联记录；若状态已变化，将停止删除并说明原因。</p>

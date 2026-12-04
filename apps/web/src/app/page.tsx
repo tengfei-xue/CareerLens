@@ -115,7 +115,7 @@ export default function OverviewPage() {
 
       {overview ? (
         <div className="grid min-w-0 gap-7 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
-          <div className="grid min-w-0 gap-7">
+          <div className="grid min-w-0 gap-7 lg:grid-cols-2 lg:items-start">
           {waiting.length || waitingRest ? <section className="min-w-0" aria-labelledby="overview-inbox-heading">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line pb-2.5">
               <h2 className="m-0 text-15 font-(--weight-section) text-ink" id="overview-inbox-heading">等你决定</h2>

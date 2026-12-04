@@ -259,7 +259,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { title: "成果归档", detail: "报告与引用进入我的成果，可随时回看。" },
         ]}
       /> : null}
-      {rows.length || hasFilters || loading ? <div className="min-w-0">
+      {rows.length || hasFilters || loading ? <div className={resultsOnly ? "grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]" : "min-w-0"}>
       <Surface labelledBy="catalog-list-heading">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
           note={rows.length ? resultsOnly
@@ -379,6 +379,53 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           {cursor ? <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项</span> : null}
         </div> : null}
       </Surface>
+      {resultsOnly && rows.length ? (
+        <aside className="grid min-w-0 gap-4 xl:sticky xl:top-[calc(var(--topbar-height)+24px)]">
+          <section className="rounded-card border border-line bg-paper px-5 py-4">
+            <h2 className="m-0 text-13 font-(--weight-section) text-ink">成果概览</h2>
+            <dl className="m-0 mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+              <div>
+                <dt className="text-11 text-ink-muted">准备目标</dt>
+                <dd className="m-0 mt-0.5 text-20 tabular-nums font-(--weight-title) text-ink">{allResultGroups.length}</dd>
+              </div>
+              <div>
+                <dt className="text-11 text-ink-muted">成果份数</dt>
+                <dd className="m-0 mt-0.5 text-20 tabular-nums font-(--weight-title) text-ink">{rows.length}</dd>
+              </div>
+            </dl>
+            {deliverableCounts.size ? (
+              <ul className="m-0 mt-3 grid list-none gap-1.5 border-t border-line-quiet pt-3 p-0">
+                {[...deliverableCounts.entries()].map(([key, count]) => (
+                  <li key={key} className="flex items-baseline justify-between gap-3 text-12">
+                    <span className="min-w-0 text-ink-secondary">{deliverableLabels[key]}</span>
+                    <span className="flex-none tabular-nums text-ink-muted">{count}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+          <section className="rounded-card border border-line bg-paper px-5 py-4">
+            <h2 className="m-0 text-13 font-(--weight-section) text-ink">接下来</h2>
+            <ul className="m-0 mt-2 grid list-none gap-0 p-0">
+              <li className="border-t border-line-quiet first:border-t-0">
+                <Link className="flex items-baseline justify-between gap-3 py-2.5 text-13 text-ink no-underline hover:text-action" href="/preparation">
+                  准备计划<span className="text-11 text-ink-muted">安排练习</span>
+                </Link>
+              </li>
+              <li className="border-t border-line-quiet">
+                <Link className="flex items-baseline justify-between gap-3 py-2.5 text-13 text-ink no-underline hover:text-action" href="/research/history">
+                  准备任务<span className="text-11 text-ink-muted">查看进度</span>
+                </Link>
+              </li>
+              <li className="border-t border-line-quiet">
+                <Link className="flex items-baseline justify-between gap-3 py-2.5 text-13 text-ink no-underline hover:text-action" href="/roles">
+                  目标岗位<span className="text-11 text-ink-muted">换一个方向</span>
+                </Link>
+              </li>
+            </ul>
+          </section>
+        </aside>
+      ) : null}
       </div> : null}
     </>
   );

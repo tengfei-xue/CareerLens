@@ -91,13 +91,14 @@ export function SurfaceHead({ title, note, action, id }: { title: ReactNode; not
   );
 }
 
-export function Panel({ title, caption, headAction, children, surface = false, bodyFull = false, className }: {
+export function Panel({ title, caption, headAction, children, surface = false, bodyFull = false, bodyClassName, className }: {
   title?: ReactNode;
   caption?: ReactNode;
   headAction?: ReactNode;
   children: ReactNode;
   surface?: boolean;
   bodyFull?: boolean;
+  bodyClassName?: string;
   className?: string;
 }) {
   return (
@@ -111,7 +112,7 @@ export function Panel({ title, caption, headAction, children, surface = false, b
           {headAction}
         </div>
       ) : null}
-      <div className={cn("min-w-0", surface && "px-0")}>{children}</div>
+      <div className={cn("min-w-0", surface && "px-0", bodyClassName)}>{children}</div>
     </section>
   );
 }

@@ -34,6 +34,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       </details>
       <div className="flex items-center gap-2 text-14 max-md:gap-1 max-md:text-12"><Link className="text-inherit no-underline max-md:hidden" href="/admin/operations">管理员控制台</Link><span className="text-ink-muted max-md:hidden" aria-hidden="true">/</span><span>{current}</span></div>
       <span className="text-13 text-ink-secondary max-md:hidden">当前工作区</span>
-    </header><main className="mx-auto w-full max-w-(--measure-admin-page) flex-1 px-(--content-pad) pb-12 pt-6 max-lg:px-6 max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1}>{children}</main></div>
+    </header><main className="mx-auto flex w-full max-w-(--measure-admin-page) flex-1 flex-col min-h-[calc(100vh-2rem)] px-(--content-pad) pb-12 pt-6 max-lg:px-6 max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1}>{children}</main></div>
   </div>;
 }

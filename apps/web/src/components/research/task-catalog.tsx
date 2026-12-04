@@ -291,14 +291,14 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <p className="mt-1 mb-0 truncate text-12 leading-[1.6] text-ink-muted">{latest.goal}</p>
                   {latest.deliverables.length ? <p className="mt-1 mb-0 text-11 text-ink-muted">{latest.deliverables.map((item) => item === "gap_report" ? "岗位能力差距报告" : item === "skill_recommendations" ? "技能提升建议" : "面试准备清单").join(" · ")}</p> : null}
                 </div>
-                <div className="flex flex-none items-center gap-2">
+                <div className="flex flex-none items-center gap-2 whitespace-nowrap">
                   <StatusLabel value={latest.status} />
                   {latest.report_available && latest.report_revision !== null
                     ? <span className="text-11 tabular-nums text-ink-muted">v{latest.report_revision}</span> : null}
                 </div>
-                <div className="flex w-[150px] flex-none flex-col items-end gap-0.5 max-md:w-auto max-md:items-start">
+                <div className="flex w-[190px] flex-none flex-col items-end gap-0.5 whitespace-nowrap max-md:w-auto max-md:items-start">
                   <time className="text-12 tabular-nums text-ink-secondary">{formatPreferenceTime(latest.completed_at, timezone)}</time>
-                  <span className="text-11 tabular-nums text-ink-muted">{group.length > 1 ? `${group.length} 次生成` : "1 次生成"}</span>
+                  <span className="text-11 tabular-nums text-ink-muted">{group.length > 1 ? `共 ${group.length} 版` : "首次生成"}</span>
                 </div>
                 <Link className="inline-flex min-h-(--control-h) flex-none items-center text-13 font-(--weight-control) text-action no-underline hover:text-action-hover" href={href}>
                   {latest.report_available ? "阅读成果" : "任务详情"}
@@ -306,7 +306,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </div>
               {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
                     <summary className="cursor-pointer list-none px-5 py-2 text-12 text-ink-muted marker:content-none hover:text-ink max-md:px-4 [&::-webkit-details-marker]:hidden">
-                      查看此前 {group.length - 1} 次生成
+                      查看此前 {group.length - 1} 个版本
                     </summary>
                     <ul className="m-0 list-none px-5 pb-3 max-md:px-4">
                       {group.slice(1).map((row) => {

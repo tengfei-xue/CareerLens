@@ -245,27 +245,40 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <Button variant="secondary" type="button" onClick={() => startPolling(validId)}>继续查询</Button>
       ) : null}
 
-      <div className="grid min-w-0 grid-cols-1">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           {status?.status === "waiting_user" && !needsDecision ?
             <TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
               runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /> : null}
-          {showProgressFirst ? null : scope}
 
           <Panel title="执行阶段" caption="按服务端状态推导，不是事件流">
-            <ol className="m-0 grid list-none gap-x-6 gap-y-4 p-0 md:grid-cols-4">
-              {stages.map((stage) => (
-                <li className="grid min-w-0 content-start gap-1.5 border-t-2 border-line-quiet pt-3" data-state={stage.state} key={stage.key}>
-                  <span className="text-11 tabular-nums text-ink-muted" aria-hidden="true">{String(stages.indexOf(stage) + 1).padStart(2, "0")}</span>
-                  <h4 className="m-0 text-13 leading-normal text-ink">{stage.title}</h4>
-                  <p className="m-0 text-12 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{stage.note}</p>
-                </li>
-              ))}
+            <ol className="m-0 list-none p-0">
+              {stages.map((stage) => {
+                const done = stage.state === "done";
+                const active = stage.state === "current";
+                const blocked = stage.state === "blocked" || stage.state === "failed";
+                return (
+                  <li className="flex min-w-0 items-baseline gap-3 border-t border-line-quiet py-2.5 first:border-t-0" data-state={stage.state} key={stage.key}>
+                    <span
+                      className={`mt-1 size-1.5 flex-none rounded-full ${done ? "bg-action" : active ? "bg-warning" : blocked ? "bg-danger" : "bg-line-strong"}`}
+                      aria-hidden="true"
+                    />
+                    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                      <h4 className="m-0 text-13 leading-normal text-ink">{stage.title}</h4>
+                      <p className="m-0 min-w-0 flex-1 text-12 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{stage.note}</p>
+                    </div>
+                    <span className="flex-none text-11 text-ink-muted">{done ? "已完成" : active ? "进行中" : blocked ? "待处理" : "未开始"}</span>
+                  </li>
+                );
+              })}
             </ol>
           </Panel>
 
           <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
-          {showProgressFirst ? scope : null}
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-4">
+          {scope}
 
           {modelPlan ? (
             <details className="mt-0 rounded-card border border-line bg-paper px-5 pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3">
@@ -287,8 +300,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
               {status ? <div><dt className={META_DT}>错误分类</dt><dd className={META_DD}>{status.error_code ?? "无"}</dd></div> : null}
             </dl>
           </details>
-        </div>
-
+        </aside>
       </div>
     </div>
   );

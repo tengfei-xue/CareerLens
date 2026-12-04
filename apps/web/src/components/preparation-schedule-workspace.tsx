@@ -926,8 +926,8 @@ export default function PreparationScheduleWorkspace() {
                         ) : null}
                       </div>
                     ) : (
-                    <div className="grid min-w-0 gap-y-8">
-                      <div className="flex min-w-0 flex-col border-line-quiet py-4">
+                    <div className="flex min-w-0 flex-1 flex-col gap-y-8">
+                      <div className="flex min-w-0 flex-1 flex-col border-line-quiet py-4">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                           <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">
                             {tab === "today" ? "今天的安排" : tab === "future" ? "本周之后" : tab === "all" ? "全部安排" : "本周安排"}

@@ -67,22 +67,22 @@ export default function DiagnosticsPage() {
       actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button> : undefined} />
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
-      items.length === 0 ? <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
-        <Surface labelledBy="diagnostics-empty-heading">
+      items.length === 0 ? <div className="grid min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-stretch">
+        <Surface labelledBy="diagnostics-empty-heading" className="flex flex-1 flex-col">
           <SurfaceHead id="diagnostics-empty-heading" title="开始第一次诊断" note="选一个目标岗位，系统把岗位要求拆成一条条，与你已保存的经历逐条对照。" />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
             <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
             <Button variant="secondary" asChild><Link href="/roles">先看目标岗位</Link></Button>
             <span className="text-12 text-ink-muted">一份诊断通常需要几分钟，中途离开会保留进度。</span>
           </div>
-          <ol className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-0 border-t border-line-quiet p-0">
+          <ol className="m-0 flex flex-1 list-none flex-col border-t border-line-quiet p-0">
             {[
               ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
               ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
               ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
               ["转为准备", "确认后的缺口可直接生成面试准备方案。"],
             ].map(([title, detail], index) => (
-              <li key={title} className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-2.5">
+              <li key={title} className="grid flex-1 grid-cols-[22px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3">
                 <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
                 <div className="min-w-0">
                   <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>

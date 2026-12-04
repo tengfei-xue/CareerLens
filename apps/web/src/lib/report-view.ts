@@ -47,7 +47,8 @@ const PREPARATION_METHOD = "mb-6 text-13 text-ink-secondary";
 const PREPARATION_RESULT = "m-0 [scroll-margin-top:20px]";
 const PREPARATION_RESULT_HEADING = "flex items-baseline justify-between gap-4 border-b border-line pb-3 [&_h2]:m-0 [&_h2]:text-16 [&>span]:whitespace-nowrap [&>span]:text-12 [&>span]:text-ink-secondary max-md:flex-col max-md:items-start max-md:gap-1";
 const PREPARATION_ITEMS = "m-0 list-none p-0";
-const PREPARATION_ITEM = "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line-quiet py-5 last:border-b-0 [overflow-wrap:anywhere]";
+const PREPARATION_ITEM = "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line-quiet py-3 last:border-b-0 [overflow-wrap:anywhere]";
+const EXPRESSION_ITEM = "border-b border-line-quiet py-4 last:border-b-0 [overflow-wrap:anywhere]";
 const PREPARATION_REQUIREMENT = "flex min-w-0 items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
 const PREPARATION_LINE = "text-12 text-ink-secondary tabular-nums";
 const PREPARATION_BACKGROUND = "shrink-0 text-11 text-ink-muted max-md:ml-8";
@@ -55,8 +56,8 @@ const PREPARATION_ITEM_BODY = "min-w-0";
 const PREPARATION_BACKGROUND_TEXT = "mt-1.5 mb-3 text-12 leading-[1.6] text-ink-muted";
 const PREPARATION_GROUP = "mt-4 first:mt-0";
 const PREPARATION_GROUP_LABEL = "m-0 mb-1.5 text-11 font-(--weight-control) text-ink-muted";
-const PREPARATION_ACTIONS = "m-0 list-none p-0 text-13 leading-[1.75] [&_li+li]:mt-1.5";
-const PREPARATION_CHECK = "m-0 list-none p-0 text-13 leading-[1.75] [&_li+li]:mt-1.5 [&_li]:grid [&_li]:grid-cols-[14px_minmax(0,1fr)] [&_li]:gap-x-2.5";
+const PREPARATION_ACTIONS = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:mt-1";
+const PREPARATION_CHECK = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:mt-1 [&_li]:grid [&_li]:grid-cols-[14px_minmax(0,1fr)] [&_li]:gap-x-2.5";
 const PREPARATION_MATERIALS = "mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12 text-ink-secondary";
 const CITATION_QUOTE = "mt-2 min-w-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]";
 
@@ -223,32 +224,57 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
       requirements.set(item.requirement_line, entry);
     }
   }
-  return createElement("div", { className: PREPARATION_RESULTS },
-    createElement("section", { className: PREPARATION_RESULT, id: "preparation-gap_report", "aria-labelledby": "preparation-heading" },
-      sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
-      createElement("div", { className: PREPARATION_RESULT_HEADING },
-        createElement("h2", { id: "preparation-heading" }, "按岗位要求逐条准备"),
-        createElement("span", null, `${requirements.size} 项岗位要求`)),
-      createElement("ol", { className: PREPARATION_ITEMS }, [...requirements.values()].map(({ item, groups }) =>
-        createElement("li", { key: item.requirement_line },
-          createElement("article", { className: PREPARATION_ITEM },
-            createElement("span", { className: `${PREPARATION_LINE} pt-0.5` }, String(item.requirement_line).padStart(2, "0")),
-            createElement("div", { className: PREPARATION_ITEM_BODY },
-              createElement("div", { className: PREPARATION_REQUIREMENT },
-                createElement("h3", null, item.requirement),
-                createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
-              createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
-                ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}` : preparationBackgroundText(item)),
-              ...groups.map((group) => createElement("div", { key: group.kind, className: PREPARATION_GROUP },
-                createElement("p", { className: PREPARATION_GROUP_LABEL }, preparationOutputLabels[group.kind]),
-                createElement("ol", { className: group.kind === "interview_checklist" ? PREPARATION_CHECK : PREPARATION_ACTIONS },
-                  group.actions.map((action, index) => createElement("li", { key: index },
-                    group.kind === "interview_checklist"
-                      ? [createElement("span", { key: "box", className: "mt-[5px] block h-3 w-3 rounded-[2px] border border-line-strong", "aria-hidden": true }), createElement("span", { key: "text" }, action)]
-                      : action))))))))))),
-    createElement("details", { className: `${PREPARATION_METHOD} [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>ul]:m-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:leading-[1.6]` },
-      createElement("summary", null, "本次内容的生成方式与限制"),
-      createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item)))));
+  const requirementList = createElement("ol", { className: PREPARATION_ITEMS },
+    [...requirements.values()].map(({ item, groups }) =>
+      createElement("li", { key: item.requirement_line }, preparationRequirementItem(item, groups))));
+
+  const requirementSection = createElement("section", {
+    className: PREPARATION_RESULT,
+    id: "preparation-gap_report",
+    "aria-labelledby": "preparation-heading",
+  },
+    sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
+    createElement("div", { className: PREPARATION_RESULT_HEADING },
+      createElement("h2", { id: "preparation-heading" }, "按岗位要求逐条准备"),
+      createElement("span", null, `${requirements.size} 项岗位要求 · 点开查看练习`)),
+    requirementList);
+
+  const methodNote = createElement("details", {
+    className: `${PREPARATION_METHOD} [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>ul]:m-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:leading-[1.6]`,
+  },
+    createElement("summary", null, "本次内容的生成方式与限制"),
+    createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item))));
+
+  return createElement("div", { className: PREPARATION_RESULTS }, requirementSection, methodNote);
+}
+
+function preparationRequirementItem(
+  item: PreparationReportItem,
+  groups: Array<{ kind: PreparationReportSection["kind"]; actions: string[] }>,
+) {
+  return createElement("details", { className: "border-b border-line-quiet last:border-b-0 [&[open]_.req-chevron]:rotate-90" },
+    createElement("summary", { className: "grid cursor-pointer list-none grid-cols-[28px_minmax(0,1fr)_20px] items-baseline gap-x-4 py-3 marker:content-none [&::-webkit-details-marker]:hidden" },
+      createElement("span", { className: `${PREPARATION_LINE} pt-0.5` }, String(item.requirement_line).padStart(2, "0")),
+      createElement("span", { className: "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" },
+        createElement("h3", { className: "m-0 text-14 font-(--weight-section) leading-[1.5] text-ink" }, item.requirement),
+        createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
+      createElement("span", { className: "req-chevron flex-none text-14 text-ink-muted transition-transform" }, "›")),
+    createElement("article", { className: "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 pb-4" },
+      createElement("span", { "aria-hidden": true }),
+      createElement("div", { className: PREPARATION_ITEM_BODY },
+        createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
+          ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}`
+          : preparationBackgroundText(item)),
+        ...groups.map((group) => createElement("div", { key: group.kind, className: PREPARATION_GROUP },
+          createElement("p", { className: PREPARATION_GROUP_LABEL }, preparationOutputLabels[group.kind]),
+          createElement("ol", { className: group.kind === "interview_checklist" ? PREPARATION_CHECK : PREPARATION_ACTIONS },
+            group.actions.map((action, index) => createElement("li", { key: index },
+              group.kind === "interview_checklist"
+                ? [
+                  createElement("span", { key: "box", className: "mt-[5px] block h-3 w-3 rounded-[2px] border border-line-strong", "aria-hidden": true }),
+                  createElement("span", { key: "text" }, action),
+                ]
+                : action))))))));
 }
 
 /* One requirement block often shares a single source across every line. Listing
@@ -284,7 +310,7 @@ function interviewExpressionSection(value: InterviewExpressions) {
       createElement("h2", { id: "interview-expressions-heading" }, "把已有经历练成能说清楚的回答")),
     createElement("span", null, `围绕${value.role_title}`)),
   createElement("p", { className: PREPARATION_BACKGROUND_TEXT },
-    `围绕${value.role_title}，先核对原文，再按提纲补充自己的职责、取舍和结果。`),
+    `围绕${value.role_title}，先核对原文，再按提纲补充自己的职责、取舍和结果。展开一项开始练习。`),
   createElement("ol", { className: PREPARATION_ITEMS },
     value.outlines.map((outline) => createElement("li", { key: outline.kind },
       interviewExpressionItem(outline)))));
@@ -292,27 +318,31 @@ function interviewExpressionSection(value: InterviewExpressions) {
 
 function interviewExpressionItem(outline: InterviewExpressionOutline) {
   const label = interviewExpressionLabels[outline.kind];
-  return createElement("article", { className: PREPARATION_ITEM },
-    createElement("div", { className: PREPARATION_REQUIREMENT },
-      createElement("h3", null, label),
-      createElement("span", { className: PREPARATION_BACKGROUND },
-        outline.kind === "behavioral_answer" ? "对应岗位要求" : "个人表达")),
-    outline.requirement
-      ? createElement("p", { className: PREPARATION_BACKGROUND_TEXT },
-        createElement("strong", null, `要求 ${String(outline.requirement.line).padStart(2, "0")}`),
-        ` · ${outline.requirement.text}`)
-      : null,
-    outline.source
-      ? createElement("div", { className: PREPARATION_METHOD },
-        createElement("p", null,
-          createElement("strong", null, outline.source.origin === "profile" ? "个人背景原文" : "你的自述"),
-          ` · ${outline.source.label}`),
-        createElement("blockquote", { className: CITATION_QUOTE }, outline.source.excerpt))
-      : interviewExpressionEmptyState(outline.kind),
-    createElement("div", { className: PREPARATION_ITEM_BODY },
-      createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, "待练习内容"),
-      createElement("ol", { className: PREPARATION_ACTIONS },
-        outline.prompts.map((prompt, index) => createElement("li", { key: index }, prompt)))));
+  return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90` },
+    createElement("summary", { className: "grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_20px] items-baseline gap-x-4 marker:content-none [&::-webkit-details-marker]:hidden" },
+      createElement("span", { className: "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" },
+        createElement("h3", { className: "m-0 text-14 font-(--weight-section) text-ink" }, label),
+        createElement("span", { className: PREPARATION_BACKGROUND },
+          outline.kind === "behavioral_answer" ? "对应岗位要求" : "个人表达"),
+        createElement("span", { className: "text-11 text-ink-muted" }, `${outline.prompts.length} 条练习提示`)),
+      createElement("span", { className: "expr-chevron flex-none text-14 text-ink-muted transition-transform" }, "›")),
+    createElement("article", { className: "mt-2" },
+      outline.requirement
+        ? createElement("p", { className: PREPARATION_BACKGROUND_TEXT },
+          createElement("strong", null, `要求 ${String(outline.requirement.line).padStart(2, "0")}`),
+          ` · ${outline.requirement.text}`)
+        : null,
+      outline.source
+        ? createElement("div", { className: PREPARATION_METHOD },
+          createElement("p", null,
+            createElement("strong", null, outline.source.origin === "profile" ? "个人背景原文" : "你的自述"),
+            ` · ${outline.source.label}`),
+          createElement("blockquote", { className: CITATION_QUOTE }, outline.source.excerpt))
+        : interviewExpressionEmptyState(outline.kind),
+      createElement("div", { className: PREPARATION_ITEM_BODY },
+        createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, "待练习内容"),
+        createElement("ol", { className: PREPARATION_ACTIONS },
+          outline.prompts.map((prompt, index) => createElement("li", { key: index }, prompt))))));
 }
 
 function interviewExpressionEmptyState(kind: InterviewExpressionKind) {

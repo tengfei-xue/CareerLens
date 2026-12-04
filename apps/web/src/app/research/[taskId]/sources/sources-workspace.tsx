@@ -5,7 +5,7 @@ import Link from "../../../../components/research/task-history-link";
 import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
 import { Panel } from "../../../../components/ui/page-header";
-import StatusLabel, { CapabilityGap } from "../../../../components/ui/status";
+import { CapabilityGap } from "../../../../components/ui/status";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import { fetchResearchReport, type ResearchReport } from "../../../../lib/research-api";
 import { evidenceForClaim } from "../../../../lib/report-view";
@@ -14,6 +14,17 @@ import { Button } from "../../../../components/ui/shadcn";
 
 const FLOW = "grid min-w-0 gap-5 *:min-w-0";
 const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
+
+function plainText(value: string): string {
+  return value
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/[*_`~]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 type SourceGroup = {
   key: string;
@@ -37,9 +48,9 @@ function groupSources(report: ResearchReport): SourceGroup[] {
       group.chunks += 1;
       group.claims.push({
         index: index + 1,
-        text: claim.text,
+        text: plainText(claim.text),
         claimId: claim.id,
-        quote: citation.quote,
+        quote: plainText(citation.quote),
         sameAsClaim,
         line,
       });
@@ -97,7 +108,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
-          {report ? <StatusLabel label={`${groups.length} 个来源 · ${totalChunks} 条引用`} tone="blue" /> : null}
+          {report ? <span className="text-12 tabular-nums text-ink-muted">{groups.length} 个来源 · {totalChunks} 条引用</span> : null}
           <Button variant="secondary" asChild className="max-md:w-full"><Link href={`/research/${validId}/report`}>返回报告</Link></Button>
         </div>
       </header>
@@ -130,11 +141,27 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
                   <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link>
                   <span className="text-12 tabular-nums text-ink-muted">{claim.line ?? "未提供行号"}</span>
                 </div>
-                <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
+                {claim.text.length > 160 ? (
+                  <details className="mt-1.5">
+                    <summary className="cursor-pointer list-none marker:content-none [&::-webkit-details-marker]:hidden">
+                      <span className="line-clamp-2 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</span>
+                      <span className="mt-1 block text-11 text-action">展开结论全文</span>
+                    </summary>
+                    <p className="m-0 mt-2 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
+                  </details>
+                ) : (
+                  <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
+                )}
                 {claim.sameAsClaim ? (
                   <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">原文与结论一致，未单独摘录。</p>
                 ) : claim.quote ? (
-                  <blockquote className="m-0 mt-2 max-h-[160px] overflow-auto border-l-2 border-line-strong pl-3 text-12 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{claim.quote}</blockquote>
+                  <details className="mt-2 border-l-2 border-line-strong pl-3">
+                    <summary className="cursor-pointer list-none text-12 leading-[1.6] text-ink-secondary marker:content-none [&::-webkit-details-marker]:hidden">
+                      <span className="line-clamp-2 [overflow-wrap:anywhere]">{claim.quote}</span>
+                      <span className="mt-1 block text-11 text-action">展开原文</span>
+                    </summary>
+                    <blockquote className="m-0 mt-2 max-h-[220px] overflow-auto text-12 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{claim.quote}</blockquote>
+                  </details>
                 ) : (
                   <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">来源未返回原文片段。</p>
                 )}

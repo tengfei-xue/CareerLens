@@ -99,6 +99,7 @@ export default function PreparationScheduleWorkspace() {
   const [finishing, setFinishing] = useState<ScheduleItem | null>(null);
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const currentRoleContext = roleId && roleContext && roleContextMatches(roleId, roleContext) ? roleContext : null;
   const roleFocus: RoleFocus | null = currentRoleContext
     ? {
@@ -875,34 +876,64 @@ export default function PreparationScheduleWorkspace() {
                               {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
                             </span>
                           </div>
-                          {config ? (
+                          {config && queueItems.length ? (
                             <span className="text-12 tabular-nums text-ink-muted">
-                              每周可投入 {config.weekly_minutes} 分钟 · 每天 {config.daily_minutes} 分钟
+                              每天 {config.daily_minutes} 分钟 · 排完约需{" "}
+                              {Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1)} 天
                             </span>
                           ) : null}
                         </div>
                         {queueItems.length ? (
                           <ul className="m-0 list-none p-0">
-                            {queueGroups.map((group) => (
-                              <li key={group.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-8 border-b border-line-quiet py-3.5 last:border-b-0">
-                                <p className="m-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{group.title}</p>
-                                <div className="flex flex-none items-baseline divide-x divide-line-quiet">
-                                  {group.kinds.map(({ label, item }) => (
-                                    <button
-                                      key={item.id}
-                                      type="button"
-                                      disabled={busy}
-                                      onClick={() => edit(item)}
-                                      className="inline-flex items-baseline gap-1 px-3 text-13 text-ink-secondary transition-colors first:pl-0 last:pr-0 hover:text-action disabled:opacity-50"
-                                      title={`${label} · ${item.title}，${item.estimated_minutes} 分钟`}
-                                    >
-                                      {label}
-                                      <span className="text-11 tabular-nums text-ink-muted">{item.estimated_minutes}′</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </li>
-                            ))}
+                            {queueGroups.map((group) => {
+                              const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
+                              const open = expandedGroup === group.key;
+                              return (
+                                <li key={group.key} className="border-b border-line-quiet last:border-b-0">
+                                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-2.5">
+                                    <p className="m-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{group.title}</p>
+                                    <div className="flex flex-none items-center gap-4">
+                                      <span className="text-12 tabular-nums text-ink-muted">
+                                        {group.kinds.length > 1 ? `${group.kinds.length} 项 · ` : ""}
+                                        {groupMinutes} 分钟
+                                      </span>
+                                      {group.kinds.length === 1 ? (
+                                        <Button variant="quiet" size="sm" disabled={busy} onClick={() => edit(group.kinds[0]!.item)}>
+                                          安排
+                                        </Button>
+                                      ) : (
+                                        <Button
+                                          variant="quiet"
+                                          size="sm"
+                                          disabled={busy}
+                                          aria-expanded={open}
+                                          onClick={() => setExpandedGroup(open ? null : group.key)}
+                                        >
+                                          {open ? "收起" : "选择练习"}
+                                          <Icon name="chevron" size={12} className={open ? "rotate-90 transition-transform" : "transition-transform"} />
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {open ? (
+                                    <div className="mb-3 flex flex-wrap items-center gap-2 pl-0">
+                                      {group.kinds.map(({ label, item }) => (
+                                        <button
+                                          key={item.id}
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() => edit(item)}
+                                          className="inline-flex cursor-pointer items-baseline gap-1.5 rounded-control border border-line px-2.5 py-1.5 text-13 text-ink-secondary transition-colors hover:border-action hover:text-action disabled:opacity-50"
+                                        >
+                                          {label}
+                                          <span className="text-11 tabular-nums text-ink-muted">{item.estimated_minutes}′</span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </li>
+                              );
+                            })}
                           </ul>
                         ) : (
                           <div className="py-6">
@@ -913,17 +944,6 @@ export default function PreparationScheduleWorkspace() {
                             </Button>
                           </div>
                         )}
-                        {queueItems.length && config ? (
-                          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-line-quiet py-3">
-                            <span className="text-12 tabular-nums text-ink-muted">
-                              按每天 {config.daily_minutes} 分钟，排完这 {queueItems.length} 项约需{" "}
-                              {Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1)} 天
-                            </span>
-                            <Button variant="quiet" size="sm" disabled={busy} onClick={() => updateAvailability(config)}>
-                              调整可投入时间
-                            </Button>
-                          </div>
-                        ) : null}
                       </div>
                     ) : (
                     <div className="flex min-w-0 flex-1 flex-col gap-y-8">

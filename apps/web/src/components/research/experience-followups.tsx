@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { EXPERIENCE_FOLLOWUP_PREFIX } from "../../lib/experience-followups";
 import type { ResearchReport } from "../../lib/research-api";
 import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, RoleApiError } from "../../lib/roles-api";
 import { Button } from "../ui/shadcn";
 
-const PREFIX = "经历追问：";
+const PREFIX = EXPERIENCE_FOLLOWUP_PREFIX;
 
 export default function ExperienceFollowups({ taskId, report }: { taskId: string; report: ResearchReport }) {
   const router = useRouter();

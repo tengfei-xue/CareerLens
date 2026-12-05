@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import ExperienceFollowups from "../../../../components/research/experience-followups";
+import { experienceFollowupsAvailable } from "../../../../lib/experience-followups";
 import { flushSync } from "react-dom";
 import Link, { useTaskHistoryNavigation } from "../../../../components/research/task-history-link";
 import { learningResourcesHref } from "../../../../components/sources/library-tabs";
@@ -111,7 +112,9 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         report={report}
         onOpenEvidence={setOpenClaim}
         onExport={setExportFormat}
-        preparationAction={<Button asChild><a href="#experience-followups-section">补充经历，生成新版</a></Button>}
+        preparationAction={experienceFollowupsAvailable(report)
+          ? <Button asChild><a href="#experience-followups-section">补充经历，生成新版</a></Button>
+          : undefined}
         secondaryActions={<div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-12 text-ink-secondary">
           <ReportPlanAction key={validId} taskId={validId} />
           <PreviousReportLink taskId={validId} report={report} />

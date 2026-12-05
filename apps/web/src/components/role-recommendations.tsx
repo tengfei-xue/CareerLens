@@ -348,7 +348,8 @@ export default function RoleRecommendations({
         </div>
       </div>
     </Surface> : null}
-    {intent?.status === "confirmed" && target ? <Surface labelledBy="nowcoder-recommendations-title">
+    {intent?.status === "confirmed" && target ? <div className="grid min-w-0 gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_260px] xl:items-start">
+    <Surface labelledBy="nowcoder-recommendations-title">
       <SurfaceHead id="nowcoder-recommendations-title" title="牛客公开岗位"
         note={target ? `按“${target}”${city ? ` · ${city}` : ""}查找。` : "确认求职方向后自动查找公开岗位。"}
         action={<Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
@@ -360,10 +361,6 @@ export default function RoleRecommendations({
           <FilterSelect label="岗位地区" value={location} onChange={(value) => { setLocation(value); filterChanged(); }} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
           <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个岗位</span>
         </> : null}
-        <span className="ml-auto flex flex-none items-center gap-2 text-12 text-ink-muted">
-          <span className={`size-1.5 rounded-full ${nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
-          {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
-        </span>
       </div>
       {currentRunActive ? <div className={NOTICE} role="status">
         <strong className="block mb-1 font-semibold">牛客岗位正在后台查找</strong>
@@ -404,7 +401,40 @@ export default function RoleRecommendations({
         来自最近一次成功查找 · 职位状态以牛客原页为准
         {latestRun?.status === "partial" ? <span className="tabular-nums">· 本次可读 {latestRun.scanned_count} / 未读 {latestRun.skipped_count}</span> : null}
       </p> : null}
-    </Surface> : null}
+    </Surface>
+    <aside className="flex min-w-0 flex-col gap-4 border-t border-line pt-4 xl:border-t-0 xl:pt-0" aria-label="本次查找范围">
+      <div className="flex items-center gap-2 text-12 text-ink-muted">
+        <span className={`size-1.5 rounded-full ${nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
+        {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
+      </div>
+      <dl className="m-0 grid gap-3">
+        <div className="min-w-0 border-b border-line-quiet pb-3">
+          <dt className="text-11 text-ink-muted">查找方向</dt>
+          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{target}</dd>
+        </div>
+        <div className="min-w-0 border-b border-line-quiet pb-3">
+          <dt className="text-11 text-ink-muted">城市</dt>
+          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink">{city || "不限"}</dd>
+        </div>
+        <div className="min-w-0 border-b border-line-quiet pb-3">
+          <dt className="text-11 text-ink-muted">来源</dt>
+          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink">牛客公开岗位</dd>
+        </div>
+        <div className="min-w-0 border-b border-line-quiet pb-3">
+          <dt className="text-11 text-ink-muted">上次成功查找</dt>
+          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink tabular-nums">{nowcoder?.last_success_at ? new Date(nowcoder.last_success_at).toLocaleString("zh-CN") : "尚无记录"}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-11 text-ink-muted">本次读取</dt>
+          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink tabular-nums">
+            {latestRun?.status === "partial" ? `可读 ${latestRun.scanned_count} · 未读 ${latestRun.skipped_count}` : nowcoder?.status === "available" ? `${records.length} 个岗位` : "尚未完成"}
+          </dd>
+        </div>
+      </dl>
+      <Button variant="secondary" size="sm" className="w-fit" asChild><Link href="/roles?view=saved">我的岗位</Link></Button>
+      <p className="m-0 text-11 leading-[1.6] text-ink-muted">推荐只展示最近一次成功查找的结果，职位是否仍在招聘以牛客原页为准。</p>
+    </aside>
+    </div> : null}
     {preview ? <SideDrawer
       open
       title={preview.title}

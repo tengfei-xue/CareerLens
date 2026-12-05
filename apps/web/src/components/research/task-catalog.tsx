@@ -63,7 +63,6 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
       {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
           <Link className="min-w-0 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
-          <span className="flex-none font-mono text-11 tabular-nums text-ink-muted" title={draft.id}>#{draft.id.slice(0, 8)}</span>
         </div>
         <time className="flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</time>
         <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
@@ -170,8 +169,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     return [...groups.values()];
   })();
   const resultGroups = expanded ? allResultGroups : allResultGroups.slice(0, PREVIEW_COUNT);
-  const shownTasks = expanded ? rows : rows.slice(0, PREVIEW_COUNT);
-  const hiddenTasks = rows.length - shownTasks.length;
+  const hiddenTasks = allResultGroups.length - resultGroups.length;
   const deliverableLabels: Record<PreparationDeliverable, string> = {
     gap_report: "岗位能力差距报告",
     skill_recommendations: "技能提升建议",
@@ -344,34 +342,54 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             </li>;
           })}
         </ul> : null}
-        {rows.length && !resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">{shownTasks.map((row) => {
-          const kindLabel = row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
-          const title = row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : kindLabel;
-          const actionHref = row.report_available
-            ? taskLink(`/research/${row.task_id}/report`)
-            : row.status === "failed"
-              ? taskLink(`/research/${row.task_id}/recovery`)
-              : taskLink(`/research/${row.task_id}`);
-          const actionLabel = row.report_available
+        {rows.length && !resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">{resultGroups.map((group) => {
+          const latest = group[0];
+          const kindLabel = latest.task_kind === "interview_preparation" ? "面试准备" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
+          const title = latest.role_title ? `${latest.role_title}${latest.role_company ? ` · ${latest.role_company}` : ""}` : kindLabel;
+          const actionHref = latest.report_available
+            ? taskLink(`/research/${latest.task_id}/report`)
+            : latest.status === "failed"
+              ? taskLink(`/research/${latest.task_id}/recovery`)
+              : taskLink(`/research/${latest.task_id}`);
+          const actionLabel = latest.report_available
             ? "查看成果"
-            : row.status === "failed" ? "中断与恢复" : "任务详情";
-          return <li key={row.task_id} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
+            : latest.status === "failed" ? "中断与恢复" : "任务详情";
+          return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
           <div className="grid min-w-0 content-start gap-3 py-4">
             <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${row.task_id}`)} title={`${title}｜${row.goal}`}>{title}</Link>
+                  <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
                   <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
-                  <StatusLabel value={row.status} />
+                  <StatusLabel value={latest.status} />
+                  {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 次</span> : null}
                 </div>
-                <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{row.goal}</p>
+                <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>
               </div>
               <div className="flex flex-none items-center gap-4">
-                <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
+                <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.created_at, timezone)}</time>
                 <Button variant="secondary" size="sm" asChild><Link href={actionHref}>{actionLabel}</Link></Button>
               </div>
             </div>
           </div>
+          {group.length > 1 ? <details className="border-t border-line-quiet">
+            <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
+              展开历史记录
+            </summary>
+            <ul className="m-0 list-none pb-2">
+              {group.slice(1).map((row) => {
+                const rowHref = row.report_available
+                  ? taskLink(`/research/${row.task_id}/report`)
+                  : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
+                return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-1.5">
+                  <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
+                  <StatusLabel value={row.status} />
+                  <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
+                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                </li>;
+              })}
+            </ul>
+          </details> : null}
           </li>;
         })}</ul> : null}
         {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks) > 0 || cursor ? <div className="flex flex-wrap items-center gap-4 border-t border-line-quiet py-3">
@@ -382,7 +400,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           }}>
             {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早版本" : "加载更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
           </Button>
-          <span className="text-12 tabular-nums text-ink-muted">已显示 {resultsOnly ? resultGroups.length : shownTasks.length} {resultsOnly ? "组" : "项"}{cursor ? "，还有更多" : ""}</span>
+          <span className="text-12 tabular-nums text-ink-muted">已显示 {resultGroups.length} 组{cursor ? "，还有更多" : ""}</span>
         </div> : null}
       </Surface>
       </> : null}

@@ -282,7 +282,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         ]}
       /> : null}
       {rows.length || hasFilters || loading ? <>
-      <Surface labelledBy="catalog-list-heading" className="flex flex-1 flex-col">
+      <Surface labelledBy="catalog-list-heading" className="flex flex-col">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
           note={rows.length && cursor ? (resultsOnly ? "可继续加载更早的版本" : "可继续加载更早的任务") : undefined} />
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
@@ -290,7 +290,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link></Button>}>
           {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "任务生成的内容会出现在这里；部分成果会保留其覆盖范围说明。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
-        {rows.length && resultsOnly ? <ul className="m-0 flex flex-1 list-none flex-col p-0">
+        {rows.length && resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">
           {resultGroups.map((group) => {
             const latest = group[0];
             const kindLabel = latest.task_kind === "interview_preparation" ? "面试准备" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
@@ -298,7 +298,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             const href = latest.report_available
               ? taskLink(`/research/${latest.task_id}/report`)
               : taskLink(`/research/${latest.task_id}`);
-            return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-1 flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
+            return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
               <div className="grid min-w-0 content-start gap-3 py-4">
                 <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
                   <div className="min-w-0 flex-1">
@@ -344,7 +344,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             </li>;
           })}
         </ul> : null}
-        {rows.length && !resultsOnly ? <ul className="m-0 flex flex-1 list-none flex-col p-0">{shownTasks.map((row) => {
+        {rows.length && !resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">{shownTasks.map((row) => {
           const kindLabel = row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
           const title = row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : kindLabel;
           const actionHref = row.report_available
@@ -355,7 +355,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           const actionLabel = row.report_available
             ? "查看成果"
             : row.status === "failed" ? "中断与恢复" : "任务详情";
-          return <li key={row.task_id} className="group flex flex-1 flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
+          return <li key={row.task_id} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
           <div className="grid min-w-0 content-start gap-3 py-4">
             <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0 flex-1">

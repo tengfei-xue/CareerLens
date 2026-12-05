@@ -109,8 +109,8 @@ export default function DiagnosticsPage() {
           </div>
         </Surface>
       </div> :
-      <div className="flex min-w-0 flex-col gap-5">
-      <Surface labelledBy="diagnostics-table-heading" className="flex flex-col">
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <Surface labelledBy="diagnostics-table-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 py-3">
           <span className="text-13 font-(--weight-section)" id="diagnostics-table-heading">全部诊断</span>
           <span className="ml-auto text-12 text-ink-muted">{items.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${items.length} 条`}</span>
@@ -130,18 +130,18 @@ export default function DiagnosticsPage() {
         </div> : null}
         {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
       </Surface>
-      <section className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2 border-t border-line pt-4" aria-label="从已保存的岗位开始">
-        <h2 className="m-0 text-13 font-(--weight-section) text-ink">从已保存的岗位开始</h2>
-        {roles.length ? <ul className="m-0 flex min-w-0 flex-1 list-none flex-wrap items-baseline gap-x-5 gap-y-1 p-0">
-          {roles.slice(0, 6).map((role) => <li className="min-w-0" key={role.id}>
-            <Link className="inline-flex min-w-0 items-baseline gap-1.5 text-13 text-ink-secondary no-underline hover:text-action" href={"/roles/" + encodeURIComponent(role.id)}>
-              <span className="[overflow-wrap:anywhere]">{role.title}</span>
-              {role.company ? <span className="text-11 text-ink-muted">{role.company}</span> : null}
+      <Surface labelledBy="diagnostics-roles-heading" className="min-w-0">
+        <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始" note="选一个岗位直接进入对照"
+          action={<Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>} />
+        {roles.length ? <ul className="m-0 list-none p-0">
+          {roles.slice(0, 8).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
+            <Link className="block min-w-0 py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
+              <span className="block text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
+              <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "已保存岗位"}</span>
             </Link>
           </li>)}
-        </ul> : <p className="m-0 flex-1 text-12 text-ink-muted">还没有保存的岗位。先到目标岗位页添加一个，之后就能在这里直接对照。</p>}
-        <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理岗位</Link>
-      </section>
+        </ul> : <p className="m-0 py-3 text-12 leading-[1.7] text-ink-muted">还没有保存的岗位。先到目标岗位页添加一个，之后就能在这里直接对照。</p>}
+      </Surface>
       </div>}
     </div>
   </div>;

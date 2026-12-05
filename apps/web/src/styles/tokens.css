@@ -46,12 +46,12 @@
 
   /* Color — sidebar: same paper as the page, separated by a hairline. The
      navigation should read as an index of the document, not a second app. */
-  --color-sidebar: #fbfbfc;
+  --color-sidebar: #f5f5f6;
   --color-sidebar-ink: #26282d;
   --color-sidebar-muted: #6b6f78;
-  --color-sidebar-active: #ececef;
-  --color-sidebar-hover: #f2f2f4;
-  --color-sidebar-line: #e4e4e7;
+  --color-sidebar-active: #ffffff;
+  --color-sidebar-hover: #ebebed;
+  --color-sidebar-line: #e2e2e5;
 
   /* Accent pill */
   --color-mint: #e8f2ed;

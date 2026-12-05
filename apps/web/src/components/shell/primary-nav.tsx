@@ -8,8 +8,8 @@ import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, WORKSPACE, type 
 
 export { currentNavItem, PRIMARY_NAV } from "./navigation";
 
-const NAV_LINK = "flex min-h-8 items-center gap-2.5 rounded-control px-2.5 text-13 !text-sidebar-ink no-underline transition-colors hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:font-(--weight-section) max-lg:min-h-8 max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-sidebar-muted aria-[current=page]:[&_svg]:text-action";
-const NEW_LINK = "mb-5 flex min-h-9 items-center gap-2.5 rounded-control bg-action-tint px-2.5 text-13 font-(--weight-control) !text-action-text no-underline transition-colors hover:bg-action-tint-strong hover:!text-action-text aria-[current=page]:bg-action-tint-strong max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-action";
+const NAV_LINK = "flex min-h-9 items-center gap-2.5 rounded-control px-2.5 text-13 !text-sidebar-ink no-underline transition-colors hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:font-(--weight-section) aria-[current=page]:text-ink aria-[current=page]:shadow-[0_1px_2px_rgb(20_23_26/6%)] max-lg:min-h-8 max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-sidebar-muted aria-[current=page]:[&_svg]:text-action";
+const NEW_LINK = "mb-4 flex min-h-9 items-center gap-2.5 rounded-control bg-action-tint px-2.5 text-13 font-(--weight-control) !text-action-text no-underline transition-colors hover:bg-action-tint-strong hover:!text-action-text aria-[current=page]:bg-action-tint-strong max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-action";
 
 export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { pathname: string; pendingPlanPath?: string | null; onNavigate?: () => void }) {
   const active = currentNavItem(pathname, pendingPlanPath)?.href;
@@ -28,7 +28,7 @@ export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { 
       {itemLink(WORKSPACE)}
       {NAV_GROUPS.map((group) => (
         <section className="flex w-full flex-col gap-px max-lg:w-auto" key={group.label} aria-label={group.label}>
-          <p className="mx-2.5 mt-5 mb-1.5 text-11 font-(--weight-control) tracking-[0.04em] text-sidebar-muted max-lg:hidden max-md:block">{group.label}</p>
+          <p className="mx-2.5 mt-6 mb-1.5 text-11 font-(--weight-section) tracking-[0.06em] text-sidebar-muted max-lg:hidden max-md:block">{group.label}</p>
           {group.items.map((item) => itemLink(item))}
         </section>
       ))}

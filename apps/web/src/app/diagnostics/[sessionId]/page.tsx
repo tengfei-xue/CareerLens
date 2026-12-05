@@ -61,14 +61,14 @@ const priorityLabels: Record<string, string> = {
   unspecified: "未说明",
 };
 
-const ITEM = "min-w-0 border-t border-line-quiet py-5 first:border-t-0 first:pt-5";
+const ITEM = "min-w-0 border-t border-line-quiet py-4 first:border-t-0 first:pt-4";
 const ITEM_HEAD = "flex flex-wrap items-start justify-between gap-x-4 gap-y-2";
 const QUOTE = "my-3 border-l-2 border-l-line-strong pl-4 text-13 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]";
 const TRACE = "m-0 max-w-[72ch] text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]";
 const PROSE = "m-0 max-w-[72ch] text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]";
 const UNKNOWN = "m-0 border-l-2 border-l-ink-muted pl-3 text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]";
 const EVIDENCE_LIST = "m-0 mt-2 list-disc pl-5 text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]";
-const EDIT = "m-0 mt-4 grid min-w-0 gap-3 border-0 p-0";
+const EDIT = "m-0 grid min-w-0 gap-3 border-0 p-0 pt-3";
 const CHECK = "flex w-fit cursor-pointer items-center gap-2 text-13 [&>input]:m-0 [&>input]:size-[18px] [&>input]:accent-action";
 
 export default function DiagnosticSessionPage() {
@@ -141,6 +141,8 @@ export default function DiagnosticSessionPage() {
             <summary>定位信息</summary>
             <p className={TRACE}>要求编号 <span className="font-mono">{req.requirement_id}</span> · 岗位证据 {req.job_evidence.evidence_id} · JD 第 {req.job_evidence.line_start} 行</p>
           </details>
+          <details className="disclosure mt-2">
+            <summary>修改此项</summary>
           <fieldset disabled={!editable || busy || stale} className={EDIT}>
             <div className="field"><label htmlFor={req.requirement_id + "-text"}>审阅后的要求</label><textarea id={req.requirement_id + "-text"} maxLength={500} value={value.normalized_text} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], normalized_text: e.target.value } }))} /></div>
             <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1"><div className="field"><label htmlFor={req.requirement_id + "-category"}>类别</label><select id={req.requirement_id + "-category"} value={value.category} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], category: e.target.value } }))}>{categories.map(x => <option key={x} value={x}>{categoryLabels[x]}</option>)}</select></div>
@@ -148,6 +150,7 @@ export default function DiagnosticSessionPage() {
             <label className={CHECK}><input type="checkbox" checked={value.decision === "excluded"} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], decision: e.target.checked ? "excluded" : "accepted", exclusion_reason: e.target.checked ? "用户审阅后排除该项" : null } }))} />排除该要求</label>
             {value.extraction_status !== "extracted" && <p className="notice">此项保留语义不确定性：{req.unknowns.join("；")}</p>}
           </fieldset>
+          </details>
         </article>;
       })}
       {session.review.requirements.length === 0 && <p className="notice">没有抽取到可审阅要求，本次尚不能进入诊断执行。</p>}

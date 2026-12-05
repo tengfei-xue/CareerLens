@@ -9,7 +9,7 @@ import { EmptyState, ErrorNotice, LoadingRegion } from "./ui/states";
 import Icon from "./ui/icon";
 import { Button } from "./ui/shadcn";
 import { WeekdayPicker } from "./ui/weekday-picker";
-import { tabBarGroupClass, tabBarItemClass } from "./ui/segmented";
+import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
 import { TIMEZONES } from "../lib/preferences-api";
 import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, scheduleWeekMinutes, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
@@ -805,9 +805,9 @@ export default function PreparationScheduleWorkspace() {
           {config || !isEmptyPlan ? (
             <>
               {!isEmptyPlan ? (
-                <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-6 gap-y-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
                   <div
-                    className={tabBarGroupClass}
+                    className={segmentedGroupClass}
                     role="tablist"
                     aria-label="计划时间范围"
                     onKeyDown={(event) => {
@@ -828,12 +828,12 @@ export default function PreparationScheduleWorkspace() {
                         aria-selected={tab === value}
                         aria-controls="schedule-actions"
                         tabIndex={tab === value ? 0 : -1}
-                        className={tabBarItemClass(tab === value, "cursor-pointer")}
+                        className={segmentedItemClass(tab === value, "cursor-pointer")}
                         onClick={() => selectTab(value)}
                       >
                         {label}
                         {value === "pending" && pending > 0 ? (
-                          <span className={`text-11 tabular-nums ${tab === value ? "text-ink-secondary" : "text-ink-muted"}`}>
+                          <span className="text-11 tabular-nums text-ink-muted">
                             {pending}
                           </span>
                         ) : null}

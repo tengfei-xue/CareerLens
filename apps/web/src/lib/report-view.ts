@@ -505,13 +505,33 @@ function citationBlock(citation: Citation, sameAsClaim: boolean) {
 }
 
 function citationQuote(quote: string) {
-  if (quote.length <= 400) return createElement("p", { className: CITATION_QUOTE }, quote);
-  const preview = quote.split("\n").slice(0, 3).join("\n").slice(0, 320).trim();
+  const readable = readableQuote(quote);
+  if (readable.length <= 400) return createElement("p", { className: CITATION_QUOTE }, readable);
+  const preview = readable.split("\n").slice(0, 3).join("\n").slice(0, 320).trim();
   return createElement("div", { className: "mt-2 min-w-0" },
     createElement("p", { className: `${CITATION_QUOTE} mt-0` }, `${preview}…`),
     createElement("details", { className: CLAIM_FOLD },
-      createElement("summary", null, `展开原文（${quote.length} 字符）`),
-      createElement("p", { className: CITATION_QUOTE }, quote)));
+      createElement("summary", null, `展开原文（${readable.length} 字符）`),
+      createElement("p", { className: CITATION_QUOTE }, readable)));
+}
+
+// Source excerpts often arrive as raw README/Markdown: badge images, bare URLs
+// and tables. Strip the markup for reading here so the quote starts with prose;
+// the stored citation and exported evidence stay unchanged.
+export function readableQuote(value: string): string {
+  const cleaned = value
+    .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/<img[^>]*>/gi, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/^\s*\|?[\s:|-]{6,}\|?\s*$/gm, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return cleaned || value.trim();
 }
 
 function outlineText(text: string): string {

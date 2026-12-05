@@ -984,7 +984,7 @@ export default function PreparationScheduleWorkspace() {
                               {weekAgenda.some((entry) => entry.suggested) ? " · 标为「建议」的条目按当前节奏推算，尚未写入日程" : ""}
                               {config && plannedMinutes > config.weekly_minutes ? " · 已超出可投入时间，预览会提示顺延" : ""}
                             </p>
-                            <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0">
+                            {weekBoard.some(({ entries }) => entries.length) ? <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0">
                               {weekBoard.map(({ day, entries, suggested }) => {
                                 const dayMinutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
@@ -1017,10 +1017,10 @@ export default function PreparationScheduleWorkspace() {
                                   </li>
                                 );
                               })}
-                            </ol>
-                            {!weekAgenda.length ? (
-                              <p className="m-0 text-13 leading-[1.65] text-ink-secondary">本周还没有排定内容。把这批排进本周后，会按可投入时间摊到每一天。</p>
-                            ) : null}
+                            </ol> : <p className="m-0 border-t border-line-quiet pt-3.5 text-13 leading-[1.6] text-ink-secondary">
+                              <span className="text-ink">本周还没有排定内容。</span>{" "}
+                              {queueItems.length ? "把这批排进本周后，会按可投入时间摊到每一天。" : "先去准备任务里生成内容，再回来安排时间。"}
+                            </p>}
                             <div className="flex min-w-0 flex-col gap-2 border-t border-line-quiet pt-4">
                               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">

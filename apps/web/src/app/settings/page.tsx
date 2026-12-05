@@ -120,7 +120,7 @@ export default function SettingsPage() {
                 <Button type="submit" size="sm" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
               </>} />
             <div className={FIELD}>
-              <span className={FIELD_LABEL} id="budget-label">Agent 任务时长上限</span>
+              <span className={FIELD_LABEL} id="budget-label">单次准备时长上限</span>
               <div className="min-w-0">
                 <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
                   {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}

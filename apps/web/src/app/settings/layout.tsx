@@ -11,7 +11,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         </div>
         <SettingsNav />
       </header>
-      <div className="min-w-0 max-w-[1000px]">{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

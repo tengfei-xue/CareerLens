@@ -110,10 +110,11 @@ export default function SettingsPage() {
       {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
       {saved ? (
         <form className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
+          <div className="grid min-w-0 gap-6 min-lg:grid-cols-[minmax(0,1fr)_296px] min-lg:items-start">
+          <div className="flex min-w-0 flex-col gap-5">
           <Surface labelledBy="defaults-heading">
             <SurfaceHead id="defaults-heading" title="准备默认" note="只影响之后创建的任务，不修改已有任务。"
               action={<>
-                <span className={"mr-1 text-12 " + (dirty ? "text-warning" : "text-ink-muted")}>{saveState}</span>
                 <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
                 <Button type="submit" size="sm" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
               </>} />
@@ -156,6 +157,36 @@ export default function SettingsPage() {
               </div>
             </div>
           </Surface>
+          </div>
+          <aside className="grid min-w-0 content-start gap-4 min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)]" aria-label="当前设置状态">
+            <Surface labelledBy="settings-state-heading">
+              <SurfaceHead id="settings-state-heading" title="当前状态" />
+              <dl className="m-0 grid gap-0 px-5 py-2 text-13 max-md:px-4">
+                <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
+                  <dt className="m-0 text-ink-muted">保存状态</dt>
+                  <dd className={"m-0 max-w-[60%] text-right " + (dirty ? "text-warning" : "text-ink")}>{saveState}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
+                  <dt className="m-0 text-ink-muted">单次时长</dt>
+                  <dd className="m-0 tabular-nums text-ink">{draft.time_budget_seconds / 60} 分钟</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
+                  <dt className="m-0 text-ink-muted">时区</dt>
+                  <dd className="m-0 text-right text-ink">{TIMEZONES.find((zone) => zone.value === draft.timezone)?.label ?? draft.timezone}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="m-0 text-ink-muted">上次保存</dt>
+                  <dd className="m-0 text-right tabular-nums text-ink-secondary">{saved.updated_at ? formatPreferenceTime(saved.updated_at, saved.timezone) : "尚未保存"}</dd>
+                </div>
+              </dl>
+              <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-12 leading-[1.6] text-ink-muted max-md:px-4" role="status">{notice || "修改后点「保存偏好」生效。"}</p>
+            </Surface>
+            <Surface labelledBy="settings-scope-heading">
+              <SurfaceHead id="settings-scope-heading" title="改动范围" />
+              <p className="m-0 px-5 py-3 text-12 leading-[1.7] text-ink-secondary max-md:px-4">这些偏好只影响之后创建的准备任务。已提交或进行中的任务保持原有设置，不会因为这里的改动重新执行。</p>
+            </Surface>
+          </aside>
+          </div>
           <footer className={RELATED}>
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-12 text-ink-muted">
               <span>界面语言</span>

@@ -361,8 +361,22 @@ function RolesWorkspace() {
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
       </div> : null}
 
-      <div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_296px] xl:items-start">
-      <div className="flex min-w-0 flex-col gap-5 xl:col-start-1 xl:row-start-1">
+      <section aria-label="求职方向" className="flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-line py-3.5">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <span className="flex-none text-12 text-ink-muted">求职方向</span>
+          <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
+            {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}
+          </span>
+        </div>
+        <span className="text-12 text-ink-muted">城市 <span className="ml-1 text-ink-secondary">{profile?.basics.city || "未填写"}</span></span>
+        <span className="text-12 text-ink-muted">已保存 <span className="ml-1 tabular-nums text-ink-secondary">{roles?.length ?? "—"} 个</span></span>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" asChild><Link href="/profile">调整方向与经历</Link></Button>
+          <Button variant="link" size="sm" type="button" onClick={() => openDraft()}>手动添加</Button>
+        </div>
+      </section>
+
+      <div className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <SegmentedGroup label="岗位列表">
             <button type="button" role="tab" aria-selected={tab === "recommended"} className={segmentedItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
@@ -430,49 +444,6 @@ function RolesWorkspace() {
           </Surface>
           </div>
         )}
-      </div>
-
-      <aside className="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-start-1 xl:border-l xl:border-line xl:pl-6">
-        <section aria-labelledby="roles-direction-title">
-          <h2 className="m-0 text-12 font-(--weight-section) text-ink-muted" id="roles-direction-title">求职方向</h2>
-          <p className="m-0 mt-1.5 text-18 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">
-            {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}
-          </p>
-          <dl className="m-0 mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line-quiet pt-3">
-            <div>
-              <dt className="text-11 text-ink-muted">城市</dt>
-              <dd className="m-0 text-13 text-ink">{profile?.basics.city || "未填写"}</dd>
-            </div>
-            <div>
-              <dt className="text-11 text-ink-muted">已保存岗位</dt>
-              <dd className="m-0 text-13 tabular-nums text-ink">{roles?.length ?? "—"} 个</dd>
-            </div>
-          </dl>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" asChild><Link href="/profile">调整方向与经历</Link></Button>
-            <Button variant="link" size="sm" type="button" onClick={() => openDraft()}>手动添加</Button>
-          </div>
-        </section>
-
-        <section aria-labelledby="roles-saved-title" className="border-t border-line pt-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="m-0 text-12 font-(--weight-section) text-ink-muted" id="roles-saved-title">已保存岗位</h2>
-            <button type="button" className="cursor-pointer text-12 text-ink-secondary hover:text-action" onClick={() => { setTab("saved"); setArchived(false); }}>管理</button>
-          </div>
-          {loading && !roles ? <p className="m-0 mt-2 text-12 text-ink-muted">正在读取…</p> : null}
-          {roles?.length ? <ul className="m-0 mt-1 list-none p-0">
-            {roles.slice(0, 4).map((role) => (
-              <li key={role.id} className="border-b border-line-quiet last:border-b-0">
-                <Link className="block py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
-                  <span className="block text-13 leading-[1.45] text-ink hover:text-action">{role.title}</span>
-                  <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "公司未填写"}</span>
-                </Link>
-              </li>
-            ))}
-          </ul> : null}
-          {!loading && roles?.length === 0 ? <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted">还没有保存岗位。加入推荐岗位后，可以在这里继续设置面试准备。</p> : null}
-        </section>
-      </aside>
       </div>
 
       <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加心仪岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><Button variant="secondary" type="button" disabled={saving || parsing} onClick={closeDraft}>取消</Button><Button type="button" disabled={saving || parsing || conflict || !manual} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</Button></>}>

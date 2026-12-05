@@ -168,14 +168,10 @@ export default function ProfilePage({ searchParams }: {
       {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0" disabled={saving}>
-      <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.4fr)] gap-x-10 gap-y-3 border-y border-line py-4 max-lg:grid-cols-1 max-lg:gap-y-4">
+      <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.7fr)] gap-x-10 gap-y-3 border-y border-line py-4 max-lg:grid-cols-1 max-lg:gap-y-4">
         <div className="flex min-w-0 items-baseline gap-3">
           <span className="w-16 flex-none text-11 text-ink-muted">所在城市</span>
           <span className="min-w-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</span>
-        </div>
-        <div className="flex min-w-0 items-baseline gap-3">
-          <span className="w-16 flex-none text-11 text-ink-muted">求职方向</span>
-          <span className="min-w-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</span>
         </div>
         <div className="flex min-w-0 items-baseline gap-3">
           <span className="w-16 flex-none text-11 text-ink-muted">职业概况</span>

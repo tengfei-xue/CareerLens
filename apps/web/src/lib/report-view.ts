@@ -17,8 +17,8 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   behavioral_answer: "行为面试回答",
 };
 const REPORT_HEADER = "mb-0 min-w-0 border-b border-line-quiet pb-5";
-const REPORT_KICKER = "flex items-center justify-between gap-2 text-12 text-ink-muted";
-const REPORT_KICKER_COUNT = "rounded-(--radius-marker) bg-surface-muted px-2 py-1 text-12 text-ink-secondary";
+const REPORT_KICKER = "flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
+const REPORT_KICKER_COUNT = "text-12 tabular-nums text-ink-muted";
 const REPORT_TITLE = "mt-2 min-w-0 text-26 leading-[1.2] font-(--weight-title) tracking-[-0.02em] [overflow-wrap:anywhere]";
 const REPORT_GOAL = "mt-2 min-w-0 max-w-[62ch] text-15 leading-[1.55] font-(--weight-control) text-ink [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2 max-w-[68ch] min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
@@ -93,7 +93,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
       preparationAction ? createElement("div", { className: "shrink-0 pt-1" }, preparationAction) : null),
     createElement("p", { className: REPORT_GOAL }, goal),
     createElement("p", { className: REPORT_SUMMARY }, preparation
-      ? `已按你的选择整理 ${preparation.sections.length} 类准备内容，覆盖 ${preparation.sections[0].items.length} 项岗位要求。先查看背景对照，再按建议练习；待补充不代表你不会。`
+      ? `已整理 ${preparation.sections.length} 类准备内容。先查看背景对照，再按建议练习；待补充不代表你不会。`
       : claims.length === 0
       ? "这次准备任务没有生成可核验的内容。"
       : excerptsOnly

@@ -6,7 +6,7 @@ import { cn } from "./lib/utils";
    only raised surface on the page, so the control reads as a switch instead of
    a row of links while staying quieter than the page's primary action. */
 export const segmentedGroupClass =
-  "inline-flex min-w-0 flex-wrap items-center gap-0.5 rounded-control border border-line bg-surface-muted p-0.5";
+  "inline-flex w-fit min-w-0 flex-wrap items-center gap-0.5 self-start rounded-control border border-line bg-surface-muted p-0.5";
 
 export function segmentedItemClass(active: boolean, className?: string) {
   return cn(

@@ -412,25 +412,11 @@ export default function RoleRecommendations({
           <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{target}</dd>
         </div>
         <div className="min-w-0 border-b border-line-quiet pb-3">
-          <dt className="text-11 text-ink-muted">城市</dt>
-          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink">{city || "不限"}</dd>
-        </div>
-        <div className="min-w-0 border-b border-line-quiet pb-3">
-          <dt className="text-11 text-ink-muted">来源</dt>
-          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink">牛客公开岗位</dd>
-        </div>
-        <div className="min-w-0 border-b border-line-quiet pb-3">
           <dt className="text-11 text-ink-muted">上次成功查找</dt>
           <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink tabular-nums">{nowcoder?.last_success_at ? new Date(nowcoder.last_success_at).toLocaleString("zh-CN") : "尚无记录"}</dd>
         </div>
-        <div className="min-w-0">
-          <dt className="text-11 text-ink-muted">本次读取</dt>
-          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink tabular-nums">
-            {latestRun?.status === "partial" ? `可读 ${latestRun.scanned_count} · 未读 ${latestRun.skipped_count}` : nowcoder?.status === "available" ? `${records.length} 个岗位` : "尚未完成"}
-          </dd>
-        </div>
       </dl>
-      <p className="m-0 text-11 leading-[1.6] text-ink-muted">推荐只展示最近一次成功查找的结果，职位是否仍在招聘以牛客原页为准。</p>
+      <p className="m-0 text-11 leading-[1.6] text-ink-muted">城市 {city || "不限"} · 来源牛客公开岗位。推荐只保留最近一次成功查找的结果。</p>
     </aside>
     </div> : null}
     {preview ? <SideDrawer

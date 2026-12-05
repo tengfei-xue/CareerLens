@@ -168,8 +168,24 @@ export default function ProfilePage({ searchParams }: {
       {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0" disabled={saving}>
-      <div className="mt-6 grid min-w-0 flex-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)] xl:items-start">
-        <div className="flex min-w-0 flex-1 flex-col gap-6">
+      <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.4fr)] gap-x-10 gap-y-3 border-y border-line py-4 max-lg:grid-cols-1 max-lg:gap-y-4">
+        <div className="flex min-w-0 items-baseline gap-3">
+          <span className="w-16 flex-none text-11 text-ink-muted">所在城市</span>
+          <span className="min-w-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</span>
+        </div>
+        <div className="flex min-w-0 items-baseline gap-3">
+          <span className="w-16 flex-none text-11 text-ink-muted">求职方向</span>
+          <span className="min-w-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</span>
+        </div>
+        <div className="flex min-w-0 items-baseline gap-3">
+          <span className="w-16 flex-none text-11 text-ink-muted">职业概况</span>
+          <span className="min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</span>
+        </div>
+        <div className="col-span-full flex justify-end">
+          <Button variant="quiet" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑基本信息</Button>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col gap-5">
           {!changes.length ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-warning/35 bg-warning-tint/40 px-4 py-3">
             <div className="min-w-0 flex-1">
               <p className="m-0 text-13 font-(--weight-section) text-ink">补齐基本信息与至少一段经历，岗位推荐和差距判断才有依据。</p>
@@ -177,7 +193,7 @@ export default function ProfilePage({ searchParams }: {
             </div>
             <Button variant="link" asChild><Link href="/roles">前往目标岗位</Link></Button>
           </div> : null}
-          <Surface labelledBy="profile-experiences" className="flex flex-1 flex-col">
+          <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
             <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant={dirty ? "secondary" : "default"} size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
             <div className={`${segmentedGroupClass} mt-3`} role="tablist" aria-label="经历类型">
               {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className={segmentedItemClass(section === item.id, "cursor-pointer")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
@@ -195,28 +211,17 @@ export default function ProfilePage({ searchParams }: {
               <p className="m-0 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "尚未填写经历描述"}</p>
             </article>)}</div> : null}
           </Surface>
-        </div>
-        <aside className="flex min-w-0 flex-col gap-6" aria-label="基本信息与更新记录">
-          <Surface labelledBy="profile-basics" className="flex flex-1 flex-col">
-            <SurfaceHead id="profile-basics" title="基本信息" action={<Button variant="quiet" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑</Button>} />
-            <dl className="m-0 grid min-w-0 gap-4 pt-1">
-              <div className="min-w-0 border-b border-line-quiet pb-3"><dt className="text-11 text-ink-muted">所在城市</dt><dd className="m-0 mt-1 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</dd></div>
-              <div className="min-w-0 border-b border-line-quiet pb-3"><dt className="text-11 text-ink-muted">求职方向</dt><dd className="m-0 mt-1 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</dd></div>
-              <div className="min-w-0"><dt className="text-11 text-ink-muted">职业概况</dt><dd className="m-0 mt-1 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</dd></div>
-            </dl>
-          </Surface>
-          {changes.length ? <Surface labelledBy="profile-history">
-            <h2 id="profile-history" className="m-0 border-b border-line-quiet pb-2.5 text-15 font-(--weight-section) text-ink">最近更新</h2>
-            <ol className="m-0 grid list-none gap-0 p-0">
+          {changes.length ? <details className="border-t border-line-quiet pt-3">
+            <summary className="w-fit cursor-pointer list-none text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">最近更新 · {changes.length} 次</summary>
+            <ol className="m-0 mt-2 grid list-none gap-0 p-0">
               {changes.slice(0, 4).map((change) => (
-                <li key={change.revision} className="min-w-0 border-b border-line-quiet py-2.5 last:border-b-0">
-                  <p className="m-0 text-12 leading-[1.5] text-ink-secondary [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</p>
-                  <time className="mt-0.5 block text-11 text-ink-muted tabular-nums" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
+                <li key={change.revision} className="flex min-w-0 items-baseline gap-4 border-b border-line-quiet py-2 last:border-b-0">
+                  <span className="min-w-0 flex-1 text-12 leading-[1.5] text-ink-secondary [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</span>
+                  <time className="flex-none text-11 text-ink-muted tabular-nums" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
                 </li>
               ))}
             </ol>
-          </Surface> : null}
-        </aside>
+          </details> : null}
       </div>
       </fieldset>
       {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}

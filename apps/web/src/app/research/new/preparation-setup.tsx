@@ -239,7 +239,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<Button variant="secondary" onClick={() => void load(recoveryId.current)}>重新读取</Button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
-      <div className="mt-4 grid min-w-0 flex-1 items-start gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+      <div className="mt-4 grid min-w-0 flex-1 items-start gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
       <Surface labelledBy="setup-options-heading" className="flex flex-1 flex-col">
       <SurfaceHead id="setup-options-heading" title="本次准备设置" note="先选产出与时长；下一步再核对数据范围与费用上限。" />
       <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
@@ -286,13 +286,14 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         </Surface>
         <Surface labelledBy="setup-focus-heading">
           <SurfaceHead id="setup-focus-heading" title="本次准备重点" note={`共 ${focus.length} 条岗位要求`} />
-          {focus.length ? <ul className="m-0 grid list-none gap-0">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-0.5 border-b border-line-quiet py-2.5 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
-            <span className="min-w-0">{item.text}</span>
+          {focus.length ? <ul className="m-0 grid list-none gap-0">{focus.slice(0, 3).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-0.5 border-b border-line-quiet py-2.5 text-13 leading-[1.5] text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
+            <span className="min-w-0 line-clamp-2">{item.text}</span>
             <small className="text-12 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
               : item.selfReport === "no_experience" ? "标记为暂未做过"
               : item.selfReport === "unsure" ? "标记为暂不确定"
               : item.status === "related_background" ? "个人背景有提及" : "个人背景待补充"}</small>
           </li>)}</ul> : <p className="mx-5 my-3 text-13 text-ink-muted max-md:mx-4">请先在目标岗位补充岗位要求。</p>}
+          {focus.length > 3 ? <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted">其余 {focus.length - 3} 条会在生成方案后逐条列出。</p> : null}
         </Surface>
       </aside>
       </div>

@@ -428,11 +428,10 @@ export default function MemoryPage() {
 
           <Surface labelledBy="memory-reuse-heading">
             <SurfaceHead id="memory-reuse-heading" title="记忆如何被使用" note="关闭复用只影响新的准备任务，已确认的任务和报告不受影响。" />
-            <div className="grid min-w-0 gap-x-10 pt-3 md:grid-cols-3">
+            <div className="grid min-w-0 gap-x-10 gap-y-2 pt-3 md:grid-cols-2">
               {[
                 "每条记忆都由你手动确认后才保存，来源和确认时间都会保留。",
                 "后续准备任务按需选用；选用记录写回这里，可随时核对。",
-                "关闭复用只影响新任务，已确认的任务和报告不受影响。",
               ].map((line) => (
                 <p className="m-0 text-12 leading-[1.65] text-ink-secondary" key={line}>{line}</p>
               ))}

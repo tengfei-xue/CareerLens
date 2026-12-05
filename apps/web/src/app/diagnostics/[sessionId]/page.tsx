@@ -130,7 +130,7 @@ export default function DiagnosticSessionPage() {
             <h3 className="m-0 text-15 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{value.normalized_text}</h3>
             <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : req.extraction_status === "unclassified" ? "未分类" : "已抽取"} tone={req.extraction_status === "ambiguous" ? "amber" : "gray"} />
           </div>
-          <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote>
+          {req.job_evidence.quote.trim() !== value.normalized_text.trim() ? <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote> : null}
           <details className="disclosure">
             <summary>定位信息</summary>
             <p className={TRACE}>要求编号 <span className="font-mono">{req.requirement_id}</span> · 岗位证据 {req.job_evidence.evidence_id} · JD 第 {req.job_evidence.line_start} 行</p>
@@ -148,13 +148,15 @@ export default function DiagnosticSessionPage() {
       {editable && dirty && <div className="mt-5 flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</Button></div>}
     </Panel>}
     {result && <>
-      <Panel title="诊断结论" caption={`已评估 ${result.coverage.assessed} / ${result.coverage.accepted} 项已接受要求`} bodyFull>
+      <div className="min-w-0">
         <StatusLabel label={result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全产出诊断"} tone={result.outcome === "complete" ? "green" : result.outcome === "partial" ? "amber" : "red"} />
-        <p className="m-0 mt-3 max-w-[70ch] text-17 font-(--weight-section) leading-[1.5] text-ink">{result.headline}</p>
-      </Panel>
-      {result.limitations.length ? <Panel title="限制与不确定" caption="以下限制会影响结论的适用范围，动手前先读完。" bodyFull>
-        {result.limitations.map((item, i) => <p className="m-0 border-l-3 border-l-warning bg-warning-tint px-4 py-2.5 text-13 leading-[1.65] text-(--color-notice-warning-ink)" key={i}>{item}</p>)}
-      </Panel> : null}
+        <p className="m-0 mt-2 max-w-[70ch] text-17 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{result.headline}</p>
+        <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-muted">已评估 {result.coverage.assessed} / {result.coverage.accepted} 项已接受要求</p>
+        {result.limitations.length ? <div className="mt-4">
+          <p className="m-0 text-12 font-(--weight-control) text-ink">限制与不确定</p>
+          <div className="mt-2">{result.limitations.map((item, i) => <p className="m-0 border-l-3 border-l-warning bg-warning-tint px-4 py-2.5 text-13 leading-[1.65] text-(--color-notice-warning-ink)" key={i}>{item}</p>)}</div>
+        </div> : null}
+      </div>
       <Panel title="逐项核对" caption="按已接受的岗位要求逐项给出判断与依据。" bodyFull>
         {result.review.requirements.filter(r => r.decision === "accepted").map(req => {
           const assessment = result.assessments.find(a => a.requirement_id === req.requirement_id);
@@ -172,7 +174,7 @@ export default function DiagnosticSessionPage() {
               <summary>定位信息</summary>
               <p className={TRACE}>要求编号 <span className="font-mono">{req.requirement_id}</span> · 岗位证据 {req.job_evidence.evidence_id} · JD 第 {req.job_evidence.line_start} 行</p>
             </details>
-            {assessment ? <div className="mt-4 grid gap-2 border-t border-line-quiet pt-3">
+            {assessment ? <div className="mt-4 grid gap-2">
               <p className="m-0 text-13 font-(--weight-control) text-ink"><strong>{relations[assessment.relation] ?? assessment.relation}</strong> <span className="ml-1 font-normal text-ink-muted">支持程度 {assessment.support_level}</span></p>
               <p className={PROSE}>{assessment.explanation}</p>
               {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}><strong>{eid}</strong> · {fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : <p className={UNKNOWN}>暂未找到相关个人经历，这不代表你不具备该能力。</p>}
@@ -187,7 +189,7 @@ export default function DiagnosticSessionPage() {
           <h3 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{action.title}</h3>
           <p className={PROSE}>{action.action}</p>
           <p className="m-0 max-w-[76ch] text-13 leading-(--line-prose) text-ink-muted">{action.why_now}</p>
-          <p className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line-quiet pt-2 text-12 text-ink-muted"><span>关联要求：{action.target_requirement_ids.map((rid, i) => <span key={rid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + rid}>{rid}</a></span>)}</span><span>参考经历：{action.basis_evidence_ids.map((eid, i) => <span key={eid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + eid}>{eid}</a></span>)}</span></p>
+          <p className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-12 text-ink-muted"><span>关联要求：{action.target_requirement_ids.map((rid, i) => <span key={rid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + rid}>{rid}</a></span>)}</span><span>参考经历：{action.basis_evidence_ids.map((eid, i) => <span key={eid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + eid}>{eid}</a></span>)}</span></p>
           <p className="m-0 text-12 leading-[1.6] text-ink-muted">完成标志：{action.completion_evidence}</p>
         </li>)}</ol> : <p className="m-0 notice">本次分析没有需要新增的行动。{result.no_actions_reason}</p>}
       </Panel>

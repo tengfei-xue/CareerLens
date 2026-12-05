@@ -161,7 +161,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         { label: "岗位要求", value: focus.length, hint: "项" },
         { label: "时长上限", value: binding.time_budget_seconds / 60, hint: "分钟" },
       ]}
-      actions={pending ? <Button asChild><Link href={editHref}>修改设置</Link></Button>
+      actions={pending ? <Button variant="secondary" asChild><Link href={editHref}>修改设置</Link></Button>
         : confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看任务进展</Button> : undefined}
     />
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -209,7 +209,6 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           </div>
         </dl>
         <p className="m-0 text-11 leading-[1.6] text-ink-muted">补充回答只用于本版方案；确认后才会把方案与回答发送给方案中列出的模型服务。</p>
-        <Button variant="secondary" size="sm" className="w-fit" asChild><Link href={editHref}>修改设置</Link></Button>
       </aside>
     </div> : null}
     {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次任务方案">

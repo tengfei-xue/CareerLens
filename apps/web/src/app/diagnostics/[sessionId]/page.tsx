@@ -31,6 +31,12 @@ const relations: Record<string, string> = {
   direct_practice_claim: "明确的实践经历", related_practice_claim: "相关实践经历", learning_or_exposure_only: "学习或接触，不代表实践",
   unclear_user_claim: "实践深度不明确", no_relevant_fact: "没有找到相关个人经历", conflicting_facts: "个人经历材料存在冲突",
 };
+const supportLabels: Record<string, string> = {
+  absent: "无材料",
+  insufficient: "材料不足",
+  self_reported: "本人自述",
+  conflicting: "材料冲突",
+};
 const categories = ["skill", "responsibility", "experience", "domain_knowledge", "constraint", "other"];
 const categoryLabels: Record<string, string> = {
   skill: "技能",
@@ -175,7 +181,7 @@ export default function DiagnosticSessionPage() {
               <p className={TRACE}>要求编号 <span className="font-mono">{req.requirement_id}</span> · 岗位证据 {req.job_evidence.evidence_id} · JD 第 {req.job_evidence.line_start} 行</p>
             </details>
             {assessment ? <div className="mt-4 grid gap-2">
-              <p className="m-0 text-13 font-(--weight-control) text-ink"><strong>{relations[assessment.relation] ?? assessment.relation}</strong> <span className="ml-1 font-normal text-ink-muted">支持程度 {assessment.support_level}</span></p>
+              <p className="m-0 text-13 font-(--weight-control) text-ink"><strong>{relations[assessment.relation] ?? assessment.relation}</strong> <span className="ml-1 font-normal text-ink-muted">支持程度 {supportLabels[assessment.support_level] ?? assessment.support_level}</span></p>
               <p className={PROSE}>{assessment.explanation}</p>
               {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}><strong>{eid}</strong> · {fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : <p className={UNKNOWN}>暂未找到相关个人经历，这不代表你不具备该能力。</p>}
               {assessment.unknowns.map((u, i) => <p className={UNKNOWN} key={i}>暂无法判断：{u}</p>)}

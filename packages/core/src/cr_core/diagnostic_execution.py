@@ -199,7 +199,7 @@ def confirm_review(review: RequirementReview) -> RequirementReview:
 def _assessment_for(req: Requirement, facts: tuple) -> Assessment:
     relation, support, refs = grounded_relation(req, facts)
     explanations = {
-        "no_relevant_fact": "Personal Facts 没有可确认的相关材料；这是 evidence gap，cannot infer inability。",
+        "no_relevant_fact": "个人经历里没有可确认的相关材料，这里只能记为材料不足，不能据此判断你不具备该能力。",
         "learning_or_exposure_only": "材料含学习或接触限定词，不能据此断言直接实践。",
         "unclear_user_claim": "材料或要求超出保守匹配语法；实践深度和完整要求支持情况未知。",
         "conflicting_facts": "材料存在相互冲突的实践陈述，需要用户澄清。",

@@ -215,7 +215,7 @@ export default function RolePreparationPage() {
         </div> : null}
         </Panel>
 
-        <aside className="grid min-w-0 gap-5 [&>*]:min-w-0 lg:sticky lg:top-[calc(var(--topbar-height)+24px)]">
+        <aside className="grid min-w-0 content-start gap-5 [&>*]:min-w-0 lg:sticky lg:top-[calc(var(--topbar-height)+24px)]">
         <Surface>
           <SurfaceHead title="岗位信息" />
           <dl className="m-0 mt-3 grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-2 text-12">

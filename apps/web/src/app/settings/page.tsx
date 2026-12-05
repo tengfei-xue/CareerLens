@@ -11,13 +11,13 @@ import {
   type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
-const FIELD = "m-0 grid min-w-0 items-start justify-start grid-cols-[160px_minmax(0,520px)] gap-x-10 gap-y-5 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
+const FIELD = "m-0 grid min-w-0 items-start justify-start grid-cols-[140px_minmax(0,460px)] gap-x-8 gap-y-4 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
 const FIELD_LABEL = "block min-w-0 pt-1 text-13 font-(--weight-control) leading-(--line-body) text-ink-secondary";
 const DETAILS = "min-w-0 rounded-card border border-line bg-paper";
 const DETAILS_SUMMARY = "flex min-w-0 cursor-pointer items-baseline justify-between gap-x-6 gap-y-1 py-4 marker:content-[''] [&::-webkit-details-marker]:hidden";
 const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
-const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
-const HINT = "m-0 mt-2 max-w-[62ch] text-13 leading-relaxed text-ink-muted [&:first-child]:mt-0";
+const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-8 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[16px] [&_input]:m-0 [&_input]:accent-action";
+const HINT = "m-0 mt-1.5 max-w-[62ch] text-12 leading-relaxed text-ink-muted [&:first-child]:mt-0";
 const SELECT = "w-full max-w-[400px] min-h-(--control-h-lg) rounded-control border border-line-strong bg-paper px-3 py-2 text-14 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25 disabled:bg-surface-row disabled:text-ink-muted max-[720px]:min-h-(--touch-min)";
 const RELATED = "flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line pt-4";
 

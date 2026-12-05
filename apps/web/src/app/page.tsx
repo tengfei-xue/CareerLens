@@ -166,7 +166,7 @@ export default function OverviewPage() {
             </Surface>
           )}
 
-          <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
+          <div className="grid min-w-0 items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)] [&>*]:min-w-0">
           <Surface labelledBy="overview-schedule-heading">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet pb-2.5">
               <div className="flex items-baseline gap-3">
@@ -179,7 +179,7 @@ export default function OverviewPage() {
           </Surface>
 
           <aside className="flex min-w-0 flex-col gap-6" aria-label="侧栏">
-            {current && !currentAlsoWaiting ? (
+            {current && !currentAlsoWaiting && !recentResults.some((row) => row.task_id === current.task_id) ? (
               <Surface labelledBy="overview-current-heading">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-quiet pb-2.5">
                   <h2 className="m-0 text-12 font-(--weight-control) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">

@@ -10,25 +10,25 @@
   --color-action-tint-strong: #d7e9e1;
   --color-cobalt: #2f5f9e;
   --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f6f6f3;
+  --color-canvas: #f7f7f8;
   --color-paper: #ffffff;
-  --color-surface-muted: #f0f0ec;
-  --color-surface-soft: #fafaf7;
-  --color-surface-row: #f7f7f4;
+  --color-surface-muted: #f1f1f3;
+  --color-surface-soft: #fbfbfc;
+  --color-surface-row: #f8f8f9;
   --color-surface-page: var(--color-canvas);
   --color-surface-panel: var(--color-paper);
   --color-surface-emphasis: var(--color-action-tint);
   --color-surface-topbar: rgb(255 255 255 / 96%);
   --color-ink: #14171a;
-  --color-ink-secondary: #474b52;
-  --color-ink-muted: #5b6068;
-  --color-line: #e4e4de;
-  --color-line-quiet: #edede8;
-  --color-line-strong: #c9c9c2;
+  --color-ink-secondary: #44484f;
+  --color-ink-muted: #5c6169;
+  --color-line: #e4e4e7;
+  --color-line-quiet: #eeeef0;
+  --color-line-strong: #c9c9ce;
 
   /* Color — semantic states */
-  --color-success: #25704c;
-  --color-success-tint: #e8f2ec;
+  --color-success: #1a6b47;
+  --color-success-tint: #e9f4ee;
   --color-warning: #9a5a12;
   --color-warning-tint: #f8efdf;
   --color-danger: #a83a32;
@@ -44,14 +44,14 @@
   --color-neutral: #5f6b65;
   --color-neutral-tint: #edf0ef;
 
-  /* Color — sidebar: the one dark surface in the product. It anchors the
-     frame so page content sits on paper instead of floating in grey. */
-  --color-sidebar: #16211d;
-  --color-sidebar-ink: #e7ece9;
-  --color-sidebar-muted: #96a49e;
-  --color-sidebar-active: #24332d;
-  --color-sidebar-hover: #1e2b26;
-  --color-sidebar-line: #2b3a34;
+  /* Color — sidebar: same paper as the page, separated by a hairline. The
+     navigation should read as an index of the document, not a second app. */
+  --color-sidebar: #fbfbfc;
+  --color-sidebar-ink: #26282d;
+  --color-sidebar-muted: #6b6f78;
+  --color-sidebar-active: #ececef;
+  --color-sidebar-hover: #f2f2f4;
+  --color-sidebar-line: #e4e4e7;
 
   /* Accent pill */
   --color-mint: #e8f2ed;
@@ -121,7 +121,7 @@
   /* Shape — exactly four semantic radii plus tag. */
   --radius-marker: 2px;
   --radius-control: 6px;
-  --radius-card: 12px;
+  --radius-card: 8px;
   --radius-pill: 999px;
   --radius-tag: 4px;
 

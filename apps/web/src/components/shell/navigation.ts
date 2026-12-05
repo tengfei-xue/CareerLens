@@ -2,12 +2,12 @@ export type NavItem = { href: string; label: string; icon: string };
 export const NEW_PREPARATION: NavItem = { href: "/research/new", label: "新建准备", icon: "plus" };
 export const WORKSPACE: NavItem = { href: "/", label: "工作台", icon: "overview" };
 export const NAV_GROUPS = [
-  { label: "面试准备", items: [
+  { label: "准备", items: [
     { href: "/preparation", label: "准备计划", icon: "clock" },
     { href: "/research/history", label: "准备任务", icon: "briefcase" },
     { href: "/results", label: "我的成果", icon: "file" },
   ] },
-  { label: "职业资料", items: [
+  { label: "资料", items: [
     { href: "/profile", label: "个人背景", icon: "person" },
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
     { href: "/diagnostics", label: "岗位诊断", icon: "search" },

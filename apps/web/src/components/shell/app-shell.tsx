@@ -30,10 +30,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         跳到主要内容
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-20 flex max-h-screen w-(--rail-width) flex-col overflow-y-auto border-r border-sidebar-line bg-sidebar px-3 pb-4 pt-4 text-sidebar-ink max-lg:w-(--rail-width-compact) max-lg:items-center max-lg:px-2 max-lg:pb-3 max-md:inset-x-0 max-md:top-(--topbar-height) max-md:hidden max-md:h-auto max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
-        <Link className="mb-6 flex min-h-9 flex-none items-center gap-2.5 px-2 max-lg:justify-center max-lg:px-0 max-md:justify-start max-md:px-1" href="/">
-          <span className="grid size-6 flex-none place-items-center rounded-[3px] bg-sidebar-ink text-[11px] font-semibold tracking-tight text-sidebar max-lg:size-7">CR</span>
-          <span className="block whitespace-nowrap text-13 font-(--weight-section) leading-[1.2] text-sidebar-ink max-lg:hidden">
+      <aside className="fixed inset-y-0 left-0 z-20 flex max-h-screen w-(--rail-width) flex-col overflow-y-auto border-r border-line bg-sidebar px-3 pb-4 pt-4 text-sidebar-ink max-lg:w-(--rail-width-compact) max-lg:items-center max-lg:px-2 max-lg:pb-3 max-md:inset-x-0 max-md:top-(--topbar-height) max-md:hidden max-md:h-auto max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
+        <Link className="mb-5 flex min-h-9 flex-none items-center gap-2.5 px-2 max-lg:justify-center max-lg:px-0 max-md:justify-start max-md:px-1" href="/">
+          <span className="grid size-6 flex-none place-items-center rounded-[3px] bg-ink text-[11px] font-semibold tracking-tight text-white max-lg:size-7">CR</span>
+          <span className="block whitespace-nowrap text-13 font-(--weight-section) leading-[1.2] text-ink max-lg:hidden">
             个人工作区
           </span>
         </Link>

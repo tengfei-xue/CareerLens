@@ -176,7 +176,7 @@ export default function ScheduleOverview() {
             <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
           </li>)}
         </ul>
-        {pendingItems.length > 4 ? <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted">另有 {pendingItems.length - 4} 项在准备计划里。</p> : null}
+        {pendingItems.length > 4 ? <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted">其余 {pendingItems.length - 4} 项同样待安排。</p> : null}
       </div> : <div className="my-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-line-quiet py-3.5">
         <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有安排。可从成果加入建议，再根据时间安排练习。</p>
         <div className="flex flex-wrap gap-x-5 gap-y-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link></div>

@@ -54,11 +54,11 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
     else if (!oidc) active.current?.abort();
   }}>
     <summary aria-label="账户菜单" className={compact
-      ? "flex min-h-(--control-h) w-full cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-sidebar-ink hover:bg-sidebar-hover outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"
+      ? "flex min-h-(--control-h) w-full cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-ink hover:bg-sidebar-hover outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"
       : "flex min-h-(--control-h) cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-ink hover:bg-surface-muted outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"}>
       <span className="grid size-[26px] flex-none place-items-center rounded-pill bg-mint text-[13px] font-(--weight-section) text-mint-ink" aria-hidden="true"><Icon name="person" size={17} /></span>
       {oidc ? null : <span className="min-w-0 flex-1 truncate text-13 font-semibold">本机验收</span>}
-      <Icon name="chevron" size={14} className="flex-none text-sidebar-muted" />
+      <Icon name="chevron" size={14} className="flex-none text-ink-muted" />
     </summary>
     <div className="absolute bottom-full left-0 z-35 mb-2 hidden w-52 rounded-control border border-line bg-paper p-2 shadow-(--shadow-float) group-open:block">
       <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted">{oidc ? "账户" : "当前使用本机测试身份，无需登录。"}</p>

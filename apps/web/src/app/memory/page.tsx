@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import PageHeader, { Panel, Surface, SurfaceHead } from "../../components/ui/page-header";
+import SideDrawer from "../../components/ui/overlays";
 import { CapabilityGap } from "../../components/ui/status";
 import StatusLabel from "../../components/ui/status";
 import { CheckboxRow, SelectField, Switch, TextAreaField } from "../../components/ui/form";
@@ -70,6 +71,7 @@ export default function MemoryPage() {
   const [suggestionError, setSuggestionError] = useState(false);
   const [suggestionRefresh, setSuggestionRefresh] = useState(0);
   const [includeTaskAnswers, setIncludeTaskAnswers] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [reuse, setReuse] = useState<MemoryReuse | null>(null);
   const [reuseError, setReuseError] = useState<string | null>(null);
   const lock = useRef(false);
@@ -155,7 +157,7 @@ export default function MemoryPage() {
     setConfirmed(false);
     setDecision(null);
     setNotice(null);
-    document.getElementById("memory-statement")?.focus();
+    setEditorOpen(true);
   }
 
   async function save(event: FormEvent) {
@@ -178,6 +180,7 @@ export default function MemoryPage() {
       setFacts((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)].slice(0, 20));
       setSuggestionRefresh((value) => value + 1);
       reset();
+      setEditorOpen(false);
       setNotice("已保存。需要复用时，请在任务中选择这条记忆。");
     });
   }
@@ -229,8 +232,7 @@ export default function MemoryPage() {
 
   const editor = (
     <div id="memory-fact-editor" className="min-w-0 scroll-mt-[calc(var(--topbar-height)+var(--space-4))]">
-      <Surface labelledBy="memory-editor-heading">
-        <SurfaceHead id="memory-editor-heading" title={editing ? "纠正这条事实" : "添加一条背景事实"} note="保存只代表你的自述，不代表经过核验" />
+      <div>
         <form className="pt-4" onSubmit={save}>
           <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled={busy}>
             <legend className="visually-hidden">背景事实编辑</legend>
@@ -279,7 +281,7 @@ export default function MemoryPage() {
             </div>
           </fieldset>
         </form>
-      </Surface>
+      </div>
     </div>
   );
 
@@ -333,7 +335,7 @@ export default function MemoryPage() {
           { label: "已确认记忆", value: loaded ? facts.length : "—", hint: "条" },
           { label: "复用开关", value: reuse ? (reuse.enabled ? "开" : "关") : "—" },
         ]}
-        actions={undefined}
+        actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加背景事实</Button>}
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
@@ -349,13 +351,19 @@ export default function MemoryPage() {
 
       {!disabled ? (
         <>
-          <div className="grid min-w-0 flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
-            <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-6">
           {suggestionsPanel}
           <Surface labelledBy="memory-facts-heading">
             <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
               note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}
-              action={<Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>} />
+              action={<>
+                <span className="flex items-center gap-2 text-12 text-ink-muted">
+                  新任务复用
+                  <Switch label="复用已确认的记忆" checked={reuse?.enabled ?? false}
+                    disabled={busy || !reuse} onChange={changeReuse} />
+                </span>
+                <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>
+              </>} />
             <div className="pt-1">
               {busy && !loaded ? <LoadingRegion label="正在读取记忆事实…" /> : null}
               {!loaded && !busy ? <ErrorNotice>暂时无法读取已保存的记忆，请刷新资料后重试。</ErrorNotice> : null}
@@ -416,38 +424,18 @@ export default function MemoryPage() {
               ) : null}
             </div>
           </Surface>
-            </div>
-            <aside className="min-w-0" aria-label="添加背景事实">
-              {editor}
-            </aside>
           </div>
 
           <Surface labelledBy="memory-reuse-heading">
-            <SurfaceHead id="memory-reuse-heading" title="记忆复用" note="开关只影响新的准备任务。" />
-            <div className="grid min-w-0 gap-4 pt-1 md:grid-cols-[minmax(0,1fr)_minmax(0,56ch)]">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <div className="min-w-0">
-                  <p className="m-0 text-13 font-(--weight-control) text-ink">复用已确认的记忆</p>
-                  <p className="m-0 mt-0.5 text-12 text-ink-muted">关闭后，新任务不会自动选用这里已确认的资料。</p>
-                </div>
-                <Switch label="复用已确认的记忆" checked={reuse?.enabled ?? false}
-                  disabled={busy || !reuse} onChange={changeReuse} />
-              </div>
-              <details className="min-w-0">
-                <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center text-12 text-ink-muted hover:text-ink open:mb-3">记忆如何被使用</summary>
-                <ul className="m-0 grid list-none gap-0 p-0">
-                  {[
-                    "每条记忆都由你手动确认后才保存，来源和确认时间都会保留。",
-                    "后续准备任务按需选用；选用记录写回这里，可随时核对。",
-                    "关闭复用只影响新任务，已确认的任务和报告不受影响。",
-                  ].map((line) => (
-                    <li className="border-b border-line-quiet py-2 leading-[1.65] text-ink-secondary last:border-b-0" key={line}>{line}</li>
-                  ))}
-                </ul>
-                <CapabilityGap>
-                  关闭复用会阻止新的选用操作。已确认的任务不受影响。
-                </CapabilityGap>
-              </details>
+            <SurfaceHead id="memory-reuse-heading" title="记忆如何被使用" note="关闭复用只影响新的准备任务，已确认的任务和报告不受影响。" />
+            <div className="grid min-w-0 gap-x-10 pt-3 md:grid-cols-3">
+              {[
+                "每条记忆都由你手动确认后才保存，来源和确认时间都会保留。",
+                "后续准备任务按需选用；选用记录写回这里，可随时核对。",
+                "关闭复用只影响新任务，已确认的任务和报告不受影响。",
+              ].map((line) => (
+                <p className="m-0 text-12 leading-[1.65] text-ink-secondary" key={line}>{line}</p>
+              ))}
             </div>
             {reuseError ? <ErrorNotice actions={
               <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
@@ -455,6 +443,9 @@ export default function MemoryPage() {
           </Surface>
         </>
       ) : null}
+      <SideDrawer open={editorOpen} title={editing ? "纠正这条事实" : "添加一条背景事实"} caption="保存只代表你的自述，不代表经过核验" onClose={() => setEditorOpen(false)} labelledBy="memory-editor-heading">
+        {editor}
+      </SideDrawer>
     </div>
   );
 }

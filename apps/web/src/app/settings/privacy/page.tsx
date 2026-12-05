@@ -18,9 +18,9 @@ const SECTION = "py-0";
 const DATA_USE = "m-0 grid gap-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-2 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-14 [&_dt]:font-(--weight-control) [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 const CLEAN_RESULT = "text-13 leading-(--line-prose) text-success [overflow-wrap:anywhere] [&_strong]:mb-1 [&_strong]:block [&_strong]:font-(--weight-section) [&_code]:text-12 [&_code]:[overflow-wrap:anywhere] [&_p]:mt-1 [&_p:first-child]:mt-0";
 const LOCAL_ROW = "flex flex-wrap items-center justify-between gap-3 border-b border-line-quiet py-3 text-13 max-[720px]:gap-2 [&>span]:tabular-nums";
-const DETAILS = "min-w-0 rounded-card border border-line bg-paper";
-const DETAILS_SUMMARY = "flex min-w-0 cursor-pointer items-baseline justify-between gap-x-6 gap-y-1 py-4 marker:content-[''] [&::-webkit-details-marker]:hidden";
-const DETAILS_BODY = "grid min-w-0 gap-4 pb-4 [&>*]:min-w-0";
+const DETAILS = "min-w-0 border-t border-line-quiet";
+const DETAILS_SUMMARY = "flex min-w-0 cursor-pointer items-baseline justify-between gap-x-6 gap-y-1 py-3 marker:content-[''] [&::-webkit-details-marker]:hidden";
+const DETAILS_BODY = "grid min-w-0 gap-3 pb-4 [&>*]:min-w-0";
 const PROSE = "m-0 max-w-[62ch] text-13 leading-(--line-prose) text-ink-secondary";
 
 export default function PrivacyPage() {
@@ -65,21 +65,24 @@ export default function PrivacyPage() {
   }
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
-      <SettingsSection description="了解资料如何使用，查看模型授权记录并管理个人数据。" actions={
-        <Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>
-      } />
-      {exportNotice ? <p className={(exportFailed ? "notice notice-error" : CLEAN_RESULT) + " m-0"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
-      <details className={DETAILS}>
-        <summary className={DETAILS_SUMMARY}>
-          <span className="text-15 font-(--weight-section) leading-[1.35] tracking-[-0.01em] text-ink">导出内容范围</span>
-          <span className="text-12 text-ink-muted">JSON · 含个人信息</span>
-        </summary>
-        <div className={DETAILS_BODY}>
-          <p id="export-description" className={PROSE}>下载当前工作区中属于你的背景与岗位历史、准备计划、收藏、任务、已发布成果、引用、长期记忆、使用偏好及已有授权和用量记录，格式为 JSON。</p>
-          <p className={PROSE}>包含个人信息，请妥善保管。不含原始简历文件、共享资料原文件、未发布成果或浏览器记录；不会删除服务端数据。</p>
-          <p className="m-0 mt-3"><Link href="/results">逐份导出成果</Link></p>
-        </div>
-      </details>
+      <SettingsSection description="了解资料如何使用，查看模型授权记录并管理个人数据。" />
+      <Surface labelledBy="export-heading">
+        <SurfaceHead id="export-heading" title="导出个人数据"
+          note="下载当前工作区的背景、岗位、任务与成果，格式为 JSON。含个人信息，不会删除服务端数据。"
+          action={<Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>} />
+        {exportNotice ? <p className={(exportFailed ? "notice notice-error" : CLEAN_RESULT) + " m-0 mt-3"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
+        <details className={DETAILS + " mt-3"}>
+          <summary className={DETAILS_SUMMARY}>
+            <span className="text-13 font-(--weight-section) leading-[1.35] text-ink">导出内容范围</span>
+            <span className="text-12 text-ink-muted">JSON · 含个人信息</span>
+          </summary>
+          <div className={DETAILS_BODY}>
+            <p id="export-description" className={PROSE}>包含背景与岗位历史、准备计划、收藏、任务、已发布成果、引用、长期记忆、使用偏好及已有授权和用量记录。</p>
+            <p className={PROSE}>不含原始简历文件、共享资料原文件、未发布成果或浏览器记录。</p>
+            <p className="m-0 mt-3"><Link href="/results">逐份导出成果</Link></p>
+          </div>
+        </details>
+      </Surface>
       <Surface>
         <SurfaceHead title="你的资料如何使用" note="所有内容只保存在当前工作区，更新保留历史版本。" />
         <section className={SECTION} aria-labelledby="data-use-heading">
@@ -95,7 +98,6 @@ export default function PrivacyPage() {
         <SurfaceHead title="授权记录" note="保存背景或偏好不代表同意将资料发送给模型。" />
         <section className={SECTION} aria-labelledby="processing-heading">
           <h2 id="processing-heading" className="sr-only">授权记录</h2>
-          <p className={PROSE}>查看已确认的模型处理范围及其服务端状态。保存背景或偏好不代表同意将资料发送给模型。</p>
           <PrivacyAuthorizationList />
           <p className="m-0 mt-4"><Link href="/research/history">查看准备任务与处理计划 →</Link></p>
         </section>

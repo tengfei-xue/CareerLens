@@ -1063,7 +1063,7 @@ export default function PreparationScheduleWorkspace() {
                             ) : null}
                           </div>
                           <p className="m-0 mt-1.5 max-w-[70ch] text-13 leading-[1.65] text-ink-secondary">
-                            本周还没有排定内容。{queueItems.length ? "排进本周后会按每天可投入时间摊到练习日，接受预览前不会写入日程。" : "先去准备任务里生成内容，再回来安排时间。"}
+                            {queueItems.length ? "本周还没有排定内容。排进本周后会按每天可投入时间摊到练习日。" : "本周还没有排定内容。先去准备任务里生成内容，再回来安排时间。"}
                           </p>
                           <dl className="m-0 mt-4 flex flex-wrap items-baseline gap-x-10 gap-y-2 border-y border-line-quiet py-3">
                             {[

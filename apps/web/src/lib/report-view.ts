@@ -17,10 +17,10 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   behavioral_answer: "行为面试回答",
 };
 const REPORT_HEADER = "mb-0 min-w-0 pb-4";
-const REPORT_KICKER = "flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
+const REPORT_KICKER = "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
+const REPORT_KICKER_GOAL = "min-w-0 max-w-[46ch] truncate text-ink-secondary";
 const REPORT_KICKER_COUNT = "text-12 tabular-nums text-ink-muted";
 const REPORT_TITLE = "mt-2 min-w-0 text-26 leading-[1.2] font-(--weight-title) tracking-[-0.02em] [overflow-wrap:anywhere]";
-const REPORT_GOAL = "mt-2 min-w-0 max-w-[62ch] text-15 leading-[1.55] font-(--weight-control) text-ink [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2 max-w-[68ch] min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
 const REPORT_ACTIONS = "mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line-quiet pt-3";
@@ -100,11 +100,12 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   const header = createElement("header", { className: REPORT_HEADER },
     createElement("p", { className: REPORT_KICKER },
       createElement("span", { className: "text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted" }, "面试准备"),
+      createElement("span", { className: "text-ink-muted", "aria-hidden": "true" }, "/"),
+      createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, goal),
       createElement("span", { className: REPORT_KICKER_COUNT }, kickerCount)),
     createElement("div", { className: REPORT_TITLE_ROW },
       createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, preparation ? preparationTitle(preparation.method) : excerptsOnly ? "资料摘录整理" : "准备成果"),
       preparationAction ? createElement("div", { className: "shrink-0 pt-1" }, preparationAction) : null),
-    createElement("p", { className: REPORT_GOAL }, goal),
     createElement("p", { className: REPORT_SUMMARY }, preparation
       ? `已整理 ${preparation.sections.length} 类准备内容。先查看背景对照，再按建议练习；待补充不代表你不会。`
       : claims.length === 0

@@ -201,7 +201,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   return <div className={FLOW}>
     <PageHeader
       title="设置本次面试准备"
-      subtitle={<><Link href={roleId ? `/roles/${encodeURIComponent(roleId)}` : "/roles"}>返回目标岗位</Link> · 选择想要的产出，以及本次准备的时间上限。</>}
+      subtitle="选择本次想要的产出，以及任务的时间上限；确认方案后才会开始执行。"
       actions={!loading && loadError === "missing_role" && soleRole ? <Button asChild>
         <Link href={`/research/new?roleId=${encodeURIComponent(soleRole.id)}`}>用「{soleRole.title}」开始设置</Link>
       </Button> : !loading && !loadError && role ? <>

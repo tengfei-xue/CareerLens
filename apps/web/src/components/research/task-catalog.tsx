@@ -185,6 +185,21 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     for (const row of rows) for (const item of row.deliverables) map.set(item, (map.get(item) ?? 0) + 1);
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
   })();
+  // 成果按岗位聚合成侧栏，回答“每个岗位积累了多少版”，而不是再列一遍任务。
+  const roleSummary = (() => {
+    const map = new Map<string, { roleId: string | null; title: string; count: number; href: string }>();
+    for (const group of allResultGroups) {
+      const latest = group[0]!;
+      const key = latest.role_id ?? latest.role_title ?? "未关联岗位";
+      const title = latest.role_title ?? "未关联岗位";
+      const href = latest.report_available ? taskLink(`/research/${latest.task_id}/report`) : taskLink(`/research/${latest.task_id}`);
+      const existing = map.get(key);
+      if (existing) { existing.count += group.length; continue; }
+      map.set(key, { roleId: latest.role_id, title, count: group.length, href });
+    }
+    return [...map.values()].sort((a, b) => b.count - a.count);
+  })();
+  const pendingRoles = roles.filter((role) => !role.archived && !roleSummary.some((entry) => entry.roleId === role.id)).slice(0, 4);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
@@ -280,6 +295,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         ]}
       /> : null}
       {rows.length || hasFilters || loading ? <>
+      <div className="grid min-w-0 gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_248px] xl:items-start">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
           note={rows.length && cursor ? (resultsOnly ? "可继续加载更早的版本" : "可继续加载更早的任务") : undefined} />
@@ -403,6 +419,39 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <span className="text-12 tabular-nums text-ink-muted">已显示 {resultGroups.length} 组{cursor ? "，还有更多" : ""}</span>
         </div> : null}
       </Surface>
+      {resultsOnly ? <aside className="flex min-w-0 flex-col gap-6" aria-label="成果概览">
+        <Surface labelledBy="results-by-role-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-quiet pb-2.5">
+            <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="results-by-role-heading">按岗位</h2>
+            <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理岗位</Link>
+          </div>
+          <ul className="m-0 list-none p-0">
+            {roleSummary.map((entry) => (
+              <li className="border-b border-line-quiet last:border-b-0" key={entry.roleId ?? entry.title}>
+                <Link className="flex min-w-0 items-baseline justify-between gap-3 py-2.5 no-underline" href={entry.href}>
+                  <span className="min-w-0 text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{entry.title}</span>
+                  <span className="flex-none text-11 tabular-nums text-ink-muted">{entry.count} 版</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Surface>
+        <Surface labelledBy="results-missing-heading">
+          <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="results-missing-heading">{pendingRoles.length ? "还没有成果的岗位" : "岗位覆盖"}</h2>
+          <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-secondary">{pendingRoles.length ? "这些岗位已保存，但还没有生成过准备成果。" : "保存的岗位都已经有成果，可以从上面按岗位进入最新一版。"}</p>
+          {pendingRoles.length ? <ul className="m-0 mt-2 list-none p-0">
+            {pendingRoles.map((role) => (
+              <li className="border-b border-line-quiet py-2 last:border-b-0" key={role.id}>
+                <Link className="flex min-w-0 items-baseline justify-between gap-3 no-underline" href={`/research/new?roleId=${encodeURIComponent(role.id)}`}>
+                  <span className="min-w-0 text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
+                  <span className="flex-none text-11 text-action">开始准备</span>
+                </Link>
+              </li>
+            ))}
+          </ul> : null}
+        </Surface>
+      </aside> : null}
+      </div>
       </> : null}
       </div> : null}
     </div>

@@ -416,18 +416,10 @@ function RolesWorkspace() {
               actions={<RowActions>
                 {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
                 <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
-                {!role.archived ? <Button size="sm" asChild variant="secondary"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
+                {!role.archived ? <Button size="sm" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
               </RowActions>}
             />
           ))}</div> : null}
-          {roles?.length ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-3">
-              <span className="text-12 text-ink-muted">
-                共 <b className="font-(--weight-section) tabular-nums text-ink">{roles.length}</b> 个岗位 · {archived ? "已归档" : "当前关注"}
-              </span>
-              <Button variant="quiet" size="sm" asChild><Link href="/roles">去岗位推荐</Link></Button>
-            </div>
-          ) : null}
           </div>
           {legacy.length ? <section aria-label="此浏览器的旧岗位草稿">
             <SectionHead title="此浏览器的旧岗位草稿" note="这些内容尚未导入工作区。" />

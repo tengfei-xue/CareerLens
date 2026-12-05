@@ -170,17 +170,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     return [...groups.values()];
   })();
   const resultGroups = expanded ? allResultGroups : allResultGroups.slice(0, PREVIEW_COUNT);
-  const taskGroups = (() => {
-    const groups = new Map<string, CatalogItem[]>();
-    for (const row of rows) {
-      const key = `${row.role_title ?? ""}\u0000${row.goal.trim()}`;
-      const bucket = groups.get(key);
-      if (bucket) bucket.push(row); else groups.set(key, [row]);
-    }
-    return [...groups.values()];
-  })();
-  const shownTaskGroups = expanded ? taskGroups : taskGroups.slice(0, PREVIEW_COUNT);
-  const hiddenTaskGroups = taskGroups.length - shownTaskGroups.length;
+  const shownTasks = expanded ? rows : rows.slice(0, PREVIEW_COUNT);
+  const hiddenTasks = rows.length - shownTasks.length;
   const deliverableLabels: Record<PreparationDeliverable, string> = {
     gap_report: "岗位能力差距报告",
     skill_recommendations: "技能提升建议",
@@ -201,7 +192,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       <PageHeader title={resultsOnly ? "我的成果" : "准备任务"}
         subtitle={resultsOnly ? "每一项准备完成后的报告、能力差距和引用都归档在这里。" : "查看每项准备的进展，继续未完成的工作。"}
         stats={rows.length ? [
-          { label: resultsOnly ? "准备目标" : "准备目标", value: resultsOnly ? allResultGroups.length : taskGroups.length, hint: "个" },
+          { label: resultsOnly ? "准备目标" : "准备目标", value: resultsOnly ? allResultGroups.length : new Set(rows.map((row) => `${row.role_title ?? ""}\u0000${row.goal.trim()}`)).size, hint: "个" },
           { label: resultsOnly ? "成果版本" : "任务记录", value: rows.length, hint: resultsOnly ? "版" : "项" },
           { label: "最近更新", value: rows[0] ? formatPreferenceTime(rows[0].completed_at ?? rows[0].created_at, timezone).slice(5, 10) : "—", hint: "日期" },
         ] : undefined}
@@ -353,8 +344,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             </li>;
           })}
         </ul> : null}
-        {rows.length && !resultsOnly ? <ul className="m-0 flex flex-1 list-none flex-col p-0">{shownTaskGroups.map((group) => {
-          const row = group[0];
+        {rows.length && !resultsOnly ? <ul className="m-0 flex flex-1 list-none flex-col p-0">{shownTasks.map((row) => {
           const kindLabel = row.task_kind === "interview_preparation" ? "面试准备" : row.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
           const title = row.role_title ? `${row.role_title}${row.role_company ? ` · ${row.role_company}` : ""}` : kindLabel;
           const actionHref = row.report_available
@@ -382,27 +372,15 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </div>
             </div>
           </div>
-          {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
-            <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
-              查看此前 {group.length - 1} 次任务
-            </summary>
-            <ul className="m-0 list-none pb-3">
-              {group.slice(1).map((item) => <li key={item.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
-                <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(item.created_at, timezone)}</time>
-                <StatusLabel value={item.status} />
-                <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={taskLink(`/research/${item.task_id}`)}>打开</Link>
-              </li>)}
-            </ul>
-          </details> : null}
           </li>;
         })}</ul> : null}
-        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTaskGroups) > 0 || cursor ? <div className="flex flex-wrap items-center gap-4 border-t border-line-quiet py-3">
+        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks) > 0 || cursor ? <div className="flex flex-wrap items-center gap-4 border-t border-line-quiet py-3">
           <Button variant="secondary" size="sm" type="button" disabled={loading} onClick={() => {
-            const more = resultsOnly ? allResultGroups.length > resultGroups.length : hiddenTaskGroups > 0;
+            const more = resultsOnly ? allResultGroups.length > resultGroups.length : hiddenTasks > 0;
             if (more) setExpanded(true);
             else if (cursor) void load(cursor);
           }}>
-            {loading ? "正在加载…" : cursor ? "加载更多" : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTaskGroups} 个目标`}
+            {loading ? "正在加载…" : cursor ? "加载更多" : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
           </Button>
           <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项{cursor ? "，还有更多" : ""}</span>
         </div> : null}

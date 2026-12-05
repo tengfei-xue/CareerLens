@@ -152,14 +152,6 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const focus = draft?.snapshot.preparation_focus ?? [];
   const visible = expanded ? focus : focus.slice(0, 4);
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-      <PreparationSteps current={confirmed ? 3 : 2} compact />
-      <div className="flex items-center gap-3">
-        {confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看任务进展</Button> : null}
-        <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回准备任务</Link>
-        <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
-      </div>
-    </div>
     <PageHeader
       eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}</span>}
       title={needsQuestions ? "完善面试准备方案" : pending ? "确认任务方案" : confirmed ? "任务方案" : "已取消的任务方案"}
@@ -169,8 +161,16 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         { label: "岗位要求", value: focus.length, hint: "项" },
         { label: "时长上限", value: binding.time_budget_seconds / 60, hint: "分钟" },
       ]}
-      actions={pending ? <Button asChild><Link href={editHref}>修改设置</Link></Button> : undefined}
+      actions={pending ? <Button asChild><Link href={editHref}>修改设置</Link></Button>
+        : confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看任务进展</Button> : undefined}
     />
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <PreparationSteps current={confirmed ? 3 : 2} compact />
+      <div className="flex items-center gap-3">
+        <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回准备任务</Link>
+        <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
+      </div>
+    </div>
     {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
     {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : rebindable ? "这版方案需要重新授权" : "方案读取未完成"}
       actions={<>

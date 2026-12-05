@@ -9,7 +9,7 @@ import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, WORKSPACE, type 
 export { currentNavItem, PRIMARY_NAV } from "./navigation";
 
 const NAV_LINK = "flex min-h-8 items-center gap-2.5 rounded-control px-2.5 text-13 !text-sidebar-ink no-underline transition-colors hover:bg-sidebar-hover aria-[current=page]:bg-sidebar-active aria-[current=page]:font-(--weight-section) max-lg:min-h-8 max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-sidebar-muted aria-[current=page]:[&_svg]:text-action";
-const NEW_LINK = "mb-4 flex min-h-9 items-center justify-center gap-2 rounded-control border border-line-strong bg-paper px-2.5 text-13 font-(--weight-control) !text-ink no-underline transition-colors hover:border-action hover:!text-action aria-[current=page]:border-action aria-[current=page]:!text-action max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-action";
+const NEW_LINK = "mb-5 flex min-h-9 items-center gap-2.5 rounded-control bg-action-tint px-2.5 text-13 font-(--weight-control) !text-action-text no-underline transition-colors hover:bg-action-tint-strong hover:!text-action-text aria-[current=page]:bg-action-tint-strong max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-action";
 
 export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { pathname: string; pendingPlanPath?: string | null; onNavigate?: () => void }) {
   const active = currentNavItem(pathname, pendingPlanPath)?.href;

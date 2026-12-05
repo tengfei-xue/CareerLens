@@ -113,20 +113,18 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <div className="mt-5 flex min-w-0 flex-1 flex-col gap-4">
         <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
 
-        <details className="group min-w-0 border-t border-line pt-3" aria-label="资料汇总">
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 transition-colors [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0">
-              <span className="block text-13 font-(--weight-section) leading-[1.4] text-ink">资料汇总</span>
-              <span className="mt-0.5 block text-11 leading-[1.5] text-ink-muted">{rows ? `成果引用 ${rows.length} 个来源 · 目录可检索全部资料` : "正在汇总最近成果的引用"}</span>
-            </span>
-            <svg aria-hidden="true" className="size-4 flex-none text-ink-muted transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </summary>
-          <div className="border-t border-line-quiet py-2">
-          <div className="flex items-center justify-between gap-3 py-2">
-            <span className="text-12 text-ink-muted">成果引用过的资料</span>
+        <section className="min-w-0 border-t border-line pt-5" aria-labelledby="cited-sources-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
+            <div className="min-w-0">
+              <h2 className="m-0 text-16 font-(--weight-section) leading-[1.3] tracking-[-0.012em] text-ink" id="cited-sources-heading">成果引用过的资料</h2>
+              <p className="mt-1 mb-0 max-w-[78ch] text-12 leading-[1.55] text-ink-muted">
+                {rows ? `${rows.length} 个来源 · 固定到引用时的提交版本` : "正在汇总最近成果的引用"}
+              </p>
+            </div>
             <Button variant="quiet" size="sm" type="button" disabled={rows === null}
               onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
           </div>
+          <div>
           <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>
 
           {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
@@ -182,11 +180,11 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
           ) : null}
 
           {rows?.length ? <p className="mt-4 mb-0 border-t border-line-quiet pt-4 text-12 text-ink-muted">汇总当前工作区最近 12 份成果的引用。<Link className="text-ink-secondary underline-offset-3 hover:text-action" href="/results">查看全部成果</Link></p> : null}
-          <div className="mt-4 border-t border-line-quiet pt-1">
+          <div className="mt-6 border-t border-line pt-1">
             <SourceCatalog />
           </div>
           </div>
-        </details>
+        </section>
       </div>
     </div>
   );

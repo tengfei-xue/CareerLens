@@ -12,7 +12,7 @@ import {
   type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
-const FIELD = "m-0 grid min-w-0 items-start grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-x-14 gap-y-5 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
+const FIELD = "m-0 grid min-w-0 items-start justify-start grid-cols-[160px_minmax(0,520px)] gap-x-10 gap-y-5 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
 const FIELD_LABEL = "block min-w-0 pt-1 text-13 font-(--weight-control) leading-(--line-body) text-ink-secondary";
 const DETAILS = "min-w-0 rounded-card border border-line bg-paper";
 const DETAILS_SUMMARY = "flex min-w-0 cursor-pointer items-baseline justify-between gap-x-6 gap-y-1 py-4 marker:content-[''] [&::-webkit-details-marker]:hidden";
@@ -112,7 +112,7 @@ export default function SettingsPage() {
       {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
       {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
       {saved ? (
-        <form className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
+        <form className="flex w-full min-w-0 max-w-[900px] flex-1 flex-col gap-6 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
           <SettingsSection
             description="让每次面试准备按你的习惯开始。"
             actions={

@@ -19,7 +19,7 @@ export default function SettingsNav() {
   return (
     <div className="grid min-w-0 gap-4">
       <header className="min-w-0">
-        <h1 className="m-0 text-32 leading-[1.15] font-(--weight-title) tracking-[-0.02em]">设置</h1>
+        <h1 className="m-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em]">设置</h1>
         <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-[1.6] text-ink-secondary">决定每次准备如何开始，以及你的资料如何被使用。</p>
       </header>
       <nav className="min-w-0" aria-label="设置分类">

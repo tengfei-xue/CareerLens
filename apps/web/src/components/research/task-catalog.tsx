@@ -27,6 +27,7 @@ const filters = [
 ];
 
 const PREVIEW_COUNT = 6;
+const versionPreview = 3;
 
 export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
   const [drafts, setDrafts] = useState<PreparationDraftSummary[]>([]);
@@ -85,6 +86,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [showAllVersions, setShowAllVersions] = useState(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
@@ -206,8 +208,31 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { label: "最近更新", value: rows[0] ? formatPreferenceTime(rows[0].completed_at ?? rows[0].created_at, timezone).slice(5, 10) : "—", hint: "日期" },
         ] : undefined}
         actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
-      {rows.length || hasFilters || loading ? <div className="grid min-w-0 flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
+      {rows.length || hasFilters || loading ? <div className="flex min-w-0 flex-1 flex-col gap-5">
+      {statusCounts.length || deliverableCounts.length ? <div className="flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-2 border-y border-line py-3">
+        {statusCounts.length ? <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1.5">
+          <span className="text-12 text-ink-muted">状态</span>
+          {statusCounts.map(([value, count]) => (
+            <span key={value} className="inline-flex items-baseline gap-1.5 text-13 text-ink-secondary">
+              <StatusLabel value={value} />
+              <span className="tabular-nums text-ink">{count}</span>
+            </span>
+          ))}
+        </div> : null}
+        {resultsOnly && deliverableCounts.length ? <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1.5">
+          <span className="text-12 text-ink-muted">成果</span>
+          {deliverableCounts.map(([value, count]) => (
+            <span key={value} className="inline-flex items-baseline gap-1.5 text-13 text-ink-secondary">
+              {deliverableLabels[value]}
+              <span className="tabular-nums text-ink">{count}</span>
+            </span>
+          ))}
+        </div> : null}
+        {!resultsOnly ? <div className="ml-auto flex items-baseline gap-x-5">
+          <Link className="text-13 text-ink-secondary no-underline hover:text-action" href="/preparation">安排练习时间</Link>
+          <Link className="text-13 text-ink-secondary no-underline hover:text-action" href="/roles">选择目标岗位</Link>
+        </div> : null}
+      </div> : null}
       <form className="min-w-0" onSubmit={search}>
         <Toolbar className="mb-0 items-center gap-2 max-md:items-stretch">
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
@@ -314,23 +339,27 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
                 </p> : null}
               </div>
-              {group.length > 1 ? <details className="border-t border-line-quiet bg-surface-soft/40">
-                    <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
-                      版本历史 · 共 {group.length} 版，展开查看此前 {group.length - 1} 版
-                    </summary>
-                    <ul className="m-0 list-none pb-3">
-                      {group.slice(1).map((row) => {
-                        const rowHref = row.report_available
-                          ? taskLink(`/research/${row.task_id}/report`)
-                          : taskLink(`/research/${row.task_id}`);
-                        return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
-                          <time className="flex-1 text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                          <span className="text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
-                          <Link className="text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
-                        </li>;
-                      })}
-                    </ul>
-                  </details> : null}
+              {group.length > 1 ? <div className="border-t border-line-quiet">
+                <div className="flex items-baseline justify-between gap-4 py-2">
+                  <span className="text-12 text-ink-muted">版本历史 · 共 {group.length} 版</span>
+                  {group.length - 1 > versionPreview ? <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-12 font-(--weight-control) text-action hover:underline" onClick={() => setShowAllVersions(true)}>
+                    显示其余 {group.length - 1 - versionPreview} 版
+                  </button> : null}
+                </div>
+                <ul className="m-0 list-none">
+                  {group.slice(1, 1 + (showAllVersions ? group.length : versionPreview)).map((row) => {
+                    const rowHref = row.report_available
+                      ? taskLink(`/research/${row.task_id}/report`)
+                      : taskLink(`/research/${row.task_id}`);
+                    return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
+                      <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                      <span className="w-12 flex-none text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
+                      <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
+                      <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                    </li>;
+                  })}
+                </ul>
+              </div> : null}
             </li>;
           })}
         </ul> : null}
@@ -377,59 +406,18 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           </details> : null}
           </li>;
         })}</ul> : null}
-        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTaskGroups) > 0 || cursor ? <div className="flex flex-wrap items-center gap-3 border-t border-line-quiet py-2.5">
-          {resultsOnly
-            ? allResultGroups.length > resultGroups.length
-              ? <Button variant="secondary" size="sm" type="button" aria-expanded={expanded}
-                onClick={() => setExpanded(true)}>显示其余 {allResultGroups.length - resultGroups.length} 项</Button>
-              : null
-            : hiddenTaskGroups > 0
-              ? <Button variant="secondary" size="sm" type="button" aria-expanded={expanded}
-                onClick={() => setExpanded(true)}>显示其余 {hiddenTaskGroups} 个目标</Button>
-              : null}
-          {cursor ? <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load(cursor)}>{loading ? "正在加载…" : "加载更多"}</Button> : null}
-          {cursor ? <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项</span> : null}
+        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTaskGroups) > 0 || cursor ? <div className="flex flex-wrap items-center gap-4 border-t border-line-quiet py-3">
+          <Button variant="secondary" size="sm" type="button" disabled={loading} onClick={() => {
+            const more = resultsOnly ? allResultGroups.length > resultGroups.length : hiddenTaskGroups > 0;
+            if (more) setExpanded(true);
+            else if (cursor) void load(cursor);
+          }}>
+            {loading ? "正在加载…" : cursor ? "加载更多" : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTaskGroups} 个目标`}
+          </Button>
+          <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项{cursor ? "，还有更多" : ""}</span>
         </div> : null}
       </Surface>
       </> : null}
-      </div>
-      <aside className="flex min-w-0 flex-col gap-5" aria-label="记录概览">
-        <Surface labelledBy="catalog-status-heading">
-          <SurfaceHead id="catalog-status-heading" title="状态分布" note="基于已加载的记录" />
-          {statusCounts.length ? <dl className="m-0 grid gap-0">
-            {statusCounts.map(([value, count]) => (
-              <div key={value} className="flex items-baseline justify-between gap-3 border-b border-line-quiet py-2.5 last:border-b-0">
-                <dt className="m-0 min-w-0"><StatusLabel value={value} /></dt>
-                <dd className="m-0 flex-none text-13 tabular-nums text-ink">{count}<span className="ml-1 text-11 text-ink-muted">项</span></dd>
-              </div>
-            ))}
-          </dl> : <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">{loading ? "正在读取…" : "还没有记录。"}</p>}
-        </Surface>
-        {resultsOnly ? <Surface labelledBy="catalog-deliverable-heading">
-          <SurfaceHead id="catalog-deliverable-heading" title="成果构成" note="已归档的报告类型" />
-          {deliverableCounts.length ? <dl className="m-0 grid gap-0">
-            {deliverableCounts.map(([value, count]) => (
-              <div key={value} className="flex items-baseline justify-between gap-3 border-b border-line-quiet py-2.5 last:border-b-0">
-                <dt className="m-0 min-w-0 text-13 text-ink-secondary">{deliverableLabels[value]}</dt>
-                <dd className="m-0 flex-none text-13 tabular-nums text-ink">{count}</dd>
-              </div>
-            ))}
-          </dl> : <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">还没有可归档的成果。</p>}
-        </Surface> : <Surface labelledBy="catalog-next-heading">
-          <SurfaceHead id="catalog-next-heading" title="下一步" note="从这里继续" />
-          <div className="grid gap-0">
-            <Link className="flex items-baseline justify-between gap-3 border-b border-line-quiet py-2.5 text-13 text-ink no-underline hover:text-action" href="/preparation">
-              安排练习时间
-            </Link>
-            <Link className="flex items-baseline justify-between gap-3 border-b border-line-quiet py-2.5 text-13 text-ink no-underline hover:text-action" href="/roles">
-              选择目标岗位
-            </Link>
-            <Link className="flex items-baseline justify-between gap-3 py-2.5 text-13 text-ink no-underline hover:text-action" href="/results">
-              查看已归档成果
-            </Link>
-          </div>
-        </Surface>}
-      </aside>
       </div> : null}
     </div>
   );

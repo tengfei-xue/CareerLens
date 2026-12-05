@@ -16,7 +16,7 @@ const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-
 const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
 const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
-const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2.5 border-b border-line-quiet bg-paper py-4 max-md:grid-cols-[minmax(0,1fr)] max-md:py-4";
+const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2.5 border-b border-line-quiet py-4 max-md:grid-cols-[minmax(0,1fr)] max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 
 function failure(cause: unknown): string {
@@ -348,13 +348,19 @@ export default function RoleRecommendations({
         </div>
       </div>
     </Surface> : null}
-    {intent?.status === "confirmed" && target ? <div className="grid min-w-0 gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_260px] xl:items-start">
+    {intent?.status === "confirmed" && target ? <div className="grid min-w-0">
     <Surface labelledBy="nowcoder-recommendations-title">
       <SurfaceHead id="nowcoder-recommendations-title" title="牛客公开岗位"
         note={target ? `按“${target}”${city ? ` · ${city}` : ""}查找。` : "确认求职方向后自动查找公开岗位。"}
-        action={<Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
-          {nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
-        </Button>} />
+        action={<>
+          <span className="flex items-center gap-1.5 text-11 text-ink-muted">
+            <span className={`size-1.5 rounded-full ${nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
+            {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
+          </span>
+          <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
+            {nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
+          </Button>
+        </>} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
         {records.length ? <>
           <SearchInput fluid value={query} onChange={(value) => { setQuery(value); filterChanged(); }} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
@@ -401,23 +407,6 @@ export default function RoleRecommendations({
         {latestRun?.status === "partial" ? <span className="tabular-nums">· 本次可读 {latestRun.scanned_count} / 未读 {latestRun.skipped_count}</span> : null}
       </p> : null}
     </Surface>
-    <aside className="flex min-w-0 flex-col gap-4 border-t border-line pt-4 xl:border-t-0 xl:pt-0" aria-label="本次查找范围">
-      <div className="flex items-center gap-2 text-12 text-ink-muted">
-        <span className={`size-1.5 rounded-full ${nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
-        {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
-      </div>
-      <dl className="m-0 grid gap-3">
-        <div className="min-w-0 border-b border-line-quiet pb-3">
-          <dt className="text-11 text-ink-muted">查找方向</dt>
-          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{target}</dd>
-        </div>
-        <div className="min-w-0 border-b border-line-quiet pb-3">
-          <dt className="text-11 text-ink-muted">上次成功查找</dt>
-          <dd className="m-0 mt-0.5 text-13 leading-[1.5] text-ink tabular-nums">{nowcoder?.last_success_at ? new Date(nowcoder.last_success_at).toLocaleString("zh-CN") : "尚无记录"}</dd>
-        </div>
-      </dl>
-      <p className="m-0 text-11 leading-[1.6] text-ink-muted">城市 {city || "不限"} · 来源牛客公开岗位。推荐只保留最近一次成功查找的结果。</p>
-    </aside>
     </div> : null}
     {preview ? <SideDrawer
       open

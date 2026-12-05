@@ -380,9 +380,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             if (more) setExpanded(true);
             else if (cursor) void load(cursor);
           }}>
-            {loading ? "正在加载…" : cursor ? "加载更多" : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
+            {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早版本" : "加载更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
           </Button>
-          <span className="text-12 tabular-nums text-ink-muted">已显示 {rows.length} 项{cursor ? "，还有更多" : ""}</span>
+          <span className="text-12 tabular-nums text-ink-muted">已显示 {resultsOnly ? resultGroups.length : shownTasks.length} {resultsOnly ? "组" : "项"}{cursor ? "，还有更多" : ""}</span>
         </div> : null}
       </Surface>
       </> : null}

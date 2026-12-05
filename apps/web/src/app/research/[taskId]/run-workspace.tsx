@@ -265,40 +265,40 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <Button variant="secondary" type="button" onClick={() => startPolling(validId)}>继续查询</Button>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 gap-6 max-lg:flex-col">
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className="grid min-w-0 flex-1 gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
           {status?.status === "waiting_user" && !needsDecision ?
             <div className="flex-none"><TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
               runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /></div> : null}
+          <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
+        </div>
 
-          <Panel title="执行阶段" caption="按服务端状态推导，不是事件流" className="flex flex-1 flex-col">
-            <ol className="m-0 flex min-w-0 flex-1 list-none flex-col p-0">
+        <aside className="flex min-w-0 flex-col gap-5 border-t border-line pt-5 xl:border-t-0 xl:pt-0">
+          {scope}
+
+          <section aria-labelledby="stage-heading" className="min-w-0">
+            <div className="flex items-baseline justify-between gap-3 border-b border-line-quiet pb-2">
+              <h2 id="stage-heading" className="m-0 text-13 font-(--weight-section) text-ink">执行阶段</h2>
+              <span className="text-11 text-ink-muted">按服务端状态推导</span>
+            </div>
+            <ol className="m-0 flex min-w-0 list-none flex-col p-0">
               {stages.map((stage) => {
                 const done = stage.state === "done";
                 const active = stage.state === "current";
                 const blocked = stage.state === "blocked" || stage.state === "failed";
                 return (
-                  <li className="flex min-w-0 items-baseline gap-3 border-t border-line-quiet py-2.5 first:border-t-0" data-state={stage.state} key={stage.key}>
-                    <span
-                      className={`mt-1 size-1.5 flex-none rounded-full ${done ? "bg-action" : active ? "bg-warning" : blocked ? "bg-danger" : "bg-line-strong"}`}
-                      aria-hidden="true"
-                    />
-                    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                      <h4 className="m-0 text-13 leading-normal text-ink">{stage.title}</h4>
-                      <p className="m-0 min-w-0 flex-1 text-12 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{stage.note}</p>
+                  <li className="grid min-w-0 grid-cols-[8px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 border-b border-line-quiet py-2 last:border-b-0" data-state={stage.state} key={stage.key}>
+                    <span className={`size-1.5 rounded-full ${done ? "bg-action" : active ? "bg-warning" : blocked ? "bg-danger" : "bg-line-strong"}`} aria-hidden="true" />
+                    <div className="min-w-0">
+                      <h3 className="m-0 text-13 leading-[1.5] text-ink">{stage.title}</h3>
+                      <p className="m-0 mt-0.5 text-11 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">{stage.note}</p>
                     </div>
                     <span className="flex-none text-11 text-ink-muted">{done ? "已完成" : active ? "进行中" : blocked ? "待处理" : "未开始"}</span>
                   </li>
                 );
               })}
             </ol>
-          </Panel>
-
-          <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
-        </div>
-
-        <aside className="flex min-w-0 flex-none self-start flex-col gap-4 xl:w-[320px]">
-          {scope}
+          </section>
 
           {modelPlan ? (
             <details className="mt-0 rounded-card border border-line bg-paper pt-4 pb-4 open:pb-5 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3">

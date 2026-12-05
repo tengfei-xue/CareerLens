@@ -27,7 +27,6 @@ const filters = [
 ];
 
 const PREVIEW_COUNT = 6;
-const versionPreview = 3;
 
 export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
   const [drafts, setDrafts] = useState<PreparationDraftSummary[]>([]);
@@ -86,7 +85,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [showAllVersions, setShowAllVersions] = useState(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
@@ -334,19 +332,16 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
                 </p> : null}
               </div>
-              {group.length > 1 ? <div className="border-t border-line-quiet">
-                <div className="flex items-baseline justify-between gap-4 py-2">
-                  <span className="text-12 text-ink-muted">版本历史 · 共 {group.length} 版</span>
-                  {group.length - 1 > versionPreview ? <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-12 font-(--weight-control) text-action hover:underline" onClick={() => setShowAllVersions(true)}>
-                    显示其余 {group.length - 1 - versionPreview} 版
-                  </button> : null}
-                </div>
-                <ul className="m-0 list-none">
-                  {group.slice(1, 1 + (showAllVersions ? group.length : versionPreview)).map((row) => {
+              {group.length > 1 ? <details className="border-t border-line-quiet">
+                <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
+                  版本历史 · 共 {group.length} 版
+                </summary>
+                <ul className="m-0 list-none pb-2">
+                  {group.slice(1).map((row) => {
                     const rowHref = row.report_available
                       ? taskLink(`/research/${row.task_id}/report`)
                       : taskLink(`/research/${row.task_id}`);
-                    return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-2">
+                    return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-1.5">
                       <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
                       <span className="w-12 flex-none text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
                       <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
@@ -354,7 +349,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     </li>;
                   })}
                 </ul>
-              </div> : null}
+              </details> : null}
             </li>;
           })}
         </ul> : null}

@@ -115,7 +115,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
         createElement("h2", { className: "m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink" }, "尚未确认"),
         createElement("span", { className: "text-12 tabular-nums text-ink-muted" }, `${unknowns.length} 项`)),
       createElement("p", { className: "mt-2 mb-0 max-w-[76ch] text-13 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]" }, "以下内容没有找到足够依据。暂未提到不代表你不会，建议补充背景或进一步核对。"),
-      createElement("ol", { className: "m-0 mt-1 grid list-none gap-x-10 p-0 xl:grid-cols-2 [&>li]:grid [&>li]:grid-cols-[2rem_minmax(0,1fr)] [&>li]:gap-x-2 [&>li]:border-b [&>li]:border-line-quiet [&>li]:py-2.5 [&>li]:text-13 [&>li]:leading-[1.6] [&>li]:text-ink-secondary" },
+      createElement("ol", { className: "m-0 mt-1 grid list-none p-0 [&>li]:grid [&>li]:grid-cols-[2rem_minmax(0,1fr)] [&>li]:gap-x-2 [&>li]:border-b [&>li]:border-line-quiet [&>li]:py-2.5 [&>li]:text-13 [&>li]:leading-[1.6] [&>li]:text-ink-secondary" },
         unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` },
           createElement("span", { className: "flex-none tabular-nums text-12 text-ink-muted" }, String(index + 1).padStart(2, "0")),
           createElement("span", { className: "min-w-0 [overflow-wrap:anywhere]" }, item)))))

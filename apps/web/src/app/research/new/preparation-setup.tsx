@@ -128,11 +128,15 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       if (!active) return;
       setRoleChoices(items);
       const only = items.filter((item) => !item.archived);
-      if (only.length === 1) router.replace(`/research/new?roleId=${encodeURIComponent(only[0].id)}`);
+      if (only.length === 1) {
+        const query = new URLSearchParams({ roleId: only[0].id });
+        if (draftId) query.set("draftId", draftId);
+        router.replace(`/research/new?${query.toString()}`);
+      }
     })
       .catch(() => { if (active) setRoleChoices([]); });
     return () => { active = false; };
-  }, [roleId, router]);
+  }, [draftId, roleId, router]);
 
   const role = receipt?.snapshot.role ?? context?.role;
   const preparationRole = role?.id ?? roleId;

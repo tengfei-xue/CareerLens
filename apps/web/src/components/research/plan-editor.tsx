@@ -396,7 +396,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
   return (
       <div>
       <PageHeader
-        eyebrow={`研究计划 · 第 ${plan.snapshot.plan.revision} 版`}
+        eyebrow="研究计划"
         title={request.goal}
         subtitle={
           pending

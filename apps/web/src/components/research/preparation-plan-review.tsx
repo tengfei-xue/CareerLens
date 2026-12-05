@@ -161,7 +161,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       </div>
     </div>
     <PageHeader
-      eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""} · 方案第 {plan.snapshot.plan.revision} 版</span>}
+      eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}</span>}
       title={needsQuestions ? "完善面试准备方案" : pending ? "确认任务方案" : confirmed ? "任务方案" : "已取消的任务方案"}
       subtitle={pending ? "审阅产出范围与岗位要求，确认后才会进入执行队列。" : confirmed ? "这版方案已确认，内容保持只读。" : "这版方案已取消，没有安排执行。"}
       stats={[

@@ -152,7 +152,7 @@ export default function OverviewPage() {
                       </div>
                       <div className="flex flex-none flex-col items-end gap-1.5">
                         <span className="text-11 tabular-nums text-ink-muted">{when(group.rows[0]!.updated_at).slice(5)}</span>
-                        <Button asChild size="sm"><Link href={primaryAction(group.rows[0]!).href}>{primaryAction(group.rows[0]!).label}</Link></Button>
+                        <Button asChild size="sm" variant="secondary"><Link href={primaryAction(group.rows[0]!).href}>{primaryAction(group.rows[0]!).label}</Link></Button>
                       </div>
                     </li>
                   ))}

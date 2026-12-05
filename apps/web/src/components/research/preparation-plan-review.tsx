@@ -183,8 +183,35 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         {fact.statement}{fact.excerpt && fact.excerpt !== fact.statement ? <blockquote>{fact.excerpt}</blockquote> : null}
       </li>)}</ol>
     </details> : null}
-    {!loading && draft && needsQuestions ? <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
-      runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} /> : null}
+    {!loading && draft && needsQuestions ? <div className="grid min-w-0 gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_280px] xl:items-start">
+      <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
+        runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} />
+      <aside className="flex min-w-0 flex-col gap-4 border-t border-line pt-4 xl:border-t-0 xl:pt-0" aria-label="本版方案范围">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="m-0 text-13 font-(--weight-section) text-ink">本版方案范围</h2>
+          <span className="text-11 text-ink-muted tabular-nums">{binding.time_budget_seconds / 60} 分钟上限</span>
+        </div>
+        <ul className="m-0 list-none p-0">
+          {selectedNames.map((name) => <li key={name} className="border-b border-line-quiet py-2 text-13 leading-[1.5] text-ink last:border-b-0">{name}</li>)}
+        </ul>
+        <dl className="m-0 grid gap-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-11 text-ink-muted">岗位要求</dt>
+            <dd className="m-0 text-13 text-ink tabular-nums">{focus.length} 项</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-11 text-ink-muted">已发布资料</dt>
+            <dd className="m-0 text-13 text-ink tabular-nums">{binding.source_version_ids.length} 份</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-11 text-ink-muted">参考背景</dt>
+            <dd className="m-0 text-13 text-ink tabular-nums">{background.length} 段</dd>
+          </div>
+        </dl>
+        <p className="m-0 text-11 leading-[1.6] text-ink-muted">补充回答只用于本版方案；确认后才会把方案与回答发送给方案中列出的模型服务。</p>
+        <Button variant="secondary" size="sm" className="w-fit" asChild><Link href={editHref}>修改设置</Link></Button>
+      </aside>
+    </div> : null}
     {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次任务方案">
       <Surface className="flex flex-1 flex-col">
         <SurfaceHead title="这次会准备什么" note={`按岗位要求逐条对照你的背景，共 ${focus.length} 项。`}

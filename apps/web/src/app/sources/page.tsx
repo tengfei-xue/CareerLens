@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
+import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import { Toolbar } from "../../components/ui/toolbar";
 import LibraryTabs, { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../components/sources/library-tabs";
@@ -117,18 +117,19 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
 
         <aside className="grid min-w-0 content-start gap-4" aria-label="资料汇总">
         <details className="group min-w-0 overflow-hidden rounded-card border border-line bg-paper">
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3.5 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
-              <span className="block text-13 font-(--weight-section) leading-[1.4] text-ink">成果引用过的资料</span>
-              <span className="mt-0.5 block text-11 leading-[1.5] text-ink-muted">{rows ? `最近 ${scanned} 份成果 · ${rows.length} 个来源` : "正在汇总最近成果的引用"}</span>
+              <span className="block text-13 font-(--weight-section) leading-[1.4] text-ink">资料汇总</span>
+              <span className="mt-0.5 block text-11 leading-[1.5] text-ink-muted">{rows ? `成果引用 ${rows.length} 个来源 · 目录可检索全部资料` : "正在汇总最近成果的引用"}</span>
             </span>
-            <span className="flex flex-none items-center gap-3">
-              <Button variant="quiet" size="sm" type="button" disabled={rows === null}
-                onClick={(event) => { event.preventDefault(); setRefresh((value) => value + 1); }}>刷新</Button>
-              <svg aria-hidden="true" className="size-4 text-ink-muted transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </span>
+            <svg aria-hidden="true" className="size-4 flex-none text-ink-muted transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </summary>
           <div className="border-t border-line-quiet px-4 py-2">
+          <div className="flex items-center justify-between gap-3 py-2">
+            <span className="text-12 text-ink-muted">成果引用过的资料</span>
+            <Button variant="quiet" size="sm" type="button" disabled={rows === null}
+              onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
+          </div>
           <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>
 
           {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
@@ -184,10 +185,11 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
           ) : null}
 
           {rows?.length ? <p className="mt-4 mb-0 border-t border-line-quiet pt-4 text-12 text-ink-muted">汇总当前工作区最近 12 份成果的引用。<Link className="text-ink-secondary underline-offset-3 hover:text-action" href="/results">查看全部成果</Link></p> : null}
+          <div className="mt-4 border-t border-line-quiet pt-1">
+            <SourceCatalog />
+          </div>
           </div>
         </details>
-
-        <Surface flush><div className="px-4"><SourceCatalog /></div></Surface>
         </aside>
       </div>
     </div>

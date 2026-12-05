@@ -298,9 +298,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading ? <>
       <Surface labelledBy="catalog-list-heading" className="flex flex-1 flex-col">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
-          note={rows.length ? resultsOnly
-            ? `${allResultGroups.length} 个准备目标 · ${rows.length} 版成果${cursor ? "，可继续加载" : ""}`
-            : `${taskGroups.length} 个准备目标 · ${rows.length} 项任务${cursor ? "，可继续加载" : ""}` : undefined} />
+          note={rows.length && cursor ? (resultsOnly ? "可继续加载更早的版本" : "可继续加载更早的任务") : undefined} />
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link></Button>}>

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/shadcn/button";
 import { Surface, SurfaceHead } from "../../components/ui/page-header";
-import SettingsSection from "../../components/settings/settings-section";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import {
   DEFAULT_LEARNING_UPDATES, DEFAULT_PREFERENCES, DEFAULT_REMINDERS, fetchPreferences, formatPreferenceTime,
@@ -112,19 +111,14 @@ export default function SettingsPage() {
       {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
       {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
       {saved ? (
-        <form className="flex w-full min-w-0 max-w-[900px] flex-1 flex-col gap-6 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
-          <SettingsSection
-            description="让每次面试准备按你的习惯开始。"
-            actions={
-              <>
-                <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
-                <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
-              </>
-            }
-            status={<span className={dirty ? "text-warning" : undefined}>{saveState}</span>}
-          />
+        <form className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
           <Surface labelledBy="defaults-heading">
-            <SurfaceHead id="defaults-heading" title="准备默认" note="只影响之后创建的任务，不修改已有任务。" />
+            <SurfaceHead id="defaults-heading" title="准备默认" note="只影响之后创建的任务，不修改已有任务。"
+              action={<>
+                <span className={"mr-1 text-12 " + (dirty ? "text-warning" : "text-ink-muted")}>{saveState}</span>
+                <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
+                <Button type="submit" size="sm" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
+              </>} />
             <div className={FIELD}>
               <span className={FIELD_LABEL} id="budget-label">Agent 任务时长上限</span>
               <div className="min-w-0">

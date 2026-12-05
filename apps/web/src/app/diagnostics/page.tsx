@@ -112,7 +112,6 @@ export default function DiagnosticsPage() {
       <Surface labelledBy="diagnostics-table-heading" className="flex flex-col">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 py-3">
           <span className="text-13 font-(--weight-section)" id="diagnostics-table-heading">全部诊断</span>
-          <span className="text-12 text-ink-muted"><b className="font-(--weight-section) tabular-nums text-ink">{items.length}</b> 条 · 进行中 <b className="font-(--weight-section) tabular-nums text-ink">{pending}</b> · 已完成 <b className="font-(--weight-section) tabular-nums text-ink">{finished}</b></span>
           <span className="ml-auto text-12 text-ink-muted">{items.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${items.length} 条`}</span>
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>

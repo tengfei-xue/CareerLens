@@ -57,6 +57,11 @@ li {
   margin: 0;
 }
 
+/* 折叠面板的内容显示由 details 自身控制，需压过 utilities 层的 display 类。 */
+details:not([open]) > *:not(summary) {
+  display: none !important;
+}
+
 a {
   color: var(--action);
   text-decoration: none;

@@ -252,7 +252,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
               runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /></div> : null}
 
           <Panel title="执行阶段" caption="按服务端状态推导，不是事件流" className="flex flex-1 flex-col">
-            <ol className="m-0 flex min-w-0 flex-1 list-none p-0">
+            <ol className="m-0 flex min-w-0 flex-1 list-none flex-col p-0">
               {stages.map((stage) => {
                 const done = stage.state === "done";
                 const active = stage.state === "current";

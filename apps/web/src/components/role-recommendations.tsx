@@ -362,12 +362,11 @@ export default function RoleRecommendations({
           <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个岗位</span>
         </> : null}
       </div>
-      {currentRunActive ? <div className={NOTICE} role="status">
-        <strong className="block mb-1 font-semibold">牛客岗位正在后台查找</strong>
-        <span className="block">{latestRun.status === "queued" ? "任务已排队。可以先浏览已保存岗位，稍后再回来。" : "正在逐条核对公开岗位，查询频率受招聘平台限速。"}</span>
-        {!nowcoderLoading ? <span className="block">已暂停自动刷新。稍后可以手动检查进度。</span> : null}
-        <Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button>
-      </div> : null}
+      {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
+        <span className="font-(--weight-control) text-ink">正在后台查找</span>
+        <span>{latestRun.status === "queued" ? "已排队，可先看下方已有结果。" : "逐条核对公开岗位，受平台限速。"}</span>
+        {!nowcoderLoading ? <span className="text-ink-muted">已暂停自动刷新，可手动检查进度。</span> : null}
+      </p> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
         <li className={JOB_ROW + " border-t border-line-quiet last:border-b-0"} key={`${item.platform}:${item.platform_job_id}`}>
@@ -431,7 +430,6 @@ export default function RoleRecommendations({
           </dd>
         </div>
       </dl>
-      <Button variant="secondary" size="sm" className="w-fit" asChild><Link href="/roles?view=saved">我的岗位</Link></Button>
       <p className="m-0 text-11 leading-[1.6] text-ink-muted">推荐只展示最近一次成功查找的结果，职位是否仍在招聘以牛客原页为准。</p>
     </aside>
     </div> : null}

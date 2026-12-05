@@ -195,9 +195,8 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const stages = stagesFor(status, reportAvailable, currentPlan, questionsPending);
   const showProgressFirst = status?.status === "running";
   const scope = (
-    <Panel title="本次准备" caption="任务目标与已保存的方案范围">
-      <p className="m-0 text-14 leading-[1.65] text-ink [overflow-wrap:anywhere]">{status?.goal ?? "正在读取准备目标…"}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
+    <Panel title="本次准备" caption="已保存的方案范围与执行约束">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
         <span className="text-ink-muted">任务方案</span>
         <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong>
         {plan ? <span className="text-ink-muted">{plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料 · 上限 {plan.snapshot.request.budget.max_results} 条结果 · {Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟</span> : null}

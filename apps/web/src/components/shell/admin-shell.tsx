@@ -23,7 +23,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   return <div className="min-h-screen">
     <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action transition-[top] duration-120 focus:top-3" href="#workspace-content">跳到主要内容</a>
     <aside className="fixed inset-y-0 left-0 z-20 flex w-(--rail-width) flex-col bg-sidebar px-3 py-6 text-sidebar-ink max-lg:w-(--rail-width-compact) max-lg:items-center max-lg:px-2 max-lg:py-4 max-md:hidden" aria-label="管理员侧栏">
-      <Link className="flex flex-col px-4 no-underline max-lg:px-0" href="/admin/operations"><strong className="text-32 leading-[1.2] tracking-[-0.04em]">CR</strong><span className="mt-2 text-12 text-sidebar-muted max-lg:hidden">ADMIN CONSOLE</span></Link>
+      <Link className="flex flex-col px-4 text-sidebar-ink no-underline max-lg:px-0" href="/admin/operations"><strong className="text-32 leading-[1.2] tracking-[-0.04em]">CR</strong><span className="mt-2 text-12 text-sidebar-muted max-lg:hidden">ADMIN CONSOLE</span></Link>
       <p className="mx-4 mb-3 mt-10 text-12 text-sidebar-muted max-lg:hidden">系统管理</p><nav className="flex flex-col gap-1 w-full" aria-label="管理员导航">{links}</nav>
       <Link className="mx-3 mt-auto flex items-center gap-2 border-t border-sidebar-hover py-5 pb-0 pl-0 pr-0 text-14 text-sidebar-muted no-underline max-lg:hidden" href="/"><Icon name="arrowLeft" size={17} />返回个人工作区</Link>
     </aside>

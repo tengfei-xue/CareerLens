@@ -19,7 +19,7 @@ import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
 import PreviousReportLink from "../../../../components/research/previous-report-link";
 
-const FLOW = "mx-auto grid w-full min-w-0 max-w-[980px] gap-5 *:min-w-0";
+const FLOW = "mx-auto grid w-full min-w-0 max-w-[1120px] gap-5 *:min-w-0";
 const TECH_DETAILS = "border-t border-line-quiet pt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
 const META_DT = "text-12 text-ink-muted whitespace-nowrap";

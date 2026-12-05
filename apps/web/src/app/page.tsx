@@ -80,6 +80,7 @@ export default function OverviewPage() {
     return out;
   }, []);
   const results = overview?.results ?? [];
+  const currentAlsoWaiting = Boolean(current && waitingAll.some((row) => row.task_id === current.task_id));
   // 同一目标会生成多版成果；按目标聚合，只展示最新一版并标出版本数。
   // 当前任务也保留在成果栏里：它往往是用户最想回看的那一份。
   const recentResults = results.reduce<Array<OverviewTask & { versions: number }>>((out, row) => {
@@ -121,8 +122,9 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="grid min-w-0 flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="flex min-w-0 flex-1 flex-col gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-6">
             {waiting.length || waitingRest ? (
               <Surface labelledBy="overview-inbox-heading" className="border-warning/35">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet pb-2.5">
@@ -136,11 +138,14 @@ export default function OverviewPage() {
                   {waitingGroups.map((group) => (
                     <li key={group.rows[0]!.task_id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-2 border-b border-line-quiet py-3.5 first:pt-3 last:border-b-0 last:pb-0">
                       <div className="min-w-0">
-                        <strong className="block min-w-0 text-14 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{group.goal}</strong>
+                        <strong className="block min-w-0 text-15 leading-[1.45] font-(--weight-control) text-ink">{pendingLabel(group.rows[0]!)}</strong>
+                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5">
+                          <span className="min-w-0 text-13 leading-[1.5] text-ink-secondary [overflow-wrap:anywhere]">{group.goal}</span>
+                        </div>
                         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1.5">
                           {group.rows.map((row) => (
                             <Link key={row.task_id} className="group inline-flex min-w-0 items-baseline gap-2 text-13 no-underline" href={primaryAction(row).href}>
-                              <span className="flex min-w-0 items-baseline gap-1.5 text-warning"><span className="size-1.5 flex-none translate-y-[-1px] rounded-full bg-warning" aria-hidden="true" />{pendingLabel(row)}</span>
+                              <span className="flex min-w-0 items-baseline gap-1.5 text-12 text-ink-muted"><span className="size-1.5 flex-none translate-y-[-1px] rounded-full bg-warning" aria-hidden="true" />{row.pending_action === "review_questions" ? "核对补充信息后生成新版" : row.pending_action === "confirmation" ? "确认产出范围后执行" : "补充信息后继续"}</span>
                             </Link>
                           ))}
                         </div>
@@ -166,23 +171,10 @@ export default function OverviewPage() {
               </Surface>
             )}
 
-            <Surface labelledBy="overview-schedule-heading">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet pb-2.5">
-                <div className="flex items-baseline gap-3">
-                  <h2 className="m-0 text-15 leading-[1.35] font-(--weight-section) text-ink" id="overview-schedule-heading">接下来准备安排</h2>
-                  <span className="text-13 text-ink-muted">接受后才会写入计划</span>
-                </div>
-                <div className="flex items-baseline gap-5">
-                  <Link className="inline-flex items-center gap-1 text-13 text-ink-secondary no-underline hover:text-action" href="/preparation">调整节奏</Link>
-                  <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>
-                </div>
-              </div>
-              <ScheduleOverview />
-            </Surface>
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-6 self-stretch" aria-label="侧栏">
-            {current ? (
+          <aside className="flex min-w-0 flex-col gap-6" aria-label="侧栏">
+            {current && !currentAlsoWaiting ? (
               <Surface labelledBy="overview-current-heading">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-quiet pb-2.5">
                   <h2 className="m-0 text-12 font-(--weight-control) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">进行中的准备</h2>
@@ -193,7 +185,7 @@ export default function OverviewPage() {
                 {action ? <Button asChild size="sm" variant="secondary" className="mt-3 w-full"><Link href={action.href}>{action.label}</Link></Button> : null}
               </Surface>
             ) : null}
-            {recentResults.length ? <Surface labelledBy="overview-results-heading" className="flex flex-1 flex-col">
+            {recentResults.length ? <Surface labelledBy="overview-results-heading">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-quiet pb-2.5">
               <div className="flex items-baseline gap-2.5">
                 <h2 className="m-0 text-15 font-(--weight-section) text-ink" id="overview-results-heading">最近成果</h2>
@@ -217,6 +209,21 @@ export default function OverviewPage() {
             </ul>
             </Surface> : null}
           </aside>
+          </div>
+
+          <Surface labelledBy="overview-schedule-heading">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet pb-2.5">
+              <div className="flex items-baseline gap-3">
+                <h2 className="m-0 text-15 leading-[1.35] font-(--weight-section) text-ink" id="overview-schedule-heading">接下来准备安排</h2>
+                <span className="text-13 text-ink-muted">接受后才会写入计划</span>
+              </div>
+              <div className="flex items-baseline gap-5">
+                <Link className="inline-flex items-center gap-1 text-13 text-ink-secondary no-underline hover:text-action" href="/preparation">调整节奏</Link>
+                <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>
+              </div>
+            </div>
+            <ScheduleOverview />
+          </Surface>
         </div>
       ) : null}
     </div>

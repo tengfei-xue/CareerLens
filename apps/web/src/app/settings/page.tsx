@@ -11,10 +11,8 @@ import {
   type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
-const FIELD = "m-0 grid min-w-0 items-start justify-start grid-cols-[140px_minmax(0,460px)] gap-x-8 gap-y-4 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
+const FIELD = "m-0 grid min-w-0 items-start justify-start grid-cols-[140px_minmax(0,1fr)] gap-x-8 gap-y-4 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
 const FIELD_LABEL = "block min-w-0 pt-1 text-13 font-(--weight-control) leading-(--line-body) text-ink-secondary";
-const DETAILS = "min-w-0 rounded-card border border-line bg-paper px-5";
-const DETAILS_SUMMARY = "flex min-w-0 cursor-pointer items-baseline justify-between gap-x-6 gap-y-1 py-4 marker:content-[''] [&::-webkit-details-marker]:hidden";
 const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
 const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-8 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[16px] [&_input]:m-0 [&_input]:accent-action";
 const HINT = "m-0 mt-1.5 max-w-[62ch] text-12 leading-relaxed text-ink-muted [&:first-child]:mt-0";
@@ -158,21 +156,13 @@ export default function SettingsPage() {
               </div>
             </div>
           </Surface>
-          <details className={DETAILS}>
-            <summary className={DETAILS_SUMMARY}>
-              <span className="text-15 font-(--weight-section) leading-[1.35] tracking-[-0.01em] text-ink">显示与语言</span>
-              <span className="text-12 text-ink-muted">界面语言</span>
-            </summary>
-            <div className={FIELD}>
-              <label className={FIELD_LABEL} htmlFor="display-language">界面语言</label>
-              <div className="min-w-0">
-                <select className={SELECT} id="display-language" disabled aria-describedby="language-hint"><option>简体中文</option></select>
-                <p className={HINT} id="language-hint">当前提供简体中文界面，语言切换尚未开放。</p>
-              </div>
-            </div>
-          </details>
           <footer className={RELATED}>
-            <span className="text-12 text-ink-muted">相关设置</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-12 text-ink-muted">
+              <span>界面语言</span>
+              <span className="text-ink-secondary">简体中文</span>
+              <span aria-hidden="true">·</span>
+              <span>切换尚未开放</span>
+            </span>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
               <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline underline-offset-3 hover:text-action hover:underline" href="/settings/account">账号与安全</Link>
               <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline underline-offset-3 hover:text-action hover:underline" href="/settings/privacy">数据与隐私</Link>

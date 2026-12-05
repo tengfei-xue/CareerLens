@@ -113,15 +113,15 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <div className="mt-5 flex min-w-0 flex-1 flex-col gap-4">
         <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
 
-        <details className="group min-w-0 overflow-hidden rounded-card border border-line bg-paper" aria-label="资料汇总">
-          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3.5 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
+        <details className="group min-w-0 border-t border-line pt-3" aria-label="资料汇总">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2 transition-colors [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
               <span className="block text-13 font-(--weight-section) leading-[1.4] text-ink">资料汇总</span>
               <span className="mt-0.5 block text-11 leading-[1.5] text-ink-muted">{rows ? `成果引用 ${rows.length} 个来源 · 目录可检索全部资料` : "正在汇总最近成果的引用"}</span>
             </span>
             <svg aria-hidden="true" className="size-4 flex-none text-ink-muted transition-transform group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </summary>
-          <div className="border-t border-line-quiet px-4 py-2">
+          <div className="border-t border-line-quiet py-2">
           <div className="flex items-center justify-between gap-3 py-2">
             <span className="text-12 text-ink-muted">成果引用过的资料</span>
             <Button variant="quiet" size="sm" type="button" disabled={rows === null}
@@ -148,7 +148,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
 
               <ul className="m-0 list-none p-0">
                 {filtered.map((row) => (
-                  <li className={SOURCE_ROW + " -mx-4"} key={row.key}>
+                  <li className={SOURCE_ROW} key={row.key}>
                     <div className="grid min-w-0 gap-1">
                       <span className="font-mono text-13 font-(--weight-control) text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
                       <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 条引用 · 结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>

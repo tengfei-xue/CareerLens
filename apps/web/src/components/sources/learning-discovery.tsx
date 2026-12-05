@@ -245,7 +245,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   }
 
   return <section className="grid min-w-0 gap-4" aria-label="为目标岗位查找学习资料">
-    <div className="grid min-w-0 content-start gap-3 rounded-card border border-line bg-paper px-5 py-4">
+    <div className="grid min-w-0 content-start gap-3">
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
       <h2 className="m-0 text-15 font-(--weight-section) leading-[1.35] tracking-[-0.01em] text-ink">按岗位查找资料</h2>
       <span className="text-12 text-ink-muted">只向 GitHub 发送技术关键词，不发送简历或岗位原文</span>
@@ -298,7 +298,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </Button> : null}
     </div> : null}
     </div>
-    {displayedResults ? <div className="min-w-0 rounded-card border border-line bg-paper px-5 py-4">
+    {displayedResults ? <div className="min-w-0 border-t border-line pt-4">
       <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2.5 max-md:flex-col max-md:items-start max-md:gap-1"><h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
       {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>

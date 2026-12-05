@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { segmentedGroupClass, segmentedItemClass } from "../ui/segmented";
+import { cn } from "../ui/lib/utils";
 
 const ITEMS = [
   { href: "/settings/preferences", label: "使用偏好" },
@@ -17,27 +17,23 @@ export default function SettingsNav() {
     : pathname === href;
 
   return (
-    <div className="grid min-w-0 gap-4">
-      <header className="min-w-0">
-        <h1 className="m-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em]">设置</h1>
-        <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-[1.6] text-ink-secondary">决定每次准备如何开始，以及你的资料如何被使用。</p>
-      </header>
-      <nav className="min-w-0" aria-label="设置分类">
-        <div className={segmentedGroupClass} role="tablist" aria-label="设置分类">
-          {ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              role="tab"
-              aria-selected={active(item.href)}
-              aria-current={active(item.href) ? "page" : undefined}
-              className={segmentedItemClass(active(item.href))}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
-    </div>
+    <nav className="grid min-w-0 content-start gap-0.5 max-lg:flex max-lg:flex-wrap max-lg:gap-x-5 max-lg:gap-y-1" aria-label="设置分类">
+      {ITEMS.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={active(item.href) ? "page" : undefined}
+          className={cn(
+            "flex min-h-8 items-center rounded-[4px] px-2 text-13 no-underline transition-colors max-lg:px-0",
+            "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+            active(item.href)
+              ? "bg-surface-muted font-(--weight-section) text-ink"
+              : "text-ink-secondary hover:bg-surface-muted/70 hover:text-ink",
+          )}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
   );
 }

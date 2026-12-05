@@ -1037,23 +1037,24 @@ export default function PreparationScheduleWorkspace() {
                               </div>
                               {queueItems.length ? (
                                 <>
+                                  <div className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)_120px_72px] items-baseline gap-x-6 border-b border-line-quiet pb-1.5 text-11 text-ink-muted max-md:grid-cols-[minmax(0,1fr)_64px]">
+                                    <span>行动</span>
+                                    <span className="max-md:hidden">类型</span>
+                                    <span className="text-right">时长</span>
+                                  </div>
                                   <ul className="m-0 list-none p-0">
                                     {queueGroups.slice(0, 6).map((group) => {
                                       const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
                                       const kinds = [...new Set(group.kinds.map(({ label }) => label))];
                                       return (
-                                        <li key={group.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-8 border-b border-line-quiet py-2.5 last:border-b-0">
-                                          <div className="min-w-0">
-                                            <button type="button" disabled={busy} onClick={() => edit(group.kinds[0]!.item)} className="min-w-0 cursor-pointer text-left text-14 leading-[1.5] text-ink hover:text-action disabled:opacity-50">
-                                              {group.title}
-                                            </button>
-                                            {kinds.length > 1 ? (
-                                              <p className="m-0 mt-0.5 text-12 text-ink-muted">{kinds.join(" / ")} · {group.kinds.length} 项</p>
-                                            ) : kinds[0] && kinds[0] !== "安排" ? (
-                                              <p className="m-0 mt-0.5 text-12 text-ink-muted">{kinds[0]}</p>
-                                            ) : null}
-                                          </div>
-                                          <span className="flex-none text-13 tabular-nums text-ink-secondary">{groupMinutes} 分钟</span>
+                                        <li key={group.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_120px_72px] items-baseline gap-x-6 border-b border-line-quiet py-2 last:border-b-0 max-md:grid-cols-[minmax(0,1fr)_64px]">
+                                          <button type="button" disabled={busy} onClick={() => edit(group.kinds[0]!.item)} className="min-w-0 cursor-pointer truncate text-left text-13 leading-[1.5] text-ink hover:text-action disabled:opacity-50">
+                                            {group.title}
+                                          </button>
+                                          <span className="truncate text-12 text-ink-muted max-md:hidden">
+                                            {kinds.length > 1 ? `${kinds[0]} 等 ${group.kinds.length} 项` : kinds[0] ?? ""}
+                                          </span>
+                                          <span className="flex-none text-right text-12 tabular-nums text-ink-secondary">{groupMinutes}′</span>
                                         </li>
                                       );
                                     })}

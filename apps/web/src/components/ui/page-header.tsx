@@ -20,7 +20,7 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, stats, c
       <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-10 gap-y-4 pb-5">
         <div className="min-w-0 flex-1">
           {eyebrow ? <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums text-ink-muted">{eyebrow}</div> : null}
-          <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.025em] text-ink [overflow-wrap:anywhere]">{title}</h1>
+          <h1 className="m-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em] text-ink [overflow-wrap:anywhere]">{title}</h1>
           {subtitle ? <div className="mt-1.5 mb-0 max-w-[76ch] text-13 leading-[1.6] text-ink-secondary">{subtitle}</div> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2 pt-1 max-md:w-full max-md:pt-0">{actions}</div> : null}

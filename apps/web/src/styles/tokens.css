@@ -10,21 +10,21 @@
   --color-action-tint-strong: #d7e9e1;
   --color-cobalt: #2f5f9e;
   --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f2f2ef;
+  --color-canvas: #f6f6f3;
   --color-paper: #ffffff;
-  --color-surface-muted: #efefec;
-  --color-surface-soft: #f7f7f5;
-  --color-surface-row: #f6f6f4;
+  --color-surface-muted: #f0f0ec;
+  --color-surface-soft: #fafaf7;
+  --color-surface-row: #f7f7f4;
   --color-surface-page: var(--color-canvas);
   --color-surface-panel: var(--color-paper);
   --color-surface-emphasis: var(--color-action-tint);
   --color-surface-topbar: rgb(255 255 255 / 96%);
-  --color-ink: #17181a;
-  --color-ink-secondary: #4e5157;
-  --color-ink-muted: #63666d;
-  --color-line: #e2e2dd;
-  --color-line-quiet: #eaeae5;
-  --color-line-strong: #cfcfc9;
+  --color-ink: #14171a;
+  --color-ink-secondary: #474b52;
+  --color-ink-muted: #5b6068;
+  --color-line: #e4e4de;
+  --color-line-quiet: #edede8;
+  --color-line-strong: #c9c9c2;
 
   /* Color — semantic states */
   --color-success: #25704c;
@@ -44,13 +44,14 @@
   --color-neutral: #5f6b65;
   --color-neutral-tint: #edf0ef;
 
-  /* Color — sidebar (light rail, brighter than the canvas) */
-  --color-sidebar: #fbfbf9;
-  --color-sidebar-ink: #1d1f22;
-  --color-sidebar-muted: #5c5f66;
-  --color-sidebar-active: #e9efec;
-  --color-sidebar-hover: #f0f0ed;
-  --color-sidebar-line: #e6e6e2;
+  /* Color — sidebar: the one dark surface in the product. It anchors the
+     frame so page content sits on paper instead of floating in grey. */
+  --color-sidebar: #16211d;
+  --color-sidebar-ink: #e7ece9;
+  --color-sidebar-muted: #96a49e;
+  --color-sidebar-active: #24332d;
+  --color-sidebar-hover: #1e2b26;
+  --color-sidebar-line: #2b3a34;
 
   /* Accent pill */
   --color-mint: #e8f2ed;
@@ -112,7 +113,7 @@
   --admin-content-max: 1440px;
   --measure-page: var(--content-max);
   --measure-admin-page: var(--admin-content-max);
-  --content-pad: 52px;
+  --content-pad: 44px;
   --measure-form: 720px;
   --measure-prose: 72ch;
   --rail-context: 320px;
@@ -120,20 +121,20 @@
   /* Shape — exactly four semantic radii plus tag. */
   --radius-marker: 2px;
   --radius-control: 6px;
-  --radius-card: 10px;
+  --radius-card: 12px;
   --radius-pill: 999px;
   --radius-tag: 4px;
 
   /* Shadow — restrained; no heavy multi-layer cards. */
-  --shadow-card: 0 1px 2px rgb(18 26 22 / 4%);
-  --shadow-raised: 0 1px 3px rgba(16, 32, 28, 0.07);
+  --shadow-card: 0 1px 2px rgb(18 26 22 / 5%);
+  --shadow-raised: 0 1px 2px rgb(18 26 22 / 6%), 0 10px 28px -18px rgb(18 26 22 / 22%);
   --shadow-float: 0 10px 30px rgba(20, 32, 28, 0.14);
   --shadow-drawer: -12px 0 30px rgb(16 30 24 / 14%);
 
   /* Control heights — sm / md / lg; phone touch targets reach 44px. */
   --control-h-sm: 32px;
-  --control-h: 36px;
-  --control-h-lg: 40px;
+  --control-h: 38px;
+  --control-h-lg: 42px;
   --touch-min: 44px;
 
   --focus-ring-color: #0f6b4f;

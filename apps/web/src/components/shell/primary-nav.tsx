@@ -8,8 +8,8 @@ import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, WORKSPACE, type 
 
 export { currentNavItem, PRIMARY_NAV } from "./navigation";
 
-const NAV_LINK = "flex min-h-9 items-center gap-2.5 rounded-control px-2.5 text-14 !text-sidebar-ink font-(--weight-body) no-underline transition-colors hover:bg-sidebar-hover hover:!text-ink aria-[current=page]:bg-sidebar-active aria-[current=page]:!text-action-text aria-[current=page]:font-(--weight-section) aria-[current=page]:shadow-(--shadow-card) max-lg:min-h-9 max-lg:justify-center max-lg:px-0 max-lg:aria-[current=page]:bg-transparent max-lg:aria-[current=page]:shadow-[inset_0_-2px_var(--ink)] max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2 max-lg:max-md:aria-[current=page]:bg-sidebar-active max-lg:max-md:aria-[current=page]:shadow-none";
-const NEW_LINK = "mb-4 flex min-h-9 items-center gap-2 rounded-control border border-line-strong bg-paper px-2.5 text-13 font-(--weight-control) !text-ink no-underline transition-colors hover:border-action hover:!text-action aria-[current=page]:border-action aria-[current=page]:!text-action max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-ink-muted aria-[current=page]:[&_svg]:text-action hover:[&_svg]:text-action";
+const NAV_LINK = "flex min-h-9 items-center gap-2.5 rounded-control px-2.5 text-14 !text-sidebar-ink font-(--weight-body) no-underline transition-colors hover:bg-sidebar-hover hover:!text-white aria-[current=page]:bg-sidebar-active aria-[current=page]:!text-white aria-[current=page]:font-(--weight-section) max-lg:min-h-9 max-lg:justify-center max-lg:px-0 max-lg:aria-[current=page]:bg-transparent max-lg:aria-[current=page]:shadow-[inset_0_-2px_var(--sidebar-ink)] max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2 max-lg:max-md:aria-[current=page]:bg-sidebar-active max-lg:max-md:aria-[current=page]:shadow-none [&_svg]:text-sidebar-muted aria-[current=page]:[&_svg]:text-white hover:[&_svg]:text-white";
+const NEW_LINK = "mb-4 flex min-h-10 items-center gap-2 rounded-control border border-sidebar-line px-2.5 text-13 font-(--weight-control) !text-sidebar-ink no-underline transition-colors hover:border-sidebar-muted hover:bg-sidebar-hover hover:!text-white aria-[current=page]:border-sidebar-muted aria-[current=page]:bg-sidebar-active aria-[current=page]:!text-white max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-action-tint aria-[current=page]:[&_svg]:text-white hover:[&_svg]:text-white";
 
 export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { pathname: string; pendingPlanPath?: string | null; onNavigate?: () => void }) {
   const active = currentNavItem(pathname, pendingPlanPath)?.href;
@@ -32,7 +32,7 @@ export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { 
           {group.items.map((item) => itemLink(item))}
         </section>
       ))}
-      <div className="mt-auto pt-3 border-t border-sidebar-line">{itemLink(SETTINGS)}</div>
+      <div className="mt-auto border-t border-sidebar-line pt-3">{itemLink(SETTINGS)}</div>
     </nav>
   );
 }

@@ -114,6 +114,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
       {busy ? <LoadingRegion label="正在读取报告引用…" /> : null}
       {error ? <ErrorNotice title="来源列表不可用">{error}</ErrorNotice> : null}
 
+      <div className="flex min-w-0 flex-col gap-5 my-auto">
       {report && !busy && !groups.length ? (
         <EmptyState title="这次任务没有可用引用">
           报告存在，但没有绑定到结论的来源片段。缺少引用不代表结论为否，只是这份报告无法给出证据。
@@ -123,7 +124,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
       {groups.map((group) => (
         <Panel
           key={group.key}
-          className="flex-1"
+          className="min-w-0"
           title={group.file}
           caption={group.commit ? `固定提交 ${group.commit}` : "提交未返回"}
           bodyFull
@@ -175,6 +176,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           这里只显示当前成果引用的资料。查看其他学习内容，请前往学习资料。
         </CapabilityGap>
       ) : null}
+      </div>
     </div>
   );
 }

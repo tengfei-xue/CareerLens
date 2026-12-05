@@ -347,16 +347,10 @@ function RolesWorkspace() {
             ? "还没有个人背景。系统需要了解你的经历才能判断求职方向，也不会提前推荐岗位。"
             : profileReady && profileUnavailable
               ? "个人背景服务暂不可用，岗位仍可手动添加。"
-              : "从牛客公开岗位里挑选，或自己粘贴招聘链接、手动填写。"}
+              : "从牛客公开岗位里挑选，或自己粘贴招聘链接、手动填写。保存后的岗位可以继续设置面试准备。"}
         </>}
         className="mb-0"
-        stats={profileReady ? [
-          { label: "当前方向", value: <span className="text-15 font-(--weight-section)">{profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}</span>, hint: profile?.basics.city || undefined },
-          { label: "已保存岗位", value: roles?.length ?? "—", hint: "个" },
-          { label: "列表范围", value: <span className="text-15 font-(--weight-section)">{archived ? "已归档" : "当前关注"}</span> },
-        ] : undefined}
         actions={<>
-          {profileReady ? <Button variant="secondary" asChild><Link href="/profile">调整求职方向</Link></Button> : null}
           <Button type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>
         </>}
       />
@@ -367,73 +361,119 @@ function RolesWorkspace() {
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
       </div> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <SegmentedGroup label="岗位列表">
-          <button type="button" role="tab" aria-selected={tab === "recommended"} className={segmentedItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
-          <button type="button" role="tab" aria-selected={tab === "saved"} className={segmentedItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>
-        </SegmentedGroup>
-        {tab === "saved" ? <SegmentedGroup label="归档筛选">
-          <button type="button" aria-pressed={!archived} disabled={saving} className={segmentedItemClass(!archived, SEGMENT)} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
-          <button type="button" aria-pressed={archived} disabled={saving} className={segmentedItemClass(archived, SEGMENT)} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>
-        </SegmentedGroup> : null}
+      <div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+      <div className="flex min-w-0 flex-col gap-5 xl:col-start-1 xl:row-start-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <SegmentedGroup label="岗位列表">
+            <button type="button" role="tab" aria-selected={tab === "recommended"} className={segmentedItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
+            <button type="button" role="tab" aria-selected={tab === "saved"} className={segmentedItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>
+          </SegmentedGroup>
+          {tab === "saved" ? <SegmentedGroup label="归档筛选">
+            <button type="button" aria-pressed={!archived} disabled={saving} className={segmentedItemClass(!archived, SEGMENT)} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
+            <button type="button" aria-pressed={archived} disabled={saving} className={segmentedItemClass(archived, SEGMENT)} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>
+          </SegmentedGroup> : null}
+        </div>
+
+        {tab === "recommended" ? (
+          <div className="grid min-w-0 gap-5">
+            <RoleRecommendations
+              ready={profileReady}
+              target={confirmedTarget}
+              city={profile?.basics.city ?? ""}
+              intent={jobIntent}
+              intentReady={jobIntentReady}
+              intentError={jobIntentError}
+              onConfirmTarget={confirmJobIntent}
+              onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
+              onAdd={() => openDraft()}
+              onSaved={() => setRefresh((value) => value + 1)}
+            />
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-col">
+          <Surface labelledBy="saved-roles-title" className="flex flex-col">
+            <SurfaceHead id="saved-roles-title" title={<>我的岗位{roles?.length ? <span className="ml-2 text-12 font-normal text-ink-muted">{roles.length}</span> : null}</>}
+              note={archived ? "已归档岗位保留原文，可随时恢复。" : "已关注的推荐岗位，以及通过链接或手动方式添加的岗位。"}
+              action={<SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />} />
+            <div className="flex min-w-0 flex-col">
+            {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}
+            {!loading && !listError && roles?.length === 0 ? <EmptyState title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <Button variant="secondary" type="button" onClick={() => openDraft()}>添加岗位</Button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}
+            {roles?.length && !visible.length ? <EmptyState title="没有匹配的岗位">试试其他岗位名称或公司名。</EmptyState> : null}
+            {visible.length ? <div>{visible.map((role) => (
+              <ListRow
+                key={role.id}
+                interactive
+                title={<Link className="text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>}
+                meta={<>
+                  <span>{role.company || "公司未填写"}</span>
+                  {role.location ? <span className="before:mr-2 before:text-line-strong before:content-['·']">{role.location}</span> : null}
+                </>}
+                detail={<span className="text-12 text-ink-muted">{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"} · 更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}{role.source_url ? <a className="ml-2 text-ink-secondary underline-offset-3 hover:text-action" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}</span>}
+                actions={<RowActions>
+                  {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
+                  <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
+                  {!role.archived ? <Button size="sm" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
+                </RowActions>}
+              />
+            ))}</div> : null}
+            </div>
+            {legacy.length ? <section aria-label="此浏览器的旧岗位草稿">
+              <SectionHead title="此浏览器的旧岗位草稿" note="这些内容尚未导入工作区。" />
+              {legacy.map((item) => <article className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-line-quiet px-3 py-3 max-md:grid-cols-1 max-md:gap-2 max-md:px-1" key={item.id}>
+                <div className="flex min-w-0 flex-col gap-1"><strong className="truncate text-14 font-(--weight-section) text-ink max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{item.title}</strong><span className="text-12 text-ink-muted">{item.company} · 仅保存在此浏览器</span></div>
+                <div className="flex items-center justify-end gap-3 max-md:w-full max-md:flex-wrap max-md:justify-start">
+                  <Button variant="secondary" size="sm" type="button" disabled={saving} onClick={() => { openDraft({ id: crypto.randomUUID(), revision: 0, legacyId: item.id, title: item.title, company: item.company ?? "", location: "", text: item.text, url: item.sourceUrl ?? "", sourceKind: item.sourceUrl ? "user_url" : "manual" }); setManual(true); }}>查看并导入</Button>
+                  <Button variant="link" type="button" disabled={saving} onClick={() => { if (window.confirm(`删除此浏览器中的「${item.title}」草稿？`)) setLegacy(deleteRole(item.id)); }}>删除草稿</Button>
+                </div>
+              </article>)}
+            </section> : null}
+          </Surface>
+          </div>
+        )}
       </div>
 
-      {tab === "recommended" ? (
-        <div className="grid min-w-0 gap-5">
-          <RoleRecommendations
-            ready={profileReady}
-            target={confirmedTarget}
-            city={profile?.basics.city ?? ""}
-            intent={jobIntent}
-            intentReady={jobIntentReady}
-            intentError={jobIntentError}
-            onConfirmTarget={confirmJobIntent}
-            onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
-            onAdd={() => openDraft()}
-            onSaved={() => setRefresh((value) => value + 1)}
-          />
-        </div>
-      ) : (
-        <div className="flex min-w-0 flex-col">
-        <Surface labelledBy="saved-roles-title" className="flex flex-col">
-          <SurfaceHead id="saved-roles-title" title={<>我的岗位{roles?.length ? <span className="ml-2 text-12 font-normal text-ink-muted">{roles.length}</span> : null}</>}
-            note={archived ? "已归档岗位保留原文，可随时恢复。" : "已关注的推荐岗位，以及通过链接或手动方式添加的岗位。"}
-            action={<SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />} />
-          <div className="flex min-w-0 flex-col">
-          {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}
-          {!loading && !listError && roles?.length === 0 ? <EmptyState title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <Button variant="secondary" type="button" onClick={() => openDraft()}>添加岗位</Button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}
-          {roles?.length && !visible.length ? <EmptyState title="没有匹配的岗位">试试其他岗位名称或公司名。</EmptyState> : null}
-          {visible.length ? <div>{visible.map((role) => (
-            <ListRow
-              key={role.id}
-              interactive
-              title={<Link className="text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>}
-              meta={<>
-                <span>{role.company || "公司未填写"}</span>
-                {role.location ? <span className="before:mr-2 before:text-line-strong before:content-['·']">{role.location}</span> : null}
-              </>}
-              detail={<span className="text-12 text-ink-muted">{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"} · 更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}{role.source_url ? <a className="ml-2 text-ink-secondary underline-offset-3 hover:text-action" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}</span>}
-              actions={<RowActions>
-                {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
-                <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
-                {!role.archived ? <Button size="sm" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
-              </RowActions>}
-            />
-          ))}</div> : null}
+      <aside className="flex min-w-0 flex-col gap-6 xl:col-start-2 xl:row-start-1 xl:border-l xl:border-line xl:pl-6">
+        <section aria-labelledby="roles-direction-title">
+          <h2 className="m-0 text-12 font-(--weight-section) text-ink-muted" id="roles-direction-title">求职方向</h2>
+          <p className="m-0 mt-1.5 text-18 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">
+            {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}
+          </p>
+          <dl className="m-0 mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line-quiet pt-3">
+            <div>
+              <dt className="text-11 text-ink-muted">城市</dt>
+              <dd className="m-0 text-13 text-ink">{profile?.basics.city || "未填写"}</dd>
+            </div>
+            <div>
+              <dt className="text-11 text-ink-muted">已保存岗位</dt>
+              <dd className="m-0 text-13 tabular-nums text-ink">{roles?.length ?? "—"} 个</dd>
+            </div>
+          </dl>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" asChild><Link href="/profile">调整方向与经历</Link></Button>
+            <Button variant="link" size="sm" type="button" onClick={() => openDraft()}>手动添加</Button>
           </div>
-          {legacy.length ? <section aria-label="此浏览器的旧岗位草稿">
-            <SectionHead title="此浏览器的旧岗位草稿" note="这些内容尚未导入工作区。" />
-            {legacy.map((item) => <article className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-line-quiet px-3 py-3 max-md:grid-cols-1 max-md:gap-2 max-md:px-1" key={item.id}>
-              <div className="flex min-w-0 flex-col gap-1"><strong className="truncate text-14 font-(--weight-section) text-ink max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{item.title}</strong><span className="text-12 text-ink-muted">{item.company} · 仅保存在此浏览器</span></div>
-              <div className="flex items-center justify-end gap-3 max-md:w-full max-md:flex-wrap max-md:justify-start">
-                <Button variant="secondary" size="sm" type="button" disabled={saving} onClick={() => { openDraft({ id: crypto.randomUUID(), revision: 0, legacyId: item.id, title: item.title, company: item.company ?? "", location: "", text: item.text, url: item.sourceUrl ?? "", sourceKind: item.sourceUrl ? "user_url" : "manual" }); setManual(true); }}>查看并导入</Button>
-                <Button variant="link" type="button" disabled={saving} onClick={() => { if (window.confirm(`删除此浏览器中的「${item.title}」草稿？`)) setLegacy(deleteRole(item.id)); }}>删除草稿</Button>
-              </div>
-            </article>)}
-          </section> : null}
-        </Surface>
-        </div>
-      )}
+        </section>
+
+        <section aria-labelledby="roles-saved-title" className="border-t border-line pt-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="m-0 text-12 font-(--weight-section) text-ink-muted" id="roles-saved-title">已保存岗位</h2>
+            <button type="button" className="cursor-pointer text-12 text-ink-secondary hover:text-action" onClick={() => { setTab("saved"); setArchived(false); }}>管理</button>
+          </div>
+          {loading && !roles ? <p className="m-0 mt-2 text-12 text-ink-muted">正在读取…</p> : null}
+          {roles?.length ? <ul className="m-0 mt-1 list-none p-0">
+            {roles.slice(0, 4).map((role) => (
+              <li key={role.id} className="border-b border-line-quiet last:border-b-0">
+                <Link className="block py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
+                  <span className="block truncate text-13 leading-[1.45] text-ink hover:text-action">{role.title}</span>
+                  <span className="mt-0.5 block truncate text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "公司未填写"}</span>
+                </Link>
+              </li>
+            ))}
+          </ul> : null}
+          {!loading && roles?.length === 0 ? <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted">还没有保存岗位。加入推荐岗位后，可以在这里继续设置面试准备。</p> : null}
+        </section>
+      </aside>
+      </div>
 
       <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加心仪岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><Button variant="secondary" type="button" disabled={saving || parsing} onClick={closeDraft}>取消</Button><Button type="button" disabled={saving || parsing || conflict || !manual} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</Button></>}>
         {draft ? <div className="flex flex-col gap-4">

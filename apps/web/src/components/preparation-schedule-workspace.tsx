@@ -509,6 +509,7 @@ export default function PreparationScheduleWorkspace() {
     const agenda = weekAgenda.find((entry) => entry.day.key === day.key);
     return { day, entries: agenda?.entries ?? [], suggested: agenda?.suggested ?? false };
   });
+  const hasWeekEntries = weekBoard.some(({ entries }) => entries.length > 0);
   const projectedMinutes = projectedDays.reduce(
     (sum, day) => sum + day.items.reduce((minutes, item) => minutes + item.estimated_minutes, 0),
     0,
@@ -560,14 +561,14 @@ export default function PreparationScheduleWorkspace() {
         actions={
           config ? (
             <div className="flex flex-wrap items-center gap-2">
+              {queueItems.length ? (
+                <Button disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                  {roleLoading ? "正在核对岗位…" : "排进本周"}
+                </Button>
+              ) : null}
               <Button variant="secondary" disabled={busy} onClick={() => updateAvailability(config)}>
                 调整时间与安排
               </Button>
-              {queueItems.length && tab !== "week" ? (
-                <Button disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
-                  {roleLoading ? "正在核对岗位…" : "生成排期预览"}
-                </Button>
-              ) : null}
             </div>
           ) : undefined
         }
@@ -950,41 +951,25 @@ export default function PreparationScheduleWorkspace() {
                         )}
                       </div>
                     ) : (
-                    <div className="flex min-w-0 flex-1 flex-col gap-y-8">
-                      <div className="flex min-w-0 flex-1 flex-col border-line-quiet py-4">
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                          <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">
-                            {tab === "today" ? "今天的安排" : tab === "future" ? "本周之后" : tab === "all" ? "全部安排" : "本周排期"}
-                          </h2>
-                          {tab === "week" ? (
-                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      {tab === "week" ? (
+                        hasWeekEntries ? (
+                        <div className="grid min-w-0 gap-8 py-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+                          <div className="flex min-w-0 flex-col">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">本周排期</h2>
                               <span className="text-12 tabular-nums text-ink-muted">
                                 已排定 <strong className="text-15 font-(--weight-title) text-ink">{plannedMinutes}</strong>
                                 {config ? ` / ${config.weekly_minutes}` : ""} 分钟
                               </span>
-                              {config && queueItems.length ? (
-                                <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
-                                  把这批排进本周
-                                </Button>
-                              ) : null}
                             </div>
-                          ) : (
-                            <p className="m-0 text-12 tabular-nums text-ink-muted">
-                              {visible.length
-                                ? `${visible.length} 项 · ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟`
-                                : "暂无"}
-                            </p>
-                          )}
-                        </div>
-{tab === "week" ? (
-                          <div className="mt-3 flex min-w-0 flex-col gap-6 border-t border-line-quiet pt-4">
-                            <p className="m-0 text-12 leading-[1.6] text-ink-muted">
+                            <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-muted">
                               {week ? `${week.start.slice(5).replace("-", "/")} – ${week.end.slice(5).replace("-", "/")}` : ""}
                               {config ? ` · 每天 ${config.daily_minutes} 分钟` : ""}
                               {weekAgenda.some((entry) => entry.suggested) ? " · 标为「建议」的条目按当前节奏推算，尚未写入日程" : ""}
                               {config && plannedMinutes > config.weekly_minutes ? " · 已超出可投入时间，预览会提示顺延" : ""}
                             </p>
-                            {weekBoard.some(({ entries }) => entries.length) ? <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0">
+                            <ol className="m-0 mt-3 grid list-none grid-cols-7 border-t border-line-quiet p-0">
                               {weekBoard.map(({ day, entries, suggested }) => {
                                 const dayMinutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
@@ -1017,58 +1002,126 @@ export default function PreparationScheduleWorkspace() {
                                   </li>
                                 );
                               })}
-                            </ol> : <p className="m-0 border-t border-line-quiet pt-3.5 text-13 leading-[1.6] text-ink-secondary">
-                              <span className="text-ink">本周还没有排定内容。</span>{" "}
-                              {queueItems.length ? "把这批排进本周后，会按可投入时间摊到每一天。" : "先去准备任务里生成内容，再回来安排时间。"}
-                            </p>}
-                            <div className="flex min-w-0 flex-col gap-2 border-t border-line-quiet pt-4">
-                              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                                  <h3 className="m-0 text-14 font-(--weight-section) text-ink">待排进行动</h3>
-                                  <span className="text-12 tabular-nums text-ink-muted">
-                                    {queueItems.length ? `${queueGroups.length} 组 · ${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
-                                  </span>
-                                </div>
-                                {queueItems.length ? (
-                                  <button type="button" className="cursor-pointer text-12 font-(--weight-control) text-action hover:underline" onClick={() => selectTab("pending")}>
-                                    逐项处理
-                                  </button>
-                                ) : null}
+                            </ol>
+                          </div>
+                          <div className="flex min-w-0 flex-col border-t border-line pt-4 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                                <h3 className="m-0 text-14 font-(--weight-section) text-ink">待排进行动</h3>
+                                <span className="text-12 tabular-nums text-ink-muted">
+                                  {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
+                                </span>
                               </div>
                               {queueItems.length ? (
-                                <>
-                                  <div className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)_120px_72px] items-baseline gap-x-6 border-b border-line-quiet pb-1.5 text-11 text-ink-muted max-md:grid-cols-[minmax(0,1fr)_64px]">
-                                    <span>行动</span>
-                                    <span className="max-md:hidden">类型</span>
-                                    <span className="text-right">时长</span>
-                                  </div>
-                                  <ul className="m-0 list-none p-0">
-                                    {queueGroups.slice(0, 6).map((group) => {
-                                      const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
-                                      const kinds = [...new Set(group.kinds.map(({ label }) => label))];
-                                      return (
-                                        <li key={group.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_120px_72px] items-baseline gap-x-6 border-b border-line-quiet py-2 last:border-b-0 max-md:grid-cols-[minmax(0,1fr)_64px]">
-                                          <button type="button" disabled={busy} onClick={() => edit(group.kinds[0]!.item)} className="min-w-0 cursor-pointer truncate text-left text-13 leading-[1.5] text-ink hover:text-action disabled:opacity-50">
-                                            {group.title}
-                                          </button>
-                                          <span className="truncate text-12 text-ink-muted max-md:hidden">
-                                            {kinds.length > 1 ? `${kinds[0]} 等 ${group.kinds.length} 项` : kinds[0] ?? ""}
-                                          </span>
-                                          <span className="flex-none text-right text-12 tabular-nums text-ink-secondary">{groupMinutes}′</span>
-                                        </li>
-                                      );
-                                    })}
-                                  </ul>
-                                  {queueGroups.length > 6 ? (
-                                    <p className="m-0 text-12 text-ink-muted">另有 {queueGroups.length - 6} 组在「待安排」里。</p>
-                                  ) : null}
-                                </>
-                              ) : (
-                                <p className="m-0 text-13 leading-[1.65] text-ink-secondary">待安排的行动都排进日程了。</p>
-                              )}
+                                <button type="button" className="cursor-pointer text-12 font-(--weight-control) text-action hover:underline" onClick={() => selectTab("pending")}>
+                                  逐项处理
+                                </button>
+                              ) : null}
                             </div>
+                            {queueItems.length ? (
+                              <ul className="m-0 mt-2 list-none p-0">
+                                {queueGroups.slice(0, 7).map((group) => {
+                                  const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
+                                  const kinds = [...new Set(group.kinds.map(({ label }) => label))];
+                                  return (
+                                    <li key={group.key} className="border-b border-line-quiet last:border-b-0">
+                                      <button type="button" disabled={busy} onClick={() => edit(group.kinds[0]!.item)} className="block w-full cursor-pointer py-2.5 text-left hover:text-action disabled:opacity-50">
+                                        <span className="block truncate text-13 leading-[1.45] text-ink">{group.title}</span>
+                                        <span className="mt-0.5 flex items-baseline justify-between gap-3 text-11 text-ink-muted">
+                                          <span className="truncate">{kinds.length > 1 ? `${kinds[0]} 等 ${group.kinds.length} 项` : kinds[0] ?? ""}</span>
+                                          <span className="flex-none tabular-nums">{groupMinutes} 分钟</span>
+                                        </span>
+                                      </button>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            ) : (
+                              <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">待安排的行动都排进日程了。</p>
+                            )}
+                            {queueGroups.length > 7 ? (
+                              <p className="m-0 mt-2 text-12 text-ink-muted">另有 {queueGroups.length - 7} 组在「待安排」里。</p>
+                            ) : null}
+                            <Button variant="link" size="sm" className="mt-3 self-start" onClick={() => edit()}>
+                              <Icon name="plus" size={13} />添加行动
+                            </Button>
                           </div>
-                        ) : visible.length ? (
+                        </div>
+                        ) : (
+                        <div className="grid min-w-0 gap-8 py-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+                          <div className="flex min-w-0 flex-col">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                                <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">待排进行动</h2>
+                                <span className="text-12 tabular-nums text-ink-muted">
+                                  {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
+                                </span>
+                              </div>
+                              {queueItems.length ? (
+                                <button type="button" className="cursor-pointer text-12 font-(--weight-control) text-action hover:underline" onClick={() => selectTab("pending")}>
+                                  逐项处理
+                                </button>
+                              ) : null}
+                            </div>
+                            <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-muted">
+                              本周还没有排定内容。{queueItems.length ? "排进本周后会按每天可投入时间摊到练习日，接受预览前不会写入日程。" : "先去准备任务里生成内容，再回来安排时间。"}
+                            </p>
+                            {queueItems.length ? (
+                              <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-x-8 border-t border-line-quiet p-0 md:grid-cols-2">
+                                {queueGroups.map((group) => {
+                                  const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
+                                  const kinds = [...new Set(group.kinds.map(({ label }) => label))];
+                                  return (
+                                    <li key={group.key} className="min-w-0 border-b border-line-quiet">
+                                      <button type="button" disabled={busy} onClick={() => edit(group.kinds[0]!.item)} className="flex w-full cursor-pointer items-baseline justify-between gap-4 py-3 text-left hover:text-action disabled:opacity-50">
+                                        <span className="min-w-0">
+                                          <span className="block truncate text-13 leading-[1.45] text-ink">{group.title}</span>
+                                          <span className="mt-0.5 block truncate text-11 text-ink-muted">{kinds.length > 1 ? `${kinds[0]} 等 ${group.kinds.length} 项` : kinds[0] ?? ""}</span>
+                                        </span>
+                                        <span className="flex-none text-12 tabular-nums text-ink-muted">{groupMinutes} 分钟</span>
+                                      </button>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            ) : null}
+                          </div>
+                          <aside className="flex min-w-0 flex-col border-t border-line pt-4 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+                            <h2 className="m-0 text-12 font-(--weight-section) text-ink-muted">本周节奏</h2>
+                            <dl className="m-0 mt-2 grid gap-2">
+                              <div className="flex items-baseline justify-between gap-3 border-b border-line-quiet pb-2">
+                                <dt className="text-12 text-ink-muted">每天最多</dt>
+                                <dd className="m-0 text-14 tabular-nums text-ink">{config ? `${config.daily_minutes} 分钟` : "未设置"}</dd>
+                              </div>
+                              <div className="flex items-baseline justify-between gap-3 border-b border-line-quiet pb-2">
+                                <dt className="text-12 text-ink-muted">每周最多</dt>
+                                <dd className="m-0 text-14 tabular-nums text-ink">{config ? `${config.weekly_minutes} 分钟` : "未设置"}</dd>
+                              </div>
+                              <div className="flex items-baseline justify-between gap-3 border-b border-line-quiet pb-2">
+                                <dt className="text-12 text-ink-muted">练习日</dt>
+                                <dd className="m-0 text-14 text-ink">{config?.preferred_weekdays.length ? config.preferred_weekdays.map((day) => `周${"一二三四五六日"[day - 1]}`).join("、") : "未设置"}</dd>
+                              </div>
+                              <div className="flex items-baseline justify-between gap-3">
+                                <dt className="text-12 text-ink-muted">待排总量</dt>
+                                <dd className="m-0 text-14 tabular-nums text-ink">{queueMinutes} 分钟</dd>
+                              </div>
+                            </dl>
+                            <Button variant="secondary" size="sm" className="mt-4 self-start" disabled={busy} onClick={() => config && updateAvailability(config)}>
+                              调整时间与安排
+                            </Button>
+                          </aside>
+                        </div>
+                        )
+                      ) : visible.length ? (
+                        <div className="flex min-w-0 flex-col py-4">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                            <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">
+                              {tab === "today" ? "今天的安排" : tab === "future" ? "本周之后" : "全部安排"}
+                            </h2>
+                            <p className="m-0 text-12 tabular-nums text-ink-muted">
+                              {`${visible.length} 项 · ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟`}
+                            </p>
+                          </div>
                           <ol className="m-0 mt-3 list-none p-0">
                             {dateGroups.map(([date, items]) => (
                               <li key={date || "unscheduled"} className="border-t border-line-quiet py-2.5">
@@ -1077,35 +1130,26 @@ export default function PreparationScheduleWorkspace() {
                               </li>
                             ))}
                           </ol>
-                        ) : (
+                        </div>
+                      ) : (
+                        <div className="py-4">
                           <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-13 leading-[1.7] text-ink-secondary">
                             {tab === "today" ? "今天没有安排。可以从待安排里挑一项排进来。" : tab === "future" ? "本周之后还没有安排。" : "这里没有行动。"}
                           </p>
-                        )}
-                      </div>
-                      <div className="flex min-w-0 flex-col">
-                        {showQueueSide ? (
-                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line py-3">
-                            <p className="m-0 text-13 text-ink-secondary">
-                              {queueItems.length ? `另有 ${queueItems.length} 项待安排，共 ${queueMinutes} 分钟` : "所有行动都已排进日程"}
-                            </p>
-                            {queueItems.length ? (
-                              <button type="button" className="cursor-pointer text-13 text-action hover:underline" onClick={() => selectTab("pending")}>
-                                去待安排
-                              </button>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        {config && week && showQueueSide ? (
-                          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line-quiet py-3">
-                            <p className="m-0 text-12 tabular-nums text-ink-muted">
-                              本周可投入 {config.weekly_minutes} 分钟
-                              {plannedMinutes > config.weekly_minutes ? <span className="text-danger"> · 预览会提示顺延</span> : null}
-                            </p>
-                            <span className="text-11 text-ink-muted">每天 {config.daily_minutes} 分钟</span>
-                          </div>
-                        ) : null}
-                      </div>
+                        </div>
+                      )}
+                      {tab !== "week" && showQueueSide ? (
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line py-3">
+                          <p className="m-0 text-13 text-ink-secondary">
+                            {queueItems.length ? `另有 ${queueItems.length} 项待安排，共 ${queueMinutes} 分钟` : "所有行动都已排进日程"}
+                          </p>
+                          {queueItems.length ? (
+                            <button type="button" className="cursor-pointer text-13 text-action hover:underline" onClick={() => selectTab("pending")}>
+                              去待安排
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </div>
                     )}
                   </>

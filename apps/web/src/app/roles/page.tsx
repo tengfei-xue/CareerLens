@@ -348,9 +348,6 @@ function RolesWorkspace() {
             : profileReady && profileUnavailable
               ? "个人背景服务暂不可用，岗位仍可手动添加。"
               : "从牛客公开岗位里挑选，或自己粘贴招聘链接、手动填写。"}
-          {profileReady ? <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link className="underline-offset-3 hover:text-action hover:underline" href="/profile">调整求职方向</Link>
-          </span> : null}
         </>}
         className="mb-0"
         stats={profileReady ? [
@@ -358,7 +355,10 @@ function RolesWorkspace() {
           { label: "已保存岗位", value: roles?.length ?? "—", hint: "个" },
           { label: "列表范围", value: <span className="text-15 font-(--weight-section)">{archived ? "已归档" : "当前关注"}</span> },
         ] : undefined}
-        actions={<Button type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>}
+        actions={<>
+          {profileReady ? <Button variant="secondary" asChild><Link href="/profile">调整求职方向</Link></Button> : null}
+          <Button type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>
+        </>}
       />
       {notice ? <p className="m-0 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</Button>}>{listError}</ErrorNotice> : null}

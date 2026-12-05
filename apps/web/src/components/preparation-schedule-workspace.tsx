@@ -989,21 +989,21 @@ export default function PreparationScheduleWorkspace() {
                               </p>
                             )}
                             <div className="flex min-w-0 flex-1 flex-col border-t border-line pt-4" aria-label="待安排队列">
-                              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+                              <div className="flex items-center justify-between gap-4">
                                 <h3 className="m-0 text-14 font-(--weight-section) text-ink">还没排进日程</h3>
-                                <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                                  <span className="text-12 tabular-nums text-ink-muted">
-                                    {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
-                                  </span>
-                                  {config ? (
-                                    <span className="text-12 text-ink-muted">本周可投入 {config.weekly_minutes} 分钟 · 每天 {config.daily_minutes} 分钟</span>
-                                  ) : null}
-                                  {config && queueItems.length ? (
-                                    <button type="button" disabled={busy || roleFocusPending} onClick={() => openPreview(config)} className="cursor-pointer text-12 font-(--weight-control) text-action hover:underline disabled:opacity-50">
-                                      把这批排进本周
-                                    </button>
-                                  ) : null}
+                                {config && queueItems.length ? (
+                                  <Button variant="secondary" size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                                    把这批排进本周
+                                  </Button>
+                                ) : null}
+                              </div>
+                              <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+                                <span className="text-12 tabular-nums text-ink-muted">
+                                  {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
                                 </span>
+                                {config ? (
+                                  <span className="text-12 text-ink-muted">本周可投入 {config.weekly_minutes} 分钟 · 每天 {config.daily_minutes} 分钟</span>
+                                ) : null}
                               </div>
                               {queueItems.length ? (
                                 <>

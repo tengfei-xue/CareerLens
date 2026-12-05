@@ -11,7 +11,7 @@ import { SearchInput } from "../../components/ui/toolbar";
 import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
-import { SegmentedGroup, segmentedItemClass, tabBarGroupClass, tabBarItemClass } from "../../components/ui/segmented";
+import { SegmentedGroup, segmentedItemClass } from "../../components/ui/segmented";
 import { ListRow, RowActions } from "../../components/ui/list-row";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
 import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
@@ -367,11 +367,11 @@ function RolesWorkspace() {
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
       </div> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line pb-2.5" aria-label="岗位列表">
-        <div className={tabBarGroupClass} role="tablist" aria-label="岗位列表">
-          <button type="button" role="tab" aria-selected={tab === "recommended"} className={tabBarItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
-          <button type="button" role="tab" aria-selected={tab === "saved"} className={tabBarItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <SegmentedGroup label="岗位列表">
+          <button type="button" role="tab" aria-selected={tab === "recommended"} className={segmentedItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
+          <button type="button" role="tab" aria-selected={tab === "saved"} className={segmentedItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>
+        </SegmentedGroup>
         {tab === "saved" ? <SegmentedGroup label="归档筛选">
           <button type="button" aria-pressed={!archived} disabled={saving} className={segmentedItemClass(!archived, SEGMENT)} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
           <button type="button" aria-pressed={archived} disabled={saving} className={segmentedItemClass(archived, SEGMENT)} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>
@@ -379,44 +379,19 @@ function RolesWorkspace() {
       </div>
 
       {tab === "recommended" ? (
-        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
-          <div className="grid min-w-0 gap-5">
-            <RoleRecommendations
-              ready={profileReady}
-              target={confirmedTarget}
-              city={profile?.basics.city ?? ""}
-              intent={jobIntent}
-              intentReady={jobIntentReady}
-              intentError={jobIntentError}
-              onConfirmTarget={confirmJobIntent}
-              onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
-              onAdd={() => openDraft()}
-              onSaved={() => setRefresh((value) => value + 1)}
-            />
-          </div>
-          <aside className="grid min-w-0 gap-6" aria-label="已保存岗位">
-            <Surface labelledBy="saved-roles-shortcut">
-              <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet pb-2.5">
-                <h2 className="m-0 text-15 font-(--weight-section) text-ink" id="saved-roles-shortcut">已保存岗位</h2>
-                <button type="button" className="flex-none text-12 text-ink-secondary underline-offset-4 hover:text-action hover:underline" onClick={() => setTab("saved")}>管理全部</button>
-              </div>
-              {roles?.length ? (
-                <ul className="m-0 list-none p-0">
-                  {roles.slice(0, 5).map((role) => (
-                    <li key={role.id} className="border-b border-line-quiet last:border-b-0">
-                      <Link className="group block min-w-0 py-2.5 no-underline" href={`/roles/${encodeURIComponent(role.id)}`}>
-                        <span className="block truncate text-13 text-ink group-hover:text-action">{role.title}</span>
-                        <span className="mt-0.5 block truncate text-11 text-ink-muted">{[role.company || "公司未填写", role.location].filter(Boolean).join(" · ")}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="m-0 py-3 text-12 leading-[1.6] text-ink-muted">还没有保存岗位。把感兴趣的推荐加入后，会出现在这里。</p>
-              )}
-              {roles?.length && roles.length > 5 ? <p className="m-0 border-t border-line-quiet pt-2 text-11 text-ink-muted">另有 {roles.length - 5} 个在「我的岗位」。</p> : null}
-            </Surface>
-          </aside>
+        <div className="grid min-w-0 gap-5">
+          <RoleRecommendations
+            ready={profileReady}
+            target={confirmedTarget}
+            city={profile?.basics.city ?? ""}
+            intent={jobIntent}
+            intentReady={jobIntentReady}
+            intentError={jobIntentError}
+            onConfirmTarget={confirmJobIntent}
+            onRetryIntent={() => setJobIntentRefresh((value) => value + 1)}
+            onAdd={() => openDraft()}
+            onSaved={() => setRefresh((value) => value + 1)}
+          />
         </div>
       ) : (
         <div className="flex min-w-0 flex-col">

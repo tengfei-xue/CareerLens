@@ -16,7 +16,7 @@ const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-
 const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
 const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
-const JOB_ROW = "grid grid-cols-[minmax(0,1fr)] content-start items-start gap-y-2.5 border-b border-line-quiet bg-paper py-5 max-md:py-4";
+const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2.5 border-b border-line-quiet bg-paper py-4 max-md:grid-cols-[minmax(0,1fr)] max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 
 function failure(cause: unknown): string {
@@ -363,7 +363,6 @@ export default function RoleRecommendations({
         <span className="ml-auto flex flex-none items-center gap-2 text-12 text-ink-muted">
           <span className={`size-1.5 rounded-full ${nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
           {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
-          {latestRun?.status === "partial" ? <span className="tabular-nums">· {latestRun.scanned_count} 可读 / {latestRun.skipped_count} 未读</span> : null}
         </span>
       </div>
       {currentRunActive ? <div className={NOTICE} role="status">
@@ -374,8 +373,8 @@ export default function RoleRecommendations({
       </div> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
-        <li className={JOB_ROW + " border-t border-line-quiet  last:border-b-0 "} key={`${item.platform}:${item.platform_job_id}`}>
-          <div className="grid min-w-0 gap-2">
+        <li className={JOB_ROW + " border-t border-line-quiet last:border-b-0"} key={`${item.platform}:${item.platform_job_id}`}>
+          <div className="grid min-w-0 gap-1.5">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               <a className={JOB_TITLE} href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
               <span className="text-13 text-ink-secondary">{item.company || "公司信息未提供"}</span>
@@ -390,7 +389,7 @@ export default function RoleRecommendations({
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <div className="flex flex-none flex-wrap items-center justify-end gap-x-4 gap-y-2 self-center max-md:justify-start">
             {actions(item)}
           </div>
         </li>
@@ -401,7 +400,10 @@ export default function RoleRecommendations({
         actions={<><Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button><Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button></>}
       >可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
       {hiddenCount > 0 ? <Button variant="link" className="max-md:min-h-(--touch-min)" type="button" onClick={() => setShowAllNowcoder(true)}>查看全部 {matchedRecords.length} 个岗位</Button> : null}
-      {nowcoder?.last_success_at ? <p className="m-0 border-t border-line-quiet py-2.5 text-11 text-ink-muted">来自最近一次成功查找 · 职位状态以牛客原页为准</p> : null}
+      {nowcoder?.last_success_at ? <p className="m-0 flex flex-wrap items-baseline gap-x-3 border-t border-line-quiet py-2.5 text-11 text-ink-muted">
+        来自最近一次成功查找 · 职位状态以牛客原页为准
+        {latestRun?.status === "partial" ? <span className="tabular-nums">· 本次可读 {latestRun.scanned_count} / 未读 {latestRun.skipped_count}</span> : null}
+      </p> : null}
     </Surface> : null}
     {preview ? <SideDrawer
       open

@@ -289,7 +289,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             const href = latest.report_available
               ? taskLink(`/research/${latest.task_id}/report`)
               : taskLink(`/research/${latest.task_id}`);
-            return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-1 border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
+            return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-1 flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
               <div className="grid min-w-0 content-start gap-3 py-4">
                 <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
                   <div className="min-w-0 flex-1">
@@ -346,7 +346,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           const actionLabel = row.report_available
             ? "查看成果"
             : row.status === "failed" ? "中断与恢复" : "任务详情";
-          return <li key={row.task_id} className="group flex flex-1 border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
+          return <li key={row.task_id} className="group flex flex-1 flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
           <div className="grid min-w-0 content-start gap-3 py-4">
             <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0 flex-1">

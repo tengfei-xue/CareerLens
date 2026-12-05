@@ -4,8 +4,9 @@ import { cn } from "./lib/utils";
 export type PageStat = { label: string; value: ReactNode; hint?: ReactNode };
 
 /* Page head: one statement, one supporting line, one primary action.
-   Optional stats sit directly under the head as a single band, so the page
-   answers "where do I stand" before the user reads any list. */
+   Optional stats sit under the head as a quiet data strip: same type size as
+   body text, no rules or boxes, so they support the page instead of competing
+   with the title and the list. */
 export default function PageHeader({ eyebrow, title, subtitle, actions, stats, className }: {
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -25,13 +26,13 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, stats, c
         {actions ? <div className="flex shrink-0 items-center gap-2 pt-1 max-md:w-full max-md:pt-0">{actions}</div> : null}
       </div>
       {stats?.length ? (
-        <dl className="m-0 flex min-w-0 flex-wrap items-stretch gap-0 pb-0">
+        <dl className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-1.5 pb-3">
           {stats.map((stat) => (
-            <div className="min-w-0 flex-1 basis-40 border-r border-line-quiet py-3 pr-6 pl-0 first:pl-0 last:border-r-0" key={stat.label}>
-              <dt className="text-11 leading-[1.4] text-ink-muted">{stat.label}</dt>
-              <dd className="m-0 mt-1 flex items-baseline gap-1.5 text-20 leading-none font-(--weight-title) tabular-nums tracking-[-0.02em] text-ink">
+            <div className="flex min-w-0 items-baseline gap-2" key={stat.label}>
+              <dt className="text-11 leading-[1.5] text-ink-muted">{stat.label}</dt>
+              <dd className="m-0 flex items-baseline gap-1 text-13 leading-[1.5] font-(--weight-control) tabular-nums text-ink">
                 {stat.value}
-                {stat.hint ? <span className="text-11 font-normal tracking-normal text-ink-muted">{stat.hint}</span> : null}
+                {stat.hint ? <span className="text-11 font-normal text-ink-muted">{stat.hint}</span> : null}
               </dd>
             </div>
           ))}

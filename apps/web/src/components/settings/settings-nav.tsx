@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { tabBarGroupClass, tabBarItemClass } from "../ui/segmented";
+import { segmentedGroupClass, segmentedItemClass } from "../ui/segmented";
 
 const ITEMS = [
   { href: "/settings/preferences", label: "使用偏好" },
@@ -23,13 +23,15 @@ export default function SettingsNav() {
         <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-[1.6] text-ink-secondary">决定每次准备如何开始，以及你的资料如何被使用。</p>
       </header>
       <nav className="min-w-0" aria-label="设置分类">
-        <div className={tabBarGroupClass}>
+        <div className={segmentedGroupClass} role="tablist" aria-label="设置分类">
           {ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              role="tab"
+              aria-selected={active(item.href)}
               aria-current={active(item.href) ? "page" : undefined}
-              className={tabBarItemClass(active(item.href))}
+              className={segmentedItemClass(active(item.href))}
             >
               {item.label}
             </Link>

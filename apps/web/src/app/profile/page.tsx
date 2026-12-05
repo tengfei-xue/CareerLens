@@ -7,7 +7,7 @@ import Icon from "../../components/ui/icon";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "../../components/ui/shadcn";
-import { tabBarGroupClass, tabBarItemClass } from "../../components/ui/segmented";
+import { segmentedGroupClass, segmentedItemClass } from "../../components/ui/segmented";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
 
 import { normalizeTaskId } from "../../lib/task-session";
@@ -179,8 +179,8 @@ export default function ProfilePage({ searchParams }: {
           </div> : null}
           <Surface labelledBy="profile-experiences" className="flex flex-1 flex-col">
             <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant={dirty ? "secondary" : "default"} size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
-            <div className={tabBarGroupClass} role="tablist" aria-label="经历类型">
-              {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className={tabBarItemClass(section === item.id, "cursor-pointer")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
+            <div className={`${segmentedGroupClass} mt-3`} role="tablist" aria-label="经历类型">
+              {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className={segmentedItemClass(section === item.id, "cursor-pointer")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
             </div>
             {loading ? <LoadingRegion label="正在读取个人背景…" /> : null}
             {!loading && !error && entries.length === 0 ? <div className="py-6"><h3 className="m-0 mb-1 text-14 font-(--weight-section)">还没有{sectionLabel}</h3><p className="m-0 max-w-[60ch] text-13 leading-[1.65] text-ink-secondary">可以导入简历后确认分段，也可以直接用上方「添加{sectionLabel}」写一段。写清楚做了什么、解决了什么问题，后面岗位对照会更准。</p></div> : null}

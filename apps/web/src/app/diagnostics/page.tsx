@@ -9,9 +9,9 @@ import StatusLabel from "../../components/ui/status";
 import { fetchDiagnosticSessions, type DiagnosticList } from "../../lib/diagnostic-api";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 
-const ITEM = "grid grid-cols-[minmax(0,1fr)_120px_170px_76px] items-center gap-x-6 gap-y-2 border-b border-line-quiet  py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)] ";
+const ITEM = "grid grid-cols-[minmax(0,1fr)_110px_150px_72px] items-center gap-x-6 gap-y-2 border-b border-line-quiet py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)] ";
 const ITEM_LINK = "inline-flex items-center min-h-(--control-h) text-13 font-(--weight-control) text-action hover:text-action-hover max-md:min-h-(--touch-min)";
-const HEAD = "grid grid-cols-[minmax(0,1fr)_120px_170px_76px] items-center gap-x-6 border-b border-line bg-surface-soft  py-2 text-11 font-(--weight-control) text-ink-muted max-md:hidden";
+const HEAD = "grid grid-cols-[minmax(0,1fr)_110px_150px_72px] items-center gap-x-6 border-b border-line py-2 text-11 font-(--weight-control) text-ink-muted max-md:hidden";
 
 const labels = {
   draft: { label: "待审阅", tone: "amber" },

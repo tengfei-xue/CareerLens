@@ -1077,13 +1077,10 @@ export default function PreparationScheduleWorkspace() {
                                 <dd className="m-0 text-13 tabular-nums text-ink">{value}</dd>
                               </div>
                             ))}
-                            <Button variant="quiet" size="sm" className="ml-auto" disabled={busy} onClick={() => config && updateAvailability(config)}>
-                              调整时间与安排
-                            </Button>
                           </dl>
                           {queueItems.length ? (
                             <ul className="m-0 list-none p-0">
-                              {queueGroups.map((group) => {
+                              {queueGroups.slice(0, 8).map((group) => {
                                 const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
                                 const kinds = [...new Set(group.kinds.map(({ label }) => label))];
                                 return (
@@ -1104,6 +1101,14 @@ export default function PreparationScheduleWorkspace() {
                                 );
                               })}
                             </ul>
+                          ) : null}
+                          {queueGroups.length > 8 ? (
+                            <p className="m-0 mt-2 border-t border-line-quiet pt-3 text-12 text-ink-muted">
+                              另有 {queueGroups.length - 8} 项待安排。
+                              <button type="button" className="ml-1 cursor-pointer font-(--weight-control) text-action hover:underline" onClick={() => selectTab("pending")}>
+                                去待安排
+                              </button>
+                            </p>
                           ) : null}
                         </div>
                         )

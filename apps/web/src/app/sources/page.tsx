@@ -111,9 +111,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
       <div className="mt-5 flex min-w-0 flex-1 flex-col gap-4">
-        <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
-
-        <section className="min-w-0 border-t border-line pt-5" aria-labelledby="cited-sources-heading">
+        <section className="min-w-0" aria-labelledby="cited-sources-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
             <div className="min-w-0">
               <h2 className="m-0 text-16 font-(--weight-section) leading-[1.3] tracking-[-0.012em] text-ink" id="cited-sources-heading">成果引用过的资料</h2>
@@ -140,7 +138,9 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
             <>
               <div className="py-2">
               <Toolbar className="items-end">
-                <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" fluid />
+                <div className="w-full max-w-[22rem]">
+                  <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" fluid />
+                </div>
               </Toolbar>
               </div>
 
@@ -151,7 +151,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                       <span className="font-mono text-13 font-(--weight-control) text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
                       <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 条引用 · 结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>
                       {row.tasks.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
-                        {row.tasks.slice(0, 2).map((task) => (
+                        {[...new Map(row.tasks.map((task) => [task.goal, task])).values()].slice(0, 2).map((task) => (
                           <Link className="min-w-0 text-12 text-ink-secondary no-underline hover:text-action" key={task.taskId} href={`/research/${task.taskId}/sources`}>
                             {task.goal.length > 28 ? task.goal.slice(0, 28) + "…" : task.goal}
                           </Link>
@@ -180,11 +180,16 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
           ) : null}
 
           {rows?.length ? <p className="mt-4 mb-0 border-t border-line-quiet pt-4 text-12 text-ink-muted">汇总当前工作区最近 12 份成果的引用。<Link className="text-ink-secondary underline-offset-3 hover:text-action" href="/results">查看全部成果</Link></p> : null}
-          <div className="mt-6 border-t border-line pt-1">
-            <SourceCatalog />
-          </div>
           </div>
         </section>
+
+        <section className="min-w-0 border-t border-line pt-5" aria-labelledby="learning-discovery-heading">
+          <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
+        </section>
+
+        <div className="border-t border-line pt-1">
+          <SourceCatalog />
+        </div>
       </div>
     </div>
   );

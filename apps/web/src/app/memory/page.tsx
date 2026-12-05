@@ -271,7 +271,7 @@ export default function MemoryPage() {
             <CheckboxRow checked={confirmed} onChange={setConfirmed}>
               我已核对这段资料，并明确确认保存。保存只代表你的自述，不代表经过核验。
             </CheckboxRow>
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-quiet pt-4">
+            <div className="mt-4 flex flex-wrap content-start items-center gap-2 border-t border-line-quiet pt-4">
               <Button type="submit" disabled={!confirmed}>
                 {editing ? "确认纠正并保存" : "确认保存事实"}
               </Button>

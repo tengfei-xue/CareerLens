@@ -239,7 +239,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<Button variant="secondary" onClick={() => void load(recoveryId.current)}>重新读取</Button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
-      <div className="mt-4 grid min-w-0 flex-1 gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+      <div className="mt-4 grid min-w-0 flex-1 items-start gap-x-10 gap-y-4 min-lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
       <Surface labelledBy="setup-options-heading" className="flex flex-1 flex-col">
       <SurfaceHead id="setup-options-heading" title="本次准备设置" note="先选产出与时长；下一步再核对数据范围与费用上限。" />
       <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
@@ -277,7 +277,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <aside className="grid min-w-0 gap-4 min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)] [overflow-wrap:anywhere]" aria-label="当前岗位与准备重点">
         <Surface labelledBy="setup-role-heading">
           <SurfaceHead id="setup-role-heading" title="目标岗位" action={<Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/roles/${encodeURIComponent(role.id)}`}>岗位对照</Link>} />
-          <div className="grid min-w-0 gap-0.5 py-3"><strong className="text-14 font-(--weight-section) leading-snug [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-12 text-ink-secondary">{role.company}</span> : null}</div>
+          <div className="grid min-w-0 content-start gap-0.5 py-3"><strong className="text-14 font-(--weight-section) leading-snug [overflow-wrap:anywhere]">{role.title}</strong>{role.company ? <span className="text-12 text-ink-secondary">{role.company}</span> : null}</div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line-quiet py-2 text-12 text-ink-secondary"><Link href={profileHref}>查看个人背景</Link><Link href={sourcesHref}>岗位学习资料</Link></div>
           <details className="border-t border-line-quiet text-12 text-ink-muted [&>summary]:w-fit [&>summary]:cursor-pointer">
             <summary className="mx-5 my-2 max-md:mx-4">数据版本</summary>
@@ -286,7 +286,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         </Surface>
         <Surface labelledBy="setup-focus-heading">
           <SurfaceHead id="setup-focus-heading" title="本次准备重点" note={`共 ${focus.length} 条岗位要求`} />
-          {focus.length ? <ul className="m-0 grid list-none gap-0">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 gap-0.5 border-b border-line-quiet py-2.5 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
+          {focus.length ? <ul className="m-0 grid list-none gap-0">{focus.slice(0, 4).map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-0.5 border-b border-line-quiet py-2.5 text-13 leading-normal text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
             <span className="min-w-0">{item.text}</span>
             <small className="text-12 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
               : item.selfReport === "no_experience" ? "标记为暂未做过"

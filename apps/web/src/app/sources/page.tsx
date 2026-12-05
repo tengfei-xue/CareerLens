@@ -110,12 +110,12 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         actions={<Button variant="secondary" asChild><Link href={savedHref}>管理我的收藏</Link></Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      <div className="mt-5 grid min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="mt-5 grid min-w-0 flex-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
         </div>
 
-        <aside className="grid min-w-0 gap-4" aria-label="资料汇总">
+        <aside className="grid min-w-0 content-start gap-4" aria-label="资料汇总">
         <details className="group min-w-0 overflow-hidden rounded-card border border-line bg-paper">
           <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 transition-colors hover:bg-surface-row [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">

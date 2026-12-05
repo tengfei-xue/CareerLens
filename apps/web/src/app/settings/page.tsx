@@ -12,7 +12,7 @@ import {
   type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
-const FIELD = "m-0 grid min-w-0 grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-x-14 gap-y-5 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
+const FIELD = "m-0 grid min-w-0 items-start grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-x-14 gap-y-5 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
 const FIELD_LABEL = "block min-w-0 pt-1 text-13 font-(--weight-control) leading-(--line-body) text-ink-secondary";
 const DETAILS = "min-w-0 rounded-card border border-line bg-paper";
 const DETAILS_SUMMARY = "flex min-w-0 cursor-pointer items-baseline justify-between gap-x-6 gap-y-1 py-4 marker:content-[''] [&::-webkit-details-marker]:hidden";

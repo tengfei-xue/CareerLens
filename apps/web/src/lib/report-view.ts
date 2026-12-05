@@ -168,7 +168,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     preparation ? preparationSections(report, onOpenEvidence) : null,
     interviewExpressions ? interviewExpressionSection(interviewExpressions) : null,
     createElement("div", { className: outline ? REPORT_READING_WITH_OUTLINE : REPORT_READING, id: "report-content" },
-      createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline),
+      outline ? createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline) : null,
       createElement("div", { className: REPORT_MAIN },
         conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE }, contentLabel) : null,
         empty, body, excerpts, unresolved, publication)));

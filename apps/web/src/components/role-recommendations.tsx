@@ -16,7 +16,7 @@ const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-
 const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
 const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
-const JOB_ROW = "grid grid-cols-[minmax(0,1fr)] items-start gap-y-2.5 border-b border-line-quiet bg-paper py-5 max-md:py-4";
+const JOB_ROW = "grid grid-cols-[minmax(0,1fr)] content-start items-start gap-y-2.5 border-b border-line-quiet bg-paper py-5 max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 
 function failure(cause: unknown): string {

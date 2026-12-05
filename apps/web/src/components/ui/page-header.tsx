@@ -16,7 +16,7 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, stats, c
 }) {
   return (
     <header className={cn("min-w-0 border-b border-line", className)}>
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-10 gap-y-4 pb-5">
+      <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-10 gap-y-4 pb-5">
         <div className="min-w-0 flex-1">
           {eyebrow ? <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums text-ink-muted">{eyebrow}</div> : null}
           <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.025em] text-ink [overflow-wrap:anywhere]">{title}</h1>

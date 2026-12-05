@@ -206,7 +206,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { label: "最近更新", value: rows[0] ? formatPreferenceTime(rows[0].completed_at ?? rows[0].created_at, timezone).slice(5, 10) : "—", hint: "日期" },
         ] : undefined}
         actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
-      {rows.length || hasFilters || loading ? <div className="grid min-w-0 flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-stretch">
+      {rows.length || hasFilters || loading ? <div className="grid min-w-0 flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
         <Toolbar className="mb-0 items-center gap-2 max-md:items-stretch">
@@ -290,8 +290,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               ? taskLink(`/research/${latest.task_id}/report`)
               : taskLink(`/research/${latest.task_id}`);
             return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-1 border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
-              <div className="grid min-w-0 gap-3 py-4">
-                <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-2">
+              <div className="grid min-w-0 content-start gap-3 py-4">
+                <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                       <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${latest.goal}`}>{title}</Link>
@@ -309,7 +309,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     </Button>
                   </div>
                 </div>
-                {latest.report_available && latest.deliverables.length ? <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-ink-secondary">
+                {latest.report_available && latest.deliverables.length ? <p className="m-0 flex flex-wrap content-start items-center gap-x-3 gap-y-1 text-12 text-ink-secondary">
                   <span className="text-ink-muted">包含</span>
                   {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
                 </p> : null}
@@ -347,8 +347,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             ? "查看成果"
             : row.status === "failed" ? "中断与恢复" : "任务详情";
           return <li key={row.task_id} className="group flex flex-1 border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
-          <div className="grid min-w-0 gap-3 py-4">
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-2">
+          <div className="grid min-w-0 content-start gap-3 py-4">
+            <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${row.task_id}`)} title={`${title}｜${row.goal}`}>{title}</Link>

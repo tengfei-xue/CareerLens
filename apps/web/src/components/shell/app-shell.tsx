@@ -58,7 +58,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu compact />
         </header>
 
-        <main className="mx-auto flex w-full max-w-(--measure-page) flex-1 flex-col min-h-[calc(100vh-2rem)] px-(--content-pad) pb-16 pt-9 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
+        <main className="mx-auto flex w-full max-w-(--measure-page) flex-col px-(--content-pad) pb-16 pt-9 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
           {trail.length ? (
             <nav className="mb-3 min-w-0 text-12 text-ink-muted" aria-label="页面路径">
               <Link className="inline-flex min-w-0 items-center gap-1.5 text-12 text-ink-secondary no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>

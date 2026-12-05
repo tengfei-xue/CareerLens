@@ -65,7 +65,7 @@ export default function DiagnosticsPage() {
       ] : undefined}
       className="mb-5"
       actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button> : undefined} />
-    <div className="flex min-w-0 flex-col *:min-w-0 my-auto">
+    <div className="flex min-w-0 flex-col *:min-w-0">
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
       items.length === 0 ? <div className="grid min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-stretch">

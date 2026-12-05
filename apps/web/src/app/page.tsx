@@ -126,7 +126,7 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="grid min-w-0 flex-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-w-0 flex-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex min-w-0 flex-1 flex-col gap-6">
             {waiting.length || waitingRest ? (
               <Surface labelledBy="overview-inbox-heading" className="border-warning/35">
@@ -186,7 +186,7 @@ export default function OverviewPage() {
             </Surface>
           </div>
 
-          <aside className="grid min-w-0 content-start gap-6" aria-label="侧栏">
+          <aside className="grid min-w-0 content-start items-start gap-6" aria-label="侧栏">
             {current ? (
               <Surface labelledBy="overview-current-heading">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-quiet pb-2.5">

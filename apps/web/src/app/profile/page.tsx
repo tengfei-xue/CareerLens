@@ -167,8 +167,8 @@ export default function ProfilePage({ searchParams }: {
       {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</Button>}>{error}</ErrorNotice> : null}
       {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
-      <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 my-auto" disabled={saving}>
-      <div className="mt-6 grid min-w-0 flex-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)] xl:items-stretch">
+      <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0" disabled={saving}>
+      <div className="mt-6 grid min-w-0 flex-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)] xl:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           {!changes.length ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-warning/35 bg-warning-tint/40 px-4 py-3">
             <div className="min-w-0 flex-1">
@@ -184,7 +184,7 @@ export default function ProfilePage({ searchParams }: {
             </div>
             {loading ? <LoadingRegion label="正在读取个人背景…" /> : null}
             {!loading && !error && entries.length === 0 ? <div className="py-6"><h3 className="m-0 mb-1 text-14 font-(--weight-section)">还没有{sectionLabel}</h3><p className="m-0 max-w-[60ch] text-13 leading-[1.65] text-ink-secondary">可以导入简历后确认分段，也可以直接用上方「添加{sectionLabel}」写一段。写清楚做了什么、解决了什么问题，后面岗位对照会更准。</p></div> : null}
-            {!loading && entries.length > 0 ? <div className="flex min-w-0 flex-1 flex-col">{entries.map((item) => <article className="grid flex min-w-0 flex-1 flex-col gap-x-8 gap-y-2 border-b border-line-quiet py-4 last:border-b-0" key={item.id}>
+            {!loading && entries.length > 0 ? <div className="flex min-w-0 flex-1 flex-col">{entries.map((item) => <article className="grid flex min-w-0 flex-1 flex-col content-start gap-x-8 gap-y-2 border-b border-line-quiet py-4 last:border-b-0" key={item.id}>
               <div className="flex min-w-0 items-baseline justify-between gap-4">
                 <div className="min-w-0">
                   <h3 className="m-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{item.title || "未命名经历"}</h3>

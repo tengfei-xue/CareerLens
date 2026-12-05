@@ -114,7 +114,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
       {busy ? <LoadingRegion label="正在读取报告引用…" /> : null}
       {error ? <ErrorNotice title="来源列表不可用">{error}</ErrorNotice> : null}
 
-      <div className="flex min-w-0 flex-col gap-5 my-auto">
+      <div className="flex min-w-0 flex-col gap-5">
       {report && !busy && !groups.length ? (
         <EmptyState title="这次任务没有可用引用">
           报告存在，但没有绑定到结论的来源片段。缺少引用不代表结论为否，只是这份报告无法给出证据。

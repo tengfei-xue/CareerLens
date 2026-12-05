@@ -85,7 +85,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
         </>
       }>{operationsErrorMessage(error)}</ErrorNotice> : null}
       {snapshot ? <>
-        <div className="flex w-full min-w-0 flex-col gap-5 *:min-w-0 my-auto">
+        <div className="flex w-full min-w-0 flex-col gap-5 *:min-w-0">
         <div className="flex flex-wrap justify-between gap-3 rounded-control bg-surface-emphasis px-4 py-3 text-13 text-ink-secondary"><span className="flex items-center gap-2"><Icon name="lock" size={17} />{snapshot.identity_mode === "oidc" ? "组织账号" : "受控本机管理员"} · 当前工作区汇总</span><span role="status">检查于 {time(snapshot.checked_at)}</span></div>
       {view === "overview" || view === "exceptions" ? (
         <Panel title={view === "overview" ? "需要关注" : "运行异常"} caption={view === "exceptions" ? "仅显示分类与数量，不包含用户任务内容或私人资料" : undefined} bodyFull

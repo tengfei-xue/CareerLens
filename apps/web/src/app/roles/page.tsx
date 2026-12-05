@@ -419,7 +419,7 @@ function RolesWorkspace() {
           </aside>
         </div>
       ) : (
-        <div className="flex min-w-0 flex-col my-auto">
+        <div className="flex min-w-0 flex-col">
         <Surface labelledBy="saved-roles-title" className="flex flex-col">
           <SurfaceHead id="saved-roles-title" title={<>我的岗位{roles?.length ? <span className="ml-2 text-12 font-normal text-ink-muted">{roles.length}</span> : null}</>}
             note={archived ? "已归档岗位保留原文，可随时恢复。" : "已关注的推荐岗位，以及通过链接或手动方式添加的岗位。"}

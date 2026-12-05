@@ -22,9 +22,9 @@ const REPORT_KICKER_COUNT = "rounded-(--radius-marker) bg-surface-muted px-2 py-
 const REPORT_TITLE = "mt-2 min-w-0 text-26 leading-[1.2] font-(--weight-title) tracking-[-0.02em] [overflow-wrap:anywhere]";
 const REPORT_GOAL = "mt-2 min-w-0 max-w-[62ch] text-15 leading-[1.55] font-(--weight-control) text-ink [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2 max-w-[68ch] min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
-const REPORT_ACTIONS = "mt-5 flex min-w-0 flex-col gap-y-3 border-t border-line-quiet pt-4";
-const REPORT_SECTION_NAV = "mt-6 flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-line-quiet pt-4";
-const REPORT_SECTION_NAV_LABEL = "text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted";
+const REPORT_TITLE_ROW = "mt-2 flex min-w-0 items-start justify-between gap-x-8 gap-y-2 max-lg:flex-col max-lg:items-start";
+const REPORT_ACTIONS = "mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2";
+const REPORT_SECTION_NAV = "mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1";
 const REPORT_SECTION_NAV_LINK = "no-underline text-13 text-ink-secondary transition-colors hover:text-action";
 const REPORT_SECONDARY_LINK = "no-underline transition-colors hover:text-action";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
@@ -88,7 +88,9 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     createElement("p", { className: REPORT_KICKER },
       createElement("span", { className: "text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted" }, "面试准备"),
       createElement("span", { className: REPORT_KICKER_COUNT }, kickerCount)),
-    createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, preparation ? preparationTitle(preparation.method) : excerptsOnly ? "资料摘录整理" : "准备成果"),
+    createElement("div", { className: REPORT_TITLE_ROW },
+      createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, preparation ? preparationTitle(preparation.method) : excerptsOnly ? "资料摘录整理" : "准备成果"),
+      preparationAction ? createElement("div", { className: "shrink-0 pt-1" }, preparationAction) : null),
     createElement("p", { className: REPORT_GOAL }, goal),
     createElement("p", { className: REPORT_SUMMARY }, preparation
       ? `已按你的选择整理 ${preparation.sections.length} 类准备内容，覆盖 ${preparation.sections[0].items.length} 项岗位要求。先查看背景对照，再按建议练习；待补充不代表你不会。`
@@ -98,10 +100,9 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
         ? `本次整理了 ${claims.length} 条相关资料原文。它们不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表你已经掌握。`
         : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
     createElement("div", { className: REPORT_ACTIONS },
-      createElement("div", { className: "min-w-0 flex-1 flex flex-wrap items-center gap-x-5 gap-y-2"},
+      createElement("div", { className: "min-w-0 flex flex-1 flex-wrap items-center gap-x-5 gap-y-2"},
         preparation ? secondaryActions : null),
       createElement("div", { className: "flex shrink-0 items-center gap-2" },
-        preparation ? preparationAction : null,
         onExport ? createElement("details", { className: "relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden" },
           createElement("summary", { className: REPORT_EXPORT }, "导出"),
           createElement("div", { className: "absolute right-0 top-full z-10 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)" },
@@ -141,7 +142,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence, excerptsOnly))));
 
   const excerpts = sourceExcerpts.length
-    ? createElement("details", { className: "mt-6 border-t border-line pt-4 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-4" },
+    ? createElement("details", { className: "mt-2 border-t border-line-quiet pt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-4" },
       createElement("summary", null, `资料原文摘录（${sourceExcerpts.length} 条，未作为结论）`),
       createElement("p", { className: "mb-3 mt-2 text-12 leading-[1.6] text-ink-muted" }, "以下为来源原文拷贝，保留用于核对；它们不是岗位能力诊断或准备建议。"),
       createElement("ol", { className: CLAIMS_LIST }, sourceExcerpts.map((claim) =>
@@ -160,7 +161,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   return createElement("section", { className: REPORT_SECTION, "aria-labelledby": "report-heading" },
     header,
     createElement("nav", { className: REPORT_SECTION_NAV, "aria-label": "成果内容跳转" },
-      createElement("span", { className: REPORT_SECTION_NAV_LABEL }, "跳转"),
+      createElement("span", { className: "text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted" }, "跳转"),
       preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#preparation-gap_report" }, "按岗位要求准备") : null,
       interviewExpressions ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#interview-expressions" }, "面试表达") : null,
       conclusions.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-content" }, contentLabel) : null,
@@ -171,7 +172,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
       outline ? createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline) : null,
       createElement("div", { className: REPORT_MAIN },
         conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE }, contentLabel) : null,
-        empty, body, excerpts, unresolved, publication)));
+        empty, body, unresolved, excerpts, publication)));
 }
 
 export function exportReportMarkdown(report: ResearchReport): string {

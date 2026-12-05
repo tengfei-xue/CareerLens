@@ -105,17 +105,12 @@ export default function OverviewPage() {
         subtitle={!overview && !error
           ? "正在同步你的准备任务与日程。"
           : waitingOpen.length
-            ? `有 ${waitingOpen.length} 项准备在等你决定，处理完再安排今天的练习。`
-            : "没有待决定的事项。可以从目标岗位开始一项新的准备。"}
+            ? "先处理需要你决定的事，再安排今天的练习。"
+            : "没有待决定的事项，可以从目标岗位开始一项新的准备。"}
         eyebrow={<>
           <span>{today}</span>
           {current ? <span className="before:mr-2 before:text-line-strong before:content-['·']">最近更新 {when(current.updated_at).slice(5)}</span> : null}
         </>}
-        stats={overview ? [
-          { label: "等你决定", value: waitingOpen.length, hint: "项" },
-          { label: "已完成成果", value: results.length, hint: "份" },
-          { label: "进行中的准备", value: current ? 1 : 0, hint: "项" },
-        ] : undefined}
         actions={<Button asChild><Link href="/research/new">新建准备</Link></Button>}
       />
 
@@ -186,11 +181,11 @@ export default function OverviewPage() {
             </Surface>
           </div>
 
-          <aside className="grid min-w-0 content-start items-start gap-6" aria-label="侧栏">
+          <aside className="flex min-w-0 flex-col gap-6 self-stretch" aria-label="侧栏">
             {current ? (
               <Surface labelledBy="overview-current-heading">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-quiet pb-2.5">
-                  <h2 className="m-0 text-12 font-(--weight-control) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">最近一次准备</h2>
+                  <h2 className="m-0 text-12 font-(--weight-control) tracking-[0.06em] text-ink-muted uppercase" id="overview-current-heading">进行中的准备</h2>
                   <StatusLabel value={current.status} />
                 </div>
                 <p className="m-0 mt-3 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{current.goal}</p>
@@ -198,14 +193,17 @@ export default function OverviewPage() {
                 {action ? <Button asChild size="sm" variant="secondary" className="mt-3 w-full"><Link href={action.href}>{action.label}</Link></Button> : null}
               </Surface>
             ) : null}
-            {recentResults.length ? <Surface labelledBy="overview-results-heading">
+            {recentResults.length ? <Surface labelledBy="overview-results-heading" className="flex flex-1 flex-col">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-quiet pb-2.5">
-              <h2 className="m-0 text-15 font-(--weight-section) text-ink" id="overview-results-heading">最近成果</h2>
+              <div className="flex items-baseline gap-2.5">
+                <h2 className="m-0 text-15 font-(--weight-section) text-ink" id="overview-results-heading">最近成果</h2>
+                <span className="text-12 tabular-nums text-ink-muted">{results.length} 份</span>
+              </div>
               <Link className="inline-flex items-center gap-1 text-12 text-ink-secondary no-underline hover:text-action" href="/results">全部<Icon name="chevron" size={12} /></Link>
             </div>
-            <ul className="m-0 list-none p-0">
+            <ul className="m-0 flex min-w-0 list-none flex-col p-0">
               {recentResults.slice(0, 5).map((row) => (
-                <li className="border-b border-line-quiet last:border-b-0" key={row.task_id}>
+                <li className="flex flex-1 flex-col justify-center border-b border-line-quiet last:border-b-0" key={row.task_id}>
                   <Link className="block min-w-0 py-3 no-underline" href={`/research/${row.task_id}/report`}>
                     <span className="block text-13 leading-[1.5] text-ink hover:text-action [overflow-wrap:anywhere]">{row.goal}</span>
                     <span className="mt-2 flex flex-wrap items-baseline gap-2 text-11 tabular-nums text-ink-muted">

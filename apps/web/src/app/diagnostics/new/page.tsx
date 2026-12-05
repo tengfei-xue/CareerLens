@@ -46,15 +46,15 @@ export default function NewDiagnosticPage() {
       </Surface>
       <Surface labelledBy="diagnostic-facts-heading" className="flex flex-1 flex-col">
         <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能" note="一条写一项经历、项目或学习内容，系统会区分实际实践与学习接触。" />
-        <div className="grid flex-1 gap-4 py-4">
-          {facts.map((fact, i) => <div className="grid gap-2" key={i}>
-            <label className={FIELD}>
+        <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
+          {facts.map((fact, i) => <div className="flex min-w-0 flex-1 flex-col gap-2" key={i}>
+            <label className="m-0 flex min-w-0 flex-1 flex-col gap-1.5 text-13 text-ink">
               <span className={LABEL}>经历 {i + 1}</span>
-              <textarea className={`${TEXTAREA} min-h-[84px]`} id={"diagnostic-fact-" + i} maxLength={500} value={fact} required placeholder="例如：在订单服务中负责…，把 P99 从 800ms 降到 220ms。" onChange={e => setFacts(items => items.map((v, n) => n === i ? e.target.value : v))} />
+              <textarea className={`${TEXTAREA} min-h-[84px] flex-1`} id={"diagnostic-fact-" + i} maxLength={500} value={fact} required placeholder="例如：在订单服务中负责…，把 P99 从 800ms 降到 220ms。" onChange={e => setFacts(items => items.map((v, n) => n === i ? e.target.value : v))} />
             </label>
             {facts.length > 1 ? <div><Button variant="quiet" size="sm" type="button" aria-label={"移除第 " + (i + 1) + " 条个人事实"} onClick={() => setFacts(items => items.filter((_, n) => n !== i))}>移除这条</Button></div> : null}
           </div>)}
-          {facts.length < 12 ? <div><Button variant="secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>再添加一条经历</Button></div> : null}
+          {facts.length < 12 ? <div className="shrink-0"><Button variant="secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>再添加一条经历</Button></div> : null}
         </div>
       </Surface>
     </form>

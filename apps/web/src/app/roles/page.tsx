@@ -419,12 +419,12 @@ function RolesWorkspace() {
           </aside>
         </div>
       ) : (
-        <div className="flex min-w-0 flex-1 flex-col">
-        <Surface labelledBy="saved-roles-title" className="flex flex-1 flex-col">
+        <div className="flex min-w-0 flex-col my-auto">
+        <Surface labelledBy="saved-roles-title" className="flex flex-col">
           <SurfaceHead id="saved-roles-title" title={<>我的岗位{roles?.length ? <span className="ml-2 text-12 font-normal text-ink-muted">{roles.length}</span> : null}</>}
             note={archived ? "已归档岗位保留原文，可随时恢复。" : "已关注的推荐岗位，以及通过链接或手动方式添加的岗位。"}
             action={<SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />} />
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-col">
           {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}
           {!loading && !listError && roles?.length === 0 ? <EmptyState title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <Button variant="secondary" type="button" onClick={() => openDraft()}>添加岗位</Button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}
           {roles?.length && !visible.length ? <EmptyState title="没有匹配的岗位">试试其他岗位名称或公司名。</EmptyState> : null}
@@ -446,7 +446,7 @@ function RolesWorkspace() {
             />
           ))}</div> : null}
           {roles?.length ? (
-            <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-3">
               <span className="text-12 text-ink-muted">
                 共 <b className="font-(--weight-section) tabular-nums text-ink">{roles.length}</b> 个岗位 · {archived ? "已归档" : "当前关注"}
               </span>

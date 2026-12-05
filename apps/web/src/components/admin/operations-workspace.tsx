@@ -85,14 +85,15 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
         </>
       }>{operationsErrorMessage(error)}</ErrorNotice> : null}
       {snapshot ? <>
+        <div className="flex w-full min-w-0 flex-col gap-5 *:min-w-0 my-auto">
         <div className="flex flex-wrap justify-between gap-3 rounded-control bg-surface-emphasis px-4 py-3 text-13 text-ink-secondary"><span className="flex items-center gap-2"><Icon name="lock" size={17} />{snapshot.identity_mode === "oidc" ? "组织账号" : "受控本机管理员"} · 当前工作区汇总</span><span role="status">检查于 {time(snapshot.checked_at)}</span></div>
       {view === "overview" || view === "exceptions" ? (
         <Panel title={view === "overview" ? "需要关注" : "运行异常"} caption={view === "exceptions" ? "仅显示分类与数量，不包含用户任务内容或私人资料" : undefined} bodyFull
-          className={exceptionsFill ? "flex flex-1 flex-col" : undefined}
-          bodyClassName={exceptionsFill ? "flex w-full min-w-0 flex-1 flex-col" : undefined}>
+          className={exceptionsFill ? "flex flex-col" : undefined}
+          bodyClassName={exceptionsFill ? "flex w-full min-w-0 flex-col" : undefined}>
           {exceptions.length ? (
             <>
-              <div className={"flex w-full min-w-0" + (exceptionsFill ? " flex-1 flex-col" : " grid")}>
+              <div className={"flex w-full min-w-0" + (exceptionsFill ? " flex-col" : " grid")}>
                 {exceptions.map((item) => (
                   <div key={item.name} className="flex w-full items-start gap-3 border-t border-line-quiet px-5 py-4 first:border-t-0">
                     <Icon name="warning" size={19} className="mt-1 flex-none text-warning" />
@@ -148,8 +149,8 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
         </Panel>
       ) : null}
       {view === "overview" || view === "connections" ? <Panel title="外部连接" bodyFull
-        className={connectionsFill ? "flex flex-1 flex-col" : undefined}
-        bodyClassName={connectionsFill ? "flex w-full min-w-0 flex-1 flex-col" : undefined}>
+        className={connectionsFill ? "flex flex-col" : undefined}
+        bodyClassName={connectionsFill ? "flex w-full min-w-0 flex-col" : undefined}>
         <div className="overflow-x-auto"><table className="data w-full min-w-0"><thead className="max-md:absolute max-md:size-px max-md:overflow-hidden max-md:[clip-path:inset(50%)]"><tr><th className="w-[32%] bg-surface-row px-5 py-3 text-13 text-ink-secondary" scope="col">连接名称</th><th className="bg-surface-row px-5 py-3 text-13 text-ink-secondary" scope="col">状态</th><th className="bg-surface-row px-5 py-3 text-13 text-ink-secondary" scope="col">最近检查</th><th className="bg-surface-row px-5 py-3 text-13 text-ink-secondary" scope="col">操作</th></tr></thead><tbody className="max-md:block">
           {[{ title: "招聘平台连接", ...RECRUITMENT[snapshot.connections.recruitment] },
             { title: "学习资料检索连接", label: snapshot.connections.learning_search === "github_public_repositories" ? "GitHub 公开仓库" : "未接入", body: snapshot.connections.learning_search === "github_public_repositories" ? "这里只声明支持按岗位技术方向检索 GitHub 公开仓库，尚未执行来源连通性检查；实际可用性以学习资料页的检索结果为准。可在“设置”中启用“自动检查学习资料”，启用后系统会定期检查 GitHub 公开仓库；该选项默认关闭。暂不覆盖全网资料。" : "当前服务版本未提供公开资料检索能力。已有资料版本和引用仍会保留。" }].map((item) => <tr className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-1 max-md:gap-x-3 max-md:border-t max-md:border-line max-md:px-5 max-md:py-4" key={item.title}><td className="max-md:col-span-2 max-md:h-auto max-md:font-medium max-md:p-0 max-md:border-0">{item.title}</td><td className="max-md:col-start-1 max-md:row-start-2 max-md:h-auto max-md:p-0 max-md:border-0"><StatusLabel label={item.label} tone="gray" /></td><td className="max-md:col-start-1 max-md:row-start-3 max-md:h-auto max-md:p-0 max-md:border-0 max-md:text-left max-md:text-12 text-13 tabular-nums text-ink-secondary">—</td><td className="max-md:col-start-2 max-md:row-start-2 max-md:row-span-2 max-md:h-auto max-md:self-center max-md:p-0 max-md:border-0"><Button variant="link" className="whitespace-nowrap max-md:min-h-(--touch-min)" type="button" aria-label={`查看${item.title}接入说明`} onClick={() => showDetail(item)}>查看接入说明</Button></td></tr>)}
@@ -171,6 +172,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
           <p className="m-0 mt-5 max-w-[62ch] text-13 leading-(--line-prose) text-ink-secondary">资料按版本保存与解析。解析失败计入“运行异常”中的资料解析失败分类，不重放已保存的原始版本。</p>
         </Panel>
       ) : null}
+      </div>
     </> : null}
     <dialog ref={dialog} className="w-[min(520px,calc(100%-32px))] rounded-card border border-line bg-paper p-6 text-ink shadow-(--shadow-float) [&::backdrop]:bg-black/35" aria-labelledby="admin-inspection-title" onClose={() => setDetail(null)}>
       <div className="flex items-center justify-between gap-3"><h2 className="m-0 text-20" id="admin-inspection-title">{detail?.title}</h2><Button variant="icon" size="icon" type="button" aria-label="关闭检查说明" onClick={() => dialog.current?.close()}><Icon name="close" /></Button></div>

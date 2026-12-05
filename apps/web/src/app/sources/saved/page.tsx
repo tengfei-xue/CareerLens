@@ -270,20 +270,21 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <div className="flex flex-1 items-center"><EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState></div> : <div className="flex flex-1 items-center justify-center">
+        </EmptyState></div> : <div className="flex flex-1 flex-col items-center justify-center gap-5 px-4">
           <h3 className="m-0 text-20 leading-[1.35] font-(--weight-title) tracking-[-0.01em] text-ink">收藏的资料会出现在这里</h3>
           <p className="m-0 mt-2.5 text-13 leading-[1.75] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这项岗位时可以直接选用，成果里会保留出处。</p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Button type="button" onClick={() => open(undefined, true)}>添加资料</Button>
             <Button variant="link" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
           </div>
+          <p className="m-0 text-12 leading-[1.6] text-ink-muted">收藏不代表已学习；移除收藏不会改写历史成果的引用。</p>
         </div>) : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 p-4">
           <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
           <Button variant="secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</Button>
           <Button variant="secondary" type="button" disabled={loading || offset + page.limit >= page.total || offset + page.limit > 10000} onClick={() => setOffset(offset + page.limit)}>下一页</Button>
         </div> : null}
-        <p className="m-0 border-t border-line-quiet px-4 py-3 text-13 text-ink-secondary">收藏不代表已学习；移除收藏不会改写历史成果的引用。</p>
+        {page?.items.length ? <p className="m-0 border-t border-line-quiet px-4 py-3 text-13 text-ink-secondary">收藏不代表已学习；移除收藏不会改写历史成果的引用。</p> : null}
       </div>
     </section>
     <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传学习资料" : draft?.isLink ? "添加链接" : "写笔记"}

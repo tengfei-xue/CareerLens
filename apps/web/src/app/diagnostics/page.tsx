@@ -65,6 +65,7 @@ export default function DiagnosticsPage() {
       ] : undefined}
       className="mb-5"
       actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button> : undefined} />
+    <div className="flex min-w-0 flex-col *:min-w-0 my-auto">
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
       items.length === 0 ? <div className="grid min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-stretch">
@@ -108,14 +109,14 @@ export default function DiagnosticsPage() {
           </div>
         </Surface>
       </div> :
-      <Surface labelledBy="diagnostics-table-heading" className="flex flex-1 flex-col">
+      <Surface labelledBy="diagnostics-table-heading" className="flex flex-col">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 py-3">
           <span className="text-13 font-(--weight-section)" id="diagnostics-table-heading">全部诊断</span>
           <span className="text-12 text-ink-muted"><b className="font-(--weight-section) tabular-nums text-ink">{items.length}</b> 条 · 进行中 <b className="font-(--weight-section) tabular-nums text-ink">{pending}</b> · 已完成 <b className="font-(--weight-section) tabular-nums text-ink">{finished}</b></span>
           <span className="ml-auto text-12 text-ink-muted">{items.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${items.length} 条`}</span>
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>
-        <ul className="m-0 flex flex-1 list-none flex-col p-0">{visible.map(item => <li className={ITEM + " flex-1"} key={item.session_id}>
+        <ul className="m-0 flex list-none flex-col p-0">{visible.map(item => <li className={ITEM} key={item.session_id}>
           <h2 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] [overflow-wrap:anywhere] max-md:col-span-full"><Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link></h2>
           <span className="max-md:col-span-full"><StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} /></span>
           <time className="text-12 tabular-nums text-ink-muted max-md:col-span-full" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
@@ -129,5 +130,6 @@ export default function DiagnosticsPage() {
         </div> : null}
         {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
       </Surface>}
+    </div>
   </div>;
 }

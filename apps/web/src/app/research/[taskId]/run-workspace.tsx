@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "../../../components/research/task-history-link";
 import ModelPlanView from "../../../lib/model-plan-view";
 import TaskNotice from "../../../lib/task-notice";
-import { fetchTaskProgress, isTerminalStatus, shouldResumePolling } from "../../../lib/task-polling";
+import { fetchTaskProgress, isTerminalStatus } from "../../../lib/task-polling";
 import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
 import { summarizeStatus } from "../../../lib/task-summary";
 import { recordTask } from "../../../lib/task-ledger";
@@ -26,6 +26,7 @@ import TaskQuestions from "../../../components/research/task-questions";
 
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLLS = 120;
+const MAX_CONSECUTIVE_FAILURES = 3;
 const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
 const META_DT = "text-12 text-ink-muted whitespace-nowrap";
@@ -88,11 +89,18 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const [pollingPaused, setPollingPaused] = useState(false);
   const generation = useRef(0);
   const polls = useRef(0);
+  const looping = useRef(false);
   const planAttempted = useRef<string | null>(null);
   const validId = normalizeTaskId(taskId);
 
   const poll = useCallback(async (id: string, current: number) => {
-    while (generation.current === current && !document.hidden && polls.current < MAX_POLLS) {
+    looping.current = true;
+    let failures = 0;
+    while (generation.current === current && polls.current < MAX_POLLS) {
+      if (document.hidden) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        continue;
+      }
       polls.current += 1;
       try {
         const includePlan = planAttempted.current !== id;
@@ -120,17 +128,26 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         if (progress.terminal) {
           setBusy(false);
           setPollingPaused(false);
+          looping.current = false;
           return;
         }
+        failures = 0;
       } catch (reason) {
         if (generation.current !== current) return;
-        setError(failureMessage(reason));
-        setBusy(false);
-        return;
+        failures += 1;
+        if (failures >= MAX_CONSECUTIVE_FAILURES) {
+          setError(failureMessage(reason));
+          setBusy(false);
+          looping.current = false;
+          return;
+        }
       }
       await new Promise((resolve) => window.setTimeout(resolve, POLL_INTERVAL_MS));
     }
-    if (generation.current === current) setBusy(false);
+    if (generation.current === current) {
+      setBusy(false);
+      looping.current = false;
+    }
   }, []);
 
   const startPolling = useCallback((id: string) => {
@@ -162,17 +179,21 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
   useEffect(() => {
     if (!validId) return;
+    const resume = () => {
+      if (document.hidden || isTerminalStatus(status?.status ?? "")) return;
+      setPollingPaused(false);
+      if (!looping.current) startPolling(validId);
+    };
     const onVisibility = () => {
-      if (document.hidden) {
-        generation.current += 1;
-        setBusy(false);
-        setPollingPaused(true);
-      } else if (shouldResumePolling(pollingPaused, status)) {
-        startPolling(validId);
-      }
+      if (document.hidden) setPollingPaused(true);
+      else resume();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", resume);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", resume);
+    };
   }, [pollingPaused, startPolling, status, validId]);
 
   if (!validId) {

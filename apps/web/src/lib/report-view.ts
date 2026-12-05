@@ -41,7 +41,7 @@ const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} whitespace-pre-wrap text-12 text-ink-se
 const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2";
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
-const REPORT_SECTION = "min-w-0 grid gap-6";
+const REPORT_SECTION = "min-w-0 grid gap-7";
 const REPORT_READING = "grid min-w-0 items-start gap-x-10 gap-y-6";
 const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;
 const REPORT_MAIN = "min-w-0 max-w-[72ch]";
@@ -146,7 +146,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence, excerptsOnly))));
 
   const excerpts = sourceExcerpts.length
-    ? createElement("details", { className: "mt-2 border-t border-line-quiet pt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-4" },
+    ? createElement("details", { className: "mt-6 border-t border-line pt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-4" },
       createElement("summary", null, `资料原文摘录（${sourceExcerpts.length} 条，未作为结论）`),
       createElement("p", { className: "mb-3 mt-2 text-12 leading-[1.6] text-ink-muted" }, "以下为来源原文拷贝，保留用于核对；它们不是岗位能力诊断或准备建议。"),
       createElement("ol", { className: CLAIMS_LIST }, sourceExcerpts.map((claim) =>

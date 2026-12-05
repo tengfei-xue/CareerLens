@@ -28,14 +28,16 @@ export default function HistoryPage() {
         <div className="pt-1">
         <DraftsPanel />
         </div>
-        <details className="mt-3 border-t border-line-quiet pt-3 [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-ink-secondary [&>form]:mt-4">
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-line-quiet pt-3">
+        <details className="[&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-ink-secondary [&>form]:mt-4">
           <summary>按任务 ID 找回</summary>
           <RecoveryForm />
         </details>
-        <details className="mt-2 border-t border-line-quiet pt-3 [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-ink-secondary">
+        <details className="[&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-ink-secondary">
           <summary>本机打开记录（只保存在这台电脑）</summary>
           <div className="mt-3"><LocalTaskRecords /></div>
         </details>
+        </div>
       </Surface>
     </div>
   );

@@ -173,10 +173,7 @@ export default function OverviewPage() {
                 <h2 className="m-0 text-15 leading-[1.35] font-(--weight-section) text-ink" id="overview-schedule-heading">接下来准备安排</h2>
                 <span className="text-13 text-ink-muted">接受后才会写入计划</span>
               </div>
-              <div className="flex items-baseline gap-5">
-                <Link className="inline-flex items-center gap-1 text-13 text-ink-secondary no-underline hover:text-action" href="/preparation">调整节奏</Link>
-                <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>
-              </div>
+              <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={13} /></Link>
             </div>
             <ScheduleOverview />
           </Surface>

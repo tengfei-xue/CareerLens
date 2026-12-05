@@ -88,9 +88,9 @@ export function SelectField({ label, hint, error, id, children, className, ...re
   );
 }
 
-export function CheckboxRow({ checked, onChange, disabled, children, id, name, value }: {
+export function CheckboxRow({ checked, onChange, disabled, children, id, name, value, label }: {
   checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; children: ReactNode;
-  id?: string; name?: string; value?: string;
+  id?: string; name?: string; value?: string; label?: string;
 }) {
   return (
     <label className="flex cursor-pointer items-start gap-2 text-12 leading-[1.55] text-ink-secondary">
@@ -98,6 +98,7 @@ export function CheckboxRow({ checked, onChange, disabled, children, id, name, v
         id={id}
         name={name}
         value={value}
+        aria-label={label}
         checked={checked}
         disabled={disabled}
         onCheckedChange={(next) => onChange(next === true)}

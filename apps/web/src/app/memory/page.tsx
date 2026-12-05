@@ -268,7 +268,7 @@ export default function MemoryPage() {
                 onChange={(event) => { setExcerpt(event.target.value); setConfirmed(false); }}
               />
             </details>
-            <CheckboxRow checked={confirmed} onChange={setConfirmed}>
+            <CheckboxRow checked={confirmed} onChange={setConfirmed} label="我已核对这段资料，并明确确认保存">
               我已核对这段资料，并明确确认保存。保存只代表你的自述，不代表经过核验。
             </CheckboxRow>
             <div className="mt-4 flex flex-wrap content-start items-center gap-2 border-t border-line-quiet pt-4">

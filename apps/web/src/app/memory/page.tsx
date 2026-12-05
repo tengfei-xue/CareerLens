@@ -337,6 +337,9 @@ export default function MemoryPage() {
         ]}
         actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加背景事实</Button>}
       />
+      <p className="-mt-3 mb-0 max-w-[96ch] text-12 leading-[1.65] text-ink-muted">
+        每条记忆都由你手动确认后才保存，来源与确认时间都会保留。关闭复用只影响新的准备任务，已确认的任务和报告不受影响。
+      </p>
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
       {notice ? <p className="m-0 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
@@ -426,20 +429,9 @@ export default function MemoryPage() {
           </Surface>
           </div>
 
-          <Surface labelledBy="memory-reuse-heading">
-            <SurfaceHead id="memory-reuse-heading" title="记忆如何被使用" note="关闭复用只影响新的准备任务，已确认的任务和报告不受影响。" />
-            <div className="grid min-w-0 gap-x-10 gap-y-2 pt-3 md:grid-cols-2">
-              {[
-                "每条记忆都由你手动确认后才保存，来源和确认时间都会保留。",
-                "后续准备任务按需选用；选用记录写回这里，可随时核对。",
-              ].map((line) => (
-                <p className="m-0 text-12 leading-[1.65] text-ink-secondary" key={line}>{line}</p>
-              ))}
-            </div>
-            {reuseError ? <ErrorNotice actions={
-              <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
-            }>{reuseError}</ErrorNotice> : null}
-          </Surface>
+          {reuseError ? <ErrorNotice actions={
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
+          }>{reuseError}</ErrorNotice> : null}
         </>
       ) : null}
       <SideDrawer open={editorOpen} title={editing ? "纠正这条事实" : "添加一条背景事实"} caption="保存只代表你的自述，不代表经过核验" onClose={() => setEditorOpen(false)} labelledBy="memory-editor-heading">

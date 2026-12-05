@@ -308,7 +308,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
         {displayedResults.incomplete ? " 来源仅返回了部分匹配结果，你可以稍后重新查找。" : ""}
       </p> : null}
       {shownAutomatically && automatic?.status === "unavailable" ? <p className={NOTE}>自动检查暂时不可用，以下保留上次完整结果。</p> : null}
-      {displayedResults.incomplete ? <p className={NOTE}>来源仅返回了部分匹配结果，你可以稍后重新查找。</p> : null}
       {!visibleItems.length ? <EmptyState title={displayedResults.items.length ? "候选资料已全部隐藏" : "暂无匹配资料"}>
         {displayedResults.items.length
           ? lastDismissed ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "可以更换准备方向或重新查找资料。"

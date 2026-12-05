@@ -361,7 +361,7 @@ function RolesWorkspace() {
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
       </div> : null}
 
-      <div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+      <div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_296px] xl:items-start">
       <div className="flex min-w-0 flex-col gap-5 xl:col-start-1 xl:row-start-1">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <SegmentedGroup label="岗位列表">
@@ -464,8 +464,8 @@ function RolesWorkspace() {
             {roles.slice(0, 4).map((role) => (
               <li key={role.id} className="border-b border-line-quiet last:border-b-0">
                 <Link className="block py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
-                  <span className="block truncate text-13 leading-[1.45] text-ink hover:text-action">{role.title}</span>
-                  <span className="mt-0.5 block truncate text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "公司未填写"}</span>
+                  <span className="block text-13 leading-[1.45] text-ink hover:text-action">{role.title}</span>
+                  <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "公司未填写"}</span>
                 </Link>
               </li>
             ))}

@@ -283,7 +283,7 @@ export default function RoleRecommendations({
       actions={<><Button variant="secondary" type="button" onClick={onRetryIntent}>重新读取</Button><Button variant="secondary" asChild><Link href="/profile">查看个人背景</Link></Button></>}
     >系统不会在方向确认前请求岗位推荐。你仍可通过上方按钮添加招聘链接或手动填写岗位。</ErrorNotice> : intent?.status === "suggested" ? <Surface labelledBy="job-intent-suggestion-title" className="mb-4">
       <SurfaceHead id="job-intent-suggestion-title" title="确认求职方向" note="系统根据已保存的经历整理了方向。选定或改写后确认，才会开始查找岗位。" />
-      <div className="grid gap-x-8 gap-y-4 py-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-x-8 gap-y-4 py-4">
         <div className="grid min-w-0 gap-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label="系统整理的求职方向建议">
           {intent.candidates.map((candidate, index) => <button

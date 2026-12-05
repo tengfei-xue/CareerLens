@@ -16,15 +16,15 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   project_story: "项目讲述",
   behavioral_answer: "行为面试回答",
 };
-const REPORT_HEADER = "mb-0 min-w-0 border-b border-line-quiet pb-5";
+const REPORT_HEADER = "mb-0 min-w-0 pb-5";
 const REPORT_KICKER = "flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
 const REPORT_KICKER_COUNT = "text-12 tabular-nums text-ink-muted";
 const REPORT_TITLE = "mt-2 min-w-0 text-26 leading-[1.2] font-(--weight-title) tracking-[-0.02em] [overflow-wrap:anywhere]";
 const REPORT_GOAL = "mt-2 min-w-0 max-w-[62ch] text-15 leading-[1.55] font-(--weight-control) text-ink [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2 max-w-[68ch] min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
-const REPORT_TITLE_ROW = "mt-2 flex min-w-0 items-start justify-between gap-x-8 gap-y-2 max-lg:flex-col max-lg:items-start";
-const REPORT_ACTIONS = "mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2";
-const REPORT_SECTION_NAV = "mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1";
+const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
+const REPORT_ACTIONS = "mt-4 flex min-w-0 flex-wrap items-center justify-start gap-x-6 gap-y-2 border-t border-line-quiet pt-3";
+const REPORT_SECTION_NAV = "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-quiet pt-3";
 const REPORT_SECTION_NAV_LINK = "no-underline text-13 text-ink-secondary transition-colors hover:text-action";
 const REPORT_SECONDARY_LINK = "no-underline transition-colors hover:text-action";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
@@ -44,7 +44,7 @@ const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 it
 const REPORT_SECTION = "min-w-0 grid gap-6";
 const REPORT_READING = "grid min-w-0 items-start gap-x-10 gap-y-6";
 const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;
-const REPORT_MAIN = "min-w-0 max-w-[78ch]";
+const REPORT_MAIN = "min-w-0 max-w-[72ch]";
 const REPORT_SECTION_TITLE = "m-0 mb-4 text-16 font-(--weight-section) text-ink";
 const PREPARATION_RESULTS = "m-0 min-w-0";
 const PREPARATION_METHOD = "mb-6 text-13 text-ink-secondary";
@@ -64,6 +64,15 @@ const PREPARATION_ACTIONS = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:m
 const PREPARATION_CHECK = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:mt-1 [&_li]:grid [&_li]:grid-cols-[14px_minmax(0,1fr)] [&_li]:gap-x-2.5";
 const PREPARATION_MATERIALS = "mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12 text-ink-secondary";
 const CITATION_QUOTE = "mt-2 min-w-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]";
+
+function exportMenu(onExport?: (format: "markdown" | "print") => void) {
+  if (!onExport) return null;
+  return createElement("details", { className: "relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden" },
+    createElement("summary", { className: REPORT_EXPORT }, "导出"),
+    createElement("div", { className: "absolute left-0 top-full z-10 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)" },
+      createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("markdown") }, "导出 Markdown"),
+      createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("print") }, "打印")));
+}
 
 // Pure presentational component, written without JSX so the repository's
 // `node --experimental-strip-types --test` runner can render it directly.
@@ -100,14 +109,9 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
         ? `本次整理了 ${claims.length} 条相关资料原文。它们不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表你已经掌握。`
         : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
     createElement("div", { className: REPORT_ACTIONS },
-      createElement("div", { className: "min-w-0 flex flex-1 flex-wrap items-center gap-x-5 gap-y-2"},
+      createElement("div", { className: "min-w-0 flex flex-wrap items-center gap-x-5 gap-y-2"},
         preparation ? secondaryActions : null),
-      createElement("div", { className: "flex shrink-0 items-center gap-2" },
-        onExport ? createElement("details", { className: "relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden" },
-          createElement("summary", { className: REPORT_EXPORT }, "导出"),
-          createElement("div", { className: "absolute right-0 top-full z-10 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)" },
-            createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("markdown") }, "导出 Markdown"),
-            createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("print") }, "打印"))) : null)));
+      exportMenu(onExport)));
 
   const unresolved = unknowns.length > 0
     ? createElement("aside", { className: "min-w-0 rounded-none border-0 bg-transparent p-0", id: "report-unknowns", "aria-label": "尚未确认" },

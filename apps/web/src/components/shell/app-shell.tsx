@@ -58,16 +58,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu compact />
         </header>
 
-        <main className="mx-auto flex w-full max-w-(--measure-page) flex-col px-(--content-pad) pb-16 pt-9 outline-none focus:outline-none max-md:px-4 max-md:pb-8 max-md:pt-5" id="workspace-content" tabIndex={-1} ref={mainRef}>
-          {trail.length ? (
-            <nav className="mb-3 min-w-0 text-12 text-ink-muted" aria-label="页面路径">
-              <Link className="inline-flex min-w-0 items-center gap-1.5 text-12 text-ink-secondary no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>
-                <span aria-hidden="true" className="text-ink-muted">←</span>
-                <span className="overflow-hidden text-ellipsis whitespace-nowrap">{trail[trail.length - 1]!.label}</span>
-              </Link>
-            </nav>
-          ) : null}
-          <PendingPlanNav.Provider value={setPendingPlanPath}>{children}</PendingPlanNav.Provider>
+        <main className="mx-auto flex w-full max-w-(--measure-page) flex-col px-(--content-pad) pb-16 pt-6 outline-none focus:outline-none max-md:px-3 max-md:pb-8 max-md:pt-3" id="workspace-content" tabIndex={-1} ref={mainRef}>
+          <div className="flex flex-col rounded-[10px] border border-line bg-paper px-8 pb-9 pt-7 shadow-[0_1px_2px_rgb(20_23_26/4%)] max-md:rounded-none max-md:border-0 max-md:px-4 max-md:pb-6 max-md:pt-5 max-md:shadow-none">
+            {trail.length ? (
+              <nav className="mb-3 min-w-0 text-12 text-ink-muted" aria-label="页面路径">
+                <Link className="inline-flex min-w-0 items-center gap-1.5 text-12 text-ink-secondary no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>
+                  <span aria-hidden="true" className="text-ink-muted">←</span>
+                  <span className="overflow-hidden text-ellipsis whitespace-nowrap">{trail[trail.length - 1]!.label}</span>
+                </Link>
+              </nav>
+            ) : null}
+            <PendingPlanNav.Provider value={setPendingPlanPath}>{children}</PendingPlanNav.Provider>
+          </div>
         </main>
       </div>
     </div>

@@ -4,8 +4,8 @@ import { cn } from "./lib/utils";
 export type PageStat = { label: string; value: ReactNode; hint?: ReactNode };
 
 /* Page head: one statement, one supporting line, one primary action.
-   The title stays close to body scale so the page reads as a working document
-   rather than a landing page; stats are a quiet inline strip below it. */
+   The action sits on the title baseline rather than the far page edge, so the
+   eye reads title → action as one unit and the space to the right stays quiet. */
 export default function PageHeader({ eyebrow, title, subtitle, actions, stats, className }: {
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -16,13 +16,13 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, stats, c
 }) {
   return (
     <header className={cn("min-w-0 border-b border-line", className)}>
-      <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-10 gap-y-3 pb-4">
-        <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-8 gap-y-3 pb-4">
+        <div className="min-w-0 flex-1 basis-[min(100%,42rem)]">
           {eyebrow ? <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums text-ink-muted">{eyebrow}</div> : null}
           <h1 className="m-0 text-24 leading-[1.2] font-(--weight-title) tracking-[-0.022em] text-ink [overflow-wrap:anywhere]">{title}</h1>
-          {subtitle ? <div className="mt-1 mb-0 max-w-[76ch] text-13 leading-[1.55] text-ink-secondary">{subtitle}</div> : null}
+          {subtitle ? <div className="mt-1.5 mb-0 max-w-[64ch] text-13 leading-[1.55] text-ink-secondary">{subtitle}</div> : null}
         </div>
-        {actions ? <div className="flex shrink-0 items-center gap-2 pt-1 max-md:w-full max-md:pt-0">{actions}</div> : null}
+        {actions ? <div className="flex shrink-0 items-center gap-2 pt-0.5 max-md:w-full max-md:pt-0">{actions}</div> : null}
       </div>
       {stats?.length ? (
         <dl className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-6 gap-y-1 pb-2.5">

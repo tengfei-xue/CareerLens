@@ -120,7 +120,7 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_344px] xl:items-start">
+        <div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_372px] xl:items-start">
           <aside className="flex min-w-0 flex-col gap-5 xl:col-start-2 xl:row-start-1">
             {waiting.length || waitingRest ? (
               <Surface labelledBy="overview-inbox-heading">
@@ -132,8 +132,8 @@ export default function OverviewPage() {
                   {waitingGroups.map((group) => (
                     <li className="border-b border-line-quiet py-3 last:border-b-0" key={group.rows[0]!.task_id}>
                       <p className="m-0 text-11 font-(--weight-control) text-warning">{pendingLabel(group.rows[0]!)}</p>
-                      <p className="m-0 mt-1 text-14 leading-[1.45] text-ink [overflow-wrap:anywhere]">{group.goal}</p>
-                      <p className="m-0 mt-1 text-12 leading-[1.5] text-ink-muted">
+                      <p className="m-0 mt-1.5 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{group.goal}</p>
+                      <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-muted">
                         {group.rows[0]!.pending_action === "review_questions" ? "核对补充信息后生成新版，首版仍可回看"
                           : group.rows[0]!.pending_action === "confirmation" ? "确认产出范围后才会执行"
                           : "补充信息后继续"}

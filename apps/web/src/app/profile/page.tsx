@@ -175,10 +175,10 @@ export default function ProfilePage({ searchParams }: {
         </div>
         <div className="flex min-w-0 items-baseline gap-3">
           <span className="w-16 flex-none text-11 text-ink-muted">职业概况</span>
-          <span className="min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</span>
-        </div>
-        <div className="col-span-full flex justify-end">
-          <Button variant="quiet" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑基本信息</Button>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</span>
+            <Button variant="quiet" size="sm" type="button" className="self-start" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑基本信息</Button>
+          </div>
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-5">

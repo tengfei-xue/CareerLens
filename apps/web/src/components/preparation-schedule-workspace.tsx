@@ -1026,7 +1026,7 @@ export default function PreparationScheduleWorkspace() {
                                   return (
                                     <li key={group.key} className="border-b border-line-quiet last:border-b-0">
                                       <button type="button" disabled={busy} onClick={() => edit(group.kinds[0]!.item)} className="block w-full cursor-pointer py-2.5 text-left hover:text-action disabled:opacity-50">
-                                        <span className="block truncate text-13 leading-[1.45] text-ink">{group.title}</span>
+                                        <span className="line-clamp-2 block text-13 leading-[1.45] text-ink">{group.title}</span>
                                         <span className="mt-0.5 flex items-baseline justify-between gap-3 text-11 text-ink-muted">
                                           <span className="truncate">{kinds.length > 1 ? `${kinds[0]} 等 ${group.kinds.length} 项` : kinds[0] ?? ""}</span>
                                           <span className="flex-none tabular-nums">{groupMinutes} 分钟</span>
@@ -1075,8 +1075,8 @@ export default function PreparationScheduleWorkspace() {
                                     <li key={group.key} className="min-w-0 border-b border-line-quiet">
                                       <button type="button" disabled={busy} onClick={() => edit(group.kinds[0]!.item)} className="flex w-full cursor-pointer items-baseline justify-between gap-4 py-3 text-left hover:text-action disabled:opacity-50">
                                         <span className="min-w-0">
-                                          <span className="block truncate text-13 leading-[1.45] text-ink">{group.title}</span>
-                                          <span className="mt-0.5 block truncate text-11 text-ink-muted">{kinds.length > 1 ? `${kinds[0]} 等 ${group.kinds.length} 项` : kinds[0] ?? ""}</span>
+                                          <span className="line-clamp-2 block text-13 leading-[1.45] text-ink">{group.title}</span>
+                                          <span className="mt-0.5 block text-11 text-ink-muted">{kinds.length > 1 ? `${kinds[0]} 等 ${group.kinds.length} 项` : kinds[0] ?? ""}</span>
                                         </span>
                                         <span className="flex-none text-12 tabular-nums text-ink-muted">{groupMinutes} 分钟</span>
                                       </button>

@@ -10,7 +10,7 @@
   --color-action-tint-strong: #d7e9e1;
   --color-cobalt: #2f5f9e;
   --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f7f7f8;
+  --color-canvas: #f2f3f2;
   --color-paper: #ffffff;
   --color-surface-muted: #f1f1f3;
   --color-surface-soft: #fbfbfc;
@@ -22,8 +22,8 @@
   --color-ink: #14171a;
   --color-ink-secondary: #44484f;
   --color-ink-muted: #5c6169;
-  --color-line: #e4e4e7;
-  --color-line-quiet: #eeeef0;
+  --color-line: #dedfdf;
+  --color-line-quiet: #ecedec;
   --color-line-strong: #c9c9ce;
 
   /* Color — semantic states */
@@ -109,7 +109,7 @@
   --rail-width-wide: 236px;
   --rail-width-compact: 76px;
   --topbar-height: 52px;
-  --content-max: 1400px;
+  --content-max: 1200px;
   --admin-content-max: 1440px;
   --measure-page: var(--content-max);
   --measure-admin-page: var(--admin-content-max);

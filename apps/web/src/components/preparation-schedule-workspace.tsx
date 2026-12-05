@@ -952,44 +952,37 @@ export default function PreparationScheduleWorkspace() {
                           <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">
                             {tab === "today" ? "今天的安排" : tab === "future" ? "本周之后" : tab === "all" ? "全部安排" : "本周排期"}
                           </h2>
-                          {tab !== "week" ? (
-                            <p className="m-0 text-12 tabular-nums text-ink-muted">
-                              {visible.length
+                          <p className="m-0 text-12 tabular-nums text-ink-muted">
+                            {tab === "week"
+                              ? `已排定 ${plannedMinutes} 分钟${projectedMinutes ? ` · 建议未确认 ${projectedMinutes} 分钟` : ""}`
+                              : visible.length
                                 ? `${visible.length} 项 · ${visible.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟`
                                 : "暂无"}
-                            </p>
-                          ) : null}
+                          </p>
                         </div>
 {tab === "week" ? (
                           <div className="mt-4 flex min-w-0 flex-1 flex-col gap-6 border-t border-line-quiet pt-5">
                             <div className="flex min-w-0 flex-col gap-3">
-                              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                                <h3 className="m-0 text-14 font-(--weight-section) text-ink">本周安排</h3>
-                                <span className="text-12 tabular-nums text-ink-muted">
-                                  已排定 {plannedMinutes} 分钟{projectedMinutes ? ` · 建议未确认 ${projectedMinutes} 分钟` : ""}
-                                </span>
-                              </div>
-                              <ol className="m-0 grid min-w-0 list-none grid-cols-7 gap-px overflow-hidden rounded-control border border-line-quiet bg-line-quiet p-0">
+                              <ol className="m-0 grid min-w-0 list-none grid-cols-7 divide-x divide-line-quiet border-y border-line-quiet p-0">
                                 {weekBoard.map(({ day, entries }) => {
                                   const minutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                   return (
-                                    <li key={day.key} className={`flex min-w-0 flex-col gap-1 px-3 py-2.5 ${day.isToday ? "bg-action-tint" : "bg-paper"}`}>
+                                    <li key={day.key} className={`flex min-w-0 flex-col gap-1 px-3 py-2.5 first:pl-0 last:pr-0 ${day.isToday ? "bg-action-tint" : ""}`}>
                                       <div className="flex items-baseline justify-between gap-2">
                                         <span className={`text-12 leading-[1.3] font-(--weight-section) ${day.isToday ? "text-action-text" : "text-ink"}`}>周{day.label}</span>
                                         <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
                                       </div>
-                                      <span className={`text-11 tabular-nums ${entries.length ? "text-ink-secondary" : "text-ink-muted"}`}>
-                                        {entries.length ? `${entries.length} 项 · ${minutes} 分钟` : "—"}
+                                      <span className={`text-12 tabular-nums ${entries.length ? "text-ink-secondary" : "text-ink-muted"}`}>
+                                        {entries.length ? `${entries.length} 项 · ${minutes} 分钟` : "空"}
                                       </span>
                                     </li>
                                   );
                                 })}
                               </ol>
-                              {config ? (
-                                <p className="m-0 text-11 tabular-nums text-ink-muted">
-                                  本周可投入 {config.weekly_minutes} 分钟 · 每天 {config.daily_minutes} 分钟
-                                </p>
-                              ) : null}
+                              <p className="m-0 text-11 tabular-nums text-ink-muted">
+                                {config ? `本周可投入 ${config.weekly_minutes} 分钟 · 每天 ${config.daily_minutes} 分钟` : "尚未设定可投入时间"}
+                                {config && plannedMinutes > config.weekly_minutes ? " · 已超出，预览会提示顺延" : ""}
+                              </p>
                             </div>
                             <div className={`grid min-w-0 gap-x-10 gap-y-6 ${weekAgenda.length ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)]" : ""}`}>
                             <div className="flex min-w-0 flex-col">

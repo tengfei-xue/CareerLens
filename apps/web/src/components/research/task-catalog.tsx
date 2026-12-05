@@ -208,33 +208,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { label: "最近更新", value: rows[0] ? formatPreferenceTime(rows[0].completed_at ?? rows[0].created_at, timezone).slice(5, 10) : "—", hint: "日期" },
         ] : undefined}
         actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
-      {rows.length || hasFilters || loading ? <div className="flex min-w-0 flex-1 flex-col gap-5">
-      {statusCounts.length || deliverableCounts.length ? <div className="flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-2 border-y border-line py-3">
-        {statusCounts.length ? <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1.5">
-          <span className="text-12 text-ink-muted">状态</span>
-          {statusCounts.map(([value, count]) => (
-            <span key={value} className="inline-flex items-baseline gap-1.5 text-13 text-ink-secondary">
-              <StatusLabel value={value} />
-              <span className="tabular-nums text-ink">{count}</span>
-            </span>
-          ))}
-        </div> : null}
-        {resultsOnly && deliverableCounts.length ? <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1.5">
-          <span className="text-12 text-ink-muted">成果</span>
-          {deliverableCounts.map(([value, count]) => (
-            <span key={value} className="inline-flex items-baseline gap-1.5 text-13 text-ink-secondary">
-              {deliverableLabels[value]}
-              <span className="tabular-nums text-ink">{count}</span>
-            </span>
-          ))}
-        </div> : null}
-        {!resultsOnly ? <div className="ml-auto flex items-baseline gap-x-5">
-          <Link className="text-13 text-ink-secondary no-underline hover:text-action" href="/preparation">安排练习时间</Link>
-          <Link className="text-13 text-ink-secondary no-underline hover:text-action" href="/roles">选择目标岗位</Link>
-        </div> : null}
-      </div> : null}
+      {rows.length || hasFilters || loading ? <div className="flex min-w-0 flex-1 flex-col gap-4">
       <form className="min-w-0" onSubmit={search}>
-        <Toolbar className="mb-0 items-center gap-2 max-md:items-stretch">
+        <Toolbar className="mb-0 flex-wrap items-center gap-2 border-y border-line py-3 max-md:items-stretch">
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
@@ -276,6 +252,27 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <ToolbarSpacer />
           <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load()}>刷新</Button>
         </Toolbar>
+        {statusCounts.length || deliverableCounts.length ? <div className="flex min-w-0 flex-wrap items-baseline gap-x-6 gap-y-1.5 border-b border-line-quiet py-2">
+          <span className="text-12 text-ink-muted">当前范围</span>
+          {statusCounts.map(([value, count]) => (
+            <span key={value} className="inline-flex items-baseline gap-1.5 text-12 text-ink-secondary">
+              <StatusLabel value={value} />
+              <span className="tabular-nums text-ink">{count}</span>
+            </span>
+          ))}
+          {resultsOnly && deliverableCounts.length ? <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-secondary">
+            {deliverableCounts.map(([value, count]) => (
+              <span key={value}>
+                {deliverableLabels[value]}
+                <span className="ml-1 tabular-nums text-ink">{count}</span>
+              </span>
+            ))}
+          </span> : null}
+          {!resultsOnly ? <span className="ml-auto flex items-baseline gap-x-5">
+            <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/preparation">安排练习时间</Link>
+            <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles">选择目标岗位</Link>
+          </span> : null}
+        </div> : null}
       </form>
       {error ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</Button>}>{error}</ErrorNotice> : null}
       {!loading && !error && !rows.length && !hasFilters ? <WorkspaceEmpty

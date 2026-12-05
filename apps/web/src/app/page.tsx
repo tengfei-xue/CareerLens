@@ -185,12 +185,12 @@ export default function OverviewPage() {
                 </div>
                 <Link className="inline-flex items-center gap-1 text-12 text-ink-secondary no-underline hover:text-action" href="/results">全部<Icon name="chevron" size={12} /></Link>
               </div>
-              <ul className="m-0 grid min-w-0 list-none gap-0 p-0 lg:grid-cols-2 lg:gap-x-10">
+              <ul className="m-0 grid min-w-0 list-none gap-0 p-0">
                 {recentResults.slice(0, 4).map((row) => (
                   <li className="flex min-w-0 flex-col justify-center border-b border-line-quiet last:border-b-0" key={row.task_id}>
                     <Link className="flex min-w-0 items-baseline justify-between gap-x-6 py-3 no-underline" href={`/research/${row.task_id}/report`}>
                       <span className="min-w-0 text-13 leading-[1.5] text-ink hover:text-action [overflow-wrap:anywhere]">{row.goal}</span>
-                      <span className="flex flex-none flex-wrap items-baseline gap-2 text-11 tabular-nums text-ink-muted">
+                      <span className="flex flex-none items-baseline gap-2 text-11 tabular-nums text-ink-muted">
                         <StatusLabel value={row.status} />
                         <span>{when(row.updated_at).slice(0, 10)}</span>
                         {row.versions > 1 ? <span>共 {row.versions} 版</span> : null}

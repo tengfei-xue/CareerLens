@@ -155,7 +155,7 @@ export default function RolePreparationPage() {
             const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name) ?? [];
             const priority = item.priority === "required" ? "必须项"
               : item.priority === "preferred" ? "加分项"
-              : item.priority === "unspecified" ? "未标注优先级" : null;
+              : null;
             const decision = decisions.get(item.line);
             const sourceLine = item.source_line && item.source_text ? item.source_line : null;
             const decisionStatus = decision?.status;

@@ -206,7 +206,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         subtitle={resultsOnly ? "每一项准备完成后的报告、能力差距和引用都归档在这里。" : "查看每项准备的进展，继续未完成的工作。"}
         stats={rows.length ? [
           { label: resultsOnly ? "准备目标" : "准备目标", value: resultsOnly ? allResultGroups.length : new Set(rows.map((row) => `${row.role_title ?? ""}\u0000${row.goal.trim()}`)).size, hint: "个" },
-          { label: resultsOnly ? "成果版本" : "任务记录", value: rows.length, hint: resultsOnly ? "版" : "项" },
+          { label: resultsOnly ? "成果份数" : "任务记录", value: rows.length, hint: resultsOnly ? "份" : "项" },
           { label: "最近更新", value: rows[0] ? formatPreferenceTime(rows[0].completed_at ?? rows[0].created_at, timezone).slice(5, 10) : "—", hint: "日期" },
         ] : undefined}
         actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
@@ -298,7 +298,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       <div className="grid min-w-0 gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_248px] xl:items-start">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
         <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "全部成果" : "全部准备任务"}
-          note={rows.length && cursor ? (resultsOnly ? "可继续加载更早的版本" : "可继续加载更早的任务") : undefined} />
+          note={rows.length && cursor ? (resultsOnly ? "可继续加载更早的成果" : "可继续加载更早的任务") : undefined} />
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取成果…" : "正在读取准备任务…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有准备成果" : "开始你的第一项面试准备"}
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备任务" : "新建准备"}</Link></Button>}>
@@ -320,8 +320,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${latest.goal}`}>{title}</Link>
                       <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
                       <StatusLabel value={latest.status} />
-                      {latest.report_available && latest.report_revision !== null
-                        ? <span className="text-11 tabular-nums text-ink-muted">v{latest.report_revision}</span> : null}
                     </div>
                     <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>
                   </div>
@@ -339,8 +337,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </div>
               {group.length > 1 ? <div className="border-t border-line-quiet pt-1">
                 <div className="flex items-baseline justify-between gap-x-4 py-1.5">
-                  <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">较早版本</span>
-                  <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 版</span>
+                  <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">同目标的更早成果</span>
+                  <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 份</span>
                 </div>
                 <ul className="m-0 list-none">
                   {group.slice(1, 4).map((row) => {
@@ -349,7 +347,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       : taskLink(`/research/${row.task_id}`);
                     return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-1.5">
                       <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                      <span className="w-12 flex-none text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
                       <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
                       <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
                     </li>;
@@ -357,7 +354,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 </ul>
                 {group.length > 4 ? <details>
                   <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
-                    查看更早的 {group.length - 4} 个版本
+                    查看更早的 {group.length - 4} 份成果
                   </summary>
                   <ul className="m-0 list-none pb-2">
                     {group.slice(4).map((row) => {
@@ -366,7 +363,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                         : taskLink(`/research/${row.task_id}`);
                       return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-1.5">
                         <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                        <span className="w-12 flex-none text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
                         <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
                         <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
                       </li>;
@@ -433,7 +429,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             if (more) setExpanded(true);
             else if (cursor) void load(cursor);
           }}>
-            {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早版本" : "加载更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
+            {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早成果" : "加载更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
           </Button>
           <span className="text-12 tabular-nums text-ink-muted">已显示 {resultGroups.length} 组{cursor ? "，还有更多" : ""}</span>
         </div> : null}
@@ -449,7 +445,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               <li className="border-b border-line-quiet last:border-b-0" key={entry.roleId ?? entry.title}>
                 <Link className="flex min-w-0 items-baseline justify-between gap-3 py-2.5 no-underline" href={entry.href}>
                   <span className="min-w-0 text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{entry.title}</span>
-                  <span className="flex-none text-11 tabular-nums text-ink-muted">{entry.count} 版</span>
+                  <span className="flex-none text-11 tabular-nums text-ink-muted">{entry.count} 份</span>
                 </Link>
               </li>
             ))}
@@ -457,7 +453,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </Surface>
         <Surface labelledBy="results-missing-heading">
           <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="results-missing-heading">{pendingRoles.length ? "还没有成果的岗位" : "岗位覆盖"}</h2>
-          <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-secondary">{pendingRoles.length ? "这些岗位已保存，但还没有生成过准备成果。" : "保存的岗位都已经有成果，可以从上面按岗位进入最新一版。"}</p>
+          <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-secondary">{pendingRoles.length ? "这些岗位已保存，但还没有生成过准备成果。" : "保存的岗位都已经有成果，可以从上面按岗位进入最近一份。"}</p>
           {pendingRoles.length ? <ul className="m-0 mt-2 list-none p-0">
             {pendingRoles.map((role) => (
               <li className="border-b border-line-quiet py-2 last:border-b-0" key={role.id}>

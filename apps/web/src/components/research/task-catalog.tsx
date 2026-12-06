@@ -337,12 +337,13 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
                 </p> : null}
               </div>
-              {group.length > 1 ? <details className="border-t border-line-quiet">
-                <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
-                  版本历史 · 共 {group.length} 版
-                </summary>
-                <ul className="m-0 list-none pb-2">
-                  {group.slice(1).map((row) => {
+              {group.length > 1 ? <div className="border-t border-line-quiet pt-1">
+                <div className="flex items-baseline justify-between gap-x-4 py-1.5">
+                  <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">较早版本</span>
+                  <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 版</span>
+                </div>
+                <ul className="m-0 list-none">
+                  {group.slice(1, 4).map((row) => {
                     const rowHref = row.report_available
                       ? taskLink(`/research/${row.task_id}/report`)
                       : taskLink(`/research/${row.task_id}`);
@@ -354,7 +355,25 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     </li>;
                   })}
                 </ul>
-              </details> : null}
+                {group.length > 4 ? <details>
+                  <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
+                    查看更早的 {group.length - 4} 个版本
+                  </summary>
+                  <ul className="m-0 list-none pb-2">
+                    {group.slice(4).map((row) => {
+                      const rowHref = row.report_available
+                        ? taskLink(`/research/${row.task_id}/report`)
+                        : taskLink(`/research/${row.task_id}`);
+                      return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-1.5">
+                        <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                        <span className="w-12 flex-none text-12 tabular-nums text-ink-muted">{row.report_available && row.report_revision !== null ? `v${row.report_revision}` : "无成果"}</span>
+                        <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
+                        <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                      </li>;
+                    })}
+                  </ul>
+                </details> : null}
+              </div> : null}
             </li>;
           })}
         </ul> : null}

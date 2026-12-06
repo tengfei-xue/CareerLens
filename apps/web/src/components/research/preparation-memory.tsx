@@ -28,13 +28,19 @@ export default function PreparationMemory({ value, disabled, onChange }: {
   }
 
   return <div className="memory-pick">
-    <div className="row">
-      <button type="button" className="link-action" aria-expanded={open} aria-controls="preparation-memory-picker"
-        disabled={disabled} onClick={() => { setOpen(!open); if (!open) void load(0); }}>
-        {open ? "收起长期记忆" : "选用长期记忆（可选）"}
-      </button>
-      {value.length > 0 ? <><span className="tiny muted" role="status">已选 {value.length} 条</span>
-        <button type="button" className="link-action" disabled={disabled} onClick={() => onChange([])}>清除记忆选择</button></> : null}
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="min-w-0">
+        <p className="m-0 text-13 font-(--weight-control) text-ink">长期记忆</p>
+        <p className="m-0 mt-0.5 text-12 leading-[1.55] text-ink-muted">可选。勾选已确认的背景事实，本次方案会一并参考。</p>
+      </div>
+      <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1">
+        {value.length > 0 ? <span className="text-12 text-ink-muted" role="status">已选 {value.length} 条</span> : null}
+        {value.length > 0 ? <button type="button" className="link-action" disabled={disabled} onClick={() => onChange([])}>清除</button> : null}
+        <button type="button" className="link-action" aria-expanded={open} aria-controls="preparation-memory-picker"
+          disabled={disabled} onClick={() => { setOpen(!open); if (!open) void load(0); }}>
+          {open ? "收起" : "选择记忆"}
+        </button>
+      </div>
     </div>
     <div id="preparation-memory-picker" hidden={!open}>
       {state === "loading" ? <p className="field-hint" role="status">正在读取长期记忆…</p> : null}

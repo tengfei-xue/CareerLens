@@ -155,7 +155,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     <PageHeader
       eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}</span>}
       title={needsQuestions ? "完善面试准备方案" : pending ? "确认任务方案" : confirmed ? "任务方案" : "已取消的任务方案"}
-      subtitle={pending ? "审阅产出范围与岗位要求，确认后才会进入执行队列。" : confirmed ? "这版方案已确认，内容保持只读。" : "这版方案已取消，没有安排执行。"}
+      subtitle={pending ? "审阅产出范围与岗位要求，确认后才会进入执行队列。" : confirmed ? "以下是已确认的产出范围、岗位要求与执行约束。" : "这版方案已取消，没有安排执行。"}
       stats={[
         { label: "状态", value: pending ? "待确认" : confirmed ? "已确认" : "已取消" },
         { label: "岗位要求", value: focus.length, hint: "项" },
@@ -289,8 +289,8 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <p>仅在现有公开资料范围内匹配关键词，不代表资料覆盖了岗位的全部要求。</p></details>
         </div>
         {pending ? null : <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line-quiet pt-3 text-13 text-ink-secondary">
-          <span>{confirmed ? "此方案已确认，内容保持只读。" : "此方案已取消，没有安排执行。"}</span>
-          {confirmed ? null : <Button asChild><Link href={editHref}>创建新准备</Link></Button>}
+          <span>{confirmed ? "需要改范围或时长，就从这里重新发起一项准备。" : "此方案已取消，没有安排执行。"}</span>
+          <Button variant={confirmed ? "secondary" : "default"} size="sm" asChild><Link href={editHref}>{confirmed ? "基于此岗位新建准备" : "创建新准备"}</Link></Button>
         </div>}
       </Surface>
     </section> : null}

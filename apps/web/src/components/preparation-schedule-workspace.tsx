@@ -97,6 +97,7 @@ export default function PreparationScheduleWorkspace() {
   const [tab, setTab] = useState<ScheduleTab>("week");
   const [local, setLocal] = useState<LocalItem[]>([]);
   const [availability, setAvailability] = useState<Availability | null>(null);
+  const [schedulingMode, setSchedulingMode] = useState<"preview" | "settings">("settings");
   const [emptyAvailability, setEmptyAvailability] = useState<Availability | null>(null);
   const [preview, setPreview] = useState<SchedulePreview | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
@@ -563,6 +564,7 @@ export default function PreparationScheduleWorkspace() {
     }
   }
   function openPreview(value: Availability) {
+    setSchedulingMode("preview");
     updateAvailability(value);
     void requestPreview(value);
   }
@@ -584,7 +586,7 @@ export default function PreparationScheduleWorkspace() {
                   {roleLoading ? "正在核对岗位…" : "排进本周"}
                 </Button>
               ) : null}
-              <Button variant="secondary" disabled={busy} onClick={() => updateAvailability(config)}>
+              <Button variant="secondary" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
                 调整时间与安排
               </Button>
             </div>
@@ -1254,8 +1256,8 @@ export default function PreparationScheduleWorkspace() {
       ) : null}
       <SideDrawer
         open={!!availability}
-        title="调整时间与安排"
-        caption="设置你的学习与练习时间，独立于单次 Agent 执行预算。"
+        title={schedulingMode === "preview" ? "排进本周" : "调整时间与安排"}
+        caption={schedulingMode === "preview" ? "按下方时间预算生成安排预览；确认保存前不会写入日程。" : "设置你的学习与练习时间，独立于单次 Agent 执行预算。"}
         onClose={() => {
           if (!busy) {
             setAvailability(null);
@@ -1391,18 +1393,33 @@ export default function PreparationScheduleWorkspace() {
             <ul className="list-none p-0">
               {preview.changes.map((change) => (
                 <li key={change.item_id} className="grid gap-2 py-3 border-b border-line-quiet">
-                  <strong className="font-medium [overflow-wrap:anywhere]">{preview.items.find((i) => i.id === change.item_id)?.title}</strong>
-                  <span className="text-ink-secondary">
-                    {change.previous_date ?? "未安排"} → {change.proposed_date ?? "暂不安排"}
-                  </span>
+                  <div className="flex min-w-0 items-baseline justify-between gap-x-4">
+                    <strong className="min-w-0 font-medium [overflow-wrap:anywhere]">{preview.items.find((i) => i.id === change.item_id)?.title}</strong>
+                    <span className="flex-none text-12 tabular-nums text-ink-secondary">
+                      {change.previous_date ?? "未安排"} → {change.proposed_date ?? "暂不安排"}
+                    </span>
+                  </div>
+                  {preview.items.find((i) => i.id === change.item_id)?.instructions.trim() ? (
+                    <p className="m-0 line-clamp-2 text-12 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">
+                      {preview.items.find((i) => i.id === change.item_id)!.instructions.split("\n").find((line) => line.trim())}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
-            {preview.unscheduled.map((item) => (
-              <p key={item.item_id}>
-                {preview.items.find((i) => i.id === item.item_id)?.title}：{reasons[item.reason]}
-              </p>
-            ))}
+            {preview.unscheduled.length ? (
+              <details className="mt-4 text-12 text-ink-muted [&_summary]:cursor-pointer">
+                <summary>查看 {preview.unscheduled.length} 项尚未排入的行动</summary>
+                <ul className="m-0 mt-2 list-none p-0">
+                  {preview.unscheduled.map((item) => (
+                    <li key={item.item_id} className="border-b border-line-quiet py-2 last:border-b-0">
+                      <p className="m-0 text-13 text-ink [overflow-wrap:anywhere]">{preview.items.find((i) => i.id === item.item_id)?.title}</p>
+                      <p className="m-0 text-11 text-ink-muted">{reasons[item.reason]}</p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
             {preview.conflicts.map((conflict, index) => (
               <p key={index}>
                 {conflict.day}：{reasons[conflict.reason]}

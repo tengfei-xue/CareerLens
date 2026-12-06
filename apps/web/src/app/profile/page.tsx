@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "../../components/ui/shadcn";
-import { segmentedGroupClass, segmentedItemClass } from "../../components/ui/segmented";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
 
 import { normalizeTaskId } from "../../lib/task-session";
@@ -78,12 +77,10 @@ export default function ProfilePage({ searchParams }: {
 
   useEffect(() => { void load(); }, [load]);
 
-  const entries = useMemo(() => draft?.[section] ?? [], [draft, section]);
   const dirty = snapshot && draft ? JSON.stringify(snapshot.content) !== JSON.stringify(draft) : false;
-  const sectionLabel = sections.find((item) => item.id === section)?.label ?? "经历";
-
-  function editEntry(entry: ProfileEntry | null) {
-    setEditor({ section, entry: entry ? { ...entry } : newEntry() });
+  function editEntry(entry: ProfileEntry | null, target: Section = section) {
+    setSection(target);
+    setEditor({ section: target, entry: entry ? { ...entry } : newEntry() });
     setNotice(null);
   }
 
@@ -95,9 +92,9 @@ export default function ProfilePage({ searchParams }: {
     setEditor(null);
   }
 
-  function removeEntry(entry: ProfileEntry) {
+  function removeEntry(entry: ProfileEntry, target: Section = section) {
     if (!draft || !window.confirm(`删除「${entry.title || "这条经历"}」？`)) return;
-    setDraft({ ...draft, [section]: draft[section].filter((item) => item.id !== entry.id) });
+    setDraft({ ...draft, [target]: draft[target].filter((item) => item.id !== entry.id) });
     setNotice("经历已从待保存内容中移除。");
   }
 
@@ -160,7 +157,9 @@ export default function ProfilePage({ searchParams }: {
           <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </Button>
-          {dirty ? <Button type="button" onClick={() => void persist()} disabled={saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</Button> : null}
+          {dirty
+            ? <Button type="button" onClick={() => void persist()} disabled={saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</Button>
+            : <Button type="button" onClick={() => editEntry(null, "work")} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加工作经历</Button>}
         </>}
       />
 
@@ -176,24 +175,36 @@ export default function ProfilePage({ searchParams }: {
             </div>
             <Button variant="link" asChild><Link href="/roles">前往目标岗位</Link></Button>
           </div> : null}
-          <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
-            <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant={dirty ? "secondary" : "default"} type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
-            <div className={`${segmentedGroupClass} mt-1`} role="tablist" aria-label="经历类型">
-              {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className={segmentedItemClass(section === item.id, "cursor-pointer")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
+          {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取个人背景…" /></Surface> : null}
+          {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
+            <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。按时间顺序补齐，越具体越能判断差距。" />
+            <div className="flex min-w-0 flex-col">
+              {sections.map((group) => {
+                const list = draft?.[group.id] ?? [];
+                return <section key={group.id} className="min-w-0 border-t border-line-quiet pt-4 first:border-t-0 first:pt-0" aria-labelledby={`profile-${group.id}`}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                    <h3 className="m-0 text-15 font-(--weight-section) text-ink" id={`profile-${group.id}`}>{group.label}<span className="ml-2 text-12 font-normal tabular-nums text-ink-muted">{list.length} 段</span></h3>
+                    <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(null, group.id)} disabled={!draft}><Icon name="plus" size={14} /> 添加{group.label}</Button>
+                  </div>
+                  {list.length === 0
+                    ? <p className="m-0 mt-2 max-w-[70ch] text-13 leading-[1.65] text-ink-muted">还没有{group.label}。写清楚做了什么、解决了什么问题，岗位对照会更准。</p>
+                    : <div className="flex min-w-0 flex-col">{list.map((item) => <article className="min-w-0 border-b border-line-quiet py-3 last:border-b-0" key={item.id}>
+                      <div className="flex min-w-0 items-baseline justify-between gap-4">
+                        <div className="min-w-0">
+                          <h4 className="m-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{item.title || "未命名经历"}</h4>
+                          <p className="mt-0.5 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p>
+                        </div>
+                        <div className="flex flex-none items-center gap-1">
+                          <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(item, group.id)}>编辑</Button>
+                          <Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item, group.id)}>删除</Button>
+                        </div>
+                      </div>
+                      <p className="m-0 mt-1.5 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "尚未填写经历描述"}</p>
+                    </article>)}</div>}
+                </section>;
+              })}
             </div>
-            {loading ? <LoadingRegion label="正在读取个人背景…" /> : null}
-            {!loading && !error && entries.length === 0 ? <div className="py-6"><h3 className="m-0 mb-1 text-14 font-(--weight-section)">还没有{sectionLabel}</h3><p className="m-0 max-w-[60ch] text-13 leading-[1.65] text-ink-secondary">可以导入简历后确认分段，也可以直接用上方「添加{sectionLabel}」写一段。写清楚做了什么、解决了什么问题，后面岗位对照会更准。</p></div> : null}
-            {!loading && entries.length > 0 ? <div className="flex min-w-0 flex-1 flex-col">{entries.map((item) => <article className="grid flex min-w-0 flex-1 flex-col content-start gap-x-8 gap-y-2 border-b border-line-quiet py-4 last:border-b-0" key={item.id}>
-              <div className="flex min-w-0 items-baseline justify-between gap-4">
-                <div className="min-w-0">
-                  <h3 className="m-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{item.title || "未命名经历"}</h3>
-                  <p className="mt-1 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p>
-                </div>
-                <div className="flex flex-none items-center gap-1"><Button variant="quiet" size="sm" type="button" onClick={() => editEntry(item)}>编辑</Button><Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item)}>删除</Button></div>
-              </div>
-              <p className="m-0 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "尚未填写经历描述"}</p>
-            </article>)}</div> : null}
-          </Surface>
+          </Surface> : null}
       </div>
 
       <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-6">

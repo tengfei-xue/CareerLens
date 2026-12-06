@@ -354,8 +354,11 @@ export default function MemoryPage() {
 
       {!disabled ? (
         <>
-          <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <div className="grid min-w-0 flex-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 flex-col gap-6">
           {suggestionsPanel}
+          </div>
+          <aside className="flex min-w-0 flex-col gap-6 lg:border-l lg:border-line lg:pl-8" aria-label="已确认的记忆">
           <Surface labelledBy="memory-facts-heading">
             <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
               note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}
@@ -427,11 +430,11 @@ export default function MemoryPage() {
               ) : null}
             </div>
           </Surface>
-          </div>
-
           {reuseError ? <ErrorNotice actions={
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
           }>{reuseError}</ErrorNotice> : null}
+          </aside>
+          </div>
         </>
       ) : null}
       <SideDrawer open={editorOpen} title={editing ? "纠正这条事实" : "添加一条背景事实"} caption="保存只代表你的自述，不代表经过核验" onClose={() => setEditorOpen(false)} labelledBy="memory-editor-heading">

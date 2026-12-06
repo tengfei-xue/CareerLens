@@ -25,12 +25,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return <AdminShell>{children}</AdminShell>;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen md:grid md:grid-cols-[var(--rail-width-compact)_minmax(0,1fr)] lg:grid-cols-[var(--rail-width)_minmax(0,1fr)]">
       <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action transition-[top] duration-120 focus:top-3" href="#workspace-content">
         跳到主要内容
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-20 flex max-h-screen w-(--rail-width) flex-col overflow-y-auto border-r border-sidebar-line bg-sidebar px-3 pb-4 pt-5 text-sidebar-ink max-lg:w-(--rail-width-compact) max-lg:items-center max-lg:px-2 max-lg:pb-3 max-md:inset-x-0 max-md:top-(--topbar-height) max-md:hidden max-md:h-auto max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-sidebar-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
+      <aside className="z-20 flex w-full flex-col overflow-y-auto border-r border-sidebar-line bg-sidebar px-3 pb-4 pt-5 text-sidebar-ink md:sticky md:top-0 md:h-screen md:self-start max-lg:items-center max-lg:px-2 max-lg:pb-3 max-md:fixed max-md:inset-x-0 max-md:top-(--topbar-height) max-md:z-30 max-md:h-auto max-md:max-h-[calc(100vh-var(--topbar-height))] max-md:hidden max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-sidebar-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
         <Link className="mb-6 flex min-h-9 flex-none items-center gap-2.5 px-2 no-underline max-lg:justify-center max-lg:px-0 max-md:justify-start max-md:px-1" href="/">
           <span className="grid size-6 flex-none place-items-center rounded-[3px] bg-action text-[11px] font-semibold tracking-tight text-white max-lg:size-7">CR</span>
           <span className="block whitespace-nowrap text-13 font-(--weight-section) leading-[1.2] text-white max-lg:hidden">
@@ -43,7 +43,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="ml-(--rail-width) flex min-h-screen flex-col bg-canvas max-lg:ml-(--rail-width-compact) max-md:ml-0">
+      <div className="flex min-h-screen min-w-0 flex-col bg-canvas">
         <header className="sticky top-0 z-10 flex h-(--topbar-height) items-center justify-between gap-4 border-b border-line bg-surface-topbar px-4 backdrop-blur-sm md:hidden">
           <button
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-transparent bg-transparent text-ink-secondary outline-none transition-colors duration-(--motion-fast) focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 hover:bg-surface-muted hover:text-ink"

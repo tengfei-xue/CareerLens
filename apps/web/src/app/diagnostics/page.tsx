@@ -125,13 +125,13 @@ export default function DiagnosticsPage() {
               <span>审阅确认后才会生成结果</span>
             </p>
           </div>
-          <Button asChild className="flex-none"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
+          <Button variant="secondary" asChild className="flex-none"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
         </div>
       </Surface> : <Surface labelledBy="diagnostics-table-heading" className="flex min-w-0 flex-col">
         <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink" id="diagnostics-table-heading">全部诊断</h2>
         <p className="m-0 mt-1.5 text-13 leading-[1.6] text-ink-secondary">已完成的诊断可以随时回看，结果里的每一条要求都带岗位原文出处。</p>
       </Surface>}
-      <div className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex min-w-0 flex-col gap-8">
       {resume ? <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 pb-3">

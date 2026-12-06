@@ -151,7 +151,7 @@ export default function OverviewPage() {
                             {group.rows.length > 1 ? ` · 另有 ${group.rows.length - 1} 条同目标记录` : ""}
                           </p>
                         </div>
-                        <Button asChild className="flex-none"><Link href={action.href}>{action.label}</Link></Button>
+                        <Button asChild variant="secondary" className="flex-none"><Link href={action.href}>{action.label}</Link></Button>
                       </div>
                     </li>
                   );

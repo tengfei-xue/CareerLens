@@ -349,7 +349,7 @@ export default function MemoryPage() {
 
       {!disabled ? (
         <>
-          <div className="grid min-w-0 flex-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid min-w-0 flex-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex min-w-0 flex-col gap-6">
           {suggestionsPanel}
           </div>
@@ -382,12 +382,11 @@ export default function MemoryPage() {
                   return (
                     <ListRow
                       key={item.id}
-                      leading={<StatusLabel
-                        label={state}
-                        tone={state === "有效" ? "green" : state === "已过期" ? "amber" : "gray"}
-                      />}
+                      className="items-start [&>div:last-child]:self-start"
                       title={item.statement}
                       meta={<>
+                        <StatusLabel label={state}
+                          tone={state === "有效" ? "green" : state === "已过期" ? "amber" : "gray"} />
                         <span title={item.provenance_kind}>来源：{FACT_PROVENANCE[item.provenance_kind]}</span>
                         <span className="before:mr-2 before:text-line-strong before:content-['·']">{item.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
                       </>}

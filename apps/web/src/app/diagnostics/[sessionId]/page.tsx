@@ -199,7 +199,7 @@ export default function DiagnosticSessionPage() {
                 <span className="text-12 text-ink-muted">支持程度 {supportLabels[assessment.support_level] ?? assessment.support_level}</span>
               </p>
               <p className={PROSE}>{assessment.explanation}</p>
-              {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}><strong>{eid}</strong> · {fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : <p className="m-0 text-12 leading-[1.6] text-ink-muted">没有找到相关个人经历，不代表你不具备这项能力。</p>}
+              {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}><strong>{eid}</strong> · {fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : null}
               {assessment.unknowns.length ? <details className="disclosure mt-1">
                 <summary>待确认的 {assessment.unknowns.length} 处</summary>
                 <ul className="m-0 mt-2 grid list-disc gap-1 pl-5 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">

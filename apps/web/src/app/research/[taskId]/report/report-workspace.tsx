@@ -93,7 +93,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <div className={FLOW}>
-      <TaskTabs taskId={validId} reportAvailable={Boolean(report)} className="mb-1 border-b border-line" />
+      <TaskTabs taskId={validId} reportAvailable={Boolean(report)} className="mb-1" />
 
       {busy ? <LoadingRegion label="正在读取准备成果…" /> : null}
       {error ? (

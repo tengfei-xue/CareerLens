@@ -253,8 +253,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         </div>
       </div>
       <Surface labelledBy="setup-options-heading" className="flex min-w-0 flex-col">
-      <SurfaceHead id="setup-options-heading" title="本次准备设置" note="先选产出与时长；下一步再核对数据范围与费用上限。" />
-      <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
       {receipt?.snapshot.followup_answers?.length ? <p className="m-0 border-l-2 border-l-action pl-3 text-12 leading-[1.6] text-ink-secondary" role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}

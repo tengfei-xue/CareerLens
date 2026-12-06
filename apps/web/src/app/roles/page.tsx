@@ -11,7 +11,7 @@ import { SearchInput } from "../../components/ui/toolbar";
 import RoleRecommendations from "../../components/role-recommendations";
 import { TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
-import { SegmentedGroup, segmentedItemClass } from "../../components/ui/segmented";
+import { SegmentedGroup, segmentedItemClass, tabBarGroupClass, tabBarItemClass } from "../../components/ui/segmented";
 import { ListRow, RowActions } from "../../components/ui/list-row";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
 import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
@@ -374,12 +374,10 @@ function RolesWorkspace() {
       </section>
 
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <SegmentedGroup label="岗位列表">
-            <button type="button" role="tab" aria-selected={tab === "recommended"} className={segmentedItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
-            <button type="button" role="tab" aria-selected={tab === "saved"} className={segmentedItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>
-          </SegmentedGroup>
-          {tab === "saved" ? <SegmentedGroup label="归档筛选">
+        <div className={tabBarGroupClass} role="tablist" aria-label="岗位列表">
+          <button type="button" role="tab" aria-selected={tab === "recommended"} className={tabBarItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
+          <button type="button" role="tab" aria-selected={tab === "saved"} className={tabBarItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>
+          {tab === "saved" ? <SegmentedGroup label="归档筛选" className="ml-auto self-center">
             <button type="button" aria-pressed={!archived} disabled={saving} className={segmentedItemClass(!archived, SEGMENT)} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>
             <button type="button" aria-pressed={archived} disabled={saving} className={segmentedItemClass(archived, SEGMENT)} onClick={() => { if (!archived) { setRoles(null); setArchived(true); } }}>已归档</button>
           </SegmentedGroup> : null}

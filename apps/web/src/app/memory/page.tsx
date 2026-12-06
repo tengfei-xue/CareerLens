@@ -308,7 +308,6 @@ export default function MemoryPage() {
             {suggestions.suggestions.map((candidate) => (
               <ListRow
                 key={candidate.id}
-                leading={<StatusLabel label="待审核" tone="amber" />}
                 title={candidate.statement}
                 meta={<span>{SUGGESTION_SOURCE[candidate.source]}</span>}
                 detail={candidate.source === "task_answer" ? (
@@ -330,15 +329,11 @@ export default function MemoryPage() {
       <PageHeader
         title="长期记忆"
         subtitle="保存已确认的经历，需要时可在后续任务中选用。"
-        stats={[
-          { label: "待审核建议", value: suggestions?.suggestions.length ?? "—", hint: "条" },
-          { label: "已确认记忆", value: loaded ? facts.length : "—", hint: "条" },
-          { label: "复用开关", value: reuse ? (reuse.enabled ? "开" : "关") : "—" },
-        ]}
+        stats={[{ label: "已确认记忆", value: loaded ? facts.length : "—", hint: "条" }]}
         actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加背景事实</Button>}
       />
       <p className="-mt-3 mb-0 max-w-[96ch] text-12 leading-[1.65] text-ink-muted">
-        每条记忆都由你手动确认后才保存，来源与确认时间都会保留。关闭复用只影响新的准备任务，已确认的任务和报告不受影响。
+        记忆只在你手动确认后保存，并保留来源与确认时间。
       </p>
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}

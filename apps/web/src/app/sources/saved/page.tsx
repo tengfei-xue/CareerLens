@@ -19,7 +19,7 @@ type Draft = { id: string; revision: number; title: string; url: string; categor
   tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;
   sourceId: string | null; sourceVersionId: string | null };
 
-const TOOLBAR = "mt-5 items-end max-md:gap-2 [&>div:nth-child(1)]:min-w-[200px] [&>div:nth-child(1)]:max-w-[480px] [&>div:nth-child(1)]:flex-[1_1_260px] max-md:[&>div:nth-child(1)]:basis-full max-md:[&>div:nth-child(1)]:max-w-none max-md:[&>select]:max-w-[42%] max-md:[&>div>select]:min-h-(--touch-min) max-md:[&>select]:min-h-(--touch-min)";
+const TOOLBAR = "mt-4 items-end max-md:gap-2 [&>div:nth-child(1)]:min-w-[200px] [&>div:nth-child(1)]:max-w-[480px] [&>div:nth-child(1)]:flex-[1_1_260px] max-md:[&>div:nth-child(1)]:basis-full max-md:[&>div:nth-child(1)]:max-w-none max-md:[&>select]:max-w-[42%] max-md:[&>div>select]:min-h-(--touch-min) max-md:[&>select]:min-h-(--touch-min)";
 const TAG_FILTER_INPUT = "h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-3 text-12 text-ink outline-none placeholder:text-ink-muted focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25";
 const BATCH_TOOLBAR = "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-4 py-3 max-md:[&>button]:min-h-(--touch-min)";
 const CONFLICT_LATEST_FIELD = "m-2 my-2 grid grid-cols-[100px_minmax(0,1fr)] gap-3 text-13 leading-normal [overflow-wrap:anywhere]";

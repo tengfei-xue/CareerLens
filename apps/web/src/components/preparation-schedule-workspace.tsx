@@ -1111,11 +1111,21 @@ export default function PreparationScheduleWorkspace() {
                                       <span className="font-(--weight-control)">周{day.label}</span>
                                       <span className="ml-2 text-12 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
                                     </p>
-                                    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                                      {day.items.map((item) => (
-                                        <li key={item.id} className="grid min-w-0 grid-cols-[64px_minmax(0,1fr)] items-baseline gap-x-3">
-                                          <span className="truncate text-right text-11 text-ink-muted">{item.title.includes(" · ") ? item.title.split(" · ")[0] : "行动"}</span>
-                                          <span className="min-w-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{queueTitle(item)}</span>
+                                    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                                      {day.items.reduce<Array<{ label: string; items: typeof day.items }>>((groups, item) => {
+                                        const label = item.title.includes(" · ") ? item.title.split(" · ")[0]! : "行动";
+                                        const current = groups[groups.length - 1];
+                                        if (current && current.label === label) current.items.push(item);
+                                        else groups.push({ label, items: [item] });
+                                        return groups;
+                                      }, []).map((group) => (
+                                        <li key={`${group.label}-${group.items[0]!.id}`} className="grid min-w-0 grid-cols-[64px_minmax(0,1fr)] items-start gap-x-3">
+                                          <span className="truncate pt-px text-right text-11 leading-[1.55] text-ink-muted">{group.label}</span>
+                                          <span className="flex min-w-0 flex-col gap-1">
+                                            {group.items.map((item) => (
+                                              <span key={item.id} className="min-w-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{queueTitle(item)}</span>
+                                            ))}
+                                          </span>
                                         </li>
                                       ))}
                                     </ul>

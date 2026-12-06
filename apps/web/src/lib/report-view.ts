@@ -16,7 +16,7 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   project_story: "项目讲述",
   behavioral_answer: "行为面试回答",
 };
-const REPORT_HEADER = "mb-0 min-w-0 border-b border-line pb-6";
+const REPORT_HEADER = "mb-0 min-w-0 border-b border-line pb-4";
 const REPORT_KICKER = "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
 const REPORT_KICKER_GOAL = "min-w-0 max-w-[46ch] truncate text-ink-secondary";
 const REPORT_KICKER_COUNT = "text-12 tabular-nums text-ink-muted";
@@ -41,7 +41,7 @@ const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} whitespace-pre-wrap text-12 text-ink-se
 const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2";
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
-const REPORT_SECTION = "min-w-0 grid gap-9";
+const REPORT_SECTION = "min-w-0 grid gap-6";
 const REPORT_READING = "grid min-w-0 items-start gap-x-12 gap-y-7";
 const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;
 const REPORT_MAIN = "min-w-0";
@@ -50,7 +50,7 @@ const PREPARATION_RESULTS = "m-0 min-w-0";
 const PREPARATION_METHOD = "mb-6 text-13 text-ink-secondary";
 const PREPARATION_RESULT = "m-0 [scroll-margin-top:20px]";
 const PREPARATION_RESULT_HEADING = "flex items-baseline justify-between gap-4 border-b border-line pb-3 [&_h2]:m-0 [&_h2]:text-20 [&_h2]:leading-[1.25] [&_h2]:font-(--weight-section) [&_h2]:tracking-[-0.02em] [&>span]:whitespace-nowrap [&>span]:text-12 [&>span]:text-ink-secondary max-md:flex-col max-md:items-start max-md:gap-1";
-const PREPARATION_ITEMS = "m-0 grid list-none grid-cols-1 gap-x-10 p-0 xl:grid-cols-2";
+const PREPARATION_ITEMS = "m-0 grid list-none grid-cols-1 p-0";
 const PREPARATION_ITEM = "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line-quiet py-3 last:border-b-0 [overflow-wrap:anywhere]";
 const EXPRESSION_ITEM = "border-b border-line-quiet py-4 [overflow-wrap:anywhere]";
 const EXPRESSION_LIST = "m-0 grid list-none grid-cols-1 gap-x-10 p-0 lg:grid-cols-3 [&>li]:border-b [&>li]:border-line-quiet [&>li]:last:border-b-0 lg:[&>li]:border-b-0 lg:[&>li]:border-l lg:[&>li]:border-line lg:[&>li]:pl-6 lg:[&>li]:first:border-l-0 lg:[&>li]:first:pl-0";

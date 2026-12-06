@@ -29,10 +29,10 @@ export default function NewDiagnosticPage() {
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="分析一个目标岗位" subtitle="粘贴岗位描述并填写相关经历。系统先整理岗位要求，待你审阅确认后再生成匹配分析。" actions={submitButton} />
     {error && <ErrorNotice>{error}</ErrorNotice>}
-    <form id="diagnostic-new-form" className="grid min-w-0 flex-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]" onSubmit={submit}>
-      <Surface labelledBy="diagnostic-job-heading" className="flex flex-1 flex-col">
+    <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]" onSubmit={submit}>
+      <Surface labelledBy="diagnostic-job-heading" className="flex flex-col">
         <SurfaceHead id="diagnostic-job-heading" title="目标岗位" note="岗位名称用于区分记录，描述会被拆成一条条可核对的要求。" />
-        <div className="grid flex-1 content-start gap-4 py-4">
+        <div className="grid content-start gap-4 py-4">
           <label className={FIELD}>
             <span className={LABEL}>岗位名称</span>
             <input className={INPUT} id="diagnostic-title" maxLength={120} value={title} required placeholder="例如：Java 后端工程师 · 某公司" onChange={e => setTitle(e.target.value)} />
@@ -44,13 +44,13 @@ export default function NewDiagnosticPage() {
           </label>
         </div>
       </Surface>
-      <Surface labelledBy="diagnostic-facts-heading" className="flex flex-1 flex-col">
+      <Surface labelledBy="diagnostic-facts-heading" className="flex flex-col">
         <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能" note="一条写一项经历、项目或学习内容，系统会区分实际实践与学习接触。" />
-        <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
-          {facts.map((fact, i) => <div className="flex min-w-0 flex-1 flex-col gap-2" key={i}>
-            <label className="m-0 flex min-w-0 flex-1 flex-col gap-1.5 text-13 text-ink">
+        <div className="flex min-w-0 flex-col gap-4 py-4">
+          {facts.map((fact, i) => <div className="flex min-w-0 flex-col gap-2" key={i}>
+            <label className="m-0 flex min-w-0 flex-col gap-1.5 text-13 text-ink">
               <span className={LABEL}>经历 {i + 1}</span>
-              <textarea className={`${TEXTAREA} min-h-[84px] flex-1`} id={"diagnostic-fact-" + i} maxLength={500} value={fact} required placeholder="例如：在订单服务中负责…，把 P99 从 800ms 降到 220ms。" onChange={e => setFacts(items => items.map((v, n) => n === i ? e.target.value : v))} />
+              <textarea className={`${TEXTAREA} min-h-[84px]`} id={"diagnostic-fact-" + i} maxLength={500} value={fact} required placeholder="例如：在订单服务中负责…，把 P99 从 800ms 降到 220ms。" onChange={e => setFacts(items => items.map((v, n) => n === i ? e.target.value : v))} />
             </label>
             {facts.length > 1 ? <div><Button variant="quiet" size="sm" type="button" aria-label={"移除第 " + (i + 1) + " 条个人事实"} onClick={() => setFacts(items => items.filter((_, n) => n !== i))}>移除这条</Button></div> : null}
           </div>)}

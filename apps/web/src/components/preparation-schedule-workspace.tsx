@@ -939,20 +939,29 @@ export default function PreparationScheduleWorkspace() {
                                     </div>
                                   </div>
                                   {open ? (
-                                    <div className="mb-3 flex flex-wrap items-center gap-2 pl-0">
+                                    <ul className="m-0 mb-3 list-none border-t border-line-quiet p-0">
                                       {group.kinds.map(({ label, item }) => (
-                                        <button
-                                          key={item.id}
-                                          type="button"
-                                          disabled={busy}
-                                          onClick={() => edit(item)}
-                                          className="inline-flex cursor-pointer items-baseline gap-1.5 rounded-control border border-line px-2.5 py-1.5 text-13 text-ink-secondary transition-colors hover:border-action hover:text-action disabled:opacity-50"
-                                        >
-                                          {label}
-                                          <span className="text-11 tabular-nums text-ink-muted">{item.estimated_minutes}′</span>
-                                        </button>
+                                        <li key={item.id} className="border-b border-line-quiet last:border-b-0">
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => edit(item)}
+                                            className="flex w-full cursor-pointer items-start justify-between gap-x-6 py-2.5 text-left hover:text-action disabled:opacity-50"
+                                          >
+                                            <span className="flex min-w-0 flex-col gap-0.5">
+                                              <span className="flex flex-wrap items-center gap-x-2 text-11 text-ink-muted">
+                                                <span className="rounded-[3px] border border-line px-1.5 py-px text-ink-secondary">{label}</span>
+                                                <span className="tabular-nums">{item.estimated_minutes} 分钟</span>
+                                              </span>
+                                              <span className="line-clamp-2 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">
+                                                {item.instructions.split("\n").find((line) => line.trim()) ?? "点开安排时间"}
+                                              </span>
+                                            </span>
+                                            <span className="flex-none pt-3 text-12 text-action">安排</span>
+                                          </button>
+                                        </li>
                                       ))}
-                                    </div>
+                                    </ul>
                                   ) : null}
                                 </li>
                               );

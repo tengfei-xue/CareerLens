@@ -30,7 +30,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         跳到主要内容
       </a>
 
-      <aside className="z-20 flex w-full flex-col overflow-y-auto border-r border-sidebar-line bg-sidebar px-3 pb-4 pt-5 text-sidebar-ink md:sticky md:top-0 md:h-screen md:self-start max-lg:items-center max-lg:px-2 max-lg:pb-3 max-md:fixed max-md:inset-x-0 max-md:top-(--topbar-height) max-md:z-30 max-md:h-auto max-md:max-h-[calc(100vh-var(--topbar-height))] max-md:hidden max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-sidebar-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
+      <div className="relative z-20 bg-sidebar max-md:contents">
+      <aside className="sticky top-0 flex h-screen w-full flex-col overflow-y-auto border-r border-sidebar-line bg-sidebar px-3 pb-4 pt-5 text-sidebar-ink max-lg:items-center max-lg:px-2 max-lg:pb-3 max-md:fixed max-md:inset-x-0 max-md:top-(--topbar-height) max-md:z-30 max-md:h-auto max-md:max-h-[calc(100vh-var(--topbar-height))] max-md:hidden max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-sidebar-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
         <Link className="mb-6 flex min-h-9 flex-none items-center gap-2.5 px-2 no-underline max-lg:justify-center max-lg:px-0 max-md:justify-start max-md:px-1" href="/">
           <span className="grid size-6 flex-none place-items-center rounded-[3px] bg-action text-[11px] font-semibold tracking-tight text-white max-lg:size-7">CR</span>
           <span className="block whitespace-nowrap text-13 font-(--weight-section) leading-[1.2] text-white max-lg:hidden">
@@ -42,6 +43,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu compact />
         </div>
       </aside>
+      </div>
 
       <div className="flex min-h-screen min-w-0 flex-col bg-canvas">
         <header className="sticky top-0 z-10 flex h-(--topbar-height) items-center justify-between gap-4 border-b border-line bg-surface-topbar px-4 backdrop-blur-sm md:hidden">

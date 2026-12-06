@@ -187,7 +187,7 @@ export default function OverviewPage() {
               </div>
               <Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/results">全部成果<Icon name="chevron" size={12} /></Link>
             </div>
-            <ul className="m-0 grid min-w-0 list-none grid-cols-2 gap-x-10 p-0 max-xl:grid-cols-1">
+            <ul className="m-0 grid min-w-0 list-none grid-cols-1 p-0">
               {recentResults.slice(0, 4).map((row) => (
                 <li className="min-w-0 border-b border-line-quiet" key={row.task_id}>
                   <Link className="flex min-w-0 items-baseline justify-between gap-4 py-3 no-underline hover:text-action" href={`/research/${row.task_id}/report`}>

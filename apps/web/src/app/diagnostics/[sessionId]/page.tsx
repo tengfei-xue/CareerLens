@@ -183,13 +183,21 @@ export default function DiagnosticSessionPage() {
               <summary>定位信息</summary>
               <p className={TRACE}>要求编号 <span className="font-mono">{req.requirement_id}</span> · 岗位证据 {req.job_evidence.evidence_id} · JD 第 {req.job_evidence.line_start} 行</p>
             </details>
-            {assessment ? <div className="mt-4 grid gap-2">
-              <p className="m-0 text-13 font-(--weight-control) text-ink"><strong>{relations[assessment.relation] ?? assessment.relation}</strong> <span className="ml-1 font-normal text-ink-muted">支持程度 {supportLabels[assessment.support_level] ?? assessment.support_level}</span></p>
+            {assessment ? <div className="mt-3 grid gap-1.5">
+              <p className="m-0 flex flex-wrap items-baseline gap-x-3 text-13 text-ink">
+                <strong className="font-(--weight-control)">{relations[assessment.relation] ?? assessment.relation}</strong>
+                <span className="text-12 text-ink-muted">支持程度 {supportLabels[assessment.support_level] ?? assessment.support_level}</span>
+              </p>
               <p className={PROSE}>{assessment.explanation}</p>
-              {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}><strong>{eid}</strong> · {fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : <p className={UNKNOWN}>暂未找到相关个人经历，这不代表你不具备该能力。</p>}
-              {assessment.unknowns.map((u, i) => <p className={UNKNOWN} key={i}>暂无法判断：{u}</p>)}
+              {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}><strong>{eid}</strong> · {fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : <p className="m-0 text-12 leading-[1.6] text-ink-muted">没有找到相关个人经历，不代表你不具备这项能力。</p>}
+              {assessment.unknowns.length ? <details className="disclosure mt-1">
+                <summary>待确认的 {assessment.unknowns.length} 处</summary>
+                <ul className="m-0 mt-2 grid list-disc gap-1 pl-5 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
+                  {assessment.unknowns.map((u, i) => <li key={i}>{u}</li>)}
+                </ul>
+              </details> : null}
             </div> : <p className={UNKNOWN}>该岗位要求尚未完成评估。</p>}
-            {req.extraction_status !== "extracted" && <p className={UNKNOWN}>要求含义待确认：{req.unknowns.join("；")}</p>}
+            {req.extraction_status !== "extracted" && req.unknowns.length ? <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">要求含义待确认：{req.unknowns.join("；")}</p> : null}
           </article>;
         })}
       </Panel>

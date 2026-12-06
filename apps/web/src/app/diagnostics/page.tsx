@@ -153,6 +153,25 @@ export default function DiagnosticsPage() {
         </div> : null}
         {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
       </Surface> : null}
+      <Surface labelledBy="diagnostics-next-heading" className="min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line pb-3">
+          <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-next-heading">诊断之后</h2>
+          <span className="text-12 text-ink-muted">每条结论都能回到岗位原文</span>
+        </div>
+        <ol className="m-0 grid list-none grid-cols-1 gap-x-10 p-0 md:grid-cols-3">
+          {[
+            ["带走缺口", "待确认的要求会集中列出，补充经历后可以重新诊断。"],
+            ["转成准备", "确认后的差距直接生成面试准备方案，不需要重新录入岗位。"],
+            ["对照资料", "每个缺口都关联学习资料与引用出处，方便核对原文。"],
+          ].map(([title, detail], index) => (
+            <li key={title} className="border-b border-line-quiet py-4 last:border-b-0 md:border-b-0 md:border-r md:border-line-quiet md:pr-6 md:last:border-r-0">
+              <p className="m-0 text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</p>
+              <h3 className="m-0 mt-1.5 text-14 font-(--weight-section) text-ink">{title}</h3>
+              <p className="m-0 mt-1 text-12 leading-[1.65] text-ink-secondary">{detail}</p>
+            </li>
+          ))}
+        </ol>
+      </Surface>
       </div>
       <Surface labelledBy="diagnostics-roles-heading" className="min-w-0">
         <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始" note="选一个岗位直接进入对照"

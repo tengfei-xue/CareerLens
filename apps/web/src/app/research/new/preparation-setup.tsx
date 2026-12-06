@@ -255,8 +255,8 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Link href={sourcesHref} className="underline-offset-3 hover:text-action">岗位学习资料</Link>
         </div>
       </section>
-      <div className="grid min-w-0 gap-5">
-      <Surface labelledBy="setup-options-heading" className="flex flex-1 flex-col">
+      <div className="grid min-w-0 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <Surface labelledBy="setup-options-heading" className="flex min-w-0 flex-col">
       <SurfaceHead id="setup-options-heading" title="本次准备设置" note="先选产出与时长；下一步再核对数据范围与费用上限。" />
       <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
       {receipt?.snapshot.followup_answers?.length ? <p className="m-0 border-l-2 border-l-action pl-3 text-12 leading-[1.6] text-ink-secondary" role="status">
@@ -292,19 +292,24 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Link className="ml-auto" href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
       </div>
       </Surface>
-      <details className="group border-t border-line text-13 [&>summary]:cursor-pointer [&>summary]:py-3 [&>summary]:text-12 [&>summary]:text-ink-secondary">
-        <summary>查看本次 {focus.length} 条准备重点与数据版本</summary>
-        <ul className="m-0 mt-1 grid list-none gap-0 border-t border-line-quiet">
+
+        <aside className="flex min-w-0 flex-col gap-3 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:border-line lg:pl-8 lg:pt-0" aria-labelledby="setup-focus-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="m-0 text-16 leading-[1.3] font-(--weight-section) tracking-[-0.01em] text-ink" id="setup-focus-heading">本次准备重点</h2>
+          <span className="text-12 tabular-nums text-ink-muted">{focus.length} 条</span>
+        </div>
+        <p className="m-0 text-12 leading-[1.6] text-ink-muted">来自岗位要求，与你的背景逐条对照。方案生成后仍可核对原文。</p>
+        <ul className="m-0 grid list-none gap-0 border-t border-line-quiet p-0">
           {focus.map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-1 border-b border-line-quiet py-2.5 leading-[1.55] text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
-            <span className="min-w-0">{item.text}</span>
-            <small className="text-12 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
+            <span className="min-w-0 text-13">{item.text}</span>
+            <small className="text-11 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
               : item.selfReport === "no_experience" ? "标记为暂未做过"
               : item.selfReport === "unsure" ? "标记为暂不确定"
               : item.status === "related_background" ? "个人背景有提及" : "个人背景待补充"}</small>
           </li>)}
         </ul>
-        <p className="m-0 mt-2 text-12 text-ink-muted">岗位版本 {role.revision} · 背景版本 {profileRevision}</p>
-      </details>
+        <p className="m-0 text-11 text-ink-muted">岗位版本 {role.revision} · 背景版本 {profileRevision}</p>
+      </aside>
       </div>
     </> : null}
   </div>;

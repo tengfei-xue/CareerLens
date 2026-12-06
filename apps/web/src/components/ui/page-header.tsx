@@ -15,17 +15,17 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, stats, c
   className?: string;
 }) {
   return (
-    <header className={cn("min-w-0 border-b border-line", className)}>
-      <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-10 gap-y-3 pb-5">
+    <header className={cn("min-w-0", className)}>
+      <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-10 gap-y-3 pb-6">
         <div className="min-w-0 flex-1 basis-[min(100%,42rem)]">
           {eyebrow ? <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums tracking-[0.02em] text-ink-muted">{eyebrow}</div> : null}
-          <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.026em] text-ink [overflow-wrap:anywhere]">{title}</h1>
-          {subtitle ? <div className="mt-2 mb-0 max-w-[64ch] text-14 leading-[1.6] text-ink-secondary">{subtitle}</div> : null}
+          <h1 className="m-0 text-30 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink [overflow-wrap:anywhere]">{title}</h1>
+          {subtitle ? <div className="mt-2.5 mb-0 max-w-[58ch] text-14 leading-[1.65] text-ink-secondary">{subtitle}</div> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2 pt-0.5 max-md:w-full max-md:pt-0">{actions}</div> : null}
       </div>
       {stats?.length ? (
-        <dl className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-1 pb-3">
+        <dl className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-1 border-t border-line py-3">
           {stats.map((stat) => (
             <div className="flex min-w-0 items-baseline gap-2" key={stat.label}>
               <dt className="text-12 leading-[1.5] text-ink-muted">{stat.label}</dt>

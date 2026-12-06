@@ -18,7 +18,7 @@ export default function LearningUpdatesOverview() {
 
   if (error || !newCount) return null;
 
-  return <section aria-label="学习资料提醒" className="py-3">
+  return <section aria-label="学习资料提醒" className="border-t border-line py-4">
     <strong className="block text-13 leading-[1.45] font-(--weight-section)">自动检查发现 {newCount} 项新的学习资料</strong>
     <div className="mt-1 flex items-center justify-between gap-3">
       <small className="text-12 text-ink-muted">对应最近保存的有效岗位与准备方向。</small>

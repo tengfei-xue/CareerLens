@@ -10,7 +10,7 @@
   --color-action-tint-strong: #d7e9e1;
   --color-cobalt: #2f5f9e;
   --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f2f3f2;
+  --color-canvas: #f4f4f3;
   --color-paper: #ffffff;
   --color-surface-muted: #f1f1f3;
   --color-surface-soft: #fbfbfc;
@@ -22,9 +22,9 @@
   --color-ink: #14171a;
   --color-ink-secondary: #44484f;
   --color-ink-muted: #5c6169;
-  --color-line: #dedfdf;
-  --color-line-quiet: #ecedec;
-  --color-line-strong: #c9c9ce;
+  --color-line: #dcdedd;
+  --color-line-quiet: #ebedec;
+  --color-line-strong: #c4c8c6;
 
   /* Color — semantic states */
   --color-success: #1a6b47;
@@ -44,14 +44,14 @@
   --color-neutral: #5f6b65;
   --color-neutral-tint: #edf0ef;
 
-  /* Color — sidebar: same paper as the page, separated by a hairline. The
-     navigation should read as an index of the document, not a second app. */
-  --color-sidebar: #f5f5f6;
-  --color-sidebar-ink: #26282d;
-  --color-sidebar-muted: #6b6f78;
-  --color-sidebar-active: #ffffff;
-  --color-sidebar-hover: #ebebed;
-  --color-sidebar-line: #e2e2e5;
+  /* Color — sidebar: a dark index rail. It separates "where I am" from "what
+     I am reading" without adding another surface to the page itself. */
+  --color-sidebar: #191d1b;
+  --color-sidebar-ink: #d8ded9;
+  --color-sidebar-muted: #8d9791;
+  --color-sidebar-active: #2b322e;
+  --color-sidebar-hover: #232927;
+  --color-sidebar-line: #303633;
 
   /* Accent pill */
   --color-mint: #e8f2ed;
@@ -72,7 +72,7 @@
   --text-15: 1rem;
   --text-16: 1.0625rem;
   --text-18: 1.1875rem;
-  --text-20: 1.375rem;
+  --text-20: 1.3125rem;
   --text-24: 1.625rem;
   --text-26: 1.75rem;
   --text-30: 2rem;
@@ -109,11 +109,11 @@
   --rail-width-wide: 236px;
   --rail-width-compact: 76px;
   --topbar-height: 52px;
-  --content-max: 1200px;
+  --content-max: 1240px;
   --admin-content-max: 1440px;
   --measure-page: var(--content-max);
   --measure-admin-page: var(--admin-content-max);
-  --content-pad: 44px;
+  --content-pad: 40px;
   --measure-form: 720px;
   --measure-prose: 72ch;
   --rail-context: 320px;

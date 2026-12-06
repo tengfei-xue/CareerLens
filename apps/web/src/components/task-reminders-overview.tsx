@@ -39,5 +39,8 @@ export default function TaskRemindersOverview() {
       })}
     </ul>;
 
-  return <section aria-label="任务提醒">{body}</section>;
+  return <section className="border-t border-line pt-4" aria-label="任务提醒">
+    <h2 className="m-0 mb-1 text-13 font-(--weight-section) text-ink">任务提醒</h2>
+    {body}
+  </section>;
 }

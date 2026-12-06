@@ -1434,6 +1434,12 @@ export default function PreparationScheduleWorkspace() {
       >
         {editing ? (
           <div className="grid gap-5">
+            {editingOriginal?.instructions.trim() ? (
+              <div className="border-l-2 border-line-strong pl-3">
+                <p className="m-0 text-11 tracking-[0.04em] text-ink-muted">练习说明</p>
+                <p className="m-0 mt-1 whitespace-pre-line text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{editingOriginal.instructions}</p>
+              </div>
+            ) : null}
             <label className="flex flex-col gap-1 min-w-0">
               <span id="schedule-action-label">具体行动</span>
               <textarea aria-labelledby="schedule-action-label" className="w-full min-w-0 min-h-[110px] rounded-control border border-line-strong bg-paper px-2 py-2 text-13 leading-normal text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />

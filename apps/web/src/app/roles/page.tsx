@@ -339,7 +339,7 @@ function RolesWorkspace() {
   const displayedTarget = confirmedTarget || target;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-5">
       <PageHeader
         title="目标岗位"
         subtitle={<>
@@ -349,7 +349,7 @@ function RolesWorkspace() {
               ? "个人背景服务暂不可用，岗位仍可手动添加。"
               : "从牛客公开岗位里挑选，或自己粘贴招聘链接、手动填写。保存后的岗位可以继续设置面试准备。"}
         </>}
-        className="mb-0"
+        className="mb-1"
         actions={<>
           <Button type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>
         </>}
@@ -361,7 +361,7 @@ function RolesWorkspace() {
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
       </div> : null}
 
-      <section aria-label="求职方向" className="flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-line py-3.5">
+      <section aria-label="求职方向" className="flex flex-wrap items-baseline gap-x-8 gap-y-2.5 border-b border-line pb-3.5">
         <div className="flex min-w-0 items-baseline gap-2.5">
           <span className="flex-none text-12 text-ink-muted">求职方向</span>
           <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
@@ -370,14 +370,11 @@ function RolesWorkspace() {
         </div>
         <span className="text-12 text-ink-muted">城市 <span className="ml-1 text-ink-secondary">{profile?.basics.city || "未填写"}</span></span>
         <span className="text-12 text-ink-muted">已保存 <span className="ml-1 tabular-nums text-ink-secondary">{roles?.length ?? "—"} 个</span></span>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" asChild><Link href="/profile">调整方向与经历</Link></Button>
-          <Button variant="link" size="sm" type="button" onClick={() => openDraft()}>手动添加</Button>
-        </div>
+        <Button variant="link" size="sm" className="ml-auto" asChild><Link href="/profile">调整方向与经历</Link></Button>
       </section>
 
-      <div className="flex min-w-0 flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <SegmentedGroup label="岗位列表">
             <button type="button" role="tab" aria-selected={tab === "recommended"} className={segmentedItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
             <button type="button" role="tab" aria-selected={tab === "saved"} className={segmentedItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>

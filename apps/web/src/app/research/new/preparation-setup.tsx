@@ -204,11 +204,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       subtitle="选择本次想要的产出，以及任务的时间上限；确认方案后才会开始执行。"
       actions={!loading && loadError === "missing_role" && soleRole ? <Button asChild>
         <Link href={`/research/new?roleId=${encodeURIComponent(soleRole.id)}`}>用「{soleRole.title}」开始设置</Link>
-      </Button> : !loading && !loadError && role ? <>
-        {receipt || stale ? <Button variant="secondary" asChild><Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link></Button> : null}
-        <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
-          {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}</Button>
-      </> : null} />
+      </Button> : !loading && !loadError && role && (receipt || stale) ? <Button variant="secondary" asChild>
+        <Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link>
+      </Button> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <div className="flex min-w-0 flex-1 flex-col gap-5">
@@ -243,26 +241,24 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<Button variant="secondary" onClick={() => void load(recoveryId.current)}>重新读取</Button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
-      <section aria-label="本次岗位上下文" className="flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-line py-3.5">
-        <div className="flex min-w-0 items-baseline gap-2.5">
-          <span className="flex-none text-12 text-ink-muted">目标岗位</span>
-          <Link href={`/roles/${encodeURIComponent(role.id)}`} className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink underline-offset-3 hover:text-action [overflow-wrap:anywhere]">{role.title}</Link>
+      <div className="grid min-w-0 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_288px]">
+      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-3">
+        <Link href={`/roles/${encodeURIComponent(role.id)}`} className="min-w-0 text-14 leading-[1.4] font-(--weight-section) text-ink underline-offset-3 hover:text-action [overflow-wrap:anywhere]">{role.title}</Link>
+        {role.company ? <span className="text-12 text-ink-muted">{role.company}</span> : null}
+        <span className="text-12 text-ink-muted">· 准备重点 {focus.length} 条</span>
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-12">
+          <Link href={profileHref} className="text-ink-secondary underline-offset-3 hover:text-action">查看个人背景</Link>
+          <Link href={sourcesHref} className="text-ink-secondary underline-offset-3 hover:text-action">岗位学习资料</Link>
         </div>
-        {role.company ? <span className="text-12 text-ink-muted">公司 <span className="ml-1 text-ink-secondary">{role.company}</span></span> : null}
-        <span className="text-12 text-ink-muted">准备重点 <span className="ml-1 tabular-nums text-ink-secondary">{focus.length} 条</span></span>
-        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-12 text-ink-secondary">
-          <Link href={profileHref} className="underline-offset-3 hover:text-action">查看个人背景</Link>
-          <Link href={sourcesHref} className="underline-offset-3 hover:text-action">岗位学习资料</Link>
-        </div>
-      </section>
-      <div className="grid min-w-0 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      </div>
       <Surface labelledBy="setup-options-heading" className="flex min-w-0 flex-col">
       <SurfaceHead id="setup-options-heading" title="本次准备设置" note="先选产出与时长；下一步再核对数据范围与费用上限。" />
       <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
       {receipt?.snapshot.followup_answers?.length ? <p className="m-0 border-l-2 border-l-action pl-3 text-12 leading-[1.6] text-ink-secondary" role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
-      <div className="grid min-w-0 gap-y-5">
+      <div className="grid min-w-0 max-w-[640px] gap-y-5">
       <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
         <legend className={LEGEND}>需要哪些产出</legend><p className={HINT}>可多选，至少选择一项。</p>
         <div className={CHOICE_GRID}>{PREPARATION_OUTPUTS.map((item) => <label className={CHOICE} key={item.id}>
@@ -284,28 +280,41 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           identity.current = null; setMemory(refs); setError(null); remember(selected, duration, null, refs);
         }} />}
       </div>
-      <div className="flex min-w-0 flex-col gap-3 border-t border-line-quiet pt-4">
-        <p className="m-0 flex items-start gap-2 text-12 leading-[1.6] text-ink-secondary"><Icon name="info" size={14} className="mt-1" />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
+      <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-4">
+        <p className="m-0 flex items-start gap-2 text-12 leading-[1.6] text-ink-muted"><Icon name="info" size={14} className="mt-1" />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
         {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
           actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位学习资料</Link></Button> : null}>{error}</ErrorNotice> : null}
         {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
           <Link className="ml-auto" href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <span className="text-12 tabular-nums text-ink-muted">
+            已选 {selected.length} 项产出 · 时长上限 {duration / 60} 分钟
+          </span>
+          <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
+            {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}
+          </Button>
+        </div>
       </div>
       </Surface>
+      </div>
 
-        <aside className="flex min-w-0 flex-col gap-3 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:border-line lg:pl-8 lg:pt-0" aria-labelledby="setup-focus-heading">
+        <aside className="flex min-w-0 flex-col gap-2 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:border-line lg:pl-7 lg:pt-0" aria-labelledby="setup-focus-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="m-0 text-16 leading-[1.3] font-(--weight-section) tracking-[-0.01em] text-ink" id="setup-focus-heading">本次准备重点</h2>
-          <span className="text-12 tabular-nums text-ink-muted">{focus.length} 条</span>
+          <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
+          <span className="text-11 tabular-nums text-ink-muted">{focus.length} 条</span>
         </div>
-        <p className="m-0 text-12 leading-[1.6] text-ink-muted">来自岗位要求，与你的背景逐条对照。方案生成后仍可核对原文。</p>
+        <p className="m-0 text-11 leading-[1.55] text-ink-muted">来自岗位要求，与背景逐条对照。</p>
         <ul className="m-0 grid list-none gap-0 border-t border-line-quiet p-0">
           {focus.map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-1 border-b border-line-quiet py-2.5 leading-[1.55] text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
-            <span className="min-w-0 text-13">{item.text}</span>
-            <small className="text-11 text-ink-muted">{item.selfReport === "has_experience" ? "已补充相关经历"
-              : item.selfReport === "no_experience" ? "标记为暂未做过"
-              : item.selfReport === "unsure" ? "标记为暂不确定"
-              : item.status === "related_background" ? "个人背景有提及" : "个人背景待补充"}</small>
+            <span className="min-w-0 text-12">{item.text}</span>
+            {item.selfReport === "has_experience" || item.selfReport === "no_experience" || item.selfReport === "unsure" || item.status !== "related_background" ? (
+              <small className={`text-11 ${item.status === "related_background" ? "text-ink-muted" : "text-warning"}`}>
+                {item.selfReport === "has_experience" ? "已补充相关经历"
+                  : item.selfReport === "no_experience" ? "标记为暂未做过"
+                  : item.selfReport === "unsure" ? "标记为暂不确定"
+                  : "个人背景待补充"}
+              </small>
+            ) : null}
           </li>)}
         </ul>
         <p className="m-0 text-11 text-ink-muted">岗位版本 {role.revision} · 背景版本 {profileRevision}</p>

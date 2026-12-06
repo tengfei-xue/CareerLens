@@ -25,7 +25,7 @@ export function ListRow({
   return (
     <div
       className={cn(
-        "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-b border-line-quiet py-4 last:border-b-0",
+        "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-line-quiet py-3 last:border-b-0",
         interactive && "transition-colors hover:bg-surface-row",
         className,
       )}
@@ -33,12 +33,12 @@ export function ListRow({
       {leading ? <div className="flex flex-none items-center pt-0.5">{leading}</div> : null}
       <div className={cn("min-w-0", !leading && "col-start-1")}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{title}</span>
+          <span className="min-w-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{title}</span>
           {meta ? <span className="flex flex-none flex-wrap items-baseline gap-x-2 gap-y-1 text-12 text-ink-muted">{meta}</span> : null}
         </div>
-        {detail ? <div className="mt-1 min-w-0 text-13 leading-[1.55] text-ink-secondary">{detail}</div> : null}
+        {detail ? <div className="mt-0.5 min-w-0 text-12 leading-[1.5] text-ink-secondary">{detail}</div> : null}
       </div>
-      {actions ? <div className="flex flex-none flex-wrap items-center justify-end gap-x-3 gap-y-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-none flex-wrap items-center justify-end gap-x-3 gap-y-1.5 self-center">{actions}</div> : null}
     </div>
   );
 }

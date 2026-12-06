@@ -354,11 +354,11 @@ export default function MemoryPage() {
 
       {!disabled ? (
         <>
-          <div className={`grid min-w-0 flex-1 items-start gap-x-12 gap-y-8 ${facts.length ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
+          <div className="grid min-w-0 flex-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-6">
           {suggestionsPanel}
           </div>
-          <aside className={`flex min-w-0 flex-col gap-6 ${facts.length ? "lg:border-l lg:border-line lg:pl-8" : ""}`} aria-label="已确认的记忆">
+          <aside className="flex min-w-0 flex-col gap-6 lg:border-l lg:border-line lg:pl-8" aria-label="已确认的记忆">
           <Surface labelledBy="memory-facts-heading">
             <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
               note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}

@@ -4,8 +4,8 @@ import { cn } from "./lib/utils";
 export type PageStat = { label: string; value: ReactNode; hint?: ReactNode };
 
 /* Page head: one statement, one supporting line, one primary action.
-   The action sits on the title baseline rather than the far page edge, so the
-   eye reads title → action as one unit and the space to the right stays quiet. */
+   The head closes with a rule so the page body starts on a clear line rather
+   than floating in the middle of the canvas. */
 export default function PageHeader({ eyebrow, title, subtitle, actions, stats, className }: {
   eyebrow?: ReactNode;
   title: ReactNode;
@@ -16,16 +16,17 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, stats, c
 }) {
   return (
     <header className={cn("min-w-0", className)}>
-      <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-10 gap-y-3 pb-6">
-        <div className="min-w-0 flex-1 basis-[min(100%,42rem)]">
-          {eyebrow ? <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums tracking-[0.02em] text-ink-muted">{eyebrow}</div> : null}
-          <h1 className="m-0 text-30 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink [overflow-wrap:anywhere]">{title}</h1>
-          {subtitle ? <div className="mt-2.5 mb-0 max-w-[58ch] text-14 leading-[1.65] text-ink-secondary">{subtitle}</div> : null}
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-10 gap-y-3 pb-5">
+        <div className="min-w-0 flex-1 basis-[min(100%,40rem)]">
+          {eyebrow ? <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums tracking-[0.02em] text-ink-muted">{eyebrow}</div> : null}
+          <h1 className="m-0 text-24 leading-[1.15] font-(--weight-title) tracking-[-0.022em] text-ink [overflow-wrap:anywhere]">{title}</h1>
+          {subtitle ? <div className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-[1.6] text-ink-secondary">{subtitle}</div> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2 pt-0.5 max-md:w-full max-md:pt-0">{actions}</div> : null}
       </div>
+      <div className="border-t border-line" />
       {stats?.length ? (
-        <dl className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-1 border-t border-line py-3">
+        <dl className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-1 py-2.5">
           {stats.map((stat) => (
             <div className="flex min-w-0 items-baseline gap-2" key={stat.label}>
               <dt className="text-12 leading-[1.5] text-ink-muted">{stat.label}</dt>
@@ -43,10 +44,10 @@ export default function PageHeader({ eyebrow, title, subtitle, actions, stats, c
 
 export function SectionHead({ title, note, action }: { title: ReactNode; note?: ReactNode; action?: ReactNode }) {
   return (
-      <div className="mt-9 mb-3.5 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-2 first:mt-0">
+      <div className="mt-8 mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-2 first:mt-0">
       <div className="min-w-0">
-        <h2 className="flex items-baseline gap-2.5 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink">{title}</h2>
-        {note ? <p className="mt-1.5 mb-0 max-w-[78ch] text-13 leading-[1.6] text-ink-secondary">{note}</p> : null}
+        <h2 className="flex items-baseline gap-2.5 text-15 leading-[1.35] font-(--weight-section) tracking-[-0.01em] text-ink">{title}</h2>
+        {note ? <p className="mt-1 mb-0 max-w-[78ch] text-12 leading-[1.6] text-ink-muted">{note}</p> : null}
       </div>
       {action ? <div className="flex-none">{action}</div> : null}
     </div>
@@ -69,7 +70,7 @@ export function Surface({ children, className, labelledBy, id, as: Tag = "sectio
       id={id}
       aria-labelledby={labelledBy}
       className={cn(
-        "min-w-0 border-t border-line pt-6 first:border-t-0 first:pt-0 [&>*]:min-w-0",
+        "min-w-0 border-t border-line pt-5 first:border-t-0 first:pt-0 [&>*]:min-w-0",
         flush ? "px-0 py-0" : "",
         className,
       )}
@@ -81,10 +82,10 @@ export function Surface({ children, className, labelledBy, id, as: Tag = "sectio
 
 export function SurfaceHead({ title, note, action, id }: { title: ReactNode; note?: ReactNode; action?: ReactNode; id?: string }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 pb-3.5">
+    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 pb-3">
       <div className="min-w-0">
-        <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink" id={id}>{title}</h2>
-        {note ? <p className="mt-1.5 mb-0 max-w-[78ch] text-13 leading-[1.55] text-ink-secondary">{note}</p> : null}
+        <h2 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) leading-[1.35] tracking-[-0.01em] text-ink" id={id}>{title}</h2>
+        {note ? <p className="mt-1 mb-0 max-w-[78ch] text-12 leading-[1.55] text-ink-muted">{note}</p> : null}
       </div>
       {action ? <div className="flex flex-none flex-wrap items-center gap-2">{action}</div> : null}
     </div>

@@ -110,7 +110,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         actions={<Button variant="secondary" asChild><Link href={savedHref}>管理我的收藏</Link></Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      <div className="mt-5 flex min-w-0 flex-1 flex-col gap-4">
+      <div className="mt-1 flex min-w-0 flex-1 flex-col gap-4">
         <section className="min-w-0" aria-labelledby="cited-sources-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
             <div className="min-w-0">

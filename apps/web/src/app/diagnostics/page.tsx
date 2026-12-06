@@ -111,29 +111,21 @@ export default function DiagnosticsPage() {
           </div>
         </Surface>
       </div> :
-      <div className="flex min-w-0 flex-col gap-8">
-      {resume ? <Surface labelledBy="diagnostics-resume-heading" className="min-w-0">
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-10 gap-y-4">
-          <div className="flex min-w-0 flex-col gap-2">
-            <p className="m-0 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted">上次没做完</p>
-            <h2 className="m-0 min-w-0 text-20 leading-[1.35] font-(--weight-section) tracking-[-0.016em] text-ink [overflow-wrap:anywhere]" id="diagnostics-resume-heading">
-              <Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>{resume.title}</Link>
-            </h2>
-            <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted">
-              <StatusLabel label={labels[resume.state].label} tone={labels[resume.state].tone} />
-              <time className="tabular-nums" dateTime={resume.updated_at}>{new Date(resume.updated_at).toLocaleString("zh-CN")}</time>
-              <span>审阅确认后才会生成结果。</span>
-            </p>
-          </div>
-          <Button asChild className="flex-none"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
+      <div className="flex min-w-0 flex-col gap-6">
+      {resume ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-3 border-y border-line bg-surface-soft px-4 py-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-11 font-(--weight-control) tracking-[0.06em] text-warning">上次没做完</span>
+          <Link className="min-w-0 text-14 leading-[1.4] font-(--weight-control) text-ink no-underline hover:text-action [overflow-wrap:anywhere]" href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>{resume.title}</Link>
+          <StatusLabel label={labels[resume.state].label} tone={labels[resume.state].tone} />
+          <time className="text-12 tabular-nums text-ink-muted" dateTime={resume.updated_at}>{new Date(resume.updated_at).toLocaleDateString("zh-CN")}</time>
         </div>
-      </Surface> : null}
-      <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="flex min-w-0 flex-col gap-8">
+        <Button variant="secondary" size="sm" asChild className="flex-none"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
+      </div> : null}
+      <div className="flex min-w-0 flex-col">
       <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 pb-3">
+        <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
           <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">历史诊断</h2>
-          <span className="ml-auto text-12 text-ink-muted">{history.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${history.length} 条`}</span>
+          <span className="ml-auto text-12 tabular-nums text-ink-muted">{history.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${history.length} 条`}</span>
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>
         <ul className="m-0 flex list-none flex-col p-0">{historyVisible.map(item => <li className={ITEM} key={item.session_id}>
@@ -149,25 +141,11 @@ export default function DiagnosticsPage() {
           {data?.has_more && offset >= BROWSE_LIMIT && <span className="text-12 text-ink-muted">已到达记录浏览上限，较早的记录暂不可查看。</span>}
         </div> : null}
         {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
-      </Surface>
-      </div>
-      <div className="flex min-w-0 flex-col gap-8">
-      <Surface labelledBy="diagnostics-roles-heading" className="min-w-0">
-        <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始" note="选一个岗位直接进入对照"
-          action={<Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>} />
-        {roles.length ? <ul className="m-0 list-none p-0">
-          {roles.slice(0, 8).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
-            <Link className="block min-w-0 py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
-              <span className="block text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
-              <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "已保存岗位"}</span>
-            </Link>
-          </li>)}
-        </ul> : <p className="m-0 py-3 text-12 leading-[1.7] text-ink-muted">还没有保存的岗位。先到目标岗位页添加一个，之后就能在这里直接对照。</p>}
-        <div className="mt-2 border-t border-line-quiet pt-3">
-          <Button variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-quiet py-3">
+          <p className="m-0 text-12 text-ink-muted">{roles.length ? `已保存 ${roles.length} 个岗位，可随时开一份新的对照。` : "还没有保存的岗位。先到目标岗位页添加一个，之后就能直接对照。"}</p>
+          <Button variant="link" size="sm" asChild><Link href="/roles">{roles.length ? "从岗位开始" : "去找岗位"} →</Link></Button>
         </div>
       </Surface>
-      </div>
       </div>
       </div>}
     </div>

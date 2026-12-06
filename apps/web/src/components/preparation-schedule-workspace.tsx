@@ -825,7 +825,7 @@ export default function PreparationScheduleWorkspace() {
           {config || !isEmptyPlan ? (
             <>
               {!isEmptyPlan ? (
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line pb-3">
                   <div
                     className={segmentedGroupClass}
                     role="tablist"
@@ -866,7 +866,7 @@ export default function PreparationScheduleWorkspace() {
                   </Button>
                 </div>
               ) : null}
-            <Surface id="schedule-actions" className="flex flex-1 flex-col">
+            <Surface id="schedule-actions" className="flex flex-1 flex-col border-t-0 pt-0">
               <div role="tabpanel" aria-labelledby={`schedule-tab-${tab}`} className="flex min-w-0 flex-1 flex-col">
                 {isEmptyPlan ? (
                   <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
@@ -1102,24 +1102,24 @@ export default function PreparationScheduleWorkspace() {
                             </dl>
                           ) : null}
                           {projectedDays.length ? (
-                            <ol className="m-0 mt-2 list-none p-0">
+                            <ol className="m-0 mt-2 list-none border-t border-line-quiet p-0">
                               {projectedDays.map((day) => {
                                 const dayMinutes = day.items.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
-                                  <li key={day.key} className="grid min-w-0 grid-cols-[76px_minmax(0,1fr)_56px] items-start gap-x-5 border-b border-line-quiet py-3">
-                                    <div className="min-w-0">
-                                      <p className="m-0 text-13 font-(--weight-control) text-ink">周{day.label}</p>
-                                      <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</p>
-                                    </div>
-                                    <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                                  <li key={day.key} className="grid min-w-0 grid-cols-[104px_minmax(0,1fr)_64px] items-baseline gap-x-6 border-b border-line-quiet py-3.5">
+                                    <p className="m-0 min-w-0 text-13 text-ink">
+                                      <span className="font-(--weight-control)">周{day.label}</span>
+                                      <span className="ml-2 text-12 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
+                                    </p>
+                                    <ul className="m-0 flex list-none flex-col gap-2 p-0">
                                       {day.items.map((item) => (
-                                        <li key={item.id} className="flex min-w-0 items-baseline gap-2.5">
-                                          <span className="flex-none text-11 text-ink-muted">{item.title.includes(" · ") ? item.title.split(" · ")[0] : "行动"}</span>
+                                        <li key={item.id} className="grid min-w-0 grid-cols-[64px_minmax(0,1fr)] items-baseline gap-x-3">
+                                          <span className="truncate text-right text-11 text-ink-muted">{item.title.includes(" · ") ? item.title.split(" · ")[0] : "行动"}</span>
                                           <span className="min-w-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{queueTitle(item)}</span>
                                         </li>
                                       ))}
                                     </ul>
-                                    <span className="text-right text-11 tabular-nums text-ink-muted">{dayMinutes} 分钟</span>
+                                    <span className="text-right text-12 tabular-nums text-ink-muted">{dayMinutes} 分钟</span>
                                   </li>
                                 );
                               })}

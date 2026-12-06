@@ -16,7 +16,7 @@ const FIELD_LABEL = "block min-w-0 pt-1 text-13 font-(--weight-control) leading-
 const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
 const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-8 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[16px] [&_input]:m-0 [&_input]:accent-action";
 const HINT = "m-0 mt-1.5 max-w-[62ch] text-12 leading-relaxed text-ink-muted [&:first-child]:mt-0";
-const SELECT = "w-full max-w-[400px] min-h-(--control-h-lg) rounded-control border border-line-strong bg-paper px-3 py-2 text-14 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25 disabled:bg-surface-row disabled:text-ink-muted max-[720px]:min-h-(--touch-min)";
+const SELECT = "h-(--control-h) w-full max-w-[400px] rounded-control border border-line-strong bg-paper px-3 text-14 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25 disabled:bg-surface-row disabled:text-ink-muted max-[720px]:h-(--touch-min)";
 const RELATED = "flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line pt-4";
 
 export default function SettingsPage() {
@@ -116,7 +116,7 @@ export default function SettingsPage() {
             <SurfaceHead id="defaults-heading" title="准备默认" note="只影响之后创建的任务，不修改已有任务。"
               action={<>
                 <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
-                <Button type="submit" size="sm" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
+                <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
               </>} />
             <div className={FIELD}>
               <span className={FIELD_LABEL} id="budget-label">单次准备时长上限</span>

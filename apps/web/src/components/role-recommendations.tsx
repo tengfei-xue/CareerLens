@@ -253,7 +253,7 @@ export default function RoleRecommendations({
     return record ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-13">
       <span className="text-13 text-action" role="status">已加入我的岗位</span>
       <Button variant="link" asChild><Link href={"/roles/" + record.id}>查看能力差距</Link></Button>
-      <Button size="sm" asChild><Link href={"/research/new?roleId=" + record.id}>设置面试准备</Link></Button>
+      <Button asChild><Link href={"/research/new?roleId=" + record.id}>设置面试准备</Link></Button>
     </div> : <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-13">
       {canPreview ? <Button variant="link" type="button" onClick={() => setPreview(item)}>查看能力差距</Button> : null}
       <Button variant="secondary" size="sm" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</Button>

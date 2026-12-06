@@ -853,7 +853,7 @@ export default function PreparationScheduleWorkspace() {
                 {isEmptyPlan ? (
                   <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
                     <div className="min-w-0 max-w-[60ch]">
-                      <h2 className="m-0 text-16 font-(--weight-section) text-ink">还没有准备行动</h2>
+                      <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink">还没有准备行动</h2>
                       <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">准备行动是这段时间要练的具体事情。可以先从已有成果里挑，也可以自己写一条，例如「复盘上次面试的追问」。</p>
                       <p className="m-0 mt-1 text-12 text-ink-muted">{config ? "已设定可投入时间，添加后可以预览排期。" : "还没有设定可投入时间，添加的行动会先进入待安排。"}</p>
                     </div>
@@ -872,7 +872,7 @@ export default function PreparationScheduleWorkspace() {
                       <div className="flex min-w-0 flex-col">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line py-3.5">
                           <div className="flex items-baseline gap-2.5">
-                            <h2 className="m-0 text-15 font-(--weight-section) leading-[1.4] text-ink">待安排</h2>
+                            <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">待安排</h2>
                             <span className="text-12 tabular-nums text-ink-muted">
                               {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
                             </span>

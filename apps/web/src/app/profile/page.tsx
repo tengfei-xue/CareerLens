@@ -168,18 +168,16 @@ export default function ProfilePage({ searchParams }: {
       {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0" disabled={saving}>
-      <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,0.8fr)_minmax(0,1.7fr)] gap-x-10 gap-y-3 border-y border-line py-4 max-lg:grid-cols-1 max-lg:gap-y-4">
+      <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,0.7fr)_minmax(0,1.6fr)_auto] items-start gap-x-10 gap-y-3 border-y border-line py-4 max-lg:grid-cols-1 max-lg:gap-y-4">
         <div className="flex min-w-0 items-baseline gap-3">
           <span className="w-16 flex-none text-11 text-ink-muted">所在城市</span>
           <span className="min-w-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</span>
         </div>
         <div className="flex min-w-0 items-baseline gap-3">
           <span className="w-16 flex-none text-11 text-ink-muted">职业概况</span>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</span>
-            <Button variant="quiet" size="sm" type="button" className="self-start" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑基本信息</Button>
-          </div>
+          <span className="min-w-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</span>
         </div>
+        <Button variant="quiet" size="sm" type="button" className="flex-none max-lg:justify-self-start" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑基本信息</Button>
       </div>
       <div className="flex min-w-0 flex-col gap-5">
           {!changes.length ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-warning/35 bg-warning-tint/40 px-4 py-3">
@@ -190,7 +188,7 @@ export default function ProfilePage({ searchParams }: {
             <Button variant="link" asChild><Link href="/roles">前往目标岗位</Link></Button>
           </div> : null}
           <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
-            <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant={dirty ? "secondary" : "default"} size="sm" type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
+            <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。" action={<Button variant={dirty ? "secondary" : "default"} type="button" onClick={() => editEntry(null)} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加{sectionLabel}</Button>} />
             <div className={`${segmentedGroupClass} mt-3`} role="tablist" aria-label="经历类型">
               {sections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} className={segmentedItemClass(section === item.id, "cursor-pointer")} onClick={() => { setSection(item.id); setEditor(null); }}>{item.label}<span className="tabular-nums text-ink-muted">{draft?.[item.id].length ?? 0}</span></button>)}
             </div>

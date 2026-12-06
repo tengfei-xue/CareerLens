@@ -125,7 +125,7 @@ export default function OverviewPage() {
             <Surface labelledBy="overview-inbox-heading">
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-1">
                 <div className="flex items-baseline gap-3">
-                  <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.02em] text-ink" id="overview-inbox-heading">等你决定</h2>
+                  <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="overview-inbox-heading">等你决定</h2>
                   <span className="text-13 tabular-nums text-ink-muted">{waiting.length + waitingRest} 项</span>
                 </div>
                 <Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/research/history">全部任务<Icon name="chevron" size={12} /></Link>
@@ -136,8 +136,8 @@ export default function OverviewPage() {
                   const action = primaryAction(row);
                   return (
                     <li className="group border-t border-line-quiet first:border-t-0" key={row.task_id}>
-                      <div className="flex flex-wrap items-center gap-x-8 gap-y-3 py-4 transition-colors group-hover:bg-surface-row">
-                        <div className="min-w-0 w-[46rem] max-w-full">
+                      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-4 transition-colors group-hover:bg-surface-row">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             <span className="flex-none text-12 font-(--weight-control) text-warning">{pendingLabel(row)}</span>
                             <span className="flex-none text-11 tabular-nums text-ink-muted">{when(row.updated_at).slice(5)}</span>
@@ -160,7 +160,7 @@ export default function OverviewPage() {
             </Surface>
           ) : (
             <Surface labelledBy="overview-empty-heading">
-              <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.02em] text-ink" id="overview-empty-heading">没有待决定的事</h2>
+              <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="overview-empty-heading">没有待决定的事</h2>
               <p className="m-0 mt-2 max-w-[62ch] text-14 leading-[1.65] text-ink-secondary">可以从目标岗位开始一项新的准备，整个流程由你确认后才执行。</p>
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <Button asChild><Link href="/roles">选择目标岗位</Link></Button>
@@ -172,7 +172,7 @@ export default function OverviewPage() {
           <Surface labelledBy="overview-schedule-heading">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-quiet pb-2.5">
               <div className="flex items-baseline gap-3">
-                <h2 className="m-0 text-15 leading-[1.35] font-(--weight-section) text-ink" id="overview-schedule-heading">接下来准备安排</h2>
+                <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="overview-schedule-heading">接下来准备安排</h2>
                 <span className="text-12 text-ink-muted">接受后才会写入计划</span>
               </div>
               <Link className="inline-flex items-center gap-1 text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href="/preparation">查看计划<Icon name="chevron" size={12} /></Link>
@@ -188,17 +188,17 @@ export default function OverviewPage() {
           {recentResults.length ? <Surface labelledBy="overview-results-heading">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-quiet pb-2.5">
               <div className="flex items-baseline gap-2.5">
-                <h2 className="m-0 text-15 font-(--weight-section) text-ink" id="overview-results-heading">最近成果</h2>
+                <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="overview-results-heading">最近成果</h2>
                 <span className="text-12 tabular-nums text-ink-muted">{results.length} 份</span>
               </div>
               <Link className="inline-flex items-center gap-1 text-12 text-ink-secondary no-underline hover:text-action" href="/results">全部<Icon name="chevron" size={12} /></Link>
             </div>
-            <ul className="m-0 grid min-w-0 list-none gap-x-8 gap-y-0 p-0 md:grid-cols-2 xl:grid-cols-3">
+            <ul className="m-0 flex min-w-0 list-none flex-col p-0">
               {recentResults.slice(0, 4).map((row) => (
-                <li className="flex min-w-0 flex-col justify-center border-b border-line-quiet" key={row.task_id}>
-                  <Link className="flex min-w-0 flex-col gap-1 py-3 no-underline" href={`/research/${row.task_id}/report`}>
-                    <span className="min-w-0 text-13 leading-[1.5] text-ink hover:text-action [overflow-wrap:anywhere]">{row.goal}</span>
-                    <span className="flex flex-none flex-wrap items-baseline gap-x-2 gap-y-1 text-11 tabular-nums text-ink-muted">
+                <li className="min-w-0 border-b border-line-quiet last:border-b-0" key={row.task_id}>
+                  <Link className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-1 py-3 no-underline hover:bg-surface-row" href={`/research/${row.task_id}/report`}>
+                    <span className="min-w-0 flex-1 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{row.goal}</span>
+                    <span className="flex flex-none flex-wrap items-baseline gap-x-3 gap-y-1 text-11 tabular-nums text-ink-muted">
                       <StatusLabel value={row.status} />
                       <span>{when(row.updated_at).slice(0, 10)}</span>
                       {row.versions > 1 ? <span>共 {row.versions} 版</span> : null}

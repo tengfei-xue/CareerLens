@@ -114,7 +114,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         <section className="min-w-0" aria-labelledby="cited-sources-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
             <div className="min-w-0">
-              <h2 className="m-0 text-16 font-(--weight-section) leading-[1.3] tracking-[-0.012em] text-ink" id="cited-sources-heading">成果引用过的资料</h2>
+              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink" id="cited-sources-heading">成果引用过的资料</h2>
               <p className="mt-1 mb-0 max-w-[78ch] text-12 leading-[1.55] text-ink-muted">
                 {rows ? `${rows.length} 个来源 · 固定到引用时的提交版本` : "正在汇总最近成果的引用"}
               </p>

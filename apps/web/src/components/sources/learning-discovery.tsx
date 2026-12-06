@@ -247,7 +247,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   return <section className="grid min-w-0 gap-4" aria-label="为目标岗位查找学习资料">
     <div className="grid min-w-0 content-start gap-3">
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-      <h2 className="m-0 text-15 font-(--weight-section) leading-[1.35] tracking-[-0.01em] text-ink">按岗位查找资料</h2>
+      <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink">按岗位查找资料</h2>
       <span className="text-12 text-ink-muted">只向 GitHub 发送技术关键词，不发送简历或岗位原文</span>
     </div>
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" rows={2} /> : null}
@@ -259,10 +259,10 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
     </div> : null}
     {roles && roles.length > 0 ? <div className="grid items-end gap-3 [grid-template-columns:minmax(0,1.4fr)_minmax(0,1fr)_auto]">
-      <SelectField label="目标岗位" className="min-h-(--touch-min)" value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
+      <SelectField label="目标岗位" value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
         {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
       </SelectField>
-      <SelectField label="准备方向" className="min-h-(--touch-min)" value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {
+      <SelectField label="准备方向" value={topic} disabled={!context?.topics.length || loading} onChange={(event) => {
         closePreview();
         controller.current?.abort(); busy.current = false;
         setLastDismissed(null);
@@ -271,7 +271,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       }}>
         {!context?.topics.length ? <option value="">{loading ? "正在提取准备方向…" : "暂无可检索的技术方向"}</option> : context.topics.map((value) => <option key={value}>{value}</option>)}
       </SelectField>
-      <Button type="button" className="min-h-(--touch-min)" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
+      <Button type="button" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
         {loading && context ? "正在查找…" : "查找资料"}</Button>
     </div> : null}
     {error ? <ErrorNotice title="学习资料暂不可读" actions={<Button variant="secondary" type="button" className={LINK_ACTION}

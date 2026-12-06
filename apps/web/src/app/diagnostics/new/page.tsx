@@ -29,17 +29,17 @@ export default function NewDiagnosticPage() {
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="分析一个目标岗位" subtitle="粘贴岗位描述并填写相关经历。系统先整理岗位要求，待你审阅确认后再生成匹配分析。" actions={submitButton} />
     {error && <ErrorNotice>{error}</ErrorNotice>}
-    <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]" onSubmit={submit}>
+    <form id="diagnostic-new-form" className="grid min-w-0 items-stretch gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]" onSubmit={submit}>
       <Surface labelledBy="diagnostic-job-heading" className="flex flex-col">
         <SurfaceHead id="diagnostic-job-heading" title="目标岗位" note="岗位名称用于区分记录，描述会被拆成一条条可核对的要求。" />
-        <div className="grid content-start gap-4 py-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
           <label className={FIELD}>
             <span className={LABEL}>岗位名称</span>
             <input className={INPUT} id="diagnostic-title" maxLength={120} value={title} required placeholder="例如：Java 后端工程师 · 某公司" onChange={e => setTitle(e.target.value)} />
           </label>
           <label className={FIELD}>
             <span className={LABEL}>岗位描述</span>
-            <textarea className={`${TEXTAREA} min-h-[260px]`} id="diagnostic-jd" maxLength={12000} value={jd} required placeholder="粘贴完整的招聘要求原文" onChange={e => setJd(e.target.value)} />
+            <textarea className={`${TEXTAREA} min-h-[260px] flex-1`} id="diagnostic-jd" maxLength={12000} value={jd} required placeholder="粘贴完整的招聘要求原文" onChange={e => setJd(e.target.value)} />
             <span className={HINT}>原文越完整，拆分出的要求越准确。</span>
           </label>
         </div>
@@ -54,7 +54,7 @@ export default function NewDiagnosticPage() {
             </label>
             {facts.length > 1 ? <div><Button variant="quiet" size="sm" type="button" aria-label={"移除第 " + (i + 1) + " 条个人事实"} onClick={() => setFacts(items => items.filter((_, n) => n !== i))}>移除这条</Button></div> : null}
           </div>)}
-          {facts.length < 12 ? <div className="shrink-0"><Button variant="secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>再添加一条经历</Button></div> : null}
+          {facts.length < 12 ? <div className="mt-auto shrink-0 pt-1"><Button variant="secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>再添加一条经历</Button></div> : null}
         </div>
       </Surface>
     </form>

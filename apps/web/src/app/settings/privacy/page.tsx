@@ -110,7 +110,7 @@ export default function PrivacyPage() {
           <div className="my-4">
             {LOCAL_DATA_GROUPS.map((group) => <div className={LOCAL_ROW} key={group.id}>
               <strong>{group.label}</strong><span>{!data ? "正在读取…" : data[group.id] === "present" ? "有本地记录" : data[group.id] === "empty" ? "暂无记录" : "未能读取"}</span>
-              <button type="button" className="link-action is-danger" disabled={!data || data[group.id] === "empty"} aria-label={"清理" + group.label} onClick={() => setTarget(group.id)}>清理</button>
+              <button type="button" className={"link-action " + (data && data[group.id] === "present" ? "is-danger" : "text-ink-muted opacity-60")} disabled={!data || data[group.id] === "empty"} aria-label={"清理" + group.label} onClick={() => setTarget(group.id)}>清理</button>
             </div>)}
           </div>
           <Button variant="destructive" type="button" disabled={!data || Object.values(data).every((state) => state === "empty")} onClick={() => setTarget("all")}>清理上述全部记录</Button>
@@ -118,7 +118,6 @@ export default function PrivacyPage() {
         </section>
       </Surface>
       <Surface labelledBy="deletion-heading">
-        <SurfaceHead id="deletion-heading" title="删除服务端个人数据" note="先查询范围，确认后不可恢复。" />
         <DeletionPreview />
       </Surface>
       <footer className="border-t border-line pt-4">

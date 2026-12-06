@@ -18,7 +18,6 @@ const BLOCKER_MESSAGES: Record<DeletionBlocker, string> = {
 };
 
 const DATA_ACTION = "flex items-start justify-between gap-6 max-[720px]:flex-col max-[720px]:gap-3 max-[720px]:[&_button]:self-start";
-const DATA_ACTION_BODY = "min-w-0 [&>strong]:text-14 [&>strong]:font-(--weight-control) [&>p]:m-0 [&>p]:mt-2 [&>p]:max-w-[62ch] [&>p]:text-13 [&>p]:leading-(--line-prose) [&>p]:text-ink-secondary";
 const DATA_USE = "mt-4 m-0 grid gap-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-2 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-14 [&_dt]:font-(--weight-control) [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 const RULE = "mt-5 border-t border-line-quiet pt-4";
 const PROSE = "m-0 mb-2 max-w-[62ch] text-13 leading-(--line-prose) text-ink-secondary [&:first-child]:mt-0 [&:last-child]:mb-0";
@@ -106,7 +105,7 @@ export default function DeletionPreview() {
 
   return <div className="mt-4">
     <div className={DATA_ACTION}>
-      <div className={DATA_ACTION_BODY}><strong>删除服务端个人数据</strong><p id="deletion-description">先查看当前工作区中属于你的数据和需要处理的事项。删除会在提交时再次检查任务和关联记录。</p></div>
+      <div className="min-w-0"><h2 id="deletion-heading" className="m-0 text-15 font-(--weight-section) leading-[1.35] tracking-[-0.01em] text-ink">删除服务端个人数据</h2><p id="deletion-description" className="m-0 mt-1 max-w-[78ch] text-12 leading-[1.55] text-ink-muted">先查询范围，确认后不可恢复。删除会在提交时再次检查任务和关联记录。</p></div>
       <Button variant="secondary" aria-describedby="deletion-description" aria-controls="deletion-preview" aria-expanded={Boolean(preview)} disabled={loading || deleting || Boolean(retryRequestId)} aria-busy={loading} onClick={check}>{loading ? "正在查询…" : error ? "重试查询" : preview ? "重新查询范围" : "查看删除范围"}</Button>
     </div>
     <div id="deletion-preview" aria-busy={loading}>

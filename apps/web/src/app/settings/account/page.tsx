@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/shadcn/button";
 import { Surface, SurfaceHead } from "../../../components/ui/page-header";
-import { ListRow } from "../../../components/ui/list-row";
 import SettingsSection from "../../../components/settings/settings-section";
 import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import { API_CREDENTIALS, API_ORIGIN } from "../../../lib/api-credentials";
@@ -99,20 +98,19 @@ export default function AccountSecurityPage() {
         <Surface labelledBy="workspace-heading">
           <SurfaceHead id="workspace-heading" title="工作区里有什么" note="以下内容都属于当前工作区，随账户一起访问。" />
           <section className={SECTION}>
+            <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
             {[
               { label: "个人背景", detail: "经历、技能与求职方向", href: "/profile" },
               { label: "目标岗位", detail: "已保存的岗位与能力差距", href: "/roles" },
               { label: "准备任务与成果", detail: "方案、执行记录与报告", href: "/research/history" },
               { label: "学习资料与长期记忆", detail: "收藏、笔记与已确认事实", href: "/sources" },
             ].map((item) => (
-              <ListRow
-                key={item.href}
-                interactive
-                title={<Link className="text-ink no-underline underline-offset-3 hover:text-action hover:underline" href={item.href}>{item.label}</Link>}
-                detail={item.detail}
-                actions={<Link className="text-12 text-ink-secondary no-underline underline-offset-3 hover:text-action hover:underline" href={item.href}>打开</Link>}
-              />
+              <Link key={item.href} href={item.href} className="group flex min-w-0 flex-col gap-1 border-b border-line-quiet pb-4 no-underline">
+                <span className="text-14 font-(--weight-control) text-ink group-hover:text-action">{item.label}</span>
+                <span className="text-12 text-ink-muted">{item.detail}</span>
+              </Link>
             ))}
+            </div>
           </section>
         </Surface>
         <footer className={RELATED}>

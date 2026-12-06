@@ -112,25 +112,10 @@ export default function DiagnosticsPage() {
         </Surface>
       </div> :
       <div className="flex min-w-0 flex-col gap-8">
-      {resume ? <Surface labelledBy="diagnostics-resume-heading" className="flex min-w-0 flex-col">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-3">
-          <div className="min-w-0 flex-1">
-            <p className="m-0 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted">继续上次诊断</p>
-            <h2 className="m-0 mt-1.5 min-w-0 text-18 leading-[1.4] font-(--weight-section) tracking-[-0.015em] text-ink [overflow-wrap:anywhere]" id="diagnostics-resume-heading">
-              <Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>{resume.title}</Link>
-            </h2>
-            <p className="m-0 mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted">
-              <StatusLabel label={labels[resume.state].label} tone={labels[resume.state].tone} />
-              <time className="tabular-nums" dateTime={resume.updated_at}>{new Date(resume.updated_at).toLocaleString("zh-CN")}</time>
-              <span>审阅确认后才会生成结果</span>
-            </p>
-          </div>
-          <Button variant="secondary" asChild className="flex-none"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
-        </div>
-      </Surface> : <Surface labelledBy="diagnostics-table-heading" className="flex min-w-0 flex-col">
+      {!resume ? <Surface labelledBy="diagnostics-table-heading" className="flex min-w-0 flex-col">
         <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink" id="diagnostics-table-heading">全部诊断</h2>
         <p className="m-0 mt-1.5 text-13 leading-[1.6] text-ink-secondary">已完成的诊断可以随时回看，结果里的每一条要求都带岗位原文出处。</p>
-      </Surface>}
+      </Surface> : null}
       <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex min-w-0 flex-col gap-8">
       {resume ? <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
@@ -153,26 +138,22 @@ export default function DiagnosticsPage() {
         </div> : null}
         {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
       </Surface> : null}
-      <Surface labelledBy="diagnostics-next-heading" className="min-w-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line pb-3">
-          <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-next-heading">诊断之后</h2>
-          <span className="text-12 text-ink-muted">每条结论都能回到岗位原文</span>
-        </div>
-        <ol className="m-0 grid list-none grid-cols-1 gap-x-10 p-0 md:grid-cols-3">
-          {[
-            ["带走缺口", "待确认的要求会集中列出，补充经历后可以重新诊断。"],
-            ["转成准备", "确认后的差距直接生成面试准备方案，不需要重新录入岗位。"],
-            ["对照资料", "每个缺口都关联学习资料与引用出处，方便核对原文。"],
-          ].map(([title, detail], index) => (
-            <li key={title} className="border-b border-line-quiet py-4 last:border-b-0 md:border-b-0 md:border-r md:border-line-quiet md:pr-6 md:last:border-r-0">
-              <p className="m-0 text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</p>
-              <h3 className="m-0 mt-1.5 text-14 font-(--weight-section) text-ink">{title}</h3>
-              <p className="m-0 mt-1 text-12 leading-[1.65] text-ink-secondary">{detail}</p>
-            </li>
-          ))}
-        </ol>
-      </Surface>
       </div>
+      <div className="flex min-w-0 flex-col gap-8">
+      {resume ? <Surface labelledBy="diagnostics-resume-heading" className="min-w-0">
+        <div className="flex min-w-0 flex-col gap-3">
+          <p className="m-0 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted">继续上次诊断</p>
+          <h2 className="m-0 min-w-0 text-16 leading-[1.4] font-(--weight-section) tracking-[-0.015em] text-ink [overflow-wrap:anywhere]" id="diagnostics-resume-heading">
+            <Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>{resume.title}</Link>
+          </h2>
+          <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted">
+            <StatusLabel label={labels[resume.state].label} tone={labels[resume.state].tone} />
+            <time className="tabular-nums" dateTime={resume.updated_at}>{new Date(resume.updated_at).toLocaleString("zh-CN")}</time>
+          </p>
+          <p className="m-0 text-12 leading-[1.6] text-ink-secondary">审阅确认后才会生成结果。</p>
+          <Button variant="secondary" asChild className="mt-1 self-start"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
+        </div>
+      </Surface> : null}
       <Surface labelledBy="diagnostics-roles-heading" className="min-w-0">
         <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始" note="选一个岗位直接进入对照"
           action={<Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>} />
@@ -188,6 +169,7 @@ export default function DiagnosticsPage() {
           <Button variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
         </div>
       </Surface>
+      </div>
       </div>
       </div>}
     </div>

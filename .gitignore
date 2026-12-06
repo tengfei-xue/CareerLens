@@ -35,3 +35,5 @@ flowgraph.png
 # 一次性诊断脚本与临时截图，不进入仓库
 apps/web/_*
 docs/validation/web-refactor/_*
+output/
+apps/web/output/

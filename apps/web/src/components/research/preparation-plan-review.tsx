@@ -278,6 +278,13 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             return <li key={q.id}><strong>{q.requirement}</strong><p>{answerLabels[answer.status]}{answer.detail ? `：${answer.detail}` : ""}</p></li>;
           })}</ol>
         </section>)}</details> : null}
+      {experienceFollowupCount ? <details className={SOURCE_DETAILS}><summary>查看从报告补充的经历（{experienceFollowupCount} 项）</summary>
+        <p>这些回答来自你在报告页的补充，只用于本版方案；确认后才会随请求发送给 {providerName}。</p>
+        <ol>{(draft?.snapshot.followup_answers ?? []).map((entry) => <li key={entry.line}>
+          <strong>{focus.find((item) => item.line === entry.line)?.role_requirement ?? `岗位要求第 ${entry.line} 行`}</strong>
+          <p>{entry.answer}</p>
+        </li>)}</ol>
+      </details> : null}
       <details className={SOURCE_DETAILS}><summary>查看本次使用的资料与版本</summary>
         <p>{backgroundTotal > background.length
           ? `已保存的完整背景参与岗位对照。本次提问从 ${backgroundTotal} 段背景中，按岗位关键词选取 ${background.length} 段；未选片段仍保留在个人背景。`

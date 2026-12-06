@@ -404,7 +404,7 @@ function RolesWorkspace() {
             />
           </div>
         ) : (
-          <div className="flex min-w-0 flex-col">
+          <div className="grid min-w-0 items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_264px]">
           <Surface labelledBy="saved-roles-title" className="flex flex-col">
             <SurfaceHead id="saved-roles-title" title={<>我的岗位{roles?.length ? <span className="ml-2 text-12 font-normal text-ink-muted">{roles.length}</span> : null}</>}
               note={archived ? "已归档岗位保留原文，可随时恢复。" : "已关注的推荐岗位，以及通过链接或手动方式添加的岗位。"}
@@ -442,6 +442,27 @@ function RolesWorkspace() {
               </article>)}
             </section> : null}
           </Surface>
+          <aside className="flex min-w-0 flex-col xl:border-l xl:border-line xl:pl-8" aria-label="岗位后续动作">
+            <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="roles-next-heading">拿到岗位之后</h2>
+            <p className="m-0 mt-1.5 text-12 leading-[1.65] text-ink-secondary">先核对差距，再决定练什么，最后落到日程里。</p>
+            <ul className="m-0 mt-4 flex list-none flex-col p-0">
+              {[
+                { href: "/diagnostics", step: "1", title: "对照岗位要求", note: "看当前经历与 JD 差在哪几项" },
+                { href: "/sources", step: "2", title: "补学习资料", note: "按差距挑固定版本的资料" },
+                { href: "/preparation", step: "3", title: "排进准备计划", note: "把要练的事分到每天的时间里" },
+              ].map((item) => (
+                <li key={item.href} className="border-b border-line-quiet first:border-t">
+                  <Link className="group flex min-w-0 items-baseline gap-3 py-3 no-underline" href={item.href}>
+                    <span className="flex-none text-11 tabular-nums text-ink-muted">{item.step}</span>
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="text-13 font-(--weight-control) text-ink group-hover:text-action">{item.title}<span aria-hidden="true" className="ml-1.5 text-ink-muted group-hover:text-action">→</span></span>
+                      <span className="text-12 leading-[1.5] text-ink-muted">{item.note}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </aside>
           </div>
         )}
       </div>

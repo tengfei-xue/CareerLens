@@ -112,13 +112,25 @@ export default function DiagnosticsPage() {
         </Surface>
       </div> :
       <div className="flex min-w-0 flex-col gap-8">
-      {!resume ? <Surface labelledBy="diagnostics-table-heading" className="flex min-w-0 flex-col">
-        <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink" id="diagnostics-table-heading">全部诊断</h2>
-        <p className="m-0 mt-1.5 text-13 leading-[1.6] text-ink-secondary">已完成的诊断可以随时回看，结果里的每一条要求都带岗位原文出处。</p>
+      {resume ? <Surface labelledBy="diagnostics-resume-heading" className="min-w-0">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-10 gap-y-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <p className="m-0 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted">上次没做完</p>
+            <h2 className="m-0 min-w-0 text-20 leading-[1.35] font-(--weight-section) tracking-[-0.016em] text-ink [overflow-wrap:anywhere]" id="diagnostics-resume-heading">
+              <Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>{resume.title}</Link>
+            </h2>
+            <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted">
+              <StatusLabel label={labels[resume.state].label} tone={labels[resume.state].tone} />
+              <time className="tabular-nums" dateTime={resume.updated_at}>{new Date(resume.updated_at).toLocaleString("zh-CN")}</time>
+              <span>审阅确认后才会生成结果。</span>
+            </p>
+          </div>
+          <Button asChild className="flex-none"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
+        </div>
       </Surface> : null}
       <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex min-w-0 flex-col gap-8">
-      {resume ? <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
+      <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2 pb-3">
           <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">历史诊断</h2>
           <span className="ml-auto text-12 text-ink-muted">{history.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${history.length} 条`}</span>
@@ -137,23 +149,9 @@ export default function DiagnosticsPage() {
           {data?.has_more && offset >= BROWSE_LIMIT && <span className="text-12 text-ink-muted">已到达记录浏览上限，较早的记录暂不可查看。</span>}
         </div> : null}
         {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
-      </Surface> : null}
+      </Surface>
       </div>
       <div className="flex min-w-0 flex-col gap-8">
-      {resume ? <Surface labelledBy="diagnostics-resume-heading" className="min-w-0">
-        <div className="flex min-w-0 flex-col gap-3">
-          <p className="m-0 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted">继续上次诊断</p>
-          <h2 className="m-0 min-w-0 text-16 leading-[1.4] font-(--weight-section) tracking-[-0.015em] text-ink [overflow-wrap:anywhere]" id="diagnostics-resume-heading">
-            <Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>{resume.title}</Link>
-          </h2>
-          <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted">
-            <StatusLabel label={labels[resume.state].label} tone={labels[resume.state].tone} />
-            <time className="tabular-nums" dateTime={resume.updated_at}>{new Date(resume.updated_at).toLocaleString("zh-CN")}</time>
-          </p>
-          <p className="m-0 text-12 leading-[1.6] text-ink-secondary">审阅确认后才会生成结果。</p>
-          <Button variant="secondary" asChild className="mt-1 self-start"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
-        </div>
-      </Surface> : null}
       <Surface labelledBy="diagnostics-roles-heading" className="min-w-0">
         <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始" note="选一个岗位直接进入对照"
           action={<Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>} />

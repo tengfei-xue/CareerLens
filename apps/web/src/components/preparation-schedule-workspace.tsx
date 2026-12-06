@@ -42,6 +42,11 @@ function queueTitle(item: { title: string }): string {
   const index = item.title.indexOf(" · ");
   return index > 0 ? item.title.slice(index + 3) : item.title;
 }
+function readableError(e: unknown, fallback: string): string {
+  if (e instanceof ScheduleApiError || e instanceof RoleApiError) return e.message;
+  if (e instanceof Error && e.name === "TimeoutError") return "请求超时，请检查连接后重新读取。";
+  return fallback;
+}
 const reasons: Record<string, string> = {
   exceeds_daily_budget: "超过单日可投入时间",
   insufficient_capacity: "准备期内时间不足",
@@ -121,7 +126,7 @@ export default function PreparationScheduleWorkspace() {
       const next = await fetchSchedule();
       if (version === requestVersion.current) setPlan(next);
     } catch (e) {
-      if (version === requestVersion.current) setError(e instanceof Error ? e.message : "计划读取失败");
+      if (version === requestVersion.current) setError(readableError(e, "计划读取失败，请检查连接后重新读取。"));
     }
   }, []);
   const reloadRole = useCallback(async () => {
@@ -226,7 +231,7 @@ export default function PreparationScheduleWorkspace() {
     } catch (e) {
       setPreview(null);
       setRefreshRequired(e instanceof ScheduleApiError && e.status === 409);
-      setError(e instanceof Error ? e.message : "保存失败，请重新读取并核对");
+      setError(readableError(e, "保存失败，请重新读取并核对操作是否已生效。"));
       return false;
     } finally {
       mutationActive.current = false;
@@ -551,7 +556,7 @@ export default function PreparationScheduleWorkspace() {
       setPreview(await previewSchedule(plan.revision, value, roleFocus ?? undefined));
     } catch (e) {
       setRefreshRequired(e instanceof ScheduleApiError && e.status === 409);
-      setError(e instanceof Error ? e.message : "预览失败");
+      setError(readableError(e, "预览失败，请检查连接后重新读取。"));
     } finally {
       mutationActive.current = false;
       setBusy(false);
@@ -1061,56 +1066,56 @@ export default function PreparationScheduleWorkspace() {
                           </div>
                         </div>
                         ) : (
-                        <div className="flex min-w-0 flex-col py-6">
-                          <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-start">
+                        <div className="flex min-w-0 flex-col pt-4 pb-2">
+                          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                             <div className="min-w-0">
-                              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">本周未排，下面是按当前节奏推算的排期</h2>
-                              <p className="m-0 mt-1.5 max-w-[62ch] text-13 leading-[1.65] text-ink-secondary">
+                              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">本周还没排定</h2>
+                              <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">
                                 {queueItems.length
-                                  ? `待排 ${queueItems.length} 项共 ${queueMinutes} 分钟。按每天 ${config?.daily_minutes ?? 60} 分钟摊到练习日，约需 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。下面是前 ${Math.min(projectedDays.length, 5)} 天的预估，接受前不会写入日程。`
+                                  ? `按当前节奏推算，${queueItems.length} 项要练 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。下面是前 ${Math.min(projectedDays.length, 5)} 天，接受前不写入日程。`
                                   : "先去准备任务里生成内容，再回来安排时间。"}
                               </p>
-                              <div className="mt-4 flex flex-wrap items-center gap-2">
-                                {queueItems.length ? (
-                                  <Button variant="secondary" disabled={busy} onClick={() => selectTab("pending")}>
-                                    逐项安排
-                                  </Button>
-                                ) : (
-                                  <Button asChild>
-                                    <Link href="/research/history">去准备任务</Link>
-                                  </Button>
-                                )}
-                              </div>
                             </div>
-                            {config ? (
-                              <dl className="m-0 flex min-w-0 flex-col gap-0 border-t border-line-quiet lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-                                {[
-                                  ["每天最多", `${config.daily_minutes} 分钟`],
-                                  ["每周最多", `${config.weekly_minutes} 分钟`],
-                                  ["练习日", config.preferred_weekdays.length ? config.preferred_weekdays.map((day) => `周${"一二三四五六日"[day - 1]}`).join("、") : "未设置"],
-                                ].map(([label, value]) => (
-                                  <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2 last:border-b-0">
-                                    <dt className="flex-none text-12 text-ink-muted">{label}</dt>
-                                    <dd className="m-0 text-right text-12 tabular-nums text-ink-secondary">{value}</dd>
-                                  </div>
-                                ))}
-                              </dl>
-                            ) : null}
+                            {queueItems.length ? (
+                              <Button variant="quiet" size="sm" disabled={busy} onClick={() => selectTab("pending")}>
+                                逐项安排
+                              </Button>
+                            ) : (
+                              <Button variant="secondary" size="sm" asChild>
+                                <Link href="/research/history">去准备任务</Link>
+                              </Button>
+                            )}
                           </div>
+                          {config ? (
+                            <dl className="m-0 mt-4 flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-1.5 border-y border-line-quiet py-2.5">
+                              {[
+                                ["待排", `${queueItems.length} 项 · ${queueMinutes} 分钟`],
+                                ["每天", `${config.daily_minutes} 分钟`],
+                                ["每周", `${config.weekly_minutes} 分钟`],
+                                ["练习日", config.preferred_weekdays.length ? config.preferred_weekdays.map((day) => `周${"一二三四五六日"[day - 1]}`).join(" ") : "未设置"],
+                              ].map(([label, value]) => (
+                                <div key={label} className="flex min-w-0 items-baseline gap-2">
+                                  <dt className="flex-none text-12 text-ink-muted">{label}</dt>
+                                  <dd className="m-0 truncate text-12 tabular-nums text-ink-secondary">{value}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          ) : null}
                           {projectedDays.length ? (
-                            <ol className="m-0 mt-6 list-none border-t border-line p-0">
+                            <ol className="m-0 mt-2 list-none p-0">
                               {projectedDays.map((day) => {
                                 const dayMinutes = day.items.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
-                                  <li key={day.key} className="grid min-w-0 grid-cols-[88px_minmax(0,1fr)_64px] items-start gap-x-6 border-b border-line-quiet py-3">
+                                  <li key={day.key} className="grid min-w-0 grid-cols-[76px_minmax(0,1fr)_56px] items-start gap-x-5 border-b border-line-quiet py-3">
                                     <div className="min-w-0">
                                       <p className="m-0 text-13 font-(--weight-control) text-ink">周{day.label}</p>
                                       <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</p>
                                     </div>
-                                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                                    <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                                       {day.items.map((item) => (
-                                        <li key={item.id} className="text-12 leading-[1.5] text-ink-secondary [overflow-wrap:anywhere]">
-                                          {queueTitle(item)}
+                                        <li key={item.id} className="flex min-w-0 items-baseline gap-2.5">
+                                          <span className="flex-none text-11 text-ink-muted">{item.title.includes(" · ") ? item.title.split(" · ")[0] : "行动"}</span>
+                                          <span className="min-w-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{queueTitle(item)}</span>
                                         </li>
                                       ))}
                                     </ul>

@@ -168,7 +168,7 @@ export default function ScheduleOverview() {
       </li>)}</ul><p className="text-12 tabular-nums text-ink-muted">{tab === "today" ? "今天" : "本周"}安排 {minutes} 分钟 · 已完成 {completed} / {visible.length} 项{visible.length > 4 ? " · 更多行动见准备计划" : ""}</p></> : pendingItems.length ? <div className="my-4 border-y border-line-quiet">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
           <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有排定时间，下面 {pendingItems.length} 项已经写好。</p>
-          <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/preparation?view=${tab}`}>排进日程</Link>
+          <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/preparation?view=pending">排进日程</Link>
         </div>
         <ul className="m-0 list-none p-0">
           {pendingItems.slice(0, 4).map((item) => <li key={item.id} className="flex items-baseline justify-between gap-4 border-t border-line-quiet py-2.5">

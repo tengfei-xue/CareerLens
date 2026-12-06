@@ -209,8 +209,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           { label: resultsOnly ? "成果份数" : "任务记录", value: rows.length, hint: resultsOnly ? "份" : "项" },
           { label: "最近更新", value: rows[0] ? formatPreferenceTime(rows[0].completed_at ?? rows[0].created_at, timezone).slice(5, 10).replace("-", "月") + "日" : "—" },
         ] : undefined}
-        actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
-      {rows.length || hasFilters || loading ? <div className="flex min-w-0 flex-1 flex-col gap-4">
+        actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
+      {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-4">
       <form className="min-w-0" onSubmit={search}>
         <Toolbar className="mb-0 flex-wrap items-center gap-2 border-y border-line py-3 max-md:items-stretch">
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索成果" : "搜索准备任务"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />

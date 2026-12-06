@@ -270,34 +270,15 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <div className="flex flex-1 items-center"><EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState></div> : <div className="grid gap-x-10 gap-y-8 py-6 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)] md:items-start">
-          <div className="min-w-0 max-w-[56ch]">
-            <h2 className="m-0 text-18 leading-[1.35] font-(--weight-section) tracking-[-0.015em] text-ink">还没有收藏的资料</h2>
-            <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，成果里会保留出处。</p>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={() => open(undefined, true)}>添加资料</Button>
-              <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
-              <Button variant="link" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
-            </div>
+        </EmptyState></div> : <div className="min-w-0 max-w-[56ch] py-8">
+          <h2 className="m-0 text-18 leading-[1.35] font-(--weight-section) tracking-[-0.015em] text-ink">还没有收藏的资料</h2>
+          <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，成果里会保留出处。</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button type="button" onClick={() => open(undefined, true)}>添加资料</Button>
+            <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
+            <Button variant="link" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
           </div>
-          <div className="min-w-0 border-t border-line pt-4 md:border-t-0 md:border-l md:pl-8 md:pt-0">
-            <h3 className="m-0 text-12 font-(--weight-control) tracking-[0.06em] text-ink-muted">收藏之后</h3>
-            <ol className="m-0 mt-3 list-none p-0">
-              {[
-                ["在准备方案里选用", "创建准备时勾选这份资料，内容会随任务一起固定版本。"],
-                ["成果里保留出处", "报告引用会指向这份资料的固定版本，不受后续编辑影响。"],
-                ["随时回看与整理", "按分类、类型和标签筛选，不改变历史成果。"],
-              ].map(([title, detail], index) => (
-                <li className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3 last:border-b-0" key={title}>
-                  <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
-                  <div className="min-w-0">
-                    <p className="m-0 text-13 font-(--weight-control) text-ink">{title}</p>
-                    <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
+          <p className="m-0 mt-8 border-t border-line-quiet pt-3 text-12 leading-[1.7] text-ink-muted">收藏的资料会随准备任务固定版本；报告里的引用指向该版本，后续编辑不会改写历史成果。</p>
         </div>) : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 p-4">
           <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>

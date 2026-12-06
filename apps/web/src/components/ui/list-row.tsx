@@ -31,7 +31,7 @@ export function ListRow({
       )}
     >
       {leading ? <div className="flex flex-none items-center pt-0.5">{leading}</div> : null}
-      <div className={cn("min-w-0", !leading && "col-start-1")}>
+      <div className={cn("min-w-0", !leading && "col-span-2 col-start-1")}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <span className="min-w-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{title}</span>
           {meta ? <span className="flex flex-none flex-wrap items-baseline gap-x-2 gap-y-1 text-12 text-ink-muted">{meta}</span> : null}

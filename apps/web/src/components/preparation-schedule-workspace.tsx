@@ -1087,18 +1087,42 @@ export default function PreparationScheduleWorkspace() {
                             )}
                           </div>
                           {config ? (
-                            <dl className="m-0 mt-4 flex min-w-0 flex-wrap items-baseline gap-x-8 gap-y-1.5 border-y border-line-quiet py-2.5">
+                            <dl className="m-0 mt-5 grid min-w-0 grid-cols-[repeat(3,minmax(0,1fr))_auto] divide-x divide-line-quiet border-y border-line-quiet">
                               {[
-                                ["待排", `${queueItems.length} 项 · ${queueMinutes} 分钟`],
-                                ["每天", `${config.daily_minutes} 分钟`],
-                                ["每周", `${config.weekly_minutes} 分钟`],
-                                ["练习日", config.preferred_weekdays.length ? config.preferred_weekdays.map((day) => `周${"一二三四五六日"[day - 1]}`).join(" ") : "未设置"],
-                              ].map(([label, value]) => (
-                                <div key={label} className="flex min-w-0 items-baseline gap-2">
-                                  <dt className="flex-none text-12 text-ink-muted">{label}</dt>
-                                  <dd className="m-0 truncate text-12 tabular-nums text-ink-secondary">{value}</dd>
+                                ["待排", `${queueItems.length}`, "项", `${queueMinutes} 分钟`],
+                                ["每天可投入", `${config.daily_minutes}`, "分钟", null],
+                                ["每周可投入", `${config.weekly_minutes}`, "分钟", null],
+                              ].map(([label, value, unit, note], index) => (
+                                <div key={label} className={index === 0 ? "min-w-0 px-0 py-3" : "min-w-0 px-6 py-3"}>
+                                  <dt className="text-11 tracking-[0.04em] text-ink-muted">{label}</dt>
+                                  <dd className="m-0 mt-1 flex items-baseline gap-1.5">
+                                    <span className="text-20 font-(--weight-section) leading-none tabular-nums text-ink">{value}</span>
+                                    <span className="text-12 text-ink-secondary">{unit}</span>
+                                    {note ? <span className="ml-1 text-12 tabular-nums text-ink-muted">{note}</span> : null}
+                                  </dd>
                                 </div>
                               ))}
+                              <div className="min-w-0 py-3 pl-6">
+                                <dt className="text-11 tracking-[0.04em] text-ink-muted">练习日</dt>
+                                <dd className="m-0 mt-1 flex items-center gap-1">
+                                  {config.preferred_weekdays.length ? (
+                                    [1, 2, 3, 4, 5, 6, 7].map((day) => (
+                                      <span
+                                        key={day}
+                                        className={
+                                          config.preferred_weekdays.includes(day)
+                                            ? "grid size-5 place-items-center rounded-[3px] bg-ink text-11 text-paper"
+                                            : "grid size-5 place-items-center rounded-[3px] text-11 text-ink-muted"
+                                        }
+                                      >
+                                        {"一二三四五六日"[day - 1]}
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="text-12 text-ink-muted">未设置</span>
+                                  )}
+                                </dd>
+                              </div>
                             </dl>
                           ) : null}
                           {projectedDays.length ? (

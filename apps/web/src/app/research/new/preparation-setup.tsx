@@ -22,10 +22,10 @@ const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-4 *:min-w-0";
 const FIELDSET = "m-0 min-w-0 border-0 p-0 pb-5 border-b border-line disabled:opacity-60";
 const LEGEND = "flex items-baseline gap-2 p-0 text-14 font-(--weight-section) text-ink";
 const HINT = "mb-2 mt-0.5 text-12 leading-[1.55] text-ink-muted";
-const CHOICE_GRID = "mt-3 grid grid-cols-2 gap-2 max-md:grid-cols-1";
-const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 rounded-control border border-line bg-paper px-3 py-2.5 has-checked:border-action has-checked:bg-action-tint max-md:min-h-(--touch-min) max-md:items-center";
-const CHOICE_TEXT = "flex min-w-0 flex-col gap-1";
-const CHOICE_INPUT = "mt-1 size-4 flex-none accent-action";
+const CHOICE_GRID = "mt-1 grid grid-cols-1";
+const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 border-b border-line-quiet px-0 py-3 has-checked:text-ink hover:bg-surface-row max-md:min-h-(--touch-min) max-md:items-center";
+const CHOICE_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5";
+const CHOICE_INPUT = "mt-0.5 size-4 flex-none accent-action";
 
 function requestMessage(error: unknown): string {
   if (error instanceof RoleApiError || error instanceof ApiError) {
@@ -262,17 +262,17 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       {receipt?.snapshot.followup_answers?.length ? <p className="m-0 border-l-2 border-l-action pl-3 text-12 leading-[1.6] text-ink-secondary" role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
-      <div className="grid min-w-0 gap-x-10 gap-y-4 min-lg:grid-cols-2 min-lg:items-start">
-      <fieldset className={`${FIELDSET} flex-1`} disabled={saving || Boolean(receipt)}>
+      <div className="grid min-w-0 gap-y-5">
+      <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
         <legend className={LEGEND}>需要哪些产出</legend><p className={HINT}>可多选，至少选择一项。</p>
         <div className={CHOICE_GRID}>{PREPARATION_OUTPUTS.map((item) => <label className={CHOICE} key={item.id}>
           <input className={CHOICE_INPUT} type="checkbox" checked={selected.includes(item.id)} onChange={() => changeDeliverable(item.id)} />
           <span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{item.title}</strong><small className="text-12 leading-[1.45] text-ink-muted">{item.detail}</small></span></label>)}</div>
         {!selected.length ? <p className="m-0 mt-2 text-12 text-danger" role="alert">请至少选择一项产出。</p> : null}
       </fieldset>
-      <fieldset className={`${FIELDSET} flex-1 min-w-0`} disabled={saving || Boolean(receipt)}>
+      <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
         <legend className={LEGEND}>本次任务时长上限</legend><p className={HINT}>单次任务的执行时间上限。</p>
-        <div className={CHOICE_GRID}>{([600, 1200] as const).map((seconds) => <label className={CHOICE} key={seconds}>
+        <div className="mt-1 grid grid-cols-2 gap-x-6 max-md:grid-cols-1">{([600, 1200] as const).map((seconds) => <label className={CHOICE} key={seconds}>
           <input className={CHOICE_INPUT} type="radio" name="duration" checked={duration === seconds} onChange={() => {
             durationChosen.current = true; identity.current = null; setDuration(seconds); setError(null); remember(selected, seconds, null);
           }} /><span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong><small className="text-12 leading-[1.45] text-ink-muted">{seconds === 600 ? "较短任务" : "较长任务"}</small></span></label>)}</div>

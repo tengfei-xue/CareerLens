@@ -415,11 +415,14 @@ export default function MemoryPage() {
                           </div>
                         ) : null}
                       </>}
-                      actions={<RowActions>
-                        <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => edit(item)}>纠正事实</Button>
-                        <Button variant="link" type="button" disabled={busy || item.status === "invalidated"} onClick={() => setDecision({ fact: item, action: "invalidate" })}>使其失效</Button>
-                        <Button variant="link" type="button" className="text-danger hover:text-danger" disabled={busy} onClick={() => setDecision({ fact: item, action: "delete" })}>删除正文</Button>
-                      </RowActions>}
+                      actions={<details className="group relative">
+                        <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-control border border-line-strong px-3 text-12 font-(--weight-control) text-ink [&::-webkit-details-marker]:hidden">管理</summary>
+                        <div className="absolute right-0 z-10 mt-1 flex min-w-32 flex-col border border-line bg-paper p-1 shadow-md">
+                          <button type="button" className="cursor-pointer px-3 py-2 text-left text-12 text-ink hover:bg-surface-row disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); edit(item); }}>纠正事实</button>
+                          <button type="button" className="cursor-pointer px-3 py-2 text-left text-12 text-ink hover:bg-surface-row disabled:opacity-50" disabled={busy || item.status === "invalidated"} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setDecision({ fact: item, action: "invalidate" }); }}>使其失效</button>
+                          <button type="button" className="cursor-pointer px-3 py-2 text-left text-12 text-danger hover:bg-surface-row disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setDecision({ fact: item, action: "delete" }); }}>删除正文</button>
+                        </div>
+                      </details>}
                     />
                   );
                 })}

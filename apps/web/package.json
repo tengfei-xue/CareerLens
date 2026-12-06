@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test scripts/run-tests.test.mjs && node scripts/run-tests.mjs",
     "verify:page": "node scripts/verify-page.mjs",
-    "capture:pages": "node scripts/capture-pages.mjs"
+    "capture:pages": "node scripts/capture-pages.mjs",
+    "audit:layout": "node scripts/audit-layout.mjs"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "1.4.1",

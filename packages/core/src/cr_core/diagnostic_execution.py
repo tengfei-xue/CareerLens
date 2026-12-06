@@ -26,6 +26,7 @@ from cr_core.diagnostic import (
 from cr_core.diagnostic_grounding import grounded_relation
 
 _BULLET_RE = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s*")
+_TITLE_LINE = re.compile(r"^\s*(?:岗位|职位|岗位名称|职位名称|job\s*title)\s*[:：]", re.I)
 _REQUIRED = re.compile(
     r"\b(required|must|mandatory|need to|minimum)\b|必须|要求|必备|任职资格", re.I
 )
@@ -105,6 +106,8 @@ def extract_requirements(snapshot: InputSnapshot) -> RequirementReview:
         line_start = text.find(raw_line, cursor)
         cursor = line_start + len(raw_line)
         normalized = _BULLET_RE.sub("", raw_line).strip()
+        if not requirements and _TITLE_LINE.match(normalized):
+            continue
         if not normalized or normalized.casefold().rstrip(":：") in {
             "requirements",
             "responsibilities",
@@ -147,7 +150,7 @@ def extract_requirements(snapshot: InputSnapshot) -> RequirementReview:
         )
     outcome = ("partial" if truncated else "complete") if requirements else "blocked"
     note = (
-        "每条非空 JD 要求行已保留原文定位；类别不明确的条目标记为 ambiguous。"
+        "每条非空 JD 要求行已保留原文定位；类别不明确的条目会标记为待确认。"
         if requirements
         else "JD 没有可供审查的非空要求行。"
     )

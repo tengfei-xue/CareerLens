@@ -354,11 +354,11 @@ export default function MemoryPage() {
 
       {!disabled ? (
         <>
-          <div className="grid min-w-0 flex-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className={`grid min-w-0 flex-1 items-start gap-x-12 gap-y-8 ${facts.length ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
           <div className="flex min-w-0 flex-col gap-6">
           {suggestionsPanel}
           </div>
-          <aside className="flex min-w-0 flex-col gap-6 lg:border-l lg:border-line lg:pl-8" aria-label="已确认的记忆">
+          <aside className={`flex min-w-0 flex-col gap-6 ${facts.length ? "lg:border-l lg:border-line lg:pl-8" : ""}`} aria-label="已确认的记忆">
           <Surface labelledBy="memory-facts-heading">
             <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
               note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}
@@ -373,7 +373,14 @@ export default function MemoryPage() {
             <div className="pt-1">
               {busy && !loaded ? <LoadingRegion label="正在读取记忆事实…" /> : null}
               {!loaded && !busy ? <ErrorNotice>暂时无法读取已保存的记忆，请刷新资料后重试。</ErrorNotice> : null}
-              {loaded && !facts.length && !busy ? <EmptyState title="还没有保存的背景事实">保存一条你确认过的经历后，它会显示在这里。</EmptyState> : null}
+              {loaded && !facts.length && !busy ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line-quiet py-3">
+                  <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
+                    <span className="text-ink">还没有保存的背景事实。</span> 从左侧审核建议，或手动添加一条。
+                  </p>
+                  <Button variant="secondary" size="sm" type="button" onClick={() => { reset(); setEditorOpen(true); }}>手动添加</Button>
+                </div>
+              ) : null}
               <div className="m-0 flex min-w-0 flex-col p-0" role="list">
                 {facts.map((item) => {
                   const state = factState(item);

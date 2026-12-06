@@ -23,7 +23,7 @@ const positionView: Record<string, { label: string; tone: StatusTone }> = {
   evidence_gap: { label: "暂无证据", tone: "red" },
   no_relevant_fact: { label: "暂无证据", tone: "red" },
   requirement_ambiguous: { label: "要求不明确", tone: "gray" },
-  unclear_user_claim: { label: "实践深度不明", tone: "amber" },
+  unclear_user_claim: { label: "需要你确认", tone: "amber" },
   conflicting_evidence: { label: "材料冲突", tone: "red" },
   conflicting_facts: { label: "材料冲突", tone: "red" },
 };
@@ -60,6 +60,16 @@ const priorityLabels: Record<string, string> = {
   constraint: "岗位条件",
   unspecified: "未说明",
 };
+const unknownLabels: Record<string, string> = {
+  category_and_scope_unclear: "无法判断属于哪类要求，适用范围也不明确",
+  requirement_text_exceeds_display_bound_read_original_quote: "要求原文过长，已截断显示，请对照下方原文核对",
+};
+function unknownText(code: string) {
+  return unknownLabels[code] ?? "需要你判断这条要求的含义";
+}
+function coverageText(note: string) {
+  return note.replace(/ambiguous/gi, "待确认");
+}
 
 const ITEM = "min-w-0 border-t border-line-quiet py-4 first:border-t-0 first:pt-4";
 const ITEM_HEAD = "flex flex-wrap items-start justify-between gap-x-4 gap-y-2";
@@ -122,7 +132,7 @@ export default function DiagnosticSessionPage() {
     <PageHeader
       eyebrow={<Link className="text-ink-muted no-underline hover:text-action" href="/diagnostics">返回岗位诊断</Link>}
       title={session.snapshot.request.job.title}
-      subtitle={session.review.coverage_note}
+      subtitle={coverageText(session.review.coverage_note)}
       actions={<>
         <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} />
         {stale ? <Button variant="secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</Button> : null}
@@ -148,7 +158,7 @@ export default function DiagnosticSessionPage() {
             <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1"><div className="field"><label htmlFor={req.requirement_id + "-category"}>类别</label><select id={req.requirement_id + "-category"} value={value.category} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], category: e.target.value } }))}>{categories.map(x => <option key={x} value={x}>{categoryLabels[x]}</option>)}</select></div>
               <div className="field"><label htmlFor={req.requirement_id + "-priority"}>优先级</label><select id={req.requirement_id + "-priority"} value={value.priority} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], priority: e.target.value } }))}>{priorities.map(x => <option key={x} value={x}>{priorityLabels[x]}</option>)}</select></div></div>
             <label className={CHECK}><input type="checkbox" checked={value.decision === "excluded"} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], decision: e.target.checked ? "excluded" : "accepted", exclusion_reason: e.target.checked ? "用户审阅后排除该项" : null } }))} />排除该要求</label>
-            {value.extraction_status !== "extracted" && <p className="notice">此项保留语义不确定性：{req.unknowns.join("；")}</p>}
+            {value.extraction_status !== "extracted" && <p className="notice">此项保留语义不确定性：{req.unknowns.map(unknownText).join("；")}</p>}
           </fieldset>
           </details>
         </article>;
@@ -172,7 +182,7 @@ export default function DiagnosticSessionPage() {
           const finding = result.findings.find(f => f.requirement_id === req.requirement_id);
           const facts = new Map(result.snapshot.request.facts.map(f => [f.fact_id, f]));
           const evidence = new Map(result.personal_evidence.map(e => [e.evidence_id, e.fact_id]));
-          const position = positionView[finding?.position ?? ""] ?? { label: positions[finding?.position ?? ""] ?? finding?.position ?? "待确认", tone: "gray" as StatusTone };
+          const position = positionView[assessment?.relation ?? ""] ?? positionView[finding?.position ?? ""] ?? { label: positions[finding?.position ?? ""] ?? finding?.position ?? "待确认", tone: "gray" as StatusTone };
           return <article className={ITEM} id={req.requirement_id} key={req.requirement_id}>
             <div className={ITEM_HEAD}>
               <h3 className="m-0 text-15 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{req.normalized_text}</h3>

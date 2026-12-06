@@ -207,7 +207,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         stats={rows.length ? [
           { label: resultsOnly ? "准备目标" : "准备目标", value: resultsOnly ? allResultGroups.length : new Set(rows.map((row) => `${row.role_title ?? ""}\u0000${row.goal.trim()}`)).size, hint: "个" },
           { label: resultsOnly ? "成果份数" : "任务记录", value: rows.length, hint: resultsOnly ? "份" : "项" },
-          { label: "最近更新", value: rows[0] ? formatPreferenceTime(rows[0].completed_at ?? rows[0].created_at, timezone).slice(5, 10) : "—", hint: "日期" },
+          { label: "最近更新", value: rows[0] ? formatPreferenceTime(rows[0].completed_at ?? rows[0].created_at, timezone).slice(5, 10).replace("-", "月") + "日" : "—" },
         ] : undefined}
         actions={rows.length || hasFilters || loading ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading ? <div className="flex min-w-0 flex-1 flex-col gap-4">

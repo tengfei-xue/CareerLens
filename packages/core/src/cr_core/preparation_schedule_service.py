@@ -129,6 +129,41 @@ def _availability(row: PreparationSchedule | None) -> Availability | None:
     )
 
 
+def _user_touched(item: StoredItem) -> bool:
+    # `scheduled_date` alone is not a user decision: planning writes it onto
+    # untouched suggestions, so only explicit overrides and closed states count.
+    return item.status in {"accepted", "completed", "skipped"} or item.user_override
+
+
+def _collapse_duplicate_focus_items(items: list[StoredItem]) -> tuple[list[StoredItem], int]:
+    """Keep one row per role requirement, tombstoning only untouched copies.
+
+    Suggestions used to be keyed by report, so an older schedule can hold
+    several copies of the same requirement. Rows the user acted on are never
+    dropped; only plain suggestions lose their duplicate.
+    """
+    groups: dict[tuple, list[int]] = {}
+    for index, item in enumerate(items):
+        if item.status == "removed" or item.focus is None:
+            continue
+        key = (item.focus.role_id, item.focus.requirement_sha256, item.title.split(" · ")[0])
+        groups.setdefault(key, []).append(index)
+    collapsed: list[StoredItem] = []
+    dropped = 0
+    for index, item in enumerate(items):
+        duplicates = groups.get(
+            (item.focus.role_id, item.focus.requirement_sha256, item.title.split(" · ")[0])
+        ) if item.focus is not None and item.status != "removed" else None
+        if duplicates and len(duplicates) > 1 and not _user_touched(item):
+            keeper = min(duplicates, key=lambda position: (not _user_touched(items[position]), position))
+            if keeper != index:
+                collapsed.append(item.model_copy(update={"status": "removed"}))
+                dropped += 1
+                continue
+        collapsed.append(item)
+    return collapsed, dropped
+
+
 def _view(row: PreparationSchedule | None, now: datetime) -> dict:
     available = _availability(row)
     items = _items(row)
@@ -463,9 +498,14 @@ def import_report_actions(
                     )
                 )
                 item_by_id[additions[-1].id] = additions[-1]
-        if not additions and not backfilled:
-            return {**_view(row, datetime.now(timezone.utc)), "imported_count": 0}
         saved_items = [item_by_id.get(item.id, item) for item in items]
         saved_items.extend(additions)
+        saved_items, collapsed = _collapse_duplicate_focus_items(saved_items)
+        if not additions and not backfilled and not collapsed:
+            return {**_view(row, datetime.now(timezone.utc)), "imported_count": 0}
         row = _save(session, identity, row, saved_items, _availability(row))
-        return {**_view(row, datetime.now(timezone.utc)), "imported_count": len(additions)}
+        return {
+            **_view(row, datetime.now(timezone.utc)),
+            "imported_count": len(additions),
+            "collapsed_count": collapsed,
+        }

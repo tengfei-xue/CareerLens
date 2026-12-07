@@ -408,12 +408,23 @@ def import_report_actions(
         items = _items(row)
         prior_report_items = [item for item in items if item.source_task_id == payload.task_id]
         item_by_id = {item.id: item for item in items}
+        # A role requirement is one piece of practice, no matter how many
+        # reports restate it. Only the section kind separates the actions.
+        item_by_focus = {
+            (item.focus.role_id, item.focus.requirement_sha256, item.title.split(" · ")[0]): item
+            for item in items
+            if item.focus is not None
+        }
         additions = []
         backfilled = []
         for section in preparation.sections:
             for focus in section.items:
                 key = f"{section.kind}:{focus.requirement_line}"
                 item_id = uuid5(payload.task_id, key)
+                focus_reference = FocusReference(
+                    role_id=role_id,
+                    requirement_sha256=requirement_sha256(focus.requirement),
+                )
                 # The frozen task owns the recommendation across report revisions.
                 # Recognize old report-based IDs too, including removal tombstones.
                 existing_item = item_by_id.get(item_id)
@@ -427,10 +438,10 @@ def import_report_actions(
                         ),
                         None,
                     )
-                focus_reference = FocusReference(
-                    role_id=role_id,
-                    requirement_sha256=requirement_sha256(focus.requirement),
-                )
+                if existing_item is None:
+                    existing_item = item_by_focus.get(
+                        (role_id, focus_reference.requirement_sha256, labels[section.kind])
+                    )
                 if existing_item is not None:
                     if existing_item.focus is None:
                         upgraded = existing_item.model_copy(update={"focus": focus_reference})

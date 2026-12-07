@@ -110,11 +110,11 @@ export default function SettingsPage() {
       {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
       {saved ? (
         <form className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
-          <div className="grid min-w-0 gap-6 min-lg:grid-cols-[minmax(0,1fr)_296px] min-lg:items-start">
           <div className="flex min-w-0 flex-col gap-5">
           <Surface labelledBy="defaults-heading">
-            <SurfaceHead id="defaults-heading" title="准备默认" note="只影响之后创建的任务，不修改已有任务。"
+            <SurfaceHead id="defaults-heading" title="准备默认"
               action={<>
+                <span className={"mr-2 self-center text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{saveState}</span>
                 <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
                 <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
               </>} />
@@ -124,68 +124,39 @@ export default function SettingsPage() {
                 <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
                   {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}
                 </fieldset>
-                <p className={HINT}>每周学习时间请在<Link href="/preparation">准备计划</Link>安排。</p>
+                <p className={HINT}>每周学习时间请在<Link href="/preparation">练习安排</Link>安排。</p>
               </div>
               <label className={FIELD_LABEL} htmlFor="display-timezone">时区</label>
               <div className="min-w-0">
                 <select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select>
                 <p className={HINT + " tabular-nums"}>当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p>
-                <p className={HINT}>保存后用于准备任务与成果列表的日期显示。</p>
+                <p className={HINT}>保存后用于面试准备与报告列表的日期显示。</p>
               </div>
             </div>
           </Surface>
           <Surface labelledBy="notifications-heading">
-            <SurfaceHead id="notifications-heading" title="提醒与更新" note="勾选后待办显示在工作台，不发送站外通知。" />
+            <SurfaceHead id="notifications-heading" title="提醒与更新" />
             <div className={FIELD}>
               <span className={FIELD_LABEL} id="task-reminders-label">任务提醒</span>
               <div className="min-w-0">
                 <fieldset className={CHECKBOX_GROUP} aria-labelledby="task-reminders-label" aria-describedby="task-reminders-hint" disabled={saving || loading}>
                   <label><input type="checkbox" checked={draftReminders.questions} onChange={(event) => changeReminder("questions", event.target.checked)} />需要我补充信息</label>
-                  <label><input type="checkbox" checked={draftReminders.results} onChange={(event) => changeReminder("results", event.target.checked)} />准备成果已生成</label>
+                  <label><input type="checkbox" checked={draftReminders.results} onChange={(event) => changeReminder("results", event.target.checked)} />面试报告已生成</label>
                   <label><input type="checkbox" checked={draftReminders.interrupted} onChange={(event) => changeReminder("interrupted", event.target.checked)} />任务中断</label>
                 </fieldset>
-                <p className={HINT} id="task-reminders-hint">相关待办会显示在<Link href="/">工作台</Link>。</p>
+                <p className={HINT} id="task-reminders-hint">相关待办会显示在<Link href="/">首页</Link>。</p>
               </div>
               <span className={FIELD_LABEL} id="learning-updates-label">学习资料更新</span>
               <div className="min-w-0">
                 <fieldset className={CHECKBOX_GROUP} aria-labelledby="learning-updates-label" aria-describedby="learning-updates-hint" disabled={saving || loading}>
                   <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查学习资料</label>
-                  <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在工作台提醒</label>
+                  <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在首页提醒</label>
                 </fieldset>
                 <p className={HINT} id="learning-updates-hint">启用后，系统会从最近保存的有效岗位提取一个技术方向，定期检查 GitHub 公开仓库。只发送技术关键词，不发送简历或完整岗位文本。</p>
-                <p className={HINT}>你也可以继续在<Link href="/sources">学习资料</Link>手动查找、保存资料并管理成果引用。</p>
+                <p className={HINT}>你也可以继续在<Link href="/sources">学习资料</Link>手动查找、保存资料并管理报告引用。</p>
               </div>
             </div>
           </Surface>
-          </div>
-          <aside className="grid min-w-0 content-start gap-4 min-lg:sticky min-lg:top-[calc(var(--topbar-height)+24px)]" aria-label="当前设置状态">
-            <Surface labelledBy="settings-state-heading">
-              <SurfaceHead id="settings-state-heading" title="当前状态" />
-              <dl className="m-0 grid gap-0 px-5 py-2 text-13 max-md:px-4">
-                <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
-                  <dt className="m-0 text-ink-muted">保存状态</dt>
-                  <dd className={"m-0 max-w-[60%] text-right " + (dirty ? "text-warning" : "text-ink")}>{saveState}</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
-                  <dt className="m-0 text-ink-muted">单次时长</dt>
-                  <dd className="m-0 tabular-nums text-ink">{draft.time_budget_seconds / 60} 分钟</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet py-2.5">
-                  <dt className="m-0 text-ink-muted">时区</dt>
-                  <dd className="m-0 text-right text-ink">{TIMEZONES.find((zone) => zone.value === draft.timezone)?.label ?? draft.timezone}</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="m-0 text-ink-muted">上次保存</dt>
-                  <dd className="m-0 text-right tabular-nums text-ink-secondary">{saved.updated_at ? formatPreferenceTime(saved.updated_at, saved.timezone) : "尚未保存"}</dd>
-                </div>
-              </dl>
-              <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-12 leading-[1.6] text-ink-muted max-md:px-4" role="status">{notice || "修改后点「保存偏好」生效。"}</p>
-            </Surface>
-            <Surface labelledBy="settings-scope-heading">
-              <SurfaceHead id="settings-scope-heading" title="改动范围" />
-              <p className="m-0 px-5 py-3 text-12 leading-[1.7] text-ink-secondary max-md:px-4">这些偏好只影响之后创建的准备任务。已提交或进行中的任务保持原有设置，不会因为这里的改动重新执行。</p>
-            </Surface>
-          </aside>
           </div>
           <footer className={RELATED}>
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-12 text-ink-muted">

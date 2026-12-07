@@ -24,7 +24,29 @@ function dayLabel(value: string | null): string {
   return value ?? "未安排";
 }
 
-export default function ScheduleOverview() {
+function WeekBars({ days }: { days: { key: string; label: string; minutes: number; count: number; isToday: boolean }[] }) {
+  const max = Math.max(...days.map((day) => day.minutes), 1);
+  return (
+    <ol className="m-0 mt-4 grid list-none grid-cols-7 items-end gap-1.5 p-0">
+      {days.map((day) => (
+        <li key={day.key} className="flex min-w-0 flex-col items-center gap-1" title={`周${day.label} · ${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}>
+          <span className={`text-11 tabular-nums ${day.count ? (day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary") : "text-ink-muted"}`}>
+            {day.count ? day.minutes : "—"}
+          </span>
+          <span className="flex h-12 w-full max-w-8 items-end overflow-hidden rounded-[3px] bg-surface-muted">
+            <span
+              className={`block w-full rounded-[3px] ${day.isToday ? "bg-action" : "bg-action/25"}`}
+              style={{ height: day.count ? `${Math.max(10, Math.round((day.minutes / max) * 100))}%` : 0 }}
+            />
+          </span>
+          <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>{day.isToday ? "今" : day.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export default function ScheduleOverview({ part = "all", compact = false, agenda = false }: { part?: "all" | "items" | "week" | "pending"; compact?: boolean; agenda?: boolean }) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -46,7 +68,7 @@ export default function ScheduleOverview() {
         const next = await fetchSchedule();
         if (!disposed) { setSchedule(next); setError(""); }
       } catch {
-        if (!disposed) setError("准备安排未能更新，请重新读取。");
+        if (!disposed) setError("练习安排未能更新，请重新读取。");
       } finally { inFlight = false; }
     }
     void refresh();
@@ -84,7 +106,7 @@ export default function ScheduleOverview() {
             setNotice("练习进展已记录，剩余安排无需调整。");
           }
         } catch {
-          setError("进展已记录，但未能生成后续安排建议。可前往准备计划重新预览。");
+          setError("进展已记录，但未能生成后续安排建议。可前往练习安排重新预览。");
         }
       } else {
         setNotice("练习进展已记录。设置可投入时间后可预览后续安排。");
@@ -103,7 +125,7 @@ export default function ScheduleOverview() {
       const next = await applySchedule(preview);
       setSchedule(next);
       setPreview(null);
-      setNotice("剩余准备安排已更新。");
+      setNotice("练习安排已更新。");
     } catch {
       setPreview(null);
       setError("安排未能确认更新。请重新读取计划，核对最新状态后再操作。");
@@ -144,21 +166,21 @@ export default function ScheduleOverview() {
   const weekCount = weekDays.reduce((sum, day) => sum + day.count, 0);
   const weekMinutes = weekDays.reduce((sum, day) => sum + day.minutes, 0);
   return <div className="min-w-0 [&_p]:leading-[1.7]">
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
-      <div className={segmentedGroupClass} role="tablist" aria-label="准备安排时间范围" onKeyDown={(event) => {
+    {!compact && (part === "all" || part === "items") ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-2">
+      <div className={segmentedGroupClass} role="tablist" aria-label="练习安排时间范围" onKeyDown={(event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? "today" : event.key === "End" ? "week" : tab === "today" ? "week" : "today";
       setTab(next); event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next === "today" ? 0 : 1]?.focus();
     }}>{[["today", "今天"], ["week", "本周"]].map(([value, label]) => <button key={value} id={`overview-schedule-${value}`} className={segmentedItemClass(tab === value, "cursor-pointer")} role="tab" tabIndex={tab === value ? 0 : -1} aria-selected={tab === value} aria-controls="overview-schedule-actions" onClick={() => setTab(value!)}>{label}</button>)}</div>
       {pending && !visible.length ? <Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=pending">{pending} 项待安排<Icon name="chevron" size={11} /></Link> : null}
-    </div>
-    {error ? <p role="alert" className="m-0 border-b border-line-quiet px-5 py-3 text-13">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-13 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
-    {notice ? <p className="m-0 border-b border-line-quiet px-5 py-2.5 text-12 text-ink-muted" role="status">{notice}</p> : null}
-    {!schedule && !error ? <LoadingRegion label="正在读取准备安排…" /> : null}
+    </div> : null}
+    {error ? <p role="alert" className="m-0 px-5 py-3 text-13">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-13 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
+    {notice ? <p className="m-0 px-5 py-2.5 text-12 text-ink-muted" role="status">{notice}</p> : null}
+    {!schedule && !error ? <LoadingRegion label="正在读取练习安排…" /> : null}
     {schedule ? <div id="overview-schedule-actions" role="tabpanel" aria-labelledby={`overview-schedule-${tab}`} className="grid min-w-0">
-      <div className="min-w-0">
-      {visible.length ? <><ul className="m-0 list-none p-0">{visible.slice(0, 4).map((item) => <li key={item.id} className="flex min-w-0 items-start gap-4 border-b border-line-quiet px-5 py-4 last:border-b-0">
+      {part === "all" || part === "items" ? <div className="min-w-0">
+      {visible.length ? <><ul className="m-0 list-none p-0">{visible.slice(0, compact ? 3 : 4).map((item) => <li key={item.id} className={`flex min-w-0 items-start gap-4 py-3.5 [&+&]:border-t [&+&]:border-line-quiet ${compact ? "" : "px-5"}`}>
         <span className={`mt-0.5 inline-flex w-[68px] flex-none items-center justify-center gap-1.5 rounded-[6px] px-2 py-0.5 text-12 font-(--weight-control) leading-[1.5] whitespace-nowrap ${item.status === "completed" ? "bg-success-tint text-success" : "bg-neutral-tint text-neutral"}`}>{statusLabels[item.status]}</span>
         <div className="min-w-0 flex-1">
           <Link href={`/preparation?view=${tab}`} className="block text-14 leading-[1.5] font-(--weight-control) text-ink no-underline hover:text-action [overflow-wrap:anywhere]">{item.title}</Link>
@@ -186,38 +208,52 @@ export default function ScheduleOverview() {
         </ul>
         {pendingItems.length > 4 ? <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-12 text-ink-muted">其余 {pendingItems.length - 4} 项同样待安排。</p> : null}
       </div> : <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet px-5 py-4">
-        <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有安排。可从成果加入建议，再根据时间安排练习。</p>
+        <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有安排。可从面试报告加入建议，再根据时间安排练习。</p>
         <div className="flex flex-wrap gap-x-5 gap-y-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link></div>
       </div>}
-      </div>
-      {weekCount || pendingItems.length ? <div className="min-w-0 border-t border-line-quiet px-5 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="m-0 text-12 font-(--weight-control) text-ink-secondary">
-            本周节奏
-            {weekCount ? (
-              <span className="ml-2 font-normal tabular-nums text-ink-muted">
-                {`${weekCount} 项 · ${weekMinutes} 分钟`}
-                {schedule.availability ? ` / 可投入 ${schedule.availability.weekly_minutes} 分钟` : ""}
-              </span>
-            ) : null}
-            {visible.length ? (
-              <span className="ml-2 font-normal tabular-nums text-ink-muted">{`· 今天已完成 ${completed} / ${visible.length}`}</span>
-            ) : null}
-          </h3>
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            {pendingItems.length ? (
-              <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/preparation?view=pending">
-                {pendingItems.length} 项待安排
-              </Link>
-            ) : null}
-            <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/preparation?view=${tab}`}>查看与调整</Link>
+      </div> : null}
+      {part === "pending" && pendingItems.length ? <ul className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 lg:grid-cols-2">
+        {pendingItems.slice(0, 6).map((item) => <li key={item.id} className="flex items-baseline justify-between gap-4 border-b border-line-quiet px-5 py-3 last:border-b-0">
+          <span className="min-w-0 truncate text-13 text-ink">{item.title}</span>
+          <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
+        </li>)}
+      </ul> : null}
+      {part === "week" && !weekCount && !pendingItems.length ? <p className="m-0 px-5 py-6 text-13 leading-[1.6] text-ink-muted">本周还没有排定练习。</p> : null}
+      {!compact && (part === "all" || part === "week") && (weekCount || pendingItems.length) ? <div className={part === "week" ? "min-w-0 py-4" : "min-w-0 border-t border-line-quiet px-5 py-3"}>
+        {part === "week" ? (
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className="m-0 text-13 tabular-nums text-ink-secondary">{weekCount ? `已排 ${weekCount} 项 · ${weekMinutes} 分钟` : "本周还没有排定练习。"}</p>
+            {pendingItems.length ? <Link className="text-12 text-action no-underline hover:underline" href="/preparation?view=pending">{pendingItems.length} 项待安排</Link> : null}
           </div>
-        </div>
-        {weekCount ? <ol className="m-0 mt-2.5 grid max-w-[520px] list-none grid-cols-7 gap-1 p-0">
-          {weekDays.map((day) => <li key={day.key} className={`flex min-w-0 flex-col items-center gap-0.5 rounded-[6px] py-1 ${day.isToday ? "bg-action-tint" : ""}`}>
-            <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-action" : "text-ink-muted"}`}>{day.isToday ? "今天" : `周${day.label}`}</span>
-            <span className={`text-12 tabular-nums ${day.count ? (day.isToday ? "font-(--weight-section) text-action" : "text-ink") : "text-ink-muted"}`}>{day.count ? `${day.minutes} 分` : "—"}</span>
-          </li>)}
+        ) : (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 className="m-0 text-12 font-(--weight-control) text-ink-secondary">本周节奏</h3>
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              {pendingItems.length ? (
+                <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/preparation?view=pending">
+                  {pendingItems.length} 项待安排
+                </Link>
+              ) : null}
+              <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/preparation?view=${tab}`}>查看与调整</Link>
+            </div>
+          </div>
+        )}
+        {part === "all" && weekCount ? <p className="m-0 mt-1 text-12 tabular-nums text-ink-muted">
+          {`已排 ${weekCount} 项 · ${weekMinutes} 分钟`}
+          {schedule.availability ? ` · 可投入 ${schedule.availability.weekly_minutes} 分钟` : ""}
+          {visible.length ? ` · 今天已完成 ${completed} / ${visible.length}` : ""}
+        </p> : null}
+        {part === "week" && schedule.availability ? <p className="m-0 mt-1 text-12 tabular-nums text-ink-muted">
+          {`可投入 ${schedule.availability.weekly_minutes} 分钟${visible.length ? ` · 今天已完成 ${completed} / ${visible.length}` : ""}`}
+        </p> : null}
+        {weekCount ? <WeekBars days={weekDays} /> : null}
+        {agenda && weekCount ? <ol className="m-0 mt-4 grid list-none gap-0 border-t border-line-quiet p-0">
+          {weekDays.filter((day) => day.count).map((day) => {
+            return <li key={day.key} className="flex min-w-0 items-baseline justify-between gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">
+              <span className={`text-12 tabular-nums ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary"}`}>{day.isToday ? "今天" : `周${day.label}`}</span>
+              <span className="text-12 tabular-nums text-ink-muted">{day.count} 项 · {day.minutes} 分钟</span>
+            </li>;
+          })}
         </ol> : null}
       </div> : null}
     </div> : null}
@@ -226,8 +262,8 @@ export default function ScheduleOverview() {
       <label className="flex flex-col gap-1 min-w-0"><span id="overview-completion-note">练习收获或复盘（选填）</span><textarea aria-labelledby="overview-completion-note" className="w-full min-w-0 min-h-28 py-2 px-2 rounded-control border border-line-strong bg-paper text-ink text-13 leading-normal resize-y outline-0 focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" maxLength={1000} value={completionNote} onChange={(event) => setCompletionNote(event.target.value)} /></label>
       {error ? <p role="alert">{error}</p> : null}
     </ConfirmDialog>
-    <ConfirmDialog open={!!preview} title="剩余准备安排建议" confirmLabel="确认更新安排" cancelLabel="先保留当前安排" busy={busy} onClose={() => setPreview(null)} onConfirm={() => void applyPreview()}>
-      <p className="m-0">练习进展已保存。下面只是日期建议，确认后才会更新；已接受和手动调整的项目会保留。</p>
+    <ConfirmDialog open={!!preview} title="调整练习日期" confirmLabel="确认更新安排" cancelLabel="保留当前安排" busy={busy} onClose={() => setPreview(null)} onConfirm={() => void applyPreview()}>
+      <p className="m-0">练习进展已保存。下面是日期建议，确认后才会更新；已接受和手动调整的项目会保留。</p>
       {preview ? (
         <dl className="m-0 mt-3 grid grid-cols-3 gap-2 rounded-[10px] bg-surface-muted px-3 py-2.5 text-12">
           <div><dt className="text-ink-muted">调整</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.changes.length} 项</dd></div>
@@ -248,7 +284,7 @@ export default function ScheduleOverview() {
       ) : null}
       {preview?.unscheduled.length ? (
         <p className="m-0 mt-3 text-12 leading-[1.6] text-ink-muted">
-          还有 {preview.unscheduled.length} 项在准备期内排不下，会保留在准备计划里，可单独安排或延后。
+          还有 {preview.unscheduled.length} 项在准备期内排不下，会保留在练习安排里，可单独安排或延后。
         </p>
       ) : null}
       {preview?.conflicts.length ? (

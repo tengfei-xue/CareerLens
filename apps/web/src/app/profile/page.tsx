@@ -186,7 +186,7 @@ export default function ProfilePage({ searchParams }: {
                     <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(null, group.id)} disabled={!draft}><Icon name="plus" size={14} /> 添加{group.label}</Button>
                   </div>
                   {list.length === 0
-                    ? <p className="m-0 mt-2 max-w-[70ch] text-13 leading-[1.65] text-ink-muted">还没有{group.label}。写清楚做了什么、解决了什么问题，岗位对照会更准。</p>
+                    ? <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-muted">还没有{group.label}。</p>
                     : <div className="flex min-w-0 flex-col">{list.map((item) => <article className="min-w-0 border-b border-line-quiet py-3 last:border-b-0" key={item.id}>
                       <div className="flex min-w-0 items-baseline justify-between gap-4">
                         <div className="min-w-0">

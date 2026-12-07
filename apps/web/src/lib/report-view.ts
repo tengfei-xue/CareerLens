@@ -51,7 +51,7 @@ const PREPARATION_RESULT_HEADING = "flex items-baseline justify-between gap-4 bo
 const PREPARATION_ITEMS = "m-0 grid list-none grid-cols-1 p-0";
 const PREPARATION_ITEM = "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line-quiet py-3 last:border-b-0 [overflow-wrap:anywhere]";
 const EXPRESSION_ITEM = "border-b border-line-quiet py-4 [overflow-wrap:anywhere]";
-const EXPRESSION_LIST = "m-0 grid list-none grid-cols-1 gap-x-10 p-0 lg:grid-cols-3 [&>li]:border-b [&>li]:border-line-quiet [&>li]:last:border-b-0 lg:[&>li]:border-b-0 lg:[&>li]:border-l lg:[&>li]:border-line lg:[&>li]:pl-6 lg:[&>li]:first:border-l-0 lg:[&>li]:first:pl-0";
+const EXPRESSION_LIST = "m-0 grid list-none grid-cols-1 border-t border-line-quiet p-0 [&>li]:border-b [&>li]:border-line-quiet";
 const PREPARATION_REQUIREMENT = "flex min-w-0 items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
 const PREPARATION_LINE = "text-12 text-ink-secondary tabular-nums";
 const PREPARATION_BACKGROUND = "shrink-0 text-11 text-ink-muted max-md:ml-8";
@@ -122,8 +122,8 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
       createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-quiet pb-2" },
         createElement("h2", { className: "m-0 text-20 font-(--weight-section) leading-[1.25] tracking-[-0.02em] text-ink" }, "尚未确认"),
         createElement("span", { className: "text-12 tabular-nums text-ink-muted" }, `${unknowns.length} 项`)),
-      createElement("p", { className: "mt-2 mb-0 max-w-[76ch] text-13 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]" }, "以下内容没有找到足够依据。暂未提到不代表你不会，建议补充背景或进一步核对。"),
-      createElement("ol", { className: "m-0 mt-1 grid list-none grid-cols-1 gap-x-10 p-0 xl:grid-cols-2 [&>li]:grid [&>li]:grid-cols-[2rem_minmax(0,1fr)] [&>li]:gap-x-2 [&>li]:border-b [&>li]:border-line-quiet [&>li]:py-2.5 [&>li]:text-13 [&>li]:leading-[1.6] [&>li]:text-ink-secondary" },
+      createElement("p", { className: "mt-2 mb-0 max-w-[76ch] text-13 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]" }, "没找到依据，不代表你不会。"),
+      createElement("ol", { className: "m-0 mt-1 grid list-none grid-cols-1 p-0 [&>li]:grid [&>li]:grid-cols-[2rem_minmax(0,1fr)] [&>li]:gap-x-2 [&>li]:border-b [&>li]:border-line-quiet [&>li]:py-2.5 [&>li]:text-13 [&>li]:leading-[1.6] [&>li]:text-ink-secondary" },
         unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` },
           createElement("span", { className: "flex-none tabular-nums text-12 text-ink-muted" }, String(index + 1).padStart(2, "0")),
           createElement("span", { className: "min-w-0 [overflow-wrap:anywhere]" }, item)))))
@@ -319,11 +319,8 @@ function interviewExpressionSection(value: InterviewExpressions) {
   },
   createElement("div", { className: PREPARATION_RESULT_HEADING },
     createElement("div", null,
-      createElement("p", { className: PREPARATION_LINE }, "面试表达"),
-      createElement("h2", { id: "interview-expressions-heading" }, "把已有经历练成能说清楚的回答")),
+      createElement("h2", { id: "interview-expressions-heading" }, "面试表达")),
     createElement("span", null, `围绕${value.role_title}`)),
-  createElement("p", { className: PREPARATION_BACKGROUND_TEXT },
-    `围绕${value.role_title}，先核对原文，再按提纲补充自己的职责、取舍和结果。展开一项开始练习。`),
   createElement("ol", { className: EXPRESSION_LIST },
     value.outlines.map((outline) => createElement("li", { key: outline.kind },
       interviewExpressionItem(outline)))));

@@ -124,7 +124,7 @@ export default function SettingsPage() {
                 <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
                   {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}
                 </fieldset>
-                <p className={HINT}>每周学习时间请在<Link href="/preparation">练习安排</Link>安排。</p>
+                <p className={HINT}>每周学习时间在<Link href="/preparation">练习安排</Link>中调整。</p>
               </div>
               <label className={FIELD_LABEL} htmlFor="display-timezone">时区</label>
               <div className="min-w-0">

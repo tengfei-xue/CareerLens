@@ -28,6 +28,14 @@ const filters = [
 
 const PREVIEW_COUNT = 6;
 
+// 标题已经写出岗位时，目标行往往只是同一句话的复述（“围绕 X 整理本次面试准备内容”）。
+// 这种情况不再重复一行，只保留标题里没有的信息。
+function redundantGoal(goal: string, title: string): boolean {
+  const normalized = goal.replace(/\s+/g, "");
+  const name = title.replace(/\s+/g, "");
+  return name.length > 0 && normalized.includes(name);
+}
+
 function shortDate(value: string | null | undefined, timezone: DisplayTimezone): string {
   if (!value) return "—";
   const [month, day] = formatPreferenceTime(value, timezone).slice(5, 10).split("/");
@@ -299,7 +307,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
                       <StatusLabel value={latest.status} />
                     </div>
-                    <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>
+                    {redundantGoal(latest.goal, title) ? null : <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>}
                   </div>
                   <div className="flex flex-none items-center gap-4">
                     <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.completed_at, timezone)}</time>
@@ -373,7 +381,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <StatusLabel value={latest.status} />
                   {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 次</span> : null}
                 </div>
-                <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>
+                {redundantGoal(latest.goal, title) ? null : <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>}
               </div>
               <div className="flex flex-none items-center gap-4">
                 <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.created_at, timezone)}</time>

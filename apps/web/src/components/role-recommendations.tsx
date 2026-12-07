@@ -404,7 +404,6 @@ export default function RoleRecommendations({
       {hiddenCount > 0 ? <Button variant="link" className="max-md:min-h-(--touch-min)" type="button" onClick={() => setShowAllNowcoder(true)}>查看全部 {matchedRecords.length} 个岗位</Button> : null}
       {nowcoder?.last_success_at ? <p className="m-0 flex flex-wrap items-baseline gap-x-3 border-t border-line-quiet py-2.5 text-11 text-ink-muted">
         来自最近一次成功查找 · 职位状态以牛客原页为准
-        {latestRun?.status === "partial" ? <span className="tabular-nums">· 本次可读 {latestRun.scanned_count} / 未读 {latestRun.skipped_count}</span> : null}
       </p> : null}
     </Surface>
     </div> : null}

@@ -124,10 +124,6 @@ export default function DiagnosticsPage() {
           {data?.has_more && offset >= BROWSE_LIMIT && <span className="text-12 text-ink-muted">已到达记录浏览上限，较早的记录暂不可查看。</span>}
         </div> : null}
         {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-quiet py-3">
-          <p className="m-0 text-12 text-ink-muted">{roles.length ? `已保存 ${roles.length} 个岗位，可随时开一份新的对照。` : "还没有保存的岗位。先到目标岗位页添加一个，之后就能直接对照。"}</p>
-          <Button variant="link" size="sm" asChild><Link href="/roles">{roles.length ? "从岗位开始" : "去找岗位"} →</Link></Button>
-        </div>
       </Surface>
       </div>
       </div>}

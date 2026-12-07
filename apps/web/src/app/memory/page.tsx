@@ -389,17 +389,16 @@ export default function MemoryPage() {
                         <StatusLabel label={state}
                           tone={state === "有效" ? "green" : state === "已过期" ? "amber" : "gray"} />
                         <span title={item.provenance_kind}>来源：{FACT_PROVENANCE[item.provenance_kind]}</span>
-                        <span className="before:mr-2 before:text-line-strong before:content-['·']">{item.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
                       </>}
                       detail={<>
                         {item.excerpt ? <blockquote className="m-0 border-l-2 border-line-strong pl-3 text-12 leading-[1.6] text-ink-secondary"><p className="m-0 [overflow-wrap:anywhere]">{item.excerpt}</p></blockquote> : null}
-                        <p className="m-0 mt-2 text-12 text-ink-muted">
-                          更新于 {date(item.updated_at)}
-                          {item.last_used_at && item.last_used_task_id ? <> · 最近用于 <Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>面试准备</Link>（{date(item.last_used_at)}）</> : " · 尚无实际使用记录"}
-                        </p>
                         <details className="mt-1.5">
                           <summary className="inline-flex min-h-7 w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">核对信息</summary>
-                          <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">版本 {item.revision} · 确认于 {date(item.confirmed_at)}{item.expires_at ? ` · 到期 ${date(item.expires_at)}` : ""}</p>
+                          <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">
+                            {item.evidence_status === "self_reported" ? "个人自述" : "证据不足"} · 更新于 {date(item.updated_at)}
+                            {item.last_used_at && item.last_used_task_id ? <> · 最近用于 <Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>面试准备</Link>（{date(item.last_used_at)}）</> : null}
+                          </p>
+                          <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">版本 {item.revision} · 确认于 {date(item.confirmed_at)}{item.expires_at ? ` · 到期 ${date(item.expires_at)}` : ""}</p>
                         </details>
                         {decision?.fact.id === item.id ? (
                           <div className="mt-2 bg-danger-tint p-3 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" role="group" aria-label="确认资料变更">

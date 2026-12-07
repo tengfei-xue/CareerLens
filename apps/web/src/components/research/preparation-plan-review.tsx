@@ -216,19 +216,20 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           action={focus.length > 4 ? <Button variant="quiet" size="sm" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项`}</Button> : null} />
         <ul className="m-0 mt-1 list-none p-0">
           {visible.map((item) => (
-            <li key={item.line} className="grid min-w-0 grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] items-start gap-x-8 border-b border-line-quiet py-3 last:border-b-0 max-lg:grid-cols-1 max-lg:gap-y-1">
-              <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}</p>
-              <p className="m-0 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">
-                {item.status === "related_background"
-                  ? `有相关经历：${item.related_background.map((entry) => entry.title).join("、")}`
-                  : "背景暂未提到，保留为待了解内容"}
-              </p>
+            <li key={item.line} className="flex min-w-0 items-baseline gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">
+              <span className={`mt-1 size-1.5 flex-none rounded-full ${item.status === "related_background" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}</p>
+                <p className="m-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
+                  {item.status === "related_background"
+                    ? `有相关经历：${item.related_background.map((entry) => entry.title).join("、")}`
+                    : "背景暂未提到"}
+                </p>
+              </div>
             </li>
           ))}
         </ul>
-        <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-12 leading-[1.6] text-ink-muted">
-          {modelConsent ? "由 AI 结合个人背景生成，不作为能力测评。" : "按岗位要求生成，不作为能力测评。"}
-        </p>
+        <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-11 leading-[1.6] text-ink-muted">不作为能力测评</p>
       </Surface>
       {pending ? <Surface className="border-action/30 bg-action-tint/40">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">

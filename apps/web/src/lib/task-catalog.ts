@@ -93,3 +93,17 @@ export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = ""
   }
   return data as CatalogPage;
 }
+
+// 同一目标已经有更新的完成报告时，更早的待办只是历史遗留，不能再占据“下一步”。
+export function dropSupersededWaiting(waiting: OverviewTask[], results: OverviewTask[]): OverviewTask[] {
+  const finishedAt = new Map<string, number>();
+  for (const row of results) {
+    const key = row.goal.trim();
+    const at = Date.parse(row.updated_at);
+    if (at > (finishedAt.get(key) ?? Number.NEGATIVE_INFINITY)) finishedAt.set(key, at);
+  }
+  return waiting.filter((row) => {
+    const finished = finishedAt.get(row.goal.trim());
+    return finished === undefined || finished < Date.parse(row.updated_at);
+  });
+}

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import Icon from "../components/ui/icon";
 import { ErrorNotice, LoadingRegion } from "../components/ui/states";
-import { fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
+import { dropSupersededWaiting, fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
 import ScheduleOverview from "../components/schedule-overview";
 import { Button } from "../components/ui/shadcn";
 import { StatusChip } from "../components/ui/card";
@@ -95,7 +95,9 @@ export default function OverviewPage() {
   }, [refresh]);
 
   const current = overview?.current;
-  const waitingGroups = groupWaiting(dedupeWaiting(overview?.waiting ?? [], current?.task_id));
+  const waitingGroups = groupWaiting(
+    dropSupersededWaiting(dedupeWaiting(overview?.waiting ?? [], current?.task_id), overview?.results ?? []),
+  );
   const resultGroups = groupResults(overview?.results ?? []);
   const now = new Date();
   const dateLabel = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(now);

@@ -67,6 +67,7 @@ export default function MemoryPage() {
   const [disabled, setDisabled] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [suggestions, setSuggestions] = useState<MemorySuggestions | null>(null);
   const [suggestionError, setSuggestionError] = useState(false);
   const [suggestionRefresh, setSuggestionRefresh] = useState(0);
@@ -83,8 +84,10 @@ export default function MemoryPage() {
       setFacts(result.facts);
       setPage(result.page);
       setLoaded(true);
+      setLoadFailed(false);
       setDisabled(false);
     } catch (reason) {
+      setLoadFailed(true);
       if (isDisabled(reason)) setDisabled(true);
       throw reason;
     }
@@ -366,8 +369,13 @@ export default function MemoryPage() {
                 <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>
               </>} />
             <div className="pt-1">
-              {busy && !loaded ? <LoadingRegion label="正在读取记忆事实…" /> : null}
-              {!loaded && !busy ? <ErrorNotice>暂时无法读取已保存的记忆，请刷新资料后重试。</ErrorNotice> : null}
+              {!loaded && !loadFailed ? <LoadingRegion label="正在读取记忆事实…" /> : null}
+              {!loaded && loadFailed && !disabled ? (
+                <ErrorNotice actions={
+                  <Button variant="secondary" size="sm" type="button" disabled={busy}
+                    onClick={() => void perform(() => load(page))}>重试</Button>
+                }>暂时无法读取已保存的记忆。</ErrorNotice>
+              ) : null}
               {loaded && !facts.length && !busy ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line-quiet py-3">
                   <p className="m-0 text-13 leading-[1.6] text-ink-secondary">

@@ -70,33 +70,16 @@ export default function DiagnosticsPage() {
     <div className="flex min-w-0 flex-col *:min-w-0">
     {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请确认服务可用后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取分析记录…" /> :
-      items.length === 0 ? <div className="grid min-w-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-stretch">
+      items.length === 0 ? <div className="grid min-w-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <Surface labelledBy="diagnostics-empty-heading" className="flex flex-1 flex-col">
-          <SurfaceHead id="diagnostics-empty-heading" title="诊断第一个岗位" />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-            <Button asChild><Link href="/diagnostics/new">诊断新岗位</Link></Button>
+          <SurfaceHead id="diagnostics-empty-heading" title="还没有分析过岗位" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <Button asChild><Link href="/diagnostics/new">分析新岗位</Link></Button>
             <Button variant="secondary" asChild><Link href="/roles">先看目标岗位</Link></Button>
-            <span className="text-12 text-ink-muted">中途离开会保留进度。</span>
           </div>
-          <ol className="m-0 flex flex-1 list-none flex-col border-t border-line-quiet p-0">
-            {[
-              ["选岗位", "从已保存的岗位里选，或按方向查找牛客公开岗位。"],
-              ["对照经历", "每条要求标明你的经历中是否有可用依据。"],
-              ["带走缺口", "列出仍需补齐的能力和可以准备的方向。"],
-              ["转为准备", "确认后的缺口可直接生成面试准备方案。"],
-            ].map(([title, detail], index) => (
-              <li key={title} className="grid flex-1 grid-cols-[22px_minmax(0,1fr)] gap-x-3 border-b border-line-quiet py-3">
-                <span className="pt-px text-11 tabular-nums text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
-                <div className="min-w-0">
-                  <p className="m-0 text-13 font-(--weight-section) text-ink">{title}</p>
-                  <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-secondary">{detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
         </Surface>
         <Surface labelledBy="diagnostics-roles-heading">
-          <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始"
+          <SurfaceHead id="diagnostics-roles-heading" title="已保存的岗位"
             action={<Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>} />
           {roles.length ? <ul className="m-0 list-none p-0">
             {roles.slice(0, 6).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>

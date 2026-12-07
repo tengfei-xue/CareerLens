@@ -340,9 +340,7 @@ export default function MemoryPage() {
 
       {disabled ? (
         <Panel title="经历记录">
-          <EmptyState title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>}>
-            经历会用于生成面试准备建议。
-          </EmptyState>
+          <EmptyState title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>} />
         </Panel>
       ) : null}
 

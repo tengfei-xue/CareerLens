@@ -128,7 +128,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
           {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取报告引用"}>{error}</ErrorNotice> : null}
 
           {rows && !rows.length && !error ? (
-            <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">完成一次面试准备后，报告里引用过的仓库与文件会汇总到这里，并保留固定提交版本。</p>
+            <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">报告里引用过的资料会汇总到这里。</p>
           ) : null}
 
           {rows && rows.length ? (

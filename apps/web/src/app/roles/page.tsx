@@ -431,9 +431,8 @@ function RolesWorkspace() {
             </section> : null}
           </Surface>
           <aside className="flex min-w-0 flex-col lg:border-l lg:border-line lg:pl-8" aria-label="岗位后续动作">
-            <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="roles-next-heading">拿到岗位之后</h2>
-            <p className="m-0 mt-1.5 text-12 leading-[1.65] text-ink-secondary">先核对差距，再决定练什么，最后落到日程里。</p>
-            <ul className="m-0 mt-4 flex list-none flex-col p-0">
+            <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="roles-next-heading">下一步</h2>
+            <ul className="m-0 mt-3 flex list-none flex-col p-0">
               {[
                 { href: "/diagnostics", step: "1", title: "对照岗位要求", note: "看当前经历与 JD 差在哪几项" },
                 { href: "/sources", step: "2", title: "补学习资料", note: "按差距挑固定版本的资料" },

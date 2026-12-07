@@ -26,21 +26,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return <AdminShell>{children}</AdminShell>;
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[var(--rail-width-compact)_minmax(0,1fr)] lg:grid-cols-[var(--rail-width)_minmax(0,1fr)]">
+    <div className="min-h-screen md:grid md:grid-cols-[var(--rail-width)_minmax(0,1fr)]">
       <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action transition-[top] duration-120 focus:top-3" href="#workspace-content">
         跳到主要内容
       </a>
 
       <div className="relative z-20 bg-sidebar max-md:contents">
-      <aside className="sticky top-0 flex h-screen w-full flex-col overflow-hidden border-r border-sidebar-line bg-sidebar px-3 pb-3 pt-4 text-sidebar-ink max-lg:items-center max-lg:px-2 max-md:fixed max-md:inset-x-0 max-md:top-(--topbar-height) max-md:z-30 max-md:h-auto max-md:max-h-[calc(100vh-var(--topbar-height))] max-md:hidden max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-sidebar-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
-        <Link className="mb-4 flex min-h-10 flex-none items-center gap-2.5 px-2 no-underline max-lg:justify-center max-lg:px-0 max-md:justify-start max-md:px-1" href="/">
-          <span className="grid size-8 flex-none place-items-center rounded-[9px] bg-action text-[12px] font-semibold tracking-tight text-white max-lg:size-8">CR</span>
-          <span className="block whitespace-nowrap text-14 font-(--weight-section) leading-[1.2] text-ink max-lg:hidden">
+      <aside className="sticky top-0 flex h-screen w-full flex-col overflow-hidden border-r border-sidebar-line bg-sidebar px-3 pb-3 pt-4 text-sidebar-ink max-md:fixed max-md:inset-x-0 max-md:top-(--topbar-height) max-md:z-30 max-md:h-auto max-md:max-h-[calc(100vh-var(--topbar-height))] max-md:hidden max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-sidebar-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
+        <Link className="mb-4 flex min-h-10 flex-none items-center gap-2.5 px-2 no-underline max-md:justify-start max-md:px-1" href="/">
+          <span className="grid size-8 flex-none place-items-center rounded-[9px] bg-action text-[12px] font-semibold tracking-tight text-white">CR</span>
+          <span className="block whitespace-nowrap text-14 font-(--weight-section) leading-[1.2] text-ink">
             个人工作区
           </span>
         </Link>
         <PrimaryNav pathname={pathname} pendingPlanPath={pendingPlanPath} onNavigate={() => setNavOpen(false)} />
-        <div className="mt-2 flex flex-none items-center justify-between gap-2 border-t border-sidebar-line pt-3 max-lg:justify-center">
+        <div className="mt-2 flex flex-none items-center justify-between gap-2 border-t border-sidebar-line pt-3">
           <AccountMenu compact />
         </div>
       </aside>

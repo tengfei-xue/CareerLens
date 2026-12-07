@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "../components/ui/icon";
-import StatusLabel from "../components/ui/status";
 import { ErrorNotice, LoadingRegion } from "../components/ui/states";
 import { fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
 import ScheduleOverview from "../components/schedule-overview";
 import TaskRemindersOverview from "../components/task-reminders-overview";
 import LearningUpdatesOverview from "../components/learning-updates-overview";
 import { Button } from "../components/ui/shadcn";
+import { Card, CardFooter, CardHeader, CardRow, StatusChip } from "../components/ui/card";
 
 function primaryAction(row: OverviewTask): { href: string; label: string } {
   const href = `/research/${row.task_id}`;
@@ -58,6 +58,21 @@ function dedupeWaiting(rows: OverviewTask[], currentId: string | undefined): Ove
   return out;
 }
 
+// 同一目标上的多个待办合并成一行：最新的一条做主操作，其余作为次要入口，
+// 避免同一个标题在页面上重复出现两次。
+function groupWaiting(rows: OverviewTask[]): OverviewTask[][] {
+  const byGoal = new Map<string, OverviewTask[]>();
+  for (const row of rows) {
+    const key = row.goal.trim();
+    const list = byGoal.get(key) ?? [];
+    list.push(row);
+    byGoal.set(key, list);
+  }
+  return [...byGoal.values()]
+    .map((list) => [...list].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)))
+    .sort((a, b) => Date.parse(b[0]!.updated_at) - Date.parse(a[0]!.updated_at));
+}
+
 // 同一目标的多版成果合并成一条，版本作为可单独打开的入口，避免同一标题重复占行。
 function groupResults(results: OverviewTask[]) {
   const byGoal = new Map<string, (OverviewTask & { version: number })[]>();
@@ -88,17 +103,18 @@ export default function OverviewPage() {
   const current = overview?.current;
   const waitingAll = overview?.waiting ?? [];
   const waitingOpen = dedupeWaiting(waitingAll, current?.task_id);
-  const waiting = waitingOpen.slice(0, 3);
-  const waitingRest = Math.max(0, waitingOpen.length - waiting.length);
+  const waitingGroups = groupWaiting(waitingOpen);
+  const waiting = waitingGroups.slice(0, 3);
+  const waitingRest = Math.max(0, waitingGroups.length - waiting.length);
   const results = overview?.results ?? [];
   const resultGroups = groupResults(results);
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col pb-6">
-      <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-3 pb-7">
+      <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-8 gap-y-2 pb-6">
         <div className="min-w-0">
-          <h1 className="m-0 text-30 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">工作台</h1>
-          <p className="m-0 mt-2.5 max-w-[52ch] text-15 leading-[1.55] text-ink-secondary">
+          <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.025em] text-ink">工作台</h1>
+          <p className="m-0 mt-2 max-w-[52ch] text-13 leading-[1.6] text-ink-secondary">
             {!overview && !error
               ? "正在同步你的准备任务与日程。"
               : waitingOpen.length
@@ -106,7 +122,7 @@ export default function OverviewPage() {
                 : "没有待决定的事项，可以从目标岗位开始一项新的准备。"}
           </p>
         </div>
-        <p className="m-0 flex flex-none items-center gap-2 text-12 tabular-nums text-ink-muted">
+        <p className="m-0 flex flex-none items-center gap-1.5 text-11 tabular-nums text-ink-muted">
           <span>{today}</span>
           {current ? <><span aria-hidden="true">·</span><span>更新于 {when(current.updated_at).slice(5)}</span></> : null}
         </p>
@@ -119,99 +135,112 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="flex min-w-0 flex-col gap-9">
-          <section className="min-w-0" aria-labelledby="overview-inbox-heading">
-            <SectionHead
-              id="overview-inbox-heading"
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardHeader
               title="等你决定"
-              count={waitingOpen.length || undefined}
+              meta={waitingOpen.length || undefined}
               action={<Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/research/history">全部任务<Icon name="chevron" size={11} /></Link>}
             />
             {waiting.length ? (
               <>
                 <ul className="m-0 list-none p-0">
-                  {waiting.map((row, index) => {
+                  {waiting.map((group, index) => {
+                    const row = group[0]!;
                     const action = primaryAction(row);
+                    const others = group.slice(1);
                     return (
-                      <li className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-2 border-b border-line py-3.5 first:pt-0 last:border-b-0" key={row.task_id}>
-                        <div className="min-w-0">
-                          <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-12 tabular-nums text-ink-muted">
-                            <span className="font-(--weight-control) text-warning">{pendingLabel(row)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{when(row.updated_at).slice(5)}</span>
-                          </p>
-                          <p className="m-0 mt-1 text-16 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{row.goal}</p>
-                          <p className="m-0 mt-0.5 max-w-[64ch] text-13 leading-[1.6] text-ink-muted">{pendingNote(row)}</p>
+                      <CardRow key={row.task_id} className="gap-5 max-md:flex-col max-md:items-stretch">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <StatusChip tone="warning">{pendingLabel(row)}</StatusChip>
+                            <span className="text-11 tabular-nums text-ink-muted">{when(row.updated_at).slice(5)}</span>
+                          </div>
+                          <p className="m-0 mt-1.5 text-15 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{row.goal}</p>
+                          <p className="m-0 mt-1 text-12 leading-[1.55] text-ink-muted">{pendingNote(row)}</p>
                         </div>
-                        <Button asChild variant={index === 0 ? "default" : "secondary"} className="mt-0.5">
-                          <Link href={action.href}>{action.label}<Icon name="chevron" size={12} /></Link>
-                        </Button>
-                      </li>
+                        <div className="flex flex-none flex-wrap items-center gap-2 max-md:w-full">
+                          {others.map((other) => {
+                            const otherAction = primaryAction(other);
+                            return (
+                              <Button asChild variant="quiet" size="sm" key={other.task_id}>
+                                <Link href={otherAction.href}>{otherAction.label}</Link>
+                              </Button>
+                            );
+                          })}
+                          <Button asChild variant={index === 0 ? "default" : "secondary"} className="max-md:flex-1">
+                            <Link href={action.href}>{action.label}<Icon name="chevron" size={12} /></Link>
+                          </Button>
+                        </div>
+                      </CardRow>
                     );
                   })}
                 </ul>
-                {waitingRest ? <p className="m-0 mt-3 text-12 text-ink-muted">另有 {waitingRest} 项待处理，见全部任务。</p> : null}
+                {waitingRest ? (
+                  <CardFooter>
+                    <span className="text-12 text-ink-muted">另有 {waitingRest} 项待处理</span>
+                    <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/research/history">查看全部任务</Link>
+                  </CardFooter>
+                ) : null}
               </>
             ) : (
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-5">
                 <p className="m-0 max-w-[64ch] text-13 leading-[1.6] text-ink-secondary">没有待决定的事。可以从目标岗位开始一项新的准备，整个流程由你确认后才执行。</p>
                 <Button asChild><Link href="/roles">选择目标岗位<Icon name="chevron" size={12} /></Link></Button>
               </div>
             )}
-          </section>
+          </Card>
 
-          <div className="grid min-w-0 gap-x-10 gap-y-9 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <section className="min-w-0" aria-labelledby="overview-practice-heading">
-              <SectionHead
-                id="overview-practice-heading"
-                title="今天的练习"
-                action={<Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/preparation">准备计划<Icon name="chevron" size={11} /></Link>}
-              />
-              <ScheduleOverview />
-            </section>
+          <Card className="min-w-0">
+            <CardHeader
+              title="今天的练习"
+              action={<Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/preparation">准备计划<Icon name="chevron" size={11} /></Link>}
+            />
+            <ScheduleOverview />
+          </Card>
 
-            <aside className="flex min-w-0 flex-col gap-7" aria-label="参考信息">
-              <section className="min-w-0" aria-labelledby="overview-results-heading">
-                <SectionHead
-                  id="overview-results-heading"
-                  title="最近成果"
-                  action={<Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/results">全部 {results.length} 份<Icon name="chevron" size={11} /></Link>}
-                />
-                {resultGroups.length ? (
-                  <ul className="m-0 list-none p-0">
-                    {resultGroups.map((group) => {
-                      const latest = group.rows[0]!;
-                      return (
-                        <li className="min-w-0 border-b border-line py-3 first:pt-0 last:border-b-0" key={group.goal}>
-                          <Link className="block text-14 leading-[1.45] font-(--weight-control) text-ink no-underline hover:text-action [overflow-wrap:anywhere]" href={`/research/${latest.task_id}/report`}>{group.goal}</Link>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-12 tabular-nums text-ink-muted">
-                            <StatusLabel value={latest.status} />
-                            <span>{when(latest.updated_at).slice(5, 10)}</span>
-                            {group.rows.length > 1 ? <span>{group.rows.length} 个版本</span> : null}
-                          </div>
-                          {group.rows.length > 1 ? (
-                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-12">
-                              {group.rows.map((row, index) => (
-                                <Link
-                                  className={index === 0 ? "font-(--weight-control) text-action no-underline hover:underline" : "text-ink-muted no-underline hover:text-action hover:underline"}
-                                  href={`/research/${row.task_id}/report`}
-                                  key={row.task_id}
-                                >第 {row.version} 版</Link>
-                              ))}
-                            </div>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="m-0 py-3 text-13 leading-[1.6] text-ink-muted">完成一次准备后，成果会出现在这里，也可以随时回看引用。</p>
-                )}
-              </section>
+          <Card className="min-w-0">
+            <CardHeader
+              title="最近成果"
+              meta={resultGroups.length ? `${results.length} 份` : undefined}
+              action={<Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/results">全部成果<Icon name="chevron" size={11} /></Link>}
+            />
+            {resultGroups.length ? (
+              <ul className="m-0 list-none p-0">
+                {resultGroups.map((group) => {
+                  const latest = group.rows[0]!;
+                  return (
+                    <CardRow key={group.goal} className="gap-5">
+                      <div className="min-w-0 flex-1">
+                        <Link className="block text-14 leading-[1.45] font-(--weight-control) text-ink no-underline hover:text-action [overflow-wrap:anywhere]" href={`/research/${latest.task_id}/report`}>{group.goal}</Link>
+                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <StatusChip tone="success">{statusLabel(latest.status)}</StatusChip>
+                          <span className="text-11 tabular-nums text-ink-muted">{when(latest.updated_at).slice(5, 10)}</span>
+                        </div>
+                      </div>
+                      {group.rows.length > 1 ? (
+                        <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1 text-12">
+                          {group.rows.map((row, index) => (
+                            <Link
+                              className={index === 0 ? "font-(--weight-control) text-action no-underline hover:underline" : "text-ink-muted no-underline hover:text-action hover:underline"}
+                              href={`/research/${row.task_id}/report`}
+                              key={row.task_id}
+                            >第 {row.version} 版</Link>
+                          ))}
+                        </div>
+                      ) : null}
+                    </CardRow>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="m-0 px-5 py-4 text-13 leading-[1.6] text-ink-muted">完成一次准备后，成果会出现在这里。</p>
+            )}
+          </Card>
 
-              <TaskRemindersOverview />
-              <LearningUpdatesOverview />
-            </aside>
+          <div className="empty:hidden min-w-0 border-t border-line pt-5">
+            <TaskRemindersOverview />
+            <LearningUpdatesOverview />
           </div>
         </div>
       ) : null}
@@ -219,14 +248,6 @@ export default function OverviewPage() {
   );
 }
 
-function SectionHead({ id, title, count, action }: { id?: string; title: string; count?: number; action?: React.ReactNode }) {
-  return (
-    <div className="mb-1 flex min-w-0 items-baseline justify-between gap-4 border-b border-line pb-2.5">
-      <h2 className="m-0 flex items-baseline gap-2 text-15 leading-[1.35] font-(--weight-section) tracking-[-0.01em] text-ink" id={id}>
-        {title}
-        {count ? <span className="text-12 font-normal tabular-nums text-ink-muted">{count}</span> : null}
-      </h2>
-      {action}
-    </div>
-  );
+function statusLabel(value: string): string {
+  return value === "partial" ? "部分完成" : "已完成";
 }

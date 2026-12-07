@@ -30,7 +30,7 @@ export default function PreparationMemory({ value, disabled, onChange }: {
   return <div className="memory-pick">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <div className="min-w-0">
-        <p className="m-0 text-13 font-(--weight-control) text-ink">长期记忆</p>
+        <p className="m-0 text-13 font-(--weight-control) text-ink">我的经历</p>
         <p className="m-0 mt-0.5 text-12 leading-[1.55] text-ink-muted">可选。勾选已确认的背景事实，本次方案会一并参考。</p>
       </div>
       <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1">
@@ -43,11 +43,11 @@ export default function PreparationMemory({ value, disabled, onChange }: {
       </div>
     </div>
     <div id="preparation-memory-picker" hidden={!open}>
-      {state === "loading" ? <p className="field-hint" role="status">正在读取长期记忆…</p> : null}
-      {state === "disabled" ? <p className="field-hint">记忆复用未开启。<Link className="link-action" href="/memory">前往长期记忆设置</Link></p> : null}
-      {state === "error" ? <p className="field-hint" role="alert">暂时无法读取长期记忆。 <button type="button" className="link-action" onClick={() => void load(page)}>重新读取</button></p> : null}
+      {state === "loading" ? <p className="field-hint" role="status">正在读取我的经历…</p> : null}
+      {state === "disabled" ? <p className="field-hint">记忆复用未开启。<Link className="link-action" href="/memory">前往我的经历设置</Link></p> : null}
+      {state === "error" ? <p className="field-hint" role="alert">暂时无法读取我的经历。 <button type="button" className="link-action" onClick={() => void load(page)}>重新读取</button></p> : null}
       {state === "ready" ? <div className="memory-pick-body">
-        {!facts.length ? <p className="field-hint">这一页没有长期记忆。</p> : null}
+        {!facts.length ? <p className="field-hint">这一页没有我的经历。</p> : null}
         {facts.map((fact) => {
           const checked = value.some((item) => item.id === fact.id && item.revision === fact.revision);
           const available = fact.status === "active" && (!fact.expires_at || Date.parse(fact.expires_at) > Date.now());

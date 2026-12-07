@@ -4,7 +4,6 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import PageHeader from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
-import { Toolbar } from "../../components/ui/toolbar";
 import LibraryTabs, { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../components/sources/library-tabs";
 import LearningDiscovery from "../../components/sources/learning-discovery";
 import { SearchInput } from "../../components/ui/toolbar";
@@ -28,7 +27,6 @@ type SourceRow = {
   versionId: string;
 };
 
-const SOURCE_ROW = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-1 border-b border-line-quiet  py-3.5 last:border-b-0 hover:bg-surface-row ";
 const LINK = "inline-flex items-center";
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
@@ -88,13 +86,13 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
           }
         });
       });
-      setError(reports === 0 ? "暂时无法读取这些成果的引用，可刷新重试。" : reports < entries.length ? "部分成果暂不可读，已显示成功读取的引用。" : null);
+      setError(reports === 0 ? "暂时无法读取这些报告的引用，可刷新重试。" : reports < entries.length ? "部分报告暂不可读，已显示成功读取的引用。" : null);
       setRows([...groups.values()].sort((a, b) => b.chunks - a.chunks));
     }
     void load().catch(() => {
       if (signal.aborted) return;
       setRows([]);
-      setError("暂时无法读取当前工作区的成果目录，可刷新重试。");
+      setError("暂时无法读取当前工作区的报告目录，可刷新重试。");
     });
     return () => controller.abort();
   }, [refresh, roleScope]);
@@ -106,59 +104,47 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
       <PageHeader
         title="学习资料"
-        subtitle="先看成果实际用过的资料，再按需查找和收藏。"
         actions={<Button variant="secondary" asChild><Link href={savedHref}>管理我的收藏</Link></Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      <div className="mt-1 flex min-w-0 flex-1 flex-col gap-4">
-        <section className="min-w-0" aria-labelledby="cited-sources-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
-            <div className="min-w-0">
-              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink" id="cited-sources-heading">成果引用过的资料</h2>
-              <p className="mt-1 mb-0 max-w-[78ch] text-12 leading-[1.55] text-ink-muted">
-                {rows ? `${rows.length} 个来源 · 固定到引用时的提交版本` : "正在汇总最近成果的引用"}
-              </p>
-            </div>
+      <div className="mt-1 grid min-w-0 flex-1 grid-cols-12 items-start gap-x-10 gap-y-6 max-xl:grid-cols-1">
+        <section className="min-w-0 xl:col-span-8" aria-labelledby="learning-discovery-heading">
+          <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
+        </section>
+
+        <aside className="min-w-0 xl:col-span-4 xl:border-l xl:border-line xl:pl-8" aria-labelledby="cited-sources-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2">
+            <h2 className="m-0 text-15 font-(--weight-section) leading-[1.35] text-ink" id="cited-sources-heading">报告引用过的资料</h2>
             <Button variant="quiet" size="sm" type="button" disabled={rows === null}
               onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
           </div>
+          <p className="m-0 pb-3 text-12 leading-[1.55] text-ink-muted">
+            {rows ? `${rows.length} 个来源 · 固定到引用时的提交版本` : "正在汇总最近报告的引用"}
+          </p>
           <div>
           <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>
 
-          {rows === null ? <LoadingRegion label="正在读取成果引用…" /> : null}
-          {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取成果引用"}>{error}</ErrorNotice> : null}
+          {rows === null ? <LoadingRegion label="正在读取报告引用…" /> : null}
+          {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取报告引用"}>{error}</ErrorNotice> : null}
 
           {rows && !rows.length && !error ? (
-            <div className="grid gap-1 py-5">
-              <p className="m-0 text-13 text-ink-secondary">完成一次准备任务后，成果里引用过的仓库与文件会汇总到这里，并保留固定提交版本。</p>
-            </div>
+            <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">完成一次面试准备后，报告里引用过的仓库与文件会汇总到这里，并保留固定提交版本。</p>
           ) : null}
 
           {rows && rows.length ? (
             <>
-              <div className="py-2">
-              <Toolbar className="items-end">
-                <div className="w-full max-w-[22rem]">
-                  <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" fluid />
-                </div>
-              </Toolbar>
+              <div className="pb-1">
+                <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" fluid />
               </div>
 
               <ul className="m-0 list-none p-0">
                 {filtered.map((row) => (
-                  <li className={SOURCE_ROW} key={row.key}>
+                  <li className="grid min-w-0 gap-1.5 border-b border-line-quiet py-3 last:border-b-0" key={row.key}>
                     <div className="grid min-w-0 gap-1">
-                      <span className="font-mono text-13 font-(--weight-control) text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
-                      <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 条引用 · 结论 {row.claimIndexes.slice(0, 6).join("、")}{row.claimIndexes.length > 6 ? "…" : ""}</span>
-                      {row.tasks.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5">
-                        {[...new Map(row.tasks.map((task) => [task.goal, task])).values()].slice(0, 2).map((task) => (
-                          <Link className="min-w-0 text-12 text-ink-secondary no-underline hover:text-action" key={task.taskId} href={`/research/${task.taskId}/sources`}>
-                            {task.goal.length > 28 ? task.goal.slice(0, 28) + "…" : task.goal}
-                          </Link>
-                        ))}
-                      </div> : null}
+                      <span className="font-mono text-12 font-(--weight-control) text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
+                      <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 条引用</span>
                     </div>
-                    <div className="flex flex-none items-center gap-x-4">
+                    <div className="flex flex-wrap items-center gap-x-4">
                       {row.link
                         ? <><Button variant="link" asChild className={LINK}><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
                           <Button variant="link" type="button" className={LINK} disabled={saving !== null} onClick={async () => {
@@ -171,6 +157,11 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                             finally { setSaving(null); }
                           }}>{saving === row.key ? "正在收藏…" : "收藏"}</Button></>
                         : <span className="text-12 text-ink-muted">无链接</span>}
+                      {row.tasks.length ? [...new Map(row.tasks.map((task) => [task.goal, task])).values()].slice(0, 1).map((task) => (
+                        <Link className="min-w-0 text-12 text-ink-muted no-underline hover:text-action [overflow-wrap:anywhere]" key={task.taskId} href={`/research/${task.taskId}/sources`}>
+                          {task.goal.length > 16 ? task.goal.slice(0, 16) + "…" : task.goal}
+                        </Link>
+                      )) : null}
                     </div>
                   </li>
                 ))}
@@ -179,17 +170,13 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
             </>
           ) : null}
 
-          {rows?.length ? <p className="mt-4 mb-0 border-t border-line-quiet pt-4 text-12 text-ink-muted">汇总当前工作区最近 12 份成果的引用。<Link className="text-ink-secondary underline-offset-3 hover:text-action" href="/results">查看全部成果</Link></p> : null}
+          {rows?.length ? <p className="mt-3 mb-0 border-t border-line-quiet pt-3 text-12 text-ink-muted">最近 12 份报告。<Link className="text-ink-secondary underline-offset-3 hover:text-action" href="/results">查看全部报告</Link></p> : null}
           </div>
-        </section>
+        </aside>
+      </div>
 
-        <section className="min-w-0 border-t border-line pt-5" aria-labelledby="learning-discovery-heading">
-          <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
-        </section>
-
-        <div className="border-t border-line pt-1">
-          <SourceCatalog />
-        </div>
+      <div className="mt-6 border-t border-line pt-1">
+        <SourceCatalog />
       </div>
     </div>
   );

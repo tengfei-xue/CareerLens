@@ -16,7 +16,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
-  const trail = breadcrumb.slice(0, -1);
+  // 侧栏已经标出当前位置；只有二级页面才需要返回上级的入口，顶级页面不再重复一行路径。
+  const trail = breadcrumb.length > 1 ? breadcrumb.slice(0, -1) : [];
 
   useEffect(() => {
     setNavOpen(false);
@@ -61,7 +62,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex min-h-screen w-full flex-col bg-canvas outline-none focus:outline-none" id="workspace-content" tabIndex={-1} ref={mainRef}>
-          <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col px-8 pb-14 pt-8 max-xl:max-w-[1100px] max-md:px-4 max-md:pb-10 max-md:pt-5">
+          <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col px-9 pb-16 pt-9 max-xl:max-w-[1040px] max-md:px-4 max-md:pb-10 max-md:pt-5">
             {trail.length ? (
               <nav className="mb-3 min-w-0 text-12 text-ink-muted" aria-label="页面路径">
                 <Link className="inline-flex min-w-0 items-center gap-1.5 text-12 text-ink-muted no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>

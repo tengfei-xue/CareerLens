@@ -145,7 +145,6 @@ export default function ProfilePage({ searchParams }: {
           if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
         }}>{preparationHref ? "返回面试准备" : "返回岗位对照"}</Link> : null}
         title="个人背景"
-        subtitle={<>维护你的经历，让面试准备更贴合你。<span className="ml-2 text-ink-muted">最近保存：{formatDate(snapshot?.updatedAt)}</span></>}
         stats={draft ? [
           { label: "工作经历", value: draft.work.length, hint: "段" },
           { label: "项目经历", value: draft.projects.length, hint: "段" },
@@ -153,13 +152,13 @@ export default function ProfilePage({ searchParams }: {
           { label: "求职方向", value: <span className="text-15 font-(--weight-section)">{draft.basics.target || "未填写"}</span> },
         ] : undefined}
         actions={<>
-          <span className={"text-12 whitespace-nowrap max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "所有修改均已保存"}</span>
+          <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "已保存"}</span>
           <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </Button>
           {dirty
             ? <Button type="button" onClick={() => void persist()} disabled={saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</Button>
-            : <Button type="button" onClick={() => editEntry(null, "work")} disabled={!draft || loading}><Icon name="plus" size={16} /> 添加工作经历</Button>}
+            : null}
         </>}
       />
 
@@ -177,7 +176,7 @@ export default function ProfilePage({ searchParams }: {
           </div> : null}
           {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取个人背景…" /></Surface> : null}
           {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
-            <SurfaceHead id="profile-experiences" title="我的经历" note="工作、项目与教育经历都会用于岗位对照。按时间顺序补齐，越具体越能判断差距。" />
+            <SurfaceHead id="profile-experiences" title="我的经历" />
             <div className="flex min-w-0 flex-col">
               {sections.map((group) => {
                 const list = draft?.[group.id] ?? [];

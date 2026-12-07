@@ -342,13 +342,6 @@ function RolesWorkspace() {
     <div className="flex min-w-0 flex-1 flex-col gap-5">
       <PageHeader
         title="目标岗位"
-        subtitle={<>
-          {profileReady && !profile && !profileUnavailable
-            ? "还没有个人背景。系统需要了解你的经历才能判断求职方向，也不会提前推荐岗位。"
-            : profileReady && profileUnavailable
-              ? "个人背景服务暂不可用，岗位仍可手动添加。"
-              : "从牛客公开岗位里挑选，或自己粘贴招聘链接、手动填写。保存后的岗位可以继续设置面试准备。"}
-        </>}
         className="mb-1"
         actions={<>
           <Button type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>
@@ -399,10 +392,10 @@ function RolesWorkspace() {
             />
           </div>
         ) : (
-          <div className="grid min-w-0 items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_264px]">
+          <div className="grid min-w-0 items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_264px]">
           <Surface labelledBy="saved-roles-title" className="flex flex-col">
             <SurfaceHead id="saved-roles-title" title={<>我的岗位{roles?.length ? <span className="ml-2 text-12 font-normal text-ink-muted">{roles.length}</span> : null}</>}
-              note={archived ? "已归档岗位保留原文，可随时恢复。" : "已关注的推荐岗位，以及通过链接或手动方式添加的岗位。"}
+              note={archived ? "已归档岗位保留原文，可随时恢复。" : undefined}
               action={<SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />} />
             <div className="flex min-w-0 flex-col">
             {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}
@@ -427,7 +420,7 @@ function RolesWorkspace() {
             ))}</div> : null}
             </div>
             {legacy.length ? <section aria-label="此浏览器的旧岗位草稿">
-              <SectionHead title="此浏览器的旧岗位草稿" note="这些内容尚未导入工作区。" />
+              <SectionHead title="此浏览器的旧岗位草稿" />
               {legacy.map((item) => <article className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-line-quiet px-3 py-3 max-md:grid-cols-1 max-md:gap-2 max-md:px-1" key={item.id}>
                 <div className="flex min-w-0 flex-col gap-1"><strong className="truncate text-14 font-(--weight-section) text-ink max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{item.title}</strong><span className="text-12 text-ink-muted">{item.company} · 仅保存在此浏览器</span></div>
                 <div className="flex items-center justify-end gap-3 max-md:w-full max-md:flex-wrap max-md:justify-start">
@@ -437,14 +430,14 @@ function RolesWorkspace() {
               </article>)}
             </section> : null}
           </Surface>
-          <aside className="flex min-w-0 flex-col xl:border-l xl:border-line xl:pl-8" aria-label="岗位后续动作">
+          <aside className="flex min-w-0 flex-col lg:border-l lg:border-line lg:pl-8" aria-label="岗位后续动作">
             <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="roles-next-heading">拿到岗位之后</h2>
             <p className="m-0 mt-1.5 text-12 leading-[1.65] text-ink-secondary">先核对差距，再决定练什么，最后落到日程里。</p>
             <ul className="m-0 mt-4 flex list-none flex-col p-0">
               {[
                 { href: "/diagnostics", step: "1", title: "对照岗位要求", note: "看当前经历与 JD 差在哪几项" },
                 { href: "/sources", step: "2", title: "补学习资料", note: "按差距挑固定版本的资料" },
-                { href: "/preparation", step: "3", title: "排进准备计划", note: "把要练的事分到每天的时间里" },
+                { href: "/preparation", step: "3", title: "排进练习安排", note: "把要练的事分到每天的时间里" },
               ].map((item) => (
                 <li key={item.href} className="border-b border-line-quiet first:border-t">
                   <Link className="group flex min-w-0 items-baseline gap-3 py-3 no-underline" href={item.href}>

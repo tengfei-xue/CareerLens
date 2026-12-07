@@ -60,7 +60,7 @@ export default function MemoryPicker({ onCopy, onBusyChange }: {
           <button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => void load(0)}>
             {loaded ? "重新加载可选资料" : "加载可选背景资料"}
           </button>
-          <Link className="link-action" href="/memory">管理长期记忆</Link>
+          <Link className="link-action" href="/memory">管理我的经历</Link>
         </div>
       </div>
 

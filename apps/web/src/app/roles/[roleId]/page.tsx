@@ -97,7 +97,7 @@ export default function RolePreparationPage() {
 
   const roleSubtitle = role
     ? [role.company, role.location, role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位", "第 " + role.revision + " 版"].filter(Boolean).join(" · ")
-    : "逐项对照岗位要求与你已保存的个人背景，确定下一步准备重点。";
+    : "";
   const visibleRequirements = showAllRequirements ? comparison?.requirements ?? [] : comparison?.requirements.slice(0, REQUIREMENT_PREVIEW_COUNT) ?? [];
   const selectableRoles = roles?.filter((item) => !item.archived) ?? [];
   const requirements = comparison?.requirements ?? [];
@@ -122,13 +122,12 @@ export default function RolePreparationPage() {
           </option>)}
         </select>
       </label> : null}
-    </span>} title={role?.title ?? "岗位匹配与能力差距"}
-      subtitle={roleSubtitle}
+    </span>} title={role?.title ?? "目标岗位"}
       stats={role && comparison ? [
         { label: "岗位要求", value: requirements.length, hint: "项" },
         { label: "背景有对应", value: coveredCount, hint: "项" },
         { label: "待补充", value: gapCount, hint: "项" },
-      ] : undefined}
+      ] : roleSubtitle ? [{ label: "岗位信息", value: roleSubtitle }] : undefined}
       actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : undefined} />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
     {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>
@@ -137,7 +136,7 @@ export default function RolePreparationPage() {
     {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>
       该岗位可能已归档或已删除，请从目标岗位列表重新选择。
     </ErrorNotice> : null}
-    {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重试</Button>}>
+    {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位信息" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重试</Button>}>
       岗位或背景服务暂时无法连接。现有资料没有被更改。
     </ErrorNotice> : null}
     {!loading && role && comparison && currentContext ? <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
@@ -228,7 +227,7 @@ export default function RolePreparationPage() {
           </dl>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
             {role.source_url ? <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}
-            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>准备计划</Link>
+            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>练习安排</Link>
           </div>
         </Surface>
         {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>

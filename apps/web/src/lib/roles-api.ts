@@ -459,7 +459,7 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
         (item.evidence_status === "self_reported" || item.evidence_status === "insufficient") &&
         (item.excerpt === null || typeof item.excerpt === "string" &&
           [...item.excerpt].length <= 1000 && item.excerpt.includes(item.statement));
-    }))) throw new Error("长期记忆版本无法识别");
+    }))) throw new Error("我的经历版本无法识别");
   return data as unknown as PreparationPlanReceipt;
 }
 

@@ -12,6 +12,7 @@ spikes/s0/.local-test-*/
 # S1 generated artifacts and private inputs
 node_modules/
 .next/
+.next-stale-*/
 out/
 dist/
 build/

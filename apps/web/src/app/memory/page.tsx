@@ -99,7 +99,7 @@ export default function MemoryPage() {
       setReuseError(null);
     } catch {
       setReuse(null);
-      setReuseError("暂时无法读取记忆复用设置。");
+      setReuseError("暂时无法读取背景复用设置。");
     }
   }
 
@@ -122,7 +122,7 @@ export default function MemoryPage() {
       try {
         setReuse(await saveMemoryReuse(enabled, reuse.revision));
         setReuseError(null);
-        setNotice(enabled ? "已开启记忆复用。" : "已关闭记忆复用。");
+        setNotice(enabled ? "已开启背景复用。" : "已关闭背景复用。");
       } catch {
         await loadReuse();
         setReuseError("未能确认设置已保存，请核对当前状态后重试。");
@@ -184,7 +184,7 @@ export default function MemoryPage() {
       setSuggestionRefresh((value) => value + 1);
       reset();
       setEditorOpen(false);
-      setNotice("已保存。需要复用时，请在任务中选择这条记忆。");
+      setNotice("已保存。需要复用时，请在任务中选择这条背景。");
     });
   }
 
@@ -197,7 +197,7 @@ export default function MemoryPage() {
           if (page === 0) {
             setFacts((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)].slice(0, 20));
           }
-          setNotice("已加入用户确认的记忆。");
+          setNotice("已加入用户确认的背景。");
         } else {
           await dismissMemorySuggestion(candidate, suggestions.profile_revision);
           setNotice("已跳过这条建议。");
@@ -222,7 +222,7 @@ export default function MemoryPage() {
       if (action === "delete") {
         await deleteMemory(fact);
         setFacts((rows) => rows.filter((row) => row.id !== fact.id));
-        setNotice("已删除这条记忆的正文。已有任务中的资料和报告仍保留。");
+        setNotice("已删除这条背景的正文。已有任务中的资料和报告仍保留。");
       } else {
         const changed = await invalidateMemory(fact);
         setFacts((rows) => rows.map((row) => (row.id === changed.id ? changed : row)));
@@ -238,7 +238,7 @@ export default function MemoryPage() {
       <div>
         <form className="pt-4" onSubmit={save}>
           <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled={busy}>
-            <legend className="visually-hidden">背景事实编辑</legend>
+            <legend className="visually-hidden">背景信息编辑</legend>
             <TextAreaField
               id="memory-statement"
               label="事实陈述"
@@ -290,7 +290,7 @@ export default function MemoryPage() {
 
   const suggestionsPanel = (
     <Surface labelledBy="memory-suggestions-heading">
-      <SurfaceHead id="memory-suggestions-heading" title="待审核建议" note="确认后才会加入长期记忆。" action={
+      <SurfaceHead id="memory-suggestions-heading" title="待审核建议" action={
         <Button variant="secondary" size="sm" type="button" disabled={busy}
           aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
             setSuggestions(null);
@@ -304,8 +304,8 @@ export default function MemoryPage() {
         {suggestionError ? (
           <ErrorNotice title="暂时无法读取建议" actions={
             <Button variant="secondary" size="sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</Button>
-          }>已确认的记忆仍可查看和编辑。</ErrorNotice>
-        ) : !suggestions ? <LoadingRegion label="正在读取记忆建议…" />
+          }>已确认背景仍可查看和编辑。</ErrorNotice>
+        ) : !suggestions ? <LoadingRegion label="正在读取背景建议…" />
           : !suggestions.suggestions.length ? <EmptyState title="没有待审核的建议">来源内容更新后，新的建议会显示在这里。</EmptyState>
           : <div className="m-0 flex min-w-0 flex-col p-0" role="list">
             {suggestions.suggestions.map((candidate) => (
@@ -330,56 +330,51 @@ export default function MemoryPage() {
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <PageHeader
-        title="长期记忆"
-        subtitle="保存已确认的经历，需要时可在后续任务中选用。"
-        stats={[{ label: "已确认记忆", value: loaded ? facts.length : "—", hint: "条" }]}
-        actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加背景事实</Button>}
+        title="经历记录"
+        stats={[{ label: "已保存", value: loaded ? facts.length : "—", hint: "条" }]}
+        actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>}
       />
-      <p className="-mt-3 mb-0 max-w-[96ch] text-12 leading-[1.65] text-ink-muted">
-        记忆只在你手动确认后保存，并保留来源与确认时间。
-      </p>
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
       {notice ? <p className="m-0 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       {disabled ? (
-        <Panel title="用户已确认的记忆">
-          <EmptyState title="当前没有已确认的记忆" actions={<Button asChild><Link href="/profile">改用本机背景草稿</Link></Button>}>
-            长期记忆当前不可用。你仍可在个人背景中维护经历。
+        <Panel title="经历记录">
+          <EmptyState title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>}>
+            经历会用于生成面试准备建议。
           </EmptyState>
         </Panel>
       ) : null}
 
       {!disabled ? (
         <>
-          <div className="grid min-w-0 flex-1 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="grid min-w-0 flex-1 content-start items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-6">
           {suggestionsPanel}
           </div>
-          <aside className="flex min-w-0 flex-col gap-6 lg:border-l lg:border-line lg:pl-8" aria-label="已确认的记忆">
+          <aside className="flex min-w-0 flex-col gap-6 xl:border-l xl:border-line xl:pl-10" aria-label="已确认背景">
           <Surface labelledBy="memory-facts-heading">
-            <SurfaceHead id="memory-facts-heading" title="已确认的记忆"
-              note={facts.length ? `第 ${page + 1} 页 · ${facts.length} 条` : "保存后用于后续任务"}
+            <SurfaceHead id="memory-facts-heading" title="已保存的经历"
               action={<>
                 <span className="flex items-center gap-2 text-12 text-ink-muted">
                   新任务复用
-                  <Switch label="复用已确认的记忆" checked={reuse?.enabled ?? false}
+                  <Switch label="复用已确认背景" checked={reuse?.enabled ?? false}
                     disabled={busy || !reuse} onChange={changeReuse} />
                 </span>
                 <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>
               </>} />
             <div className="pt-1">
-              {!loaded && !loadFailed ? <LoadingRegion label="正在读取记忆事实…" /> : null}
+              {!loaded && !loadFailed ? <LoadingRegion label="正在读取背景信息…" /> : null}
               {!loaded && loadFailed && !disabled ? (
                 <ErrorNotice actions={
                   <Button variant="secondary" size="sm" type="button" disabled={busy}
                     onClick={() => void perform(() => load(page))}>重试</Button>
-                }>暂时无法读取已保存的记忆。</ErrorNotice>
+                }>暂时无法读取已保存的背景。</ErrorNotice>
               ) : null}
               {loaded && !facts.length && !busy ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line-quiet py-3">
                   <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
-                    <span className="text-ink">还没有保存的背景事实。</span> 从左侧审核建议，或手动添加一条。
+                    <span className="text-ink">还没有保存的背景信息。</span> 从左侧审核建议，或手动添加一条。
                   </p>
                   <Button variant="secondary" size="sm" type="button" onClick={() => { reset(); setEditorOpen(true); }}>手动添加</Button>
                 </div>
@@ -402,7 +397,7 @@ export default function MemoryPage() {
                         {item.excerpt ? <blockquote className="m-0 border-l-2 border-line-strong pl-3 text-12 leading-[1.6] text-ink-secondary"><p className="m-0 [overflow-wrap:anywhere]">{item.excerpt}</p></blockquote> : null}
                         <p className="m-0 mt-2 text-12 text-ink-muted">
                           更新于 {date(item.updated_at)}
-                          {item.last_used_at && item.last_used_task_id ? <> · 最近用于 <Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>准备任务</Link>（{date(item.last_used_at)}）</> : " · 尚无实际使用记录"}
+                          {item.last_used_at && item.last_used_task_id ? <> · 最近用于 <Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>面试准备</Link>（{date(item.last_used_at)}）</> : " · 尚无实际使用记录"}
                         </p>
                         <details className="mt-1.5">
                           <summary className="inline-flex min-h-7 w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">核对信息</summary>
@@ -411,8 +406,8 @@ export default function MemoryPage() {
                         {decision?.fact.id === item.id ? (
                           <div className="mt-2 bg-danger-tint p-3 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" role="group" aria-label="确认资料变更">
                             <p className="m-0">{decision.action === "delete"
-                              ? "这将永久删除当前记忆的正文与原文片段。已有任务中的资料、报告和备份仍保留。"
-                              : "失效后无法在新任务中选择这条记忆。已确认的任务仍保留原资料。"}</p>
+                              ? "这将永久删除当前背景的正文与原文片段。已有任务中的资料、报告和备份仍保留。"
+                              : "失效后无法在新任务中选择这条背景。已确认的任务仍保留原资料。"}</p>
                             <div className="mt-2 flex flex-wrap items-center gap-2">
                               <Button type="button" variant={decision.action === "delete" ? "destructive" : "default"} size="sm" disabled={busy} onClick={() => void decide()}>
                                 {decision.action === "delete" ? "确认删除正文" : "确认失效"}
@@ -449,7 +444,7 @@ export default function MemoryPage() {
           </div>
         </>
       ) : null}
-      <SideDrawer open={editorOpen} title={editing ? "纠正这条事实" : "添加一条背景事实"} caption="保存只代表你的自述，不代表经过核验" onClose={() => setEditorOpen(false)} labelledBy="memory-editor-heading">
+      <SideDrawer open={editorOpen} title={editing ? "纠正这条事实" : "添加一条背景信息"} caption="保存只代表你的自述，不代表经过核验" onClose={() => setEditorOpen(false)} labelledBy="memory-editor-heading">
         {editor}
       </SideDrawer>
     </div>

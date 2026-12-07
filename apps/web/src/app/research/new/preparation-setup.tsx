@@ -32,12 +32,12 @@ function requestMessage(error: unknown): string {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，准备草案与选择已保存。请稍后重试生成方案。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。可以前往学习资料查看可用于准备的内容，之后返回这份草案继续。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
-    if (error.code === "MEMORY_REUSE_DISABLED") return "记忆复用未开启。请清除本次记忆选择后重试，或前往长期记忆重新开启。";
+    if (error.code === "MEMORY_REUSE_DISABLED") return "记忆复用未开启。请清除本次记忆选择后重试，或前往我的经历重新开启。";
     if (error.code === "MEMORY_SELECTION_STALE") return "所选记忆已经更新、失效或过期，请重新选择或清除选择后重试。";
     if (error.code === "MEMORY_SELECTION_BUDGET") return "所选记忆的内容超出本次输入上限，请减少选择后重试。";
     if (error.status === 404) return "岗位或草案已不可用，请返回目标岗位重新选择。";
     if (error.status === 409) return "岗位、个人背景或草案版本已变化。请重新读取最新准备重点，原草案仍保留。";
-    if (error.status === 422) return "这份准备设置暂时无法生成任务方案。草案和选择已保留，请检查后重试。";
+    if (error.status === 422) return "这份设置暂时无法生成方案。草案和选择已保留，请检查后重试。";
   }
   return "暂时无法连接准备服务，已保留本次选择。请重试同一请求。";
 }
@@ -201,27 +201,30 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   return <div className={FLOW}>
     <PageHeader
       title="设置本次面试准备"
-      subtitle="选择本次想要的产出，以及任务的时间上限；确认方案后才会开始执行。"
       actions={!loading && loadError === "missing_role" && soleRole ? <Button asChild>
         <Link href={`/research/new?roleId=${encodeURIComponent(soleRole.id)}`}>用「{soleRole.title}」开始设置</Link>
       </Button> : !loading && !loadError && role && (receipt || stale) ? <Button variant="secondary" asChild>
         <Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link>
+      </Button> : !loading && !loadError && role ? <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
+        {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重新生成方案" : "生成方案"}
       </Button> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <Surface labelledBy="setup-pick-role" className="min-w-0">
-        <SurfaceHead id="setup-pick-role" title="选择一个目标岗位" note={activeRoles.length ? `${activeRoles.length} 个可用岗位，选定后开始设置本次准备` : "岗位是这次准备的依据"}
+        <SurfaceHead id="setup-pick-role" title="选择一个目标岗位"
           action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
         {roleChoices === null ? <div className="py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
         {activeRoles.length ? <ul className="m-0 grid list-none p-0">
-          {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="flex min-w-0 items-center gap-4 border-b border-line-quiet py-3.5 last:border-b-0">
+          {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="flex min-w-0 items-start gap-6 border-b border-line-quiet py-4 last:border-b-0">
             <div className="min-w-0 flex-1">
-              <strong className="block truncate text-14 font-(--weight-control) text-ink">{item.title}</strong>
-              <span className="mt-0.5 block truncate text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
-              <span className="mt-1 block truncate text-12 leading-[1.5] text-ink-secondary">{item.description.replace(/\s+/g, " ").trim()}</span>
+              <div className="flex min-w-0 items-baseline gap-x-3">
+                <strong className="min-w-0 truncate text-15 font-(--weight-control) text-ink">{item.title}</strong>
+                <span className="shrink-0 text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
+              </div>
+              <p className="m-0 mt-1.5 line-clamp-2 max-w-[76ch] text-13 leading-[1.6] text-ink-secondary">{item.description.replace(/\s+/g, " ").trim()}</p>
             </div>
-            <Button variant="secondary" size="sm" asChild><Link href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>选择</Link></Button>
+            <Button variant="secondary" size="sm" className="mt-0.5 shrink-0" asChild><Link href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>选择</Link></Button>
           </li>)}
         </ul> : null}
         {activeRoles.length > 6 && !showAllRoles ? <div className="py-3"><Button variant="link" size="sm" type="button" onClick={() => setShowAllRoles(true)}>展开全部 {activeRoles.length} 个岗位</Button></div> : null}
@@ -233,9 +236,6 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
         </div> : null}
       </Surface>
-      {activeRoles.length ? <p className="m-0 max-w-[80ch] text-12 leading-[1.7] text-ink-muted">
-        选好岗位后：确认产出与时长 → 核对数据范围与费用上限 → 确认后才会开始执行。
-      </p> : null}
     </div> : null}
     {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
@@ -274,13 +274,12 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         {preferenceWarning ? <p className="m-0 text-12 text-ink-muted" role="status">默认时长读取失败，请确认当前选择。</p> : null}
       </fieldset>
       </div>
-      {receipt ? memory.length > 0 ? <p className="m-0 text-12 text-ink-muted">本次草案选用了 {memory.length} 条长期记忆。</p> : null :
+      {receipt ? memory.length > 0 ? <p className="m-0 text-12 text-ink-muted">本次草案选用了 {memory.length} 条我的经历。</p> : null :
         <PreparationMemory value={memory} disabled={saving} onChange={(refs) => {
           identity.current = null; setMemory(refs); setError(null); remember(selected, duration, null, refs);
         }} />}
       </div>
       <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-4">
-        <p className="m-0 flex items-start gap-2 text-12 leading-[1.6] text-ink-muted"><Icon name="info" size={14} className="mt-1" />系统将结合个人背景、岗位要求与已选资料生成面试准备建议。下一步可审阅数据使用范围与费用上限，确认后才会执行。</p>
         {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
           actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位学习资料</Link></Button> : null}>{error}</ErrorNotice> : null}
         {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
@@ -289,9 +288,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <span className="text-12 tabular-nums text-ink-muted">
             已选 {selected.length} 项产出 · 时长上限 {duration / 60} 分钟
           </span>
-          <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
-            {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重试生成任务方案" : "生成任务方案"}
-          </Button>
+          {stale ? <span className="text-12 text-warning">准备重点已更新，请先重新读取设置。</span> : null}
         </div>
       </div>
       </Surface>

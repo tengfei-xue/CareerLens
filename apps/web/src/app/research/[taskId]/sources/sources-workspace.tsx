@@ -173,7 +173,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
       {report ? (
         <CapabilityGap>
-          这里只显示当前成果引用的资料。查看其他学习内容，请前往学习资料。
+          这里只显示当前报告引用的资料。查看其他学习内容，请前往学习资料。
         </CapabilityGap>
       ) : null}
       </div>

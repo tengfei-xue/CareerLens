@@ -398,13 +398,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
       <PageHeader
         eyebrow="研究计划"
         title={request.goal}
-        subtitle={
-          pending
-            ? "这是根据你的背景和目标岗位生成的研究计划。你可以直接修改下面的问题，确认后才会开始研究。"
-            : status === "rejected"
-              ? "这个计划已被拒绝，没有执行。"
-              : "这个计划已确认，研究已进入执行。"
-        }
+        stats={[{ label: "状态", value: pending ? "待确认" : status === "rejected" ? "已拒绝" : "已确认" }]}
         actions={
           <>
             <StatusLabel value={status} />

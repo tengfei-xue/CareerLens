@@ -15,5 +15,5 @@ export function taskPlanState(taskId: string, profile: ProfilePlan | ModelPlan |
 
 export function taskResultNavigation(available: boolean) {
   return available ? { disabled: false, reason: undefined } :
-    { disabled: true, reason: "成果与引用在任务完成或部分完成后可用" };
+    { disabled: true, reason: "报告与引用在任务完成或部分完成后可用" };
 }

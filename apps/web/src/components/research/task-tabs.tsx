@@ -6,9 +6,9 @@ import Link from "./task-history-link";
 import { tabBarGroupClass, tabBarItemClass } from "../ui/segmented";
 
 const TABS = [
-  { suffix: "", label: "任务进展" },
-  { suffix: "/plan", label: "任务方案" },
-  { suffix: "/report", label: "准备成果" },
+  { suffix: "", label: "进度" },
+  { suffix: "/plan", label: "方案" },
+  { suffix: "/report", label: "面试报告" },
   { suffix: "/sources", label: "相关资料" },
 ];
 

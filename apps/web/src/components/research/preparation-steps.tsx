@@ -1,4 +1,4 @@
-const STEPS = ["设置产出与时间", "确认任务方案", "开始执行"];
+const STEPS = ["设置产出与时间", "确认方案", "开始执行"];
 
 export default function PreparationSteps({ current, compact = false }: { current: 1 | 2 | 3; compact?: boolean }) {
   return (

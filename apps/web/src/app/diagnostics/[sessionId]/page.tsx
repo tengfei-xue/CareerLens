@@ -51,7 +51,7 @@ const stateLabels = {
   draft: { label: "待审阅", tone: "amber" },
   reviewed: { label: "已审阅，待确认", tone: "amber" },
   confirmed: { label: "已确认，待执行", tone: "blue" },
-  executed: { label: "诊断完成", tone: "green" },
+  executed: { label: "分析完成", tone: "green" },
 } as const;
 const priorityLabels: Record<string, string> = {
   required: "必需",
@@ -67,10 +67,6 @@ const unknownLabels: Record<string, string> = {
 function unknownText(code: string) {
   return unknownLabels[code] ?? "需要你判断这条要求的含义";
 }
-function coverageText(note: string) {
-  return note.replace(/ambiguous/gi, "待确认");
-}
-
 const ITEM = "min-w-0 border-t border-line-quiet py-4 first:border-t-0 first:pt-4";
 const ITEM_HEAD = "flex flex-wrap items-start justify-between gap-x-4 gap-y-2";
 const QUOTE = "my-3 border-l-2 border-l-line-strong pl-4 text-13 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]";
@@ -90,11 +86,11 @@ export default function DiagnosticSessionPage() {
     const current = await fetchDiagnostic(id); setSession(current); setEdits({}); setStale(false);
     if (current.state === "executed") setResult(await fetchDiagnosticResult(id)); else setResult(null);
   }, [id]);
-  useEffect(() => { void reload().catch(() => setError("无法读取此诊断会话。")); }, [reload]);
+  useEffect(() => { void reload().catch(() => setError("无法读取此分析记录。")); }, [reload]);
   async function perform(action: () => Promise<DiagnosticSession>) {
     if (!session || busy) return; setBusy(true); setError("");
     try { setSession(await action()); setEdits({}); setStale(false); }
-    catch (reason) { setError(reason instanceof DiagnosticApiError && reason.status === 409 ? "审阅版本已变化，已停止当前操作。请重新加载后检查最新要求。" : "操作未完成，请检查诊断服务后重试。"); if (reason instanceof DiagnosticApiError && reason.status === 409) setStale(true); }
+    catch (reason) { setError(reason instanceof DiagnosticApiError && reason.status === 409 ? "审阅版本已变化，已停止当前操作。请重新加载后检查最新要求。" : "操作未完成，请检查岗位匹配服务后重试。"); if (reason instanceof DiagnosticApiError && reason.status === 409) setStale(true); }
     finally { setBusy(false); }
   }
   async function saveEdits() {
@@ -122,28 +118,28 @@ export default function DiagnosticSessionPage() {
       return updated;
     });
   }
-  if (!session) return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">{error ? <ErrorNotice title="无法读取此诊断会话" actions={<Button variant="secondary" type="button" onClick={() => { setError(""); void reload().catch(() => setError("无法读取此诊断会话。")); }}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> : <LoadingRegion label="正在读取诊断会话…" />}</div>;
+  if (!session) return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">{error ? <ErrorNotice title="无法读取此分析记录" actions={<Button variant="secondary" type="button" onClick={() => { setError(""); void reload().catch(() => setError("无法读取此分析记录。")); }}>重试</Button>}>请检查岗位匹配服务后重试。</ErrorNotice> : <LoadingRegion label="正在读取分析记录…" />}</div>;
   const editable = session.state === "draft";
   const dirty = Object.keys(edits).length > 0;
   const forwardAction = !result && editable && session.state === "draft" ? <Button type="button" disabled={busy || stale || dirty || session.review.requirements.length === 0} onClick={() => void transition("reviewed")}>完成审阅</Button>
     : !result && session.state === "reviewed" ? <Button type="button" disabled={busy || stale} onClick={() => void transition("confirmed")}>确认岗位要求</Button>
-    : !result && session.state === "confirmed" ? <Button type="button" disabled={busy || stale} onClick={() => void transition("execute")}>执行诊断</Button> : null;
+    : !result && session.state === "confirmed" ? <Button type="button" disabled={busy || stale} onClick={() => void transition("execute")}>开始分析</Button> : null;
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
     <PageHeader
-      eyebrow={<Link className="text-ink-muted no-underline hover:text-action" href="/diagnostics">返回岗位诊断</Link>}
+      eyebrow={<Link className="text-ink-muted no-underline hover:text-action" href="/diagnostics">返回岗位匹配</Link>}
       title={session.snapshot.request.job.title}
-      subtitle={coverageText(session.review.coverage_note)}
+      stats={[{ label: "覆盖情况", value: session.review.coverage_note.replace(/ambiguous/gi, "待确认") }]}
       actions={<>
         <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} />
         {stale ? <Button variant="secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</Button> : null}
         {forwardAction}
       </>} />
     {error ? <ErrorNotice title="操作未完成">{error}</ErrorNotice> : null}
-    {!result && <Panel title="岗位要求" caption="逐项核对岗位原文、类别和优先级。你可以修正或排除不相关项，确认后再生成匹配分析。" bodyFull>
+    {!result && <Panel title="岗位要求" caption="逐项核对岗位原文、类别和优先级。可修正或排除不相关项，确认后生成分析。" bodyFull>
       {session.review.requirements.map((req) => { const value = { ...req, ...edits[req.requirement_id] };
         return <article className={ITEM} id={req.requirement_id} key={req.requirement_id}>
           <div className={ITEM_HEAD}>
-            <h3 className="m-0 text-15 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{value.normalized_text}</h3>
+            <h3 className="m-0 text-14 font-normal leading-[1.65] text-ink [overflow-wrap:anywhere]">{value.normalized_text}</h3>
             <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : req.extraction_status === "unclassified" ? "未分类" : "已抽取"} tone={req.extraction_status === "ambiguous" ? "amber" : "gray"} />
           </div>
           {req.job_evidence.quote.trim() !== value.normalized_text.trim() ? <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote> : null}
@@ -163,12 +159,12 @@ export default function DiagnosticSessionPage() {
           </details>
         </article>;
       })}
-      {session.review.requirements.length === 0 && <p className="notice">没有抽取到可审阅要求，本次尚不能进入诊断执行。</p>}
+      {session.review.requirements.length === 0 && <p className="notice">没有抽取到可审阅要求，本次尚不能进入分析执行。</p>}
       {editable && dirty && <div className="mt-5 flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</Button></div>}
     </Panel>}
     {result && <>
       <div className="min-w-0">
-        <StatusLabel label={result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全产出诊断"} tone={result.outcome === "complete" ? "green" : result.outcome === "partial" ? "amber" : "red"} />
+        <StatusLabel label={result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全完成分析"} tone={result.outcome === "complete" ? "green" : result.outcome === "partial" ? "amber" : "red"} />
         <p className="m-0 mt-2 max-w-[70ch] text-17 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{result.headline}</p>
         <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-muted">已评估 {result.coverage.assessed} / {result.coverage.accepted} 项已接受要求</p>
         {result.limitations.length ? <div className="mt-4">

@@ -10,10 +10,6 @@ import { ErrorNotice, LoadingRegion } from "../ui/states";
 
 export type OperationsView = "overview" | "services" | "connections" | "exceptions";
 const TITLES: Record<OperationsView, string> = { overview: "运行管理", services: "服务与队列", connections: "采集连接", exceptions: "异常记录" };
-const DESCRIPTIONS: Record<OperationsView, string> = {
-  overview: "服务、任务投递与外部连接的运行情况", services: "查看服务连通性、任务状态与持久化投递记录",
-  connections: "查看招聘平台与学习资料检索的接入情况", exceptions: "查看当前运行风险与近 24 小时失败汇总",
-};
 type Detail = { title: string; body: string };
 const RECRUITMENT: Record<OperationsSnapshot["connections"]["recruitment"], { label: string; body: string }> = {
   not_configured: {
@@ -75,7 +71,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
   ].filter((item) => item.count > 0) : [];
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-      <PageHeader title={TITLES[view]} subtitle={DESCRIPTIONS[view]}
+      <PageHeader title={TITLES[view]}
         actions={<Button type="button" disabled={loading} onClick={() => void load()}><Icon name="refresh" size={17} />{loading ? "检查中…" : "刷新状态"}</Button>} />
       {loading ? <LoadingRegion label="正在校验权限并读取最新运行状态" detail="检查完成后显示服务、任务投递与外部连接的最新状态。" /> : null}
       {error ? <ErrorNotice title={denied ? "无法访问管理员控制台" : "运行状态读取失败"} actions={

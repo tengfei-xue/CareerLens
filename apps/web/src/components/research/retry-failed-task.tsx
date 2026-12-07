@@ -122,7 +122,7 @@ export default function RetryFailedTask({
     <section className="retry-failed-task" aria-labelledby="retry-failed-task-title">
       <div>
         <h3 id="retry-failed-task-title">从本次失败继续</h3>
-        <p>保留已确认的准备方案和已提交经历，以相同条件创建下一次运行。先前记录不会被覆盖。</p>
+        <p>保留已确认的方案和已提交经历，以相同条件创建下一次运行。先前记录不会被覆盖。</p>
       </div>
       <button className="btn btn-primary btn-sm" type="button" disabled={busy || unavailable}
         onClick={begin}>

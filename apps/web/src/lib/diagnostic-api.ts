@@ -39,14 +39,14 @@ export type DiagnosticResult = {
 };
 type JsonRecord = Record<string, unknown>;
 function record(value: unknown): JsonRecord {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("诊断服务返回了无法识别的数据。");
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("岗位匹配服务返回了无法识别的数据。");
   return value as JsonRecord;
 }
 function string(value: unknown): value is string { return typeof value === "string"; }
 function parseSession(value: unknown): DiagnosticSession {
   const d = record(value), review = record(d.review), snapshot = record(d.snapshot), request = record(snapshot.request), job = record(request.job);
   if (!string(d.session_id) || !string(d.state) || !Number.isInteger(d.revision) || !string(d.review_digest) || !string(snapshot.snapshot_digest) ||
-      !string(job.title) || !string(job.text) || !Array.isArray(request.facts) || !Array.isArray(review.requirements) || !string(review.extraction_outcome)) throw new Error("诊断服务返回了不完整的审阅数据。");
+      !string(job.title) || !string(job.text) || !Array.isArray(request.facts) || !Array.isArray(review.requirements) || !string(review.extraction_outcome)) throw new Error("岗位匹配服务返回了不完整的审阅数据。");
   const requirements = review.requirements.map((raw): Requirement => {
     const r = record(raw), evidence = record(r.job_evidence);
     if (!string(r.requirement_id) || !string(r.normalized_text) || !string(r.category) || !string(r.priority) || !string(r.extraction_status) ||
@@ -61,7 +61,7 @@ function parseSession(value: unknown): DiagnosticSession {
 function parseResult(value: unknown): DiagnosticResult {
   const d = record(value);
   if (d.schema_version !== "single-job-diagnostic-v1" || !string(d.headline) || !["complete", "partial", "blocked"].includes(String(d.outcome)) ||
-      !Array.isArray(d.assessments) || !Array.isArray(d.actions) || !Array.isArray(d.personal_evidence) || !Array.isArray(d.findings)) throw new Error("诊断结果数据无效。");
+      !Array.isArray(d.assessments) || !Array.isArray(d.actions) || !Array.isArray(d.personal_evidence) || !Array.isArray(d.findings)) throw new Error("分析结果数据无效。");
   return d as DiagnosticResult;
 }
 async function request(path: string, init?: RequestInit): Promise<unknown> {
@@ -78,11 +78,11 @@ const post = (body?: unknown): RequestInit => ({ method: "POST", headers: { "Con
 export async function createDiagnostic(input: DiagnosticInput) { return parseSession(await request("/v1/diagnostics", post(input))); }
 export async function fetchDiagnosticSessions(offset = 0): Promise<DiagnosticList> {
   const data = record(await request("/v1/diagnostics?limit=50&offset=" + offset));
-  if (!Array.isArray(data.items) || typeof data.has_more !== "boolean") throw new Error("诊断记录数据无效。");
+  if (!Array.isArray(data.items) || typeof data.has_more !== "boolean") throw new Error("分析记录数据无效。");
   const items = data.items.map((value): DiagnosticSummary => {
     const item = record(value);
     if (!string(item.session_id) || !string(item.title) || !string(item.updated_at) || !Number.isFinite(Date.parse(item.updated_at)) ||
-        !["draft", "reviewed", "confirmed", "executed"].includes(String(item.state))) throw new Error("诊断记录数据无效。");
+        !["draft", "reviewed", "confirmed", "executed"].includes(String(item.state))) throw new Error("分析记录数据无效。");
     return { session_id: item.session_id, title: item.title, updated_at: item.updated_at, state: item.state as DiagnosticSession["state"] };
   });
   return { items, has_more: data.has_more };

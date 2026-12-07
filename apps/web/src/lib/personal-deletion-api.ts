@@ -132,7 +132,7 @@ export function personalDeletionSubmissionErrorMessage(cause: unknown): string {
   if (cause instanceof PersonalDeletionApiError) {
     if (cause.code === "PERSONAL_DELETION_SCOPE_CHANGED") return "当前工作区或用户身份已变化，原删除请求未用于当前身份。请切回原工作区身份后再核对。";
     const blockers: Record<string, string> = {
-      TASKS_MUST_STOP: "还有未结束的准备任务。请先结束任务，再使用原请求重试。",
+      TASKS_MUST_STOP: "还有未结束的面试准备。请先结束任务，再使用原请求重试。",
       MODEL_REQUEST_IN_FLIGHT: "模型仍在处理请求。请等待请求结束后使用原请求重试。",
       MODEL_USAGE_REQUIRES_RECONCILIATION: "模型用量尚未确认，暂时不能删除。",
       LINKED_SOURCES_REQUIRE_OWNERSHIP_REVIEW: "背景关联的资料归属尚未核对，暂时不能删除。",

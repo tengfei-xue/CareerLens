@@ -42,7 +42,7 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
       ]);
       const { role, profile } = context;
       if (original.snapshot.role.id !== role.id || original.snapshot.role.revision !== role.revision) {
-        setError("岗位要求已更新，请从当前岗位新建准备。");
+        setError("岗位要求已更新，请从当前岗位开始准备。");
         return;
       }
       const request = {
@@ -66,7 +66,7 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
 
   return <section className="my-6 [scroll-margin-top:20px]" id="experience-followups-section" aria-labelledby="experience-followups">
     <h2 id="experience-followups">补充你的经历</h2>
-    <p>这些问题根据你此前的回答生成。任选一题补充，保存后可审阅新版准备方案。</p>
+    <p>这些问题根据你此前的回答生成。任选一题补充，保存后可审阅新版方案。</p>
     <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset className="min-w-0 m-0 p-0 pb-5 border-0 border-b border-line last:border-b-0" disabled={busy}>
         {questions.map(({ line, prompt }) => <label key={line} className="flex flex-col gap-1 min-w-0">

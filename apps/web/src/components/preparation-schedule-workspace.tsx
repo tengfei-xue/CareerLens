@@ -429,7 +429,7 @@ export default function PreparationScheduleWorkspace() {
             </span>
           </div>
           <p className="m-0 mt-0.5 text-12 tabular-nums text-ink-muted">
-            {item.estimated_minutes} 分钟 · {item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规"} · {item.origin === "report" ? "来自成果" : "自己添加"}
+            {item.estimated_minutes} 分钟 · {item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规"} · {item.origin === "report" ? "来自报告" : "自己添加"}
             {item.user_override && item.origin === "report" ? " · 已手动调整" : ""}
           </p>
           {item.instructions ? (
@@ -438,7 +438,7 @@ export default function PreparationScheduleWorkspace() {
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{item.instructions}</p>
               {item.source_task_id ? (
                 <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>
-                  查看原成果
+                  查看原报告
                 </Link>
               ) : null}
             </details>
@@ -571,23 +571,19 @@ export default function PreparationScheduleWorkspace() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
-        title="准备计划"
-        subtitle={
-          config && week
-            ? `本周 ${week.start.slice(5).replace("-", "/")} – ${week.end.slice(5).replace("-", "/")}，把要练的事排进每天的时间里；接受预览前不会写入日程。`
-            : "把要练的事排进每天的时间里，接受前不会写入日程。"
-        }
+        title="练习计划"
+        stats={config && week ? [{ label: "本周", value: `${week.start.slice(5).replace("-", "/")} – ${week.end.slice(5).replace("-", "/")}` }] : undefined}
         className="mb-0"
         actions={
           config ? (
             <div className="flex flex-wrap items-center gap-2">
               {queueItems.length ? (
                 <Button disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
-                  {roleLoading ? "正在核对岗位…" : "排进本周"}
+                  {roleLoading ? "正在核对岗位…" : "自动排进本周"}
                 </Button>
               ) : null}
               <Button variant="secondary" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
-                调整时间与安排
+                可投入时间
               </Button>
             </div>
           ) : undefined
@@ -614,7 +610,7 @@ export default function PreparationScheduleWorkspace() {
             </Button>
           }
         >
-          {roleError === "role" ? "该岗位可能已归档、已删除或不属于当前账户。请返回目标岗位重新选择。" : roleError === "profile" ? "岗位或个人背景已更新，也可能尚未保存个人背景。重新读取后再预览准备安排。" : "岗位重点服务暂时无法连接。计划本身没有被更改。"}
+          {roleError === "role" ? "该岗位可能已归档、已删除或不属于当前账户。请返回目标岗位重新选择。" : roleError === "profile" ? "岗位或个人背景已更新，也可能尚未保存个人背景。重新读取后再预览安排。" : "岗位重点服务暂时无法连接。计划本身没有被更改。"}
         </ErrorNotice>
       ) : null}
       {notice ? (
@@ -630,12 +626,12 @@ export default function PreparationScheduleWorkspace() {
           ) : null}
         </div>
       ) : null}
-      {!plan && !error ? <LoadingRegion label="正在读取准备计划…" /> : null}
+      {!plan && !error ? <LoadingRegion label="正在读取练习安排…" /> : null}
       {plan ? (
         <>
           {plan.capacity && plan.capacity.used >= 450 ? (
             <p className="m-0 p-3 px-4 text-ink-secondary bg-surface-muted text-14 leading-[1.7]" role="status">
-              准备计划已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
+              练习安排已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
             </p>
           ) : null}
           {!config && isEmptyPlan && !preview ? (
@@ -761,7 +757,7 @@ export default function PreparationScheduleWorkspace() {
               </Surface>
               <Surface labelledBy="empty-weeks-heading" className="min-w-0">
                 <SurfaceHead id="empty-weeks-heading" title="按周分布"
-                  action={<Link className="text-12 text-ink-muted no-underline hover:text-action" href="/results">也可以从已有成果开始</Link>} />
+        action={<Link className="text-12 text-ink-muted no-underline hover:text-action" href="/results">也可以从已有报告开始</Link>} />
                 {emptyPlan.weeks.length ? (
                   <ol className="m-0 grid list-none grid-cols-2 gap-x-8 pb-4 pt-1 sm:grid-cols-3 lg:grid-cols-5">
                     {emptyPlan.weeks.map((week) => (
@@ -787,7 +783,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                   {preview.items.length === 0 ? (
                     <p className="m-0 border-t border-line-quiet py-3 text-13 leading-[1.65] text-ink-secondary max-md:px-5">
-                      这个节奏可以保存。现在还没有准备行动，保存后到「准备任务」添加，系统会按这七天分配。
+                      这个节奏可以保存。现在还没有准备行动，保存后到「面试准备」添加，系统会按这七天分配。
                     </p>
                   ) : null}
                   <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0 max-md:grid-cols-4">
@@ -811,7 +807,7 @@ export default function PreparationScheduleWorkspace() {
                       <Button
                         disabled={busy}
                         onClick={async () => {
-                          if (await mutate(() => applySchedule(preview), "准备安排已写入日程。")) {
+                          if (await mutate(() => applySchedule(preview), "练习已写入日程。")) {
                             setPreview(null);
                             setAvailability(null);
                           }
@@ -874,7 +870,7 @@ export default function PreparationScheduleWorkspace() {
                   <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
                     <div className="min-w-0 max-w-[60ch]">
                       <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink">还没有准备行动</h2>
-                      <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">准备行动是这段时间要练的具体事情。可以先从已有成果里挑，也可以自己写一条，例如「复盘上次面试的追问」。</p>
+          <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">准备行动是这段时间要练的具体事情。可以先从已有报告里挑，也可以自己写一条，例如「复盘上次面试的追问」。</p>
                       <p className="m-0 mt-1 text-12 text-ink-muted">{config ? "已设定可投入时间，添加后可以预览排期。" : "还没有设定可投入时间，添加的行动会先进入待安排。"}</p>
                     </div>
                     <div className="flex flex-none flex-wrap items-center gap-2">
@@ -882,7 +878,7 @@ export default function PreparationScheduleWorkspace() {
                         添加第一条行动
                       </Button>
                       <Button variant="link" asChild>
-                        <Link href="/results">从成果加入</Link>
+              <Link href="/results">从报告加入</Link>
                       </Button>
                     </div>
                   </div>
@@ -983,33 +979,27 @@ export default function PreparationScheduleWorkspace() {
                     <div className="flex min-w-0 flex-1 flex-col">
                       {tab === "week" ? (
                         hasWeekEntries ? (
-                        <div className="grid min-w-0 gap-8 py-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+                        <div className="flex min-w-0 flex-col">
                           <div className="flex min-w-0 flex-col">
                             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">本周排期</h2>
+                              <h2 className="m-0 text-20 font-(--weight-title) leading-[1.3] tracking-[-0.018em] text-ink">本周排期</h2>
                               <span className="text-12 tabular-nums text-ink-muted">
                                 已排定 <strong className="text-15 font-(--weight-title) text-ink">{plannedMinutes}</strong>
                                 {config ? ` / ${config.weekly_minutes}` : ""} 分钟
                               </span>
                             </div>
-                            <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-muted">
-                              {week ? `${week.start.slice(5).replace("-", "/")} – ${week.end.slice(5).replace("-", "/")}` : ""}
-                              {config ? ` · 每天 ${config.daily_minutes} 分钟` : ""}
-                              {weekAgenda.some((entry) => entry.suggested) ? " · 标为「建议」的条目按当前节奏推算，尚未写入日程" : ""}
-                              {config && plannedMinutes > config.weekly_minutes ? " · 已超出可投入时间，预览会提示顺延" : ""}
-                            </p>
-                            <ol className="m-0 mt-3 list-none border-t border-line-quiet p-0">
+                            <ol className="m-0 mt-4 list-none overflow-hidden rounded-[12px] bg-surface-soft p-0">
                               {weekBoard.map(({ day, entries, suggested }) => {
                                 const dayMinutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
-                                  <li key={day.key} className={`grid min-w-0 grid-cols-[76px_minmax(0,1fr)] items-start gap-x-5 border-b border-line-quiet px-0 py-3 ${day.isToday ? "bg-surface-soft" : ""}`}>
-                                    <div className="min-w-0 pl-3">
+                                  <li key={day.key} className={`grid min-w-0 grid-cols-[72px_minmax(0,1fr)] items-start gap-x-4 px-3 py-3 [&+&]:border-t [&+&]:border-white ${day.isToday ? "bg-action-tint" : ""}`}>
+                                    <div className="min-w-0 pt-0.5">
                                       <p className={`m-0 text-13 font-(--weight-control) ${day.isToday ? "text-action-text" : "text-ink"}`}>周{day.label}</p>
                                       <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</p>
                                       <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{dayMinutes ? `${dayMinutes} 分钟` : "未安排"}</p>
                                     </div>
                                     {entries.length ? (
-                                      <ul className="m-0 flex list-none flex-col gap-1 p-0 pr-3">
+                                      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                                         {entries.map((item) => (
                                           <li key={item.id}>
                                             <button
@@ -1017,7 +1007,7 @@ export default function PreparationScheduleWorkspace() {
                                               disabled={busy}
                                               onClick={() => edit(item, day.key)}
                                               title={`${item.title}，${item.estimated_minutes} 分钟`}
-                                              className={`flex w-full cursor-pointer items-baseline justify-between gap-4 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-paper disabled:opacity-50 ${suggested ? "text-ink-secondary" : "text-ink"}`}
+                                              className={`flex w-full cursor-pointer items-baseline justify-between gap-4 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-paper disabled:opacity-50 ${suggested ? "text-ink-secondary" : "text-ink"}`}
                                             >
                                               <span className="min-w-0 text-13 leading-[1.5]">{queueTitle(item)}</span>
                                               <span className="flex-none text-11 tabular-nums text-ink-muted">{item.estimated_minutes}′</span>
@@ -1033,29 +1023,29 @@ export default function PreparationScheduleWorkspace() {
                               })}
                             </ol>
                           </div>
-                          <div className="flex min-w-0 flex-col border-t border-line pt-4 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+                          <div className="mt-5 flex min-w-0 flex-col border-t border-line-quiet pt-4">
                             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                                <h3 className="m-0 text-14 font-(--weight-section) text-ink">待排进行动</h3>
+                                <h3 className="m-0 text-14 font-(--weight-section) text-ink">还没排时间</h3>
                                 <span className="text-12 tabular-nums text-ink-muted">
                                   {queueItems.length ? `${queueItems.length} 项 · ${queueMinutes} 分钟` : "已清空"}
                                 </span>
                               </div>
                               {queueItems.length ? (
                                 <button type="button" className="cursor-pointer text-12 font-(--weight-control) text-action hover:underline" onClick={() => selectTab("pending")}>
-                                  逐项处理
+                                  查看全部
                                 </button>
                               ) : null}
                             </div>
                             {queueItems.length ? (
-                              <ul className="m-0 mt-2 list-none p-0">
-                                {queueGroups.slice(0, 7).map((group) => {
+                              <ul className="m-0 mt-2 grid list-none grid-cols-2 gap-x-8 p-0 max-xl:grid-cols-1">
+                                {queueGroups.slice(0, 4).map((group) => {
                                   const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
                                   const kinds = [...new Set(group.kinds.map(({ label }) => label))];
                                   return (
-                                    <li key={group.key} className="border-b border-line-quiet last:border-b-0">
+                                    <li key={group.key} className="[&+&]:border-t [&+&]:border-line-quiet">
                                       <button type="button" disabled={busy} onClick={() => edit(group.kinds[0]!.item)} className="block w-full cursor-pointer py-2.5 text-left hover:text-action disabled:opacity-50">
-                                        <span className="line-clamp-2 block text-13 leading-[1.45] text-ink">{group.title}</span>
+                                        <span className="line-clamp-1 block text-13 leading-[1.45] text-ink">{group.title}</span>
                                         <span className="mt-0.5 flex items-baseline justify-between gap-3 text-11 text-ink-muted">
                                           <span className="truncate">{kinds.length > 1 ? `${kinds[0]} 等 ${group.kinds.length} 项` : kinds[0] ?? ""}</span>
                                           <span className="flex-none tabular-nums">{groupMinutes} 分钟</span>
@@ -1068,8 +1058,8 @@ export default function PreparationScheduleWorkspace() {
                             ) : (
                               <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">待安排的行动都排进日程了。</p>
                             )}
-                            {queueGroups.length > 7 ? (
-                              <p className="m-0 mt-2 text-12 text-ink-muted">另有 {queueGroups.length - 7} 组在「待安排」里。</p>
+                            {queueGroups.length > 4 ? (
+                              <p className="m-0 mt-2 text-12 text-ink-muted">另有 {queueGroups.length - 4} 组在「待安排」里。</p>
                             ) : null}
                             <Button variant="link" size="sm" className="mt-3 self-start" onClick={() => edit()}>
                               <Icon name="plus" size={13} />添加行动
@@ -1084,7 +1074,7 @@ export default function PreparationScheduleWorkspace() {
                               <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">
                                 {queueItems.length
                                   ? `按当前节奏推算，${queueItems.length} 项要练 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。下面是前 ${Math.min(projectedDays.length, 5)} 天，接受前不写入日程。`
-                                  : "先去准备任务里生成内容，再回来安排时间。"}
+                                  : "先去面试准备里生成内容，再回来安排时间。"}
                               </p>
                             </div>
                             {queueItems.length ? (
@@ -1093,7 +1083,7 @@ export default function PreparationScheduleWorkspace() {
                               </Button>
                             ) : (
                               <Button variant="secondary" size="sm" asChild>
-                                <Link href="/research/history">去准备任务</Link>
+                                <Link href="/research/history">去面试准备</Link>
                               </Button>
                             )}
                           </div>
@@ -1280,7 +1270,7 @@ export default function PreparationScheduleWorkspace() {
               <Button
                 disabled={busy}
                 onClick={async () => {
-                  if (await mutate(() => applySchedule(preview), "准备安排已更新。")) setAvailability(null);
+                  if (await mutate(() => applySchedule(preview), "练习安排已更新。")) setAvailability(null);
                 }}
               >
                 确认保存安排
@@ -1546,7 +1536,7 @@ export default function PreparationScheduleWorkspace() {
         busy={busy}
         onClose={() => setRemoving(null)}
         onConfirm={async () => {
-          if (removing && plan && (await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一成果不会重新添加。"))) setRemoving(null);
+      if (removing && plan && (await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一报告不会重新添加。"))) setRemoving(null);
         }}
       >
         <p>{removing?.title}</p>

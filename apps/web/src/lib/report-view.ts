@@ -24,8 +24,6 @@ const REPORT_TITLE = "mt-2.5 min-w-0 text-30 leading-[1.12] font-(--weight-title
 const REPORT_SUMMARY = "mt-2.5 max-w-[62ch] min-w-0 text-14 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
 const REPORT_ACTIONS = "mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line-quiet pt-3";
-const REPORT_SECTION_NAV = "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1";
-const REPORT_SECTION_NAV_LINK = "no-underline text-13 text-ink-secondary transition-colors hover:text-action";
 const REPORT_SECONDARY_LINK = "no-underline transition-colors hover:text-action";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
 const PANEL_TITLE = "text-15 font-semibold";
@@ -99,30 +97,25 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   const sourceExcerpts = claims.filter(longExcerpt);
   const header = createElement("header", { className: REPORT_HEADER },
     createElement("p", { className: REPORT_KICKER },
-      createElement("span", { className: "text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted" }, "面试准备"),
-      createElement("span", { className: "text-ink-muted", "aria-hidden": "true" }, "/"),
       createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, goal),
       createElement("span", { className: REPORT_KICKER_COUNT }, kickerCount)),
     createElement("div", { className: REPORT_TITLE_ROW },
-      createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, preparation ? preparationTitle(preparation.method) : excerptsOnly ? "资料摘录整理" : "准备成果"),
+      createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, preparation ? "面试报告" : excerptsOnly ? "资料摘录整理" : "面试报告"),
       preparationAction ? createElement("div", { className: "shrink-0 pt-1" }, preparationAction) : null),
-    createElement("p", { className: REPORT_SUMMARY }, preparation
-      ? `已整理 ${preparation.sections.length} 类准备内容。先查看背景对照，再按建议练习；待补充不代表你不会。`
-      : claims.length === 0
-      ? "这次准备任务没有生成可核验的内容。"
-      : excerptsOnly
-        ? `本次整理了 ${claims.length} 条相关资料原文。它们不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表你已经掌握。`
-        : `${claims.length} 条准备内容，可逐条核对引用出处。${unknowns.length ? `另有 ${unknowns.length} 项尚未确认。` : ""}练习完成情况由你确认。`),
+    preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
+      ? `本次整理了 ${claims.length} 条相关资料原文，不是岗位能力诊断，不代表你已经掌握。`
+      : `${claims.length} 条准备内容，可逐条核对引用出处。`),
     createElement("div", { className: REPORT_ACTIONS },
       createElement("div", { className: "min-w-0 flex flex-wrap items-center gap-x-5 gap-y-2"},
         preparation ? secondaryActions : null),
       exportMenu(onExport)),
-    createElement("nav", { className: `${REPORT_SECTION_NAV} mt-3`, "aria-label": "成果内容跳转" },
-      createElement("span", { className: "text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted" }, "本页内容"),
-      preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#preparation-gap_report" }, "按岗位要求准备") : null,
-      interviewExpressions ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#interview-expressions" }, "面试表达") : null,
-      conclusions.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-content" }, contentLabel) : null,
-      unknowns.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-unknowns" }, "尚未确认") : null));
+    createElement("details", { className: "mt-3 text-12 text-ink-muted" },
+      createElement("summary", { className: "w-fit cursor-pointer list-none marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden" }, "目录"),
+      createElement("nav", { className: `${REPORT_SECTION_NAV} mt-2`, "aria-label": "报告内容跳转" },
+        preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#preparation-gap_report" }, "按岗位要求准备") : null,
+        interviewExpressions ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#interview-expressions" }, "面试表达") : null,
+        conclusions.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-content" }, contentLabel) : null,
+        unknowns.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-unknowns" }, "尚未确认") : null)));
 
   const unresolved = unknowns.length > 0
     ? createElement("aside", { className: "min-w-0 rounded-none border-0 bg-transparent p-0", id: "report-unknowns", "aria-label": "尚未确认" },
@@ -162,7 +155,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
 
   const publication = report.publication
     ? createElement("details", { className: "mt-4 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3" },
-      createElement("summary", null, "成果校验信息"),
+      createElement("summary", null, "报告校验信息"),
       createElement("dl", { className: META_GRID },
         metaRow("发布操作", report.publication.operation_id),
         metaRow("结果摘要", report.publication.result_sha256),
@@ -183,7 +176,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
 export function exportReportMarkdown(report: ResearchReport): string {
   const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
   const preparation = report.body_json.preparation;
-  const sections = [preparation ? `# ${preparationTitle(preparation.method)}` : excerptsOnly ? "# 资料摘录整理" : "# 面试准备成果", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), ""];
+  const sections = [preparation ? "# 面试报告" : excerptsOnly ? "# 资料摘录整理" : "# 面试报告", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), ""];
   if (excerptsOnly && !preparation) sections.push("本文件仅整理相关资料原文，不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表用户已经掌握。", "");
   if (preparation) {
     sections.push(...preparation.limitations.map((item) => `- ${markdownInline(item)}`), "");
@@ -394,10 +387,6 @@ function interviewExpressionMarkdown(value: InterviewExpressions): string[] {
       `- [ ] ${markdownInline(prompt)}`), "");
   }
   return sections;
-}
-
-function preparationTitle(method: string): string {
-  return method === "model-requirement-actions-v1" ? "面试准备建议" : "面试准备提纲";
 }
 
 function preparationBackgroundLabel(item: PreparationReportItem): string {
@@ -676,3 +665,5 @@ function nonEmptyString(value: unknown): string | null {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+const REPORT_SECTION_NAV = "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1";
+const REPORT_SECTION_NAV_LINK = "no-underline text-13 text-ink-secondary transition-colors hover:text-action";

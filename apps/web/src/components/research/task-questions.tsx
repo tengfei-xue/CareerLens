@@ -9,7 +9,7 @@ import { Button } from "../ui/shadcn";
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
 const SECTION = "flex min-w-0 flex-1 flex-col gap-4";
 const INTRO = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-3 border-b border-line pb-4 max-lg:grid-cols-1 [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
-const LIST = "m-0 flex min-w-0 flex-1 list-none p-0 [&>li]:border-t [&>li]:border-line [&>li]:py-5";
+const LIST = "m-0 flex min-w-0 flex-1 flex-col list-none p-0 [&>li]:border-t [&>li]:border-line [&>li]:py-5";
 const FOOTER = "border-t border-line pt-4 grid min-w-0 gap-2";
 
 export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
@@ -144,7 +144,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
     {error ? <p className="m-0 rounded-control border-l-3 border-l-danger bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">{error}</p> : null}
     {notice ? <p className="m-0 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
     {!view && busy ? <p className="m-0 py-5 text-13 text-ink-secondary">正在读取本次需要补充的问题…</p> : null}
-    {view && !interaction ? <p className="m-0 py-5 text-13 text-ink-secondary">当前没有可填写的补充问题。可重新查询任务状态，或查看任务方案。</p> : null}
+    {view && !interaction ? <p className="m-0 py-5 text-13 text-ink-secondary">当前没有可填写的补充问题。可重新查询任务状态，或查看方案。</p> : null}
     {pending ? <form id="task-questions-form" noValidate className="flex min-w-0 flex-1 flex-col" onSubmit={event => { event.preventDefault(); requestSubmit(); }}>
       <ol className={LIST}>{interaction.questions.map((q, index) => {
         const answer = answers.find(a => a.question_id === q.id);

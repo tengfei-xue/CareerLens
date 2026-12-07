@@ -37,7 +37,7 @@ export default function AccessAuditWorkspace() {
   const denied = error instanceof OperationsApiError && error.status === 403;
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-      <PageHeader title="访问审计" subtitle="查看当前工作区管理访问的授权记录" actions={<Button type="button" disabled={loading} onClick={refresh}><Icon name="refresh" size={17} />{loading ? "读取中…" : "刷新记录"}</Button>} />
+      <PageHeader title="访问审计" actions={<Button type="button" disabled={loading} onClick={refresh}><Icon name="refresh" size={17} />{loading ? "读取中…" : "刷新记录"}</Button>} />
       <p className="m-0 max-w-[78ch] text-14 leading-[1.7] text-ink-secondary">允许访问表示当时通过权限校验，不代表后续读取成功。记录不包含个人资料；其他访问者仅显示当时角色。</p>
       <form className="flex flex-wrap gap-4 max-md:gap-3" onSubmit={(event) => event.preventDefault()} aria-label="筛选访问记录">
       <label className="grid min-w-45 content-start gap-2 text-13 text-ink-secondary max-md:min-w-35 max-md:flex-1">访问结果<select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-3 font-(inherit) text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25" value={decision} onChange={(event) => setDecision(event.target.value as AuditDecision | "")}><option value="">全部结果</option><option value="allowed">允许访问</option><option value="denied">拒绝访问</option></select></label>

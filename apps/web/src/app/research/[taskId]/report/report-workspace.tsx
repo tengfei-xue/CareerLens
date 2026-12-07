@@ -28,8 +28,8 @@ const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywher
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
     const status = (error as { status: number }).status;
-    if (status === 404) return "任务或准备成果暂不可用。成果只在完成或部分完成时生成。";
-    if (status === 409) return "准备成果尚未就绪，请稍后重新读取。";
+    if (status === 404) return "任务或面试报告暂不可用。报告只在完成或部分完成时生成。";
+    if (status === 409) return "面试报告尚未就绪，请稍后重新读取。";
     if (status === 403) return "请求未通过本地来源保护。";
     if (status >= 500) return "任务服务暂时不可用。";
   }
@@ -82,8 +82,8 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   if (!validId) {
     return (
       <div className={FLOW}>
-        <ErrorNotice title="准备成果链接无效">{error}</ErrorNotice>
-        <Button variant="secondary" asChild><Link href="/research/history">回到准备任务</Link></Button>
+        <ErrorNotice title="面试报告链接无效">{error}</ErrorNotice>
+        <Button variant="secondary" asChild><Link href="/research/history">回到面试准备</Link></Button>
       </div>
     );
   }
@@ -95,13 +95,13 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
     <div className={FLOW}>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} className="mb-1" />
 
-      {busy ? <LoadingRegion label="正在读取准备成果…" /> : null}
+      {busy ? <LoadingRegion label="正在读取面试报告…" /> : null}
       {error ? (
         <ErrorNotice
-          title="准备成果暂时无法读取"
+          title="面试报告暂时无法读取"
           actions={<>
             <Button variant="secondary" size="sm" type="button" onClick={() => void load(validId)}>重新读取</Button>
-            <Button variant="quiet" size="sm" asChild><Link href={`/research/${validId}`}>返回任务进展</Link></Button>
+            <Button variant="quiet" size="sm" asChild><Link href={`/research/${validId}`}>返回进度</Link></Button>
           </>}
         >
           {error} 本页不会生成替代内容。
@@ -118,7 +118,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         secondaryActions={<div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-12 text-ink-secondary">
           <ReportPlanAction key={validId} taskId={validId} />
           <PreviousReportLink taskId={validId} report={report} />
-          {resultsHref ? <Link className="no-underline hover:text-action" href={resultsHref}>返回我的成果</Link> : null}
+          {resultsHref ? <Link className="no-underline hover:text-action" href={resultsHref}>返回面试报告</Link> : null}
           {report.role_id ? <Link className="no-underline hover:text-action" href={learningResourcesHref("/sources", report.role_id)}>岗位学习资料</Link> : null}
         </div>}
       /> : null}
@@ -140,12 +140,12 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
       <ConfirmDialog
         open={exportFormat !== null && Boolean(report) && !busy}
-        title={exportFormat === "print" ? "打印准备成果" : "导出 Markdown"}
+        title={exportFormat === "print" ? "打印面试报告" : "导出 Markdown"}
         confirmLabel={exportFormat === "print" ? "确认打印" : "确认导出"}
         onClose={() => setExportFormat(null)}
         onConfirm={confirmExport}
       >
-        <p>这份成果可能包含个人经历、面试回答和资料摘录。确认后将按当前报告内容生成副本。</p>
+        <p>这份报告可能包含个人经历、面试回答和资料摘录。确认后将按当前报告内容生成副本。</p>
       </ConfirmDialog>
 
       <SideDrawer

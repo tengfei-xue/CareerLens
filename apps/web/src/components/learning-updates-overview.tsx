@@ -18,11 +18,11 @@ export default function LearningUpdatesOverview() {
 
   if (error || !newCount) return null;
 
-  return <section aria-label="学习资料提醒" className="border-t border-line py-4">
-    <strong className="block text-13 leading-[1.45] font-(--weight-section)">自动检查发现 {newCount} 项新的学习资料</strong>
-    <div className="mt-1 flex items-center justify-between gap-3">
-      <small className="text-12 text-ink-muted">对应最近保存的有效岗位与准备方向。</small>
-      <Link className="flex-none text-12 font-semibold text-action no-underline hover:underline" href="/sources">查看资料</Link>
+  return <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-4">
+    <div className="min-w-0">
+      <strong className="block text-14 leading-[1.45] font-(--weight-control) text-ink">自动检查发现 {newCount} 项新的学习资料</strong>
+      <small className="mt-0.5 block text-12 text-ink-muted">对应最近保存的有效岗位与准备方向。</small>
     </div>
-  </section>;
+    <Link className="flex-none text-13 font-(--weight-control) text-action no-underline hover:underline" href="/sources">查看资料</Link>
+  </div>;
 }

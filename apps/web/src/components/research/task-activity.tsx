@@ -44,7 +44,7 @@ export default function TaskActivity({ taskId, version }: { taskId: string; vers
       <label className="sr-only" htmlFor={`activity-filter-${taskId}`}>活动类型</label>
       <select id={`activity-filter-${taskId}`} className="h-(--control-h) rounded-control border border-line-strong bg-paper pl-2 pr-7 text-12 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" value={filter} onChange={(event) => setFilter(event.target.value as ActivityFilter)}>
         <option value="all">全部活动</option>
-        <option value="plan">任务方案</option>
+        <option value="plan">方案</option>
         <option value="execution">执行状态</option>
         <option value="input">需要你补充</option>
         <option value="outcome">执行结果</option>

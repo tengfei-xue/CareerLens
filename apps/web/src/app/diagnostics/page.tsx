@@ -17,7 +17,7 @@ const labels = {
   draft: { label: "待审阅", tone: "amber" },
   reviewed: { label: "已审阅，待确认", tone: "amber" },
   confirmed: { label: "已确认，待执行", tone: "blue" },
-  executed: { label: "诊断完成", tone: "green" },
+  executed: { label: "分析完成", tone: "green" },
 } as const;
 const PAGE_SIZE = 50;
 const PREVIEW_ROWS = 6;
@@ -58,25 +58,25 @@ export default function DiagnosticsPage() {
   const history = resume ? items.filter(item => item.session_id !== resume.session_id) : items;
   const historyVisible = expanded ? history : history.slice(0, PREVIEW_ROWS);
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
-    <PageHeader title="岗位匹配诊断" subtitle="岗位要求与你的经历逐条对照，未完成的诊断会保留进度。"
+    <PageHeader title="岗位差距"
       stats={data ? [
-        { label: "诊断记录", value: items.length, hint: "条" },
+        { label: "分析记录", value: items.length, hint: "条" },
         { label: "进行中", value: pending, hint: "条" },
         { label: "已完成", value: finished, hint: "条" },
         { label: "已保存岗位", value: roles.length, hint: "个" },
       ] : undefined}
       className="mb-5"
-      actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button> : undefined} />
+      actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析新岗位</Link></Button> : undefined} />
     <div className="flex min-w-0 flex-col *:min-w-0">
-    {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请检查诊断服务后重试。</ErrorNotice> :
-      loading || !data ? <LoadingRegion label="正在读取诊断记录…" /> :
-      items.length === 0 ? <div className="grid min-w-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-stretch">
+    {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请确认服务可用后重试。</ErrorNotice> :
+      loading || !data ? <LoadingRegion label="正在读取分析记录…" /> :
+      items.length === 0 ? <div className="grid min-w-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-stretch">
         <Surface labelledBy="diagnostics-empty-heading" className="flex flex-1 flex-col">
-          <SurfaceHead id="diagnostics-empty-heading" title="开始第一次诊断" note="选一个目标岗位，系统把岗位要求拆成一条条，与你已保存的经历逐条对照。" />
+          <SurfaceHead id="diagnostics-empty-heading" title="诊断第一个岗位" />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-            <Button asChild><Link href="/diagnostics/new">分析一个岗位</Link></Button>
+            <Button asChild><Link href="/diagnostics/new">诊断新岗位</Link></Button>
             <Button variant="secondary" asChild><Link href="/roles">先看目标岗位</Link></Button>
-            <span className="text-12 text-ink-muted">一份诊断通常需要几分钟，中途离开会保留进度。</span>
+            <span className="text-12 text-ink-muted">中途离开会保留进度。</span>
           </div>
           <ol className="m-0 flex flex-1 list-none flex-col border-t border-line-quiet p-0">
             {[
@@ -96,7 +96,7 @@ export default function DiagnosticsPage() {
           </ol>
         </Surface>
         <Surface labelledBy="diagnostics-roles-heading">
-          <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始" note="选一个岗位直接进入对照"
+          <SurfaceHead id="diagnostics-roles-heading" title="从已保存的岗位开始"
             action={<Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>} />
           {roles.length ? <ul className="m-0 list-none p-0">
             {roles.slice(0, 6).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
@@ -124,7 +124,7 @@ export default function DiagnosticsPage() {
       <div className="flex min-w-0 flex-col">
       <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
-          <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">历史诊断</h2>
+          <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">诊断记录</h2>
           <span className="ml-auto text-12 tabular-nums text-ink-muted">{history.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${history.length} 条`}</span>
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>

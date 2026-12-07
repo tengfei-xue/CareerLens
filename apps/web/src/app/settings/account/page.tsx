@@ -60,7 +60,6 @@ export default function AccountSecurityPage() {
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <SettingsSection
-        description="查看当前登录方式与工作区访问状态。"
         actions={canEndSession ? (
           <Button variant="destructive" type="button" disabled={loggingOut} onClick={() => void logout()}>
             {loggingOut ? "正在退出…" : "退出登录"}
@@ -73,7 +72,7 @@ export default function AccountSecurityPage() {
         <Button variant="secondary" onClick={() => setAttempt(value => value + 1)}>重新读取</Button>
       }>请检查服务连接后重试。</ErrorNotice> : null}
     {state === "signed_out" ? <Surface>
-      <SurfaceHead title="尚未登录" note="登录后可访问你的工作区数据。" />
+      <SurfaceHead title="尚未登录" />
       <section className={SECTION}>
         <Button asChild><a href={API_ORIGIN + "/auth/login"}>登录</a></Button>
       </section>
@@ -81,7 +80,7 @@ export default function AccountSecurityPage() {
     {state === "oidc" || state === "controlled_local" || state === "unassigned" ? (
       <>
         <Surface labelledBy="session-heading">
-          <SurfaceHead id="session-heading" title="当前会话" note="密码与登录凭据由你的组织管理。" />
+          <SurfaceHead id="session-heading" title="当前会话" />
           <section className={SECTION}>
             <dl className={DATA_USE}>
               <div><dt>登录方式</dt><dd>{state === "controlled_local" ? "本地工作区" : "组织账号登录"}</dd></div>
@@ -96,14 +95,14 @@ export default function AccountSecurityPage() {
           </section>
         </Surface>
         <Surface labelledBy="workspace-heading">
-          <SurfaceHead id="workspace-heading" title="工作区里有什么" note="以下内容都属于当前工作区，随账户一起访问。" />
+          <SurfaceHead id="workspace-heading" title="工作区里有什么" />
           <section className={SECTION}>
             <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
             {[
               { label: "个人背景", detail: "经历、技能与求职方向", href: "/profile" },
               { label: "目标岗位", detail: "已保存的岗位与能力差距", href: "/roles" },
-              { label: "准备任务与成果", detail: "方案、执行记录与报告", href: "/research/history" },
-              { label: "学习资料与长期记忆", detail: "收藏、笔记与已确认事实", href: "/sources" },
+              { label: "面试准备与报告", detail: "方案、执行记录与报告", href: "/research/history" },
+              { label: "学习资料与我的经历", detail: "收藏、笔记与已确认事实", href: "/sources" },
             ].map((item) => (
               <Link key={item.href} href={item.href} className="group flex min-w-0 flex-col gap-1 border-b border-line-quiet pb-4 no-underline">
                 <span className="text-14 font-(--weight-control) text-ink group-hover:text-action">{item.label}</span>

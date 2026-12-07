@@ -71,8 +71,8 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
     },
     {
       key: "report",
-      title: "整理准备成果",
-      note: reportAvailable ? (value === "partial" ? "准备成果已生成，但只覆盖可用资料。" : "准备成果与相关资料已生成。") : failed ? "本次没有生成准备成果。" : "准备成果只在完成或部分完成时生成。",
+      title: "整理面试报告",
+      note: reportAvailable ? (value === "partial" ? "面试报告已生成，但只覆盖可用资料。" : "面试报告与相关资料已生成。") : failed ? "本次没有生成面试报告。" : "面试报告只在完成或部分完成时生成。",
       state: reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
   ];
@@ -165,7 +165,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     let active = true;
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到准备任务列表按任务 ID 打开。");
+      setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到面试准备列表按任务 ID 打开。");
       return;
     }
     saveSessionTaskId(validId);
@@ -200,7 +200,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     return (
       <div className={FLOW}>
         <ErrorNotice title="找不到这项任务">{error}</ErrorNotice>
-        <Button variant="secondary" asChild><Link href="/research/history">回到准备任务</Link></Button>
+        <Button variant="secondary" asChild><Link href="/research/history">回到面试准备</Link></Button>
       </div>
     );
   }
@@ -211,14 +211,14 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const needsDecision = status?.status === "waiting_user" && currentPlan === "pending_confirmation";
   const questionsPending = hasPendingTaskQuestions(validId, status, interaction);
   const summary = status ? needsDecision ? { ...summarizeStatus(status.status),
-    headline: "方案等待你确认", detail: "审阅当前任务方案，明确确认后才会开始执行。" } : questionsPending ? { ...summarizeStatus(status.status),
+    headline: "方案等待你确认", detail: "审阅当前方案，明确确认后才会开始执行。" } : questionsPending ? { ...summarizeStatus(status.status),
       headline: "等待你补充相关经历", detail: "完成下方问题后继续准备；也可以先保存草稿，稍后回来填写。" } : summarizeStatus(status.status) : null;
   const stages = stagesFor(status, reportAvailable, currentPlan, questionsPending);
   const showProgressFirst = status?.status === "running";
   const scope = (
     <Panel title="本次准备" caption="已保存的方案范围与执行约束">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
-        <span className="text-ink-muted">任务方案</span>
+        <span className="text-ink-muted">方案</span>
         <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong>
         {plan ? <span className="text-ink-muted">{plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料 · 上限 {plan.snapshot.request.budget.max_results} 条结果 · {Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟</span> : null}
       </div>
@@ -233,14 +233,14 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     <div className={FLOW}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 border-b border-line pb-5 max-md:grid-cols-1 max-md:gap-3">
         <div>
-          <p className="m-0 mb-2 text-12 font-(--weight-control) text-ink-muted">任务进展</p>
+          <p className="m-0 mb-2 text-12 font-(--weight-control) text-ink-muted">进度</p>
           <h1 className="m-0 text-32 leading-[1.2] font-(--weight-title) [overflow-wrap:anywhere] max-md:text-24">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
           {summary ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
           {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}
-          {reportAvailable ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/report`}>查看准备成果</Link></Button> : null}
+          {reportAvailable ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/report`}>查看面试报告</Link></Button> : null}
           {needsDecision ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/plan`}>审阅并确认计划</Link></Button> : null}
           {terminal && !reportAvailable ? <Button variant="secondary" asChild className="max-md:flex-1"><Link href={`/research/${validId}/recovery`}>失败与恢复</Link></Button> : null}
         </div>
@@ -265,7 +265,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <Button variant="secondary" type="button" onClick={() => startPolling(validId)}>继续查询</Button>
       ) : null}
 
-      <div className="grid min-w-0 flex-1 gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+      <div className="grid min-w-0 flex-1 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           {status?.status === "waiting_user" && !needsDecision ?
             <div className="flex-none"><TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
@@ -273,7 +273,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-5 border-t border-line pt-5 xl:border-t-0 xl:pt-0">
+        <aside className="flex min-w-0 flex-col gap-5 border-t border-line pt-5 lg:border-t-0 lg:pt-0">
           {scope}
 
           <section aria-labelledby="stage-heading" className="min-w-0">

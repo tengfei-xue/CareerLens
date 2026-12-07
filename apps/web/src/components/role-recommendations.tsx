@@ -311,7 +311,7 @@ export default function RoleRecommendations({
           </div>
           {confirmation ? <p className={confirmation.tone === "error" ? "m-0 text-12 text-danger" : "m-0 text-12 text-ink-secondary"} role={confirmation.tone === "error" ? "alert" : "status"}>{confirmation.message}</p> : null}
         </div>
-        <div className="min-w-0 border-t border-line-quiet pt-3 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+        <div className="min-w-0 border-t border-line-quiet pt-3 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
           <h3 className="m-0 text-12 font-(--weight-section) text-ink-muted">方向依据</h3>
           <div className="mt-2 grid gap-3">
             {intent.candidates.map((candidate) => <div className="min-w-0" key={`evidence-${candidate.target}`}>

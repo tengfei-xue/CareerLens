@@ -5,14 +5,14 @@ import { cn } from "./lib/utils";
    together"; it is never nested inside another card, and it carries a hairline
    border instead of a shadow so a page of cards still reads as one surface. */
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("min-w-0 overflow-hidden rounded-[12px] border border-line bg-paper", className)}>{children}</section>;
+  return <section className={cn("min-w-0 overflow-hidden rounded-card bg-paper shadow-(--shadow-card) ring-1 ring-black/[0.03]", className)}>{children}</section>;
 }
 
 export function CardHeader({ title, meta, action }: { title: ReactNode; meta?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line-quiet px-5 py-3">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-1">
       <div className="flex min-w-0 items-baseline gap-2">
-        <h2 className="m-0 text-15 leading-[1.4] font-(--weight-section) text-ink">{title}</h2>
+        <h2 className="m-0 text-16 leading-[1.4] font-(--weight-section) text-ink">{title}</h2>
         {meta ? <span className="text-12 tabular-nums text-ink-muted">{meta}</span> : null}
       </div>
       {action ? <div className="flex flex-none items-center gap-2">{action}</div> : null}
@@ -25,7 +25,7 @@ export function CardFooter({ children }: { children: ReactNode }) {
 }
 
 export function CardRow({ children, className }: { children: ReactNode; className?: string }) {
-  return <li className={cn("flex min-w-0 items-center gap-4 border-b border-line-quiet px-5 py-4 last:border-b-0", className)}>{children}</li>;
+  return <li className={cn("flex min-w-0 items-center gap-4 px-5 py-3.5 [&+&]:border-t [&+&]:border-line-quiet", className)}>{children}</li>;
 }
 
 /* Status chip: the same shape everywhere a state is shown in a list row. */

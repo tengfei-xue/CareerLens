@@ -30,9 +30,9 @@ function validItem(v: unknown): v is ScheduleItem {
   return typeof v.id === "string" && UUID.test(v.id) && typeof v.title === "string" && !!v.title.trim() && v.title.length <= 240 && typeof v.instructions === "string" && v.instructions.length <= 16000 && integer(v.estimated_minutes, 15, 480) && integer(v.priority, 1, 3) && ["manual", "report"].includes(v.origin as string) && ["suggested", "accepted", "completed", "skipped"].includes(v.status as string) && (v.scheduled_date === null || validDay(v.scheduled_date)) && typeof v.user_override === "boolean" && typeof v.completion_note === "string" && v.completion_note.length <= 1000 && (v.completed_at === null || typeof v.completed_at === "string" && Number.isFinite(Date.parse(v.completed_at))) && (v.status === "completed") === (v.completed_at !== null) && (v.focus === undefined || validFocusReference(v.focus)) && (v.origin === "manual" ? v.source_task_id === null && v.source_report_id === null && v.focus === undefined : typeof v.source_task_id === "string" && UUID.test(v.source_task_id) && typeof v.source_report_id === "string" && UUID.test(v.source_report_id));
 }
 export function parseSchedule(value: unknown): Schedule {
-  if (!record(value) || !integer(value.revision, 0, 1000000000) || !(value.availability === null || validAvailability(value.availability)) || !Array.isArray(value.items) || value.items.length > 500 || !value.items.every(validItem) || new Set(value.items.map((i) => i.id)).size !== value.items.length || !validDay(value.today) || !TIMEZONES.some((z) => z.value === value.timezone) || !(value.updated_at === null || typeof value.updated_at === "string" && Number.isFinite(Date.parse(value.updated_at)))) throw new Error("准备计划数据格式无法识别");
-  if (value.capacity !== undefined && (!record(value.capacity) || value.capacity.limit !== 500 || !integer(value.capacity.used, 0, 500) || !integer(value.capacity.removed, 0, value.capacity.used) || value.capacity.used - value.capacity.removed !== value.items.length)) throw new Error("准备计划容量数据格式无法识别");
-  if (value.imported_count !== undefined && !integer(value.imported_count, 0, value.items.length)) throw new Error("准备计划加入数量无法识别");
+  if (!record(value) || !integer(value.revision, 0, 1000000000) || !(value.availability === null || validAvailability(value.availability)) || !Array.isArray(value.items) || value.items.length > 500 || !value.items.every(validItem) || new Set(value.items.map((i) => i.id)).size !== value.items.length || !validDay(value.today) || !TIMEZONES.some((z) => z.value === value.timezone) || !(value.updated_at === null || typeof value.updated_at === "string" && Number.isFinite(Date.parse(value.updated_at)))) throw new Error("练习安排数据格式无法识别");
+  if (value.capacity !== undefined && (!record(value.capacity) || value.capacity.limit !== 500 || !integer(value.capacity.used, 0, 500) || !integer(value.capacity.removed, 0, value.capacity.used) || value.capacity.used - value.capacity.removed !== value.items.length)) throw new Error("练习安排容量数据格式无法识别");
+  if (value.imported_count !== undefined && !integer(value.imported_count, 0, value.items.length)) throw new Error("练习安排加入数量无法识别");
   return value as unknown as Schedule;
 }
 function parsePreview(value: unknown): SchedulePreview {
@@ -52,7 +52,7 @@ export class ScheduleApiError extends Error {
   readonly status: number;
   readonly code: string | null;
   constructor(status: number, code?: string) {
-    super(code === "SCHEDULE_ITEM_LIMIT" ? "准备计划已达到 500 条记录上限（包含已移除记录）。现有行动仍可调整。" : code === "SCHEDULE_ROLE_NOT_FOUND" ? "当前岗位已归档、已删除或不属于此账户。" : code === "SCHEDULE_PROFILE_NOT_FOUND" ? "当前个人背景暂不可用，请先完善个人背景。" : code === "SCHEDULE_ROLE_FOCUS_STALE" ? "岗位或个人背景已更新，请重新读取后再预览。" : status === 409 ? "计划已发生变化，请重新读取后再操作。" : "准备计划暂时无法保存，请检查连接后重新读取，核对操作是否已生效。");
+    super(code === "SCHEDULE_ITEM_LIMIT" ? "练习安排已达到 500 条记录上限（包含已移除记录）。现有行动仍可调整。" : code === "SCHEDULE_ROLE_NOT_FOUND" ? "当前岗位已归档、已删除或不属于此账户。" : code === "SCHEDULE_PROFILE_NOT_FOUND" ? "当前个人背景暂不可用，请先完善个人背景。" : code === "SCHEDULE_ROLE_FOCUS_STALE" ? "岗位或个人背景已更新，请重新读取后再预览。" : status === 409 ? "计划已发生变化，请重新读取后再操作。" : "练习安排暂时无法保存，请检查连接后重新读取，核对操作是否已生效。");
     this.status = status;
     this.code = code ?? null;
   }
@@ -75,7 +75,7 @@ export async function changeScheduleItem(revision: number, id: string, action: "
 export async function previewSchedule(revision: number, availability: Availability, roleFocus?: RoleFocus): Promise<SchedulePreview> { return parsePreview(await request("/preview", "POST", { expected_revision: revision, availability, ...(roleFocus ? { role_focus: roleFocus } : {}) })); }
 export async function applySchedule(preview: SchedulePreview): Promise<Schedule> { return parseSchedule(await request("/apply", "POST", { expected_revision: preview.revision, availability: preview.availability, preview_digest: preview.preview_digest, role_focus: preview.role_focus })); }
 export async function importReportSchedule(revision: number, taskId: string): Promise<Schedule> {
-  if (!UUID.test(taskId)) throw new Error("成果标识无效");
+  if (!UUID.test(taskId)) throw new Error("报告标识无效");
   return parseSchedule(await request("/import-report", "POST", { expected_revision: revision, task_id: taskId }));
 }
 export function scheduleWeekMinutes(schedule: Schedule): number {

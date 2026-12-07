@@ -154,20 +154,19 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
     <PageHeader
       eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}</span>}
-      title={needsQuestions ? "完善面试准备方案" : pending ? "确认任务方案" : confirmed ? "任务方案" : "已取消的任务方案"}
-      subtitle={pending ? "审阅产出范围与岗位要求，确认后才会进入执行队列。" : confirmed ? "以下是已确认的产出范围、岗位要求与执行约束。" : "这版方案已取消，没有安排执行。"}
+      title={needsQuestions ? "补充经历" : pending ? "确认方案" : confirmed ? "方案" : "已取消的方案"}
       stats={[
         { label: "状态", value: pending ? "待确认" : confirmed ? "已确认" : "已取消" },
         { label: "岗位要求", value: focus.length, hint: "项" },
         { label: "时长上限", value: binding.time_budget_seconds / 60, hint: "分钟" },
       ]}
       actions={pending ? <Button variant="secondary" asChild><Link href={editHref}>修改设置</Link></Button>
-        : confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看任务进展</Button> : undefined}
+        : confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看进度</Button> : undefined}
     />
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <PreparationSteps current={confirmed ? 3 : 2} compact />
       <div className="flex items-center gap-3">
-        <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回准备任务</Link>
+        <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回面试准备</Link>
         <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
       </div>
     </div>
@@ -178,15 +177,15 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <Button variant="secondary" disabled={busy || loading} onClick={() => void reload()}>重新读取当前状态</Button>
       </>}>{error}</ErrorNotice> : null}
     {!loading && memory.length > 0 ? <details className={SOURCE_DETAILS}>
-      <summary>本次选用的长期记忆（{memory.length} 条）</summary>
+      <summary>本次选用的我的经历（{memory.length} 条）</summary>
       <ol>{memory.map((fact) => <li key={fact.id}>
         {fact.statement}{fact.excerpt && fact.excerpt !== fact.statement ? <blockquote>{fact.excerpt}</blockquote> : null}
       </li>)}</ol>
     </details> : null}
-    {!loading && draft && needsQuestions ? <div className="grid min-w-0 gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_280px] xl:items-start">
+    {!loading && draft && needsQuestions ? <div className="grid min-w-0 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
       <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
         runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} />
-      <aside className="flex min-w-0 flex-col gap-4 border-t border-line pt-4 xl:border-t-0 xl:pt-0" aria-label="本版方案范围">
+      <aside className="flex min-w-0 flex-col gap-4 border-t border-line pt-4 lg:border-t-0 lg:pt-0" aria-label="本版方案范围">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-13 font-(--weight-section) text-ink">本版方案范围</h2>
           <span className="text-11 text-ink-muted tabular-nums">{binding.time_budget_seconds / 60} 分钟上限</span>
@@ -211,9 +210,9 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <p className="m-0 text-11 leading-[1.6] text-ink-muted">补充回答只用于本版方案；确认后才会把方案与回答发送给方案中列出的模型服务。</p>
       </aside>
     </div> : null}
-    {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次任务方案">
+    {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次方案">
       <Surface className="flex flex-1 flex-col">
-        <SurfaceHead title="这次会准备什么" note={`按岗位要求逐条对照你的背景，共 ${focus.length} 项。`}
+        <SurfaceHead title="要准备的内容"
           action={focus.length > 4 ? <Button variant="quiet" size="sm" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项`}</Button> : null} />
         <ul className="m-0 mt-1 list-none p-0">
           {visible.map((item) => (
@@ -227,9 +226,8 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             </li>
           ))}
         </ul>
-        <p className="m-0 mt-3 flex items-start gap-2 border-t border-line-quiet pt-3 text-12 leading-[1.6] text-ink-muted">
-          <Icon name="info" size={14} className="mt-0.5" />
-          <span>{modelConsent ? "本次由 AI 结合个人背景生成面试准备建议，不作为能力测评。背景未提到不代表你不会，建议与参考资料需自行核对。" : "本次按岗位要求生成准备提纲与练习提示，未进行能力测评。背景未提到不代表你不会；资料按关键词关联，需核对适用性。"}</span>
+        <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-12 leading-[1.6] text-ink-muted">
+          {modelConsent ? "由 AI 结合个人背景生成，不作为能力测评。" : "按岗位要求生成，不作为能力测评。"}
         </p>
       </Surface>
       {pending ? <Surface className="border-action/30 bg-action-tint/40">
@@ -257,7 +255,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         </div>
       </Surface> : null}
       <Surface>
-        <SurfaceHead title="方案细节" note="模型、补充经历与资料版本，展开查看。" />
+        <SurfaceHead title="方案细节" />
         <div className="mt-3 grid gap-3">
       {modelConsent ? <details className={SOURCE_DETAILS}><summary>本次模型与费用</summary>
         <p>{providerName} · {modelConsent.processing.model}</p>
@@ -297,7 +295,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         </div>
         {pending ? null : <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line-quiet pt-3 text-13 text-ink-secondary">
           <span>{confirmed ? "需要改范围或时长，就从这里重新发起一项准备。" : "此方案已取消，没有安排执行。"}</span>
-          <Button variant={confirmed ? "secondary" : "default"} size="sm" asChild><Link href={editHref}>{confirmed ? "基于此岗位新建准备" : "创建新准备"}</Link></Button>
+          <Button variant={confirmed ? "secondary" : "default"} size="sm" asChild><Link href={editHref}>{confirmed ? "基于此岗位开始准备" : "创建新准备"}</Link></Button>
         </div>}
       </Surface>
     </section> : null}
@@ -305,10 +303,10 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
       <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><Button variant="icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></Button></div>
       <p>{modelConsent ? "用于结合你的个人背景与目标岗位，生成所选的面试准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
-      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段{experienceFollowupCount ? `、${experienceFollowupCount} 条经历补充` : ""}{memory.length ? `、本次选用的 ${memory.length} 条长期记忆` : ""}、准备问题和选定的公开资料。</dd>
-        <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景{memory.length ? "、选用的长期记忆" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
+      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段{experienceFollowupCount ? `、${experienceFollowupCount} 条经历补充` : ""}{memory.length ? `、本次选用的 ${memory.length} 条我的经历` : ""}、准备问题和选定的公开资料。</dd>
+        <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景{memory.length ? "、选用的我的经历" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
         <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>
-        <dt>保存与确认</dt><dd>任务方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>
+        <dt>保存与确认</dt><dd>方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>
         {modelConsent ? <><dt>费用与授权有效期</dt><dd>费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}，实际费用取决于使用量。授权有效期：<time dateTime={modelConsent.valid_from}>{new Date(modelConsent.valid_from).toLocaleString("zh-CN")}</time> 至 <time dateTime={modelConsent.expires_at}>{new Date(modelConsent.expires_at).toLocaleString("zh-CN")}</time>。</dd></> : null}
         <dt>当前限制</dt><dd>{modelConsent ? "AI 可能给出不准确或不适合的建议，不能据此认定你已掌握某项技能。此勾选仅授权本版任务的数据处理与上述费用上限。" : "当前按本地规则生成提纲，不进行模型分析或能力测评，没有模型计费或已发布服务条款。此勾选仅表示你同意按上述方式执行本次任务。"}</dd></dl>
       <Button variant="secondary" type="button" onClick={() => setDisclosure(false)}>关闭说明</Button>

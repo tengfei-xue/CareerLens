@@ -7,13 +7,13 @@ import { ConfirmDialog } from "../ui/overlays";
 import { Button } from "../ui/shadcn";
 
 const explanations: Record<ModelRecovery["reason"], string> = {
-  ready: "分析结果已保存。系统可以重新核对引用资料和访问权限，再尝试发布成果。",
-  unsupported: "这项任务不适用成果发布恢复。请根据当前任务状态选择下一步。",
-  control_requested: "任务已有暂停或取消请求，当前不能恢复成果发布。",
+  ready: "分析结果已保存。系统可以重新核对引用资料和访问权限，再尝试发布报告。",
+  unsupported: "这项任务不适用报告发布恢复。请根据当前任务状态选择下一步。",
+  control_requested: "任务已有暂停或取消请求，当前不能恢复报告发布。",
   result_unknown: "模型请求的结果尚未确认。请保留原任务，由维护者核对请求和用量后处理，避免重复执行。",
-  already_published: "成果已发布，请返回任务进展查看最新状态和成果。",
-  not_stopped: "当前没有等待恢复的成果发布操作，请查看任务进展。",
-  result_unavailable: "尚未核对到可复用的分析结果，当前不能恢复成果发布。",
+  already_published: "报告已发布，请返回进度查看最新状态和报告。",
+  not_stopped: "当前没有等待恢复的报告发布操作，请查看进度。",
+  result_unavailable: "尚未核对到可复用的分析结果，当前不能恢复报告发布。",
 };
 
 export default function ModelPublicationRecovery({ taskId, version, runId, unavailable, onRefresh }: {
@@ -69,7 +69,7 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
       if (!mounted.current) return;
       sessionStorage.removeItem(recoveryStorageKey(taskId));
       setPending(null);
-      setMessage("恢复请求已确认。系统会复用已保存的分析结果，重新核对资料并尝试发布；最终结果请查看任务进展。");
+      setMessage("恢复请求已确认。系统会复用已保存的分析结果，重新核对资料并尝试发布；最终结果请查看进度。");
     } catch (failure) {
       if (!mounted.current) return;
       if (failure instanceof ApiError && failure.code === "RESUME_GENERATION_CONFLICT") {
@@ -103,8 +103,8 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
   }
 
   if (state?.reason === "unsupported" && !pending && !error && !storageError) return null;
-  return <section className="my-4" aria-label="成果发布恢复">
-    <h3>成果发布</h3>
+  return <section className="my-4" aria-label="报告发布恢复">
+    <h3>报告发布</h3>
     <p className="mt-2">{loading && !state ? "正在核对已保存的分析结果…" : state ? explanations[state.reason] : "恢复条件尚未读取。"}</p>
     {error ? <p role="alert">{error}</p> : null}
     {storageError ? <p role="alert">无法安全保存或读取本标签页的恢复编号，暂不可提交。请保留任务链接，并检查浏览器会话存储。</p> : null}
@@ -113,16 +113,16 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
       {pending ? <Button variant="default" size="sm" type="button" disabled={blocked} onClick={() => void submit(pending)}>{busy ? "核对中…" : "使用原请求核对结果"}</Button>
         : state?.eligible ? <Button variant="default" size="sm" type="button" disabled={blocked || loading || !!error || state.run_id !== runId} onClick={() => {
           if (state.run_id && state.resume_no !== null) setChoice({ taskId, runId: state.run_id, resumeNo: state.resume_no, requestId: crypto.randomUUID() });
-        }}>重新核对并发布成果</Button> : null}
+        }}>重新核对并发布报告</Button> : null}
       <Button variant="secondary" size="sm" type="button" disabled={busy || loading} onClick={() => void load()}>核对恢复条件</Button>
       {storageError ? <Button variant="secondary" size="sm" type="button" disabled={busy || unavailable || loading || !state || state.run_id !== runId} onClick={() => setRepairStorage(true)}>修复本地恢复记录</Button> : null}
     </div>
     {message ? <p ref={result} tabIndex={-1} role="status">{message}</p> : null}
-    <ConfirmDialog open={!!choice} title="重新核对并发布成果？" confirmLabel="确认恢复发布" onClose={() => setChoice(null)}
+    <ConfirmDialog open={!!choice} title="重新核对并发布报告？" confirmLabel="确认恢复发布" onClose={() => setChoice(null)}
       confirmDisabled={blocked || loading || !!error || !state?.eligible || state.run_id !== choice?.runId || state.resume_no !== choice?.resumeNo}
       onConfirm={() => { if (choice) void submit(choice); }}>
-      <p>保留原任务与分析结果，重新检查引用资料和访问权限，通过后发布成果。本次恢复不会重新调用模型生成内容。</p>
-      <p className="text-12 text-ink-muted">如果资料仍不可用，任务会保留结果并再次等待处理。恢复请求被接受不代表成果已经发布。</p>
+      <p>保留原任务与分析结果，重新检查引用资料和访问权限，通过后发布报告。本次恢复不会重新调用模型生成内容。</p>
+      <p className="text-12 text-ink-muted">如果资料仍不可用，任务会保留结果并再次等待处理。恢复请求被接受不代表报告已经发布。</p>
     </ConfirmDialog>
     <ConfirmDialog open={repairStorage} title="清理本标签页的恢复记录？" confirmLabel="清理并重新核对" onClose={() => setRepairStorage(false)}
       confirmDisabled={busy || unavailable || loading || !state || state.run_id !== runId} onConfirm={repairLocalRecord}>

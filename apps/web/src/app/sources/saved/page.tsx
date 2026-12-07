@@ -197,8 +197,8 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       setNotice(unconfirmed > 0
         ? `已移除 ${confirmed} 项，${unconfirmed} 项未确认移除。请核对刷新后的收藏。`
         : removing.length > 1
-          ? `已移除 ${confirmed} 项收藏，历史成果引用仍保留。`
-          : "已移除收藏，历史成果引用不受影响。");
+          ? `已移除 ${confirmed} 项收藏，历史报告引用仍保留。`
+          : "已移除收藏，历史报告引用不受影响。");
       setRemoving(null);
       setOffset(0);
       setRefresh((value) => value + 1);
@@ -220,7 +220,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const categories = page?.categories ?? [];
 
   return <div className="flex flex-1 flex-col *:min-w-0">
-    <PageHeader title="我的收藏" subtitle="整理面试准备中的链接、笔记和文件。" actions={
+    <PageHeader title="我的收藏" actions={
       page?.items.length ? <Button type="button" onClick={() => open()}>添加资料</Button> : undefined
     } />
     <LibraryTabs saved roleId={roleId} draftId={draftId} />
@@ -272,20 +272,20 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           试试其他关键词、标签或分类。
         </EmptyState></div> : <div className="min-w-0 max-w-[56ch] py-8">
           <h2 className="m-0 text-18 leading-[1.35] font-(--weight-section) tracking-[-0.015em] text-ink">还没有收藏的资料</h2>
-          <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，成果里会保留出处。</p>
+          <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button type="button" onClick={() => open(undefined, true)}>添加资料</Button>
             <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
             <Button variant="link" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
           </div>
-          <p className="m-0 mt-8 border-t border-line-quiet pt-3 text-12 leading-[1.7] text-ink-muted">收藏的资料会随准备任务固定版本；报告里的引用指向该版本，后续编辑不会改写历史成果。</p>
+          <p className="m-0 mt-8 border-t border-line-quiet pt-3 text-12 leading-[1.7] text-ink-muted">收藏的资料会随面试准备固定版本；报告里的引用指向该版本，后续编辑不会改写历史报告。</p>
         </div>) : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 p-4">
           <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
           <Button variant="secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</Button>
           <Button variant="secondary" type="button" disabled={loading || offset + page.limit >= page.total || offset + page.limit > 10000} onClick={() => setOffset(offset + page.limit)}>下一页</Button>
         </div> : null}
-        {page?.items.length ? <p className="m-0 border-t border-line-quiet px-4 py-3 text-13 text-ink-secondary">收藏不代表已学习；移除收藏不会改写历史成果的引用。</p> : null}
+        {page?.items.length ? <p className="m-0 border-t border-line-quiet px-4 py-3 text-13 text-ink-secondary">收藏不代表已学习；移除收藏不会改写历史报告的引用。</p> : null}
       </div>
     </section>
     <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传学习资料" : draft?.isLink ? "添加链接" : "写笔记"}
@@ -358,7 +358,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       {removing && removing.length > 1
         ? <ul className="m-0 max-h-[160px] overflow-auto pl-6 [overflow-wrap:anywhere]">{removing.map((row) => <li key={row.id}>{row.title}</li>)}</ul>
         : <p>{removing?.[0].title}</p>}
-      <p>原始资料和历史成果中的引用会保留。</p>
+      <p>原始资料和历史报告中的引用会保留。</p>
       {removeError ? <ErrorNotice title="尚未移除">{removeError}</ErrorNotice> : null}
     </ConfirmDialog>
     <ConfirmDialog open={deletingFile !== null} title="删除这个附件？" confirmLabel="删除附件" danger busy={saving}

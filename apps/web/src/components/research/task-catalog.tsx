@@ -274,7 +274,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         ]}
       /> : null}
       {rows.length || hasFilters || loading ? <>
-      <div className={resultsOnly ? "grid min-w-0 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_248px] lg:items-start" : "min-w-0"}>
+      <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
         <SurfaceHead id="catalog-list-heading" title={<>{resultsOnly ? "报告" : "记录"}<span className="ml-2 text-13 font-normal tabular-nums text-ink-muted">{rows.length ? `${rows.length} 项` : ""}</span></>} />
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取面试准备…"} /> : null}
@@ -412,13 +412,13 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <span className="text-12 tabular-nums text-ink-muted">已显示 {resultGroups.length} 组{cursor ? "，还有更多" : ""}</span>
         </div> : null}
       </Surface>
-      {resultsOnly ? <aside className="flex min-w-0 flex-col gap-6" aria-label="报告概览">
+      {resultsOnly ? <div className="mt-8 flex min-w-0 flex-col gap-6" aria-label="报告概览">
         <Surface labelledBy="results-by-role-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line-quiet pb-2.5">
             <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="results-by-role-heading">按岗位</h2>
             <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理岗位</Link>
           </div>
-          <ul className="m-0 list-none p-0">
+          <ul className="m-0 grid list-none grid-cols-1 gap-x-10 p-0 sm:grid-cols-2">
             {roleSummary.map((entry) => (
               <li className="border-b border-line-quiet last:border-b-0" key={entry.roleId ?? entry.title}>
                 <Link className="flex min-w-0 items-baseline justify-between gap-3 py-2.5 no-underline" href={entry.href}>
@@ -443,7 +443,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             ))}
           </ul>
         </Surface> : null}
-      </aside> : null}
+      </div> : null}
       </div>
       </> : null}
       </div> : null}

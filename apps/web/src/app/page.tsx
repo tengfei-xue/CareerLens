@@ -119,8 +119,8 @@ export default function OverviewPage() {
       {!overview && !error ? <div className="pt-8"><LoadingRegion label="正在读取面试准备…" /></div> : null}
 
       {overview ? (
-        <div className="grid min-w-0 grid-cols-12 items-start gap-x-10 gap-y-10 max-lg:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-9 lg:col-span-8">
+        <div className="flex min-w-0 flex-col gap-9">
+          <div className="flex min-w-0 flex-col gap-9">
             <section className="min-w-0 overflow-hidden rounded-card bg-paper ring-1 ring-black/[0.04]">
               <div className="flex min-w-0 flex-col gap-5 p-6">
                 <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -161,11 +161,8 @@ export default function OverviewPage() {
                     ) : null}
                   </>
                 ) : (
-                  <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-8 gap-y-4">
-                    <div className="min-w-0">
-                      <h3 className="m-0 text-20 leading-[1.32] font-(--weight-title) tracking-[-0.02em] text-ink">没有需要你处理的事项</h3>
-                      <p className="m-0 mt-1.5 text-13 leading-[1.6] text-ink-secondary">选择目标岗位，生成第一份面试报告。</p>
-                    </div>
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-4">
+                    <h3 className="m-0 min-w-0 text-20 leading-[1.32] font-(--weight-title) tracking-[-0.02em] text-ink">没有需要你处理的事项</h3>
                     <Button asChild className="shrink-0"><Link href="/research/new">新建面试准备</Link></Button>
                   </div>
                 )}
@@ -173,7 +170,12 @@ export default function OverviewPage() {
             </section>
 
             <section className="min-w-0">
-              <SectionHead title="今天的练习" className="mt-0" action={<Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation">调整安排</Link>} />
+              <SectionHead title="今天的练习" className="mt-0" action={
+                <div className="flex items-baseline gap-x-5">
+                  <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=week">本周计划</Link>
+                  <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation">调整安排</Link>
+                </div>
+              } />
               <div className="border-t border-line">
                 <ScheduleOverview part="items" compact />
               </div>
@@ -205,16 +207,6 @@ export default function OverviewPage() {
               )}
             </section>
           </div>
-
-          <aside className="min-w-0 lg:col-span-4">
-            <div className="sticky top-6 min-w-0 rounded-card bg-paper p-5 ring-1 ring-black/[0.04]">
-              <div className="flex min-w-0 items-baseline justify-between gap-x-4 pb-1">
-                <h2 className="m-0 text-15 leading-[1.4] font-(--weight-section) tracking-[-0.01em] text-ink">本周进度</h2>
-                <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=week">完整计划</Link>
-              </div>
-              <ScheduleOverview part="week" agenda />
-            </div>
-          </aside>
         </div>
       ) : null}
     </div>

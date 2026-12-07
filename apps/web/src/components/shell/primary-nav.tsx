@@ -8,8 +8,8 @@ import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, WORKSPACE, type 
 
 export { currentNavItem, PRIMARY_NAV } from "./navigation";
 
-const NAV_LINK = "group relative flex min-h-9 items-center gap-2.5 rounded-[6px] px-2.5 text-13 !text-[#dde4df] no-underline transition-colors hover:bg-sidebar-hover hover:!text-white aria-[current=page]:bg-sidebar-active aria-[current=page]:font-(--weight-section) aria-[current=page]:!text-white max-lg:min-h-9 max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-[#a7b1aa] aria-[current=page]:[&_svg]:text-[#6fd3a8] hover:[&_svg]:text-white";
-const NEW_LINK = "mb-3 flex min-h-9 items-center gap-2.5 rounded-[6px] bg-[#1f7a58] px-3 text-13 font-(--weight-control) !text-white no-underline transition-colors hover:bg-[#258c65] hover:!text-white aria-[current=page]:bg-[#166346] max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-white";
+const NAV_LINK = "group relative flex min-h-10 items-center gap-3 rounded-[9px] px-3 text-14 !text-ink-secondary no-underline transition-colors hover:bg-sidebar-hover hover:!text-ink aria-[current=page]:bg-sidebar-active aria-[current=page]:font-(--weight-section) aria-[current=page]:!text-ink max-lg:min-h-9 max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-ink-muted aria-[current=page]:[&_svg]:text-action hover:[&_svg]:text-ink";
+const NEW_LINK = "mb-3 flex min-h-10 items-center gap-3 rounded-[9px] bg-action-tint px-3 text-14 font-(--weight-control) !text-action-text no-underline transition-colors hover:bg-action-tint-strong hover:!text-action-active aria-[current=page]:bg-action-tint-strong max-lg:justify-center max-lg:px-0 max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-action";
 
 export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { pathname: string; pendingPlanPath?: string | null; onNavigate?: () => void }) {
   const active = currentNavItem(pathname, pendingPlanPath)?.href;
@@ -18,7 +18,7 @@ export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { 
       <Link key={item.href} className={cn(base, className)} href={item.href} aria-label={item.label}
         title={item.label} aria-current={active === item.href ? "page" : undefined} onClick={onNavigate}>
         <Icon name={item.icon} />
-        <span>{item.label}</span>
+        <span className="whitespace-nowrap max-lg:hidden">{item.label}</span>
       </Link>
     );
   }
@@ -29,7 +29,7 @@ export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { 
       {itemLink(WORKSPACE)}
       {NAV_GROUPS.map((group) => (
         <section className="flex w-full flex-col gap-px max-lg:w-auto" key={group.label} aria-label={group.label}>
-          <p className="mx-2.5 mt-4 mb-1 text-11 font-(--weight-control) tracking-[0.08em] text-[#98a29c] max-lg:hidden max-md:block">{group.label}</p>
+          <p className="mx-3 mt-5 mb-1 text-12 font-(--weight-control) tracking-[0.06em] text-ink-muted max-lg:hidden max-md:block">{group.label}</p>
           {group.items.map((item) => itemLink(item))}
         </section>
       ))}

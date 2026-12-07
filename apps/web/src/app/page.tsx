@@ -68,37 +68,24 @@ export default function OverviewPage() {
   const current = overview?.current;
   const waitingAll = overview?.waiting ?? [];
   const waitingOpen = dedupeWaiting(waitingAll, current?.task_id);
-  const waiting = waitingOpen.slice(0, 5);
+  const waiting = waitingOpen.slice(0, 4);
   const waitingRest = Math.max(0, waitingOpen.length - waiting.length);
-  const waitingGroups = waiting.reduce<Array<{ goal: string; rows: OverviewTask[] }>>((out, row) => {
-    const key = row.goal.trim();
-    const existing = out.find((group) => group.goal === key);
-    if (existing) existing.rows.push(row);
-    else out.push({ goal: key, rows: [row] });
-    return out;
-  }, []);
   const results = overview?.results ?? [];
-  // 同一目标会生成多版成果；按目标聚合，只展示最新一版并标出版本数。
-  // 当前任务也保留在成果栏里：它往往是用户最想回看的那一份。
-  const recentResults = results.reduce<Array<OverviewTask & { versions: number }>>((out, row) => {
+  // 同一目标的多版成果要能分别打开：按目标计算版本号，再按更新时间倒序展示。
+  const versionTotals = new Map<string, number>();
+  const versionByTask = new Map<string, number>();
+  for (const row of [...results].sort((a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at))) {
     const key = row.goal.trim();
-    const existing = out.find((item) => item.goal.trim() === key);
-    if (existing) {
-      existing.versions += 1;
-      if (Date.parse(row.updated_at) > Date.parse(existing.updated_at)) {
-        existing.task_id = row.task_id;
-        existing.updated_at = row.updated_at;
-        existing.status = row.status;
-      }
-      return out;
-    }
-    out.push({ ...row, versions: 1 });
-    return out;
-  }, []).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)).slice(0, 4);
+    const nextVersion = (versionTotals.get(key) ?? 0) + 1;
+    versionByTask.set(row.task_id, nextVersion);
+    versionTotals.set(key, nextVersion);
+  }
+  const recentResults = [...results]
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .map((row) => ({ ...row, version: versionByTask.get(row.task_id) ?? 1, versions: versionTotals.get(row.goal.trim()) ?? 1 }));
   const today = new Date().toISOString().slice(0, 10);
   const next = waiting[0];
   const nextAction = next ? primaryAction(next) : null;
-  const restWaiting = waitingGroups.filter((group) => group.rows[0]!.task_id !== next?.task_id);
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col pb-6">
       <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-3 pb-8">
@@ -125,88 +112,76 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取准备任务…" /> : null}
 
       {overview ? (
-        <div className="flex min-w-0 flex-col">
-          <Group
-            title="需要你处理"
-            action={waitingOpen.length > 5 ? <Link className="inline-flex items-center gap-1 text-13 text-ink-muted no-underline hover:text-action" href="/research/history">全部任务<Icon name="chevron" size={12} /></Link> : null}
-          >
-            {next && nextAction ? (
-              <>
-                <div className="flex min-w-0 flex-wrap items-start gap-x-8 gap-y-3 px-5 py-4">
-                  <div className="min-w-0 flex-1 basis-[min(100%,30rem)]">
-                    <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-12 text-ink-muted">
-                      <span className="inline-flex items-center gap-1.5 font-(--weight-control) text-warning">
-                        <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
-                        {pendingLabel(next)}
-                      </span>
+        <div className="flex min-w-0 flex-col gap-7">
+          <div className="grid min-w-0 divide-y divide-line overflow-hidden rounded-[14px] border border-line bg-paper lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
+            <section className="flex min-w-0 flex-col" aria-labelledby="overview-inbox-heading">
+              <div className="flex min-w-0 items-baseline justify-between gap-4 px-5 pb-3 pt-4">
+                <h2 className="m-0 flex items-center gap-2 text-13 leading-[1.4] font-(--weight-section) text-ink-secondary" id="overview-inbox-heading">
+                  <span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />
+                  待你决定{waitingOpen.length ? ` · ${waitingOpen.length} 项` : ""}
+                </h2>
+                <Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/research/history">全部任务<Icon name="chevron" size={11} /></Link>
+              </div>
+              {next && nextAction ? (
+                <div className="min-w-0 px-5 pb-4">
+                  <div className="min-w-0">
+                    <p className="m-0 flex items-center gap-2 text-12 tabular-nums text-ink-muted">
+                      <span className="font-(--weight-control) text-warning">{pendingLabel(next)}</span>
                       <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{when(next.updated_at).slice(5)}</span>
+                      <span>{when(next.updated_at).slice(5)}</span>
                     </p>
-                    <h3 className="m-0 mt-1.5 text-16 leading-[1.4] font-(--weight-control) tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">{next.goal}</h3>
-                    <p className="m-0 mt-1 text-13 leading-[1.55] text-ink-muted">
+                    <p className="m-0 mt-1.5 text-16 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{next.goal}</p>
+                    <p className="m-0 mt-1 max-w-[46ch] text-13 leading-[1.6] text-ink-muted">
                       {next.pending_action === "confirmation" ? "方案已生成，确认后才会开始执行。" : "补充后系统会重新生成方案，首版报告仍可回看。"}
                     </p>
                   </div>
-                  <Button asChild className="flex-none"><Link href={nextAction.href}>{nextAction.label}</Link></Button>
+                  <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+                    <Button asChild><Link href={nextAction.href}>{nextAction.label}<Icon name="chevron" size={12} /></Link></Button>
+                    {(waiting.length > 1 || waitingRest > 0) ? <span className="text-12 text-ink-muted">另有 {(waiting.length - 1) + waitingRest} 项待处理</span> : null}
+                  </div>
                 </div>
-                {restWaiting.length ? (
-                  <ul className="m-0 list-none divide-y divide-line-quiet border-t border-line-quiet p-0">
-                    {restWaiting.map((group) => {
-                      const row = group.rows[0]!;
-                      const action = primaryAction(row);
-                      return (
-                        <li className="min-w-0" key={row.task_id}>
-                          <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3.5">
-                            <div className="min-w-0 flex-1 basis-[min(100%,26rem)]">
-                              <p className="m-0 text-14 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{group.goal}</p>
-                              <p className="m-0 mt-0.5 text-12 text-ink-muted">{pendingLabel(row)} · {when(row.updated_at).slice(5)}</p>
-                            </div>
-                            <Link className="inline-flex flex-none items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={action.href}>{action.label}<Icon name="chevron" size={12} /></Link>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : null}
-                {waitingRest ? (
-                  <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-12 text-ink-muted">另有 {waitingRest} 项在准备任务里</p>
-                ) : null}
-              </>
-            ) : (
-              <div className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4">
-                <p className="m-0 min-w-0 flex-1 basis-[min(100%,30rem)] text-14 leading-[1.55] text-ink-secondary">没有待决定的事。可以从目标岗位开始一项新的准备，整个流程由你确认后才执行。</p>
-                <Button asChild variant="secondary" className="flex-none"><Link href="/roles">选择目标岗位<Icon name="chevron" size={12} /></Link></Button>
+              ) : (
+                <div className="min-w-0 px-5 pb-4">
+                  <p className="m-0 max-w-[42ch] text-13 leading-[1.6] text-ink-secondary">没有待决定的事。可以从目标岗位开始一项新的准备，整个流程由你确认后才执行。</p>
+                  <div className="mt-4"><Button asChild variant="secondary"><Link href="/roles">选择目标岗位<Icon name="chevron" size={12} /></Link></Button></div>
+                </div>
+              )}
+            </section>
+
+            <section className="flex min-w-0 flex-col" aria-labelledby="overview-results-heading">
+              <div className="flex min-w-0 items-baseline justify-between gap-4 px-5 pb-2 pt-4">
+                <h2 className="m-0 text-13 leading-[1.4] font-(--weight-section) text-ink-secondary" id="overview-results-heading">最近成果</h2>
+                <Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/results">全部 {results.length} 份<Icon name="chevron" size={11} /></Link>
               </div>
-            )}
-          </Group>
+              {recentResults.length ? (
+                <ul className="m-0 grid min-w-0 list-none grid-cols-1 divide-y divide-line-quiet p-0">
+                  {recentResults.map((row) => (
+                    <li className="min-w-0" key={row.task_id}>
+                      <Link className="flex min-w-0 items-start gap-3 px-5 py-3 no-underline transition-colors hover:bg-surface-row" href={`/research/${row.task_id}/report`}>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{row.goal}</span>
+                          <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-12 tabular-nums text-ink-muted">
+                            <StatusLabel value={row.status} />
+                            <span>{when(row.updated_at).slice(5, 10)}</span>
+                            {row.versions > 1 ? <span>第 {row.version} 版 / 共 {row.versions} 版</span> : null}
+                          </span>
+                        </span>
+                        <Icon name="chevron" size={12} className="mt-1 flex-none text-ink-muted" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="m-0 px-5 pb-4 text-13 leading-[1.6] text-ink-muted">完成一次准备后，成果会出现在这里，也可以随时回看引用。</p>
+              )}
+            </section>
+          </div>
 
           <Group title="今天的练习" action={<Link className="inline-flex items-center gap-1 text-13 text-ink-muted no-underline hover:text-action" href="/preparation">准备计划<Icon name="chevron" size={12} /></Link>}>
             <ScheduleOverview />
           </Group>
 
-          <Group title="最近成果" action={<Link className="inline-flex items-center gap-1 text-13 text-ink-muted no-underline hover:text-action" href="/results">全部 {results.length} 份<Icon name="chevron" size={12} /></Link>}>
-            {recentResults.length ? (
-              <ul className="m-0 grid min-w-0 list-none grid-cols-1 divide-y divide-line-quiet p-0">
-                {recentResults.slice(0, 4).map((row) => (
-                  <li className="min-w-0" key={row.task_id}>
-                    <Link className="flex min-w-0 items-center gap-6 px-5 py-3.5 no-underline transition-colors hover:bg-surface-row" href={`/research/${row.task_id}/report`}>
-                      <span className="min-w-0 flex-1 text-14 leading-[1.5] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{row.goal}</span>
-                      <span className="flex flex-none items-center gap-2.5 text-12 tabular-nums text-ink-muted">
-                        <StatusLabel value={row.status} />
-                        <span>{when(row.updated_at).slice(5, 10)}</span>
-                        {row.versions > 1 ? <span>共 {row.versions} 版</span> : null}
-                      </span>
-                      <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="m-0 px-5 py-4 text-13 leading-[1.55] text-ink-muted">完成一次准备后，成果会出现在这里，也可以随时回看引用。</p>
-            )}
-          </Group>
-
-          <div className="empty:hidden">
+          <div className="empty:hidden min-w-0">
             <TaskRemindersOverview />
             <LearningUpdatesOverview />
           </div>
@@ -218,12 +193,12 @@ export default function OverviewPage() {
 
 function Group({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="mb-7 min-w-0 last:mb-0">
+    <section className="flex min-w-0 flex-col">
       <div className="mb-2 flex min-w-0 items-baseline justify-between gap-4 px-1">
         <h2 className="m-0 text-13 leading-[1.4] font-(--weight-section) text-ink-secondary">{title}</h2>
         {action}
       </div>
-      <div className="min-w-0 overflow-hidden rounded-[14px] border border-line bg-paper">{children}</div>
+      <div className="min-w-0 flex-1 overflow-hidden rounded-[14px] border border-line bg-paper">{children}</div>
     </section>
   );
 }

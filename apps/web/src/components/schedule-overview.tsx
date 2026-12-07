@@ -214,11 +214,36 @@ export default function ScheduleOverview() {
       {error ? <p role="alert">{error}</p> : null}
     </ConfirmDialog>
     <ConfirmDialog open={!!preview} title="剩余准备安排建议" confirmLabel="确认更新安排" cancelLabel="先保留当前安排" busy={busy} onClose={() => setPreview(null)} onConfirm={() => void applyPreview()}>
-      <p>练习进展已保存。检查新的日期建议后再决定是否更新；你的已接受和手动调整项目会保留。</p>
-      {preview?.changes.length ? <ul>{preview.changes.map((change) => <li key={change.item_id}>{previewTitles.get(change.item_id)}：{dayLabel(change.previous_date)} → {dayLabel(change.proposed_date)}</li>)}</ul> : null}
-      {preview?.unscheduled.map((item) => <p key={item.item_id}>{previewTitles.get(item.item_id)}：准备期内暂未排入</p>)}
-      {preview?.conflicts.map((item, index) => <p key={`${item.day}-${index}`}>{dayLabel(item.day)}：现有安排超出偏好或可投入时间</p>)}
-      {error ? <p role="alert">{error}</p> : null}
+      <p className="m-0">练习进展已保存。下面只是日期建议，确认后才会更新；已接受和手动调整的项目会保留。</p>
+      {preview ? (
+        <dl className="m-0 mt-3 grid grid-cols-3 gap-2 rounded-[10px] bg-surface-muted px-3 py-2.5 text-12">
+          <div><dt className="text-ink-muted">调整</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.changes.length} 项</dd></div>
+          <div><dt className="text-ink-muted">未排入</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.unscheduled.length} 项</dd></div>
+          <div><dt className="text-ink-muted">超时</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.conflicts.length} 天</dd></div>
+        </dl>
+      ) : null}
+      {preview?.changes.length ? (
+        <ul className="m-0 mt-3 list-none divide-y divide-line-quiet p-0 text-13">
+          {preview.changes.slice(0, 5).map((change) => (
+            <li key={change.item_id} className="flex min-w-0 items-baseline justify-between gap-3 py-2">
+              <span className="min-w-0 truncate text-ink">{previewTitles.get(change.item_id) ?? "准备项"}</span>
+              <span className="flex-none tabular-nums text-ink-muted">{dayLabel(change.previous_date).slice(5)} → {dayLabel(change.proposed_date).slice(5)}</span>
+            </li>
+          ))}
+          {preview.changes.length > 5 ? <li className="py-2 text-12 text-ink-muted">另有 {preview.changes.length - 5} 项同类调整</li> : null}
+        </ul>
+      ) : null}
+      {preview?.unscheduled.length ? (
+        <p className="m-0 mt-3 text-12 leading-[1.6] text-ink-muted">
+          还有 {preview.unscheduled.length} 项在准备期内排不下，会保留在准备计划里，可单独安排或延后。
+        </p>
+      ) : null}
+      {preview?.conflicts.length ? (
+        <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted">
+          {preview.conflicts.length} 天的现有安排超出偏好或可投入时间，确认后不会覆盖你已接受的项目。
+        </p>
+      ) : null}
+      {error ? <p role="alert" className="m-0 mt-2 text-12 text-danger">{error}</p> : null}
     </ConfirmDialog>
   </div>;
 }

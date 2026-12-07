@@ -112,7 +112,7 @@ export function ConfirmDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="gap-2"
+        className="max-h-[calc(100vh-4rem)] gap-2 overflow-y-auto"
         onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
         onInteractOutside={(event) => { if (busy) event.preventDefault(); }}
         onOpenAutoFocus={(event) => {
@@ -122,10 +122,11 @@ export function ConfirmDialog({
           cancelRef.current?.focus();
         }}
       >
-        <DialogTitle id="dialog-title">{title}</DialogTitle>
-        <DialogDescription className="text-14 leading-normal text-ink-secondary">
-          {children}
-        </DialogDescription>
+        <div className="min-w-0">
+          <DialogTitle id="dialog-title">{title}</DialogTitle>
+          <DialogDescription className="sr-only">{title}</DialogDescription>
+        </div>
+        <div className="min-w-0 text-14 leading-normal text-ink-secondary [&_p]:m-0">{children}</div>
         <div className="mt-3 flex justify-end gap-2">
           <Button ref={cancelRef} variant="secondary" type="button" onClick={onClose} disabled={busy}>
             {cancelLabel}

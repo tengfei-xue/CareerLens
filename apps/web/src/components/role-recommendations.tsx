@@ -181,7 +181,10 @@ export default function RoleRecommendations({
         setNowcoder(platform);
         const latest = platform?.latest_run ?? null;
         if (latest && ["queued", "running"].includes(latest.status)) {
-          await poll(latest.id);
+          // Keep the toolbar usable while the worker runs: the poll loop can last
+          // minutes, so it must not hold the loading state that disables the button.
+          setNowcoderLoading(false);
+          void poll(latest.id);
           return;
         }
         const previousSuccess = platform?.last_success_run ?? null;
@@ -195,6 +198,7 @@ export default function RoleRecommendations({
 
         const started = await createJobDiscovery(target, searchCity);
         setRun(started);
+        setNowcoderLoading(false);
         await poll(started.id);
       } catch (cause) {
         if (cause instanceof RoleApiError && cause.code === "DISCOVERY_IN_PROGRESS") {
@@ -203,6 +207,7 @@ export default function RoleRecommendations({
             const platform = latest.platforms.find((item) => item.platform === "nowcoder") ?? null;
             if (active) setNowcoder(platform);
             if (active && platform?.latest_run && ["queued", "running"].includes(platform.latest_run.status)) {
+              setNowcoderLoading(false);
               await poll(platform.latest_run.id);
             }
             return;

@@ -183,6 +183,7 @@ def _adapt_json_content(response: bytes, config: GenerationConfig) -> bytes:
         content = message.get("content")
         if not isinstance(content, str):
             raise ValueError()
+        content = _strip_json_wrapping(content)
         # Reuse the same strict JSON and report validator. The ledger still sees
         # the untouched provider response, including its usage and response hash.
         return _json(
@@ -207,6 +208,29 @@ def _adapt_json_content(response: bytes, config: GenerationConfig) -> bytes:
     except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         response = body = choices = choice = message = content = None
     raise GenerationError("model_output_rejected", outcome="rejected", safe_failure_stage=stage)
+
+
+def _strip_json_wrapping(content: str) -> str:
+    """Remove a code fence or surrounding prose, never repair the JSON itself.
+
+    Some providers wrap the requested object in ```json fences or add a short
+    sentence around it. Slicing to the outermost braces keeps the payload
+    byte-identical otherwise, and the strict parser still rejects malformed
+    content.
+    """
+
+    text = content.strip()
+    if text.startswith("```"):
+        first_newline = text.find("\n")
+        if first_newline != -1:
+            text = text[first_newline + 1 :]
+        if text.rstrip().endswith("```"):
+            text = text.rstrip()[:-3]
+        text = text.strip()
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        text = text[start : end + 1]
+    return text
 
 
 LEGACY_ARTIFACT_HASHES = (
@@ -257,6 +281,13 @@ LEGACY_ARTIFACT_HASHES = (
         "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
         "payload_builder_sha256": (
             "1e67efa325d47242f4485b52bddaea0556ec0f5f95d7cc5ecab6074fa7c3ac05"
+        ),
+    },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "c7bc49055e73b423e112170ca4c4efff06b391d8f81dfdbb5a3f3e9e0edd7403"
         ),
     },
 )

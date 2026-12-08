@@ -122,7 +122,7 @@ export default function SettingsPage() {
               <span className={FIELD_LABEL} id="budget-label">单次准备时长上限</span>
               <div className="min-w-0">
                 <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
-                  {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}
+                  {[600, 1200, 1800].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 | 1800 })} />{seconds / 60} 分钟</label>)}
                 </fieldset>
                 <p className={HINT}>每周学习时间在<Link href="/preparation">练习安排</Link>中调整。</p>
               </div>

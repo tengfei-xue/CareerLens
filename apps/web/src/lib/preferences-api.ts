@@ -9,7 +9,7 @@ export const TIMEZONES = [
   { value: "Europe/London", label: "英国时间 · 伦敦" },
 ] as const;
 export type DisplayTimezone = typeof TIMEZONES[number]["value"];
-export type PreferenceValues = { time_budget_seconds: 600 | 1200; timezone: DisplayTimezone };
+export type PreferenceValues = { time_budget_seconds: 600 | 1200 | 1800; timezone: DisplayTimezone };
 export type TaskReminderPreferences = { questions: boolean; results: boolean; interrupted: boolean };
 export type TaskReminderKind = keyof TaskReminderPreferences;
 export type LearningUpdatePreferences = { enabled: boolean; notify_new: boolean };
@@ -36,7 +36,7 @@ function validTimestamp(value: unknown): value is string {
 function validValues(value: unknown): value is PreferenceValues {
   if (!value || typeof value !== "object") return false;
   const d = value as Record<string, unknown>;
-  return [600, 1200].includes(d.time_budget_seconds as number) && TIMEZONES.some((zone) => zone.value === d.timezone);
+  return [600, 1200, 1800].includes(d.time_budget_seconds as number) && TIMEZONES.some((zone) => zone.value === d.timezone);
 }
 function validReminders(value: unknown): value is TaskReminderPreferences {
   if (!value || typeof value !== "object") return false;

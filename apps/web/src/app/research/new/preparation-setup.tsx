@@ -52,7 +52,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   const [loadError, setLoadError] = useState<"missing_role" | "profile" | "role" | "service" | null>(null);
   const [selected, setSelected] = useState<PreparationDeliverable[]>(["gap_report", "interview_checklist"]);
   const [memory, setMemory] = useState<MemoryReference[]>([]);
-  const [duration, setDuration] = useState<600 | 1200>(600);
+  const [duration, setDuration] = useState<600 | 1200 | 1800>(600);
   const [preferenceWarning, setPreferenceWarning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -157,7 +157,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     ...item, selfReport: context?.decisions?.[index]?.status,
   }));
 
-  function remember(choices: PreparationDeliverable[], seconds: 600 | 1200, saved = receipt, refs = memory) {
+  function remember(choices: PreparationDeliverable[], seconds: 600 | 1200 | 1800, saved = receipt, refs = memory) {
     if (role) saveSetupDraft({ roleId: role.id, selected: choices, duration: seconds, identity: identity.current,
       draftId: saved?.id ?? null, memoryReferences: refs });
   }
@@ -269,10 +269,10 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </fieldset>
       <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
         <legend className={LEGEND}>本次任务时长上限</legend><p className={HINT}>单次任务的执行时间上限。</p>
-        <div className="mt-1 grid grid-cols-2 gap-x-6 max-md:grid-cols-1">{([600, 1200] as const).map((seconds) => <label className={CHOICE} key={seconds}>
+        <div className="mt-1 grid grid-cols-3 gap-x-6 max-md:grid-cols-1">{([600, 1200, 1800] as const).map((seconds) => <label className={CHOICE} key={seconds}>
           <input className={CHOICE_INPUT} type="radio" name="duration" checked={duration === seconds} onChange={() => {
             durationChosen.current = true; identity.current = null; setDuration(seconds); setError(null); remember(selected, seconds, null);
-          }} /><span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong><small className="text-12 leading-[1.45] text-ink-muted">{seconds === 600 ? "较短任务" : "较长任务"}</small></span></label>)}</div>
+          }} /><span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong><small className="text-12 leading-[1.45] text-ink-muted">{seconds === 600 ? "较短任务" : seconds === 1200 ? "较长任务" : "深度任务"}</small></span></label>)}</div>
         {preferenceWarning ? <p className="m-0 text-12 text-ink-muted" role="status">默认时长读取失败，请确认当前选择。</p> : null}
       </fieldset>
       </div>

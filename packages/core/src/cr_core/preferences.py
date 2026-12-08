@@ -59,8 +59,8 @@ class SavePreferences(BaseModel):
     @field_validator("time_budget_seconds")
     @classmethod
     def supported_budget(cls, value: int) -> int:
-        if value not in (600, 1200):
-            raise ValueError("supported budgets are 600 and 1200 seconds")
+        if value not in (600, 1200, 1800):
+            raise ValueError("supported budgets are 600, 1200 and 1800 seconds")
         return value
 
 

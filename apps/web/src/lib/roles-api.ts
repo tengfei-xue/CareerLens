@@ -314,7 +314,7 @@ export type CreatePreparationPlanInput = {
   profile_sha256: string;
   decisions_sha256?: string;
   deliverables: PreparationDeliverable[];
-  time_budget_seconds: 600 | 1200;
+  time_budget_seconds: 600 | 1200 | 1800;
   memory_references?: MemoryReference[];
   followup_task_id?: string;
   followup_answers?: Array<{ line: number; answer: string }>;
@@ -336,7 +336,7 @@ export type PreparationPlanReceipt = {
       related_background: Array<{ id: string; title: string }>;
     }>;
     deliverables: PreparationDeliverable[];
-    time_budget_seconds: 600 | 1200;
+    time_budget_seconds: 600 | 1200 | 1800;
     memory_selection?: PreparationMemoryCopy[];
     followup_task_id?: string;
     followup_answers?: Array<{ line: number; answer: string }>;
@@ -432,7 +432,7 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
       !Array.isArray(snapshot.deliverables) || snapshot.deliverables.length < 1 || snapshot.deliverables.length > 3 ||
       new Set(snapshot.deliverables).size !== snapshot.deliverables.length ||
       !snapshot.deliverables.every((item) => typeof item === "string" && DELIVERABLES.has(item)) ||
-      (snapshot.time_budget_seconds !== 600 && snapshot.time_budget_seconds !== 1200) ||
+      (snapshot.time_budget_seconds !== 600 && snapshot.time_budget_seconds !== 1200 && snapshot.time_budget_seconds !== 1800) ||
       generation.kind !== "deterministic_saved_text_comparison" ||
       generation.external_processing !== false || generation.interpretation !== "not_mentioned_means_unknown") {
     throw new Error("面试准备草案回执格式无法识别");

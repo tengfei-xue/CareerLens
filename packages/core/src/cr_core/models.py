@@ -645,7 +645,9 @@ class UserPreference(Base):
             "AND jsonb_array_length(learning_dismissed_urls) <= 1000",
             name="ck_learning_dismissed_urls",
         ),
-        CheckConstraint("time_budget_seconds IN (600,1200)", name="ck_user_preferences_budget"),
+        CheckConstraint(
+            "time_budget_seconds IN (600,1200,1800)", name="ck_user_preferences_budget"
+        ),
         CheckConstraint(
             "NOT learning_notify_new OR learning_auto_enabled", name="ck_learning_notify_enabled"
         ),
@@ -935,7 +937,9 @@ class InterviewPreparationPlan(Base):
             "jsonb_typeof(deliverables_json) = 'array' AND jsonb_array_length(deliverables_json) BETWEEN 1 AND 3",
             name="ck_preparation_plans_deliverables",
         ),
-        CheckConstraint("time_budget_seconds IN (600, 1200)", name="ck_preparation_plans_budget"),
+        CheckConstraint(
+            "time_budget_seconds IN (600, 1200, 1800)", name="ck_preparation_plans_budget"
+        ),
         CheckConstraint(
             "jsonb_typeof(snapshot_json) = 'object' AND snapshot_sha256 ~ '^[0-9a-f]{64}$'",
             name="ck_preparation_plans_snapshot",

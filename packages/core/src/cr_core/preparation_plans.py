@@ -57,14 +57,14 @@ class CreatePreparationPlan(BaseModel):
     deliverables: list[Literal["gap_report", "skill_recommendations", "interview_checklist"]] = (
         Field(min_length=1, max_length=3)
     )
-    time_budget_seconds: StrictInt = Field(ge=600, le=1200)
+    time_budget_seconds: StrictInt = Field(ge=600, le=1800)
     memory_references: list[FactReference] = Field(default_factory=list, max_length=5)
     followup_task_id: UUID | None = Field(default=None, strict=False)
     followup_answers: list[ExperienceFollowupAnswer] = Field(default_factory=list, max_length=2)
 
     @model_validator(mode="after")
     def validate_choices(self):
-        if self.time_budget_seconds not in (600, 1200):
+        if self.time_budget_seconds not in (600, 1200, 1800):
             raise ValueError("unsupported preparation time budget")
         if len(self.deliverables) != len(set(self.deliverables)):
             raise ValueError("duplicate deliverables")

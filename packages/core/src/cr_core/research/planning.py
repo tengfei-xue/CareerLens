@@ -43,7 +43,7 @@ class PlanningModel(BaseModel):
 class PlanBudget(PlanningModel):
     max_rounds: int = Field(default=1, ge=1, le=1)
     max_results: int = Field(default=10, ge=1, le=10)
-    timeout_seconds: int = Field(default=1200, ge=1, le=1200)
+    timeout_seconds: int = Field(default=1200, ge=1, le=1800)
 
 
 class ProfileFact(PlanningModel):
@@ -107,7 +107,7 @@ class PreparationBinding(PlanningModel):
     deliverables: list[Literal["gap_report", "skill_recommendations", "interview_checklist"]] = (
         Field(min_length=1, max_length=3)
     )
-    time_budget_seconds: Literal[600, 1200]
+    time_budget_seconds: Literal[600, 1200, 1800]
     source_version_ids: list[Annotated[UUID, Field(strict=False)]] = Field(
         min_length=1, max_length=3
     )

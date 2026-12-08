@@ -157,7 +157,7 @@ def create_task(
         or type(budget.get("max_results", 10)) is not int
         or not 1 <= budget.get("max_results", 10) <= 10
         or type(budget.get("timeout_seconds", 1200)) is not int
-        or not 1 <= budget.get("timeout_seconds", 1200) <= 1200
+        or not 1 <= budget.get("timeout_seconds", 1200) <= 1800
     ):
         raise ResearchTaskError("invalid_budget")
     try:

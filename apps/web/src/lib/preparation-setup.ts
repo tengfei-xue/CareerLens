@@ -10,7 +10,7 @@ export const PREPARATION_OUTPUTS: Array<{ id: PreparationDeliverable; title: str
   { id: "interview_checklist", title: "准备清单", detail: "汇总需要练习和补充的内容" },
 ];
 export type SetupDraft = {
-  roleId: string; selected: PreparationDeliverable[]; duration: 600 | 1200;
+  roleId: string; selected: PreparationDeliverable[]; duration: 600 | 1200 | 1800;
   identity: { requestId: string; payloadKey: string } | null; draftId: string | null;
   memoryReferences?: MemoryReference[];
 };
@@ -25,7 +25,7 @@ export function readSetupDraft(roleId: string, storage = session()): SetupDraft 
         !Array.isArray(value.selected) || value.selected.length > 3 ||
         new Set(value.selected).size !== value.selected.length ||
         !value.selected.every((id: unknown) => PREPARATION_OUTPUTS.some((item) => item.id === id)) ||
-        ![600, 1200].includes(value.duration) ||
+        ![600, 1200, 1800].includes(value.duration) ||
         (value.memoryReferences !== undefined && (!validPreparationMemoryReferences(value.memoryReferences) ||
           value.memoryReferences.some((ref: MemoryReference) => Object.keys(ref).length !== 2))) ||
         !(value.draftId === null || typeof value.draftId === "string" && UUID.test(value.draftId)) ||
@@ -41,7 +41,7 @@ export function saveSetupDraft(value: SetupDraft, storage = session()): void {
 export function clearSetupDraft(storage = session()): void {
   try { storage?.removeItem(PREPARATION_SETUP_KEY); } catch { /* Does not affect the saved server draft. */ }
 }
-export function updatePendingSetupDuration(roleId: string, duration: 600 | 1200, storage = session()): void {
+export function updatePendingSetupDuration(roleId: string, duration: 600 | 1200 | 1800, storage = session()): void {
   const draft = readSetupDraft(roleId, storage);
   if (!draft || draft.draftId || draft.identity) return;
   saveSetupDraft({ ...draft, duration }, storage);

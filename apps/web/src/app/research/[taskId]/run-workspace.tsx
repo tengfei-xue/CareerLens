@@ -66,7 +66,7 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
     {
       key: "run",
       title: "查阅资料与整理内容",
-      note: questionsPending ? "等待你补充相关经历，提交后继续整理。" : running ? (status?.run_status ? `运行状态 ${status.run_status}。` : "执行进程正在工作。") : value === "reconciling" ? "模型结果待核对，系统不会自动重放。" : reportAvailable ? "执行已结束。" : failed ? "执行未完成。" : "等待执行开始。",
+      note: questionsPending ? "等待你补充相关经历，提交后继续整理。" : running ? (status?.run_status ? `运行状态 ${status.run_status}。` : "执行进程正在工作。") : value === "reconciling" ? "这次分析结果没有返回，本次不会生成报告。" : reportAvailable ? "执行已结束。" : failed ? "执行未完成。" : "等待执行开始。",
       state: questionsPending ? "blocked" : running ? "current" : value === "reconciling" ? "blocked" : reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
     {

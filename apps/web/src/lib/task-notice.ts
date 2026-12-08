@@ -60,7 +60,7 @@ export default function TaskNotice({ status }: { status: TaskState | null }) {
     // UNKNOWN is authoritative: the model result cannot be established, the
     // reservation is kept and nothing may be re-sent from this view.
     return createElement("p", { className: NOTICE, role: "status" },
-      "模型结果不确定，系统不会自动重新生成。请保留任务 ID，由维护者核对操作与费用记录；核对不代表已结算。");
+      "这次分析结果没有返回，本次不会生成报告，也不会自动重试。你可以按相同岗位重新准备，原任务记录会保留。");
   }
   if (status.status === "failed" && status.error_code === "worker_lost" && status.retry_available) {
     return createElement("div", { className: NOTICE, role: "alert" },

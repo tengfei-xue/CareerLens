@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Icon from "../components/ui/icon";
 import { ErrorNotice, LoadingRegion } from "../components/ui/states";
 import { dropSupersededWaiting, fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
+import { goalSubject } from "../lib/goal-label";
 import ScheduleOverview from "../components/schedule-overview";
 import { Button } from "../components/ui/shadcn";
 import { StatusChip } from "../components/ui/card";
@@ -36,13 +37,6 @@ function pendingLabel(row: OverviewTask): string {
   if (row.pending_action === "confirmation") return "待确认";
   if (row.pending_action === "review_questions") return "待核对";
   return "待补充";
-}
-
-// 概览接口只返回 goal。常见的“围绕X整理本次面试准备内容”只保留岗位名，
-// 不再把同一句话原样铺两遍。
-function goalTitle(goal: string): string {
-  const match = goal.trim().match(/^围绕(.+?)整理本次面试准备内容$/);
-  return match ? match[1]!.trim() : goal.trim();
 }
 
 // 同一目标会因重复发起产生多条待办；同一待办类型只保留最近更新的一条。
@@ -144,7 +138,7 @@ export default function OverviewPage() {
                         <StatusChip tone="warning">{pendingLabel(lead)}</StatusChip>
                         <span className="text-12 tabular-nums text-ink-muted">更新于 {when(lead.updated_at)}</span>
                       </div>
-                      <h3 className="m-0 mt-2.5 text-20 leading-[1.32] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{goalTitle(lead.goal)}</h3>
+                      <h3 className="m-0 mt-2.5 text-20 leading-[1.32] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{goalSubject(lead.goal)}</h3>
                     </div>
                     <Button asChild className="shrink-0 max-sm:justify-self-start"><Link href={primaryAction(lead).href}>{primaryAction(lead).label}</Link></Button>
                   </div>
@@ -156,7 +150,7 @@ export default function OverviewPage() {
                           <li key={row.task_id} className="[&+&]:border-t [&+&]:border-line-quiet">
                             <Link className="flex min-w-0 items-center gap-x-4 py-2.5 no-underline transition-colors hover:text-action" href={primaryAction(row).href}>
                               <span className="flex-none text-12 text-ink-muted">{pendingLabel(row)}</span>
-                              <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalTitle(row.goal)}</span>
+                              <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
                               <span className="flex-none text-12 tabular-nums text-ink-muted">{when(row.updated_at).slice(5, 10)}</span>
                               <Icon name="chevron" size={13} className="text-ink-muted" />
                             </Link>
@@ -198,7 +192,7 @@ export default function OverviewPage() {
                     return (
                       <li key={group.goal}>
                         <Link className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-6 border-b border-line-quiet py-3.5 no-underline transition-colors hover:text-action" href={`/research/${latest.task_id}/report`}>
-                          <span className="min-w-0 truncate text-14 text-ink [overflow-wrap:anywhere]">{goalTitle(group.goal)}</span>
+                          <span className="min-w-0 truncate text-14 text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
                           <span className="whitespace-nowrap text-12 text-ink-muted">{latest.status === "partial" ? "部分完成" : "已完成"}</span>
                           <span className="whitespace-nowrap text-12 tabular-nums text-ink-muted">{when(latest.updated_at).slice(5, 10)}</span>
                           <span className="flex min-w-10 items-center justify-end gap-1 whitespace-nowrap text-12 text-ink-muted">

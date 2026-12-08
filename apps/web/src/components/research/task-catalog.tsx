@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
+import { remainingGoal } from "../../lib/goal-label";
 import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "../../lib/preferences-api";
 import { fetchPreparationDrafts, fetchRoles, RoleApiError, type PreparationDeliverable,
   type PreparationDraftSummary, type RoleRecord } from "../../lib/roles-api";
@@ -28,12 +29,10 @@ const filters = [
 
 const PREVIEW_COUNT = 6;
 
-// 标题已经写出岗位时，目标行往往只是同一句话的复述（“围绕 X 整理本次面试准备内容”）。
-// 这种情况不再重复一行，只保留标题里没有的信息。
-function redundantGoal(goal: string, title: string): boolean {
-  const normalized = goal.replace(/\s+/g, "");
-  const name = title.replace(/\s+/g, "");
-  return name.length > 0 && normalized.includes(name);
+function GoalLine({ goal, title }: { goal: string; title: string }) {
+  const text = remainingGoal(goal, title);
+  if (!text) return null;
+  return <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{text}</p>;
 }
 
 function shortDate(value: string | null | undefined, timezone: DisplayTimezone): string {
@@ -307,7 +306,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
                       <StatusLabel value={latest.status} />
                     </div>
-                    {redundantGoal(latest.goal, title) ? null : <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>}
+                    <GoalLine goal={latest.goal} title={title} />
                   </div>
                   <div className="flex flex-none items-center gap-4">
                     <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.completed_at, timezone)}</time>
@@ -381,7 +380,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <StatusLabel value={latest.status} />
                   {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 次</span> : null}
                 </div>
-                {redundantGoal(latest.goal, title) ? null : <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{latest.goal}</p>}
+                <GoalLine goal={latest.goal} title={title} />
               </div>
               <div className="flex flex-none items-center gap-4">
                 <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.created_at, timezone)}</time>

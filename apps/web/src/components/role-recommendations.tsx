@@ -274,7 +274,7 @@ export default function RoleRecommendations({
   const hiddenCount = matchedRecords.length - nowcoderRecords.length;
   const latestRun = nowcoder?.latest_run ?? null;
   const currentRunActive = latestRun !== null && ["queued", "running"].includes(latestRun.status);
-  const nowcoderStatus = nowcoderLoading || currentRunActive ? "正在查找" :
+  const nowcoderStatus = nowcoderLoading || currentRunActive ? "查找中" :
     nowcoder?.status === "available" ? "已连接" :
     nowcoder?.status === "temporarily_unavailable" ? "暂时不可用" : "等待查找";
   return <div className="min-w-0">
@@ -358,7 +358,7 @@ export default function RoleRecommendations({
         note={target ? `按“${target}”${city ? ` · ${city}` : ""}查找。` : "确认求职方向后自动查找公开岗位。"}
         action={<>
           <span className="flex items-center gap-1.5 text-11 text-ink-muted">
-            <span className={`size-1.5 rounded-full ${nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
+            <span className={`size-1.5 rounded-full ${nowcoderLoading || currentRunActive ? "animate-pulse bg-action" : nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
             {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
           </span>
           <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
@@ -374,7 +374,9 @@ export default function RoleRecommendations({
       </div>
       {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
         <span className="font-(--weight-control) text-ink">正在后台查找</span>
-        <span>{latestRun.status === "queued" ? "已排队，可先看下方已有结果。" : "逐条核对公开岗位，受平台限速。"}</span>
+        <span>{latestRun.status === "queued"
+          ? "已排队，可先看下方已有结果。"
+          : `已核对 ${latestRun.scanned_count} 个岗位，命中 ${latestRun.discovered_count} 个。受平台限速，完成后自动更新。`}</span>
         {!nowcoderLoading ? <span className="text-ink-muted">已暂停自动刷新，可手动检查进度。</span> : null}
       </p> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
@@ -401,7 +403,16 @@ export default function RoleRecommendations({
         </li>
       ))}</ul> : records.length ? <EmptyState title="没有匹配筛选的岗位"
         actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setLocation(""); filterChanged(); }}>清除筛选</Button>}
-      >试试其他岗位名称或地区。</EmptyState> : nowcoder && !nowcoderLoading && !currentRunActive ? <EmptyState
+      >试试其他岗位名称或地区。</EmptyState> : nowcoderLoading ? <div className="grid gap-1.5 py-4" role="status">
+        <p className="m-0 text-13 text-ink">正在读取牛客岗位状态</p>
+        <p className="m-0 text-12 leading-[1.6] text-ink-secondary">如果有正在进行的查找，会在这里显示进度和已找到的岗位。</p>
+      </div> : currentRunActive ? <div className="grid gap-1.5 py-4" role="status">
+        <p className="m-0 text-13 text-ink">正在牛客公开页逐条核对岗位</p>
+        <p className="m-0 text-12 leading-[1.6] text-ink-secondary">
+          {latestRun.status === "queued" ? "任务已排队，轮到后开始查找。" : `已核对 ${latestRun.scanned_count} 个，跳过 ${latestRun.skipped_count} 个，命中 ${latestRun.discovered_count} 个。`}
+        </p>
+        <p className="m-0 text-12 text-ink-muted">完成后本页自动显示结果，你也可以先看“我的岗位”。</p>
+      </div> : nowcoder && !nowcoderLoading ? <EmptyState
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}
         actions={<><Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button><Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button></>}
       >可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}

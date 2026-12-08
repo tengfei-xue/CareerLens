@@ -31,7 +31,10 @@ export function Skeleton({ className }: { className?: string }) {
 export function LoadingRegion({ label, detail, rows = 3 }: { label: string; detail?: ReactNode; rows?: number }) {
   return (
     <div className="min-w-0 py-1" role="status" aria-live="polite" aria-label={label}>
-      <p className="sr-only">{label}</p>
+      <p className="m-0 flex items-center gap-2 pb-2 text-12 text-ink-muted">
+        <span className="size-1.5 animate-pulse rounded-full bg-action" aria-hidden="true" />
+        {label}
+      </p>
       <div className="grid gap-0">
         {Array.from({ length: rows }, (_, index) => (
           <div className="flex items-center gap-4 border-b border-line-quiet py-3.5 last:border-b-0" key={index}>

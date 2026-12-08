@@ -248,7 +248,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     <div className="grid min-w-0 content-start gap-3">
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
       <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink">按岗位查找资料</h2>
-      <span className="text-12 text-ink-muted">只向 GitHub 发送技术关键词，不发送简历或岗位原文</span>
     </div>
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" rows={2} /> : null}
     {roles?.length === 0 ? <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
@@ -274,6 +273,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       <Button type="button" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
         {loading && context ? "正在查找…" : "查找资料"}</Button>
     </div> : null}
+    {roles && roles.length > 0 ? <p className="m-0 text-12 text-ink-muted">只向 GitHub 发送所选技术关键词，不发送简历或岗位原文。</p> : null}
     {error ? <ErrorNotice title="学习资料暂不可读" actions={<Button variant="secondary" type="button" className={LINK_ACTION}
       onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
       {currentContext && topic ? "重新查找" : "重新读取"}</Button>}>{error}</ErrorNotice> : null}
@@ -284,7 +284,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       if (automatic?.status === "waiting" && !displayedResults) notes.push("自动检查尚未生成完整结果；你可以立即手动查找。");
       if (automatic?.status === "unavailable" && !automaticResult) notes.push("自动检查暂时不可用；本次旧结果已停用，仍可手动查找。");
       if (context && !context.topics.length && !loading) notes.push("当前岗位尚未识别到支持的技术方向。你仍可在我的收藏中保存链接和笔记。");
-      if (context?.topics.length && !displayedResults && !loading && !automaticLoading && !error) notes.push("已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。只向 GitHub 发送所选技术关键词。");
+      if (context?.topics.length && !displayedResults && !loading && !automaticLoading && !error) notes.push("已按岗位要求生成准备方向，点击「查找资料」获取当前公开结果。");
       return notes.length ? <p className={NOTE} role="status">{notes.join(" ")}
         {automaticError ? <Button variant="link" type="button" className={LINK_ACTION} onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</Button> : null}</p> : null;
     })()}

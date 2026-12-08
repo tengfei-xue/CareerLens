@@ -102,7 +102,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
         <div>
           <h1 className="m-0 text-24 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere] max-md:text-20">本次任务的引用与原文</h1>
           <p className="mt-2 mb-0 max-w-[62ch] text-14 leading-normal text-ink-secondary">
-            下面按来源文件列出被结论引用的原文片段。条目数量直接来自报告引用，不是预先设定的资料库。
+            按来源文件列出报告引用的原文片段。
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
@@ -117,7 +117,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
       <div className="flex min-w-0 flex-col gap-5">
       {report && !busy && !groups.length ? (
         <EmptyState title="这次任务没有可用引用">
-          报告存在，但没有绑定到结论的来源片段。缺少引用不代表结论为否，只是这份报告无法给出证据。
+          这份报告没有绑定来源片段，因此无法给出可核对的原文。
         </EmptyState>
       ) : null}
 
@@ -138,14 +138,14 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
             {group.claims.map((claim) => (
               <li key={`${claim.claimId}-${claim.line ?? claim.index}`} className="border-t border-line-quiet py-4 first:border-t-0">
                 <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>结论 {claim.index}</Link>
+                  <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>引用 {claim.index}</Link>
                   <span className="text-12 tabular-nums text-ink-muted">{claim.line ?? "未提供行号"}</span>
                 </div>
                 {claim.text.length > 160 ? (
                   <details className="mt-1.5">
                     <summary className="cursor-pointer list-none marker:content-none [&::-webkit-details-marker]:hidden">
                       <span className="line-clamp-2 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</span>
-                      <span className="mt-1 block text-11 text-action">展开结论全文</span>
+                      <span className="mt-1 block text-11 text-action">展开引用全文</span>
                     </summary>
                     <p className="m-0 mt-2 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
                   </details>
@@ -153,7 +153,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
                   <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
                 )}
                 {claim.sameAsClaim ? (
-                  <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">原文与结论一致，未单独摘录。</p>
+                  <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">这段引用直接摘自原文，未另外摘录。</p>
                 ) : claim.quote ? (
                   <details className="mt-2 border-l-2 border-line-strong pl-3">
                     <summary className="cursor-pointer list-none text-12 leading-[1.6] text-ink-secondary marker:content-none [&::-webkit-details-marker]:hidden">

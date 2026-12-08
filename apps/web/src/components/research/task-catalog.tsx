@@ -283,7 +283,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
-        <SurfaceHead id="catalog-list-heading" title={<>{resultsOnly ? "报告" : "按岗位"}<span className="ml-2 text-13 font-normal tabular-nums text-ink-muted">{rows.length ? (resultsOnly ? `${allResultGroups.length} 个岗位 · ${rows.length} 份` : `${allResultGroups.length} 个岗位 · ${rows.length} 次`) : ""}</span></>} />
+        <SurfaceHead id="catalog-list-heading" title={resultsOnly ? "报告" : "按岗位"} />
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取准备工作…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有面试报告" : "开始第一项准备"}
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备工作" : "开始准备"}</Link></Button>}>

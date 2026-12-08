@@ -5,7 +5,7 @@ const ROOT_CRUMB: Crumb = { href: "/", label: "首页" };
 const LEAF_CRUMBS: Record<string, string> = {
   "/profile": "个人背景",
   "/roles": "目标岗位",
-  "/diagnostics": "岗位诊断",
+  "/diagnostics": "岗位分析",
   "/sources": "学习资料",
   "/memory": "我的经历",
   "/preparation": "练习安排",

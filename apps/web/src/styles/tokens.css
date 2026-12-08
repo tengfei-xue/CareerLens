@@ -22,9 +22,9 @@
   --color-ink: #1d1d1f;
   --color-ink-secondary: #48484d;
   --color-ink-muted: #6b6b70;
-  --color-line: #c6c6d6;
-  --color-line-quiet: #d5d5e2;
-  --color-line-strong: #a8a8bb;
+  --color-line: #b9b9ca;
+  --color-line-quiet: #d2d2de;
+  --color-line-strong: #9494a9;
 
   /* Color — semantic states */
   --color-success: #1a6b47;
@@ -121,12 +121,12 @@
   /* Shape — exactly four semantic radii plus tag. */
   --radius-marker: 2px;
   --radius-control: 10px;
-  --radius-card: 18px;
+  --radius-card: 14px;
   --radius-pill: 999px;
   --radius-tag: 6px;
 
   /* Shadow — restrained; no heavy multi-layer cards. */
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 4%);
+  --shadow-card: 0 1px 1px rgb(0 0 0 / 3%);
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 4%), 0 12px 32px -20px rgb(0 0 0 / 22%);
   --shadow-float: 0 12px 34px rgba(18, 20, 26, 0.12);
   --shadow-drawer: -12px 0 30px rgb(16 20 24 / 10%);

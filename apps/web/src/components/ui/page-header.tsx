@@ -40,9 +40,9 @@ export default function PageHeader({ eyebrow, title, actions, stats, className }
 
 export function SectionHead({ title, note, action, className }: { title: ReactNode; note?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-      <div className={cn("mt-9 mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-2 first:mt-0", className)}>
+      <div className={cn("mt-12 mb-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-2", className)}>
       <div className="min-w-0">
-        <h2 className="flex items-baseline gap-2.5 px-1 text-12 leading-[1.4] font-(--weight-section) tracking-[0.02em] text-ink-muted uppercase">{title}</h2>
+        <h2 className="flex items-baseline gap-2.5 text-14 leading-[1.4] font-(--weight-section) tracking-[-0.01em] text-ink">{title}</h2>
         {note ? <p className="mt-1 mb-0 max-w-[78ch] px-1 text-12 leading-[1.6] text-ink-muted">{note}</p> : null}
       </div>
       {action ? <div className="flex-none">{action}</div> : null}

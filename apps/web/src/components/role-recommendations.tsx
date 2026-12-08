@@ -60,7 +60,7 @@ function RecommendationComparison({ item }: { item: JobPostingRecommendation }) 
   return <div className="text-14 leading-[1.65] [overflow-wrap:anywhere] [&_p]:text-ink-secondary [&_h3]:mt-6 [&_h3]:text-16">
     <Button variant="link" asChild><a href={item.source_url} target="_blank" rel="noreferrer">查看牛客招聘原页 ↗</a></Button>
     <h3>岗位要求与个人背景</h3>
-    {error ? <ErrorNotice title="暂时无法读取能力差距" actions={<Button variant="secondary" type="button" onClick={() => setRetry((value) => value + 1)}>重试</Button>}>{error}</ErrorNotice> :
+    {error ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<Button variant="secondary" type="button" onClick={() => setRetry((value) => value + 1)}>重试</Button>}>{error}</ErrorNotice> :
       !result ? <p role="status">正在对照个人背景…</p> :
       result.profile_revision === 0 ? <EmptyState title="先完善个人背景" actions={<Button variant="secondary" asChild><Link href="/profile">前往个人背景</Link></Button>}>填写经历后可查看岗位要求与背景的对照。</EmptyState> :
       result.requirements.length === 0 ? <EmptyState title="招聘原文没有可对照的岗位要求" /> :
@@ -250,13 +250,12 @@ export default function RoleRecommendations({
   function actions(item: JobPostingRecommendation) {
     const record = saved[item.source_url] ?? knownRoles.find((role) => role.source_url === item.source_url);
     if (record?.archived) return <p className="m-0 text-13 text-action max-md:min-h-(--touch-min)" role="status">此岗位已归档，可在“我的岗位 → 已归档”恢复。</p>;
-    return record ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-13">
-      <span className="text-13 text-action" role="status">已加入我的岗位</span>
-      <Button variant="link" asChild><Link href={"/roles/" + record.id}>查看能力差距</Link></Button>
-      <Button variant="secondary" asChild><Link href={"/research/new?roleId=" + record.id}>设置面试准备</Link></Button>
-    </div> : <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-13">
-      {canPreview ? <Button variant="link" type="button" onClick={() => setPreview(item)}>查看能力差距</Button> : null}
-      <Button variant="secondary" size="sm" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</Button>
+    return record ? <div className="flex flex-none items-center gap-x-4 text-13">
+      <Link className="text-12 text-ink-muted no-underline hover:text-action" href={"/roles/" + record.id}>查看匹配</Link>
+      <Button size="sm" asChild><Link href={"/research/new?roleId=" + record.id}>开始准备</Link></Button>
+    </div> : <div className="flex flex-none items-center gap-x-4 text-13">
+      {canPreview ? <button className="cursor-pointer border-0 bg-none p-0 text-12 text-ink-muted hover:text-action" type="button" onClick={() => setPreview(item)}>查看匹配</button> : null}
+      <Button size="sm" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</Button>
     </div>;
   }
 

@@ -169,8 +169,8 @@ export default function ProfilePage({ searchParams }: {
       <div className="flex min-w-0 flex-col gap-6">
           {!changes.length ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-warning/35 bg-warning-tint/40 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="m-0 text-13 font-(--weight-section) text-ink">补齐基本信息与至少一段经历，岗位推荐和差距判断才有依据。</p>
-              <p className="m-0 mt-1 text-12 text-ink-muted">城市与求职方向决定筛选范围；工作、项目或教育经历都可以用来判断能力差距。</p>
+              <p className="m-0 text-13 font-(--weight-section) text-ink">补齐基本信息与至少一段经历，岗位推荐和匹配判断才有依据。</p>
+              <p className="m-0 mt-1 text-12 text-ink-muted">城市与求职方向决定筛选范围；工作、项目或教育经历都可以用来判断岗位匹配。</p>
             </div>
             <Button variant="link" asChild><Link href="/roles">前往目标岗位</Link></Button>
           </div> : null}

@@ -30,21 +30,12 @@ function dayLabel(value: string | null): string {
 }
 
 function WeekBars({ days }: { days: { key: string; label: string; minutes: number; count: number; isToday: boolean }[] }) {
-  const max = Math.max(...days.map((day) => day.minutes), 1);
   return (
-    <ol className="m-0 mt-4 grid list-none grid-cols-7 items-end gap-1.5 p-0">
+    <ol className="m-0 mt-2 flex list-none flex-wrap items-baseline gap-x-5 gap-y-1 p-0">
       {days.map((day) => (
-        <li key={day.key} className="flex min-w-0 flex-col items-center gap-1" title={`周${day.label} · ${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}>
-          <span className={`text-11 tabular-nums ${day.count ? (day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary") : "text-ink-muted"}`}>
-            {day.count ? day.minutes : "—"}
-          </span>
-          <span className="flex h-12 w-full max-w-8 items-end overflow-hidden rounded-[3px] bg-surface-muted">
-            <span
-              className={`block w-full rounded-[3px] ${day.isToday ? "bg-action" : "bg-action/25"}`}
-              style={{ height: day.count ? `${Math.max(10, Math.round((day.minutes / max) * 100))}%` : 0 }}
-            />
-          </span>
-          <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`}>{day.isToday ? "今" : day.label}</span>
+        <li key={day.key} className={`flex min-w-0 items-baseline gap-1.5 text-12 ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-muted"}`} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}>
+          <span>{day.isToday ? "今天" : `周${day.label}`}</span>
+          <span className="tabular-nums">{day.count ? `${day.count} 项` : "—"}</span>
         </li>
       ))}
     </ol>
@@ -219,11 +210,17 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
         <div className="flex flex-wrap gap-x-5 gap-y-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link></div>
       </div>}
       </div> : null}
-      {part === "pending" && pendingItems.length ? <ul className="m-0 grid list-none grid-cols-1 gap-x-8 p-0 lg:grid-cols-2">
-        {pendingItems.slice(0, 6).map((item) => <li key={item.id} className="flex items-baseline justify-between gap-4 border-b border-line-quiet px-5 py-3 last:border-b-0">
-          <span className="min-w-0 truncate text-13 text-ink">{item.title}</span>
-          <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
-        </li>)}
+      {part === "pending" && pendingItems.length ? <ul className="m-0 grid list-none grid-cols-1 p-0">
+        {pendingItems.slice(0, 6).map((item) => {
+          const index = item.title.indexOf(" · ");
+          const source = index > 0 ? item.title.slice(0, index) : null;
+          const title = index > 0 ? item.title.slice(index + 3) : item.title;
+          return <li key={item.id} className="flex min-w-0 items-baseline gap-3 border-b border-line-quiet py-2.5 last:border-b-0">
+            <span className="min-w-0 flex-1 truncate text-13 text-ink">{title}</span>
+            {source ? <span className="flex-none text-11 text-ink-muted">{source}</span> : null}
+            <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
+          </li>;
+        })}
       </ul> : null}
       {part === "week" && !weekCount && !pendingItems.length ? <p className="m-0 px-5 py-6 text-13 leading-[1.6] text-ink-muted">本周还没有排定练习。</p> : null}
       {!compact && (part === "all" || part === "week") && (weekCount || pendingItems.length) ? <div className={part === "week" ? "min-w-0 py-4" : "min-w-0 border-t border-line-quiet px-5 py-3"}>
@@ -254,6 +251,13 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           {`可投入 ${schedule.availability.weekly_minutes} 分钟${visible.length ? ` · 今天已完成 ${completed} / ${visible.length}` : ""}`}
         </p> : null}
         {weekCount ? <WeekBars days={weekDays} /> : null}
+        {part === "week" && visible.some((item) => item.scheduled_date !== schedule?.today) ? <ul className="m-0 mt-1 list-none border-t border-line-quiet p-0">
+          {visible.filter((item) => item.scheduled_date !== schedule?.today).slice(0, 6).map((item) => <li key={item.id} className="flex min-w-0 items-baseline justify-between gap-x-4 border-b border-line-quiet py-2.5 last:border-b-0">
+            <span className="flex-none text-12 tabular-nums text-ink-muted">{item.scheduled_date?.slice(5)}</span>
+            <span className="min-w-0 flex-1 truncate text-13 text-ink">{queueTitle(item)}</span>
+            <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
+          </li>)}
+        </ul> : null}
         {agenda && weekCount ? <ol className="m-0 mt-4 grid list-none gap-0 border-t border-line-quiet p-0">
           {weekDays.filter((day) => day.count).map((day) => {
             return <li key={day.key} className="flex min-w-0 items-baseline justify-between gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">

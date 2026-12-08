@@ -105,10 +105,10 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   const sourceExcerpts = claims.filter(longExcerpt);
   const header = createElement("header", { className: REPORT_HEADER },
     createElement("p", { className: REPORT_KICKER },
-      createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, goalSubject(goal)),
+      createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, excerptsOnly && !preparation ? goalSubject(goal) : "面试报告"),
       createElement("span", { className: REPORT_KICKER_COUNT }, kickerCount)),
     createElement("div", { className: REPORT_TITLE_ROW },
-      createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, preparation ? "面试报告" : excerptsOnly ? "资料摘录整理" : "面试报告"),
+      createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, excerptsOnly && !preparation ? "资料摘录整理" : goalSubject(goal)),
       preparationAction ? createElement("div", { className: "shrink-0 pt-1" }, preparationAction) : null),
     preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
       ? `本次整理了 ${claims.length} 条相关资料原文，不是岗位能力诊断，不代表你已经掌握。`

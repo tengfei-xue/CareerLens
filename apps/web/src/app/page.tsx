@@ -120,11 +120,10 @@ export default function OverviewPage() {
       {!overview && !error ? <div className="pt-8"><LoadingRegion label="正在读取面试准备…" /></div> : null}
 
       {overview ? (
-        <div className="flex min-w-0 flex-col gap-8">
-          <div className="flex min-w-0 flex-col gap-8">
+        <div className="flex min-w-0 flex-col">
             {lead ? (
               <section className="min-w-0 overflow-hidden rounded-card bg-paper ring-1 ring-black/[0.04]">
-                <div className="flex min-w-0 flex-col gap-5 p-6">
+                <div className="flex min-w-0 flex-col gap-4 p-5">
                   <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                     <h2 className="m-0 text-15 leading-[1.4] font-(--weight-section) tracking-[-0.01em] text-ink">
                       待你处理
@@ -161,20 +160,10 @@ export default function OverviewPage() {
                   ) : null}
                 </div>
               </section>
-            ) : (
-              <section className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line pb-4">
-                <p className="m-0 text-14 leading-[1.5] text-ink-secondary">没有待你处理的事项</p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">全部面试准备</Link>
-                </div>
-              </section>
-            )}
+            ) : null}
 
-          </div>
-
-          <div className="grid min-w-0 grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
             <section className="min-w-0">
-              <SectionHead title="今天的练习" className="mt-0" action={
+              <SectionHead title="今天的练习" className="mt-2" action={
                 <div className="flex items-baseline gap-x-5">
                   <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=week">本周计划</Link>
                   <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation">调整安排</Link>
@@ -186,10 +175,10 @@ export default function OverviewPage() {
             </section>
 
             <section className="min-w-0">
-              <SectionHead title="最近报告" className="mt-0" action={<Link className="text-12 text-ink-muted no-underline hover:text-action" href="/results">全部报告</Link>} />
+              <SectionHead title="最近报告" action={<Link className="text-12 text-ink-muted no-underline hover:text-action" href="/results">全部报告</Link>} />
               {resultGroups.length ? (
                 <ul className="m-0 list-none border-t border-line p-0">
-                  {resultGroups.slice(0, 5).map((group) => {
+                  {resultGroups.slice(0, 6).map((group) => {
                     const latest = group.rows[0]!;
                     return (
                       <li key={group.goal}>
@@ -211,14 +200,25 @@ export default function OverviewPage() {
                 <p className="m-0 border-t border-line py-4 text-13 leading-[1.6] text-ink-muted">完成一次面试准备后，报告会出现在这里。</p>
               )}
             </section>
-          </div>
+          <div className="min-w-0">
+            <section className="min-w-0">
+              <SectionHead title="本周安排" action={
+                <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=week">打开练习计划</Link>
+              } />
+              <div className="border-t border-line">
+                <ScheduleOverview part="week" />
+              </div>
+            </section>
 
-          <section className="min-w-0 border-t border-line pt-5">
-            <SectionHead title="本周安排" className="mt-0" action={
-              <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=week">打开练习计划</Link>
-            } />
-            <ScheduleOverview part="week" />
-          </section>
+            <section className="min-w-0">
+              <SectionHead title="待安排练习" action={
+                <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=pending">排进日程</Link>
+              } />
+              <div className="border-t border-line">
+                <ScheduleOverview part="pending" />
+              </div>
+            </section>
+          </div>
         </div>
       ) : null}
     </div>

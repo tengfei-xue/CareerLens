@@ -185,7 +185,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const resultGroups = expanded ? allResultGroups : allResultGroups.slice(0, PREVIEW_COUNT);
   const hiddenTasks = allResultGroups.length - resultGroups.length;
   const deliverableLabels: Record<PreparationDeliverable, string> = {
-    gap_report: "岗位能力差距报告",
+    gap_report: "岗位匹配报告",
     skill_recommendations: "技能提升建议",
     interview_checklist: "面试准备清单",
   };
@@ -236,7 +236,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </label>
               {resultsOnly ? <label className="grid gap-1 text-12 text-ink-muted">报告类型
                 <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={deliverable} onChange={(event) => updateFilters({ deliverable: event.target.value })}>
-                  <option value="">全部报告类型</option><option value="gap_report">能力差距分析</option>
+                  <option value="">全部报告类型</option><option value="gap_report">岗位匹配分析</option>
                   <option value="skill_recommendations">技能提升建议</option><option value="interview_checklist">面试检查清单</option>
                 </select>
               </label> : null}
@@ -266,17 +266,17 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {!loading && !error && !rows.length && !hasFilters ? <WorkspaceEmpty
         title={resultsOnly ? "还没有面试报告" : "开始你的第一项面试准备"}
         description={resultsOnly
-          ? "每完成一项准备，报告、能力差距和引用资料都会归档到这里，可随时回看。"
-          : "选定目标岗位后，系统按岗位要求整理能力差距、学习资料与面试练习，确认方案后才开始执行。"}
+          ? "每完成一项准备，报告、岗位匹配和引用资料都会归档到这里，可随时回看。"
+          : "选定目标岗位后，系统按岗位要求整理岗位匹配、学习资料与面试练习，确认方案后才开始执行。"}
         action={<Button asChild><Link href="/research/new">新建面试准备</Link></Button>}
         secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
         preview={resultsOnly ? [
-          { title: "能力差距报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
+          { title: "岗位匹配报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
           { title: "面试检查清单", detail: "把差距转成可以逐项练习的条目，完成后回到练习计划记录进展。" },
           { title: "引用资料", detail: "每条结论对应的公开资料与版本，可点开原文核对。" },
         ] : [
           { title: "确认方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
-          { title: "能力差距与练习", detail: "按岗位要求拆成可逐条练习的条目。" },
+          { title: "岗位匹配与练习", detail: "按岗位要求拆成可逐条练习的条目。" },
           { title: "报告归档", detail: "报告与引用进入面试报告，可随时回看。" },
         ]}
       /> : null}
@@ -319,10 +319,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
                 </p> : null}
               </div>
-              {group.length > 1 ? <div className="border-t border-line-quiet pt-1">
-                <div className="py-1.5 text-11 text-ink-muted">更早的 {group.length - 1} 份</div>
-                <ul className="m-0 list-none">
-                  {group.slice(1, 4).map((row) => {
+              {group.length > 1 ? <details className="border-t border-line-quiet">
+                <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
+                  更早的 {group.length - 1} 份
+                </summary>
+                <ul className="m-0 list-none pb-2">
+                  {group.slice(1).map((row) => {
                     const rowHref = row.report_available
                       ? taskLink(`/research/${row.task_id}/report`)
                       : taskLink(`/research/${row.task_id}`);
@@ -333,24 +335,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     </li>;
                   })}
                 </ul>
-                {group.length > 4 ? <details>
-                  <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
-                    查看更早的 {group.length - 4} 份报告
-                  </summary>
-                  <ul className="m-0 list-none pb-2">
-                    {group.slice(4).map((row) => {
-                      const rowHref = row.report_available
-                        ? taskLink(`/research/${row.task_id}/report`)
-                        : taskLink(`/research/${row.task_id}`);
-                      return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-1.5">
-                        <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                        <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
-                        <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
-                      </li>;
-                    })}
-                  </ul>
-                </details> : null}
-              </div> : null}
+              </details> : null}
             </li>;
           })}
         </ul> : null}
@@ -412,7 +397,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           }}>
             {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早报告" : "显示更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
           </Button>
-          <span className="text-12 tabular-nums text-ink-muted">已显示 {resultGroups.length} 组</span>
         </div> : null}
       </Surface>
       {resultsOnly ? <div className="mt-8 flex min-w-0 flex-col gap-6" aria-label="报告概览">

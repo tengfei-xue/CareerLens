@@ -5,7 +5,7 @@ import type { StorageLike } from "./workspace-store";
 
 export const PREPARATION_SETUP_KEY = "cr.preparation-setup.v1";
 export const PREPARATION_OUTPUTS: Array<{ id: PreparationDeliverable; title: string; detail: string }> = [
-  { id: "gap_report", title: "岗位能力差距报告", detail: "逐项整理岗位要求与现有经历" },
+  { id: "gap_report", title: "岗位匹配报告", detail: "逐项整理岗位要求与现有经历" },
   { id: "skill_recommendations", title: "技能提升建议", detail: "围绕需要补充的内容整理学习重点" },
   { id: "interview_checklist", title: "面试准备清单", detail: "汇总需要练习和补充的内容" },
 ];

@@ -220,7 +220,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const categories = page?.categories ?? [];
 
   return <div className="flex flex-1 flex-col *:min-w-0">
-    <PageHeader title="收藏的资料" actions={
+    <PageHeader title="我的收藏" actions={
       page?.items.length ? <Button type="button" onClick={() => open()}>添加资料</Button> : undefined
     } />
     <LibraryTabs saved roleId={roleId} draftId={draftId} />

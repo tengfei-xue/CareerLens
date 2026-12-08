@@ -11,7 +11,7 @@ import { fetchPreparationDrafts, fetchRoles, RoleApiError, type PreparationDeliv
 import {
   parseTaskCatalogFilters, taskCatalogHref, taskHrefWithCatalog, type TaskCatalogFilters,
 } from "../../lib/task-history";
-import PageHeader, { Panel, Surface, SurfaceHead } from "../ui/page-header";
+import PageHeader, { Surface } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import WorkspaceEmpty from "../ui/workspace-empty";
 import StatusLabel from "../ui/status";
@@ -64,7 +64,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
     return () => { active = false; };
   }, [attempt]);
 
-  return <Panel bodyFull>
+  return <div className="min-w-0">
     {loading ? <LoadingRegion label="正在读取已保存的草案…" /> : null}
     {!loading && error ? <ErrorNotice actions={
       <Button variant="secondary" size="sm" type="button"
@@ -82,7 +82,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
         <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
       </li>)}
     </ul> : null}
-  </Panel>;
+  </div>;
 }
 
 export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boolean }) {

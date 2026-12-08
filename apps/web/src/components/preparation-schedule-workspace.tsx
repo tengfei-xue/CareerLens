@@ -858,10 +858,12 @@ export default function PreparationScheduleWorkspace() {
                       </button>
                     ))}
                   </div>
-                  <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
-                    <Icon name="plus" size={14} />
-                    添加行动
-                  </Button>
+                  {!isEmptyPlan ? (
+                    <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
+                      <Icon name="plus" size={14} />
+                      添加行动
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
             <Surface id="schedule-actions" className="flex flex-1 flex-col border-t-0 pt-0">

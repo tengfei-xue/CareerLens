@@ -22,7 +22,7 @@ export default function LibraryTabs({ saved = false, roleId, draftId }: {
   saved?: boolean; roleId?: string; draftId?: string;
 }) {
   return <nav className={tabBarGroupClass} role="tablist" aria-label="学习资料">
-    <Link className={tabBarItemClass(!saved)} href={learningResourcesHref("/sources", roleId, draftId)} role="tab" aria-selected={!saved} aria-current={!saved ? "page" : undefined}>系统查找</Link>
+    <Link className={tabBarItemClass(!saved)} href={learningResourcesHref("/sources", roleId, draftId)} role="tab" aria-selected={!saved} aria-current={!saved ? "page" : undefined}>查找资料</Link>
     <Link className={tabBarItemClass(saved)} href={learningResourcesHref("/sources/saved", roleId, draftId)} role="tab" aria-selected={saved} aria-current={saved ? "page" : undefined}>我的收藏</Link>
   </nav>;
 }

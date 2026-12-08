@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Annotated, Callable, Literal, Protocol
 from uuid import uuid4
 
-from pydantic import Field, SecretStr, ValidationError, model_validator
+from pydantic import BaseModel, Field, SecretStr, ValidationError, model_validator
 
 from cr_core.research.report import ReportDraft, ReportError, ReportPayload, VerifiedClaim
 from cr_core.sources.retrieval import EvidenceReference
@@ -214,6 +214,76 @@ def _evidence_key(item: object) -> object:
     return item
 
 
+def _normalize_report_shape(value: object, model: type[BaseModel]) -> object:
+    """Project provider JSON onto the declared report shape, values untouched.
+
+    Real providers add keys the tool schema never declared (``reasoning``,
+    ``quote``, a wrapper around the payload) or omit an empty list. Those are
+    shape deviations, not content: dropping undeclared keys and defaulting an
+    absent empty ``claims``/``unknowns`` list keeps every declared value and
+    evidence id under the same strict validation. No constraint is relaxed and
+    no content is invented.
+    """
+
+    value = _unwrap_report_container(value, model)
+    if not isinstance(value, dict):
+        return value
+    result: dict = {}
+    for name, field in model.model_fields.items():
+        if name not in value:
+            if name in {"claims", "unknowns"} and _is_list(field.annotation):
+                result[name] = []
+            continue
+        item = value[name]
+        model_of = _model_of(field.annotation)
+        if model_of is not None and isinstance(item, dict):
+            result[name] = _normalize_report_shape(item, model_of)
+        elif model_of is not None and isinstance(item, list):
+            result[name] = [
+                _normalize_report_shape(entry, model_of) if isinstance(entry, dict) else entry
+                for entry in item
+            ]
+        else:
+            result[name] = item
+    return result
+
+
+def _unwrap_report_container(value: object, model: type[BaseModel]) -> object:
+    """Peel provider wrappers such as ``{"report": {...}}`` around the payload.
+
+    Only a single undeclared key holding one object (or a one-item list of
+    objects) is peeled, and only while no declared field is present. The
+    unwrapped payload is then validated exactly as before.
+    """
+
+    for _ in range(3):
+        if not isinstance(value, dict) or any(name in value for name in model.model_fields):
+            return value
+        if len(value) != 1:
+            return value
+        inner = next(iter(value.values()))
+        if isinstance(inner, list) and len(inner) == 1:
+            inner = inner[0]
+        if not isinstance(inner, dict):
+            return value
+        value = inner
+    return value
+
+
+def _model_of(annotation: object) -> type[BaseModel] | None:
+    origin = getattr(annotation, "__origin__", None)
+    if origin is list:
+        args = getattr(annotation, "__args__", ())
+        return _model_of(args[0]) if len(args) == 1 else None
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return annotation
+    return None
+
+
+def _is_list(annotation: object) -> bool:
+    return getattr(annotation, "__origin__", None) is list
+
+
 # Only names this module itself declares may appear in an observation. Every
 # other location segment is provider-chosen text (an unknown JSON key, or a
 # value used as a mapping key) and is replaced wholesale, because even a purely
@@ -370,7 +440,11 @@ def prepare_report(
 
 
 def decode_report(
-    response: bytes, config: GenerationConfig, *, report_type: type[ModelReport] = ModelReport
+    response: bytes,
+    config: GenerationConfig,
+    *,
+    report_type: type[ModelReport] = ModelReport,
+    shape_tolerance: bool = False,
 ) -> ModelReport:
     if not isinstance(response, bytes) or len(response) > config.max_response_bytes:
         response = None
@@ -419,6 +493,8 @@ def decode_report(
         failure_stage = "tool_arguments_json"
         parsed_arguments = _strict_json(arguments)
         parsed_arguments = _normalize_evidence_keys(parsed_arguments)
+        if shape_tolerance:
+            parsed_arguments = _normalize_report_shape(parsed_arguments, report_type)
         failure_stage = "report_schema"
         schema_failure = None
         try:

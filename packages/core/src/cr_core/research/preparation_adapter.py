@@ -105,7 +105,9 @@ def prepare_preparation_report(
 
 def decode_preparation_report(response: bytes, config: GenerationConfig) -> ModelPreparationReport:
     try:
-        return decode_report(response, config, report_type=ModelPreparationReport)
+        return decode_report(
+            response, config, report_type=ModelPreparationReport, shape_tolerance=True
+        )
     except Exception:
         response = None
         raise

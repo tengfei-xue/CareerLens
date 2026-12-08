@@ -66,7 +66,7 @@ export function Surface({ children, className, labelledBy, id, as: Tag = "sectio
       id={id}
       aria-labelledby={labelledBy}
       className={cn(
-        "min-w-0 rounded-card bg-paper p-5 shadow-(--shadow-card) ring-1 ring-line [&>*]:min-w-0",
+        "min-w-0 rounded-card border border-line bg-paper p-5 [&>*]:min-w-0",
         flush ? "px-0 py-0" : "",
         className,
       )}
@@ -98,7 +98,7 @@ export function Panel({ title, caption, headAction, children, surface = false, b
   className?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-card bg-paper p-5 shadow-(--shadow-card) ring-1 ring-line", className)}>
+    <section className={cn("min-w-0 rounded-card border border-line bg-paper p-5", className)}>
       {title || headAction ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
           <div className="min-w-0 max-md:w-full">

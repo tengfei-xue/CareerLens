@@ -117,7 +117,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
               onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
           </div>
           <p className="m-0 pb-3 text-12 leading-[1.55] text-ink-muted">
-            {rows ? `${rows.length} 个来源 · 固定到引用时的提交版本` : "正在汇总最近报告的引用"}
+            {rows ? `${rows.length} 个来源` : "正在汇总最近报告的引用"}
           </p>
           <div>
           <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>

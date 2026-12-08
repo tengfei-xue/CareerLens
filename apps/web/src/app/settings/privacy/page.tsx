@@ -99,7 +99,7 @@ export default function PrivacyPage() {
         <section className={SECTION} aria-labelledby="processing-heading">
           <h2 id="processing-heading" className="sr-only">授权记录</h2>
           <PrivacyAuthorizationList />
-          <p className="m-0 mt-4"><Link href="/research/history">查看我的准备与处理计划 →</Link></p>
+          <p className="m-0 mt-4"><Link href="/research/history">查看准备进度与处理计划 →</Link></p>
         </section>
       </Surface>
       <Surface>

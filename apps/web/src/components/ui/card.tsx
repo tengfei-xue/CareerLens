@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { cn } from "./lib/utils";
 
 /* One containment level for grouped content. A card marks "these rows belong
-   together"; it is never nested inside another card, and it carries a hairline
-   border instead of a shadow so a page of cards still reads as one surface. */
+   together"; it is never nested inside another card. The boundary is a real
+   1px border, not a box-shadow ring: a ring sits outside the layout box and
+   reads as a faint halo on light surfaces, which made every panel look like it
+   had no edge at all. */
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("min-w-0 overflow-hidden rounded-card bg-paper shadow-(--shadow-card) ring-1 ring-line", className)}>{children}</section>;
+  return <section className={cn("min-w-0 overflow-hidden rounded-card border border-line bg-paper", className)}>{children}</section>;
 }
 
 export function CardHeader({ title, meta, action }: { title: ReactNode; meta?: ReactNode; action?: ReactNode }) {

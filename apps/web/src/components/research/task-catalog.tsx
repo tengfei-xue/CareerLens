@@ -208,17 +208,17 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const pendingRoles = roles.filter((role) => !role.archived && !roleSummary.some((entry) => entry.roleId === role.id)).slice(0, 4);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-      <PageHeader title={resultsOnly ? "面试报告" : "我的准备"}
+      <PageHeader title={resultsOnly ? "面试报告" : "准备进度"}
         stats={rows.length ? [
           { label: resultsOnly ? "岗位" : "目标", value: resultsOnly ? allResultGroups.length : new Set(rows.map((row) => `${row.role_title ?? ""}\u0000${row.goal.trim()}`)).size, hint: "个" },
           { label: resultsOnly ? "报告" : "记录", value: rows.length, hint: resultsOnly ? "份" : "项" },
           { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) },
         ] : undefined}
-        actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
+        actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">开始准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
-        <Toolbar className="mb-0 flex-wrap items-center gap-2 rounded-card bg-paper p-2.5 shadow-(--shadow-card) ring-1 ring-line max-md:items-stretch">
-          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索我的准备"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
+        <Toolbar className="mb-0 flex-wrap items-center gap-2 rounded-card border border-line bg-paper p-2.5 max-md:items-stretch">
+          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索准备进度"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
           <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:border [&>summary]:border-line-strong [&>summary]:bg-paper [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:bg-surface-row open:[&>summary]:bg-surface-row open:[&>summary]:text-ink">
@@ -270,7 +270,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         description={resultsOnly
           ? "每完成一项准备，报告、岗位匹配和引用资料都会归档到这里，可随时回看。"
           : "选定目标岗位后，系统按岗位要求整理岗位匹配、学习资料与面试练习，确认方案后才开始执行。"}
-        action={<Button asChild><Link href="/research/new">新建准备</Link></Button>}
+        action={<Button asChild><Link href="/research/new">开始准备</Link></Button>}
         secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
         preview={resultsOnly ? [
           { title: "岗位匹配报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
@@ -283,14 +283,13 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         ]}
       /> : null}
       {rows.length || hasFilters || loading ? <>
+      <div className={resultsOnly ? "grid min-w-0 items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_288px]" : "min-w-0"}>
       <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
-        {resultsOnly
-          ? <h2 id="catalog-list-heading" className="sr-only">全部报告</h2>
-          : <SurfaceHead id="catalog-list-heading" title="按岗位" />}
-        {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取我的准备…"} /> : null}
+        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "全部报告" : "按岗位"}</h2>
+        {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取准备进度…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有面试报告" : "开始第一项准备"}
-          actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看我的准备" : "开始准备"}</Link></Button>}>
+          actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备进度" : "开始准备"}</Link></Button>}>
           {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "完成一次准备后，报告会归档在这里；部分报告会标注覆盖范围。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
         {rows.length && resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">
@@ -423,11 +422,13 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           </Button>
         </div> : null}
       </Surface>
-      {resultsOnly ? <Surface labelledBy="results-by-role-heading" className="mt-8">
-          <SurfaceHead id="results-by-role-heading" title="按岗位查看" action={
+      </div>
+      {resultsOnly ? <aside className="min-w-0" aria-labelledby="results-by-role-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2">
+            <h2 id="results-by-role-heading" className="m-0 text-13 font-(--weight-section) text-ink">按岗位</h2>
             <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/roles?view=saved">管理岗位</Link>
-          } />
-          <ul className="m-0 grid list-none grid-cols-1 gap-x-10 p-0 sm:grid-cols-2">
+          </div>
+          <ul className="m-0 grid list-none grid-cols-1 p-0">
             {roleSummary.map((entry) => (
               <li className="border-b border-line-quiet last:border-b-0" key={entry.roleId ?? entry.title}>
                 <Link className="flex min-w-0 items-baseline justify-between gap-3 py-2.5 no-underline" href={entry.href}>
@@ -437,20 +438,20 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </li>
             ))}
           </ul>
-        {pendingRoles.length ? <div className="mt-4 border-t border-line pt-4">
-          <h3 className="m-0 text-13 font-(--weight-section) text-ink">还没有报告的岗位</h3>
-          <ul className="m-0 mt-1 list-none p-0">
+        {pendingRoles.length ? <div className="mt-5">
+          <h3 className="m-0 pb-1 text-12 font-(--weight-control) text-ink-muted">还没有报告的岗位</h3>
+          <ul className="m-0 list-none p-0">
             {pendingRoles.map((role) => (
               <li className="border-b border-line-quiet py-2 last:border-b-0" key={role.id}>
                 <Link className="flex min-w-0 items-baseline justify-between gap-3 no-underline" href={`/research/new?roleId=${encodeURIComponent(role.id)}`}>
                   <span className="min-w-0 text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
-                  <span className="flex-none text-12 text-action">开始准备</span>
+                  <span className="flex-none text-12 text-action">开始</span>
                 </Link>
               </li>
             ))}
           </ul>
         </div> : null}
-      </Surface> : null}
+      </aside> : null}
       </div>
       </> : null}
       </div> : null}

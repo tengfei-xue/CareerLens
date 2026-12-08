@@ -1069,7 +1069,7 @@ export default function PreparationScheduleWorkspace() {
                               <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">
                                 {queueItems.length
                                   ? `按当前节奏推算，${queueItems.length} 项要练 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。下面是前 ${Math.min(projectedDays.length, 5)} 天，接受前不写入日程。`
-                                  : "先去「我的准备」生成面试报告，报告里的内容可以加入练习。"}
+                                  : "先去「准备进度」生成面试报告，报告里的内容可以加入练习。"}
                               </p>
                             </div>
                             {queueItems.length ? (
@@ -1078,7 +1078,7 @@ export default function PreparationScheduleWorkspace() {
                               </Button>
                             ) : (
                               <Button variant="secondary" size="sm" asChild>
-                                <Link href="/research/history">去我的准备</Link>
+                                <Link href="/research/history">去准备进度</Link>
                               </Button>
                             )}
                           </div>

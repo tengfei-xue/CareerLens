@@ -9,7 +9,7 @@ import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, WORKSPACE, type 
 export { currentNavItem, PRIMARY_NAV } from "./navigation";
 
 const NAV_LINK = "group relative flex min-h-8 items-center gap-3 rounded-[8px] px-3 text-13 !text-ink-secondary no-underline transition-colors hover:bg-sidebar-hover hover:!text-ink aria-[current=page]:bg-sidebar-active aria-[current=page]:font-(--weight-section) aria-[current=page]:!text-ink aria-[current=page]:shadow-[0_1px_2px_rgb(0_0_0/6%)] max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-ink-muted aria-[current=page]:[&_svg]:text-action hover:[&_svg]:text-ink";
-/* 侧栏的“新建准备”是常驻入口，不是当前页面的主操作。用淡色强调而不是实心绿，
+/* 侧栏的“开始准备”是常驻入口，不是当前页面的主操作。用淡色强调而不是实心绿，
    这样页面自己的主按钮（如“自动排进本周”）仍是每屏唯一的实心主操作。 */
 const NEW_LINK = "mb-2 flex min-h-8 items-center gap-3 rounded-[8px] bg-action-tint px-3 text-13 font-(--weight-control) !text-action-text no-underline ring-1 ring-action-tint-strong transition-colors hover:bg-action-tint-strong hover:!text-action-text max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-action";
 

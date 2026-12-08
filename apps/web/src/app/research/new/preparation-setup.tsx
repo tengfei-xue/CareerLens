@@ -203,11 +203,14 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       title="设置本次准备"
       actions={!loading && loadError === "missing_role" && soleRole ? <Button asChild>
         <Link href={`/research/new?roleId=${encodeURIComponent(soleRole.id)}`}>用「{soleRole.title}」开始设置</Link>
-      </Button> : !loading && !loadError && role && (receipt || stale) ? <Button variant="secondary" asChild>
-        <Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>重新读取并修改设置</Link>
-      </Button> : !loading && !loadError && role ? <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
-        {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "重新生成方案" : "生成方案"}
-      </Button> : null} />
+      </Button> : !loading && !loadError && role ? <div className="flex flex-wrap items-center gap-2">
+        {receipt || stale ? <Button variant="secondary" asChild>
+          <Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>修改设置</Link>
+        </Button> : null}
+        <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
+          {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "继续生成方案" : "生成方案"}
+        </Button>
+      </div> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <div className="flex min-w-0 flex-1 flex-col gap-5">
@@ -281,8 +284,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-4">
         {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
           actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位学习资料</Link></Button> : null}>{error}</ErrorNotice> : null}
-        {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。
-          <Link className="ml-auto" href={`/research/new?draftId=${encodeURIComponent(receipt.id)}`}>恢复此草案</Link></p> : null}
+        {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。</p> : null}
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <span className="text-12 tabular-nums text-ink-muted">
             已选 {selected.length} 项产出 · 时长上限 {duration / 60} 分钟

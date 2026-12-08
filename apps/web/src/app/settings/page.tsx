@@ -130,7 +130,6 @@ export default function SettingsPage() {
               <div className="min-w-0">
                 <select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select>
                 <p className={HINT + " tabular-nums"}>当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p>
-                <p className={HINT}>保存后用于准备工作与报告列表的日期显示。</p>
               </div>
             </div>
           </Surface>

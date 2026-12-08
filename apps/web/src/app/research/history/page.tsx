@@ -22,7 +22,7 @@ function DraftsPanel() {
 export default function HistoryPage() {
   return (
     <div className="grid min-w-0 gap-5 *:min-w-0">
-      <Suspense fallback={<LoadingRegion label="正在读取准备工作…" />}><TaskCatalog /></Suspense>
+      <Suspense fallback={<LoadingRegion label="正在读取我的准备…" />}><TaskCatalog /></Suspense>
       <Surface labelledBy="drafts-heading" className="min-w-0">
         <SurfaceHead id="drafts-heading" title="还没开始的准备" />
         <div className="pt-1">

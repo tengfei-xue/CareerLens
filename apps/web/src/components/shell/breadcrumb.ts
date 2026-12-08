@@ -5,14 +5,14 @@ const ROOT_CRUMB: Crumb = { href: "/", label: "首页" };
 const LEAF_CRUMBS: Record<string, string> = {
   "/profile": "个人背景",
   "/roles": "目标岗位",
-  "/diagnostics": "岗位分析",
+  "/diagnostics": "岗位诊断",
   "/sources": "学习资料",
   "/memory": "我的经历",
   "/preparation": "练习安排",
   "/results": "面试报告",
 } satisfies Record<string, string>;
 
-const RESEARCH_PARENT: Crumb = { href: "/research/history", label: "准备工作" };
+const RESEARCH_PARENT: Crumb = { href: "/research/history", label: "我的准备" };
 const OPERATIONS_PARENT: Crumb = { href: "/admin/operations", label: "运营管理" };
 
 interface SubpageRule {
@@ -28,7 +28,7 @@ const SUBPAGE_RULES: SubpageRule[] = [
   { pattern: /^\/admin\/operations\/exceptions(\/|$)/, parent: OPERATIONS_PARENT, label: "异常处理" },
   { pattern: /^\/admin\/operations\/services(\/|$)/, parent: OPERATIONS_PARENT, label: "服务状态" },
   { pattern: /^\/admin\/operations(\/|$)/, parent: OPERATIONS_PARENT, label: "运营总览" },
-  { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "准备工作" },
+  { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "我的准备" },
   { pattern: /^\/research\/new$/, parent: ROOT_CRUMB, label: "新建准备" },
   { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: RESEARCH_PARENT, label: "确认方案" },
   { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESEARCH_PARENT, label: "面试报告" },

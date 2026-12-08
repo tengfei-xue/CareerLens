@@ -36,7 +36,6 @@ export default function SourcesLibraryPage({ searchParams }: { searchParams: Pro
 
 function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; draftId: string }) {
   const [roleScope, setRoleScope] = useState(requestedRole);
-  const savedHref = learningResourcesHref("/sources/saved", roleScope, draftId);
   const [rows, setRows] = useState<SourceRow[] | null>(null);
   const [scanned, setScanned] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +103,6 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
       <PageHeader
         title="学习资料"
-        actions={<Button variant="secondary" asChild><Link href={savedHref}>管理我的收藏</Link></Button>}
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
       <div className="mt-1 grid min-w-0 flex-1 grid-cols-12 items-start gap-x-10 gap-y-6 max-xl:grid-cols-1">

@@ -582,7 +582,7 @@ export default function PreparationScheduleWorkspace() {
                   {roleLoading ? "正在核对岗位…" : "自动排进本周"}
                 </Button>
               ) : null}
-              <Button variant="secondary" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
+              <Button variant="quiet" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
                 可投入时间
               </Button>
             </div>
@@ -1058,12 +1058,6 @@ export default function PreparationScheduleWorkspace() {
                             ) : (
                               <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">待安排的行动都排进日程了。</p>
                             )}
-                            {queueGroups.length > 4 ? (
-                              <p className="m-0 mt-2 text-12 text-ink-muted">另有 {queueGroups.length - 4} 组在「待安排」里。</p>
-                            ) : null}
-                            <Button variant="link" size="sm" className="mt-3 self-start" onClick={() => edit()}>
-                              <Icon name="plus" size={13} />添加行动
-                            </Button>
                           </div>
                         </div>
                         ) : (

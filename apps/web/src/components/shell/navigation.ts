@@ -7,10 +7,10 @@ export const NAV_GROUPS = [
     { href: "/memory", label: "我的经历", icon: "database" },
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
   ] },
-  { label: "准备", items: [
-    { href: "/diagnostics", label: "岗位分析", icon: "search" },
+  { label: "面试准备", items: [
+    { href: "/diagnostics", label: "岗位诊断", icon: "search" },
     { href: "/sources", label: "学习资料", icon: "folder" },
-    { href: "/research/history", label: "准备工作", icon: "briefcase" },
+    { href: "/research/history", label: "我的准备", icon: "briefcase" },
     { href: "/preparation", label: "练习安排", icon: "clock" },
   ] },
   { label: "结果", items: [

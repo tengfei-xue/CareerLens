@@ -118,7 +118,7 @@ export default function DiagnosticSessionPage() {
       return updated;
     });
   }
-  if (!session) return <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0"><PageHeader title="岗位分析" />
+  if (!session) return <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0"><PageHeader title="岗位诊断" />
     {error ? <ErrorNotice title="这条记录打不开" actions={<Button variant="secondary" type="button" onClick={() => { setError(""); void reload().catch(() => setError("这条分析记录没有打开，可能已被删除。")); }}>重新读取</Button>}>{error}</ErrorNotice> : <LoadingRegion label="正在读取分析记录…" />}</div>;
   const editable = session.state === "draft";
   const dirty = Object.keys(edits).length > 0;
@@ -127,7 +127,7 @@ export default function DiagnosticSessionPage() {
     : !result && session.state === "confirmed" ? <Button type="button" disabled={busy || stale} onClick={() => void transition("execute")}>开始分析</Button> : null;
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
     <PageHeader
-      eyebrow={<Link className="text-ink-muted no-underline hover:text-action" href="/diagnostics">返回岗位分析</Link>}
+      eyebrow={<Link className="text-ink-muted no-underline hover:text-action" href="/diagnostics">返回岗位诊断</Link>}
       title={session.snapshot.request.job.title}
       stats={[{ label: "覆盖情况", value: session.review.coverage_note.replace(/ambiguous/gi, "待确认") }]}
       actions={<>

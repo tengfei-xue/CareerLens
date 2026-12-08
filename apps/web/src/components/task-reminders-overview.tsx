@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { fetchTaskReminders, type TaskReminder, type TaskReminderKind } from "../lib/preferences-api";
 
 const REMINDER_COPY = {
-  questions: { detail: "准备工作需要你补充信息", action: "补充信息", href: (id: string) => `/research/${id}` },
+  questions: { detail: "面试准备需要你补充信息", action: "补充信息", href: (id: string) => `/research/${id}` },
   results: { detail: "面试报告已生成", action: "查看报告", href: (id: string) => `/research/${id}/report` },
   interrupted: { detail: "任务中断，可查看恢复方式", action: "查看恢复", href: (id: string) => `/research/${id}/recovery` },
 } satisfies Record<TaskReminderKind, { detail: string; action: string; href: (id: string) => string }>;

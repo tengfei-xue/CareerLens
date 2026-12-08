@@ -783,7 +783,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                   {preview.items.length === 0 ? (
                     <p className="m-0 border-t border-line-quiet py-3 text-13 leading-[1.65] text-ink-secondary max-md:px-5">
-                      这个节奏可以保存。现在还没有练习条目，保存后到「准备工作」添加，系统会按这七天分配。
+                      这个节奏可以保存。现在还没有练习条目，点「添加行动」加入练习后，系统会按这七天分配。
                     </p>
                   ) : null}
                   <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0 max-md:grid-cols-4">
@@ -1068,7 +1068,7 @@ export default function PreparationScheduleWorkspace() {
                               <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">
                                 {queueItems.length
                                   ? `按当前节奏推算，${queueItems.length} 项要练 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。下面是前 ${Math.min(projectedDays.length, 5)} 天，接受前不写入日程。`
-                                  : "先去准备工作里生成内容，再回来安排时间。"}
+                                  : "先去「我的准备」生成面试报告，报告里的内容可以加入练习。"}
                               </p>
                             </div>
                             {queueItems.length ? (
@@ -1077,7 +1077,7 @@ export default function PreparationScheduleWorkspace() {
                               </Button>
                             ) : (
                               <Button variant="secondary" size="sm" asChild>
-                                <Link href="/research/history">去准备工作</Link>
+                                <Link href="/research/history">去我的准备</Link>
                               </Button>
                             )}
                           </div>

@@ -10,7 +10,7 @@ const PENDING_KEY = "cr-personal-deletion-pending-v2";
 type PendingDeletion = { requestId: string; scopeBinding: string };
 
 const BLOCKER_MESSAGES: Record<DeletionBlocker, string> = {
-  tasks_must_stop: "还有未结束的准备工作，需要先结束任务。",
+  tasks_must_stop: "还有未结束的面试准备，需要先结束任务。",
   model_request_in_flight: "模型仍在处理请求，需要等待请求结束并确认结果。",
   model_usage_requires_reconciliation: "部分模型用量尚未确认，需要先完成用量核对。",
   linked_sources_require_ownership_review: "部分背景关联了资料原文件，需要先确认文件归属与清理范围。",
@@ -117,11 +117,11 @@ export default function DeletionPreview() {
         <dl className={DATA_USE}>
           <div><dt>个人背景与目标岗位</dt><dd>{preview.counts.profile_versions} 个背景版本、{preview.counts.role_versions} 个岗位版本，包含历史版本。</dd></div>
           <div><dt>练习安排与收藏</dt><dd>{preview.counts.preparation_drafts} 份准备草稿、{preview.counts.preparation_schedules} 份日程、{preview.counts.saved_resources} 条收藏，包含已移除记录。</dd></div>
-          <div><dt>准备工作与报告</dt><dd>{preview.counts.tasks} 个任务、{preview.counts.task_answers} 组补充回答、{preview.counts.runs} 次执行、{preview.counts.reports} 份报告，以及相应进展和恢复记录。</dd></div>
+          <div><dt>面试准备与报告</dt><dd>{preview.counts.tasks} 个任务、{preview.counts.task_answers} 组补充回答、{preview.counts.runs} 次执行、{preview.counts.reports} 份报告，以及相应进展和恢复记录。</dd></div>
           <div><dt>偏好与我的经历</dt><dd>{preview.counts.preferences} 份偏好设置；{preview.memory_availability === "installed" ? `${preview.counts.memories} 条记忆` : "我的经历尚未启用"}。</dd></div>
         </dl>
         <h3 className="mt-5 mb-3 text-14 font-(--weight-section)">删除前需要处理</h3>
-        {preview.blockers.length ? <><ul className="m-0 pl-5 text-13 leading-(--line-prose) text-ink-secondary">{preview.blockers.map((code) => <li key={code}>{BLOCKER_MESSAGES[code]}</li>)}</ul><p className={PROSE}><Link href="/research/history">查看准备工作 →</Link></p></> : <p className={PROSE}>本次查询未发现进行中的任务、后台处理、待确认用量或待核对文件。实际删除前仍需再次检查。</p>}
+        {preview.blockers.length ? <><ul className="m-0 pl-5 text-13 leading-(--line-prose) text-ink-secondary">{preview.blockers.map((code) => <li key={code}>{BLOCKER_MESSAGES[code]}</li>)}</ul><p className={PROSE}><Link href="/research/history">查看我的准备 →</Link></p></> : <p className={PROSE}>本次查询未发现进行中的任务、后台处理、待确认用量或待核对文件。实际删除前仍需再次检查。</p>}
         <h3 className="mt-5 mb-3 text-14 font-(--weight-section)">不在本次范围内</h3>
         <p className={PROSE}>共享资料原文件与索引、其他成员的数据、本浏览器记录、已经下载的导出文件、外部服务留存和备份。查询不代表这些副本已被清理。</p>
         {preview.blockers.length === 0 && !retryRequestId ? <div className={DATA_ACTION + " " + RULE}>
@@ -145,7 +145,7 @@ export default function DeletionPreview() {
         <div className="row">
           <Button variant="secondary" onClick={() => void erase()}>使用原请求重试</Button>
         </div>
-        <p><Link href="/research/history">查看并处理准备工作 →</Link></p>
+        <p><Link href="/research/history">查看并处理我的准备 →</Link></p>
       </div> : null}
     </div> : null}
     <ConfirmDialog open={confirmed} title="确认删除本工作区个人数据？" confirmLabel="永久删除个人数据" danger busy={deleting} confirmDisabled={!acknowledged} onClose={() => setConfirmed(false)} onConfirm={() => void erase()}>

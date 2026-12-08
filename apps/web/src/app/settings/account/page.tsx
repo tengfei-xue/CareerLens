@@ -101,7 +101,7 @@ export default function AccountSecurityPage() {
             {[
               { label: "个人背景", detail: "经历、技能与求职方向", href: "/profile" },
               { label: "目标岗位", detail: "已保存的岗位与匹配结果", href: "/roles" },
-              { label: "准备工作与报告", detail: "方案、执行记录与报告", href: "/research/history" },
+              { label: "面试准备与报告", detail: "方案、执行记录与报告", href: "/research/history" },
               { label: "学习资料与我的经历", detail: "收藏、笔记与已确认事实", href: "/sources" },
             ].map((item) => (
               <Link key={item.href} href={item.href} className="group flex min-w-0 flex-col gap-1 border-b border-line-quiet pb-4 no-underline">

@@ -232,7 +232,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </label>
               <label className="grid gap-1 text-12 text-ink-muted">任务类型
                 <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={taskKind} onChange={(event) => updateFilters({ taskKind: event.target.value })}>
-                  <option value="">全部类型</option><option value="interview_preparation">准备工作</option>
+                  <option value="">全部类型</option><option value="interview_preparation">面试准备</option>
                   <option value="profile_report">个人背景报告</option><option value="source_research">资料整理</option>
                 </select>
               </label>
@@ -296,7 +296,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         {rows.length && resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">
           {resultGroups.map((group) => {
             const latest = group[0];
-            const kindLabel = latest.task_kind === "interview_preparation" ? "准备工作" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
+            const kindLabel = latest.task_kind === "interview_preparation" ? "面试准备" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
             const title = latest.role_title ? `${latest.role_title}${latest.role_company ? ` · ${latest.role_company}` : ""}` : kindLabel;
             const href = latest.report_available
               ? taskLink(`/research/${latest.task_id}/report`)
@@ -355,7 +355,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </ul> : null}
         {rows.length && !resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">{resultGroups.map((group) => {
           const latest = group[0];
-          const kindLabel = latest.task_kind === "interview_preparation" ? "准备工作" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
+          const kindLabel = latest.task_kind === "interview_preparation" ? "面试准备" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
           const title = latest.role_title ? `${latest.role_title}${latest.role_company ? ` · ${latest.role_company}` : ""}` : kindLabel;
           const actionHref = latest.report_available
             ? taskLink(`/research/${latest.task_id}/report`)

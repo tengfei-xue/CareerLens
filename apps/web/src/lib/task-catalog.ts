@@ -94,7 +94,9 @@ export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = ""
   return data as CatalogPage;
 }
 
-// 同一目标已经有更新的完成报告时，更早的待办只是历史遗留，不能再占据“下一步”。
+// 同一目标已经有更新的完成报告时，更早的信息补充请求只是历史遗留，不能再占据“下一步”。
+// 待确认的草案例外：它带着用户的补充内容等用户做决定，是否执行只能由用户决定，
+// 不能因为别的任务完成了就被隐藏。
 export function dropSupersededWaiting(waiting: OverviewTask[], results: OverviewTask[]): OverviewTask[] {
   const finishedAt = new Map<string, number>();
   for (const row of results) {
@@ -103,6 +105,7 @@ export function dropSupersededWaiting(waiting: OverviewTask[], results: Overview
     if (at > (finishedAt.get(key) ?? Number.NEGATIVE_INFINITY)) finishedAt.set(key, at);
   }
   return waiting.filter((row) => {
+    if (row.pending_action === "confirmation") return true;
     const finished = finishedAt.get(row.goal.trim());
     return finished === undefined || finished < Date.parse(row.updated_at);
   });

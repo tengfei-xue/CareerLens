@@ -215,7 +215,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
-        <Toolbar className="mb-0 flex-wrap items-center gap-2 rounded-card bg-paper p-2.5 shadow-(--shadow-card) ring-1 ring-black/[0.03] max-md:items-stretch">
+        <Toolbar className="mb-0 flex-wrap items-center gap-2 rounded-card bg-paper p-2.5 shadow-(--shadow-card) ring-1 ring-line max-md:items-stretch">
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索准备工作"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />

@@ -5,7 +5,7 @@ import { cn } from "./lib/utils";
    together"; it is never nested inside another card, and it carries a hairline
    border instead of a shadow so a page of cards still reads as one surface. */
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("min-w-0 overflow-hidden rounded-card bg-paper shadow-(--shadow-card) ring-1 ring-black/[0.03]", className)}>{children}</section>;
+  return <section className={cn("min-w-0 overflow-hidden rounded-card bg-paper shadow-(--shadow-card) ring-1 ring-line", className)}>{children}</section>;
 }
 
 export function CardHeader({ title, meta, action }: { title: ReactNode; meta?: ReactNode; action?: ReactNode }) {

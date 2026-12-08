@@ -145,12 +145,6 @@ export default function ProfilePage({ searchParams }: {
           if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
         }}>{preparationHref ? "返回准备工作" : "返回岗位对照"}</Link> : null}
         title="个人背景"
-        stats={draft ? [
-          { label: "工作经历", value: draft.work.length, hint: "段" },
-          { label: "项目经历", value: draft.projects.length, hint: "段" },
-          { label: "教育经历", value: draft.learning.length, hint: "段" },
-          { label: "求职方向", value: <span className="text-15 font-(--weight-section)">{draft.basics.target || "未填写"}</span> },
-        ] : undefined}
         actions={<>
           <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "已保存"}</span>
           <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
@@ -206,13 +200,12 @@ export default function ProfilePage({ searchParams }: {
           </Surface> : null}
       </div>
 
-      <aside className="flex min-w-0 flex-col gap-6 xl:sticky xl:top-6">
-        <section className="min-w-0 border-t border-line pt-4 first:border-t-0 first:pt-0" aria-labelledby="profile-basics-heading">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="m-0 text-16 font-(--weight-section) tracking-[-0.01em] text-ink" id="profile-basics-heading">基本信息</h2>
-            <Button variant="quiet" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑</Button>
-          </div>
-          <dl className="m-0 mt-3 grid grid-cols-[64px_minmax(0,1fr)] gap-x-4 gap-y-2.5">
+      <aside className="flex min-w-0 flex-col xl:sticky xl:top-6">
+        <Surface labelledBy="profile-basics-heading">
+          <SurfaceHead id="profile-basics-heading" title="基本信息" action={
+            <Button variant="secondary" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑</Button>
+          } />
+          <dl className="m-0 grid grid-cols-[64px_minmax(0,1fr)] gap-x-4 gap-y-2.5">
             <dt className="text-12 text-ink-muted">所在城市</dt>
             <dd className="m-0 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</dd>
             <dt className="text-12 text-ink-muted">求职方向</dt>
@@ -220,9 +213,7 @@ export default function ProfilePage({ searchParams }: {
             <dt className="text-12 text-ink-muted">职业概况</dt>
             <dd className="m-0 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</dd>
           </dl>
-        </section>
-
-          {changes.length ? <details className="border-t border-line pt-4">
+          {changes.length ? <details className="mt-4 border-t border-line pt-3">
             <summary className="w-fit cursor-pointer list-none text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">最近更新 · {changes.length} 次</summary>
             <ol className="m-0 mt-2 grid list-none gap-0 p-0">
               {changes.slice(0, 4).map((change) => (
@@ -233,6 +224,7 @@ export default function ProfilePage({ searchParams }: {
               ))}
             </ol>
           </details> : null}
+        </Surface>
       </aside>
       </fieldset>
       {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}

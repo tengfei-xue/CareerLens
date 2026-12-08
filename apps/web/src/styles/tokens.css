@@ -22,9 +22,9 @@
   --color-ink: #1d1d1f;
   --color-ink-secondary: #48484d;
   --color-ink-muted: #6b6b70;
-  --color-line: #e3e3e8;
-  --color-line-quiet: #ededf1;
-  --color-line-strong: #cfcfd6;
+  --color-line: #d2d2df;
+  --color-line-quiet: #dcdce6;
+  --color-line-strong: #b4b4c4;
 
   /* Color — semantic states */
   --color-success: #1a6b47;
@@ -51,7 +51,7 @@
   --color-sidebar-muted: #6b6b70;
   --color-sidebar-active: #ffffff;
   --color-sidebar-hover: #eaeaef;
-  --color-sidebar-line: #e3e3e8;
+  --color-sidebar-line: var(--color-line);
 
   /* Accent pill */
   --color-mint: #e8f2ed;

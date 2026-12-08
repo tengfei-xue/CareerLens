@@ -222,7 +222,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
                 <strong className="min-w-0 truncate text-15 font-(--weight-control) text-ink">{item.title}</strong>
                 <span className="shrink-0 text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
               </div>
-              <p className="m-0 mt-1.5 line-clamp-2 max-w-[76ch] text-13 leading-[1.6] text-ink-secondary">{item.description.replace(/\s+/g, " ").trim()}</p>
+              <p className="m-0 mt-1 truncate text-12 leading-[1.6] text-ink-muted">{item.description.replace(/\s+/g, " ").trim()}</p>
             </div>
             <Button variant="secondary" size="sm" className="mt-0.5 shrink-0" asChild><Link href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>选择</Link></Button>
           </li>)}

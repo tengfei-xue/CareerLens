@@ -272,11 +272,11 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
         preview={resultsOnly ? [
           { title: "能力差距报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
-          { title: "面试检查清单", detail: "把差距转成可以逐项练习的条目，完成后回到练习安排记录进展。" },
+          { title: "面试检查清单", detail: "把差距转成可以逐项练习的条目，完成后回到练习计划记录进展。" },
           { title: "引用资料", detail: "每条结论对应的公开资料与版本，可点开原文核对。" },
         ] : [
-          { title: "准备方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
-          { title: "能力差距与练习", detail: "按岗位要求拆成可逐条练习的行动。" },
+          { title: "确认方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
+          { title: "能力差距与练习", detail: "按岗位要求拆成可逐条练习的条目。" },
           { title: "报告归档", detail: "报告与引用进入面试报告，可随时回看。" },
         ]}
       /> : null}
@@ -303,7 +303,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                       <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${latest.goal}`}>{title}</Link>
-                      <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
+                      {latest.task_kind !== "interview_preparation" && title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
                       <StatusLabel value={latest.status} />
                     </div>
                     <GoalLine goal={latest.goal} title={title} />
@@ -316,15 +316,11 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   </div>
                 </div>
                 {latest.report_available && latest.deliverables.length ? <p className="m-0 flex flex-wrap content-start items-center gap-x-3 gap-y-1 text-12 text-ink-secondary">
-                  <span className="text-ink-muted">包含</span>
                   {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
                 </p> : null}
               </div>
               {group.length > 1 ? <div className="border-t border-line-quiet pt-1">
-                <div className="flex items-baseline justify-between gap-x-4 py-1.5">
-                  <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">同目标的更早报告</span>
-                  <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 份</span>
-                </div>
+                <div className="py-1.5 text-11 text-ink-muted">更早的 {group.length - 1} 份</div>
                 <ul className="m-0 list-none">
                   {group.slice(1, 4).map((row) => {
                     const rowHref = row.report_available
@@ -376,7 +372,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
-                  <span className="flex-none text-11 text-ink-muted">{kindLabel}</span>
+                  {title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
                   <StatusLabel value={latest.status} />
                   {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 次</span> : null}
                 </div>
@@ -414,9 +410,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             if (more) setExpanded(true);
             else if (cursor) void load(cursor);
           }}>
-            {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早报告" : "加载更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
+            {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早报告" : "显示更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
           </Button>
-          <span className="text-12 tabular-nums text-ink-muted">已显示 {resultGroups.length} 组{cursor ? "，还有更多" : ""}</span>
+          <span className="text-12 tabular-nums text-ink-muted">已显示 {resultGroups.length} 组</span>
         </div> : null}
       </Surface>
       {resultsOnly ? <div className="mt-8 flex min-w-0 flex-col gap-6" aria-label="报告概览">

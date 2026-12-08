@@ -227,7 +227,7 @@ export default function RolePreparationPage() {
           </dl>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
             {role.source_url ? <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}
-            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>练习安排</Link>
+            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>练习计划</Link>
           </div>
         </Surface>
         {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>

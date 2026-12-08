@@ -330,7 +330,7 @@ export default function MemoryPage() {
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <PageHeader
-        title="经历记录"
+        title="我的经历"
         stats={[{ label: "已保存", value: loaded ? facts.length : "—", hint: "条" }]}
         actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>}
       />
@@ -339,7 +339,7 @@ export default function MemoryPage() {
       {notice ? <p className="m-0 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       {disabled ? (
-        <Panel title="经历记录">
+        <Panel title="我的经历">
           <EmptyState title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>} />
         </Panel>
       ) : null}

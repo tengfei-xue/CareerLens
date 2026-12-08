@@ -436,7 +436,7 @@ function RolesWorkspace() {
               {[
                 { href: "/diagnostics", step: "1", title: "对照岗位要求", note: "看当前经历与 JD 差在哪几项" },
                 { href: "/sources", step: "2", title: "补学习资料", note: "按差距挑固定版本的资料" },
-                { href: "/preparation", step: "3", title: "排进练习安排", note: "把要练的事分到每天的时间里" },
+                { href: "/preparation", step: "3", title: "排进练习计划", note: "把要练的事分到每天的时间里" },
               ].map((item) => (
                 <li key={item.href} className="border-b border-line-quiet first:border-t">
                   <Link className="group flex min-w-0 items-baseline gap-3 py-3 no-underline" href={item.href}>

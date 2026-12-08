@@ -112,7 +112,7 @@ export default function SettingsPage() {
         <form className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
           <div className="flex min-w-0 flex-col gap-5">
           <Surface labelledBy="defaults-heading">
-            <SurfaceHead id="defaults-heading" title="准备默认"
+            <SurfaceHead id="defaults-heading" title="默认设置"
               action={<>
                 <span className={"mr-2 self-center text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{saveState}</span>
                 <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
@@ -124,7 +124,7 @@ export default function SettingsPage() {
                 <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
                   {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}
                 </fieldset>
-                <p className={HINT}>每周学习时间在<Link href="/preparation">练习安排</Link>中调整。</p>
+                <p className={HINT}>每周学习时间在<Link href="/preparation">练习计划</Link>中调整。</p>
               </div>
               <label className={FIELD_LABEL} htmlFor="display-timezone">时区</label>
               <div className="min-w-0">
@@ -152,7 +152,7 @@ export default function SettingsPage() {
                   <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查学习资料</label>
                   <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在首页提醒</label>
                 </fieldset>
-                <p className={HINT} id="learning-updates-hint">启用后，系统会从最近保存的有效岗位提取一个技术方向，定期检查 GitHub 公开仓库。只发送技术关键词，不发送简历或完整岗位文本。</p>
+                <p className={HINT} id="learning-updates-hint">只按技术关键词检查公开仓库，不发送简历或岗位原文。</p>
                 <p className={HINT}>你也可以继续在<Link href="/sources">学习资料</Link>手动查找、保存资料并管理报告引用。</p>
               </div>
             </div>

@@ -9,12 +9,12 @@ export const NAV_GROUPS = [
   ] },
   { label: "岗位", items: [
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
-    { href: "/diagnostics", label: "岗位差距", icon: "search" },
+    { href: "/diagnostics", label: "岗位匹配", icon: "search" },
     { href: "/sources", label: "学习资料", icon: "folder" },
   ] },
   { label: "我的", items: [
     { href: "/profile", label: "个人背景", icon: "person" },
-    { href: "/memory", label: "经历记录", icon: "database" },
+    { href: "/memory", label: "我的经历", icon: "database" },
   ] },
 ];
 export const SETTINGS: NavItem = { href: "/settings", label: "设置", icon: "gear" };

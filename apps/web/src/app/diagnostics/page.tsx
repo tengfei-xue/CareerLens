@@ -58,7 +58,7 @@ export default function DiagnosticsPage() {
   const history = resume ? items.filter(item => item.session_id !== resume.session_id) : items;
   const historyVisible = expanded ? history : history.slice(0, PREVIEW_ROWS);
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
-    <PageHeader title="岗位差距"
+    <PageHeader title="岗位匹配"
       stats={data ? [
         { label: "分析记录", value: items.length, hint: "条" },
         { label: "进行中", value: pending, hint: "条" },
@@ -68,7 +68,7 @@ export default function DiagnosticsPage() {
       className="mb-5"
       actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析新岗位</Link></Button> : undefined} />
     <div className="flex min-w-0 flex-col *:min-w-0">
-    {error ? <ErrorNotice title="无法读取诊断记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请确认服务可用后重试。</ErrorNotice> :
+    {error ? <ErrorNotice title="无法读取分析记录" actions={<Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}>请确认服务可用后重试。</ErrorNotice> :
       loading || !data ? <LoadingRegion label="正在读取分析记录…" /> :
       items.length === 0 ? <div className="grid min-w-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <Surface labelledBy="diagnostics-empty-heading" className="flex flex-1 flex-col">
@@ -107,7 +107,7 @@ export default function DiagnosticsPage() {
       <div className="flex min-w-0 flex-col">
       <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
-          <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">诊断记录</h2>
+          <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">分析记录</h2>
           <span className="ml-auto text-12 tabular-nums text-ink-muted">{history.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${history.length} 条`}</span>
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>

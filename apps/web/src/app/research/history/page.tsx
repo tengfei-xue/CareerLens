@@ -24,7 +24,7 @@ export default function HistoryPage() {
     <div className="grid min-w-0 gap-5 *:min-w-0">
       <Suspense fallback={<LoadingRegion label="正在读取面试准备…" />}><TaskCatalog /></Suspense>
       <Surface labelledBy="drafts-heading" className="min-w-0">
-        <SurfaceHead id="drafts-heading" title="未开始的准备" />
+        <SurfaceHead id="drafts-heading" title="还没开始的准备" />
         <div className="pt-1">
         <DraftsPanel />
         </div>

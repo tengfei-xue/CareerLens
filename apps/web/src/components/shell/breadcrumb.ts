@@ -5,9 +5,9 @@ const ROOT_CRUMB: Crumb = { href: "/", label: "首页" };
 const LEAF_CRUMBS: Record<string, string> = {
   "/profile": "个人背景",
   "/roles": "目标岗位",
-  "/diagnostics": "岗位差距",
+  "/diagnostics": "岗位匹配",
   "/sources": "学习资料",
-  "/memory": "经历记录",
+  "/memory": "我的经历",
   "/preparation": "练习计划",
   "/results": "面试报告",
 } satisfies Record<string, string>;
@@ -30,7 +30,7 @@ const SUBPAGE_RULES: SubpageRule[] = [
   { pattern: /^\/admin\/operations(\/|$)/, parent: OPERATIONS_PARENT, label: "运营总览" },
   { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "面试准备" },
   { pattern: /^\/research\/new$/, parent: ROOT_CRUMB, label: "新建面试准备" },
-  { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: RESEARCH_PARENT, label: "准备方案" },
+  { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: RESEARCH_PARENT, label: "确认方案" },
   { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESEARCH_PARENT, label: "面试报告" },
   { pattern: /^\/research\/[^/]+\/recovery(\/|$)/, parent: RESEARCH_PARENT, label: "中断恢复" },
   { pattern: /^\/research\/[^/]+\/sources(\/|$)/, parent: RESEARCH_PARENT, label: "引用资料" },

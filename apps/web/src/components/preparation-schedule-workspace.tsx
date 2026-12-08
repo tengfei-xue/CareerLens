@@ -626,12 +626,12 @@ export default function PreparationScheduleWorkspace() {
           ) : null}
         </div>
       ) : null}
-      {!plan && !error ? <LoadingRegion label="正在读取练习安排…" /> : null}
+      {!plan && !error ? <LoadingRegion label="正在读取练习计划…" /> : null}
       {plan ? (
         <>
           {plan.capacity && plan.capacity.used >= 450 ? (
             <p className="m-0 p-3 px-4 text-ink-secondary bg-surface-muted text-14 leading-[1.7]" role="status">
-              练习安排已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
+              练习计划已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
             </p>
           ) : null}
           {!config && isEmptyPlan && !preview ? (
@@ -783,7 +783,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                   {preview.items.length === 0 ? (
                     <p className="m-0 border-t border-line-quiet py-3 text-13 leading-[1.65] text-ink-secondary max-md:px-5">
-                      这个节奏可以保存。现在还没有准备行动，保存后到「面试准备」添加，系统会按这七天分配。
+                      这个节奏可以保存。现在还没有练习条目，保存后到「面试准备」添加，系统会按这七天分配。
                     </p>
                   ) : null}
                   <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0 max-md:grid-cols-4">
@@ -869,8 +869,8 @@ export default function PreparationScheduleWorkspace() {
                 {isEmptyPlan ? (
                   <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
                     <div className="min-w-0 max-w-[60ch]">
-                      <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink">还没有准备行动</h2>
-          <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">准备行动是这段时间要练的具体事情。可以先从已有报告里挑，也可以自己写一条，例如「复盘上次面试的追问」。</p>
+                      <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink">还没有练习条目</h2>
+          <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">可以先从已有报告里挑，也可以自己写一条，例如「复盘上次面试的追问」。</p>
                       <p className="m-0 mt-1 text-12 text-ink-muted">{config ? "已设定可投入时间，添加后可以预览排期。" : "还没有设定可投入时间，添加的行动会先进入待安排。"}</p>
                     </div>
                     <div className="flex flex-none flex-wrap items-center gap-2">
@@ -1010,7 +1010,7 @@ export default function PreparationScheduleWorkspace() {
                                               className={`flex w-full cursor-pointer items-baseline justify-between gap-4 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-paper disabled:opacity-50 ${suggested ? "text-ink-secondary" : "text-ink"}`}
                                             >
                                               <span className="min-w-0 text-13 leading-[1.5]">{queueTitle(item)}</span>
-                                              <span className="flex-none text-11 tabular-nums text-ink-muted">{item.estimated_minutes}′</span>
+                                              <span className="flex-none text-11 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
                                             </button>
                                           </li>
                                         ))}
@@ -1270,7 +1270,7 @@ export default function PreparationScheduleWorkspace() {
               <Button
                 disabled={busy}
                 onClick={async () => {
-                  if (await mutate(() => applySchedule(preview), "练习安排已更新。")) setAvailability(null);
+                  if (await mutate(() => applySchedule(preview), "练习计划已更新。")) setAvailability(null);
                 }}
               >
                 确认保存安排
@@ -1429,7 +1429,7 @@ export default function PreparationScheduleWorkspace() {
       </SideDrawer>
       <SideDrawer
         open={!!editing}
-        title={editingOriginal ? "调整行动" : "添加准备行动"}
+        title={editingOriginal ? "调整练习" : "添加练习"}
         onClose={() => {
           if (!busy) setEditing(null);
         }}

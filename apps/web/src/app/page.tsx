@@ -120,8 +120,8 @@ export default function OverviewPage() {
       {!overview && !error ? <div className="pt-8"><LoadingRegion label="正在读取面试准备…" /></div> : null}
 
       {overview ? (
-        <div className="flex min-w-0 flex-col gap-9">
-          <div className="flex min-w-0 flex-col gap-9">
+        <div className="flex min-w-0 flex-col gap-8">
+          <div className="flex min-w-0 flex-col gap-8">
             {lead ? (
               <section className="min-w-0 overflow-hidden rounded-card bg-paper ring-1 ring-black/[0.04]">
                 <div className="flex min-w-0 flex-col gap-5 p-6">
@@ -166,11 +166,13 @@ export default function OverviewPage() {
                 <p className="m-0 text-14 leading-[1.5] text-ink-secondary">没有待你处理的事项</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">全部面试准备</Link>
-                  <Button variant="secondary" size="sm" asChild><Link href="/research/new">新建面试准备</Link></Button>
                 </div>
               </section>
             )}
 
+          </div>
+
+          <div className="grid min-w-0 grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
             <section className="min-w-0">
               <SectionHead title="今天的练习" className="mt-0" action={
                 <div className="flex items-baseline gap-x-5">
@@ -191,12 +193,13 @@ export default function OverviewPage() {
                     const latest = group.rows[0]!;
                     return (
                       <li key={group.goal}>
-                        <Link className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-6 border-b border-line-quiet py-3.5 no-underline transition-colors hover:text-action" href={`/research/${latest.task_id}/report`}>
+                        <Link className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-5 border-b border-line-quiet py-3.5 no-underline transition-colors hover:text-action" href={`/research/${latest.task_id}/report`}>
                           <span className="min-w-0 truncate text-14 text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
-                          <span className="whitespace-nowrap text-12 text-ink-muted">{latest.status === "partial" ? "部分完成" : "已完成"}</span>
-                          <span className="whitespace-nowrap text-12 tabular-nums text-ink-muted">{when(latest.updated_at).slice(5, 10)}</span>
-                          <span className="flex min-w-10 items-center justify-end gap-1 whitespace-nowrap text-12 text-ink-muted">
-                            {group.rows.length > 1 ? `${group.rows.length} 版` : ""}
+                          <span className="flex items-center justify-end gap-2 whitespace-nowrap text-12 text-ink-muted">
+                            <span>{latest.status === "partial" ? "部分完成" : "已完成"}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">{when(latest.updated_at).slice(5, 10)}</span>
+                            {group.rows.length > 1 ? <span className="tabular-nums">{group.rows.length} 版</span> : null}
                             <Icon name="chevron" size={13} />
                           </span>
                         </Link>
@@ -209,6 +212,13 @@ export default function OverviewPage() {
               )}
             </section>
           </div>
+
+          <section className="min-w-0 border-t border-line pt-5">
+            <SectionHead title="本周安排" className="mt-0" action={
+              <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=week">打开练习计划</Link>
+            } />
+            <ScheduleOverview part="week" />
+          </section>
         </div>
       ) : null}
     </div>

@@ -58,18 +58,17 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
     }
   }
 
-  if (loadState === "loading") return <p className={NOTE + " mt-4 rounded-control bg-surface-soft px-3 py-2"} role="status">正在读取已审阅的固定资料…</p>;
+  if (loadState === "loading") return <p className={NOTE + " mt-3"} role="status">正在读取参考快照…</p>;
   if (loadState === "failed") return null;
   if (!snapshot) return null;
 
   const commit = snapshot.url.split("/blob/")[1]?.split("/")[0] ?? "";
   const saved = Boolean(snapshot.source_version_id);
-  return <div className="mt-4 rounded-control bg-surface-soft px-3 py-2" aria-busy={saving}>
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-13">
-      <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">已审阅</span>
-      <a className="text-13 text-action [overflow-wrap:anywhere] hover:underline" href={snapshot.url} target="_blank" rel="noopener noreferrer">README.md</a>
-      {commit ? <span className="font-mono text-11 text-ink-muted">提交 {commit.slice(0, 12)}</span> : null}
-      <span className="text-11 text-ink-muted">固定到原始提交，不随仓库变化</span>
+  return <div className="mt-3 border-t border-line-quiet pt-2.5" aria-busy={saving}>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-12">
+      <span className="text-ink-muted">参考快照</span>
+      <a className="text-action [overflow-wrap:anywhere] hover:underline" href={snapshot.url} target="_blank" rel="noopener noreferrer">README.md</a>
+      {commit ? <span className="font-mono text-11 text-ink-muted" title="固定到原始提交，不随仓库变化">提交 {commit.slice(0, 12)}</span> : null}
       <div className="ms-auto flex flex-none items-center gap-2">
         <Button variant="link" asChild><a href={snapshot.url} target="_blank" rel="noopener noreferrer">打开原文</a></Button>
         <Button variant="secondary" size="sm" type="button" disabled={saving || saved} onClick={() => void save()}>
@@ -77,6 +76,6 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
         </Button>
       </div>
     </div>
-    {saveFailed ? <p className={NOTE + " mt-1"} role="alert">资料快照保存失败，请稍后重试。</p> : null}
+    {saveFailed ? <p className={NOTE + " mt-1"} role="alert">快照保存失败，请稍后重试。</p> : null}
   </div>;
 }

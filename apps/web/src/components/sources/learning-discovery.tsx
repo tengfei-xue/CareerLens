@@ -31,6 +31,11 @@ const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-
 const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 pt-0.5 max-md:justify-start";
 const RESOURCE_ACTION = "max-md:flex-[1_1_auto] max-md:min-w-0";
 
+const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
+function cleanText(value: string): string {
+  return value.replace(EMOJI, "").replace(/\s{2,}/g, " ").trim();
+}
+
 function readmeUrl(value: string, field: string, sourceUrl: string): string | undefined {
   if (!defaultUrlTransform(value)) return undefined;
   const source = new URL(sourceUrl);
@@ -314,8 +319,8 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
           : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
       </EmptyState> : <ul className="m-0 list-none p-0">
         {visibleItems.map((item) => <li key={item.url} className={RESOURCE_ITEM}><div className={RESOURCE_BODY}>
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className={RESOURCE_TITLE}>{item.title}</a>
-          <p className="m-0 mt-1 line-clamp-2 max-w-[68ch] text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "该仓库暂无简介，可打开原站了解内容。"}</p>
+          <a href={item.url} target="_blank" rel="noopener noreferrer" className={RESOURCE_TITLE}>{cleanText(item.title)}</a>
+          <p className="m-0 mt-1 line-clamp-2 max-w-[68ch] text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{cleanText(item.description) || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="mt-1 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
         </div><div className={RESOURCE_ACTIONS}>
           <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline disabled:opacity-50" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览</button>

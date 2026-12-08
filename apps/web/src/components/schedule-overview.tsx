@@ -33,9 +33,9 @@ function WeekBars({ days }: { days: { key: string; label: string; minutes: numbe
   return (
     <ol className="m-0 mt-3 grid list-none grid-cols-7 gap-1 p-0">
       {days.map((day) => (
-        <li key={day.key} className={`flex min-w-0 flex-col items-center gap-0.5 rounded-[8px] py-1.5 text-12 ${day.isToday ? "bg-action-tint text-action-text" : "text-ink-secondary"}`} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}>
+        <li key={day.key} className={`flex min-w-0 flex-col items-center gap-0.5 rounded-[8px] py-1.5 text-11 ${day.isToday ? "bg-action-tint text-action-text" : "text-ink-secondary"}`} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}>
           <span className={day.isToday ? "font-(--weight-section)" : "text-ink-muted"}>{day.isToday ? "今天" : `周${day.label}`}</span>
-          <span className="tabular-nums font-(--weight-control)">{day.count ? day.count : "—"}</span>
+          <span className="whitespace-nowrap tabular-nums font-(--weight-control)">{day.count ? `${day.count}项` : "—"}</span>
         </li>
       ))}
     </ol>
@@ -216,8 +216,8 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           const index = item.title.indexOf(" · ");
           const source = index > 0 ? item.title.slice(0, index) : null;
           const title = index > 0 ? item.title.slice(index + 3) : item.title;
-          return <li key={item.id} className="flex min-w-0 items-baseline gap-3 border-b border-line-quiet py-2.5 last:border-b-0">
-            <span className="min-w-0 flex-1 truncate text-13 text-ink">{title}</span>
+          return <li key={item.id} className="flex min-w-0 items-start gap-3 border-b border-line-quiet py-2.5 last:border-b-0">
+            <span className="min-w-0 flex-1 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{title}</span>
             {source ? <span className="flex-none text-11 text-ink-muted">{source}</span> : null}
             <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
           </li>;

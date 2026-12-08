@@ -219,14 +219,12 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
         {roleChoices === null ? <div className="py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
         {activeRoles.length ? <ul className="m-0 grid list-none p-0">
-          {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="flex min-w-0 items-start gap-6 border-b border-line-quiet py-4 last:border-b-0">
-            <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 items-baseline gap-x-3">
-                <strong className="min-w-0 truncate text-15 font-(--weight-control) text-ink">{item.title}</strong>
-                <span className="shrink-0 text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
-              </div>
-            </div>
-            <Button variant="secondary" size="sm" className="mt-0.5 shrink-0" asChild><Link href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>选择</Link></Button>
+          {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="border-b border-line-quiet last:border-b-0">
+            <Link className="group flex min-w-0 items-baseline gap-x-3 py-3.5 no-underline hover:bg-surface-row" href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>
+              <strong className="min-w-0 truncate text-15 font-(--weight-control) text-ink group-hover:text-action">{item.title}</strong>
+              <span className="min-w-0 shrink-0 text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
+              <span aria-hidden="true" className="ms-auto flex-none text-12 text-ink-muted group-hover:text-action">选择 →</span>
+            </Link>
           </li>)}
         </ul> : null}
         {activeRoles.length > 6 && !showAllRoles ? <div className="py-3"><Button variant="link" size="sm" type="button" onClick={() => setShowAllRoles(true)}>展开全部 {activeRoles.length} 个岗位</Button></div> : null}
@@ -300,7 +298,6 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
           <span className="text-11 tabular-nums text-ink-muted">{focus.length} 条</span>
         </div>
-        <p className="m-0 text-11 leading-[1.55] text-ink-muted">来自岗位要求，与背景逐条对照。</p>
         <ul className="m-0 grid list-none gap-0 border-t border-line-quiet p-0">
           {focus.map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-1 border-b border-line-quiet py-2.5 leading-[1.55] text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
             <span className="min-w-0 text-12">{item.text}</span>

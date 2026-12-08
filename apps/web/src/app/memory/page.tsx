@@ -346,11 +346,9 @@ export default function MemoryPage() {
 
       {!disabled ? (
         <>
-          <div className="grid min-w-0 flex-1 content-start items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-8">
           {suggestionsPanel}
-          </div>
-          <aside className="flex min-w-0 flex-col gap-6 xl:border-l xl:border-line xl:pl-10" aria-label="已确认背景">
+          <section className="flex min-w-0 flex-col gap-6" aria-label="已确认背景">
           <Surface labelledBy="memory-facts-heading">
             <SurfaceHead id="memory-facts-heading" title="已保存的经历"
               action={<>
@@ -437,7 +435,7 @@ export default function MemoryPage() {
           {reuseError ? <ErrorNotice actions={
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
           }>{reuseError}</ErrorNotice> : null}
-          </aside>
+          </section>
           </div>
         </>
       ) : null}

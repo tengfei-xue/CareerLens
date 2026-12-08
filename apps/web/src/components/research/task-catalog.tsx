@@ -319,8 +319,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     </Button>
                   </div>
                 </div>
-                {latest.report_available && latest.deliverables.length ? <p className="m-0 flex flex-wrap content-start items-center gap-x-3 gap-y-1 text-12 text-ink-secondary">
-                  {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
+                {latest.report_available && latest.deliverables.length ? <p className="m-0 flex flex-wrap content-start items-center gap-x-2 gap-y-1 text-12 text-ink-muted">
+                  {latest.deliverables.map((item) => <span key={item} className="[&+&]:before:mr-2 [&+&]:before:text-line-strong [&+&]:before:content-['·']">{deliverableLabels[item]}</span>)}
                 </p> : null}
               </div>
               {group.length > 1 ? (() => {

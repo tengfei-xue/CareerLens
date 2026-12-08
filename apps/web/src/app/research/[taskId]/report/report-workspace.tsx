@@ -114,11 +114,11 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         report={report}
         onOpenEvidence={setOpenClaim}
         onExport={setExportFormat}
-        preparationAction={experienceFollowupsAvailable(report)
-          ? <Button asChild><a href="#experience-followups-section">补充经历，生成新版</a></Button>
-          : undefined}
         secondaryActions={<div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-12 text-ink-secondary">
           <ReportPlanAction key={validId} taskId={validId} />
+          {experienceFollowupsAvailable(report)
+            ? <a className="text-13 font-semibold text-action no-underline hover:underline" href="#experience-followups-section">补充经历，生成新版</a>
+            : null}
           <PreviousReportLink taskId={validId} report={report} />
           {resultsHref ? <Link className="no-underline hover:text-action" href={resultsHref}>全部报告</Link> : null}
           {report.role_id ? <Link className="no-underline hover:text-action" href={learningResourcesHref("/sources", report.role_id)}>岗位学习资料</Link> : null}

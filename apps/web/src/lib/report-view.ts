@@ -108,8 +108,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
       createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, excerptsOnly && !preparation ? goalSubject(goal) : "面试报告"),
       createElement("span", { className: REPORT_KICKER_COUNT }, kickerCount)),
     createElement("div", { className: REPORT_TITLE_ROW },
-      createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, excerptsOnly && !preparation ? "资料摘录整理" : goalSubject(goal)),
-      preparationAction ? createElement("div", { className: "shrink-0 pt-1" }, preparationAction) : null),
+      createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, excerptsOnly && !preparation ? "资料摘录整理" : goalSubject(goal))),
     preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
       ? `本次整理了 ${claims.length} 条相关资料原文，不是岗位能力诊断，不代表你已经掌握。`
       : `${claims.length} 条准备内容，可逐条核对引用出处。`),
@@ -117,13 +116,16 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
       preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#preparation-gap_report" }, "按岗位要求准备") : null,
       interviewExpressions ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#interview-expressions" }, "面试表达") : null,
       conclusions.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-content" }, contentLabel) : null,
-      unknowns.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-unknowns" }, "尚未确认") : null),
+      unknowns.length && !preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-unknowns" }, "尚未确认") : null),
     createElement("div", { className: REPORT_ACTIONS },
-      createElement("div", { className: "min-w-0 flex flex-wrap items-center gap-x-5 gap-y-2"},
-        preparation ? secondaryActions : null),
+      createElement("div", { className: "min-w-0 flex flex-wrap items-center gap-x-4 gap-y-2"},
+        preparation ? secondaryActions : null,
+        preparationAction ?? null),
       exportMenu(onExport)));
 
-  const unresolved = unknowns.length > 0
+  // A preparation report already labels every requirement with its background
+  // status, so the same lines would otherwise be listed a second time here.
+  const unresolved = unknowns.length > 0 && !preparation
     ? createElement("aside", { className: "min-w-0 rounded-none border-0 bg-transparent p-0", id: "report-unknowns", "aria-label": "尚未确认" },
       createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-quiet pb-2" },
         createElement("h2", { className: "m-0 text-20 font-(--weight-section) leading-[1.25] tracking-[-0.02em] text-ink" }, "尚未确认"),

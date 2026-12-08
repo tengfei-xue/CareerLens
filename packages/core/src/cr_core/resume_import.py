@@ -145,6 +145,19 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             ):
                 organization = parts[0][:160]
                 title = parts[1][:160]
+            elif (
+                entry_kind in {"work", "learning", "projects"}
+                and len(parts) == 3
+                and _PERIOD.fullmatch(parts[0])
+            ):
+                organization = parts[1][:160]
+                title = parts[2][:160]
+            elif (
+                entry_kind in {"work", "learning", "projects"}
+                and len(parts) == 2
+                and _PERIOD.fullmatch(parts[0])
+            ):
+                title = parts[1][:160]
             elif len(title) > 160:
                 title = "待核对内容"
             blocks.append(

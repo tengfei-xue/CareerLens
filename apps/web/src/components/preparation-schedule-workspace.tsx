@@ -14,6 +14,7 @@ import { readPreparation, type PreparationItem as LocalItem } from "../lib/prepa
 import { TIMEZONES } from "../lib/preferences-api";
 import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, scheduleWeekMinutes, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
+import { fallbackTitle, practiceLine } from "../lib/practice-label";
 
 type Draft = {
   id: string;
@@ -38,10 +39,7 @@ const statuses = {
   skipped: "已跳过",
 };
 
-function queueTitle(item: { title: string }): string {
-  const index = item.title.indexOf(" · ");
-  return index > 0 ? item.title.slice(index + 3) : item.title;
-}
+const queueTitle = fallbackTitle;
 function readableError(e: unknown, fallback: string): string {
   if (e instanceof ScheduleApiError || e instanceof RoleApiError) return e.message;
   if (e instanceof Error && e.name === "TimeoutError") return "请求超时，请检查连接后重新读取。";
@@ -389,14 +387,16 @@ export default function PreparationScheduleWorkspace() {
   const queueMinutes = queueItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
   const queueGroups = (() => {
     const order: string[] = [];
-    const map = new Map<string, { title: string; selfAdded: boolean; kinds: Array<{ label: string; item: ScheduleItem }> }>();
+    const map = new Map<string, { title: string; requirement: string; selfAdded: boolean; kinds: Array<{ label: string; item: ScheduleItem }> }>();
     for (const item of queueItems) {
-      const body = queueTitle(item);
+      // 同一岗位要求会派生出“差距自查 / 学习实践 / 面试练习”几种练法，按岗位要求分组；
+      // 分组标题显示具体练什么，岗位原文退到副行，避免整列复读 JD。
+      const body = queueTitle(item.title);
       const selfAdded = item.origin !== "report";
       const key = selfAdded ? `self:${item.id}` : body;
       if (!map.has(key)) {
         order.push(key);
-        map.set(key, { title: body, selfAdded, kinds: [] });
+        map.set(key, { title: practiceLine(item), requirement: body, selfAdded, kinds: [] });
       }
       const kind = item.title.includes(" · ") ? item.title.split(" · ")[0]! : "安排";
       map.get(key)!.kinds.push({ label: kind, item });
@@ -423,7 +423,7 @@ export default function PreparationScheduleWorkspace() {
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5 gap-y-2 py-2.5 max-lg:grid-cols-1" key={item.id}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="m-0 text-14 font-semibold leading-[1.5] [overflow-wrap:anywhere]">{item.title}</h3>
+            <h3 className="m-0 text-14 font-semibold leading-[1.5] [overflow-wrap:anywhere]">{practiceLine(item)}</h3>
             <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
               {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
             </span>
@@ -912,6 +912,7 @@ export default function PreparationScheduleWorkspace() {
                                     <div className="min-w-0">
                                       <p className="m-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{group.title}</p>
                                       <p className="m-0 mt-0.5 text-12 text-ink-muted">
+                                        {group.selfAdded ? null : <span className="mr-2">{group.requirement}</span>}
                                         {kinds.length > 1 ? `${kinds.join(" / ")} · ${group.kinds.length} 项` : kinds[0]}
                                       </p>
                                     </div>
@@ -1009,7 +1010,7 @@ export default function PreparationScheduleWorkspace() {
                                               title={`${item.title}，${item.estimated_minutes} 分钟`}
                                               className={`flex w-full cursor-pointer items-baseline justify-between gap-4 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-paper disabled:opacity-50 ${suggested ? "text-ink-secondary" : "text-ink"}`}
                                             >
-                                              <span className="min-w-0 text-13 leading-[1.5]">{queueTitle(item)}</span>
+                                              <span className="min-w-0 text-13 leading-[1.5]">{practiceLine(item)}</span>
                                               <span className="flex-none text-11 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
                                             </button>
                                           </li>
@@ -1142,7 +1143,7 @@ export default function PreparationScheduleWorkspace() {
                                           <span className="truncate pt-px text-right text-11 leading-[1.55] text-ink-muted">{group.label}</span>
                                           <span className="flex min-w-0 flex-col gap-1">
                                             {group.items.map((item) => (
-                                              <span key={item.id} className="min-w-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{queueTitle(item)}</span>
+                                              <span key={item.id} className="min-w-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{practiceLine(item)}</span>
                                             ))}
                                           </span>
                                         </li>

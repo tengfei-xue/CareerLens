@@ -17,23 +17,11 @@ import { LoadingRegion } from "./ui/states";
 import { Button } from "./ui/shadcn";
 import Icon from "./ui/icon";
 import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
+import { fallbackTitle, practiceLine } from "../lib/practice-label";
 
 const statusLabels = { suggested: "建议", accepted: "已安排", completed: "已完成", skipped: "已跳过" };
 
-function queueTitle(item: { title: string }): string {
-  const index = item.title.indexOf(" · ");
-  return index > 0 ? item.title.slice(index + 3) : item.title;
-}
-
-// 岗位原文是“为什么练”，instructions 里的动作才是“练什么”。
-// 首页和执行列表必须显示动作，否则用户看到的是 JD 复读。
-function practiceLine(item: { title: string; instructions: string }): string {
-  const first = item.instructions.split("\n").map((line) => line.trim()).find(Boolean);
-  if (!first) return queueTitle(item);
-  // 列表只需要“练什么”。完成标准/检查方式属于展开后的细节，留在详情里。
-  const action = first.replace(/^练习[：:]\s*/, "").split(/完成标准[：:]|完成检查[：:]|检查方式[：:]/)[0]!.trim();
-  return action || queueTitle(item);
-}
+const queueTitle = fallbackTitle;
 
 function dayLabel(value: string | null): string {
   return value ?? "未安排";

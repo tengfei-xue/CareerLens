@@ -235,6 +235,48 @@ def _strip_json_wrapping(content: str) -> str:
 
 LEGACY_ARTIFACT_HASHES = (
     {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "5727ae12ff0f1e3ccfcadf1e6f8c7e360fdd1e7b76da5db00c48619c8fec6d84"
+        ),
+    },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "eed15671d16fd5ad38ad7599d9faf8d10a4bc5ef55c0c2ee57fb88f21eaf1f04"
+        ),
+    },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "726e9cdded542a47c55c1c37201e416fdd1f07cdc826521e795e9c9221ceb38d"
+        ),
+    },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "2d8d71e172c9dcc7e6e1d63abc2b389cb24cfb42405fb74d9ed55d9c5aab6305"
+        ),
+    },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "18d3ec8b3a9f7a97c79f821bfcdc659faaab64d526eaade134231cdea357a8b3"
+        ),
+    },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "0e5e295488c932d25dfedc79732313a462684ff8e78c6f10ac005a30576d5fc8"
+        ),
+    },
+    {
         "prompt_version": "45c6d4aa09585da2fd74e22e8c5760fcf5831c4b23d1efbfec1472b0a61e973f",
         "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
         "payload_builder_sha256": (

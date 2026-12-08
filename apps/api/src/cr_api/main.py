@@ -660,7 +660,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "PERSONAL_DATA_OPERATION_EXPIRED",
                 "Personal data changed; refresh before starting a new operation",
             )
-        logger.error("database_request_failed request_id=%s", request.state.request_id)
+        original = exc.orig
+        logger.error(
+            "database_request_failed request_id=%s sqlstate=%s driver=%s path=%s",
+            request.state.request_id,
+            getattr(original, "sqlstate", None),
+            type(original).__name__,
+            request.url.path,
+        )
         return error(request, 500, "INTERNAL_ERROR", "Internal service error")
 
     @app.exception_handler(PersonalExportError)

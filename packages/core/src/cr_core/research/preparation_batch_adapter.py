@@ -416,7 +416,7 @@ def draft_batched_preparation_report(
                 ):
                     item["actions"].insert(
                         0,
-                        f"你补充的经历：{answer.detail}。围绕自己的职责、技术选择与实际结果"
+                        f"你补充的经历：{answer.detail.rstrip('。')}。围绕自己的职责、技术选择与实际结果"
                         "整理回答；这段自述不等于能力已验证。",
                     )
             if prepared.followups_enabled:

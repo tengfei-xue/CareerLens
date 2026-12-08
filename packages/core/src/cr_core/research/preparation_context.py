@@ -147,7 +147,8 @@ def preparation_body(context: PreparationContext, claims, *, answers=None) -> di
             answer, *followups = recorded
             item["answer_status"] = answer.status
             if answer.status == "has_experience":
-                action = f"你补充的经历：{answer.detail}。围绕自己的职责、技术选择与实际结果整理回答；这段自述不等于能力已验证。"
+                detail = answer.detail.rstrip("。")
+                action = f"你补充的经历：{detail}。围绕自己的职责、技术选择与实际结果整理回答；这段自述不等于能力已验证。"
             elif answer.status == "no_experience":
                 action = "你表示暂无相关经历：先安排学习与最小实践，再用真实练习过程准备回答。"
             elif answer.status == "unsure":

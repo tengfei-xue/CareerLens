@@ -20,6 +20,14 @@ const REPORT_HEADER = "mb-0 min-w-0 border-b border-line pb-4";
 const REPORT_KICKER = "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
 const REPORT_KICKER_GOAL = "min-w-0 max-w-[46ch] truncate text-ink-secondary";
 const REPORT_KICKER_COUNT = "text-12 tabular-nums text-ink-muted";
+const REPORT_SECTION_NAV = "mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-12";
+const REPORT_SECTION_NAV_LINK = "no-underline text-ink-muted transition-colors hover:text-action";
+
+// 概览接口的目标是固定句式，页面上只留岗位名，避免同一句话铺两遍。
+function goalSubject(goal: string): string {
+  const match = goal.trim().match(/^围绕(.+?)整理本次面试准备内容$/);
+  return match ? match[1]!.trim() : goal.trim();
+}
 const REPORT_TITLE = "mt-2.5 min-w-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em] [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2.5 max-w-[62ch] min-w-0 text-14 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
@@ -97,7 +105,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   const sourceExcerpts = claims.filter(longExcerpt);
   const header = createElement("header", { className: REPORT_HEADER },
     createElement("p", { className: REPORT_KICKER },
-      createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, goal),
+      createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, goalSubject(goal)),
       createElement("span", { className: REPORT_KICKER_COUNT }, kickerCount)),
     createElement("div", { className: REPORT_TITLE_ROW },
       createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, preparation ? "面试报告" : excerptsOnly ? "资料摘录整理" : "面试报告"),
@@ -105,17 +113,15 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
       ? `本次整理了 ${claims.length} 条相关资料原文，不是岗位能力诊断，不代表你已经掌握。`
       : `${claims.length} 条准备内容，可逐条核对引用出处。`),
+    createElement("nav", { className: REPORT_SECTION_NAV, "aria-label": "报告内容跳转" },
+      preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#preparation-gap_report" }, "按岗位要求准备") : null,
+      interviewExpressions ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#interview-expressions" }, "面试表达") : null,
+      conclusions.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-content" }, contentLabel) : null,
+      unknowns.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-unknowns" }, "尚未确认") : null),
     createElement("div", { className: REPORT_ACTIONS },
       createElement("div", { className: "min-w-0 flex flex-wrap items-center gap-x-5 gap-y-2"},
         preparation ? secondaryActions : null),
-      exportMenu(onExport)),
-    createElement("details", { className: "mt-3 text-12 text-ink-muted" },
-      createElement("summary", { className: "w-fit cursor-pointer list-none marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden" }, "目录"),
-      createElement("nav", { className: `${REPORT_SECTION_NAV} mt-2`, "aria-label": "报告内容跳转" },
-        preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#preparation-gap_report" }, "按岗位要求准备") : null,
-        interviewExpressions ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#interview-expressions" }, "面试表达") : null,
-        conclusions.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-content" }, contentLabel) : null,
-        unknowns.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-unknowns" }, "尚未确认") : null)));
+      exportMenu(onExport)));
 
   const unresolved = unknowns.length > 0
     ? createElement("aside", { className: "min-w-0 rounded-none border-0 bg-transparent p-0", id: "report-unknowns", "aria-label": "尚未确认" },
@@ -662,5 +668,3 @@ function nonEmptyString(value: unknown): string | null {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-const REPORT_SECTION_NAV = "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1";
-const REPORT_SECTION_NAV_LINK = "no-underline text-13 text-ink-secondary transition-colors hover:text-action";

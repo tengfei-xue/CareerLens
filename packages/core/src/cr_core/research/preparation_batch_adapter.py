@@ -245,6 +245,13 @@ LEGACY_ARTIFACT_HASHES = (
             "13b372737c3dd8988e6c2e4af7fbc76130128f4aabe839d95b28a8bc97a21d3a"
         ),
     },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "1b150a7172d45ce1192a3247deaeed473ff9792dd1c57cc6352479a251376237"
+        ),
+    },
 )
 
 
@@ -371,19 +378,6 @@ def prepare_batched_preparation_report(
     )
 
 
-def _followup_fallback(requirement: str) -> str:
-    """A bounded question used when the model omits its optional follow-up.
-
-    The report must keep a reachable way to add experience detail; otherwise a
-    provider that skips the optional action silently removes the whole path.
-    """
-
-    focus = " ".join(requirement.split())
-    if len(focus) > 60:
-        focus = focus[:60].rstrip() + "…"
-    return f"{FOLLOWUP_PREFIX}围绕「{focus}」，你当时具体做了什么，又如何验证结果？"
-
-
 _RESULT_OR_VERIFICATION = (
     "验证",
     "压测",
@@ -413,6 +407,22 @@ def needs_detail_followup(detail: str) -> bool:
     has_metric = any(character.isdigit() for character in text)
     has_verification = any(term in text for term in _RESULT_OR_VERIFICATION)
     return not (has_metric and has_verification)
+
+
+def _followup_fallback(requirement: str, detail: str) -> str:
+    """A bounded question that keeps the refinement path reachable.
+
+    A provider may omit the optional follow-up action, which used to remove the
+    only way to add experience detail. The question adapts to what the answer
+    already contains instead of repeating it.
+    """
+
+    focus = " ".join(requirement.split())
+    if len(focus) > 60:
+        focus = focus[:60].rstrip() + "…"
+    if needs_detail_followup(detail):
+        return f"{FOLLOWUP_PREFIX}围绕「{focus}」，你当时具体做了什么，又如何验证结果？"
+    return f"{FOLLOWUP_PREFIX}围绕「{focus}」，这段经历里最难处理的一次边界情况是什么，你如何发现并解决？"
 
 
 def _review_followup_actions(
@@ -482,12 +492,15 @@ def draft_batched_preparation_report(
                     and item["requirement_line"] not in prepared.context.self_reports
                     and answer.status == "has_experience"
                     and bool(answer.detail)
-                    and needs_detail_followup(answer.detail)
                 )
                 item["actions"] = _review_followup_actions(
                     item["actions"],
                     eligible,
-                    fallback=_followup_fallback(item["requirement"]),
+                    fallback=(
+                        _followup_fallback(item["requirement"], answer.detail)
+                        if eligible and answer is not None
+                        else None
+                    ),
                 )
                 remaining -= sum(bool(followup_prompt(action)) for action in item["actions"])
     PreparationReport.model_validate_json(canonical_bytes(body))

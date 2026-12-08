@@ -25,6 +25,16 @@ function queueTitle(item: { title: string }): string {
   return index > 0 ? item.title.slice(index + 3) : item.title;
 }
 
+// 岗位原文是“为什么练”，instructions 里的动作才是“练什么”。
+// 首页和执行列表必须显示动作，否则用户看到的是 JD 复读。
+function practiceLine(item: { title: string; instructions: string }): string {
+  const first = item.instructions.split("\n").map((line) => line.trim()).find(Boolean);
+  if (!first) return queueTitle(item);
+  // 列表只需要“练什么”。完成标准/检查方式属于展开后的细节，留在详情里。
+  const action = first.replace(/^练习[：:]\s*/, "").split(/完成标准[：:]|完成检查[：:]|检查方式[：:]/)[0]!.trim();
+  return action || queueTitle(item);
+}
+
 function dayLabel(value: string | null): string {
   return value ?? "未安排";
 }
@@ -42,8 +52,15 @@ function WeekBars({ days }: { days: { key: string; label: string; minutes: numbe
   );
 }
 
-export default function ScheduleOverview({ part = "all", compact = false, agenda = false, weekItems = 6 }: { part?: "all" | "items" | "week" | "pending"; compact?: boolean; agenda?: boolean; weekItems?: number }) {
-  const [schedule, setSchedule] = useState<Schedule | null>(null);
+export default function ScheduleOverview({ part = "all", compact = false, agenda = false, weekItems = 6, pendingItems: pendingLimit = 6, schedule: shared, onSchedule }: {
+  part?: "all" | "items" | "week" | "pending"; compact?: boolean; agenda?: boolean; weekItems?: number; pendingItems?: number;
+  // 同一页面出现多个排期区块时共用一个请求，避免三段“正在读取”和三份可能不一致的状态。
+  schedule?: Schedule | null; onSchedule?: (next: Schedule) => void;
+}) {
+  const sharedMode = onSchedule !== undefined;
+  const [localSchedule, setLocalSchedule] = useState<Schedule | null>(null);
+  const schedule = sharedMode ? shared ?? null : localSchedule;
+  const setSchedule = sharedMode ? onSchedule! : setLocalSchedule;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   // 周视图直接落到本周范围，否则下方的“本周后续练习”列表永远按今天过滤而不显示。
@@ -56,6 +73,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
   const mutating = useRef(false);
 
   useEffect(() => {
+    if (sharedMode) return;
     let disposed = false;
     let inFlight = false;
     async function refresh() {
@@ -78,7 +96,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [retry, busy, finishing, preview]);
+  }, [retry, busy, finishing, preview, sharedMode]);
 
   async function recordFeedback(item: ScheduleItem, action: "complete" | "skip") {
     if (!schedule || mutating.current) return;
@@ -180,7 +198,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       {visible.length ? <><ul className="m-0 list-none p-0">{visible.slice(0, compact ? 3 : 4).map((item) => <li key={item.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-2 px-5 py-3.5 [&+&]:border-t [&+&]:border-line-quiet">
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <Link href={`/preparation?view=${tab}`} className="min-w-0 text-14 leading-[1.5] font-(--weight-control) text-ink no-underline hover:text-action [overflow-wrap:anywhere]">{queueTitle(item)}</Link>
+            <Link href={`/preparation?view=${tab}`} className="min-w-0 text-14 leading-[1.5] font-(--weight-control) text-ink no-underline hover:text-action [overflow-wrap:anywhere]">{practiceLine(item)}</Link>
             {item.status === "completed" ? <span className="flex-none text-11 font-(--weight-control) text-success">{statusLabels[item.status]}</span> : null}
           </div>
           <p className="m-0 mt-0.5 flex flex-wrap items-center gap-x-2 text-12 leading-[1.6] text-ink-muted">
@@ -211,18 +229,19 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
         <div className="flex flex-wrap gap-x-5 gap-y-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link></div>
       </div>}
       </div> : null}
-      {part === "pending" && pendingItems.length ? <ul className="m-0 grid list-none grid-cols-1 p-0">
-        {pendingItems.slice(0, 6).map((item) => {
+      {part === "pending" && pendingItems.length ? <><ul className="m-0 grid list-none grid-cols-1 p-0">
+        {pendingItems.slice(0, pendingLimit).map((item) => {
           const index = item.title.indexOf(" · ");
           const source = index > 0 ? item.title.slice(0, index) : null;
-          const title = index > 0 ? item.title.slice(index + 3) : item.title;
           return <li key={item.id} className="flex min-w-0 items-start gap-3 border-b border-line-quiet py-2.5 last:border-b-0">
-            <span className="min-w-0 flex-1 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{title}</span>
+            <span className="min-w-0 flex-1 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</span>
             {source ? <span className="flex-none text-11 text-ink-muted">{source}</span> : null}
             <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
           </li>;
         })}
-      </ul> : null}
+      </ul>
+      {pendingItems.length > pendingLimit ? <Link className="mt-2 inline-flex items-center gap-1 text-12 text-action no-underline hover:underline" href="/preparation?view=pending">其余 {pendingItems.length - pendingLimit} 项<Icon name="chevron" size={12} /></Link> : null}
+      </> : null}
       {part === "week" && !weekCount && !pendingItems.length ? <p className="m-0 px-5 py-6 text-13 leading-[1.6] text-ink-muted">本周还没有排定练习。</p> : null}
       {!compact && (part === "all" || part === "week") && (weekCount || pendingItems.length) ? <div className={part === "week" ? "min-w-0 px-5 pb-4" : "min-w-0 border-t border-line-quiet px-5 py-3"}>
         {part === "week" ? (
@@ -255,7 +274,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
         {part === "week" && weekItems > 0 && visible.some((item) => item.scheduled_date !== schedule?.today) ? <ul className="m-0 mt-1 list-none border-t border-line-quiet p-0">
           {visible.filter((item) => item.scheduled_date !== schedule?.today).slice(0, weekItems).map((item) => <li key={item.id} className="flex min-w-0 items-baseline justify-between gap-x-4 border-b border-line-quiet py-2.5 last:border-b-0">
             <span className="flex-none text-12 tabular-nums text-ink-muted">{item.scheduled_date?.slice(5)}</span>
-            <span className="min-w-0 flex-1 truncate text-13 text-ink">{queueTitle(item)}</span>
+            <span className="min-w-0 flex-1 truncate text-13 text-ink">{practiceLine(item)}</span>
             <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
           </li>)}
         </ul> : null}

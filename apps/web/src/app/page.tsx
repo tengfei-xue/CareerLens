@@ -7,6 +7,7 @@ import { ErrorNotice, LoadingRegion } from "../components/ui/states";
 import { dropSupersededWaiting, fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
 import { goalSubject } from "../lib/goal-label";
 import ScheduleOverview from "../components/schedule-overview";
+import { fetchSchedule, type Schedule } from "../lib/preparation-schedule-api";
 import { Button } from "../components/ui/shadcn";
 import { Card, CardHeader, StatusChip } from "../components/ui/card";
 const quietLink = "text-12 text-ink-muted no-underline hover:text-action";
@@ -82,6 +83,8 @@ function groupResults(results: OverviewTask[]) {
 
 export default function OverviewPage() {
   const [overview, setOverview] = useState<Awaited<ReturnType<typeof fetchTaskOverview>> | null>(null);
+  const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const [scheduleFailed, setScheduleFailed] = useState(false);
   const [error, setError] = useState(false);
   const [refresh, setRefresh] = useState(0);
 
@@ -91,6 +94,16 @@ export default function OverviewPage() {
       .then((value) => { if (!controller.signal.aborted) setOverview(value); })
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
+  }, [refresh]);
+
+  // 首页的“今天 / 本周 / 待安排”是同一份排期的三个切面，
+  // 只取一次，避免三块各自加载、各自报错、各自刷新。
+  useEffect(() => {
+    let active = true;
+    fetchSchedule()
+      .then((value) => { if (active) { setSchedule(value); setScheduleFailed(false); } })
+      .catch(() => { if (active) setScheduleFailed(true); });
+    return () => { active = false; };
   }, [refresh]);
 
   // 当前任务本身是待办时也要出现在“待你处理”里：它是当前任务不代表用户已经看到了它。
@@ -178,55 +191,39 @@ export default function OverviewPage() {
             </Card>
           ) : null}
 
-          <div className="grid min-w-0 items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="flex min-w-0 flex-col gap-8">
-              <Card>
-                <CardHeader title="今天的练习" action={<Link className={quietLink} href="/preparation">练习安排</Link>} />
-                <ScheduleOverview part="items" compact />
-              </Card>
-
-              <Card>
-                <CardHeader title="待安排练习" action={<Link className={quietLink} href="/preparation?view=pending">排进日程</Link>} />
-                <div className="px-5 pb-3">
-                  <ScheduleOverview part="pending" />
-                </div>
-              </Card>
-            </div>
-
-            <aside className="flex min-w-0 flex-col gap-8">
-              <Card>
-                <CardHeader title="本周安排" action={<Link className={quietLink} href="/preparation?view=week">练习安排</Link>} />
-                <ScheduleOverview part="week" weekItems={0} />
-              </Card>
-
-              <Card>
-                <CardHeader title="最近报告" action={<Link className={quietLink} href="/results">全部报告</Link>} />
-                {resultGroups.length ? (
-                  <ul className="m-0 list-none p-0">
-                    {resultGroups.slice(0, 4).map((group) => {
+          <Card>
+            <CardHeader title="练习安排" action={<Link className={quietLink} href="/preparation">打开练习安排</Link>} />
+            {scheduleFailed && !schedule ? <p role="alert" className="m-0 px-5 pt-1 pb-5 text-13 text-ink-secondary">练习安排暂时没有读到。<Link className="text-action" href="/preparation">在练习安排里重试</Link></p> : null}
+            {!schedule && !scheduleFailed ? <div className="pt-2"><LoadingRegion label="正在读取练习安排…" /></div> : null}
+            {schedule ? <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_320px] items-start gap-x-8 px-5 pt-2 pb-5">
+              <div className="min-w-0">
+                <h3 className="m-0 text-13 font-(--weight-section) text-ink">今日练习</h3>
+                <ScheduleOverview part="items" compact schedule={schedule} onSchedule={setSchedule} />
+                <h3 className="m-0 mt-5 border-t border-line-quiet pt-4 text-13 font-(--weight-section) text-ink">待安排练习</h3>
+                <ScheduleOverview part="pending" pendingItems={4} schedule={schedule} onSchedule={setSchedule} />
+              </div>
+              <div className="min-w-0 self-stretch border-l border-line-quiet pl-8">
+                <h3 className="m-0 text-13 font-(--weight-section) text-ink">本周</h3>
+                <ScheduleOverview part="week" weekItems={0} schedule={schedule} onSchedule={setSchedule} />
+                <div className="mt-5 border-t border-line-quiet pt-4">
+                  <h3 className="m-0 text-13 font-(--weight-section) text-ink">最近报告</h3>
+                  {resultGroups.length ? <ul className="m-0 mt-1 list-none p-0">
+                    {resultGroups.slice(0, 3).map((group) => {
                       const latest = group.rows[0]!;
-                      return (
-                        <li key={group.goal} className="[&+&]:border-t [&+&]:border-line-quiet">
-                          <Link className="flex min-w-0 items-center gap-x-4 px-5 py-3 no-underline transition-colors hover:bg-surface-row" href={`/research/${latest.task_id}/report`}>
-                            <span className="min-w-0 flex-1 truncate text-14 text-ink">{goalSubject(group.goal)}</span>
-                            <span className="flex flex-none items-center gap-2 whitespace-nowrap text-12 text-ink-muted">
-                              <span>{latest.status === "partial" ? "部分完成" : "已完成"}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">{when(latest.updated_at).slice(5, 10)}</span>
-                              {group.rows.length > 1 ? <span className="tabular-nums">{group.rows.length} 版</span> : null}
-                              <Icon name="chevron" size={13} />
-                            </span>
-                          </Link>
-                        </li>
-                      );
+                      return <li key={group.goal} className="border-b border-line-quiet py-2 last:border-b-0">
+                        <Link className="flex min-w-0 items-center gap-x-3 text-13 text-ink no-underline hover:text-action" href={`/research/${latest.task_id}/report`}>
+                          <span className="min-w-0 flex-1 truncate">{goalSubject(group.goal)}</span>
+                          <span className="flex-none text-12 tabular-nums text-ink-muted">{when(latest.updated_at).slice(5, 10)}</span>
+                        </Link>
+                      </li>;
                     })}
-                  </ul>
-                ) : (
-                  <p className="m-0 px-5 pt-1 pb-5 text-13 text-ink-secondary">完成一次准备后，报告会出现在这里。</p>
-                )}
-              </Card>
-            </aside>
-          </div>
+                  </ul> : <p className="m-0 mt-2 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
+                  <Link className="mt-3 inline-flex items-center gap-1 text-12 text-action no-underline hover:underline" href="/results">全部报告<Icon name="chevron" size={12} /></Link>
+                </div>
+                <Link className="mt-4 inline-flex items-center gap-1 text-12 text-action no-underline hover:underline" href="/preparation?view=week">查看完整周安排<Icon name="chevron" size={12} /></Link>
+              </div>
+            </div> : null}
+          </Card>
         </div>
       ) : null}
     </div>

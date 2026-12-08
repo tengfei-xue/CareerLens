@@ -992,11 +992,11 @@ export default function PreparationScheduleWorkspace() {
                               {weekBoard.map(({ day, entries, suggested }) => {
                                 const dayMinutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
-                                  <li key={day.key} className={`grid min-w-0 grid-cols-[72px_minmax(0,1fr)] items-start gap-x-4 px-3 py-3 [&+&]:border-t [&+&]:border-white ${day.isToday ? "bg-action-tint" : ""}`}>
-                                    <div className="min-w-0 pt-0.5">
-                                      <p className={`m-0 text-13 font-(--weight-control) ${day.isToday ? "text-action-text" : "text-ink"}`}>周{day.label}</p>
-                                      <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</p>
-                                      <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{dayMinutes ? `${dayMinutes} 分钟` : "未安排"}</p>
+                                  <li key={day.key} className={`grid min-w-0 grid-cols-[132px_minmax(0,1fr)] items-baseline gap-x-4 px-3 py-3 [&+&]:border-t [&+&]:border-white ${day.isToday ? "bg-action-tint" : ""}`}>
+                                    <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap pt-0.5">
+                                      <span className={`text-13 font-(--weight-control) ${day.isToday ? "text-action-text" : "text-ink"}`}>周{day.label}</span>
+                                      <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
+                                      <span className="text-11 tabular-nums text-ink-muted">{dayMinutes ? `${dayMinutes} 分钟` : "未安排"}</span>
                                     </div>
                                     {entries.length ? (
                                       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">

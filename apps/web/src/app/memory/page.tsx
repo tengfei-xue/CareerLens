@@ -313,13 +313,13 @@ export default function MemoryPage() {
                 key={candidate.id}
                 title={candidate.statement}
                 meta={<span>{SUGGESTION_SOURCE[candidate.source]}</span>}
-                detail={candidate.source === "task_answer" ? (
-                  <Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${candidate.task_id}`} prefetch={false}>查看原任务</Link>
-                ) : null}
-                actions={<RowActions>
+                detail={<div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</Button>
                   <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
-                </RowActions>}
+                  {candidate.source === "task_answer" ? (
+                    <Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${candidate.task_id}`} prefetch={false}>查看原任务</Link>
+                  ) : null}
+                </div>}
               />
             ))}
           </div>}

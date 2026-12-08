@@ -54,8 +54,7 @@ export default function DiagnosticsPage() {
   const items = data?.items ?? [];
   const pending = items.filter(item => item.state !== "executed").length;
   const finished = items.length - pending;
-  const resume = items.find(item => item.state !== "executed") ?? null;
-  const history = resume ? items.filter(item => item.session_id !== resume.session_id) : items;
+  const history = [...items].sort((a, b) => Number(a.state === "executed") - Number(b.state === "executed"));
   const historyVisible = expanded ? history : history.slice(0, PREVIEW_ROWS);
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="岗位匹配"
@@ -95,15 +94,6 @@ export default function DiagnosticsPage() {
         </Surface>
       </div> :
       <div className="flex min-w-0 flex-col gap-6">
-      {resume ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-3 border-y border-line bg-surface-soft px-4 py-3">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-11 font-(--weight-control) tracking-[0.06em] text-warning">上次没做完</span>
-          <Link className="min-w-0 text-14 leading-[1.4] font-(--weight-control) text-ink no-underline hover:text-action [overflow-wrap:anywhere]" href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>{resume.title}</Link>
-          <StatusLabel label={labels[resume.state].label} tone={labels[resume.state].tone} />
-          <time className="text-12 tabular-nums text-ink-muted" dateTime={resume.updated_at}>{new Date(resume.updated_at).toLocaleDateString("zh-CN")}</time>
-        </div>
-        <Button variant="secondary" size="sm" asChild className="flex-none"><Link href={"/diagnostics/" + encodeURIComponent(resume.session_id)}>继续审阅</Link></Button>
-      </div> : null}
       <div className="flex min-w-0 flex-col">
       <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
@@ -115,7 +105,7 @@ export default function DiagnosticsPage() {
           <h2 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] [overflow-wrap:anywhere] max-md:col-span-full"><Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link></h2>
           <span className="max-md:col-span-full"><StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} /></span>
           <time className="text-12 tabular-nums text-ink-muted max-md:col-span-full" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
-          <Link className={ITEM_LINK + " justify-start max-md:col-span-full"} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续"}</Link>
+          <Link className={ITEM_LINK + " justify-start max-md:col-span-full"} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
         </li>)}</ul>
         {history.length > PREVIEW_ROWS || (data && (offset > 0 || data.has_more)) ? <div className="flex flex-wrap items-center gap-2 border-t border-line-quiet py-2.5">
           {history.length > PREVIEW_ROWS ? <Button variant="quiet" size="sm" type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? "收起" : `查看全部 ${history.length} 条`}</Button> : null}

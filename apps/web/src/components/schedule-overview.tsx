@@ -42,7 +42,7 @@ function WeekBars({ days }: { days: { key: string; label: string; minutes: numbe
   );
 }
 
-export default function ScheduleOverview({ part = "all", compact = false, agenda = false }: { part?: "all" | "items" | "week" | "pending"; compact?: boolean; agenda?: boolean }) {
+export default function ScheduleOverview({ part = "all", compact = false, agenda = false, weekItems = 6 }: { part?: "all" | "items" | "week" | "pending"; compact?: boolean; agenda?: boolean; weekItems?: number }) {
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -252,8 +252,8 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           {`可投入 ${schedule.availability ? schedule.availability.weekly_minutes : "—"} 分钟${tab === "week" && visible.length ? ` · 本周已完成 ${completed} / ${visible.length}` : ""}`}
         </p> : null}
         {weekCount ? <WeekBars days={weekDays} /> : null}
-        {part === "week" && visible.some((item) => item.scheduled_date !== schedule?.today) ? <ul className="m-0 mt-1 list-none border-t border-line-quiet p-0">
-          {visible.filter((item) => item.scheduled_date !== schedule?.today).slice(0, 6).map((item) => <li key={item.id} className="flex min-w-0 items-baseline justify-between gap-x-4 border-b border-line-quiet py-2.5 last:border-b-0">
+        {part === "week" && weekItems > 0 && visible.some((item) => item.scheduled_date !== schedule?.today) ? <ul className="m-0 mt-1 list-none border-t border-line-quiet p-0">
+          {visible.filter((item) => item.scheduled_date !== schedule?.today).slice(0, weekItems).map((item) => <li key={item.id} className="flex min-w-0 items-baseline justify-between gap-x-4 border-b border-line-quiet py-2.5 last:border-b-0">
             <span className="flex-none text-12 tabular-nums text-ink-muted">{item.scheduled_date?.slice(5)}</span>
             <span className="min-w-0 flex-1 truncate text-13 text-ink">{queueTitle(item)}</span>
             <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>

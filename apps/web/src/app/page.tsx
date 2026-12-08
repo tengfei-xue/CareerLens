@@ -103,14 +103,13 @@ export default function OverviewPage() {
   const resultGroups = groupResults(overview?.results ?? []);
   const now = new Date();
   const dateLabel = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(now);
-  const greeting = now.getHours() < 6 ? "夜深了" : now.getHours() < 12 ? "早上好" : now.getHours() < 18 ? "下午好" : "晚上好";
   const lead = waitingGroups[0]?.[0];
   const rest = waitingGroups.slice(1);
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1120px] flex-1 flex-col pb-12">
       <header className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 pb-6">
-        <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.03em] text-ink">{greeting}</h1>
+        <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
         <p className="m-0 text-12 leading-[1.5] tabular-nums text-ink-muted">{dateLabel}</p>
       </header>
 
@@ -121,84 +120,93 @@ export default function OverviewPage() {
       {!overview && !error ? <div className="pt-8"><LoadingRegion label="正在读取…" /></div> : null}
 
       {overview ? (
-        <div className="grid min-w-0 items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col gap-8">
-            <Card>
-              <CardHeader title="待你处理" meta={lead ? `${waitingGroups.length} 项` : undefined} action={
-                lead ? <Link className={quietLink} href="/research/history">全部准备</Link> : undefined
-              } />
-              {lead ? (
-                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-4 px-5 pt-2 pb-4">
-                  <div className="min-w-0">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <StatusChip tone="warning">{pendingLabel(lead)}</StatusChip>
-                      <span className="text-12 tabular-nums text-ink-muted">更新于 {when(lead.updated_at)}</span>
-                    </div>
-                    <h3 className="m-0 mt-2.5 text-20 leading-[1.32] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{goalSubject(lead.goal)}</h3>
+        <div className="flex min-w-0 flex-col gap-8">
+          <Card>
+            <CardHeader title="待你处理" meta={lead ? `${waitingGroups.length} 项` : undefined} action={
+              lead ? <Link className={quietLink} href="/research/history">全部准备</Link> : undefined
+            } />
+            {lead ? (
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-4 px-5 pt-2 pb-4">
+                <div className="min-w-0">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <StatusChip tone="warning">{pendingLabel(lead)}</StatusChip>
+                    <span className="text-12 tabular-nums text-ink-muted">更新于 {when(lead.updated_at)}</span>
                   </div>
-                  <Button asChild className="shrink-0"><Link href={primaryAction(lead).href}>{primaryAction(lead).label}</Link></Button>
+                  <h3 className="m-0 mt-2.5 text-20 leading-[1.32] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{goalSubject(lead.goal)}</h3>
                 </div>
-              ) : (
-                <p className="m-0 px-5 pt-1 pb-5 text-13 text-ink-secondary">现在没有等你处理的事项。</p>
-              )}
-              {rest.length ? (
-                <ul className="m-0 list-none border-t border-line-quiet p-0">
-                  {rest.slice(0, 3).map((group) => {
-                    const row = group[0]!;
-                    return (
-                      <li key={row.task_id} className="[&+&]:border-t [&+&]:border-line-quiet">
-                        <Link className="flex min-w-0 items-center gap-x-4 px-5 py-2.5 no-underline transition-colors hover:bg-surface-row" href={primaryAction(row).href}>
-                          <span className="flex-none text-12 text-ink-muted">{pendingLabel(row)}</span>
-                          <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
-                          <span className="flex-none text-12 tabular-nums text-ink-muted">{when(row.updated_at).slice(5, 10)}</span>
-                          <Icon name="chevron" size={13} className="text-ink-muted" />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </Card>
+                <Button asChild className="shrink-0"><Link href={primaryAction(lead).href}>{primaryAction(lead).label}</Link></Button>
+              </div>
+            ) : (
+              <p className="m-0 px-5 pt-1 pb-5 text-13 text-ink-secondary">现在没有等你处理的事项。</p>
+            )}
+            {rest.length ? (
+              <ul className="m-0 list-none border-t border-line-quiet p-0">
+                {rest.slice(0, 3).map((group) => {
+                  const row = group[0]!;
+                  return (
+                    <li key={row.task_id} className="[&+&]:border-t [&+&]:border-line-quiet">
+                      <Link className="flex min-w-0 items-center gap-x-4 px-5 py-2.5 no-underline transition-colors hover:bg-surface-row" href={primaryAction(row).href}>
+                        <span className="flex-none text-12 text-ink-muted">{pendingLabel(row)}</span>
+                        <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
+                        <span className="flex-none text-12 tabular-nums text-ink-muted">{when(row.updated_at).slice(5, 10)}</span>
+                        <Icon name="chevron" size={13} className="text-ink-muted" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </Card>
 
-            <Card>
-              <CardHeader title="今天的练习" action={<Link className={quietLink} href="/preparation">练习安排</Link>} />
-              <ScheduleOverview part="items" compact />
-            </Card>
+          <div className="grid min-w-0 items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="flex min-w-0 flex-col gap-8">
+              <Card>
+                <CardHeader title="今天的练习" action={<Link className={quietLink} href="/preparation">练习安排</Link>} />
+                <ScheduleOverview part="items" compact />
+              </Card>
+
+              <Card>
+                <CardHeader title="待安排练习" action={<Link className={quietLink} href="/preparation?view=pending">排进日程</Link>} />
+                <div className="px-5 pb-3">
+                  <ScheduleOverview part="pending" />
+                </div>
+              </Card>
+            </div>
+
+            <aside className="flex min-w-0 flex-col gap-8">
+              <Card>
+                <CardHeader title="本周安排" action={<Link className={quietLink} href="/preparation?view=week">练习安排</Link>} />
+                <ScheduleOverview part="week" weekItems={0} />
+              </Card>
+
+              <Card>
+                <CardHeader title="最近报告" action={<Link className={quietLink} href="/results">全部报告</Link>} />
+                {resultGroups.length ? (
+                  <ul className="m-0 list-none p-0">
+                    {resultGroups.slice(0, 4).map((group) => {
+                      const latest = group.rows[0]!;
+                      return (
+                        <li key={group.goal} className="[&+&]:border-t [&+&]:border-line-quiet">
+                          <Link className="flex min-w-0 items-center gap-x-4 px-5 py-3 no-underline transition-colors hover:bg-surface-row" href={`/research/${latest.task_id}/report`}>
+                            <span className="min-w-0 flex-1 truncate text-14 text-ink">{goalSubject(group.goal)}</span>
+                            <span className="flex flex-none items-center gap-2 whitespace-nowrap text-12 text-ink-muted">
+                              <span>{latest.status === "partial" ? "部分完成" : "已完成"}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="tabular-nums">{when(latest.updated_at).slice(5, 10)}</span>
+                              {group.rows.length > 1 ? <span className="tabular-nums">{group.rows.length} 版</span> : null}
+                              <Icon name="chevron" size={13} />
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="m-0 px-5 pt-1 pb-5 text-13 text-ink-secondary">完成一次准备后，报告会出现在这里。</p>
+                )}
+              </Card>
+            </aside>
           </div>
-
-          <aside className="flex min-w-0 flex-col gap-8">
-            <Card>
-              <CardHeader title="最近报告" action={<Link className={quietLink} href="/results">全部报告</Link>} />
-              {resultGroups.length ? (
-                <ul className="m-0 list-none p-0">
-                  {resultGroups.slice(0, 6).map((group) => {
-                    const latest = group.rows[0]!;
-                    return (
-                      <li key={group.goal}>
-                        <Link className="flex min-w-0 items-center gap-x-5 px-5 py-3 no-underline transition-colors hover:bg-surface-row" href={`/research/${latest.task_id}/report`}>
-                          <span className="min-w-0 flex-1 truncate text-14 text-ink">{goalSubject(group.goal)}</span>
-                          <span className="flex flex-none items-center gap-2 whitespace-nowrap text-12 text-ink-muted">
-                            <span>{latest.status === "partial" ? "部分完成" : "已完成"}</span>
-                            <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">{when(latest.updated_at).slice(5, 10)}</span>
-                            {group.rows.length > 1 ? <span className="tabular-nums">{group.rows.length} 版</span> : null}
-                            <Icon name="chevron" size={13} />
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="m-0 px-5 pt-1 pb-5 text-13 text-ink-secondary">完成一次准备后，报告会出现在这里。</p>
-              )}
-            </Card>
-
-            <Card>
-              <CardHeader title="本周安排" action={<Link className={quietLink} href="/preparation?view=week">练习安排</Link>} />
-              <ScheduleOverview part="week" />
-            </Card>
-          </aside>
         </div>
       ) : null}
     </div>

@@ -86,7 +86,7 @@ export default function DiagnosticSessionPage() {
     const current = await fetchDiagnostic(id); setSession(current); setEdits({}); setStale(false);
     if (current.state === "executed") setResult(await fetchDiagnosticResult(id)); else setResult(null);
   }, [id]);
-  useEffect(() => { void reload().catch(() => setError("无法读取此分析记录。")); }, [reload]);
+  useEffect(() => { void reload().catch(() => setError("这条分析记录没有打开，可能已被删除。")); }, [reload]);
   async function perform(action: () => Promise<DiagnosticSession>) {
     if (!session || busy) return; setBusy(true); setError("");
     try { setSession(await action()); setEdits({}); setStale(false); }
@@ -118,7 +118,8 @@ export default function DiagnosticSessionPage() {
       return updated;
     });
   }
-  if (!session) return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">{error ? <ErrorNotice title="无法读取此分析记录" actions={<Button variant="secondary" type="button" onClick={() => { setError(""); void reload().catch(() => setError("无法读取此分析记录。")); }}>重试</Button>}>请检查岗位匹配服务后重试。</ErrorNotice> : <LoadingRegion label="正在读取分析记录…" />}</div>;
+  if (!session) return <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0"><PageHeader title="岗位分析" />
+    {error ? <ErrorNotice title="这条记录打不开" actions={<Button variant="secondary" type="button" onClick={() => { setError(""); void reload().catch(() => setError("这条分析记录没有打开，可能已被删除。")); }}>重新读取</Button>}>{error}</ErrorNotice> : <LoadingRegion label="正在读取分析记录…" />}</div>;
   const editable = session.state === "draft";
   const dirty = Object.keys(edits).length > 0;
   const forwardAction = !result && editable && session.state === "draft" ? <Button type="button" disabled={busy || stale || dirty || session.review.requirements.length === 0} onClick={() => void transition("reviewed")}>完成审阅</Button>

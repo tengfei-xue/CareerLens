@@ -39,7 +39,7 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
       if (readEpoch.current !== epoch) return;
       if (isModelPlan(value)) setModelPlan(value);
       else setPlan(value);
-    } catch { if (readEpoch.current === epoch) setError("无法读取方案。请重试，或返回准备工作查看当前状态。"); }
+    } catch { if (readEpoch.current === epoch) setError("这个任务的方案没有打开。可能是链接已过期，或方案还在生成。"); }
     finally { if (readEpoch.current === epoch) setLoading(false); }
   }, [taskId]);
   useEffect(() => { void load(); return () => { readEpoch.current++; }; }, [load]);
@@ -48,8 +48,8 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
     router.push(taskHref(`/research/${encodeURIComponent(id)}`));
   }, [router, taskHref]);
   if (loading) return <div className={FLOW}><PageHeader title="确认方案" /><LoadingRegion label="正在读取方案…" /></div>;
-  if (error) return <div className={FLOW}><PageHeader title="确认方案" /><ErrorNotice title="读取未完成" actions={<>
-    <Button variant="secondary" onClick={() => void load()}>重试</Button><Link href="/research/history">返回准备工作</Link></>}>{error}</ErrorNotice></div>;
+  if (error) return <div className={FLOW}><PageHeader title="确认方案" /><ErrorNotice title="方案打不开" actions={<>
+    <Button variant="secondary" onClick={() => void load()}>重新读取</Button><Link href="/research/history">返回准备工作</Link></>}>{error}</ErrorNotice></div>;
   if (plan?.snapshot.preparation) return <div className={FLOW}><PreparationPlanReview key={plan.task_id} initialPlan={plan} onTrack={track} onAnswersSaved={load} /></div>;
   if (modelPlan?.snapshot.preparation) return <div className={FLOW}><PreparationPlanReview key={`${modelPlan.task_id}:${modelPlan.digest}`} initialPlan={modelPlan} onTrack={track} onAnswersSaved={load} /></div>;
   if (modelPlan) return <div className={FLOW}><PageHeader title="确认方案" /><TaskTabs taskId={taskId} reportAvailable={shouldLoadTaskReport(modelPlan.task_status)} /><ModelPlanView plan={modelPlan} /></div>;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "../../../../components/research/task-history-link";
 import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
-import { Panel } from "../../../../components/ui/page-header";
+import PageHeader, { Panel } from "../../../../components/ui/page-header";
 import { CapabilityGap } from "../../../../components/ui/status";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import { fetchResearchReport, type ResearchReport } from "../../../../lib/research-api";
@@ -71,7 +71,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
     try {
       setReport(await fetchResearchReport(id));
     } catch {
-      setError("报告与来源暂时无法读取。来源列表只在报告存在时可用。");
+      setError("这份报告的引用来源没有打开。来源列表只在报告存在时可用。");
       setReport(null);
     } finally {
       setBusy(false);
@@ -81,14 +81,15 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
   useEffect(() => {
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务 ID 不完整或格式不对。");
+      setError("链接里的任务编号不完整。请从准备工作列表重新打开这项任务。");
       return;
     }
     void load(validId);
   }, [load, validId]);
 
   if (!validId) {
-    return <div className={FLOW}><ErrorNotice title="链接无效">{error}</ErrorNotice></div>;
+    return <div className={FLOW}><PageHeader title="相关资料" /><ErrorNotice title="这个链接打不开">{error}</ErrorNotice>
+      <Button variant="secondary" asChild><Link href="/research/history">回到准备工作</Link></Button></div>;
   }
 
   const groups = report ? groupSources(report) : [];

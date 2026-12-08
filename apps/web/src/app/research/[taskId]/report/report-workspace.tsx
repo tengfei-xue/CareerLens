@@ -12,6 +12,7 @@ import { fetchResearchReport } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
 import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
+import PageHeader from "../../../../components/ui/page-header";
 import SideDrawer, { ConfirmDialog } from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import { Badge, Button, Card } from "../../../../components/ui/shadcn";
@@ -73,7 +74,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   useEffect(() => {
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务 ID 不完整或格式不对。");
+      setError("链接里的任务编号不完整。请从准备工作列表重新打开这项任务。");
       return;
     }
     void load(validId);
@@ -82,7 +83,8 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   if (!validId) {
     return (
       <div className={FLOW}>
-        <ErrorNotice title="面试报告链接无效">{error}</ErrorNotice>
+        <PageHeader title="面试报告" />
+        <ErrorNotice title="这个链接打不开">{error}</ErrorNotice>
         <Button variant="secondary" asChild><Link href="/research/history">回到准备工作</Link></Button>
       </div>
     );

@@ -17,7 +17,7 @@ import {
 import Icon from "../../../components/ui/icon";
 import StatusLabel from "../../../components/ui/status";
 import { ErrorNotice } from "../../../components/ui/states";
-import { Panel } from "../../../components/ui/page-header";
+import PageHeader, { Panel } from "../../../components/ui/page-header";
 import { Button } from "../../../components/ui/shadcn";
 import TaskTabs from "../../../components/research/task-tabs";
 import TaskActivity from "../../../components/research/task-activity";
@@ -165,7 +165,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     let active = true;
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到准备工作列表按任务 ID 打开。");
+      setError("链接里的任务编号不完整。请从准备工作列表重新打开这项任务。");
       return;
     }
     saveSessionTaskId(validId);
@@ -199,7 +199,8 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   if (!validId) {
     return (
       <div className={FLOW}>
-        <ErrorNotice title="找不到这项任务">{error}</ErrorNotice>
+        <PageHeader title="任务进度" />
+        <ErrorNotice title="这个任务链接打不开">{error}</ErrorNotice>
         <Button variant="secondary" asChild><Link href="/research/history">回到准备工作</Link></Button>
       </div>
     );

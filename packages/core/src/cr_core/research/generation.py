@@ -56,8 +56,8 @@ class GenerationConfig(Contract):
     connect_timeout: float = Field(default=5.0, gt=0, le=10)
     # Read waits are bounded by total_timeout; this only covers connect-pool
     # and write phases, and must accept every value ConsentConfig allows.
-    io_timeout: float = Field(default=10.0, gt=0, le=240)
-    total_timeout: float = Field(default=30.0, gt=0, le=300)
+    io_timeout: float = Field(default=10.0, gt=0, le=480)
+    total_timeout: float = Field(default=30.0, gt=0, le=600)
 
     def tool_options(self) -> dict:
         if self.model == SILICONFLOW_MODEL:
@@ -184,15 +184,29 @@ def _evidence_key(item: object) -> object:
 
     if type(item) is bool:
         return item
-    if isinstance(item, dict) and set(item) == {"evidence_id"}:
-        return _evidence_key(item["evidence_id"])
+    if isinstance(item, dict):
+        # Providers also wrap the slot in an object named after the id field.
+        # Only a single unambiguous id value is unwrapped; an object carrying
+        # any other field stays rejected.
+        named = [value for key, value in item.items() if key in _EVIDENCE_KEY_FIELDS]
+        if len(named) == 1 and len(item) == 1:
+            value = named[0]
+            if isinstance(value, list) and len(value) == 1:
+                return _evidence_key(value[0])
+            return _evidence_key(value)
+        return item
     if type(item) is int:
         return f"e{item}" if 1 <= item <= 99 else item
     if type(item) is float and item.is_integer():
         number = int(item)
         return f"e{number}" if 1 <= number <= 99 else item
     if isinstance(item, str):
-        match = _EVIDENCE_KEY_TEXT.fullmatch(item.strip())
+        text = item.strip()
+        for wrapper in _EVIDENCE_KEY_WRAPPERS:
+            if text.startswith(wrapper[0]) and text.endswith(wrapper[1]):
+                text = text[len(wrapper[0]) : len(text) - len(wrapper[1])].strip()
+                break
+        match = _EVIDENCE_KEY_TEXT.fullmatch(text)
         if match is not None:
             number = int(match.group(1))
             if 1 <= number <= 99:
@@ -222,6 +236,8 @@ _SCHEMA_FIELDS = frozenset(
 _EXTRA_FIELD = "<extra>"
 _SAFE_TYPE = re.compile(r"[^a-z_]")
 _EVIDENCE_KEY_TEXT = re.compile(r"[eE]?0*([0-9]{1,2})")
+_EVIDENCE_KEY_FIELDS = frozenset({"evidence_id", "evidence_ids"})
+_EVIDENCE_KEY_WRAPPERS = (("[", "]"), ("(", ")"), ("{", "}"), ("<", ">"))
 
 
 def _schema_location(loc: tuple[object, ...]) -> str:

@@ -2,7 +2,7 @@ export type PreparationOutputKind = "gap_report" | "skill_recommendations" | "in
 export const preparationOutputLabels: Record<PreparationOutputKind, string> = {
   gap_report: "岗位要求与个人背景对照",
   skill_recommendations: "技能提升建议",
-  interview_checklist: "面试准备清单",
+  interview_checklist: "准备清单",
 };
 export type PreparationReportItem = {
   requirement_line: number; requirement: string;

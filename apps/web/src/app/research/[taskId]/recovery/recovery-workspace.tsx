@@ -33,7 +33,7 @@ function failureMessage(error: unknown): string {
 
 export default function RecoveryWorkspace({ taskId }: { taskId: string }) {
   const validId = normalizeTaskId(taskId);
-  if (!validId) return <div className={FLOW}><ErrorNotice title="任务链接无效">请回到<Link href="/research/history">面试准备</Link>重新打开。</ErrorNotice></div>;
+  if (!validId) return <div className={FLOW}><ErrorNotice title="任务链接无效">请回到<Link href="/research/history">准备工作</Link>重新打开。</ErrorNotice></div>;
   return <RecoveryDetail key={validId} taskId={validId} />;
 }
 

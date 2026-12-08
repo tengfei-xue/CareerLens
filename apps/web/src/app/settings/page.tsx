@@ -124,13 +124,13 @@ export default function SettingsPage() {
                 <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
                   {[600, 1200].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 })} />{seconds / 60} 分钟</label>)}
                 </fieldset>
-                <p className={HINT}>每周学习时间在<Link href="/preparation">练习计划</Link>中调整。</p>
+                <p className={HINT}>每周学习时间在<Link href="/preparation">练习安排</Link>中调整。</p>
               </div>
               <label className={FIELD_LABEL} htmlFor="display-timezone">时区</label>
               <div className="min-w-0">
                 <select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select>
                 <p className={HINT + " tabular-nums"}>当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p>
-                <p className={HINT}>保存后用于面试准备与报告列表的日期显示。</p>
+                <p className={HINT}>保存后用于准备工作与报告列表的日期显示。</p>
               </div>
             </div>
           </Surface>

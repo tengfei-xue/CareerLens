@@ -414,7 +414,7 @@ function RolesWorkspace() {
                 actions={<RowActions>
                   {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
                   <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
-                  {!role.archived ? <Button asChild variant="secondary"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
+                  {!role.archived ? <Button asChild variant="secondary"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
                 </RowActions>}
               />
             ))}</div> : null}
@@ -436,7 +436,7 @@ function RolesWorkspace() {
               {[
                 { href: "/diagnostics", step: "1", title: "对照岗位要求", note: "看当前经历与 JD 差在哪几项" },
                 { href: "/sources", step: "2", title: "补学习资料", note: "按差距挑固定版本的资料" },
-                { href: "/preparation", step: "3", title: "排进练习计划", note: "把要练的事分到每天的时间里" },
+                { href: "/preparation", step: "3", title: "排进练习安排", note: "把要练的事分到每天的时间里" },
               ].map((item) => (
                 <li key={item.href} className="border-b border-line-quiet first:border-t">
                   <Link className="group flex min-w-0 items-baseline gap-3 py-3 no-underline" href={item.href}>

@@ -77,7 +77,7 @@ export default function PrivacyPage() {
             <span className="text-12 text-ink-muted">JSON · 含个人信息</span>
           </summary>
           <div className={DETAILS_BODY}>
-            <p id="export-description" className={PROSE}>包含背景与岗位历史、练习计划、收藏、任务、已发布报告、引用、我的经历、使用偏好及已有授权和用量记录。</p>
+            <p id="export-description" className={PROSE}>包含背景与岗位历史、练习安排、收藏、任务、已发布报告、引用、我的经历、使用偏好及已有授权和用量记录。</p>
             <p className={PROSE}>不含原始简历文件、共享资料原文件、未发布报告或浏览器记录。</p>
             <p className="m-0 mt-3"><Link href="/results">逐份导出报告</Link></p>
           </div>
@@ -88,8 +88,8 @@ export default function PrivacyPage() {
         <section className={SECTION} aria-labelledby="data-use-heading">
           <h2 id="data-use-heading" className="sr-only">你的资料如何使用</h2>
           <dl className={DATA_USE}>
-            <div><dt>个人背景与目标岗位</dt><dd>你保存的内容会存入服务端，用于岗位对照和面试准备。更新会保留历史版本。</dd></div>
-            <div><dt>面试准备与报告</dt><dd>任务输入、进展、报告和引用保存在服务端。本次准备会使用创建时的背景与岗位快照。</dd></div>
+            <div><dt>个人背景与目标岗位</dt><dd>你保存的内容会存入服务端，用于岗位对照和准备。更新会保留历史版本。</dd></div>
+            <div><dt>准备工作与报告</dt><dd>任务输入、进展、报告和引用保存在服务端。本次准备会使用创建时的背景与岗位快照。</dd></div>
             <div><dt>学习资料与使用偏好</dt><dd>收藏、笔记和已保存偏好保存在服务端。移除收藏会将其从列表隐藏，原记录仍保留。</dd></div>
           </dl>
         </section>
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
         <section className={SECTION} aria-labelledby="processing-heading">
           <h2 id="processing-heading" className="sr-only">授权记录</h2>
           <PrivacyAuthorizationList />
-          <p className="m-0 mt-4"><Link href="/research/history">查看面试准备与处理计划 →</Link></p>
+          <p className="m-0 mt-4"><Link href="/research/history">查看准备工作与处理计划 →</Link></p>
         </section>
       </Surface>
       <Surface>
@@ -124,7 +124,7 @@ export default function PrivacyPage() {
         <p className="m-0 max-w-[70ch] text-12 leading-(--line-prose) text-ink-muted">{oidc ? "当前已通过账户登录，数据与操作范围限于该账户可访问的当前工作区。请妥善保管登录凭据，并在共享设备使用后退出登录。" : "当前使用本机工作区身份，尚未接入独立账号登录。请妥善保管运行此服务的设备。"}</p>
       </footer>
       <ConfirmDialog open={target !== null} title={target === "all" ? "清理上述全部浏览器记录？" : "清理" + (LOCAL_DATA_GROUPS.find((group) => group.id === target)?.label ?? "浏览器记录") + "？"} confirmLabel="确认清理" danger onClose={() => setTarget(null)} onConfirm={clear}>
-        <p>本浏览器中的所选记录将被移除，未保存的旧版草稿无法恢复。服务端个人背景、目标岗位、面试准备、报告和已保存偏好仍会保留。</p>
+        <p>本浏览器中的所选记录将被移除，未保存的旧版草稿无法恢复。服务端个人背景、目标岗位、准备工作、报告和已保存偏好仍会保留。</p>
       </ConfirmDialog>
     </div>
   );

@@ -396,7 +396,7 @@ export default function MemoryPage() {
                           <summary className="inline-flex min-h-7 w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">核对信息</summary>
                           <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">
                             {item.evidence_status === "self_reported" ? "个人自述" : "证据不足"} · 更新于 {date(item.updated_at)}
-                            {item.last_used_at && item.last_used_task_id ? <> · 最近用于 <Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>面试准备</Link>（{date(item.last_used_at)}）</> : null}
+                            {item.last_used_at && item.last_used_task_id ? <> · 最近用于 <Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>准备工作</Link>（{date(item.last_used_at)}）</> : null}
                           </p>
                           <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">版本 {item.revision} · 确认于 {date(item.confirmed_at)}{item.expires_at ? ` · 到期 ${date(item.expires_at)}` : ""}</p>
                         </details>

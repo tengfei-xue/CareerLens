@@ -128,7 +128,7 @@ export default function RolePreparationPage() {
         { label: "背景有对应", value: coveredCount, hint: "项" },
         { label: "待补充", value: gapCount, hint: "项" },
       ] : roleSubtitle ? [{ label: "岗位信息", value: roleSubtitle }] : undefined}
-      actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>设置面试准备</Link></Button> : undefined} />
+      actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : undefined} />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
     {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>
       保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
@@ -227,7 +227,7 @@ export default function RolePreparationPage() {
           </dl>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
             {role.source_url ? <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}
-            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>练习计划</Link>
+            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>练习安排</Link>
           </div>
         </Surface>
         {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>

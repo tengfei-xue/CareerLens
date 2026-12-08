@@ -187,7 +187,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const deliverableLabels: Record<PreparationDeliverable, string> = {
     gap_report: "岗位匹配报告",
     skill_recommendations: "技能提升建议",
-    interview_checklist: "面试准备清单",
+    interview_checklist: "准备清单",
   };
   // 成果按岗位聚合成侧栏，回答“每个岗位积累了多少版”，而不是再列一遍任务。
   const roleSummary = (() => {
@@ -206,17 +206,17 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const pendingRoles = roles.filter((role) => !role.archived && !roleSummary.some((entry) => entry.roleId === role.id)).slice(0, 4);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-      <PageHeader title={resultsOnly ? "面试报告" : "面试准备"}
+      <PageHeader title={resultsOnly ? "面试报告" : "准备工作"}
         stats={rows.length ? [
           { label: resultsOnly ? "岗位" : "目标", value: resultsOnly ? allResultGroups.length : new Set(rows.map((row) => `${row.role_title ?? ""}\u0000${row.goal.trim()}`)).size, hint: "个" },
           { label: resultsOnly ? "报告" : "记录", value: rows.length, hint: resultsOnly ? "份" : "项" },
           { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) },
         ] : undefined}
-        actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建面试准备</Link></Button> : undefined} />
+        actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
         <Toolbar className="mb-0 flex-wrap items-center gap-2 rounded-card bg-paper p-2.5 shadow-(--shadow-card) ring-1 ring-black/[0.03] max-md:items-stretch">
-          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索面试准备"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
+          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索准备工作"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
           <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:border [&>summary]:border-line-strong [&>summary]:bg-paper [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:bg-surface-row open:[&>summary]:bg-surface-row open:[&>summary]:text-ink">
@@ -230,7 +230,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </label>
               <label className="grid gap-1 text-12 text-ink-muted">任务类型
                 <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={taskKind} onChange={(event) => updateFilters({ taskKind: event.target.value })}>
-                  <option value="">全部类型</option><option value="interview_preparation">面试准备</option>
+                  <option value="">全部类型</option><option value="interview_preparation">准备工作</option>
                   <option value="profile_report">个人背景报告</option><option value="source_research">资料整理</option>
                 </select>
               </label>
@@ -264,15 +264,15 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       </form>
       {error ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</Button>}>{error}</ErrorNotice> : null}
       {!loading && !error && !rows.length && !hasFilters ? <WorkspaceEmpty
-        title={resultsOnly ? "还没有面试报告" : "开始你的第一项面试准备"}
+        title={resultsOnly ? "还没有面试报告" : "开始第一项准备"}
         description={resultsOnly
           ? "每完成一项准备，报告、岗位匹配和引用资料都会归档到这里，可随时回看。"
           : "选定目标岗位后，系统按岗位要求整理岗位匹配、学习资料与面试练习，确认方案后才开始执行。"}
-        action={<Button asChild><Link href="/research/new">新建面试准备</Link></Button>}
+        action={<Button asChild><Link href="/research/new">新建准备</Link></Button>}
         secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
         preview={resultsOnly ? [
           { title: "岗位匹配报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
-          { title: "面试检查清单", detail: "把差距转成可以逐项练习的条目，完成后回到练习计划记录进展。" },
+          { title: "面试检查清单", detail: "把差距转成可以逐项练习的条目，完成后回到练习安排记录进展。" },
           { title: "引用资料", detail: "每条结论对应的公开资料与版本，可点开原文核对。" },
         ] : [
           { title: "确认方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
@@ -283,16 +283,16 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
-        <SurfaceHead id="catalog-list-heading" title={<>{resultsOnly ? "报告" : "记录"}<span className="ml-2 text-13 font-normal tabular-nums text-ink-muted">{rows.length ? `${rows.length} 项` : ""}</span></>} />
-        {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取面试准备…"} /> : null}
-        {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有面试报告" : "开始你的第一项面试准备"}
-          actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看面试准备" : "开始准备"}</Link></Button>}>
-          {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "完成面试准备后，报告会归档在这里；部分报告会标注覆盖范围。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
+        <SurfaceHead id="catalog-list-heading" title={<>{resultsOnly ? "报告" : "按岗位"}<span className="ml-2 text-13 font-normal tabular-nums text-ink-muted">{rows.length ? (resultsOnly ? `${allResultGroups.length} 个岗位 · ${rows.length} 份` : `${allResultGroups.length} 个岗位 · ${rows.length} 次`) : ""}</span></>} />
+        {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取准备工作…"} /> : null}
+        {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有面试报告" : "开始第一项准备"}
+          actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备工作" : "开始准备"}</Link></Button>}>
+          {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "完成一次准备后，报告会归档在这里；部分报告会标注覆盖范围。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
         {rows.length && resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">
           {resultGroups.map((group) => {
             const latest = group[0];
-            const kindLabel = latest.task_kind === "interview_preparation" ? "面试准备" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
+            const kindLabel = latest.task_kind === "interview_preparation" ? "准备工作" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
             const title = latest.role_title ? `${latest.role_title}${latest.role_company ? ` · ${latest.role_company}` : ""}` : kindLabel;
             const href = latest.report_available
               ? taskLink(`/research/${latest.task_id}/report`)
@@ -319,9 +319,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   {latest.deliverables.map((item) => <span key={item} className="before:mr-2 before:text-line-strong before:content-['·'] first:before:hidden">{deliverableLabels[item]}</span>)}
                 </p> : null}
               </div>
-              {group.length > 1 ? <details className="border-t border-line-quiet">
-                <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
-                  更早的 {group.length - 1} 份
+              {group.length > 1 ? <details className="group border-t border-line-quiet">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 py-2.5 text-12 text-ink-secondary marker:content-none hover:text-action [&::-webkit-details-marker]:hidden">
+                  <svg aria-hidden="true" className="size-3.5 flex-none transition-transform duration-(--motion-fast) group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  查看更早的 {group.length - 1} 份
                 </summary>
                 <ul className="m-0 list-none pb-2">
                   {group.slice(1).map((row) => {
@@ -341,7 +342,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </ul> : null}
         {rows.length && !resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">{resultGroups.map((group) => {
           const latest = group[0];
-          const kindLabel = latest.task_kind === "interview_preparation" ? "面试准备" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
+          const kindLabel = latest.task_kind === "interview_preparation" ? "准备工作" : latest.task_kind === "profile_report" ? "个人背景报告" : "资料整理";
           const title = latest.role_title ? `${latest.role_title}${latest.role_company ? ` · ${latest.role_company}` : ""}` : kindLabel;
           const actionHref = latest.report_available
             ? taskLink(`/research/${latest.task_id}/report`)
@@ -369,9 +370,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </div>
             </div>
           </div>
-          {group.length > 1 ? <details className="border-t border-line-quiet">
-            <summary className="cursor-pointer list-none py-2 text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">
-              展开历史记录
+          {group.length > 1 ? <details className="group border-t border-line-quiet">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 py-2.5 text-12 text-ink-secondary marker:content-none hover:text-action [&::-webkit-details-marker]:hidden">
+              <svg aria-hidden="true" className="size-3.5 flex-none transition-transform duration-(--motion-fast) group-open:rotate-180" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              查看 {group.length - 1} 次历史记录
             </summary>
             <ul className="m-0 list-none pb-2">
               {group.slice(1).map((row) => {

@@ -166,7 +166,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <PreparationSteps current={confirmed ? 3 : 2} compact />
       <div className="flex items-center gap-3">
-        <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回面试准备</Link>
+        <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回准备工作</Link>
         <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
       </div>
     </div>
@@ -303,7 +303,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     <dialog className="preparation-disclosure" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
       <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><Button variant="icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></Button></div>
-      <p>{modelConsent ? "用于结合你的个人背景与目标岗位，生成所选的面试准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
+      <p>{modelConsent ? "用于结合你的个人背景与目标岗位，生成所选的准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
       <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段{experienceFollowupCount ? `、${experienceFollowupCount} 条经历补充` : ""}{memory.length ? `、本次选用的 ${memory.length} 条我的经历` : ""}、准备问题和选定的公开资料。</dd>
         <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景{memory.length ? "、选用的我的经历" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
         <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>

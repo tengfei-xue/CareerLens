@@ -113,11 +113,11 @@ export default function OverviewPage() {
         <p className="m-0 text-12 leading-[1.5] tabular-nums text-ink-muted">{dateLabel}</p>
       </header>
 
-      {error ? <ErrorNotice title="无法读取面试准备" actions={
+      {error ? <ErrorNotice title="无法读取准备工作" actions={
         <Button variant="secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</Button>
       }>请确认服务已启动后重试。</ErrorNotice> : null}
 
-      {!overview && !error ? <div className="pt-8"><LoadingRegion label="正在读取面试准备…" /></div> : null}
+      {!overview && !error ? <div className="pt-8"><LoadingRegion label="正在读取准备工作…" /></div> : null}
 
       {overview ? (
         <div className="flex min-w-0 flex-col">
@@ -129,7 +129,7 @@ export default function OverviewPage() {
                       待你处理
                       {waitingGroups.length ? <span className="ml-2 text-13 font-normal tabular-nums text-ink-muted">{waitingGroups.length} 项</span> : null}
                     </h2>
-                    <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">全部面试准备</Link>
+                    <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">全部准备工作</Link>
                   </div>
                   <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-x-8 gap-y-4 max-sm:grid-cols-1">
                     <div className="min-w-0">
@@ -197,13 +197,13 @@ export default function OverviewPage() {
                   })}
                 </ul>
               ) : (
-                <p className="m-0 border-t border-line py-4 text-13 leading-[1.6] text-ink-muted">完成一次面试准备后，报告会出现在这里。</p>
+                <p className="m-0 border-t border-line py-4 text-13 leading-[1.6] text-ink-muted">完成一次准备后，报告会出现在这里。</p>
               )}
             </section>
           <div className="min-w-0">
             <section className="min-w-0">
               <SectionHead title="本周安排" action={
-                <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=week">打开练习计划</Link>
+                <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=week">打开练习安排</Link>
               } />
               <div className="border-t border-line">
                 <ScheduleOverview part="week" />

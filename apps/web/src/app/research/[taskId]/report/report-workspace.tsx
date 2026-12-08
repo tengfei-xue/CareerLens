@@ -83,7 +83,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
     return (
       <div className={FLOW}>
         <ErrorNotice title="面试报告链接无效">{error}</ErrorNotice>
-        <Button variant="secondary" asChild><Link href="/research/history">回到面试准备</Link></Button>
+        <Button variant="secondary" asChild><Link href="/research/history">回到准备工作</Link></Button>
       </div>
     );
   }

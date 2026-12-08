@@ -143,7 +143,7 @@ export default function ProfilePage({ searchParams }: {
       <PageHeader
         eyebrow={returnHref ? <Link href={returnHref} onNavigate={(event) => {
           if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
-        }}>{preparationHref ? "返回面试准备" : "返回岗位对照"}</Link> : null}
+        }}>{preparationHref ? "返回准备工作" : "返回岗位对照"}</Link> : null}
         title="个人背景"
         stats={draft ? [
           { label: "工作经历", value: draft.work.length, hint: "段" },

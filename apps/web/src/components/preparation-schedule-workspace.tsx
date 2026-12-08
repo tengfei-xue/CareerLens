@@ -571,7 +571,7 @@ export default function PreparationScheduleWorkspace() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
-        title="练习计划"
+        title="练习安排"
         stats={config && week ? [{ label: "本周", value: `${week.start.slice(5).replace("-", "/")} – ${week.end.slice(5).replace("-", "/")}` }] : undefined}
         className="mb-0"
         actions={
@@ -626,12 +626,12 @@ export default function PreparationScheduleWorkspace() {
           ) : null}
         </div>
       ) : null}
-      {!plan && !error ? <LoadingRegion label="正在读取练习计划…" /> : null}
+      {!plan && !error ? <LoadingRegion label="正在读取练习安排…" /> : null}
       {plan ? (
         <>
           {plan.capacity && plan.capacity.used >= 450 ? (
             <p className="m-0 p-3 px-4 text-ink-secondary bg-surface-muted text-14 leading-[1.7]" role="status">
-              练习计划已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
+              练习安排已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
             </p>
           ) : null}
           {!config && isEmptyPlan && !preview ? (
@@ -783,7 +783,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                   {preview.items.length === 0 ? (
                     <p className="m-0 border-t border-line-quiet py-3 text-13 leading-[1.65] text-ink-secondary max-md:px-5">
-                      这个节奏可以保存。现在还没有练习条目，保存后到「面试准备」添加，系统会按这七天分配。
+                      这个节奏可以保存。现在还没有练习条目，保存后到「准备工作」添加，系统会按这七天分配。
                     </p>
                   ) : null}
                   <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0 max-md:grid-cols-4">
@@ -1074,7 +1074,7 @@ export default function PreparationScheduleWorkspace() {
                               <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">
                                 {queueItems.length
                                   ? `按当前节奏推算，${queueItems.length} 项要练 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。下面是前 ${Math.min(projectedDays.length, 5)} 天，接受前不写入日程。`
-                                  : "先去面试准备里生成内容，再回来安排时间。"}
+                                  : "先去准备工作里生成内容，再回来安排时间。"}
                               </p>
                             </div>
                             {queueItems.length ? (
@@ -1083,7 +1083,7 @@ export default function PreparationScheduleWorkspace() {
                               </Button>
                             ) : (
                               <Button variant="secondary" size="sm" asChild>
-                                <Link href="/research/history">去面试准备</Link>
+                                <Link href="/research/history">去准备工作</Link>
                               </Button>
                             )}
                           </div>
@@ -1270,7 +1270,7 @@ export default function PreparationScheduleWorkspace() {
               <Button
                 disabled={busy}
                 onClick={async () => {
-                  if (await mutate(() => applySchedule(preview), "练习计划已更新。")) setAvailability(null);
+                  if (await mutate(() => applySchedule(preview), "练习安排已更新。")) setAvailability(null);
                 }}
               >
                 确认保存安排

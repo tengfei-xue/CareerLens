@@ -278,7 +278,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
             <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
             <Button variant="link" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
           </div>
-          <p className="m-0 mt-8 border-t border-line-quiet pt-3 text-12 leading-[1.7] text-ink-muted">收藏的资料会随面试准备固定版本；报告里的引用指向该版本，后续编辑不会改写历史报告。</p>
+          <p className="m-0 mt-8 border-t border-line-quiet pt-3 text-12 leading-[1.7] text-ink-muted">收藏的资料会随准备工作固定版本；报告里的引用指向该版本，后续编辑不会改写历史报告。</p>
         </div>) : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 p-4">
           <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>

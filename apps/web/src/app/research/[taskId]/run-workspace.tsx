@@ -165,7 +165,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     let active = true;
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到面试准备列表按任务 ID 打开。");
+      setError("链接里的任务 ID 不完整或格式不对。请检查链接，或回到准备工作列表按任务 ID 打开。");
       return;
     }
     saveSessionTaskId(validId);
@@ -200,7 +200,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     return (
       <div className={FLOW}>
         <ErrorNotice title="找不到这项任务">{error}</ErrorNotice>
-        <Button variant="secondary" asChild><Link href="/research/history">回到面试准备</Link></Button>
+        <Button variant="secondary" asChild><Link href="/research/history">回到准备工作</Link></Button>
       </div>
     );
   }

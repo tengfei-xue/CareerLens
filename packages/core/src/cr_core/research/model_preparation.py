@@ -108,6 +108,10 @@ def _reference_supports_requirement(ref: EvidenceReference, requirement: str) ->
     return bool(_relevance_terms(ref.text) & _relevance_terms(requirement))
 
 
+def _shared_term_count(ref: EvidenceReference, requirement: str) -> int:
+    return len(_relevance_terms(ref.text) & _relevance_terms(requirement))
+
+
 def preparation_input(context: PreparationContext) -> dict:
     """Only required text and local line numbers cross the provider boundary."""
     if not 1 <= len(context.focus) <= 20 or len({f.line for f in context.focus}) != len(
@@ -159,7 +163,6 @@ def preparation_report_draft(
         if len({ref.chunk_id for ref in refs}) != len(refs):
             raise ValueError()
         allowed = {f"e{i}": ref for i, ref in enumerate(refs, 1)}
-        cited = set()
         for section in result.sections:
             for item in section.items:
                 stage = "preparation_empty_action"
@@ -176,7 +179,6 @@ def preparation_report_draft(
                         or ref.source_version_id not in context.binding.source_version_ids
                     ):
                         raise ValueError()
-                    cited.add(key)
         # Relevance is server-owned. The provider may only choose among the
         # sealed excerpts, and an excerpt that shares no real term with the
         # requirement is not evidence for it.
@@ -189,6 +191,29 @@ def preparation_report_draft(
                 for key in item.evidence_ids:
                     if _reference_supports_requirement(allowed[key], focus.role_requirement):
                         supported_by_line.setdefault(item.requirement_line, set()).add(key)
+        # Providers sometimes return every evidence_ids list empty even when the
+        # sealed excerpts cover the requirement; that hid the sources a reader
+        # needs. Only when the provider selected nothing at all does the server
+        # choose, deterministically, with the same lexical gate the local outline
+        # uses: at least two shared terms, or every term for a short requirement,
+        # and at most two excerpts per requirement. A provider that did select
+        # ids keeps its selection, so an unrelated pick is still dropped.
+        if not any(item.evidence_ids for section in result.sections for item in section.items):
+            for focus in context.focus:
+                terms = _relevance_terms(focus.role_requirement)
+                if not terms:
+                    continue
+                threshold = min(2, len(terms))
+                ranked = sorted(
+                    (
+                        (-_shared_term_count(ref, focus.role_requirement), key)
+                        for key, ref in allowed.items()
+                        if _shared_term_count(ref, focus.role_requirement) >= threshold
+                    )
+                )
+                selected = {key for _, key in ranked[:2]}
+                if selected:
+                    supported_by_line[focus.line] = selected
         supported_any = set().union(*supported_by_line.values()) if supported_by_line else set()
         # Published claims are the material excerpts a reader can verify. A
         # preparation conclusion about the candidate's own background cannot be
@@ -218,7 +243,7 @@ def preparation_report_draft(
                 published.add(key)
             claims.append(claim.model_dump(mode="json"))
         for key in allowed:
-            if key in cited and key not in canonical and key in supported_any:
+            if key not in canonical and key in supported_any:
                 claims.append(
                     {"kind": "extract", "text": "material", "citations": [{"evidence_id": key}]}
                 )
@@ -237,10 +262,11 @@ def preparation_report_draft(
         items = []
         for generated, focus in zip(section.items, context.focus, strict=True):
             action = focus.self_report_action() if focus.line not in answered_lines else None
+            item_support = supported_by_line.get(focus.line, set())
             citation_ids = [
                 allowed[key].chunk_id
-                for key in generated.evidence_ids
-                if key in supported_by_line.get(focus.line, set())
+                for key in dict.fromkeys([*generated.evidence_ids, *sorted(item_support)])
+                if key in item_support
             ]
             items.append(
                 PreparationItem(

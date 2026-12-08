@@ -252,6 +252,13 @@ LEGACY_ARTIFACT_HASHES = (
             "1b150a7172d45ce1192a3247deaeed473ff9792dd1c57cc6352479a251376237"
         ),
     },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "1e67efa325d47242f4485b52bddaea0556ec0f5f95d7cc5ecab6074fa7c3ac05"
+        ),
+    },
 )
 
 

@@ -173,8 +173,30 @@ def _normalize_evidence_keys(value: object) -> object:
 
 
 def _evidence_key(item: object) -> object:
-    if type(item) is int and 1 <= item <= 99:
-        return f"e{item}"
+    """Accept the shapes that unambiguously name one sealed evidence slot.
+
+    Providers occasionally emit ``1``, ``1.0``, ``"1"`` or ``{"evidence_id":
+    "e1"}`` instead of ``"e1"``. Each of those can only mean one evidence
+    entry, so the reference is rewritten rather than failing the whole report.
+    Anything ambiguous (``0``, ``100``, booleans, ``null``, lists) is returned
+    untouched and still rejected by the strict contract.
+    """
+
+    if type(item) is bool:
+        return item
+    if isinstance(item, dict) and set(item) == {"evidence_id"}:
+        return _evidence_key(item["evidence_id"])
+    if type(item) is int:
+        return f"e{item}" if 1 <= item <= 99 else item
+    if type(item) is float and item.is_integer():
+        number = int(item)
+        return f"e{number}" if 1 <= number <= 99 else item
+    if isinstance(item, str):
+        match = _EVIDENCE_KEY_TEXT.fullmatch(item.strip())
+        if match is not None:
+            number = int(match.group(1))
+            if 1 <= number <= 99:
+                return f"e{number}"
     return item
 
 
@@ -199,6 +221,7 @@ _SCHEMA_FIELDS = frozenset(
 )
 _EXTRA_FIELD = "<extra>"
 _SAFE_TYPE = re.compile(r"[^a-z_]")
+_EVIDENCE_KEY_TEXT = re.compile(r"[eE]?0*([0-9]{1,2})")
 
 
 def _schema_location(loc: tuple[object, ...]) -> str:

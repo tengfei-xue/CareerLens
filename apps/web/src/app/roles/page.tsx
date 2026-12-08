@@ -414,7 +414,7 @@ function RolesWorkspace() {
                 actions={<RowActions>
                   {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
                   <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
-                  {!role.archived ? <Button asChild variant="secondary"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
+                  {!role.archived ? <Button asChild variant="ghost" size="sm"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
                 </RowActions>}
               />
             ))}</div> : null}

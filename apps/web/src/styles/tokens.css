@@ -22,9 +22,9 @@
   --color-ink: #1d1d1f;
   --color-ink-secondary: #48484d;
   --color-ink-muted: #6b6b70;
-  --color-line: #d2d2df;
-  --color-line-quiet: #dcdce6;
-  --color-line-strong: #b4b4c4;
+  --color-line: #c6c6d6;
+  --color-line-quiet: #d5d5e2;
+  --color-line-strong: #a8a8bb;
 
   /* Color — semantic states */
   --color-success: #1a6b47;

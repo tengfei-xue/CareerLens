@@ -184,11 +184,16 @@ def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
                  FROM owned_tasks
                  WHERE status IN ('succeeded','partial') AND run_status=status AND report_available
                  ORDER BY finished_at DESC NULLS LAST, task_id DESC LIMIT 3)
+                UNION ALL
+                (SELECT 'blocked', task_id, goal, status, updated_at, pending_action, report_available, updated_at
+                 FROM owned_tasks
+                 WHERE status IN ('reconciling','retry_wait') AND NOT superseded
+                 ORDER BY updated_at DESC, task_id DESC LIMIT 5)
                 ORDER BY section, section_at DESC NULLS LAST, task_id DESC
                 """),
             {"workspace": identity.workspace_id, "actor": identity.actor_id},
         ).mappings()
-        overview = {"current": None, "waiting": [], "results": []}
+        overview = {"current": None, "waiting": [], "results": [], "blocked": []}
         for result in rows:
             item = dict(result)
             section = item.pop("section")

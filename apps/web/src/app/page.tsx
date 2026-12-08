@@ -101,6 +101,7 @@ export default function OverviewPage() {
     : waiting;
   const waitingGroups = groupWaiting(dropSupersededWaiting(dedupeWaiting(pendingRows), overview?.results ?? []));
   const resultGroups = groupResults(overview?.results ?? []);
+  const blocked = overview?.blocked ?? [];
   const now = new Date();
   const dateLabel = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(now);
   const lead = waitingGroups[0]?.[0];
@@ -157,6 +158,25 @@ export default function OverviewPage() {
               </ul>
             ) : null}
           </Card>
+
+          {blocked.length ? (
+            <Card>
+              <CardHeader title="没有返回结果的准备" meta={`${blocked.length} 项`} />
+              <ul className="m-0 list-none p-0">
+                {blocked.map((row) => (
+                  <li key={row.task_id} className="[&+&]:border-t [&+&]:border-line-quiet">
+                    <div className="flex min-w-0 items-center gap-x-4 px-5 py-3">
+                      <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
+                      <span className="flex-none text-12 text-ink-muted">{row.status === "retry_wait" ? "等待恢复" : "结果未返回"}</span>
+                      <Button variant="secondary" size="sm" asChild className="shrink-0">
+                        <Link href={`/research/${row.task_id}/recovery`}>查看原因</Link>
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
           <div className="grid min-w-0 items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="flex min-w-0 flex-col gap-8">

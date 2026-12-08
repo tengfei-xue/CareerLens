@@ -17,6 +17,15 @@ import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlan
 
 const SOURCE_DETAILS = "mt-0 text-12 text-ink-secondary [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2 [&_ul]:mt-2 [&_ul]:pl-4 [&_ol]:mt-2 [&_ol]:pl-4 [&_li]:mt-1.5 [&_li]:[overflow-wrap:anywhere] [&_p]:mt-1.5 [&_p]:mb-0 [&_p]:leading-[1.6]";
 const REBINDABLE_CODES = new Set(["PLAN_AUTHORIZATION_DENIED", "MODEL_QUOTA_EXCEEDED"]);
+// Background entries reuse profile section names as titles; show them as
+// ordinary language instead of leaking the field label.
+function backgroundNote(item: PreparationPlanReceipt["snapshot"]["preparation_focus"][number]): string {
+  if (item.status !== "related_background") return "背景暂未提到";
+  const titles = [...new Set(item.related_background
+    .map((entry) => entry.title.trim())
+    .filter((title) => title && title !== "职业概况"))];
+  return titles.length ? `个人背景中提到：${titles.join("、")}` : "个人背景中已有相关描述";
+}
 
 export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersSaved }: {
   initialPlan: PreparationExecutionPlan; onTrack: (id: string) => void; onAnswersSaved: () => void;
@@ -220,11 +229,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
               <span className={`mt-1 size-1.5 flex-none rounded-full ${item.status === "related_background" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
               <div className="min-w-0">
                 <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}</p>
-                <p className="m-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
-                  {item.status === "related_background"
-                    ? `有相关经历：${item.related_background.map((entry) => entry.title).join("、")}`
-                    : "背景暂未提到"}
-                </p>
+                <p className="m-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{backgroundNote(item)}</p>
               </div>
             </li>
           ))}

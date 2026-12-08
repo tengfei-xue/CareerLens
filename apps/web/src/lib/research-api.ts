@@ -485,7 +485,7 @@ function modelPlan(value: unknown): ModelPlan {
     output_ceiling: safeInteger(limits.output_ceiling, 1, 8192),
     payload_bytes: safeInteger(limits.payload_bytes, 1024, 131072),
     response_bytes: safeInteger(limits.response_bytes, 1024, 262144),
-    network_deadline_seconds: safeInteger(limits.network_deadline_seconds, 1, 300),
+    network_deadline_seconds: safeInteger(limits.network_deadline_seconds, 1, 600),
   };
   const parsedPricing = {
     pricing_version: certificateString(pricing.pricing_version),

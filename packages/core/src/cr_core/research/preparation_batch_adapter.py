@@ -364,11 +364,59 @@ def prepare_batched_preparation_report(
     )
 
 
-def _review_followup_actions(actions: list[str], eligible: bool) -> list[str]:
+def _followup_fallback(requirement: str) -> str:
+    """A bounded question used when the model omits its optional follow-up.
+
+    The report must keep a reachable way to add experience detail; otherwise a
+    provider that skips the optional action silently removes the whole path.
+    """
+
+    focus = " ".join(requirement.split())
+    if len(focus) > 60:
+        focus = focus[:60].rstrip() + "…"
+    return f"{FOLLOWUP_PREFIX}围绕「{focus}」，你当时具体做了什么，又如何验证结果？"
+
+
+_RESULT_OR_VERIFICATION = (
+    "验证",
+    "压测",
+    "监控",
+    "指标",
+    "结果",
+    "提升",
+    "降低",
+    "下降",
+    "减少",
+    "上线",
+    "复盘",
+    "度量",
+)
+
+
+def needs_detail_followup(detail: str) -> bool:
+    """A supplement is complete only with a concrete metric and a way to verify it.
+
+    The server owns this decision so a provider cannot turn a complete answer
+    into an extra question, and cannot drop the only way to add detail.
+    """
+
+    text = " ".join(detail.split())
+    if len(text) < 40:
+        return True
+    has_metric = any(character.isdigit() for character in text)
+    has_verification = any(term in text for term in _RESULT_OR_VERIFICATION)
+    return not (has_metric and has_verification)
+
+
+def _review_followup_actions(
+    actions: list[str], eligible: bool, *, fallback: str | None = None
+) -> list[str]:
     regular = [action for action in actions if not action.startswith(FOLLOWUP_PREFIX)]
     if eligible and regular:
         question = next((action for action in actions if followup_prompt(action)), None)
-        if question:
+        if question is None and fallback is not None:
+            question = fallback if followup_prompt(fallback) else None
+        if question is not None:
             regular.append(question)
     return regular or ["复盘这项岗位要求，并准备一个可说明的实例。"]
 
@@ -420,14 +468,19 @@ def draft_batched_preparation_report(
                         "整理回答；这段自述不等于能力已验证。",
                     )
             if prepared.followups_enabled:
-                item["actions"] = _review_followup_actions(
-                    item["actions"],
+                eligible = (
                     index == 0
                     and remaining > 0
                     and answer is not None
                     and item["requirement_line"] not in prepared.context.self_reports
                     and answer.status == "has_experience"
-                    and bool(answer.detail),
+                    and bool(answer.detail)
+                    and needs_detail_followup(answer.detail)
+                )
+                item["actions"] = _review_followup_actions(
+                    item["actions"],
+                    eligible,
+                    fallback=_followup_fallback(item["requirement"]),
                 )
                 remaining -= sum(bool(followup_prompt(action)) for action in item["actions"])
     PreparationReport.model_validate_json(canonical_bytes(body))

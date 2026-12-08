@@ -31,6 +31,7 @@ const explanations = new Map<string, Explanation>([
   ["task_timeout", ["研究已达到本次设置的时间预算。", "请检查任务记录与现有结果，缩小研究范围或审阅时间预算后再决定后续操作。"]],
   ["worker_lost", ["执行进程失去有效租约，本次运行被标记为失败；这不代表后台进程已完全停止。", "请先核对运行状态和已有记录；符合条件时可在下方创建一次新的运行。"]],
   ["model_output_rejected", ["模型返回的内容没有通过结构校验，本次未写入报告。", "这通常是模型单次输出不稳定所致。请新建一次准备重试，已确认的计划和回答会保留在任务记录中。"]],
+  ["model_result_unknown", ["模型请求已经发出，但没有收到可用结果。", "可以结束这次准备并保留记录与费用凭据，再按相同岗位重新准备；不会重复调用模型。"]],
 ]);
 const unknown: Explanation = [
   "研究遇到暂时无法解释的错误。",
@@ -70,6 +71,6 @@ export default function TaskNotice({ status }: { status: TaskState | null }) {
   if (status.status !== "failed" || !status.error_code) return null;
   const [reason, nextStep] = explanations.get(status.error_code) ?? unknown;
   return createElement("div", { className: NOTICE, role: "alert" },
-    createElement("p", null, `研究未完成：${reason}`),
+    createElement("p", null, status.error_code === "model_result_unknown" ? `本次准备已结束：${reason}` : `研究未完成：${reason}`),
     createElement("p", null, `下一步：${nextStep}`));
 }

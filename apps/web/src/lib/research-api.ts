@@ -111,6 +111,15 @@ export async function resumeResearchTask(taskId: string, expectedVersion: number
   });
 }
 
+export async function closeResearchTask(taskId: string, expectedVersion: number): Promise<void> {
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1 || expectedVersion > 2147483647)
+    throw new Error("Invalid task version");
+  await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/close`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_version: expectedVersion }),
+  });
+}
+
 export type TaskRetryReceipt = { task_id: string; run_id: string; generation: number; version: number };
 
 export async function retryFailedTask(

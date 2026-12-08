@@ -124,7 +124,6 @@ export default function SettingsPage() {
                 <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
                   {[600, 1200, 1800].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 | 1800 })} />{seconds / 60} 分钟</label>)}
                 </fieldset>
-                <p className={HINT}>每周可投入时间在<Link href="/preparation">练习安排</Link>中设置。</p>
               </div>
               <label className={FIELD_LABEL} htmlFor="display-timezone">时区</label>
               <div className="min-w-0">
@@ -138,20 +137,18 @@ export default function SettingsPage() {
             <div className={FIELD}>
               <span className={FIELD_LABEL} id="task-reminders-label">任务提醒</span>
               <div className="min-w-0">
-                <fieldset className={CHECKBOX_GROUP} aria-labelledby="task-reminders-label" aria-describedby="task-reminders-hint" disabled={saving || loading}>
+                <fieldset className={CHECKBOX_GROUP} aria-labelledby="task-reminders-label" disabled={saving || loading}>
                   <label><input type="checkbox" checked={draftReminders.questions} onChange={(event) => changeReminder("questions", event.target.checked)} />需要我补充信息</label>
                   <label><input type="checkbox" checked={draftReminders.results} onChange={(event) => changeReminder("results", event.target.checked)} />面试报告已生成</label>
                   <label><input type="checkbox" checked={draftReminders.interrupted} onChange={(event) => changeReminder("interrupted", event.target.checked)} />任务中断</label>
                 </fieldset>
-                <p className={HINT} id="task-reminders-hint">提醒事项会出现在<Link href="/">首页</Link>。</p>
               </div>
               <span className={FIELD_LABEL} id="learning-updates-label">学习资料更新</span>
               <div className="min-w-0">
-                <fieldset className={CHECKBOX_GROUP} aria-labelledby="learning-updates-label" aria-describedby="learning-updates-hint" disabled={saving || loading}>
+                <fieldset className={CHECKBOX_GROUP} aria-labelledby="learning-updates-label" disabled={saving || loading}>
                   <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查学习资料</label>
                   <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在首页提醒</label>
                 </fieldset>
-                <p className={HINT} id="learning-updates-hint">只按技术关键词检查公开仓库，不发送简历或岗位原文。</p>
               </div>
             </div>
           </Surface>

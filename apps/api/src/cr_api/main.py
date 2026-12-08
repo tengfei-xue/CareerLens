@@ -126,6 +126,7 @@ from cr_core.research.report import (
 )
 from cr_core.research.tasks import (
     ResearchTaskError,
+    close_unrecoverable_task,
     create_task,
     get_task,
     request_cancel,
@@ -391,6 +392,11 @@ class ControlResearchTask(BaseModel):
 
 
 class ResumeResearchTask(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    expected_version: StrictInt = Field(ge=1, le=2147483647)
+
+
+class CloseResearchTask(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     expected_version: StrictInt = Field(ge=1, le=2147483647)
 
@@ -2486,6 +2492,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "plan_decision_required",
             }:
                 return error(request, 409, exc.code.upper(), "Task control requires a fresh status")
+            raise
+        return Response(status_code=204)
+
+    @app.post("/v1/research-tasks/{task_id}/close", status_code=204)
+    async def close_research_task(
+        task_id: UUID,
+        payload: CloseResearchTask,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            await run_in_threadpool(
+                close_unrecoverable_task,
+                engine,
+                controlled_identity(request),
+                task_id,
+                expected_version=payload.expected_version,
+            )
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
+            if exc.code in {"task_version_conflict", "task_not_closable"}:
+                return error(
+                    request, 409, exc.code.upper(), "Task cannot be closed from the current state"
+                )
             raise
         return Response(status_code=204)
 

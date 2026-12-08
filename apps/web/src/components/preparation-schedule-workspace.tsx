@@ -582,7 +582,7 @@ export default function PreparationScheduleWorkspace() {
                   {roleLoading ? "正在核对岗位…" : "自动排进本周"}
                 </Button>
               ) : null}
-              <Button variant="quiet" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
+              <Button variant="secondary" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
                 可投入时间
               </Button>
             </div>

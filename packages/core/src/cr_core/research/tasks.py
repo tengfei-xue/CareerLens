@@ -750,6 +750,77 @@ def request_pause(
         raise ResearchTaskError("task_not_pausable")
 
 
+def close_unrecoverable_task(
+    engine: Engine,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    *,
+    expected_version: int,
+) -> None:
+    """Move a reconciling task with an UNKNOWN model call to the failed terminal state.
+
+    Reconciling means the model call's outcome cannot be recovered: the budget is
+    blocked and no publication exists. Without this exit the task would stay in
+    that state forever. The usage hold and operation row are intentionally left
+    untouched because the real cost is unknown.
+    """
+    with workspace_session(engine, identity) as session:
+        task = _guard_profile_owner(
+            session, identity, task_id, expected_version=expected_version
+        )
+        if task is None or task.status != "reconciling":
+            raise ResearchTaskError("task_not_closable")
+        run = session.execute(
+            text("""SELECT r.id,r.status,o.id operation_id,o.status operation_status
+                FROM research_runs r
+                LEFT JOIN tool_operations o
+                  ON o.workspace_id=r.workspace_id AND o.run_id=r.id
+                WHERE r.workspace_id=:workspace AND r.task_id=:task
+                  AND r.id=(SELECT current_run_id FROM research_tasks
+                      WHERE workspace_id=:workspace AND id=:task)
+                FOR UPDATE OF r"""),
+            {"workspace": identity.workspace_id, "task": task_id},
+        ).one_or_none()
+        if run is None or run.status != "reconciling" or run.operation_status != "UNKNOWN":
+            raise ResearchTaskError("task_not_closable")
+        if session.execute(
+            text("""SELECT 1 FROM model_report_publications
+                WHERE workspace_id=:workspace AND task_id=:task"""),
+            {"workspace": identity.workspace_id, "task": task_id},
+        ).first():
+            raise ResearchTaskError("task_not_closable")
+        closed = session.execute(
+            text("""UPDATE research_tasks SET status='failed',updated_at=now(),version=version+1
+                WHERE workspace_id=:workspace AND id=:task
+                  AND status='reconciling' AND version=:version
+                RETURNING version"""),
+            {
+                "workspace": identity.workspace_id,
+                "task": task_id,
+                "version": expected_version,
+            },
+        ).one_or_none()
+        if closed is None:
+            raise ResearchTaskError("task_version_conflict")
+        session.execute(
+            text("""UPDATE research_runs SET status='failed',finished_at=now()
+                WHERE workspace_id=:workspace AND id=:run AND status='reconciling'"""),
+            {"workspace": identity.workspace_id, "run": run.id},
+        )
+        session.execute(
+            text("""INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+                SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'model_run_closed',
+                    jsonb_build_object('task_id',:task,'run_id',:run,'operation_id',:operation)
+                FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task"""),
+            {
+                "workspace": identity.workspace_id,
+                "task": task_id,
+                "run": run.id,
+                "operation": run.operation_id,
+            },
+        )
+
+
 def resume_task(
     engine: Engine,
     identity: WorkspaceContext,

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated, Callable
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from cr_core.research.generation import (
     GenerationError,
@@ -24,6 +24,7 @@ from cr_core.research.preparation_report import (
     PreparationSection,
 )
 from cr_core.research.report import ReportDraft
+from cr_core.sources.keywords import tokenize
 from cr_core.sources.retrieval import EvidenceReference
 from cr_core.sources.snapshot import Contract
 
@@ -58,6 +59,53 @@ class ModelPreparationSection(Contract):
 
 class ModelPreparationReport(ModelReport):
     sections: list[ModelPreparationSection] = Field(min_length=1, max_length=3)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_ungrounded_claims(cls, value):
+        """Preparation advice never needs a claim; an ungrounded one is noise.
+
+        A grounded claim without citations cannot be verified, and the sections
+        already carry the actionable output. Drop only that malformed claim
+        instead of failing the whole report, while every other field stays
+        strictly validated by the base contract.
+        """
+
+        if not isinstance(value, dict):
+            return value
+        claims = value.get("claims")
+        if not isinstance(claims, list):
+            return value
+        kept = [
+            claim
+            for claim in claims
+            if not (
+                isinstance(claim, dict)
+                and claim.get("kind") != "unknown"
+                and not claim.get("citations")
+            )
+        ]
+        if len(kept) != len(claims):
+            return {**value, "claims": kept}
+        return value
+
+
+def _relevance_terms(text: str) -> set[str]:
+    """Terms specific enough to tie a material excerpt to a requirement."""
+    return {
+        term for term in tokenize(text) if len(term) >= 3 or (len(term) >= 2 and not term.isascii())
+    }
+
+
+def _reference_supports_requirement(ref: EvidenceReference, requirement: str) -> bool:
+    """Keep a citation only when the excerpt shares a real term with the requirement.
+
+    The provider selects evidence ids, but relevance is not the provider's to
+    assert. An excerpt about an unrelated topic must not be published as support
+    for a requirement, so this server-side gate drops such references.
+    """
+
+    return bool(_relevance_terms(ref.text) & _relevance_terms(requirement))
 
 
 def preparation_input(context: PreparationContext) -> dict:
@@ -129,6 +177,19 @@ def preparation_report_draft(
                     ):
                         raise ValueError()
                     cited.add(key)
+        # Relevance is server-owned. The provider may only choose among the
+        # sealed excerpts, and an excerpt that shares no real term with the
+        # requirement is not evidence for it.
+        stage = "preparation_evidence_relevance"
+        focus_by_line = {focus.line: focus for focus in context.focus}
+        supported_by_line: dict[int, set[str]] = {}
+        for section in result.sections:
+            for item in section.items:
+                focus = focus_by_line[item.requirement_line]
+                for key in item.evidence_ids:
+                    if _reference_supports_requirement(allowed[key], focus.role_requirement):
+                        supported_by_line.setdefault(item.requirement_line, set()).add(key)
+        supported_any = set().union(*supported_by_line.values()) if supported_by_line else set()
         # Published claims are the material excerpts a reader can verify. A
         # preparation conclusion about the candidate's own background cannot be
         # grounded in a learning source, so provider analysis stays in the
@@ -137,13 +198,27 @@ def preparation_report_draft(
         canonical = {
             claim.citations[0].evidence_id
             for claim in result.claims
-            if claim.kind == "extract" and len(claim.citations) == 1
+            if claim.kind == "extract"
+            and len(claim.citations) == 1
+            and claim.citations[0].evidence_id in supported_any
         }
-        claims = [
-            claim.model_dump(mode="json") for claim in result.claims if claim.kind == "extract"
-        ]
+        claims = []
+        published: set[str] = set()
+        for claim in result.claims:
+            if claim.kind != "extract" or any(
+                citation.evidence_id not in supported_any for citation in claim.citations
+            ):
+                continue
+            # One excerpt is published once; repeated claims would render the
+            # same quote several times without adding verifiable material.
+            key = claim.citations[0].evidence_id
+            if len(claim.citations) == 1:
+                if key in published:
+                    continue
+                published.add(key)
+            claims.append(claim.model_dump(mode="json"))
         for key in allowed:
-            if key in cited and key not in canonical:
+            if key in cited and key not in canonical and key in supported_any:
                 claims.append(
                     {"kind": "extract", "text": "material", "citations": [{"evidence_id": key}]}
                 )
@@ -162,6 +237,11 @@ def preparation_report_draft(
         items = []
         for generated, focus in zip(section.items, context.focus, strict=True):
             action = focus.self_report_action() if focus.line not in answered_lines else None
+            citation_ids = [
+                allowed[key].chunk_id
+                for key in generated.evidence_ids
+                if key in supported_by_line.get(focus.line, set())
+            ]
             items.append(
                 PreparationItem(
                     requirement_line=focus.line,
@@ -169,8 +249,8 @@ def preparation_report_draft(
                     background_status=focus.status,
                     related_background=focus.related_background,
                     actions=[action, *generated.actions[:5]] if action else generated.actions,
-                    citation_ids=[allowed[key].chunk_id for key in generated.evidence_ids],
-                    material_status="model_referenced" if generated.evidence_ids else "not_found",
+                    citation_ids=citation_ids,
+                    material_status="model_referenced" if citation_ids else "not_found",
                 )
             )
         sections.append(PreparationSection(kind=section.kind, items=items))

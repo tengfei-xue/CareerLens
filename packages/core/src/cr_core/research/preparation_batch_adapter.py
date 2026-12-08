@@ -332,6 +332,13 @@ LEGACY_ARTIFACT_HASHES = (
             "c7bc49055e73b423e112170ca4c4efff06b391d8f81dfdbb5a3f3e9e0edd7403"
         ),
     },
+    {
+        "prompt_version": "61f82f0c694b9a17f6ebf926415540f2c2ed97c6fb5548442ae129677f1a8c43",
+        "schema_sha256": "2c4256e79bea8ec19ab7056f0bb58e4f49afd34fa1e6d6404b005ff912e615c1",
+        "payload_builder_sha256": (
+            "ff73a6061c2b8d2ace7ef9e5aec265503e64ae311f31e88653f23aa5caa1f318"
+        ),
+    },
 )
 
 
@@ -509,11 +516,12 @@ def _review_followup_actions(
     actions: list[str], eligible: bool, *, fallback: str | None = None
 ) -> list[str]:
     regular = [action for action in actions if not action.startswith(FOLLOWUP_PREFIX)]
-    if eligible and regular:
+    if eligible:
         question = next((action for action in actions if followup_prompt(action)), None)
         if question is None and fallback is not None:
             question = fallback if followup_prompt(fallback) else None
         if question is not None:
+            regular = regular or ["复盘这项岗位要求，并准备一个可说明的实例。"]
             regular.append(question)
     return regular or ["复盘这项岗位要求，并准备一个可说明的实例。"]
 

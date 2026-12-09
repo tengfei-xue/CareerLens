@@ -97,6 +97,22 @@ export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = ""
   return data as CatalogPage;
 }
 
+// 报告按岗位合并版本；一次只取前若干页会让第 101 条以后静默消失。
+// 保留明确上限，并在达到上限时告诉页面还有下一页。
+export async function fetchResultCatalog({ pages = 5, signal, ...options }: {
+  pages?: number;
+} & Parameters<typeof fetchTaskCatalog>[0] = {}): Promise<CatalogPage> {
+  const items: CatalogItem[] = [];
+  let cursor = options.cursor;
+  for (let page = 0; page < pages; page += 1) {
+    const result = await fetchTaskCatalog({ ...options, cursor, resultsOnly: true, signal });
+    items.push(...result.items);
+    cursor = result.next_cursor ?? undefined;
+    if (!cursor) return { items, next_cursor: null };
+  }
+  return { items, next_cursor: cursor ?? null };
+}
+
 // 同一目标已经有更新的完成报告时，更早的信息补充请求只是历史遗留，不能再占据“下一步”。
 // 待确认的草案例外：它带着用户的补充内容等用户做决定，是否执行只能由用户决定，
 // 不能因为别的任务完成了就被隐藏。

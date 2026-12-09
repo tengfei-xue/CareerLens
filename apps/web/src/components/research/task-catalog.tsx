@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
+import { fetchResultCatalog, fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
 import { remainingGoal } from "../../lib/goal-label";
 import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "../../lib/preferences-api";
-import { fetchPreparationDrafts, fetchRoles, RoleApiError, type PreparationDeliverable,
-  type PreparationDraftSummary, type RoleRecord } from "../../lib/roles-api";
+import { fetchPreparationDrafts, fetchRoles, latestDraftsByRole, RoleApiError, type PreparationDeliverable,
+  type PreparationDraftGroup, type RoleRecord } from "../../lib/roles-api";
 import {
   parseTaskCatalogFilters, taskCatalogHref, taskHrefWithCatalog, type TaskCatalogFilters,
 } from "../../lib/task-history";
@@ -43,7 +43,7 @@ function shortDate(value: string | null | undefined, timezone: DisplayTimezone):
 }
 
 export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
-  const [drafts, setDrafts] = useState<PreparationDraftSummary[]>([]);
+  const [drafts, setDrafts] = useState<PreparationDraftGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -53,7 +53,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
     setLoading(true);
     setError(null);
     void fetchPreparationDrafts()
-      .then((items) => { if (active) setDrafts(items); })
+      .then((items) => { if (active) setDrafts(latestDraftsByRole(items)); })
       .catch((cause) => {
         if (!active) return;
         setError(cause instanceof RoleApiError && cause.status === 401
@@ -77,6 +77,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
       {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
           <Link className="min-w-0 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
+          {draft.count > 1 ? <span className="flex-none text-12 tabular-nums text-ink-muted">{draft.count} 份</span> : null}
         </div>
         <time className="flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</time>
         <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
@@ -134,25 +135,21 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     busy.current = true; setLoading(true); setError(null);
     if (!next) { setRows([]); setCursor(null); }
     try {
-      if (!next && resultsOnly) {
-        // 报告按岗位合并版本；分页会把同一岗位拆到多页，底部再出现一个“加载更早”，
-        // 与组内“查看 N 个版本”争夺同一件事。报告页一次取完，版本只由组内展开控制。
-        const collected: CatalogItem[] = [];
-        let pageCursor: string | undefined;
-        for (let page = 0; page < 5; page += 1) {
-          const result = await fetchTaskCatalog({
-            resultsOnly, query: appliedQuery, status, roleId,
-            taskKind: taskKind as CatalogItem["task_kind"] | "",
-            deliverable: deliverable as PreparationDeliverable | "",
-            dateFrom, dateTo, timezone, cursor: pageCursor, signal: abort.signal,
-          });
-          if (current !== generation.current) return;
-          collected.push(...result.items);
-          pageCursor = result.next_cursor ?? undefined;
-          if (!pageCursor) break;
-        }
-        setRows([...new Map(collected.map((item) => [item.task_id, item])).values()]);
-        setCursor(pageCursor ?? null);
+      if (resultsOnly) {
+        // 报告按岗位合并版本；一次取前 100 条，更多记录由底部显式继续加载，
+        // 避免第 101 条以后静默消失，也不与组内“查看 N 个版本”争夺同一件事。
+        const page = await fetchResultCatalog({
+          pages: 5, query: appliedQuery, status, roleId,
+          taskKind: taskKind as CatalogItem["task_kind"] | "",
+          deliverable: deliverable as PreparationDeliverable | "",
+          dateFrom, dateTo, timezone, cursor: next, signal: abort.signal,
+        });
+        if (current !== generation.current) return;
+        setRows((previous) => {
+          const items = next ? [...previous, ...page.items] : page.items;
+          return [...new Map(items.map((item) => [item.task_id, item])).values()];
+        });
+        setCursor(page.next_cursor);
       } else {
         const page = await fetchTaskCatalog({
           resultsOnly, query: appliedQuery, status, roleId,
@@ -429,7 +426,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   return next;
                 })}>
                 <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                {open ? "收起记录" : `查看 ${group.length} 次记录`}
+                {open ? "收起本次已加载的记录" : `查看本次已加载的 ${group.length} 条记录`}
               </button>
               {open ? <ul className="m-0 list-none pb-2">
                 {group.slice(1).map((row) => {
@@ -448,6 +445,11 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           })() : null}
           </li>;
         })}</ul> : null}
+        {resultsOnly && cursor ? <div className="border-t border-line-quiet px-5 py-2">
+          <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => void load(cursor)}>
+            {loading ? "正在加载…" : "加载更早的报告"}
+          </button>
+        </div> : null}
         {!resultsOnly && (hiddenTasks > 0 || cursor) ? <div className="border-t border-line-quiet px-5 py-2">
           <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => {
             if (hiddenTasks > 0) setExpanded(true);
@@ -455,9 +457,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           }}>
             {loading ? "正在加载…"
               : cursor && hiddenTasks > 0
-                ? "继续加载"
+                ? "显示更多目标"
                 : cursor
-                  ? "加载更早的记录"
+                  ? "加载更早的目标"
                   : `显示其余 ${hiddenTasks} 条`}
           </button>
         </div> : null}

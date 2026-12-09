@@ -13,7 +13,11 @@ from uuid import UUID, uuid4
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
 from cr_core.learning_refresh import SCAN_INTERVAL, refresh_due
-from cr_core.research.tasks import dispatch_one, schedule_expired_research_deliveries
+from cr_core.research.tasks import (
+    close_abandoned_reconciling_tasks,
+    dispatch_one,
+    schedule_expired_research_deliveries,
+)
 from cr_core.sources.jobs.storage import dispatch_one_discovery
 from cr_core.tenancy import WorkspaceContext
 
@@ -90,6 +94,19 @@ def run_dispatch_loop(
             if enable_recovery and now >= next_recovery_scan[identity]:
                 next_recovery_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
                 schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
+                # A reconciling run whose model result is UNKNOWN and which has
+                # no publication can never produce a report. Sweep it here so a
+                # failed model call ends the task instead of blocking the task
+                # list until someone opens the manual recovery page.
+                closed = close_abandoned_reconciling_tasks(
+                    engine, identity, limit=RECOVERY_SCAN_LIMIT
+                )
+                if closed:
+                    logger.info(
+                        "reconciling_tasks_closed workspace=%s count=%s",
+                        identity.workspace_id,
+                        closed,
+                    )
             dispatched = dispatch_one(engine, identity, send, owner=owner)
             job_dispatched = dispatch_one_discovery(
                 engine,

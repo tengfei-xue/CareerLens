@@ -34,6 +34,11 @@ class FencedRunError(ResearchTaskError):
 MAX_RECOVERY_DELIVERIES = 5
 MAX_MANUAL_RETRIES = 2
 LOST_MODEL_MESSAGE_AFTER_SECONDS = 300
+# A reconciling task whose model call ended UNKNOWN can never be resumed: the
+# provider result is lost and the budget is already blocked. Without a sweep it
+# stays in that state forever and the only exit is the manual close endpoint.
+# The grace period only prevents closing a run that is still settling.
+RECONCILING_AUTO_CLOSE_AFTER_SECONDS = 1800
 # The v2 outbox guard does not allow new delivery rows for model runs. Replaying
 # the original five-field message is therefore limited to runs that never
 # created a tool operation, or whose only operation is still PREPARED with no
@@ -819,6 +824,74 @@ def close_unrecoverable_task(
                 "operation": run.operation_id,
             },
         )
+
+
+def close_abandoned_reconciling_tasks(
+    engine: Engine,
+    identity: WorkspaceContext,
+    *,
+    limit: int = 20,
+    grace_seconds: int = RECONCILING_AUTO_CLOSE_AFTER_SECONDS,
+) -> int:
+    """Close reconciling tasks whose UNKNOWN model call can never be resumed.
+
+    A reconciling run means the model call's outcome is unknown. When it also
+    has no publication, no live lease and the grace period has elapsed, no
+    later step can turn it into a report, so leaving it open only leaves the
+    task list permanently stuck. The sweep reuses the same terminal transition
+    as the manual close endpoint, so the audit event and run state stay
+    identical no matter who ends the task.
+    """
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ResearchTaskError("invalid_reconciling_scan_limit")
+    if type(grace_seconds) is not int or grace_seconds < 0:
+        raise ResearchTaskError("invalid_reconciling_grace")
+    with workspace_session(engine, identity, read_only=True) as session:
+        candidates = (
+            session.execute(
+                text(
+                    """SELECT t.id task_id,t.version task_version
+                    FROM research_tasks t
+                    JOIN research_runs r
+                      ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                    JOIN tool_operations o
+                      ON o.workspace_id=r.workspace_id AND o.run_id=r.id
+                    WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+                      AND t.status='reconciling' AND r.status='reconciling'
+                      AND o.status='UNKNOWN'
+                      AND NOT t.pause_requested AND NOT t.cancel_requested
+                      AND coalesce(r.started_at,r.created_at)
+                          <= now() - (CAST(:grace AS integer) * interval '1 second')
+                      AND NOT EXISTS (SELECT 1 FROM model_report_publications p
+                          WHERE p.workspace_id=t.workspace_id AND p.task_id=t.id)
+                    ORDER BY coalesce(r.started_at,r.created_at),t.id
+                    LIMIT :limit"""
+                ),
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "grace": grace_seconds,
+                    "limit": limit,
+                },
+            )
+            .mappings()
+            .all()
+        )
+    closed = 0
+    for candidate in candidates:
+        try:
+            close_unrecoverable_task(
+                engine,
+                identity,
+                candidate["task_id"],
+                expected_version=candidate["task_version"],
+            )
+        except ResearchTaskError:
+            # The task moved between the scan and the write (resumed, closed by
+            # the user, or superseded). Skipping keeps the sweep idempotent.
+            continue
+        closed += 1
+    return closed
 
 
 def resume_task(

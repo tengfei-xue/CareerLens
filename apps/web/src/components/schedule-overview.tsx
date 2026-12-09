@@ -71,7 +71,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
         const next = await fetchSchedule();
         if (!disposed) { setSchedule(next); setError(""); }
       } catch {
-        if (!disposed) setError("练习安排未能更新，请重新读取。");
+        if (!disposed) setError("每日练习未能更新，请重新读取。");
       } finally { inFlight = false; }
     }
     void refresh();
@@ -109,7 +109,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
             setNotice("练习进展已记录，剩余安排无需调整。");
           }
         } catch {
-          setError("进展已记录，但未能生成后续安排建议。可前往练习安排重新预览。");
+          setError("进展已记录，但未能生成后续安排建议。可前往每日练习重新预览。");
         }
       } else {
         setNotice("练习进展已记录。设置可投入时间后可预览后续安排。");
@@ -128,7 +128,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       const next = await applySchedule(preview);
       setSchedule(next);
       setPreview(null);
-      setNotice("练习安排已更新。");
+      setNotice("每日练习已更新。");
     } catch {
       setPreview(null);
       setError("安排未能确认更新。请重新读取计划，核对最新状态后再操作。");
@@ -170,7 +170,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
   const weekMinutes = weekDays.reduce((sum, day) => sum + day.minutes, 0);
   return <div className="min-w-0 [&_p]:leading-[1.7]">
     {!compact && (part === "all" || part === "items") ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-2">
-      <div className={segmentedGroupClass} role="tablist" aria-label="练习安排时间范围" onKeyDown={(event) => {
+      <div className={segmentedGroupClass} role="tablist" aria-label="每日练习时间范围" onKeyDown={(event) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? "today" : event.key === "End" ? "week" : tab === "today" ? "week" : "today";
@@ -180,7 +180,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
     </div> : null}
     {error ? <p role="alert" className="m-0 px-5 py-3 text-13">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-13 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
     {notice ? <p className="m-0 px-5 py-2.5 text-12 text-ink-muted" role="status">{notice}</p> : null}
-    {!schedule && !error ? <LoadingRegion label="正在读取练习安排…" /> : null}
+    {!schedule && !error ? <LoadingRegion label="正在读取每日练习…" /> : null}
     {schedule ? <div id="overview-schedule-actions" role="tabpanel" aria-labelledby={`overview-schedule-${tab}`} className="grid min-w-0">
       {part === "all" || part === "items" ? <div className="min-w-0">
       {visible.length ? <><ul className="m-0 list-none p-0">{visible.slice(0, compact ? 3 : 4).map((item) => <li key={item.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-2 px-5 py-3.5 [&+&]:border-t [&+&]:border-line-quiet">
@@ -213,7 +213,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
         </ul>
         {pendingItems.length > 4 ? <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-12 text-ink-muted">其余 {pendingItems.length - 4} 项同样待安排。</p> : null}
       </div> : <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 ${compact ? "" : "border-t border-line-quiet"}`}>
-        <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有安排。可从面试报告加入建议，再根据时间安排练习。</p>
+        <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有安排。可从我的报告加入建议，再根据时间安排练习。</p>
         <div className="flex flex-wrap gap-x-5 gap-y-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link></div>
       </div>}
       </div> : null}
@@ -303,7 +303,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       ) : null}
       {preview?.unscheduled.length ? (
         <p className="m-0 mt-3 text-12 leading-[1.6] text-ink-muted">
-          还有 {preview.unscheduled.length} 项在准备期内排不下，会保留在练习安排里，可单独安排或延后。
+          还有 {preview.unscheduled.length} 项在准备期内排不下，会保留在每日练习里，可单独安排或延后。
         </p>
       ) : null}
       {preview?.conflicts.length ? (

@@ -543,7 +543,7 @@ export default function PreparationScheduleWorkspace() {
   async function requestPreview(value: Availability) {
     if (!plan || mutationActive.current || availabilityProblem(value)) return;
     if (roleId && !roleFocus) {
-      setError(roleLoading ? "正在核对当前岗位与个人背景版本，请稍后再预览。" : "岗位重点暂不可用，请重新读取岗位与个人背景后再预览。");
+      setError(roleLoading ? "正在核对当前岗位与简历经历版本，请稍后再预览。" : "岗位重点暂不可用，请重新读取岗位与简历经历后再预览。");
       return;
     }
     mutationActive.current = true;
@@ -571,14 +571,14 @@ export default function PreparationScheduleWorkspace() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
-        title="练习安排"
+        title="每日练习"
         stats={config && week ? [{ label: "本周", value: `${week.start.slice(5).replace("-", "/")} – ${week.end.slice(5).replace("-", "/")}` }] : undefined}
         className="mb-0"
         actions={
           config ? (
             <div className="flex flex-wrap items-center gap-2">
               {queueItems.length ? (
-                <Button disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                <Button variant="secondary" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
                   {roleLoading ? "正在核对岗位…" : "自动排进本周"}
                 </Button>
               ) : null}
@@ -603,14 +603,14 @@ export default function PreparationScheduleWorkspace() {
       ) : null}
       {roleError ? (
         <ErrorNotice
-          title={roleError === "role" ? "岗位上下文不可用" : roleError === "profile" ? "个人背景版本不可用" : "岗位上下文暂未读取"}
+          title={roleError === "role" ? "岗位上下文不可用" : roleError === "profile" ? "简历与经历版本不可用" : "岗位上下文暂未读取"}
           actions={
             <Button variant="secondary" size="sm" onClick={() => void reloadAll()} disabled={busy || roleLoading}>
               重新读取
             </Button>
           }
         >
-          {roleError === "role" ? "该岗位可能已归档、已删除或不属于当前账户。请返回目标岗位重新选择。" : roleError === "profile" ? "岗位或个人背景已更新，也可能尚未保存个人背景。重新读取后再预览安排。" : "岗位重点服务暂时无法连接。计划本身没有被更改。"}
+          {roleError === "role" ? "该岗位可能已归档、已删除或不属于当前账户。请返回目标岗位重新选择。" : roleError === "profile" ? "岗位或简历与经历已更新，也可能尚未保存简历与经历。重新读取后再预览安排。" : "岗位重点服务暂时无法连接。计划本身没有被更改。"}
         </ErrorNotice>
       ) : null}
       {notice ? (
@@ -626,12 +626,12 @@ export default function PreparationScheduleWorkspace() {
           ) : null}
         </div>
       ) : null}
-      {!plan && !error ? <LoadingRegion label="正在读取练习安排…" /> : null}
+      {!plan && !error ? <LoadingRegion label="正在读取每日练习…" /> : null}
       {plan ? (
         <>
           {plan.capacity && plan.capacity.used >= 450 ? (
             <p className="m-0 rounded-card border border-line bg-surface-muted px-4 py-3 text-14 leading-[1.7] text-ink-secondary" role="status">
-              练习安排已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
+              每日练习已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
             </p>
           ) : null}
           {!config && isEmptyPlan && !preview ? (
@@ -641,7 +641,7 @@ export default function PreparationScheduleWorkspace() {
                   title="先定一个准备节奏"
                   note="选好起止日期与练习日，下方会即时算出总量；确认预览后才会写入日程。"
                   action={
-                    <Button disabled={busy || !!emptyProblem} onClick={() => void requestPreview(emptyForm)}>
+                    <Button variant="secondary" disabled={busy || !!emptyProblem} onClick={() => void requestPreview(emptyForm)}>
                       {busy ? "正在生成…" : "生成安排预览"}
                     </Button>
                   }
@@ -866,7 +866,7 @@ export default function PreparationScheduleWorkspace() {
                   ) : null}
                 </div>
               ) : null}
-            <Surface id="schedule-actions" className="flex flex-1 flex-col border-t-0 pt-0">
+            <Surface id="schedule-actions" className="flex flex-1 flex-col">
               <div role="tabpanel" aria-labelledby={`schedule-tab-${tab}`} className="flex min-w-0 flex-1 flex-col">
                 {isEmptyPlan ? (
                   <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
@@ -1013,7 +1013,6 @@ export default function PreparationScheduleWorkspace() {
                                               className={`flex w-full cursor-pointer items-baseline justify-between gap-4 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-paper disabled:opacity-50 ${suggested ? "text-ink-secondary" : "text-ink"}`}
                                             >
                                               <span className="min-w-0 text-13 leading-[1.5]">{practiceLine(item)}</span>
-                                              <span className="flex-none text-11 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
                                             </button>
                                           </li>
                                         ))}
@@ -1071,7 +1070,7 @@ export default function PreparationScheduleWorkspace() {
                               <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">
                                 {queueItems.length
                                   ? `按当前节奏推算，${queueItems.length} 项要练 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。下面是前 ${Math.min(projectedDays.length, 5)} 天，接受前不写入日程。`
-                                  : "先去「准备进度」生成面试报告，报告里的内容可以加入练习。"}
+                                  : "先去「准备记录」生成报告，报告里的内容可以加入练习。"}
                               </p>
                             </div>
                             {queueItems.length ? (
@@ -1080,7 +1079,7 @@ export default function PreparationScheduleWorkspace() {
                               </Button>
                             ) : (
                               <Button variant="secondary" size="sm" asChild>
-                                <Link href="/research/history">去准备进度</Link>
+                                <Link href="/research/history">查看准备记录</Link>
                               </Button>
                             )}
                           </div>
@@ -1267,7 +1266,7 @@ export default function PreparationScheduleWorkspace() {
               <Button
                 disabled={busy}
                 onClick={async () => {
-                  if (await mutate(() => applySchedule(preview), "练习安排已更新。")) setAvailability(null);
+                  if (await mutate(() => applySchedule(preview), "每日练习已更新。")) setAvailability(null);
                 }}
               >
                 确认保存安排
@@ -1366,12 +1365,12 @@ export default function PreparationScheduleWorkspace() {
             <h3 className="mt-0">安排预览</h3>
             {preview.role_focus && currentRoleContext ? (
               <p className="text-12 text-ink-muted">
-                按“{currentRoleContext.role.title}”和你的个人背景排定；已接受和手动调整的安排不会被改动。
+                按“{currentRoleContext.role.title}”和你的简历与经历排定；已接受和手动调整的安排不会被改动。
               </p>
             ) : null}
             {preview.role_focus ? (
               <p className="text-12 text-ink-muted" role="status">
-                {preview.focused_item_ids?.length ? `找到 ${preview.focused_item_ids.length} 项与当前岗位准备重点匹配的待调整行动。` : "已核对当前岗位和个人背景，但计划中没有匹配到待调整行动。"}
+                {preview.focused_item_ids?.length ? `找到 ${preview.focused_item_ids.length} 项与当前岗位准备重点匹配的待调整行动。` : "已核对当前岗位和简历与经历，但计划中没有匹配到待调整行动。"}
               </p>
             ) : null}
             <p>

@@ -69,13 +69,13 @@ function RecommendationComparison({ item }: { item: JobPostingRecommendation }) 
 
   return <div className="text-14 leading-[1.65] [overflow-wrap:anywhere] [&_p]:text-ink-secondary [&_h3]:mt-6 [&_h3]:text-16">
     <Button variant="link" asChild><a href={item.source_url} target="_blank" rel="noreferrer">查看牛客招聘原页 ↗</a></Button>
-    <h3>岗位要求与个人背景</h3>
+    <h3>岗位要求与简历经历</h3>
     {error ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<Button variant="secondary" type="button" onClick={() => setRetry((value) => value + 1)}>重试</Button>}>{error}</ErrorNotice> :
-      !result ? <p role="status">正在对照个人背景…</p> :
-      result.profile_revision === 0 ? <EmptyState title="先完善个人背景" actions={<Button variant="secondary" asChild><Link href="/profile">前往个人背景</Link></Button>}>填写经历后可查看岗位要求与背景的对照。</EmptyState> :
+      !result ? <p role="status">正在对照简历与经历…</p> :
+      result.profile_revision === 0 ? <EmptyState title="先完善简历与经历" actions={<Button variant="secondary" asChild><Link href="/profile">前往简历与经历</Link></Button>}>填写经历后可查看岗位要求与经历的对照。</EmptyState> :
       result.requirements.length === 0 ? <EmptyState title="招聘原文没有可对照的岗位要求" /> :
       <>
-        <p>根据已保存的个人背景逐项对照。未提及的要求可在准备时补充核对。</p>
+        <p>根据已保存的简历与经历逐项对照。未提及的要求可在准备时补充核对。</p>
         <ol className="m-0 list-none p-0">{result.requirements.map((requirement) => (
           <li key={requirement.line}>
             <strong className="font-semibold text-ink">{requirement.status === "related_background" ? "有相关经历" : "待核对"}</strong>
@@ -267,7 +267,7 @@ export default function RoleRecommendations({
     if (record?.archived) return <p className="m-0 text-13 text-action max-md:min-h-(--touch-min)" role="status">此岗位已归档，可在“我的岗位 → 已归档”恢复。</p>;
     return record ? <div className="flex flex-none items-center gap-x-4 text-13">
       <Link className="text-12 text-ink-muted no-underline hover:text-action" href={"/roles/" + record.id}>查看匹配</Link>
-      <Button size="sm" variant="secondary" asChild><Link href={"/research/new?roleId=" + record.id}>开始准备</Link></Button>
+      <Button size="sm" variant="secondary" asChild><Link href={"/research/new?roleId=" + record.id}>新建面试准备</Link></Button>
     </div> : <div className="flex flex-none items-center gap-x-4 text-13">
       {canPreview ? <button className="cursor-pointer border-0 bg-none p-0 text-12 text-ink-muted hover:text-action" type="button" onClick={() => setPreview(item)}>查看匹配</button> : null}
       <Button size="sm" variant="secondary" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</Button>
@@ -292,9 +292,9 @@ export default function RoleRecommendations({
     {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<Button variant="secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</Button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
     {saveError ? <ErrorNotice title="保存岗位未完成">{saveError}</ErrorNotice> : null}
     {knownError ? <p className="m-0 text-13 text-ink-secondary" role="status">暂时无法核对已收藏岗位。<Button variant="link" className="ml-1" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button></p> : null}
-    {!ready ? <p role="status">等待个人背景读取完成…</p> : !intentReady ? <p role="status">正在根据个人背景整理求职方向…</p> : intentError ? <ErrorNotice
+    {!ready ? <p role="status">等待简历与经历读取完成…</p> : !intentReady ? <p role="status">正在根据简历与经历整理求职方向…</p> : intentError ? <ErrorNotice
       title="暂时无法读取求职方向"
-      actions={<><Button variant="secondary" type="button" onClick={onRetryIntent}>重新读取</Button><Button variant="secondary" asChild><Link href="/profile">查看个人背景</Link></Button></>}
+      actions={<><Button variant="secondary" type="button" onClick={onRetryIntent}>重新读取</Button><Button variant="secondary" asChild><Link href="/profile">查看简历与经历</Link></Button></>}
     >系统不会在方向确认前请求岗位推荐。你仍可通过上方按钮添加招聘链接或手动填写岗位。</ErrorNotice> : intent?.status === "suggested" ? <Surface labelledBy="job-intent-suggestion-title" className="mb-4">
       <SurfaceHead id="job-intent-suggestion-title" title="确认求职方向" note="系统根据已保存的经历整理了方向。选定或改写后确认，才会开始查找岗位。" />
       <div className="grid gap-x-8 gap-y-4 py-4">
@@ -346,14 +346,14 @@ export default function RoleRecommendations({
           <h2 className="m-0 text-18 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink" id="job-intent-insufficient-title">还不能可靠判断求职方向</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">依据不足时系统不会猜测方向，也不会提前发起岗位推荐。先补齐下面两项，再回到这里确认。</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Button asChild><Link href="/profile">完善个人背景</Link></Button>
+            <Button asChild><Link href="/profile">完善简历与经历</Link></Button>
             <Button variant="link" type="button" onClick={onAdd}>先手动添加一个岗位</Button>
           </div>
         </div>
         <div className="grid gap-px border-t border-line-quiet bg-line-quiet pt-px md:grid-cols-2">
           <div className="bg-paper pt-4 md:pr-8">
             <p className="m-0 text-13 font-(--weight-section) text-ink">求职目标</p>
-            <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">在个人背景里写清想做的方向，或至少填一个目标岗位名称。</p>
+            <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">在简历与经历里写清想做的方向，或至少填一个目标岗位名称。</p>
           </div>
           <div className="bg-paper pt-4 md:pl-8">
             <p className="m-0 text-13 font-(--weight-section) text-ink">工作或项目经历</p>
@@ -401,7 +401,7 @@ export default function RoleRecommendations({
             </div>
             <div className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-ink-muted">
               {item.recommendation_reason
-                ? <span className="text-action-text">匹配技能：{skillLabel(item.recommendation_reason.skill)}</span>
+                ? <span className="text-action-text">技能匹配：{skillLabel(item.recommendation_reason.skill)}</span>
                 : <span>来自牛客推荐</span>}
               <span>牛客 · {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</span>
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>

@@ -10,6 +10,7 @@ from typing import Annotated, Callable
 
 from pydantic import Field, model_validator
 
+from cr_core.learning_discovery import TOPICS
 from cr_core.research.generation import (
     GenerationError,
     ModelReport,
@@ -102,15 +103,31 @@ def _relevance_terms(text: str) -> set[str]:
     }
 
 
+# A document that is *about* Spring or Java mentions its own name on every page, so
+# that name alone says nothing about whether the excerpt answers a requirement.
+# Only these names are discounted; any other shared term still counts.
+_TOPIC_TERMS = frozenset(term for topic in TOPICS for term in tokenize(topic))
+
+
 def _reference_supports_requirement(ref: EvidenceReference, requirement: str) -> bool:
     """Keep a citation only when the excerpt shares a real term with the requirement.
 
     The provider selects evidence ids, but relevance is not the provider's to
     assert. An excerpt about an unrelated topic must not be published as support
-    for a requirement, so this server-side gate drops such references.
+    for a requirement, so this server-side gate drops such references. Sharing
+    only the document's own technology name is not support: a Spring sample-app
+    README mentioning "Spring" does not answer "explain IoC and AOP".
     """
 
-    return bool(_relevance_terms(ref.text) & _relevance_terms(requirement))
+    requirement_terms = _relevance_terms(requirement)
+    shared = _relevance_terms(ref.text) & requirement_terms
+    if not shared:
+        return False
+    if shared - _TOPIC_TERMS:
+        return True
+    # The requirement itself may be nothing but the technology name ("Redis"), in
+    # which case a document on that topic is the best support available.
+    return len(requirement_terms) == 1
 
 
 def _shared_term_count(ref: EvidenceReference, requirement: str) -> int:

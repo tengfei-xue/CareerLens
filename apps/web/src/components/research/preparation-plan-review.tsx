@@ -20,11 +20,11 @@ const REBINDABLE_CODES = new Set(["PLAN_AUTHORIZATION_DENIED", "MODEL_QUOTA_EXCE
 // Background entries reuse profile section names as titles; show them as
 // ordinary language instead of leaking the field label.
 function backgroundNote(item: PreparationPlanReceipt["snapshot"]["preparation_focus"][number]): string {
-  if (item.status !== "related_background") return "背景暂未提到";
+  if (item.status !== "related_background") return "还没有相关经历记录";
   const titles = [...new Set(item.related_background
     .map((entry) => entry.title.trim())
     .filter((title) => title && title !== "职业概况"))];
-  return titles.length ? `个人背景中提到：${titles.join("、")}` : "个人背景中已有相关描述";
+  return titles.length ? `已有经历：${titles.join("、")}` : "已有相关经历";
 }
 
 export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersSaved }: {

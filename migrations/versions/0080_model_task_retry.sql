@@ -4,7 +4,7 @@
 -- retry entrypoint below copies the parent authorization onto a new run while
 -- preserving the confirmed plan, its hashes, and every submitted answer batch.
 
-CREATE FUNCTION public.cr_model_retry_task(
+CREATE OR REPLACE FUNCTION public.cr_model_retry_task(
     task_key uuid,
     expected_version integer,
     parent_run_key uuid,
@@ -16,7 +16,7 @@ DECLARE w uuid:=public.cr_workspace_id(); actor uuid:=public.cr_actor_id();
     t public.research_tasks%ROWTYPE; r public.research_runs%ROWTYPE;
     b public.model_run_budgets%ROWTYPE; c public.model_run_consents%ROWTYPE;
     child uuid:=gen_random_uuid(); snapshot jsonb; plan jsonb; digest text;
-    retry_count integer; outbox_key uuid; receipt jsonb; payload jsonb;
+    retry_count integer; outbox_key uuid; receipt jsonb; event_payload jsonb;
     answer record; batch_count integer;
 BEGIN
     IF session_user<>'cr_app' OR w IS NULL OR actor IS NULL THEN
@@ -49,10 +49,10 @@ BEGIN
 
     -- The request id is the idempotency key. The first transaction wins; a
     -- replay returns the same child and never creates a second outbox row.
-    SELECT payload INTO receipt FROM public.research_task_events
+    SELECT e.payload INTO receipt FROM public.research_task_events e
         WHERE workspace_id=w AND task_id=t.id AND event_type='retry_scheduled'
-          AND payload->>'request_id'=request_key::text
-        ORDER BY seq DESC LIMIT 1;
+          AND e.payload->>'request_id'=request_key::text
+        ORDER BY e.seq DESC LIMIT 1;
     IF FOUND THEN
         IF (receipt->>'expected_version')::integer IS DISTINCT FROM expected_version
            OR (receipt->>'parent_run_id')::uuid IS DISTINCT FROM parent_run_key THEN
@@ -187,11 +187,11 @@ BEGIN
 
     receipt:=jsonb_build_object('task_id',t.id,'run_id',child,
         'generation',r.generation+1,'version',t.version+1);
-    payload:=receipt||jsonb_build_object('request_id',request_key,
+    event_payload:=receipt||jsonb_build_object('request_id',request_key,
         'expected_version',expected_version,'parent_run_id',r.id);
     INSERT INTO public.research_task_events(
         workspace_id,task_id,seq,run_id,event_type,payload)
-    SELECT w,t.id,coalesce(max(seq),0)+1,child,'retry_scheduled',payload
+    SELECT w,t.id,coalesce(max(seq),0)+1,child,'retry_scheduled',event_payload
     FROM public.research_task_events WHERE workspace_id=w AND task_id=t.id;
     INSERT INTO public.research_task_events(
         workspace_id,task_id,seq,run_id,event_type,payload)
@@ -216,11 +216,19 @@ GRANT EXECUTE ON FUNCTION public.cr_model_retry_task(uuid,integer,uuid,uuid) TO 
 
 GRANT SELECT,INSERT,UPDATE ON public.task_user_questions TO cr_model_consent_executor;
 GRANT INSERT ON public.research_runs TO cr_model_consent_executor;
+GRANT SELECT ON public.research_reports TO cr_model_consent_executor;
+DROP POLICY IF EXISTS model_consent_retry_questions ON public.task_user_questions;
 CREATE POLICY model_consent_retry_questions ON public.task_user_questions
     FOR ALL TO cr_model_consent_executor
     USING (workspace_id=public.cr_workspace_id() AND EXISTS (
         SELECT 1 FROM public.research_tasks t WHERE t.workspace_id=public.cr_workspace_id()
           AND t.id=task_id AND t.owner_id=public.cr_actor_id()))
     WITH CHECK (workspace_id=public.cr_workspace_id() AND EXISTS (
+        SELECT 1 FROM public.research_tasks t WHERE t.workspace_id=public.cr_workspace_id()
+          AND t.id=task_id AND t.owner_id=public.cr_actor_id()));
+DROP POLICY IF EXISTS model_consent_retry_report_read ON public.research_reports;
+CREATE POLICY model_consent_retry_report_read ON public.research_reports
+    FOR SELECT TO cr_model_consent_executor
+    USING (workspace_id=public.cr_workspace_id() AND EXISTS (
         SELECT 1 FROM public.research_tasks t WHERE t.workspace_id=public.cr_workspace_id()
           AND t.id=task_id AND t.owner_id=public.cr_actor_id()));

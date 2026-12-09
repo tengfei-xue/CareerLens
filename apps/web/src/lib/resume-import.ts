@@ -55,6 +55,16 @@ export async function parseResume(file: File): Promise<ResumePreview> {
 }
 
 export type ResumeMerge = { content: PersonalProfile; added: number; duplicates: number; error: string | null };
+export function prefillBasics(base: PersonalProfile["basics"], parsed: PersonalProfile["basics"]): PersonalProfile["basics"] {
+  return { city: base.city || parsed.city, target: base.target || parsed.target, summary: base.summary || parsed.summary };
+}
+export function summarySupplement(entries: ResumeEntry[], base: PersonalProfile["basics"], parsed: PersonalProfile["basics"]): ResumeEntry[] {
+  const parsedSummary = parsed.summary.trim();
+  if (!parsedSummary || base.summary.trim() === parsedSummary) return entries;
+  const normalized = (value: string) => value.normalize("NFC").replace(/\s+/g, " ").trim();
+  if (normalized(base.summary).includes(normalized(parsedSummary))) return entries;
+  return [...entries, { id: "resume-summary", title: "职业概况", organization: "", period: "", description: parsedSummary, section: "summary", selected: true }];
+}
 export function mergeResume(base: PersonalProfile, entries: ResumeEntry[], basics: PersonalProfile["basics"]): ResumeMerge {
   const content = structuredClone(base);
   const chosen = entries.filter((entry) => entry.selected);

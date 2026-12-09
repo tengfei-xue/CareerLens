@@ -257,7 +257,7 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
     sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
     createElement("div", { className: PREPARATION_RESULT_HEADING },
       createElement("h2", { id: "preparation-heading" }, "按岗位要求逐条准备"),
-      createElement("span", null, `${requirements.size} 项岗位要求 · 点开查看练习`)),
+      createElement("span", null, `${requirements.size} 项`)),
     requirementList);
 
   const methodNote = createElement("details", {
@@ -327,8 +327,8 @@ function interviewExpressionSection(value: InterviewExpressions) {
   },
   createElement("div", { className: PREPARATION_RESULT_HEADING },
     createElement("div", null,
-      createElement("h2", { id: "interview-expressions-heading" }, "面试表达")),
-    createElement("span", null, `围绕${value.role_title}`)),
+      createElement("h2", { id: "interview-expressions-heading" }, "面试表达"),
+      createElement("span", { className: "sr-only" }, `围绕${value.role_title}`))),
   createElement("ol", { className: EXPRESSION_LIST },
     value.outlines.map((outline) => createElement("li", { key: outline.kind },
       interviewExpressionItem(outline)))));

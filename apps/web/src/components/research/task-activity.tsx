@@ -39,7 +39,7 @@ export default function TaskActivity({ taskId, version }: { taskId: string; vers
   const visible = page?.items.filter((item) => matchesActivityFilter(item, filter)) ?? [];
   const shown = expanded ? visible : visible.slice(0, PREVIEW_COUNT);
   const hiddenCount = visible.length - shown.length;
-  return <Panel title="任务活动" caption="系统保存的执行与方案记录，最近的在前"
+  return <Panel title="任务活动"
     headAction={<div className="flex items-center gap-2">
       <label className="sr-only" htmlFor={`activity-filter-${taskId}`}>活动类型</label>
       <select id={`activity-filter-${taskId}`} className="h-(--control-h) rounded-control border border-line-strong bg-paper pl-2 pr-7 text-12 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" value={filter} onChange={(event) => setFilter(event.target.value as ActivityFilter)}>

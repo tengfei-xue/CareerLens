@@ -217,7 +217,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const stages = stagesFor(status, reportAvailable, currentPlan, questionsPending);
   const showProgressFirst = status?.status === "running";
   const scope = (
-    <Panel title="本次准备" caption="已保存的方案范围与执行约束">
+    <Panel title="本次准备">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
         <span className="text-ink-muted">方案</span>
         <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong>
@@ -280,7 +280,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           <section aria-labelledby="stage-heading" className="min-w-0">
             <div className="flex items-baseline justify-between gap-3 border-b border-line-quiet pb-2">
               <h2 id="stage-heading" className="m-0 text-13 font-(--weight-section) text-ink">执行阶段</h2>
-              <span className="text-11 text-ink-muted">按服务端状态推导</span>
             </div>
             <ol className="m-0 flex min-w-0 list-none flex-col p-0">
               {stages.map((stage) => {

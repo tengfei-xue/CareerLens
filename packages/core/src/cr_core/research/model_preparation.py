@@ -105,8 +105,58 @@ def _relevance_terms(text: str) -> set[str]:
 
 # A document that is *about* Spring or Java mentions its own name on every page, so
 # that name alone says nothing about whether the excerpt answers a requirement.
-# Only these names are discounted; any other shared term still counts.
-_TOPIC_TERMS = frozenset(term for topic in TOPICS for term in tokenize(topic))
+# Only these names are discounted; any other shared term still counts. Multi-word
+# topics ("Spring Boot", "Next.js") contribute each of their tokens, otherwise
+# "boot" from a Spring sample README would read as independent support.
+# Product names that appear in role requirements but are not in the discovery
+# topic list. Their tokens are technology names too, so a sample-app README that
+# repeats one of them is not evidence for the requirement that names it.
+_TECHNOLOGY_NAMES = (
+    "Spring Boot",
+    "Spring Cloud",
+    "Spring MVC",
+    "MyBatis",
+    "PostgreSQL",
+    "MySQL",
+    "RocketMQ",
+    "RabbitMQ",
+    "Elasticsearch",
+    "MongoDB",
+)
+_TOPIC_TERMS = frozenset(
+    term for name in (*TOPICS, *_TECHNOLOGY_NAMES) for term in tokenize(name)
+)
+
+# Requirement wording that states how well a skill is known, not what the skill is.
+# Keeping them out of the term set lets a requirement such as "熟悉 Redis" be
+# recognised as being about the technology alone.
+_REQUIREMENT_FILLER = frozenset(
+    {
+        "熟悉",
+        "熟练",
+        "掌握",
+        "了解",
+        "具备",
+        "使用",
+        "能够",
+        "善于",
+        "经验",
+        "优先",
+        "能力",
+        "相关",
+        "以上",
+        "familiar",
+        "proficient",
+        "experience",
+        "knowledge",
+        "using",
+        "with",
+    }
+)
+
+
+def _requirement_terms(text: str) -> set[str]:
+    return _relevance_terms(text) - _REQUIREMENT_FILLER
 
 
 def _reference_supports_requirement(ref: EvidenceReference, requirement: str) -> bool:
@@ -119,15 +169,19 @@ def _reference_supports_requirement(ref: EvidenceReference, requirement: str) ->
     README mentioning "Spring" does not answer "explain IoC and AOP".
     """
 
-    requirement_terms = _relevance_terms(requirement)
+    requirement_terms = _requirement_terms(requirement)
+    if not requirement_terms:
+        return False
     shared = _relevance_terms(ref.text) & requirement_terms
     if not shared:
         return False
     if shared - _TOPIC_TERMS:
         return True
-    # The requirement itself may be nothing but the technology name ("Redis"), in
-    # which case a document on that topic is the best support available.
-    return len(requirement_terms) == 1
+    # A requirement that names nothing but technologies ("Redis", "Spring Boot")
+    # can only be supported by a document about that technology. As soon as the
+    # requirement asks for something more (index tuning, message idempotency),
+    # a document that merely mentions the name is not support.
+    return not (requirement_terms - _TOPIC_TERMS)
 
 
 def _shared_term_count(ref: EvidenceReference, requirement: str) -> int:

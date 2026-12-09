@@ -157,8 +157,6 @@ export default function SettingsPage() {
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-12 text-ink-muted">
               <span>界面语言</span>
               <span className="text-ink-secondary">简体中文</span>
-              <span aria-hidden="true">·</span>
-              <span>切换尚未开放</span>
             </span>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
               <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline underline-offset-3 hover:text-action hover:underline" href="/settings/account">账号与安全</Link>

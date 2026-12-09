@@ -170,7 +170,7 @@ export default function OverviewPage() {
           <div className="flex min-w-0 flex-col gap-6">
           <Card>
             <CardHeader title="待你处理" meta={lead ? `${waitingGroups.length} 项` : undefined} action={
-              lead ? <Link className={quietLink} href="/research/history">全部准备</Link> : undefined
+              lead ? <Link className={quietLink} href="/research/history">查看全部</Link> : undefined
             } />
             {lead ? (
               <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-4 px-5 pt-2 pb-4">

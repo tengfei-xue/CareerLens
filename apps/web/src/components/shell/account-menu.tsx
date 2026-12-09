@@ -57,7 +57,7 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
       ? "flex min-h-(--control-h) w-full cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-sidebar-ink hover:bg-sidebar-hover outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"
       : "flex min-h-(--control-h) cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-ink hover:bg-surface-muted outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"}>
       <span className="grid size-[28px] flex-none place-items-center rounded-pill bg-action-tint text-[13px] font-(--weight-section) text-action" aria-hidden="true"><Icon name="person" size={16} /></span>
-      {oidc ? null : <span className="min-w-0 flex-1 truncate text-13 font-semibold text-sidebar-ink max-lg:hidden">本机验收</span>}
+      {oidc ? null : <span className="min-w-0 flex-1 truncate text-13 font-semibold text-sidebar-ink max-lg:hidden">本机账户</span>}
       <Icon name="chevron" size={14} className="flex-none text-sidebar-muted max-lg:hidden" />
     </summary>
     <div className="absolute bottom-full left-0 z-35 mb-2 hidden w-52 rounded-control border border-line bg-paper p-2 shadow-(--shadow-float) group-open:block">

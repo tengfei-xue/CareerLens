@@ -284,7 +284,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
     <ConfirmDialog open={!!preview} title="调整练习日期" confirmLabel="确认更新安排" cancelLabel="保留当前安排" busy={busy} onClose={() => setPreview(null)} onConfirm={() => void applyPreview()}>
       <p className="m-0">练习进展已保存。下面是日期建议，确认后才会更新；已接受和手动调整的项目会保留。</p>
       {preview ? (
-        <dl className="m-0 mt-3 grid grid-cols-3 gap-2 rounded-[10px] bg-surface-muted px-3 py-2.5 text-12">
+        <dl className="m-0 mt-3 grid grid-cols-3 gap-2 rounded-[10px] border border-line bg-surface-muted px-3 py-2.5 text-12">
           <div><dt className="text-ink-muted">调整</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.changes.length} 项</dd></div>
           <div><dt className="text-ink-muted">未排入</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.unscheduled.length} 项</dd></div>
           <div><dt className="text-ink-muted">超时</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.conflicts.length} 天</dd></div>

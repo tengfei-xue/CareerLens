@@ -630,7 +630,7 @@ export default function PreparationScheduleWorkspace() {
       {plan ? (
         <>
           {plan.capacity && plan.capacity.used >= 450 ? (
-            <p className="m-0 p-3 px-4 text-ink-secondary bg-surface-muted text-14 leading-[1.7]" role="status">
+            <p className="m-0 rounded-card border border-line bg-surface-muted px-4 py-3 text-14 leading-[1.7] text-ink-secondary" role="status">
               练习安排已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
             </p>
           ) : null}
@@ -991,7 +991,7 @@ export default function PreparationScheduleWorkspace() {
                                 {config ? ` / ${config.weekly_minutes}` : ""} 分钟
                               </span>
                             </div>
-                            <ol className="m-0 mt-4 list-none overflow-hidden rounded-[12px] bg-surface-soft p-0">
+                            <ol className="m-0 mt-4 list-none overflow-hidden rounded-[12px] border border-line bg-surface-soft p-0">
                               {weekBoard.map(({ day, entries, suggested }) => {
                                 const dayMinutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (

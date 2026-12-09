@@ -399,7 +399,7 @@ export default function MemoryPage() {
                           <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">版本 {item.revision} · 确认于 {date(item.confirmed_at)}{item.expires_at ? ` · 到期 ${date(item.expires_at)}` : ""}</p>
                         </details>
                         {decision?.fact.id === item.id ? (
-                          <div className="mt-2 bg-danger-tint p-3 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" role="group" aria-label="确认资料变更">
+                          <div className="mt-2 rounded-card border border-danger/35 bg-danger-tint p-3 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" role="group" aria-label="确认资料变更">
                             <p className="m-0">{decision.action === "delete"
                               ? "这将永久删除当前背景的正文与原文片段。已有任务中的资料、报告和备份仍保留。"
                               : "失效后无法在新任务中选择这条背景。已确认的任务仍保留原资料。"}</p>

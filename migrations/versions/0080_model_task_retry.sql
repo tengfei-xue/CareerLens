@@ -88,8 +88,7 @@ BEGIN
             WHERE workspace_id=w AND task_id=t.id AND run_id=r.id AND published_at IS NULL)
        OR EXISTS (SELECT 1 FROM public.task_user_questions
             WHERE workspace_id=w AND task_id=t.id AND run_id=r.id AND submitted_at IS NULL)
-       OR EXISTS (SELECT 1 FROM public.research_reports
-            WHERE workspace_id=w AND task_id=t.id) THEN
+       THEN
         RAISE EXCEPTION 'model retry not safe' USING ERRCODE='23514';
     END IF;
 

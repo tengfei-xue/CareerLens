@@ -1352,7 +1352,10 @@ def claim_outbox(
               AND EXISTS (SELECT 1 FROM research_tasks owner_task
                   WHERE owner_task.workspace_id=research_outbox_events.workspace_id
                     AND owner_task.id=research_outbox_events.task_id
-                    AND owner_task.owner_id=:actor)
+                    AND owner_task.owner_id=:actor
+                    AND owner_task.status IN ('queued','running')
+                    AND NOT owner_task.pause_requested
+                    AND NOT owner_task.cancel_requested)
               AND ((published_at IS NULL
                     AND (claim_until IS NULL OR claim_until < now())
                     AND next_attempt_at <= now()
@@ -1393,6 +1396,8 @@ def claim_outbox(
             SET claim_owner=:owner,claim_until=now()+(:seconds * interval '1 second'),attempts=attempts+1
             WHERE workspace_id=:workspace AND id=:event
               AND (published_at IS NULL
+                   AND (claim_until IS NULL OR claim_until < now())
+                   AND next_attempt_at <= now()
                    OR ("""
                     + LOST_MODEL_MESSAGE_PREDICATE
                     + """))

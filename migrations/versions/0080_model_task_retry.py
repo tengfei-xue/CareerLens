@@ -33,6 +33,17 @@ def upgrade():
         execution_options={"no_parameters": True},
     )
 
+    consent_ready = connection.scalar(
+        text("SELECT pg_get_functiondef('public.cr_model_consent_ready()'::regprocedure)")
+    )
+    if consent_ready.count(down_revision) == 1:
+        connection.exec_driver_sql(
+            consent_ready.replace(down_revision, revision),
+            execution_options={"no_parameters": True},
+        )
+    elif consent_ready.count(revision) != 1:
+        raise RuntimeError("Unexpected consent readiness revision")
+
     resume = connection.scalar(
         text("SELECT pg_get_functiondef('public.cr_model_resume_ready()'::regprocedure)")
     )
@@ -48,17 +59,8 @@ def upgrade():
         resume[: match.start(2)] + digest + resume[match.end(2) :],
         execution_options={"no_parameters": True},
     )
-
-    consent_ready = connection.scalar(
-        text("SELECT pg_get_functiondef('public.cr_model_consent_ready()'::regprocedure)")
-    )
-    if consent_ready.count(down_revision) == 1:
-        connection.exec_driver_sql(
-            consent_ready.replace(down_revision, revision),
-            execution_options={"no_parameters": True},
-        )
-    elif consent_ready.count(revision) != 1:
-        raise RuntimeError("Unexpected consent readiness revision")
+    if connection.scalar(text("SELECT public.cr_model_consent_ready()")) is not True:
+        raise RuntimeError("Model task retry readiness did not converge")
 
 
 def downgrade():

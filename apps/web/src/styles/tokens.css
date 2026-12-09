@@ -22,10 +22,13 @@
   --color-ink: #1d1d1f;
   --color-ink-secondary: #48484d;
   --color-ink-muted: #6b6b70;
-  --color-line: #c8c8d6;
-  --color-line-quiet: #e2e2ea;
+  /* Borders carry the layout: at #c8c8d6 the card edge sat at 1.48:1 against
+     the canvas and read as a transparent block. These values keep the edge
+     quiet but visible (2.2:1 on canvas, 2.5:1 on paper). */
+  --color-line: #a2a2b8;
+  --color-line-quiet: #cfcfdd;
   --color-line-strong: #8f8fa6;
-  --color-hairline: #c8c8d6;
+  --color-hairline: #a2a2b8;
 
   /* Color — semantic states */
   --color-success: #1a6b47;

@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     migration_database_url: SecretStr | None = None
+    database_connect_timeout_seconds: int = Field(default=3, ge=1, le=30)
     redis_url: SecretStr
     s3_endpoint: str
     s3_access_key: SecretStr

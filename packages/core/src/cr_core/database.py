@@ -16,7 +16,10 @@ def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: in
         pool_pre_ping=True,
         pool_size=pool_size,
         max_overflow=max_overflow,
-        connect_args={"connect_timeout": 3, "options": "-c statement_timeout=3000 -c timezone=UTC"},
+        connect_args={
+            "connect_timeout": settings.database_connect_timeout_seconds,
+            "options": "-c statement_timeout=3000 -c timezone=UTC",
+        },
         hide_parameters=True,
     )
 

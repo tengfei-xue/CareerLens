@@ -25,81 +25,287 @@ class ResumeImportError(ValueError):
         super().__init__(code)
 
 
-_HEADINGS = {
-    "work": (
-        "工作经历",
-        "工作经验",
-        "实习经历",
-        "实习经验",
-        "实习实践",
-        "职业经历",
-        "任职经历",
-        "work experience",
-        "employment",
-        "experience",
+# Section kinds are inferred from whatever wording the resume uses; headings are never
+# matched against a fixed list. Unknown sections stay separate instead of being merged.
+_SECTION_SIGNALS = (
+    (
+        "learning",
+        ("教育", "学历", "求学", "学校", "大学", "学院", "培训", "进修", "education", "academic"),
     ),
-    "projects": (
-        "项目经历",
-        "项目经验",
-        "实践经历",
-        "个人项目",
-        "代表项目",
-        "重点项目",
-        "projects",
-        "project experience",
-        "portfolio",
+    ("projects", ("项目", "作品", "研发", "project", "portfolio", "research")),
+    (
+        "work",
+        (
+            "工作",
+            "实习",
+            "任职",
+            "就职",
+            "从业",
+            "履历",
+            "职业",
+            "实践",
+            "employment",
+            "experience",
+            "internship",
+        ),
     ),
-    "learning": (
-        "教育背景",
-        "教育经历",
-        "学习经历",
-        "培训经历",
-        "求学背景",
-        "学历背景",
-        "education",
-        "academic background",
-        "training",
+    (
+        "unassigned",
+        (
+            "技能",
+            "能力",
+            "掌握",
+            "证书",
+            "荣誉",
+            "获奖",
+            "语言",
+            "自我评价",
+            "个人简介",
+            "概况",
+            "summary",
+            "skills",
+            "profile",
+            "publications",
+            "awards",
+            "honors",
+            "certifications",
+            "languages",
+            "interests",
+        ),
     ),
-    "unassigned": (
-        "专业技能",
-        "技能补充",
-        "技能清单",
-        "技能",
-        "个人技能",
-        "职业技能",
-        "skills",
-        "technical skills",
-        "自我评价",
-        "个人简介",
-        "个人概况",
-        "summary",
-        "profile",
-    ),
-}
+)
+# A heading never contains these; they only appear in body text.
+_BODY_MARKERS = (
+    "地址",
+    "链接",
+    "网址",
+    "时间",
+    "地点",
+    "电话",
+    "邮箱",
+    "职责",
+    "内容",
+    "描述",
+    "要求",
+    "http",
+    "description",
+    "responsibilit",
+    "duties",
+    "address",
+    "link",
+    "url",
+    "email",
+    "phone",
+    "location",
+    "requirement",
+)
+_BULLETS = ("-", "*", "•", "·", "\uf06e", "▪", "●", "○", "◆")
+_DESCRIPTION_MARKERS = (
+    "项目描述",
+    "项目简介",
+    "项目介绍",
+    "工作内容",
+    "工作职责",
+    "主要工作",
+    "职责",
+    "描述",
+    "内容",
+)
 _PERIOD = re.compile(
     r"(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?\s*(?:至|到|[-–—~～])\s*(?:(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?|至今|现在|present|now)",
     re.I,
 )
+_PERIOD_ONLY = re.compile(rf"^\s*{_PERIOD.pattern}\s*$", re.I)
+_YEAR_TOKEN = re.compile(r"(?:19|20)\d{2}")
 _ENTRY_PARTS = re.compile(r"\s*[|｜·•]\s*")
+# A spaced dash separates company and role, but never a hyphenated name like "某大学-计算机科学".
+_DASH_PARTS = re.compile(r"\s+[-–—]\s+")
+_CJK = re.compile(r"[\u4e00-\u9fff]")
 _EDUCATION_SIGNAL = re.compile(
     r"(?:大学|学院|本科|专科|硕士|博士|研究生|学士|学位|university|college|bachelor|ph\.?d)",
     re.I,
 )
+_ROLE_SIGNAL = re.compile(
+    r"(?:工程师|开发|研发|实习|架构师|测试|运维|产品经理|项目经理|设计师|分析师|顾问|专员|主管|经理|"
+    r"engineer|developer|intern|architect|analyst|manager|designer|consultant)",
+    re.I,
+)
 
 
-def _heading(line: str) -> str:
+def _heading_text(line: str) -> str:
     value = line.strip(" #*_-：:\t")
     value = re.sub(r"^(?:\d{1,2}|[一二三四五六七八九十]+)\s*[./、)）:：-]+\s*", "", value)
-    return re.sub(r"\s+", " ", value).casefold()
+    return re.sub(r"\s+", " ", value)
 
 
-def _resume_section(line: str, sections: dict[str, str]) -> tuple[str, str] | None:
+def _heading_kind(line: str) -> str | None:
+    """Classify a heading by its own wording; unrecognized wording is not a heading."""
+    value = _heading_text(line)
+    if not value or len(value) > 24 or len(value.split()) > 4:
+        return None
+    folded = value.casefold()
+    if any(ch in value for ch in "。！？；，、") or any(
+        marker in folded for marker in _BODY_MARKERS
+    ):
+        return None
+    for kind, signals in _SECTION_SIGNALS:
+        if any(signal in folded for signal in signals):
+            return kind
+    return None
+
+
+def _next_nonblank_index(lines: list[str], index: int) -> int:
+    for candidate in range(index + 1, len(lines)):
+        if lines[candidate].strip():
+            return candidate
+    return -1
+
+
+def _structural_heading(
+    line: str, lines: list[str], index: int, *, allow_undated: bool, is_document_start: bool
+) -> bool:
+    """Any short standalone line that introduces a new entry is a section heading.
+
+    This keeps headings outside the built-in vocabulary from being merged into the
+    previous section; the reader can then reassign the group.
+    """
+    value = line.strip()
+    if not 2 <= len(value) <= 12 or not _CJK.search(value):
+        return False
+    # The first line of a resume is the candidate's name or a contact line, never a section.
+    if is_document_start:
+        return False
+    if any(ch in value for ch in "。！？；，、：:") or any(ch.isdigit() for ch in value):
+        return False
+    if any(ch in value for ch in "|｜-—·/") or value.startswith(_BULLETS):
+        return False
+    if any(marker in value.casefold() for marker in _BODY_MARKERS):
+        return False
+    following = _next_nonblank_index(lines, index)
+    if following < 0:
+        return False
+    next_line = lines[following].strip()
+    if len(next_line) <= 160 and _PERIOD.search(next_line):
+        return True
+    # Past the resume header an undated entry still proves a section title. The header
+    # itself is excluded so a name above a contact or stack line is never dropped.
+    return allow_undated and _starts_entry(next_line, lines, following)
+
+
+def _resume_section(
+    line: str,
+    lines: list[str],
+    index: int,
+    *,
+    allow_undated: bool = False,
+    is_document_start: bool = False,
+) -> tuple[str, str] | None:
     heading, *content = re.split(r"[:：]", line, maxsplit=1)
-    kind = sections.get(_heading(heading))
+    kind = _heading_kind(heading)
     if kind is not None:
         return kind, content[0].strip() if content else ""
-    full_heading = sections.get(_heading(line))
-    return (full_heading, "") if full_heading is not None else None
+    kind = _heading_kind(line)
+    if kind is not None:
+        return kind, ""
+    return (
+        ("unassigned", "")
+        if _structural_heading(
+            line,
+            lines,
+            index,
+            allow_undated=allow_undated,
+            is_document_start=is_document_start,
+        )
+        else None
+    )
+
+
+def _next_nonblank(lines: list[str], index: int) -> str:
+    for candidate in lines[index + 1 :]:
+        if candidate.strip():
+            return candidate.strip()
+    return ""
+
+
+def _title_like(line: str) -> bool:
+    return (
+        0 < len(line) <= 60
+        and bool(_CJK.search(line))
+        and ":" not in line
+        and "：" not in line
+        and not line.endswith(("。", "！", "？", ".", "!", "?"))
+        and not line.startswith(_BULLETS)
+    )
+
+
+def _label_like(line: str) -> bool:
+    """A short label that can own a period printed on the following line (CJK or Latin)."""
+    value = line.strip()
+    return (
+        0 < len(value) <= 80
+        and ":" not in value
+        and "：" not in value
+        and "@" not in value
+        and "http" not in value.casefold()
+        and not value.endswith(("。", "！", "？", ".", "!", "?"))
+        and not value.startswith(_BULLETS)
+    )
+
+
+def _tech_stack_like(line: str) -> bool:
+    """A CJK-free line of tool names (e.g. "Spring Cloud MySQL RabbitMQ")."""
+    value = line.strip()
+    if not 0 < len(value) <= 120 or _CJK.search(value):
+        return False
+    # A sentence ends a clause; a stack line is a list of bare tool names.
+    if any(ch in value for ch in ".,;:!?。，；：！？"):
+        return False
+    tokens = [token for token in re.split(r"[\s/+,&]+", value) if token]
+    if not tokens:
+        return False
+    named = sum(1 for token in tokens if token[0].isupper() or token[0].isdigit())
+    return named >= max(1, len(tokens) // 2) and bool(re.search(r"[A-Za-z]", value))
+
+
+def _starts_entry(line: str, lines: list[str], index: int) -> bool:
+    """An entry starts at a dated line, or a title followed by a stack/description line."""
+    if len(line) <= 160 and _PERIOD.search(line):
+        return True
+    following = _next_nonblank(lines, index)
+    if not following:
+        return False
+    if _title_like(line):
+        return _tech_stack_like(following) or any(
+            marker in following for marker in _DESCRIPTION_MARKERS
+        )
+    # Latin resumes title an entry with a few capitalized words; the stack line under it
+    # is what distinguishes it from a sentence.
+    value = line.strip()
+    return (
+        0 < len(value) <= 60
+        and len(value.split()) <= 8
+        and not _CJK.search(value)
+        and "@" not in value
+        and "|" not in value
+        and not re.search(r"\d{3,}", value)
+        and ":" not in value
+        and not value.endswith((".", "!", "?"))
+        and not value.startswith(_BULLETS)
+        and _tech_stack_like(following)
+    )
+
+
+def _infer_kind(text: str) -> str | None:
+    """For resumes without headings, infer a section from the entry's own content."""
+    if _EDUCATION_SIGNAL.search(text):
+        return "learning"
+    if any(marker in text for marker in ("项目描述", "项目访问地址", "项目地址", "项目简介")):
+        return "projects"
+    if any(marker in text for marker in ("工作职责", "工作内容")):
+        return "work"
+    if _PERIOD.search(text) and _ROLE_SIGNAL.search(text):
+        return "work"
+    return None
 
 
 def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int = 0) -> dict:
@@ -114,7 +320,6 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
         raise ResumeImportError("resume_no_text")
     if len(text) > MAX_TEXT_CHARS:
         raise ResumeImportError("resume_text_too_long")
-    sections = {label: kind for kind, labels in _HEADINGS.items() for label in labels}
     blocks: list[dict] = []
     current: list[str] = []
     kind = "unassigned"
@@ -133,8 +338,28 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             part, body = body[:end].strip(), body[end:].strip()
             if not part:
                 continue
-            first_line = part.splitlines()[0].lstrip("-*• ")
+            first_line = part.splitlines()[0].lstrip("".join(_BULLETS) + " \t")
             parts = _ENTRY_PARTS.split(first_line)
+            # Drop the period before splitting on dashes, otherwise the date range's own
+            # dashes ("2026.06 - 2026.09") look like company/role separators.
+            header_for_parts = first_line
+            header_period = _PERIOD.search(header_for_parts)
+            if header_period:
+                header_for_parts = (
+                    header_for_parts[: header_period.start()]
+                    + " "
+                    + header_for_parts[header_period.end() :]
+                ).strip()
+            dash_parts = _DASH_PARTS.split(header_for_parts)
+            dash_pair = False
+            if (
+                len(parts) == 1
+                and len(dash_parts) == 2
+                and entry_kind in {"work", "learning", "projects"}
+                and _ROLE_SIGNAL.search(dash_parts[1])
+            ):
+                parts = dash_parts
+                dash_pair = True
             period = _PERIOD.search(part)
             title = first_line
             organization = ""
@@ -158,8 +383,23 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
                 and _PERIOD.fullmatch(parts[0])
             ):
                 title = parts[1][:160]
+            elif (
+                entry_kind == "work"
+                and len(parts) == 2
+                and dash_pair
+                and not _PERIOD.search(parts[0])
+                and not _YEAR_TOKEN.search(parts[0])
+            ):
+                organization = parts[0][:160]
+                title = parts[1][:160]
             elif len(title) > 160:
                 title = "待核对内容"
+            if period and entry_kind in {"work", "learning", "projects"}:
+                # The period has its own field; keep it out of the title so the reader
+                # does not edit the same text twice.
+                without_period = title.replace(period.group(0), "").strip(" -–—|｜·")
+                if without_period:
+                    title = without_period[:160]
             blocks.append(
                 {
                     "id": str(uuid5(NAMESPACE_URL, f"resume:{digest}:{len(blocks)}:{part}")),
@@ -174,9 +414,17 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
                 raise ResumeImportError("resume_too_many_sections")
         current.clear()
 
-    for line in text.splitlines():
+    lines = text.splitlines()
+    first_content = next((candidate for candidate, value in enumerate(lines) if value.strip()), -1)
+    for index, line in enumerate(lines):
         line = line.strip()
-        matched_section = _resume_section(line, sections)
+        matched_section = _resume_section(
+            line,
+            lines,
+            index,
+            allow_undated=bool(current) or bool(blocks),
+            is_document_start=index == first_content,
+        )
         if matched_section:
             flush()
             kind, inline = matched_section
@@ -196,14 +444,25 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             if match and not basics[field] and len(match.group(1)) <= limit:
                 basics[field] = match.group(1)
         if not line:
-            if current and any(_PERIOD.search(item) for item in current[:2]):
-                if current[-1]:
-                    current.append("")
-            else:
-                flush()
+            # A blank line keeps paragraph flow inside an entry; a new entry is detected
+            # by its own heading or dated/titled first line, not by spacing.
+            if current and current[-1]:
+                current.append("")
             continue
         dated_header = len(line) <= 160 and _PERIOD.search(line)
+        # A period printed on its own line belongs to the title above it, not to a new entry.
+        if (
+            dated_header
+            and current
+            and _PERIOD_ONLY.match(line)
+            and not any(_PERIOD.search(item) for item in current)
+            and _label_like(current[0])
+        ):
+            current.append(line)
+            continue
         if dated_header and current:
+            flush()
+        elif current and _starts_entry(line, lines, index):
             flush()
         if not current:
             entry_kind = (
@@ -211,6 +470,8 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
                 if dated_header and kind == "unassigned" and _EDUCATION_SIGNAL.search(line)
                 else kind
             )
+            if entry_kind == "unassigned":
+                entry_kind = _infer_kind(line) or entry_kind
         current.append(line)
     flush()
     return {

@@ -120,6 +120,10 @@ _YEAR_TOKEN = re.compile(r"(?:19|20)\d{2}")
 _ENTRY_PARTS = re.compile(r"\s*[|｜·•]\s*")
 # A spaced dash separates company and role, but never a hyphenated name like "某大学-计算机科学".
 _DASH_PARTS = re.compile(r"\s+[-–—]\s+")
+# Resumes often write a school or employer and its role without spaces around the dash,
+# e.g. "河南科技学院-数据科学与大数据技术". Only a header with exactly two dash-free
+# CJK halves is treated as a pair; date ranges and "Acme-Java-Engineer" stay untouched.
+_CJK_DASH_PAIR = re.compile(r"([\u4e00-\u9fff][^-–—－]*)[-–—－]([^-–—－]*[\u4e00-\u9fff])")
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 _EDUCATION_SIGNAL = re.compile(
     r"(?:大学|学院|本科|专科|硕士|博士|研究生|学士|学位|university|college|bachelor|ph\.?d)",
@@ -380,6 +384,14 @@ def _infer_target(blocks: list[dict]) -> str:
     return ""
 
 
+def _needs_review(block: dict) -> bool:
+    """Only entries the parser could not place or name need the reader's decision."""
+    if block["section"] == "unassigned":
+        return True
+    title = block["title"].strip()
+    return not title or title == "待核对内容" or not block["description"].strip()
+
+
 def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int = 0) -> dict:
     text = unicodedata.normalize("NFC", text.replace("\r\n", "\n").replace("\r", "\n"))
     text = "".join(
@@ -446,10 +458,22 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             ):
                 parts = dash_parts
                 dash_pair = True
+            cjk_pair: tuple[str, str] | None = None
+            if len(parts) == 1 and not dash_pair and entry_kind in {"work", "learning"}:
+                pair = _CJK_DASH_PAIR.fullmatch(header_for_parts.strip())
+                if pair is not None:
+                    left = pair.group(1).strip()
+                    right = re.sub(r"\s+", " ", pair.group(2)).strip()
+                    if entry_kind == "learning" and _EDUCATION_SIGNAL.search(left):
+                        cjk_pair = (left, right)
+                    elif entry_kind == "work" and _ROLE_SIGNAL.search(right):
+                        cjk_pair = (left, right)
             period = _PERIOD.search(part)
             title = first_line
             organization = ""
-            if (
+            if cjk_pair is not None:
+                organization, title = cjk_pair[0][:160], cjk_pair[1][:160]
+            elif (
                 entry_kind in {"work", "learning", "projects"}
                 and len(parts) == 3
                 and _PERIOD.fullmatch(parts[2])
@@ -575,7 +599,8 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
         "text": text,
         "basics": basics,
         "entries": blocks,
-        "warnings": (["pages_without_text"] if blank_pages else []) + ["review_required"],
+        "warnings": (["pages_without_text"] if blank_pages else [])
+        + (["review_required"] if any(_needs_review(block) for block in blocks) else []),
     }
 
 

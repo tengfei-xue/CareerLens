@@ -57,15 +57,41 @@ function optionalText(value: unknown): string {
   return value === undefined || value === null ? "" : text(value);
 }
 
+const SCHOOL = /(大学|学院|学校|中学|高中|职业技术|职业学院)/;
+
+function splitLegacyEducation(entry: ProfileEntry): ProfileEntry {
+  if (entry.organization.trim()) return entry;
+  const match = /^(.{2,80}?)\s*[-–—]\s*(.{1,120})$/.exec(entry.title);
+  if (!match || !SCHOOL.test(match[1]!)) return entry;
+  return { ...entry, organization: match[1]!.trim(), title: match[2]!.trim() };
+}
+
+function stripRepeatedHeader(entry: ProfileEntry): ProfileEntry {
+  const lines = entry.description.split("\n");
+  if (!lines.length) return entry;
+  const compact = (value: string) => value.replace(/\s+/g, "").replace(/[·|｜\-–—]/g, "");
+  const parts = [entry.organization, entry.title, entry.period].map((value) => value.trim()).filter(Boolean);
+  if (!parts.length) return entry;
+  const candidates = new Set<string>([
+    compact(parts.join("")),
+    compact([entry.organization, entry.title].filter(Boolean).join("")),
+    compact([entry.title, entry.period].filter(Boolean).join("")),
+    compact(entry.title),
+  ]);
+  if (!candidates.has(compact(lines[0]!.trim()))) return entry;
+  const description = lines.slice(1).join("\n").trim();
+  return description ? { ...entry, description } : entry;
+}
+
 function entry(value: unknown): ProfileEntry {
   const data = record(value);
-  return {
+  return stripRepeatedHeader(splitLegacyEducation({
     id: text(data.id),
     title: text(data.title),
     organization: optionalText(data.organization),
     period: optionalText(data.period),
     description: text(data.description),
-  };
+  }));
 }
 
 function profile(value: unknown): PersonalProfile {

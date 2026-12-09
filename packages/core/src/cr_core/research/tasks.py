@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from cr_core.research.planning import execution_plan
@@ -33,6 +33,21 @@ class FencedRunError(ResearchTaskError):
 
 MAX_RECOVERY_DELIVERIES = 5
 MAX_MANUAL_RETRIES = 2
+# Only failures that prove the request produced no usable side effect, or that
+# rejected a model output before publication, may be replayed by hand. Unknown
+# outcomes, consumed permits and consumed calls are deliberately absent.
+MODEL_RETRY_ERROR_CODES = frozenset(
+    {
+        "model_config_mismatch",
+        "model_binding_mismatch",
+        "model_payload_mismatch",
+        "model_output_rejected",
+        "model_quote_mismatch",
+        "model_claim_invalid",
+        "model_reference_rejected",
+        "model_extract_mismatch",
+    }
+)
 LOST_MODEL_MESSAGE_AFTER_SECONDS = 300
 # A reconciling task whose model call ended UNKNOWN can never be resumed: the
 # provider result is lost and the budget is already blocked. Without a sweep it
@@ -369,11 +384,22 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
         result["delivery_recovery"] = None
     result["retry_available"] = bool(
         row["status"] == row["run_status"] == "failed"
-        and row["error_code"] == "worker_lost"
-        and row["input_schema"] == "profile-plan-v1"
-        and row["graph_version"] == "research-v1"
-        and not row["task_model"]
-        and not row["run_model"]
+        and (
+            (
+                row["error_code"] == "worker_lost"
+                and row["input_schema"] == "profile-plan-v1"
+                and row["graph_version"] == "research-v1"
+                and not row["task_model"]
+                and not row["run_model"]
+            )
+            or (
+                row["error_code"] in MODEL_RETRY_ERROR_CODES
+                and row["input_schema"] == "profile-plan-v2"
+                and row["graph_version"] == "research-model-v2"
+                and row["task_model"]
+                and row["run_model"]
+            )
+        )
         and not row["retry_report"]
         and not row["retry_operation"]
         and not row["retry_pending_outbox"]
@@ -395,7 +421,7 @@ def retry_failed_task(
     expected_run_id: UUID,
     request_id: UUID,
 ) -> dict:
-    """Create an immutable child run for an owner-bound, retryable worker loss."""
+    """Create an immutable child run for an owner-bound, retryable failure."""
     if type(expected_version) is not int or expected_version < 1:
         raise ResearchTaskError("invalid_task_version")
     if not isinstance(expected_run_id, UUID) or not isinstance(request_id, UUID):
@@ -443,6 +469,22 @@ def retry_failed_task(
             raise ResearchTaskError("task_version_conflict")
         if row.current_run_id != expected_run_id or row.run_id != expected_run_id:
             raise ResearchTaskError("task_run_conflict")
+        is_v2 = (
+            row.input_snapshot.get("schema_version") == "profile-plan-v2"
+            or row.graph_version == "research-model-v2"
+            or bool(row.task_model)
+            or bool(row.run_model)
+        )
+        if is_v2:
+            return _retry_failed_model_task(
+                session,
+                identity,
+                task_id,
+                row,
+                expected_version=expected_version,
+                expected_run_id=expected_run_id,
+                request_id=request_id,
+            )
         if (
             row.status != "failed"
             or row.run_status != "failed"
@@ -614,7 +656,62 @@ def retry_failed_task(
         return receipt
 
 
+def _retry_failed_model_task(
+    session,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    row,
+    *,
+    expected_version: int,
+    expected_run_id: UUID,
+    request_id: UUID,
+) -> dict:
+    """Copy the parent v2 authorization onto a new run in one SQL transaction."""
+    if row.error_code not in MODEL_RETRY_ERROR_CODES:
+        raise ResearchTaskError("task_retry_not_allowed")
+    if (
+        row.status != "failed"
+        or row.run_status != "failed"
+        or row.input_snapshot.get("schema_version") != "profile-plan-v2"
+        or row.graph_version != "research-model-v2"
+        or not row.task_model
+        or not row.run_model
+        or row.cancel_requested
+        or row.pause_requested
+        or not _confirmed_profile_plan(row.input_snapshot)
+    ):
+        raise ResearchTaskError("task_retry_not_allowed")
+    try:
+        receipt = session.execute(
+            text("SELECT public.cr_model_retry_task(:task,:version,:run,:request)"),
+            {
+                "task": task_id,
+                "version": expected_version,
+                "run": expected_run_id,
+                "request": request_id,
+            },
+        ).scalar_one()
+    except DBAPIError as exc:
+        sqlstate = getattr(exc.orig, "sqlstate", None)
+        diag = getattr(exc.orig, "diag", None)
+        message = str(getattr(diag, "message_primary", None) or exc.orig)
+        if sqlstate == "P0409":
+            raise ResearchTaskError("task_version_conflict") from None
+        if sqlstate == "P0404":
+            raise ResearchTaskError("task_not_found") from None
+        if "model retry limit" in message:
+            raise ResearchTaskError("task_retry_limit") from None
+        if "model retry answers required" in message:
+            raise ResearchTaskError("interaction_answers_required") from None
+        if "model retry request conflict" in message:
+            raise ResearchTaskError("retry_request_conflict") from None
+        raise ResearchTaskError("task_retry_not_allowed") from None
+    return {key: receipt[key] for key in ("task_id", "run_id", "generation", "version")}
+
+
 def _confirmed_profile_plan(snapshot: dict) -> bool:
+    if snapshot.get("schema_version") == "profile-plan-v2":
+        return snapshot.get("plan", {}).get("status") == "confirmed"
     try:
         return execution_plan(snapshot) is not None
     except ValueError:

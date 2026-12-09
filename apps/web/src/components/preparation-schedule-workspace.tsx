@@ -582,7 +582,7 @@ export default function PreparationScheduleWorkspace() {
                   {roleLoading ? "正在核对岗位…" : "自动排进本周"}
                 </Button>
               ) : null}
-              <Button variant="secondary" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
+              <Button variant="quiet" size="sm" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
                 可投入时间
               </Button>
             </div>
@@ -1026,7 +1026,7 @@ export default function PreparationScheduleWorkspace() {
                               })}
                             </ol>
                           </div>
-                          <div className="mt-5 flex min-w-0 flex-col border-t border-line-quiet pt-4">
+                          <div className="mt-6 flex min-w-0 flex-col border-t border-line pt-5">
                             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                                 <h3 className="m-0 text-14 font-(--weight-section) text-ink">还没排时间</h3>

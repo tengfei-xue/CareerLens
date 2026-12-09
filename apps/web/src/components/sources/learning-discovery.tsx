@@ -278,7 +278,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       <Button type="button" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
         {loading && context ? "正在查找…" : "查找资料"}</Button>
     </div> : null}
-    {roles && roles.length > 0 ? <p className="m-0 text-12 text-ink-muted">只向 GitHub 发送所选技术关键词，不发送简历或岗位原文。</p> : null}
     {error ? <ErrorNotice title="学习资料暂不可读" actions={<Button variant="secondary" type="button" className={LINK_ACTION}
       onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
       {currentContext && topic ? "重新查找" : "重新读取"}</Button>}>{error}</ErrorNotice> : null}

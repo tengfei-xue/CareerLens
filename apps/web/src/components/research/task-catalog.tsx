@@ -216,8 +216,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         ] : undefined}
         actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">开始准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
-      <form className="min-w-0" onSubmit={search}>
-        <Toolbar className="mb-0 flex-wrap items-center gap-2 rounded-card border border-line bg-paper p-2.5 max-md:items-stretch">
+      <form className="min-w-0 border-b border-line pb-3" onSubmit={search}>
+        <Toolbar className="mb-0 flex-wrap items-center gap-2 max-md:items-stretch">
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索准备进度"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
@@ -412,14 +412,14 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           })() : null}
           </li>;
         })}</ul> : null}
-        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks) > 0 || cursor ? <div className="flex flex-wrap items-center gap-4 border-t border-line-quiet py-3">
-          <Button variant="secondary" size="sm" type="button" disabled={loading} onClick={() => {
+        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks) > 0 || cursor ? <div className="border-t border-line-quiet px-5 py-2">
+          <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => {
             const more = resultsOnly ? allResultGroups.length > resultGroups.length : hiddenTasks > 0;
             if (more) setExpanded(true);
             else if (cursor) void load(cursor);
           }}>
             {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早报告" : "显示更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
-          </Button>
+          </button>
         </div> : null}
       </Surface>
       </div>

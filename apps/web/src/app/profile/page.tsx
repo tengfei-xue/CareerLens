@@ -175,7 +175,7 @@ export default function ProfilePage({ searchParams }: {
           </div> : null}
           {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取简历与经历…" /></Surface> : null}
           {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
-            <h2 id="profile-experiences" className="sr-only">简历与经历</h2>
+            <h2 id="profile-experiences" className="sr-only">工作、项目与教育经历</h2>
             <div className="flex min-w-0 flex-col">
               {sections.map((group) => {
                 const list = draft?.[group.id] ?? [];
@@ -197,7 +197,10 @@ export default function ProfilePage({ searchParams }: {
                           <Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item, group.id)}>删除</Button>
                         </div>
                       </div>
-                      <p className="m-0 mt-1.5 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{item.description || "尚未填写经历描述"}</p>
+                      <div className="m-0 mt-1.5 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
+                        {(item.description || "尚未填写经历描述").split("\n").filter((line) => line.trim()).map((line, index) =>
+                          <p key={index} className={`m-0 ${/^[0〇①-⑳]/.test(line.trim()) || /^[0-9]+[.、]/.test(line.trim()) ? "mt-1.5" : ""}`}>{line.trim()}</p>)}
+                      </div>
                     </article>)}</div>}
                 </section>;
               })}
@@ -216,7 +219,18 @@ export default function ProfilePage({ searchParams }: {
             <dt className="text-12 text-ink-muted">求职方向</dt>
             <dd className="m-0 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</dd>
             <dt className="text-12 text-ink-muted">职业概况</dt>
-            <dd className="m-0 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{draft?.basics.summary || "尚未填写"}</dd>
+            <dd className="m-0 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
+              {draft?.basics.summary
+                ? draft.basics.summary.length > 220
+                  ? <details>
+                    <summary className="w-fit cursor-pointer list-none text-12 text-action marker:content-none hover:underline [&::-webkit-details-marker]:hidden">
+                      查看职业概况
+                    </summary>
+                    <p className="m-0 mt-1.5 whitespace-pre-line">{draft.basics.summary}</p>
+                  </details>
+                  : <p className="m-0 whitespace-pre-line">{draft.basics.summary}</p>
+                : "尚未填写"}
+            </dd>
           </dl>
           {changes.length ? <details className="mt-4 border-t border-line pt-3">
             <summary className="w-fit cursor-pointer list-none text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">最近更新 · {changes.length} 次</summary>

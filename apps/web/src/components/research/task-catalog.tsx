@@ -134,18 +134,39 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     busy.current = true; setLoading(true); setError(null);
     if (!next) { setRows([]); setCursor(null); }
     try {
-      const page = await fetchTaskCatalog({
-        resultsOnly, query: appliedQuery, status, roleId,
-        taskKind: taskKind as CatalogItem["task_kind"] | "",
-        deliverable: deliverable as PreparationDeliverable | "",
-        dateFrom, dateTo, timezone, cursor: next, signal: abort.signal,
-      });
-      if (current !== generation.current) return;
-      setRows((previous) => {
-        const items = next ? [...previous, ...page.items] : page.items;
-        return [...new Map(items.map((item) => [item.task_id, item])).values()];
-      });
-      setCursor(page.next_cursor);
+      if (!next && resultsOnly) {
+        // 报告按岗位合并版本；分页会把同一岗位拆到多页，底部再出现一个“加载更早”，
+        // 与组内“查看 N 个版本”争夺同一件事。报告页一次取完，版本只由组内展开控制。
+        const collected: CatalogItem[] = [];
+        let pageCursor: string | undefined;
+        for (let page = 0; page < 5; page += 1) {
+          const result = await fetchTaskCatalog({
+            resultsOnly, query: appliedQuery, status, roleId,
+            taskKind: taskKind as CatalogItem["task_kind"] | "",
+            deliverable: deliverable as PreparationDeliverable | "",
+            dateFrom, dateTo, timezone, cursor: pageCursor, signal: abort.signal,
+          });
+          if (current !== generation.current) return;
+          collected.push(...result.items);
+          pageCursor = result.next_cursor ?? undefined;
+          if (!pageCursor) break;
+        }
+        setRows([...new Map(collected.map((item) => [item.task_id, item])).values()]);
+        setCursor(pageCursor ?? null);
+      } else {
+        const page = await fetchTaskCatalog({
+          resultsOnly, query: appliedQuery, status, roleId,
+          taskKind: taskKind as CatalogItem["task_kind"] | "",
+          deliverable: deliverable as PreparationDeliverable | "",
+          dateFrom, dateTo, timezone, cursor: next, signal: abort.signal,
+        });
+        if (current !== generation.current) return;
+        setRows((previous) => {
+          const items = next ? [...previous, ...page.items] : page.items;
+          return [...new Map(items.map((item) => [item.task_id, item])).values()];
+        });
+        setCursor(page.next_cursor);
+      }
     } catch {
       if (current === generation.current && !abort.signal.aborted) setError("暂时无法读取记录，请检查连接后重试。");
     } finally {
@@ -348,7 +369,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       return next;
                     })}>
                     <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    {open ? "收起更早版本" : `另有 ${group.length - 1} 份更早版本`}
+                    {open ? "收起版本" : `查看 ${group.length} 个版本`}
                   </button>
                   {open ? <ul className="m-0 list-none pb-2">
                     {group.slice(1).map((row) => {
@@ -408,7 +429,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   return next;
                 })}>
                 <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                {open ? "收起历史记录" : `另有 ${group.length - 1} 次历史记录`}
+                {open ? "收起记录" : `查看 ${group.length} 次记录`}
               </button>
               {open ? <ul className="m-0 list-none pb-2">
                 {group.slice(1).map((row) => {
@@ -427,13 +448,17 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           })() : null}
           </li>;
         })}</ul> : null}
-        {(resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks) > 0 || cursor ? <div className="border-t border-line-quiet px-5 py-2">
+        {!resultsOnly && (hiddenTasks > 0 || cursor) ? <div className="border-t border-line-quiet px-5 py-2">
           <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => {
-            const more = resultsOnly ? allResultGroups.length > resultGroups.length : hiddenTasks > 0;
-            if (more) setExpanded(true);
+            if (hiddenTasks > 0) setExpanded(true);
             else if (cursor) void load(cursor);
           }}>
-            {loading ? "正在加载…" : cursor ? (resultsOnly ? "加载更早报告" : "显示更多") : `显示其余 ${resultsOnly ? allResultGroups.length - resultGroups.length : hiddenTasks} 条`}
+            {loading ? "正在加载…"
+              : cursor && hiddenTasks > 0
+                ? "继续加载"
+                : cursor
+                  ? "加载更早的记录"
+                  : `显示其余 ${hiddenTasks} 条`}
           </button>
         </div> : null}
       </Surface>

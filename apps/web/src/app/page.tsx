@@ -142,7 +142,7 @@ export default function OverviewPage() {
     : 0;
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[920px] flex-1 flex-col gap-9 pb-16">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-7 pb-16">
       <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
@@ -159,10 +159,13 @@ export default function OverviewPage() {
 
       {overview ? (
         <>
-          <section className="min-w-0 rounded-card border border-line bg-paper px-5 shadow-card">
+          <section className="min-w-0 rounded-card border-l-3 border-l-action bg-action-tint/45 px-5">
             <div className="flex items-baseline justify-between gap-4 pb-1.5">
-              <h2 className="m-0 pt-4 text-15 font-(--weight-section) text-ink">需要你处理</h2>
-              {waitingGroups.length ? <Link className={quietLink} href="/research/history">全部 {waitingGroups.length} 项</Link> : null}
+              <h2 className="m-0 flex items-baseline gap-2 pt-4 text-15 font-(--weight-section) text-ink">
+                需要你处理
+                {waitingGroups.length ? <span className="text-12 font-normal tabular-nums text-ink-muted">{waitingGroups.length} 项</span> : null}
+              </h2>
+              {waitingGroups.length ? <Link className={quietLink} href="/research/history">查看全部</Link> : null}
             </div>
             {waitingGroups.length ? (
               <ul className="m-0 list-none border-t border-line p-0">
@@ -184,8 +187,10 @@ export default function OverviewPage() {
             ) : <p className="m-0 border-t border-line py-3 text-13 text-ink-secondary">现在没有等你处理的事项。</p>}
           </section>
 
-          <section className="min-w-0 border-t border-line pt-7">
-            <div className="flex items-baseline justify-between gap-4 pb-2">
+          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+          <div className="flex min-w-0 flex-col gap-6">
+          <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
+            <div className="flex items-baseline justify-between gap-4 px-5 pt-4 pb-1.5">
               <h2 className="m-0 text-15 font-(--weight-section) text-ink">今天的练习</h2>
               <Link className={quietLink} href="/preparation">打开每日练习</Link>
             </div>
@@ -217,7 +222,7 @@ export default function OverviewPage() {
           </section>
 
           {blocked.length ? (
-            <details className="min-w-0 border-t border-line pt-4">
+            <details className="min-w-0 rounded-card border border-line-quiet bg-surface-row px-5 py-2">
               <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
                 <span className="text-13 font-(--weight-section) text-ink">没有返回结果的准备</span>
                 <span className="text-12 tabular-nums text-ink-muted">{blocked.length} 项</span>
@@ -235,30 +240,36 @@ export default function OverviewPage() {
               </ul>
             </details>
           ) : null}
+          </div>
 
-          <section className="min-w-0 border-t border-line pt-7">
-            <div className="flex items-baseline justify-between gap-4 pb-2">
+          <aside className="min-w-0 rounded-card border border-line-quiet bg-paper">
+            <div className="flex items-baseline justify-between gap-4 px-5 pt-4 pb-2">
               <h2 className="m-0 text-15 font-(--weight-section) text-ink">最近的报告</h2>
               <Link className={quietLink} href="/results">查看全部</Link>
             </div>
             {resultGroups.length ? (
-              <ul className="m-0 list-none border-t border-line p-0">
+              <ul className="m-0 list-none border-t border-line-quiet p-0">
                 {resultGroups.slice(0, 5).map((group) => {
                   const latest = group.rows[0]!;
                   return (
                     <li key={group.goal} className="border-b border-line-quiet">
-                      <Link className="flex min-w-0 items-baseline gap-x-4 py-3 no-underline hover:text-action" href={`/research/${latest.task_id}/report`}>
-                        <span className="min-w-0 flex-1 text-14 text-ink">{goalSubject(group.goal)}</span>
-                        {group.rows.length > 1 ? <span className="flex-none text-11 tabular-nums text-ink-muted">{group.rows.length} 版</span> : null}
-                        <span className="flex-none text-12 tabular-nums text-ink-muted">{when(latest.updated_at)}</span>
-                        <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
+                      <Link className="flex min-w-0 items-start gap-x-3 px-5 py-3 no-underline hover:text-action" href={`/research/${latest.task_id}/report`}>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-14 leading-[1.4] text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
+                          <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
+                            {group.rows.length > 1 ? <span>{group.rows.length} 版</span> : null}
+                            <span>{when(latest.updated_at)}</span>
+                          </span>
+                        </span>
+                        <Icon name="chevron" size={12} className="mt-1 flex-none text-ink-muted" />
                       </Link>
                     </li>
                   );
                 })}
               </ul>
-            ) : <p className="m-0 border-t border-line py-3 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
-          </section>
+            ) : <p className="m-0 border-t border-line-quiet px-5 py-3 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
+          </aside>
+          </div>
         </>
       ) : null}
     </div>

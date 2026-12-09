@@ -3,7 +3,7 @@ from sqlalchemy.engine import make_url
 
 from cr_core.config import Settings
 
-BASELINE_REVISION = "0079_model_deadline_600"
+BASELINE_REVISION = "0080_model_task_retry"
 
 
 def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: int = 5) -> Engine:

@@ -352,6 +352,8 @@ export type PreparationDraftSummary = {
   created_at: string;
 };
 
+export type PreparationDraftGroup = PreparationDraftSummary & { count: number };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256 = /^[a-f0-9]{64}$/;
 const DELIVERABLES = new Set(["gap_report", "skill_recommendations", "interview_checklist"]);
@@ -501,6 +503,19 @@ export async function fetchPreparationDrafts(): Promise<PreparationDraftSummary[
     ids.add(data.id);
     return { id: data.id, role_title: data.role_title, created_at: data.created_at };
   });
+}
+
+// 草案列表按创建时间倒序返回；同一岗位的旧草案只保留最新一条，
+// 否则历史页会出现多条标题、入口完全相同的记录。
+export function latestDraftsByRole(drafts: PreparationDraftSummary[]): PreparationDraftGroup[] {
+  const groups = new Map<string, PreparationDraftGroup>();
+  for (const draft of drafts) {
+    const key = draft.role_title.trim();
+    const existing = groups.get(key);
+    if (existing) existing.count += 1;
+    else groups.set(key, { ...draft, count: 1 });
+  }
+  return [...groups.values()];
 }
 
 const REQUIREMENT_DECISION_STATUSES = ["has_experience", "no_experience", "unsure"];

@@ -82,6 +82,7 @@ def run_dispatch_loop(
     if not identities:
         raise RuntimeError("At least one dispatcher target is required")
     next_recovery_scan = {identity: 0.0 for identity in identities}
+    next_reconciling_scan = {identity: 0.0 for identity in identities}
     next_learning_scan = dict.fromkeys(identities, 0.0)
     target_index = 0
     while not stop_event.is_set():
@@ -94,10 +95,14 @@ def run_dispatch_loop(
             if enable_recovery and now >= next_recovery_scan[identity]:
                 next_recovery_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
                 schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
+            if now >= next_reconciling_scan[identity]:
+                next_reconciling_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
                 # A reconciling run whose model result is UNKNOWN and which has
                 # no publication can never produce a report. Sweep it here so a
                 # failed model call ends the task instead of blocking the task
-                # list until someone opens the manual recovery page.
+                # list until someone opens the manual recovery page. This is a
+                # bounded terminal transition, not delivery replay, so it must
+                # not depend on the delivery-recovery switch.
                 closed = close_abandoned_reconciling_tasks(
                     engine, identity, limit=RECOVERY_SCAN_LIMIT
                 )

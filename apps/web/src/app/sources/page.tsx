@@ -13,7 +13,6 @@ import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
 import { fetchTaskCatalog } from "../../lib/task-catalog";
 import { Button } from "../../components/ui/shadcn";
-import SourceCatalog from "./source-catalog";
 
 type SourceRow = {
   key: string;
@@ -173,9 +172,6 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         </aside>
       </div>
 
-      <div className="mt-6 border-t border-line pt-1">
-        <SourceCatalog />
-      </div>
     </div>
   );
 }

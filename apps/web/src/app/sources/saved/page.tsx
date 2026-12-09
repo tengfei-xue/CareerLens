@@ -244,8 +244,8 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     </Toolbar>
     <p className="m-0 min-h-[22px] text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
-    <section className="flex min-w-0 flex-1 flex-col border-t border-line bg-paper" aria-label="我的收藏" aria-busy={loading}>
-      <div className="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
+    <section className="flex min-w-0 flex-col border-t border-line" aria-label="我的收藏" aria-busy={loading}>
+      <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
         {page?.items.length ? <>
           <div className={BATCH_TOOLBAR}>
@@ -270,7 +270,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <div className="flex flex-1 items-center"><EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState></div> : <div className="min-w-0 max-w-[56ch] py-8">
+        </EmptyState></div> : <div className="mx-auto w-full max-w-[52ch] px-6 py-12">
           <h2 className="m-0 text-18 leading-[1.35] font-(--weight-section) tracking-[-0.015em] text-ink">还没有收藏的资料</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">

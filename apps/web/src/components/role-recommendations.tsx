@@ -18,6 +18,16 @@ const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-su
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
 const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2.5 border-b border-line-quiet py-4 max-md:grid-cols-[minmax(0,1fr)] max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
+const SKILL_LABELS: Record<string, string> = {
+  python: "Python", javascript: "JavaScript", java: "Java", typescript: "TypeScript",
+  kubernetes: "Kubernetes", postgresql: "PostgreSQL", mysql: "MySQL", redis: "Redis",
+  docker: "Docker", react: "React", nodejs: "Node.js", golang: "Go", cpp: "C++",
+  csharp: "C#", dotnet: ".NET", fastapi: "FastAPI", django: "Django", flask: "Flask", spring: "Spring",
+};
+
+function skillLabel(skill: string): string {
+  return SKILL_LABELS[skill.toLowerCase()] ?? skill;
+}
 
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
@@ -391,7 +401,7 @@ export default function RoleRecommendations({
             </div>
             <div className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-ink-muted">
               {item.recommendation_reason
-                ? <span className="text-action-text">与你的 {item.recommendation_reason.skill} 方向相关</span>
+                ? <span className="text-action-text">岗位要求提到 {skillLabel(item.recommendation_reason.skill)}，你的经历里也有</span>
                 : <span>来自牛客推荐</span>}
               <span>牛客 · {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</span>
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>

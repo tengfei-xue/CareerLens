@@ -213,7 +213,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </div> : null} />
     <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
-    {!loading && loadError === "missing_role" ? <div className="flex min-w-0 flex-1 flex-col gap-5">
+    {!loading && loadError === "missing_role" ? <div className="grid min-w-0 flex-1 items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <Surface labelledBy="setup-pick-role" className="min-w-0">
         <SurfaceHead id="setup-pick-role" title="选择一个目标岗位"
           action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
@@ -228,14 +228,28 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           </li>)}
         </ul> : null}
         {activeRoles.length > 6 && !showAllRoles ? <div className="py-3"><Button variant="link" size="sm" type="button" onClick={() => setShowAllRoles(true)}>展开全部 {activeRoles.length} 个岗位</Button></div> : null}
-        {roleChoices && !activeRoles.length ? <div className="grid gap-x-10 gap-y-5 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
-          <div className="max-w-[54ch]">
-            <h2 className="m-0 text-16 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink">先保存一个目标岗位</h2>
-            <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">岗位要求是这次准备的依据。保存后，系统会把它拆成一条条要求，与你的个人背景逐条对照。</p>
-          </div>
-          <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
-        </div> : null}
       </Surface>
+      <aside className="flex min-w-0 flex-col gap-4 border-t border-line pt-5 lg:border-t-0 lg:border-l lg:border-line lg:pl-7 lg:pt-0" aria-labelledby="setup-next-heading">
+        <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="setup-next-heading">选好岗位之后</h2>
+        <ol className="m-0 grid list-none gap-3 p-0">
+          {[
+            ["对照岗位要求", "系统把岗位要求拆成条目，逐条对照你的个人背景。"],
+            ["选择本次产出", "默认给出岗位差距报告和面试检查清单，可按需增减。"],
+            ["确认后开始", "方案生成后先给你审阅，确认才会真正执行。"],
+          ].map(([title, detail], index) => <li className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-3" key={title}>
+            <span className="mt-0.5 text-12 tabular-nums text-ink-muted">{index + 1}.</span>
+            <span className="min-w-0">
+              <strong className="block text-13 font-(--weight-control) text-ink">{title}</strong>
+              <span className="mt-0.5 block text-12 leading-[1.6] text-ink-secondary">{detail}</span>
+            </span>
+          </li>)}
+        </ol>
+        <div className="mt-auto border-t border-line-quiet pt-4">
+          <Button variant={activeRoles.length ? "secondary" : undefined} className="w-full justify-center" asChild>
+            <Link href="/roles">{activeRoles.length ? "添加或管理目标岗位" : "添加目标岗位"}</Link>
+          </Button>
+        </div>
+      </aside>
     </div> : null}
     {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}

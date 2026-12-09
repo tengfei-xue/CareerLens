@@ -34,7 +34,7 @@ function failureMessage(error: unknown): string {
 export default function RecoveryWorkspace({ taskId }: { taskId: string }) {
   const validId = normalizeTaskId(taskId);
   if (!validId) return <div className={FLOW}><PageHeader title="任务恢复" />
-    <ErrorNotice title="这个链接打不开">链接里的任务编号不完整。请回到<Link href="/research/history">准备进度</Link>重新打开。</ErrorNotice></div>;
+    <ErrorNotice title="这个链接打不开">链接里的任务编号不完整。请回到<Link href="/research/history">准备记录</Link>重新打开。</ErrorNotice></div>;
   return <RecoveryDetail key={validId} taskId={validId} />;
 }
 
@@ -87,12 +87,12 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
           <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />
           {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
           <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
-          {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成面试报告。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
+          {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成报告。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
         </div>
       </Panel>
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         {status.status === "waiting_user" ? <Button asChild><Link href={`/research/${taskId}/plan`}>查看待处理方案</Link></Button> : null}
-        {reportAvailable && fresh ? <Button asChild><Link href={`/research/${taskId}/report`}>查看面试报告</Link></Button> : null}
+        {reportAvailable && fresh ? <Button asChild><Link href={`/research/${taskId}/report`}>查看报告</Link></Button> : null}
         {samePlan && status.status !== "waiting_user" ? <Button variant="secondary" asChild><Link href={`/research/${taskId}/plan`}>查看方案</Link></Button> : null}
         {fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status) ? (["failed", "reconciling"].includes(status.status)
           ? <Button asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>

@@ -292,7 +292,7 @@ function RolesWorkspace() {
     try {
       latest = await fetchProfile();
     } catch {
-      return { ok: false, message: "暂时无法读取最新个人背景，尚未保存方向。请检查连接后重试。" };
+      return { ok: false, message: "暂时无法读取最新简历与经历，尚未保存方向。请检查连接后重试。" };
     }
 
     try {
@@ -314,7 +314,7 @@ function RolesWorkspace() {
         ...current,
         basics: { ...current.basics, target },
       }, crypto.randomUUID());
-      if (!snapshot.content) throw new Error("保存结果缺少个人背景");
+      if (!snapshot.content) throw new Error("保存结果缺少简历与经历");
       setProfile(snapshot.content);
       setProfileUnavailable(false);
       setProfileReady(true);
@@ -328,7 +328,7 @@ function RolesWorkspace() {
       return { ok: true };
     } catch (cause) {
       if (cause instanceof ProfileApiError && cause.status === 409) {
-        return { ok: false, message: "个人背景已在其他位置更新。本次方向尚未覆盖任何字段；再次确认时会先读取最新版本并保留其他内容。" };
+        return { ok: false, message: "简历与经历已在其他位置更新。本次方向尚未覆盖任何字段；再次确认时会先读取最新版本并保留其他内容。" };
       }
       return { ok: false, message: "求职方向暂未保存。请检查服务连接后重试。" };
     }
@@ -350,8 +350,8 @@ function RolesWorkspace() {
       {notice ? <p className="m-0 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</Button>}>{listError}</ErrorNotice> : null}
       {profileReady && profileUnavailable ? <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card border border-line bg-surface-soft px-4 py-3">
-        <p className="m-0 text-13 leading-normal text-ink-secondary">个人背景服务暂不可用，岗位仍可手动添加。</p>
-        <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
+        <p className="m-0 text-13 leading-normal text-ink-secondary">简历与经历服务暂不可用，岗位仍可手动添加。</p>
+        <Button variant="secondary" size="sm" asChild><Link href="/profile">打开简历与经历</Link></Button>
       </div> : null}
 
       <section aria-label="求职方向" className="flex flex-wrap items-baseline gap-x-8 gap-y-2.5 border-b border-line pb-3.5">
@@ -414,7 +414,7 @@ function RolesWorkspace() {
                 actions={<RowActions>
                   {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
                   <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
-                  {!role.archived ? <Button asChild variant="ghost" size="sm"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
+                  {!role.archived ? <Button asChild variant="ghost" size="sm"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>新建面试准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
                 </RowActions>}
               />
             ))}</div> : null}
@@ -435,8 +435,8 @@ function RolesWorkspace() {
             <ul className="m-0 mt-3 flex list-none flex-col p-0">
               {[
                 { href: "/diagnostics", step: "1", title: "对照岗位要求", note: "看当前经历与 JD 差在哪几项" },
-                { href: "/sources", step: "2", title: "补学习资料", note: "按差距挑固定版本的资料" },
-                { href: "/preparation", step: "3", title: "排进练习安排", note: "把要练的事分到每天的时间里" },
+                { href: "/sources", step: "2", title: "补资料", note: "按差距挑固定版本的资料" },
+                { href: "/preparation", step: "3", title: "排进每日练习", note: "把要练的事分到每天的时间里" },
               ].map((item) => (
                 <li key={item.href} className="border-b border-line-quiet first:border-t">
                   <Link className="group flex min-w-0 items-baseline gap-3 py-3 no-underline" href={item.href}>

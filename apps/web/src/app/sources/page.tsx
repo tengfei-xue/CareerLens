@@ -101,7 +101,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
       <PageHeader
-        title="学习资料"
+        title="资料库"
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
       <div className="mt-1 grid min-w-0 flex-1 grid-cols-12 items-start gap-x-10 gap-y-6 max-xl:grid-cols-1">

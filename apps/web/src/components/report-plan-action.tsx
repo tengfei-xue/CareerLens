@@ -19,7 +19,7 @@ export default function ReportPlanAction({ taskId }: { taskId: string }) {
       const saved = await importReportSchedule(current.revision, taskId);
       setImportedCount(saved.imported_count ?? 0);
     } catch (reason) {
-      setError(`${reason instanceof Error ? reason.message : "暂时无法加入。"} 请先打开练习安排核对；再次加入不会重复添加已有练习。`);
+      setError(`${reason instanceof Error ? reason.message : "暂时无法加入。"} 请先打开每日练习核对；再次加入不会重复添加已有练习。`);
     } finally {
       lock.current = false; setBusy(false);
     }
@@ -27,8 +27,8 @@ export default function ReportPlanAction({ taskId }: { taskId: string }) {
 
   const added = importedCount !== null && importedCount > 0;
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-    <Button type="button" disabled={busy || importedCount !== null} onClick={() => void addActions()}>{busy ? "正在加入…" : added ? "已加入练习安排" : importedCount === 0 ? "未新增练习" : "加入练习安排"}</Button>
-    {importedCount !== null || error ? <Link className="text-13 text-ink-secondary no-underline hover:text-action" href={added ? "/preparation?view=pending" : "/preparation?view=all"}>{added ? "去安排练习时间" : error ? "核对练习安排" : "查看练习安排"}</Link> : null}
+    <Button type="button" disabled={busy || importedCount !== null} onClick={() => void addActions()}>{busy ? "正在加入…" : added ? "已加入每日练习" : importedCount === 0 ? "未新增练习" : "加入每日练习"}</Button>
+    {importedCount !== null || error ? <Link className="text-13 text-ink-secondary no-underline hover:text-action" href={added ? "/preparation?view=pending" : "/preparation?view=all"}>{added ? "去安排练习时间" : error ? "核对每日练习" : "查看每日练习"}</Link> : null}
     {importedCount !== null ? <p role="status" className="flex-basis-full text-13 leading-[1.6] m-0 max-w-[60ch] text-success">{added ? `已加入 ${importedCount} 项练习，待安排时间。` : "本次未新增练习；已有或已移除的建议保留了你的调整。"}</p> : null}
     {error ? <p role="alert" className="flex-basis-full text-13 leading-[1.6] m-0 max-w-[60ch] text-danger">{error}</p> : null}
   </div>;

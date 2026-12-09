@@ -134,7 +134,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
   return <section className={SECTION} aria-labelledby="questions-heading" aria-busy={busy}>
     <div className={INTRO}>
       <div className="min-w-0"><h2 id="questions-heading" className="mt-0 mb-2 text-18 leading-[1.4]">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
-        <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p>
+        <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在简历与经历中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p>
         {interaction ? <span className="mt-2 block text-13 text-ink-muted tabular-nums">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}</div>
       {pending ? <div className="flex shrink-0 flex-wrap items-center gap-2 max-lg:w-full">
         <Button variant="secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</Button>
@@ -170,7 +170,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
           </label> : null}
         </fieldset></li>;
       })}</ol>
-      <div className={FOOTER}><p className="m-0 text-13 leading-[1.6] text-ink-secondary">补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
+      <div className={FOOTER}><p className="m-0 text-13 leading-[1.6] text-ink-secondary">补充只用于当前任务；保存到简历与经历前会另行确认。 <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑简历与经历（在新标签页打开）">编辑简历与经历</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
         {invalidDraft ? <p className="m-0 text-12 text-ink-muted">选择“有相关经历”的题目需要写下实际经历；也可以直接改为“暂无相关经历”或“暂时跳过”。</p> : null}
       </div>
     </form> : null}

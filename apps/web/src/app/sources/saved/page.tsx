@@ -220,7 +220,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const categories = page?.categories ?? [];
 
   return <div className="flex flex-1 flex-col *:min-w-0">
-    <PageHeader title="学习资料" actions={
+    <PageHeader title="资料库" actions={
       page?.items.length ? <Button type="button" onClick={() => open()}>添加资料</Button> : undefined
     } />
     <LibraryTabs saved roleId={roleId} draftId={draftId} />
@@ -288,7 +288,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page?.items.length ? <p className="m-0 border-t border-line-quiet px-4 py-3 text-13 text-ink-secondary">收藏不代表已学习；移除收藏不会改写历史报告的引用。</p> : null}
       </div>
     </section>
-    <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传学习资料" : draft?.isLink ? "添加链接" : "写笔记"}
+    <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传资料" : draft?.isLink ? "添加链接" : "写笔记"}
       caption="仅你可见 · 保存后可继续调整分类和备注" onClose={closeDraft}
       footer={<><Button variant="secondary" type="button" disabled={saving} onClick={closeDraft}>取消</Button>
         <Button type="submit" form="saved-resource-form"

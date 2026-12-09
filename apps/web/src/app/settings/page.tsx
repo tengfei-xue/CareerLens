@@ -15,7 +15,6 @@ const FIELD = "m-0 grid min-w-0 items-start justify-start grid-cols-[140px_minma
 const FIELD_LABEL = "block min-w-0 pt-1 text-13 font-(--weight-control) leading-(--line-body) text-ink-secondary";
 const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
 const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-8 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[16px] [&_input]:m-0 [&_input]:accent-action";
-const HINT = "m-0 mt-1.5 max-w-[62ch] text-12 leading-relaxed text-ink-muted [&:first-child]:mt-0";
 const SELECT = "h-(--control-h) w-full max-w-[400px] rounded-control border border-line-strong bg-paper px-3 text-14 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25 disabled:bg-surface-row disabled:text-ink-muted max-[720px]:h-(--touch-min)";
 const RELATED = "flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line pt-4";
 
@@ -29,7 +28,6 @@ export default function SettingsPage() {
   const [conflict, setConflict] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
-  const [now] = useState(() => new Date().toISOString());
   const busy = useRef(false);
   const dirty = Boolean(saved && (
     saved.time_budget_seconds !== draft.time_budget_seconds ||
@@ -96,7 +94,7 @@ export default function SettingsPage() {
   }
   function reload() { if (!dirty || window.confirm("重新读取将放弃当前未保存的修改，是否继续？")) void load(); }
   function resetDefaults() {
-    if (!window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动学习资料检查关闭，点击保存后生效。是否继续？")) return;
+    if (!window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动资料检查关闭，点击保存后生效。是否继续？")) return;
     setDraft(DEFAULT_PREFERENCES);
     setDraftReminders(DEFAULT_REMINDERS);
     setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES);
@@ -128,7 +126,6 @@ export default function SettingsPage() {
               <label className={FIELD_LABEL} htmlFor="display-timezone">时区</label>
               <div className="min-w-0">
                 <select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select>
-                <p className={HINT + " tabular-nums"}>当前时间预览：{formatPreferenceTime(now, draft.timezone)}</p>
               </div>
             </div>
           </Surface>
@@ -139,14 +136,14 @@ export default function SettingsPage() {
               <div className="min-w-0">
                 <fieldset className={CHECKBOX_GROUP} aria-labelledby="task-reminders-label" disabled={saving || loading}>
                   <label><input type="checkbox" checked={draftReminders.questions} onChange={(event) => changeReminder("questions", event.target.checked)} />需要我补充信息</label>
-                  <label><input type="checkbox" checked={draftReminders.results} onChange={(event) => changeReminder("results", event.target.checked)} />面试报告已生成</label>
+                  <label><input type="checkbox" checked={draftReminders.results} onChange={(event) => changeReminder("results", event.target.checked)} />报告已生成</label>
                   <label><input type="checkbox" checked={draftReminders.interrupted} onChange={(event) => changeReminder("interrupted", event.target.checked)} />任务中断</label>
                 </fieldset>
               </div>
-              <span className={FIELD_LABEL} id="learning-updates-label">学习资料更新</span>
+              <span className={FIELD_LABEL} id="learning-updates-label">资料更新</span>
               <div className="min-w-0">
                 <fieldset className={CHECKBOX_GROUP} aria-labelledby="learning-updates-label" disabled={saving || loading}>
-                  <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查学习资料</label>
+                  <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查资料</label>
                   <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在首页提醒</label>
                 </fieldset>
               </div>

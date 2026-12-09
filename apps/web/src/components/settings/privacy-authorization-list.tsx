@@ -33,7 +33,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 const PURPOSE_LABELS: Record<string, string> = {
   bounded_job_report: "求职准备分析",
   interview_preparation: "面试准备",
-  profile_report: "个人背景报告",
+  profile_report: "简历分析报告",
 };
 
 const CATEGORY_LABELS: Record<string, string> = {

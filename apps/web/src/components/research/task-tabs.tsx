@@ -8,7 +8,7 @@ import { tabBarGroupClass, tabBarItemClass } from "../ui/segmented";
 const TABS = [
   { suffix: "", label: "进度" },
   { suffix: "/plan", label: "方案" },
-  { suffix: "/report", label: "面试报告" },
+  { suffix: "/report", label: "报告" },
   { suffix: "/sources", label: "相关资料" },
 ];
 

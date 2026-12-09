@@ -43,7 +43,7 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
       ]);
       const { role, profile } = context;
       if (original.snapshot.role.id !== role.id || original.snapshot.role.revision !== role.revision) {
-        setError("岗位要求已更新，请从当前岗位开始准备。");
+        setError("岗位要求已更新，请从当前岗位重新新建准备。");
         return;
       }
       const request = {

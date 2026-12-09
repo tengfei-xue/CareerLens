@@ -25,7 +25,7 @@ export type AutomaticLearningResponse = {
 };
 export class LearningApiError extends Error {
   readonly status: number;
-  constructor(status: number) { super("学习资料检索失败"); this.status = status; }
+  constructor(status: number) { super("资料检索失败"); this.status = status; }
 }
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("资料格式无法识别");
@@ -79,12 +79,12 @@ export async function fetchLearningContext(roleId: string, signal?: AbortSignal)
   if (row.topic_reasons !== undefined) context.topic_reasons = topicReasons(row.topic_reasons, context.topics);
   const recentResults = row.recent_results ?? [];
   if (!Array.isArray(recentResults) || recentResults.length > context.topics.length) {
-    throw new Error("最近的学习资料结果无法识别");
+    throw new Error("最近的资料结果无法识别");
   }
   context.recent_results = recentResults.map((value) => {
     const result = parseResults(value, roleId);
     if (result.role_revision !== context.role_revision || result.profile_revision !== context.profile_revision ||
-        !context.topics.includes(result.topic)) throw new Error("最近的学习资料结果已失效");
+        !context.topics.includes(result.topic)) throw new Error("最近的资料结果已失效");
     return result;
   });
   return context;
@@ -208,7 +208,7 @@ export function learningResultsMatchContext(
 export function learningErrorMessage(cause: unknown): string {
   if (cause instanceof LearningApiError) {
     if (cause.status === 429) return "检索过于频繁或来源额度暂时用完，请稍后重试。";
-    if (cause.status === 409) return "请先完善并保存个人背景，再查找适合你的学习资料。";
+    if (cause.status === 409) return "请先完善并保存简历与经历，再查找适合你的资料。";
     if (cause.status === 404) return "目标岗位已归档或不可读取，请重新选择岗位。";
     if (cause.status === 422) return "岗位要求已更新，请重新选择准备方向。";
   }

@@ -61,7 +61,7 @@ export function savePersonalExport(file: PersonalExport): void {
 export function personalExportErrorMessage(cause: unknown): string {
   if (cause instanceof PersonalExportApiError) {
     if (cause.code === "INVALID_EXPORT") return "导出文件校验未通过，未开始下载。请重试。";
-    if (cause.status === 413) return "数据超出单次导出上限，未生成文件。你仍可在面试报告页逐份导出。";
+    if (cause.status === 413) return "数据超出单次导出上限，未生成文件。你仍可在报告页逐份导出。";
     if (cause.status === 429) return "已有导出正在生成，请稍后重试。";
     if (cause.status === 403) return "当前工作区访问未获允许，请检查本机身份与访问地址。";
     if (cause.status === 404) return "当前服务尚未启用个人数据导出，请检查服务版本和本机工作区配置。";

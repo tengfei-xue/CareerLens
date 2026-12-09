@@ -249,7 +249,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     }
   }
 
-  return <section className="grid min-w-0 gap-4" aria-label="为目标岗位查找学习资料">
+  return <section className="grid min-w-0 gap-4" aria-label="为目标岗位查找资料">
     <div className="grid min-w-0 content-start gap-3">
     <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
       <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink">按岗位查找资料</h2>
@@ -258,7 +258,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     {roles?.length === 0 ? <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
       <div className="min-w-0 max-w-[60ch]">
         <p className="m-0 text-14 font-(--weight-section) text-ink">先添加一个目标岗位</p>
-        <p className="m-0 mt-1 text-13 leading-[1.65] text-ink-secondary">保存岗位和个人背景后，系统会从岗位要求里提取准备方向，再按方向检索公开仓库。</p>
+        <p className="m-0 mt-1 text-13 leading-[1.65] text-ink-secondary">保存岗位和简历与经历后，系统会从岗位要求里提取准备方向，再按方向检索公开仓库。</p>
       </div>
       <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
     </div> : null}
@@ -278,7 +278,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       <Button type="button" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
         {loading && context ? "正在查找…" : "查找资料"}</Button>
     </div> : null}
-    {error ? <ErrorNotice title="学习资料暂不可读" actions={<Button variant="secondary" type="button" className={LINK_ACTION}
+    {error ? <ErrorNotice title="资料暂不可读" actions={<Button variant="secondary" type="button" className={LINK_ACTION}
       onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
       {currentContext && topic ? "重新查找" : "重新读取"}</Button>}>{error}</ErrorNotice> : null}
     {(() => {
@@ -292,7 +292,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       return notes.length ? <p className={NOTE} role="status">{notes.join(" ")}
         {automaticError ? <Button variant="link" type="button" className={LINK_ACTION} onClick={() => setAutomaticRefresh((value) => value + 1)}>重试自动检查</Button> : null}</p> : null;
     })()}
-    {loading && context ? <LoadingRegion label="正在查找公开学习资料…" /> : null}
+    {loading && context ? <LoadingRegion label="正在查找公开资料…" /> : null}
     {notice || lastDismissed ? <div className="m-0 flex flex-wrap items-center gap-2 text-13 text-ink-secondary [overflow-wrap:anywhere]">
       <span role="status" aria-live="polite">{notice}</span>
       {lastDismissed ? <Button variant="link" type="button" className={LINK_ACTION} disabled={dismissing !== null || saving !== null}
@@ -307,8 +307,8 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
       {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>
         {displayedTopicReason?.background_status === "not_mentioned"
-          ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中尚未提及；资料未提及不代表你不会。`
-          : displayedTopicReason ? `已从目标岗位要求中识别“${displayedResults.topic}”，个人背景中也已提及。` : ""}
+          ? `已从目标岗位要求中识别“${displayedResults.topic}”，简历与经历中尚未提及；资料未提及不代表你不会。`
+          : displayedTopicReason ? `已从目标岗位要求中识别“${displayedResults.topic}”，简历与经历中也已提及。` : ""}
         {displayedResults.incomplete ? " 来源仅返回了部分匹配结果，你可以稍后重新查找。" : ""}
       </p> : null}
       {shownAutomatically && automatic?.status === "unavailable" ? <p className={NOTE}>自动检查暂时不可用，以下保留上次完整结果。</p> : null}

@@ -2,4 +2,4 @@ import PreparationScheduleWorkspace from "../../components/preparation-schedule-
 import { Suspense } from "react";
 import { LoadingRegion } from "../../components/ui/states";
 
-export default function PreparationPage() { return <Suspense fallback={<LoadingRegion label="正在读取练习安排…" />}><PreparationScheduleWorkspace /></Suspense>; }
+export default function PreparationPage() { return <Suspense fallback={<LoadingRegion label="正在读取每日练习…" />}><PreparationScheduleWorkspace /></Suspense>; }

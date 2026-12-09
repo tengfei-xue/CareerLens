@@ -128,9 +128,9 @@ export default function RolePreparationPage() {
         { label: "背景有对应", value: coveredCount, hint: "项" },
         { label: "待补充", value: gapCount, hint: "项" },
       ] : roleSubtitle ? [{ label: "岗位信息", value: roleSubtitle }] : undefined}
-      actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : undefined} />
-    {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
-    {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>
+      actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>新建面试准备</Link></Button> : undefined} />
+    {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与简历与经历…" /> : null}
+    {!loading && error === "profile" ? <EmptyState title="先完善简历与经历" actions={<Button asChild><Link href={profileHref}>完善简历与经历</Link></Button>}>
       保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
     </EmptyState> : null}
     {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>
@@ -142,13 +142,13 @@ export default function RolePreparationPage() {
     {!loading && role && comparison && currentContext ? <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,300px)] gap-6 max-lg:grid-cols-1">
-         <Panel className="flex flex-1 flex-col" title="岗位要求与个人背景"
-          caption="「未提及」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充背景后重新打开本页即可更新。"
+         <Panel className="flex flex-1 flex-col" title="岗位要求与简历经历"
+          caption="「未提及」只表示当前保存的简历与经历中没有对应记录，不代表你不具备；补充后重新打开本页即可更新。"
           headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
             <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
             {role.source_url ? <a className="text-13 text-action underline-offset-3" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
           </div>}>
-         {comparison.requirements.length ? <section className="mt-1 flex min-w-0 flex-1 flex-col" aria-label="岗位要求与个人背景逐项对照">
+         {comparison.requirements.length ? <section className="mt-1 flex min-w-0 flex-1 flex-col" aria-label="岗位要求与简历经历逐项对照">
           {visibleRequirements.map((item) => {
             const mentioned = item.skill_coverage?.filter((skill) => skill.mentioned).map((skill) => skill.name) ?? [];
             const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name) ?? [];
@@ -191,7 +191,7 @@ export default function RolePreparationPage() {
                   {item.profile_entries.length ? <span className="flex flex-wrap items-baseline gap-x-2">{item.profile_entries.map((entry) => <Link className="text-action underline-offset-3 hover:underline" href={profileHref} key={entry.id}>{entry.title}</Link>)}</span> : null}
                   {mentioned.length ? <span className="text-ink-secondary">提及 {mentioned.join("、")}</span> : null}
                   {unmentioned.length ? <span>未提及 {unmentioned.join("、")}</span> : null}
-                  {!item.profile_entries.length && !mentioned.length && !unmentioned.length ? <span>可补充个人背景后再次查看</span> : null}
+                  {!item.profile_entries.length && !mentioned.length && !unmentioned.length ? <span>可补充简历与经历后再次查看</span> : null}
                 </p>
                 {decision && (decision.status || !matched) ? <RequirementDecisionEditor
                   key={role.id + ":" + decision.requirement_sha256}
@@ -227,14 +227,14 @@ export default function RolePreparationPage() {
           </dl>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
             {role.source_url ? <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}
-            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>练习安排</Link>
+            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>每日练习</Link>
           </div>
         </Surface>
-        {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
+        {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充简历与经历</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
           <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对经历"}「{item.text}」</li>)}</ul>
           <div className="flex flex-wrap items-center gap-3">
-            <Link className="text-action underline-offset-3" href={"/sources?" + new URLSearchParams({ roleId: role.id })}>查找学习资料</Link>
+            <Link className="text-action underline-offset-3" href={"/sources?" + new URLSearchParams({ roleId: role.id })}>查找资料</Link>
           </div>
           </div>
         </Panel> : null}

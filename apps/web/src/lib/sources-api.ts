@@ -75,7 +75,7 @@ export async function fetchSources(filters: SourceFilters = {}): Promise<SourceP
     cache: "no-store", credentials: API_CREDENTIALS,
     signal: filters.signal ? AbortSignal.any([filters.signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error("暂时无法读取学习资料");
+  if (!response.ok) throw new Error("暂时无法读取资料");
   const data = object(await response.json());
   if (!Array.isArray(data.items) || !Array.isArray(data.kinds) ||
       !Number.isSafeInteger(data.total) || !Number.isSafeInteger(data.limit) || !Number.isSafeInteger(data.offset)) throw new Error("资料列表格式无法识别");

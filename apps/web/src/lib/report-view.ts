@@ -138,7 +138,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     : null;
 
   const empty = claims.length === 0 && !preparation
-    ? createElement("p", { className: REPORT_NOTICE }, "当前没有可核验的内容；可以先检查引用资料或完善个人背景。")
+    ? createElement("p", { className: REPORT_NOTICE }, "当前没有可核验的内容；可以先检查引用资料或完善简历与经历。")
     : null;
 
   const outline = conclusions.length > 3
@@ -353,7 +353,7 @@ function interviewExpressionItem(outline: InterviewExpressionOutline) {
       outline.source
         ? createElement("div", { className: PREPARATION_METHOD },
           createElement("p", null,
-            createElement("strong", null, outline.source.origin === "profile" ? "个人背景原文" : "你的自述"),
+            createElement("strong", null, outline.source.origin === "profile" ? "简历与经历原文" : "你的自述"),
             ` · ${outline.source.label}`),
           createElement("blockquote", { className: CITATION_QUOTE }, outline.source.excerpt))
         : interviewExpressionEmptyState(outline.kind),
@@ -365,9 +365,9 @@ function interviewExpressionItem(outline: InterviewExpressionOutline) {
 
 function interviewExpressionEmptyState(kind: InterviewExpressionKind) {
   const message = kind === "self_introduction"
-    ? "还没有可用的个人背景原文。完善个人背景后，再回来完善自我介绍。"
+    ? "还没有可用的简历与经历原文。完善简历与经历后，再回来完善自我介绍。"
     : kind === "project_story"
-      ? "还没有可用的项目经历原文。补充个人背景中的项目经历后，再回来完善项目讲述。"
+      ? "还没有可用的项目经历原文。补充简历与经历中的项目经历后，再回来完善项目讲述。"
       : "还没有你的补充说明。先按下面的问题练习，或回到任务中补充这段经历。";
   return createElement("div", { className: PREPARATION_METHOD, role: "note" },
     createElement("strong", null, "可以先补齐这段信息"),
@@ -382,7 +382,7 @@ function interviewExpressionMarkdown(value: InterviewExpressions): string[] {
       sections.push(`**对应岗位要求**：${markdownInline(outline.requirement.text)}`, "");
     }
     if (outline.source) {
-      const sourceKind = outline.source.origin === "profile" ? "个人背景原文" : "你的自述";
+      const sourceKind = outline.source.origin === "profile" ? "简历与经历原文" : "你的自述";
       sections.push(`**${sourceKind} · ${markdownInline(outline.source.label)}**`, "",
         ...markdownText(outline.source.excerpt).split("\n").map((line) => `> ${line}`), "");
     } else {
@@ -406,7 +406,7 @@ function preparationBackgroundText(item: PreparationReportItem): string {
     unsure: "你暂不确定是否有相关经历，可结合下面的建议回顾项目与工作。",
     skipped: "你已暂时跳过此项，仍保留为待确认内容。",
   }[item.answer_status];
-  return "待补充：个人背景尚未提到，不代表不会。";
+  return "待补充：简历与经历尚未提到，不代表不会。";
 }
 
 export function downloadReportMarkdown(

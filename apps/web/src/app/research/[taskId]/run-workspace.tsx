@@ -71,8 +71,8 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
     },
     {
       key: "report",
-      title: "整理面试报告",
-      note: reportAvailable ? (value === "partial" ? "面试报告已生成，但只覆盖可用资料。" : "面试报告与相关资料已生成。") : failed ? "本次没有生成面试报告。" : "面试报告只在完成或部分完成时生成。",
+      title: "整理报告",
+      note: reportAvailable ? (value === "partial" ? "报告已生成，但只覆盖可用资料。" : "报告与相关资料已生成。") : failed ? "本次没有生成报告。" : "报告只在完成或部分完成时生成。",
       state: reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
   ];
@@ -165,7 +165,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     let active = true;
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务编号不完整。请从准备进度列表重新打开这项任务。");
+      setError("链接里的任务编号不完整。请从准备记录列表重新打开这项任务。");
       return;
     }
     saveSessionTaskId(validId);
@@ -201,7 +201,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       <div className={FLOW}>
         <PageHeader title="任务进度" />
         <ErrorNotice title="这个任务链接打不开">{error}</ErrorNotice>
-        <Button variant="secondary" asChild><Link href="/research/history">回到准备进度</Link></Button>
+        <Button variant="secondary" asChild><Link href="/research/history">回到准备记录</Link></Button>
       </div>
     );
   }
@@ -241,7 +241,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
           {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}
-          {reportAvailable ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/report`}>查看面试报告</Link></Button> : null}
+          {reportAvailable ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/report`}>查看报告</Link></Button> : null}
           {needsDecision ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/plan`}>审阅并确认计划</Link></Button> : null}
           {terminal && !reportAvailable ? <Button variant="secondary" asChild className="max-md:flex-1"><Link href={`/research/${validId}/recovery`}>失败与恢复</Link></Button> : null}
         </div>

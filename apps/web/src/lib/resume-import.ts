@@ -36,7 +36,7 @@ export async function parseResume(file: File): Promise<ResumePreview> {
   });
   if (!result.ok) {
     const body = await result.json().catch(() => null);
-    throw new Error(messages[body?.error?.code] ?? "简历解析未完成，文件未保存。请稍后重试或手动填写个人背景。");
+    throw new Error(messages[body?.error?.code] ?? "简历解析未完成，文件未保存。请稍后重试或手动填写简历与经历。");
   }
   const data = await result.json();
   const string = (value: unknown, max: number) => typeof value === "string" && value.length <= max;

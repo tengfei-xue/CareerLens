@@ -171,7 +171,7 @@ export async function downloadSavedResourceFile(id: string): Promise<{ blob: Blo
   const response = await request("/v1/saved-resources/" + id + "/file");
   const disposition = response.headers.get("content-disposition") ?? "";
   const match = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
-  const fileName = match ? decodeURIComponent(match[1]!) : "学习资料";
+  const fileName = match ? decodeURIComponent(match[1]!) : "资料";
   const sha256 = response.headers.get("x-file-sha256") ?? "";
   if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("下载文件校验信息无法识别");
   const blob = await response.blob();

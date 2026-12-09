@@ -3,16 +3,16 @@ type Crumb = { href: string; label: string };
 const ROOT_CRUMB: Crumb = { href: "/", label: "首页" };
 
 const LEAF_CRUMBS: Record<string, string> = {
-  "/profile": "个人背景",
+  "/profile": "简历与经历",
   "/roles": "目标岗位",
-  "/diagnostics": "岗位分析",
-  "/sources": "学习资料",
-  "/memory": "我的经历",
-  "/preparation": "练习安排",
-  "/results": "面试报告",
+  "/diagnostics": "岗位匹配",
+  "/sources": "资料库",
+  "/memory": "经历库",
+  "/preparation": "每日练习",
+  "/results": "我的报告",
 } satisfies Record<string, string>;
 
-const RESEARCH_PARENT: Crumb = { href: "/research/history", label: "准备进度" };
+const RESEARCH_PARENT: Crumb = { href: "/research/history", label: "准备记录" };
 const OPERATIONS_PARENT: Crumb = { href: "/admin/operations", label: "运营管理" };
 
 interface SubpageRule {
@@ -28,10 +28,10 @@ const SUBPAGE_RULES: SubpageRule[] = [
   { pattern: /^\/admin\/operations\/exceptions(\/|$)/, parent: OPERATIONS_PARENT, label: "异常处理" },
   { pattern: /^\/admin\/operations\/services(\/|$)/, parent: OPERATIONS_PARENT, label: "服务状态" },
   { pattern: /^\/admin\/operations(\/|$)/, parent: OPERATIONS_PARENT, label: "运营总览" },
-  { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "准备进度" },
-  { pattern: /^\/research\/new$/, parent: ROOT_CRUMB, label: "开始准备" },
+  { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "准备记录" },
+  { pattern: /^\/research\/new$/, parent: ROOT_CRUMB, label: "新建面试准备" },
   { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: RESEARCH_PARENT, label: "确认方案" },
-  { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESEARCH_PARENT, label: "面试报告" },
+  { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESEARCH_PARENT, label: "报告" },
   { pattern: /^\/research\/[^/]+\/recovery(\/|$)/, parent: RESEARCH_PARENT, label: "中断恢复" },
   { pattern: /^\/research\/[^/]+\/sources(\/|$)/, parent: RESEARCH_PARENT, label: "引用资料" },
   { pattern: /^\/research\/[^/]+(\/|$)/, parent: RESEARCH_PARENT, label: "进度" },

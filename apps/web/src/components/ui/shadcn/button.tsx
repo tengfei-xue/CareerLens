@@ -11,13 +11,13 @@ const buttonVariants = cva(
       variant: {
         default: "bg-action text-white border-action hover:bg-action-hover hover:border-action-hover",
         secondary: "bg-paper text-ink border-line-strong hover:bg-surface-row",
-        quiet: "text-ink-secondary border-line-quiet px-2 hover:bg-surface-muted hover:text-ink hover:border-line",
+        quiet: "text-ink-secondary border-line px-2 hover:bg-surface-muted hover:text-ink hover:border-line-strong",
         ghost: "text-ink-secondary border-line-strong hover:bg-surface-row hover:border-line hover:text-ink",
         outline: "text-ink-secondary border-line-strong hover:bg-surface-row hover:border-line hover:text-ink",
         destructive: "bg-paper text-danger border-danger hover:bg-danger-tint hover:text-danger",
         "destructive-solid": "bg-danger text-white border-danger hover:bg-danger-hover hover:border-danger-hover",
         link: "text-action border-0 px-0 text-12 font-semibold underline-offset-3 hover:text-action-hover hover:underline disabled:bg-transparent disabled:text-ink-muted",
-        icon: "text-ink-secondary border-line-quiet px-0 hover:bg-surface-muted hover:text-ink",
+        icon: "text-ink-secondary border-line px-0 hover:bg-surface-muted hover:text-ink hover:border-line-strong",
       },
       size: {
         default: "h-(--control-h) px-4",

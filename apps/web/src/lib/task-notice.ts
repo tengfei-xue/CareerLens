@@ -32,6 +32,14 @@ const explanations = new Map<string, Explanation>([
   ["worker_lost", ["执行进程失去有效租约，本次运行被标记为失败；这不代表后台进程已完全停止。", "请先核对运行状态和已有记录；符合条件时可在下方创建一次新的运行。"]],
   ["model_output_rejected", ["模型返回的内容没有通过结构校验，本次未写入报告。", "这通常是模型单次输出不稳定所致。请新建一次准备重试，已确认的计划和回答会保留在任务记录中。"]],
   ["model_result_unknown", ["模型请求已经发出，但没有收到可用结果。", "可以结束这次准备并保留记录与费用凭据，再按相同岗位重新准备；不会重复调用模型。"]],
+  ["model_config_mismatch", ["模型配置与已确认的方案不一致，本次请求没有发出。", "请核对当前模型配置后重试；已确认的计划和回答会保留。"]],
+  ["model_binding_mismatch", ["运行与模型授权的绑定关系不一致，本次请求没有发出。", "请保留任务 ID 并重试；如仍失败，请联系维护者核对授权记录。"]],
+  ["model_payload_mismatch", ["模型请求内容与已确认的方案摘要不一致，本次请求没有发出。", "请保留任务 ID 并重试；如仍失败，请联系维护者核对方案版本。"]],
+  ["model_input_invalid", ["准备内容未通过模型输入校验，本次请求没有发出。", "请检查岗位、背景和来源信息后重新准备。"]],
+  ["model_quote_mismatch", ["模型引用的原文与来源不一致，本次未写入报告。", "请重试；如连续失败，请核对来源文档是否完整可读。"]],
+  ["model_claim_invalid", ["模型给出的结论未通过结构校验，本次未写入报告。", "请重试；已确认的计划和回答会保留。"]],
+  ["model_reference_rejected", ["模型返回的引用未通过校验，本次未写入报告。", "请重试；如连续失败，请核对来源是否可读取。"]],
+  ["model_extract_mismatch", ["模型提取的内容与来源不一致，本次未写入报告。", "请重试；如连续失败，请核对来源文档是否完整。"]],
 ]);
 const unknown: Explanation = [
   "研究遇到暂时无法解释的错误。",
@@ -63,9 +71,11 @@ export default function TaskNotice({ status }: { status: TaskState | null }) {
     return createElement("p", { className: NOTICE, role: "status" },
       "这次分析结果没有返回，本次不会生成报告，也不会自动重试。你可以按相同岗位重新准备，原任务记录会保留。");
   }
-  if (status.status === "failed" && status.error_code === "worker_lost" && status.retry_available) {
+  if (status.status === "failed" && status.retry_available) {
     return createElement("div", { className: NOTICE, role: "alert" },
-      createElement("p", null, "执行进程失去有效租约，本次运行已失败。你可以在下方确认后重新执行。"),
+      createElement("p", null, status.error_code === "worker_lost"
+        ? "执行进程失去有效租约，本次运行已失败。你可以在下方确认后重新执行。"
+        : "这次准备没有完成，但当前记录符合重新执行的条件。你可以在下方确认后重试。"),
       createElement("p", null, "已有记录会保留，系统会创建一条关联的新运行。"));
   }
   if (status.status !== "failed" || !status.error_code) return null;

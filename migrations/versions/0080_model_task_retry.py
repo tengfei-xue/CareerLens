@@ -59,7 +59,22 @@ def upgrade():
         resume[: match.start(2)] + digest + resume[match.end(2) :],
         execution_options={"no_parameters": True},
     )
-    if connection.scalar(text("SELECT public.cr_model_consent_ready()")) is not True:
+
+    # Readiness functions compare alembic_version with this revision, but
+    # Alembic only writes that row after upgrade() returns. Advance it for the
+    # check, then restore the old value so Alembic's own UPDATE still matches
+    # exactly one row. The enclosing transaction rolls everything back if the
+    # check fails.
+    connection.execute(
+        text("UPDATE alembic_version SET version_num=:revision"),
+        {"revision": revision},
+    )
+    ready = connection.scalar(text("SELECT public.cr_model_consent_ready()"))
+    connection.execute(
+        text("UPDATE alembic_version SET version_num=:revision"),
+        {"revision": down_revision},
+    )
+    if ready is not True:
         raise RuntimeError("Model task retry readiness did not converge")
 
 

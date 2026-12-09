@@ -76,12 +76,17 @@ class ModelPreparationReport(ModelReport):
         claims = value.get("claims")
         if not isinstance(claims, list):
             return value
+        grounded_kinds = {"extract", "synthesis", "inference"}
         kept = [
             claim
             for claim in claims
             if not (
                 isinstance(claim, dict)
-                and claim.get("kind") != "unknown"
+                # Only a well-formed grounded claim without citations is the
+                # noise this validator may drop. An unknown kind must still
+                # reach the schema so a malformed provider payload is rejected
+                # rather than silently normalized.
+                and claim.get("kind") in grounded_kinds
                 and not claim.get("citations")
             )
         ]

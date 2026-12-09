@@ -57,6 +57,29 @@ function optionalText(value: unknown): string {
   return value === undefined || value === null ? "" : text(value);
 }
 
+// PDF font maps can leave private-use or control code points in saved resumes.
+// They render as tofu boxes and carry no readable content, so drop them on read.
+function cleanText(value: string): string {
+  return Array.from(value)
+    .filter((character) => {
+      const code = character.codePointAt(0)!;
+      if (character === "\n" || character === "\t") return true;
+      return !(
+        code < 0x20 ||
+        (code >= 0x7f && code <= 0x9f) ||
+        (code >= 0x200b && code <= 0x200f) ||
+        (code >= 0x202a && code <= 0x202e) ||
+        (code >= 0x2060 && code <= 0x2064) ||
+        code === 0xfeff ||
+        (code >= 0xd800 && code <= 0xdfff) ||
+        (code >= 0xe000 && code <= 0xf8ff) ||
+        (code >= 0xf0000 && code <= 0xffffd) ||
+        (code >= 0x100000 && code <= 0x10fffd)
+      );
+    })
+    .join("");
+}
+
 const SCHOOL = /(大学|学院|学校|中学|高中|职业技术|职业学院)/;
 
 function splitLegacyEducation(entry: ProfileEntry): ProfileEntry {
@@ -87,10 +110,10 @@ function entry(value: unknown): ProfileEntry {
   const data = record(value);
   return stripRepeatedHeader(splitLegacyEducation({
     id: text(data.id),
-    title: text(data.title),
-    organization: optionalText(data.organization),
-    period: optionalText(data.period),
-    description: text(data.description),
+    title: cleanText(text(data.title)),
+    organization: cleanText(optionalText(data.organization)),
+    period: cleanText(optionalText(data.period)),
+    description: cleanText(text(data.description)),
   }));
 }
 
@@ -105,9 +128,9 @@ function profile(value: unknown): PersonalProfile {
   }
   return {
     basics: {
-      city: basics.city === undefined ? "" : text(basics.city),
-      target: basics.target === undefined ? "" : text(basics.target),
-      summary: basics.summary === undefined ? "" : text(basics.summary),
+      city: cleanText(basics.city === undefined ? "" : text(basics.city)),
+      target: cleanText(basics.target === undefined ? "" : text(basics.target)),
+      summary: cleanText(basics.summary === undefined ? "" : text(basics.summary)),
     },
     work: work.map(entry),
     projects: projects.map(entry),

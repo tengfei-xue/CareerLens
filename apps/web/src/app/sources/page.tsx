@@ -105,11 +105,11 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
       <div className="mt-1 grid min-w-0 flex-1 grid-cols-12 items-start gap-x-10 gap-y-6 max-xl:grid-cols-1">
-        <section className="min-w-0 xl:col-span-8" aria-labelledby="learning-discovery-heading">
+        <section className="min-w-0 xl:col-span-7" aria-labelledby="learning-discovery-heading">
           <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
         </section>
 
-        <aside className="min-w-0 xl:col-span-4 xl:border-l xl:border-line xl:pl-8" aria-labelledby="cited-sources-heading">
+        <aside className="min-w-0 xl:col-span-5 xl:border-l xl:border-line xl:pl-8" aria-labelledby="cited-sources-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2">
             <h2 className="m-0 text-15 font-(--weight-section) leading-[1.35] text-ink" id="cited-sources-heading">报告引用过的资料</h2>
             <Button variant="quiet" size="sm" type="button" disabled={rows === null}

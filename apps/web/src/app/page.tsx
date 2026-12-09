@@ -145,7 +145,7 @@ export default function OverviewPage() {
     <div className="mx-auto flex w-full min-w-0 max-w-[920px] flex-1 flex-col gap-9 pb-16">
       <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="m-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
+          <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
           <p className="m-0 text-13 leading-[1.5] tabular-nums text-ink-muted">{dateLabel}</p>
         </div>
         <Button variant="quiet" size="sm" asChild><Link href="/research/new">开始准备</Link></Button>

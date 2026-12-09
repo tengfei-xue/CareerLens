@@ -14,10 +14,10 @@ export default function PageHeader({ eyebrow, title, actions, stats, className }
 }) {
   return (
     <header className={cn("min-w-0", className)}>
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-4 pb-6">
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-4 pb-7">
         <div className="min-w-0 flex-1 basis-[min(100%,18rem)]">
           {eyebrow ? <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums tracking-[0.02em] text-ink-muted">{eyebrow}</div> : null}
-          <h1 className="m-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em] text-ink [overflow-wrap:anywhere]">{title}</h1>
+          <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.035em] text-ink [overflow-wrap:anywhere]">{title}</h1>
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2 max-md:w-full max-md:pt-0">{actions}</div> : null}
       </div>
@@ -66,7 +66,7 @@ export function Surface({ children, className, labelledBy, id, as: Tag = "sectio
       id={id}
       aria-labelledby={labelledBy}
       className={cn(
-        "min-w-0 rounded-card border border-line bg-paper p-5 [&>*]:min-w-0",
+        "min-w-0 rounded-card border border-line bg-paper p-5 shadow-card [&>*]:min-w-0",
         flush ? "px-0 py-0" : "",
         className,
       )}
@@ -78,9 +78,9 @@ export function Surface({ children, className, labelledBy, id, as: Tag = "sectio
 
 export function SurfaceHead({ title, note, action, id }: { title: ReactNode; note?: ReactNode; action?: ReactNode; id?: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 pb-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line-quiet pb-3.5">
       <div className="min-w-0">
-        <h2 className="m-0 flex items-baseline gap-2 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink" id={id}>{title}</h2>
+        <h2 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink" id={id}>{title}</h2>
       </div>
       {action ? <div className="flex flex-none flex-wrap items-center gap-2">{action}</div> : null}
     </div>
@@ -98,7 +98,7 @@ export function Panel({ title, caption, headAction, children, surface = false, b
   className?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-card border border-line bg-paper p-5", className)}>
+    <section className={cn("min-w-0 rounded-card border border-line bg-paper p-5 shadow-card", className)}>
       {title || headAction ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
           <div className="min-w-0 max-md:w-full">

@@ -7,14 +7,14 @@ import { cn } from "./lib/utils";
    reads as a faint halo on light surfaces, which made every panel look like it
    had no edge at all. */
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("min-w-0 overflow-hidden rounded-card border border-line bg-paper", className)}>{children}</section>;
+  return <section className={cn("min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card", className)}>{children}</section>;
 }
 
 export function CardHeader({ title, meta, action }: { title: ReactNode; meta?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-1">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line-quiet px-5 py-3.5">
       <div className="flex min-w-0 items-baseline gap-2">
-        <h2 className="m-0 text-16 leading-[1.4] font-(--weight-section) text-ink">{title}</h2>
+        <h2 className="m-0 text-15 leading-[1.35] font-(--weight-section) tracking-[-0.01em] text-ink">{title}</h2>
         {meta ? <span className="text-12 tabular-nums text-ink-muted">{meta}</span> : null}
       </div>
       {action ? <div className="flex flex-none items-center gap-2">{action}</div> : null}

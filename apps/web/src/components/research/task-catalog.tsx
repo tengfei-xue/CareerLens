@@ -283,8 +283,23 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         ]}
       /> : null}
       {rows.length || hasFilters || loading ? <>
-      <div className={resultsOnly ? "grid min-w-0 items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_288px]" : "min-w-0"}>
       <div className="min-w-0">
+      {resultsOnly && roleSummary.length ? (
+        <div className="mb-5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
+          <span className="mr-1 text-12 text-ink-muted">按岗位</span>
+          {roleSummary.map((entry) => (
+            <Link
+              key={entry.roleId ?? entry.title}
+              className="inline-flex min-w-0 max-w-full items-baseline gap-2 rounded-control border border-line-quiet bg-paper px-2.5 py-1.5 text-12 text-ink no-underline transition-colors hover:border-line hover:bg-surface-row"
+              href={entry.href}
+            >
+              <span className="min-w-0 truncate">{entry.title}</span>
+              <span className="flex-none tabular-nums text-ink-muted">{entry.count}</span>
+            </Link>
+          ))}
+          <Link className="ml-auto text-12 text-ink-muted no-underline hover:text-action" href="/roles?view=saved">管理岗位</Link>
+        </div>
+      ) : null}
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
         <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "全部报告" : "按岗位"}</h2>
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取准备进度…"} /> : null}
@@ -422,36 +437,21 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           </button>
         </div> : null}
       </Surface>
-      </div>
-      {resultsOnly ? <aside className="min-w-0" aria-labelledby="results-by-role-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2">
-            <h2 id="results-by-role-heading" className="m-0 text-13 font-(--weight-section) text-ink">按岗位</h2>
-            <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/roles?view=saved">管理岗位</Link>
-          </div>
-          <ul className="m-0 grid list-none grid-cols-1 p-0">
-            {roleSummary.map((entry) => (
-              <li className="border-b border-line-quiet last:border-b-0" key={entry.roleId ?? entry.title}>
-                <Link className="flex min-w-0 items-baseline justify-between gap-3 py-2.5 no-underline" href={entry.href}>
-                  <span className="min-w-0 text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{entry.title}</span>
-                  <span className="flex-none text-12 tabular-nums text-ink-muted">{entry.count} 份</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        {pendingRoles.length ? <div className="mt-5">
-          <h3 className="m-0 pb-1 text-12 font-(--weight-control) text-ink-muted">还没有报告的岗位</h3>
-          <ul className="m-0 list-none p-0">
-            {pendingRoles.map((role) => (
-              <li className="border-b border-line-quiet py-2 last:border-b-0" key={role.id}>
-                <Link className="flex min-w-0 items-baseline justify-between gap-3 no-underline" href={`/research/new?roleId=${encodeURIComponent(role.id)}`}>
-                  <span className="min-w-0 text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
-                  <span className="flex-none text-12 text-action">开始</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div> : null}
-      </aside> : null}
+      {resultsOnly && pendingRoles.length ? (
+        <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
+          <span className="mr-1 text-12 text-ink-muted">还没有报告</span>
+          {pendingRoles.map((role) => (
+            <Link
+              key={role.id}
+              className="inline-flex min-w-0 max-w-full items-baseline gap-2 rounded-control border border-line-quiet bg-paper px-2.5 py-1.5 text-12 text-ink no-underline transition-colors hover:border-line hover:bg-surface-row"
+              href={`/research/new?roleId=${encodeURIComponent(role.id)}`}
+            >
+              <span className="min-w-0 truncate">{role.title}</span>
+              <span className="flex-none text-action">开始</span>
+            </Link>
+          ))}
+        </div>
+      ) : null}
       </div>
       </> : null}
       </div> : null}

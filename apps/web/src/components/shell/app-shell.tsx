@@ -62,7 +62,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex min-h-screen w-full flex-col bg-canvas outline-none focus:outline-none" id="workspace-content" tabIndex={-1} ref={mainRef}>
-          <div className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col px-9 pb-16 pt-9 max-xl:max-w-[1040px] max-md:px-4 max-md:pb-10 max-md:pt-5">
+          <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col px-10 pb-16 pt-10 max-xl:max-w-[980px] max-md:px-4 max-md:pb-10 max-md:pt-5">
             {trail.length ? (
               <nav className="mb-3 min-w-0 text-12 text-ink-muted" aria-label="页面路径">
                 <Link className="inline-flex min-w-0 items-center gap-1.5 text-12 text-ink-muted no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>

@@ -130,6 +130,38 @@ _ROLE_SIGNAL = re.compile(
     r"engineer|developer|intern|architect|analyst|manager|designer|consultant)",
     re.I,
 )
+# A resume header (name, phone, email, links, gender/age) is never persisted, so it must
+# not become a "classify this" task for the reader.
+_CONTACT_LINE = re.compile(
+    r"(?:^[☎✉📱]|微信|电话|手机|邮箱|e-?mail|@|https?://|www\.|github\.com|linkedin\.com|"
+    r"\b1[3-9]\d{9}\b|\+\d{1,3}[\s-]?\d{6,}|男\s*[/·]|女\s*[/·]|性别|年龄|出生)",
+    re.I,
+)
+_NAME_LINE = re.compile(r"^[\u4e00-\u9fff]{2,4}$")
+# Latin names only count inside the header block at the top of the document, where a
+# two-word capitalised line cannot be a job title.
+_LATIN_NAME_LINE = re.compile(r"^[A-Z][A-Za-z.'-]*(?:\s+[A-Z][A-Za-z.'-]*){1,2}$")
+_SKILLS_SIGNALS = (
+    "技能",
+    "能力",
+    "掌握",
+    "证书",
+    "荣誉",
+    "获奖",
+    "语言",
+    "自我评价",
+    "个人简介",
+    "概况",
+    "summary",
+    "skills",
+    "profile",
+    "publications",
+    "awards",
+    "honors",
+    "certifications",
+    "languages",
+    "interests",
+)
 
 
 def _heading_text(line: str) -> str:
@@ -152,6 +184,29 @@ def _heading_kind(line: str) -> str | None:
         if any(signal in folded for signal in signals):
             return kind
     return None
+
+
+def _is_contact_block(text: str, *, at_start: bool = False) -> bool:
+    """True when every line is a name or contact detail, i.e. nothing worth saving."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if not lines or len(lines) > 6:
+        return False
+    names = 0
+    for line in lines:
+        if _NAME_LINE.fullmatch(line):
+            names += 1
+            continue
+        if at_start and _LATIN_NAME_LINE.fullmatch(line):
+            names += 1
+            continue
+        if not _CONTACT_LINE.search(line):
+            return False
+    return names <= 2
+
+
+def _is_skills_heading(line: str) -> bool:
+    folded = _heading_text(line).casefold()
+    return bool(folded) and any(signal in folded for signal in _SKILLS_SIGNALS)
 
 
 def _next_nonblank_index(lines: list[str], index: int) -> int:
@@ -308,6 +363,23 @@ def _infer_kind(text: str) -> str | None:
     return None
 
 
+def _infer_target(blocks: list[dict]) -> str:
+    """Fill an empty target from the most recent work entry's title.
+
+    The reader asked for the system to do what it can; a role the resume itself states
+    is a better default than an empty field that forces manual typing.
+    """
+    for block in reversed(blocks):
+        if block["section"] != "work":
+            continue
+        title = block["title"].strip()
+        if not 2 <= len(title) <= 160:
+            continue
+        if _ROLE_SIGNAL.search(title) or _CJK.search(title):
+            return title
+    return ""
+
+
 def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int = 0) -> dict:
     text = unicodedata.normalize("NFC", text.replace("\r\n", "\n").replace("\r", "\n"))
     text = "".join(
@@ -324,6 +396,7 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
     current: list[str] = []
     kind = "unassigned"
     entry_kind = kind
+    skills_section = False
     basics = {"city": "", "target": "", "summary": ""}
 
     def flush():
@@ -331,6 +404,19 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             return
         # Split at line boundaries where possible; every input character is kept in a block.
         body = "\n".join(current).strip()
+        current.clear()
+        if not body:
+            return
+        if skills_section:
+            # A skills/self-assessment section is the user's own summary, so it fills the
+            # summary field instead of becoming another block to classify by hand.
+            merged = "\n\n".join(part for part in (basics["summary"], body) if part)
+            basics["summary"] = merged[:1200]
+            return
+        if entry_kind == "unassigned" and _is_contact_block(body, at_start=not blocks):
+            # Name, phone, email and links are not profile content; dropping them here
+            # keeps the reader from having to exclude them one by one.
+            return
         while body:
             end = len(body) if len(body) <= 2400 else body.rfind("\n", 0, 2401)
             if end <= 0:
@@ -412,7 +498,6 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             )
             if len(blocks) > MAX_BLOCKS:
                 raise ResumeImportError("resume_too_many_sections")
-        current.clear()
 
     lines = text.splitlines()
     first_content = next((candidate for candidate, value in enumerate(lines) if value.strip()), -1)
@@ -429,9 +514,11 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             flush()
             kind, inline = matched_section
             entry_kind = kind
+            skills_section = _is_skills_heading(line)
             if inline:
                 current.append(inline)
             continue
+        basics_line = False
         for field, prefix, limit in (
             ("city", r"(?:所在城市|现居地|现居城市|当前城市|城市|location)", 80),
             (
@@ -443,6 +530,11 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
             match = re.fullmatch(prefix + r"\s*[:：]\s*(\S.*)", line, re.I)
             if match and not basics[field] and len(match.group(1)) <= limit:
                 basics[field] = match.group(1)
+                # The value now lives in its own field; keeping the label line as an
+                # entry would ask the reader to classify the same text twice.
+                basics_line = True
+        if basics_line:
+            continue
         if not line:
             # A blank line keeps paragraph flow inside an entry; a new entry is detected
             # by its own heading or dated/titled first line, not by spacing.
@@ -474,6 +566,8 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
                 entry_kind = _infer_kind(line) or entry_kind
         current.append(line)
     flush()
+    if not basics["target"]:
+        basics["target"] = _infer_target(blocks)
     return {
         "schema_version": "resume-preview-v1",
         "sha256": digest,

@@ -295,7 +295,10 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                            WHERE report.workspace_id=t.workspace_id AND report.task_id=t.id
                              AND report.run_id=r.id) AS retry_report,
                    EXISTS (SELECT 1 FROM tool_operations operation
-                           WHERE operation.workspace_id=t.workspace_id AND operation.run_id=r.id)
+                           WHERE operation.workspace_id=t.workspace_id AND operation.run_id=r.id
+                             AND (operation.status<>'FAILED'
+                                  OR operation.result_json IS NOT NULL
+                                  OR operation.result_sha256 IS NOT NULL))
                        AS retry_operation,
                    EXISTS (SELECT 1 FROM research_outbox_events pending
                            WHERE pending.workspace_id=t.workspace_id AND pending.run_id=r.id

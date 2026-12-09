@@ -216,7 +216,7 @@ def ledger_tables(metadata):
             "model_run_budgets",
             ["workspace_id", "run_id", "account_id"],
         ),
-        UniqueConstraint("workspace_id", "task_id", "operation_slot"),
+        UniqueConstraint("workspace_id", "run_id", "operation_slot"),
         UniqueConstraint("workspace_id", "id", "run_id"),
         UniqueConstraint("workspace_id", "id", "account_id"),
         check(

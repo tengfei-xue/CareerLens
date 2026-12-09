@@ -1366,7 +1366,7 @@ export default function PreparationScheduleWorkspace() {
             <h3 className="mt-0">安排预览</h3>
             {preview.role_focus && currentRoleContext ? (
               <p className="text-12 text-ink-muted">
-                依据岗位“{currentRoleContext.role.title}”第 {preview.role_focus.role_revision} 版和个人背景第 {preview.role_focus.profile_revision} 版；岗位重点只调整同一优先级内的未接受建议。
+                按“{currentRoleContext.role.title}”和你的个人背景排定；已接受和手动调整的安排不会被改动。
               </p>
             ) : null}
             {preview.role_focus ? (

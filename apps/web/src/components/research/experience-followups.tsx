@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import { EXPERIENCE_FOLLOWUP_PREFIX } from "../../lib/experience-followups";
 import type { ResearchReport } from "../../lib/research-api";
 import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, RoleApiError } from "../../lib/roles-api";
-import { Button } from "../ui/shadcn";
+import { Surface, SurfaceHead } from "../ui/page-header";
+import { Button, Textarea } from "../ui/shadcn";
 
 const PREFIX = EXPERIENCE_FOLLOWUP_PREFIX;
 
@@ -64,21 +65,23 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
     } finally { sending.current = false; setBusy(false); }
   }
 
-  return <section className="my-6 [scroll-margin-top:20px]" id="experience-followups-section" aria-labelledby="experience-followups">
-    <h2 id="experience-followups">补充你的经历</h2>
-    <p>这些问题根据你此前的回答生成。任选一题补充，保存后可审阅新版方案。</p>
-    <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <fieldset className="min-w-0 m-0 p-0 pb-5 border-0 border-b border-line last:border-b-0" disabled={busy}>
-        {questions.map(({ line, prompt }) => <label key={line} className="flex flex-col gap-1 min-w-0">
-          <span>{prompt}</span>
-          <textarea className="w-full min-h-28 min-w-0 py-2 px-2 rounded-control border border-line-strong bg-paper text-ink text-13 leading-normal resize-y outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" rows={3} maxLength={400} value={answers[line] ?? ""}
+  return <Surface id="experience-followups-section" labelledBy="experience-followups" className="mt-8 [scroll-margin-top:20px]">
+    <SurfaceHead id="experience-followups" title="补充你的经历" />
+    <form className="mt-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <fieldset className="m-0 grid min-w-0 gap-5 border-0 p-0" disabled={busy}>
+        {questions.map(({ line, prompt }) => <label key={line} className="grid min-w-0 gap-2">
+          <span className="text-13 leading-[1.6] text-ink">{prompt}</span>
+          <Textarea rows={3} maxLength={400} value={answers[line] ?? ""}
             onChange={(event) => setAnswers({ ...answers, [line]: event.target.value })} />
         </label>)}
       </fieldset>
-      {error ? <p role="alert">{error}</p> : null}
-      <Button type="submit" disabled={busy || !selected.length}>
-        {busy ? "正在保存…" : "保存补充并建立新版草案"}
-      </Button>
+      {error ? <p className="mt-4 mb-0 text-13 text-danger" role="alert">{error}</p> : null}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-4">
+        <span className="text-12 text-ink-muted">{selected.length ? `已填写 ${selected.length} 项，保存后可审阅新版方案` : "任选一题补充后即可保存"}</span>
+        <Button type="submit" disabled={busy || !selected.length}>
+          {busy ? "正在保存…" : "保存补充并建立新版草案"}
+        </Button>
+      </div>
     </form>
-  </section>;
+  </Surface>;
 }

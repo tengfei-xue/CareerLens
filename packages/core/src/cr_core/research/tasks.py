@@ -33,6 +33,22 @@ class FencedRunError(ResearchTaskError):
 
 MAX_RECOVERY_DELIVERIES = 5
 MAX_MANUAL_RETRIES = 2
+
+
+def _model_unknown_denied(exc: DBAPIError) -> bool:
+    """True when the restricted UNKNOWN writer refused a no-longer-current row.
+
+    cr_app has SELECT but no UPDATE on the ledger tables, so a concurrent
+    classifier or a lease move is expected to surface as the frozen 42501
+    denial instead of a serialization error.
+    """
+    original = exc.orig
+    return getattr(original, "sqlstate", None) == "42501" and (
+        getattr(getattr(original, "diag", None), "message_primary", None)
+        == "model unknown denied"
+    )
+
+
 # Only failures that prove the request produced no usable side effect, or that
 # rejected a model output before publication, may be replayed by hand. Unknown
 # outcomes, consumed permits and consumed calls are deliberately absent.
@@ -1001,6 +1017,72 @@ def close_abandoned_reconciling_tasks(
             continue
         closed += 1
     return closed
+
+
+def classify_abandoned_started_operations(
+    engine: Engine,
+    identity: WorkspaceContext,
+    *,
+    limit: int = 20,
+) -> int:
+    """Classify STARTED sends left behind by an already terminal task.
+
+    Older builds could commit a failed task before its STARTED operation was
+    classified. No worker can finish that operation once the task is terminal,
+    so the only truthful outcome is UNKNOWN: the hold stays, and no retry is
+    offered. The sweep is bounded and owner-scoped.
+    """
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ResearchTaskError("invalid_started_scan_limit")
+    with workspace_session(engine, identity, read_only=True) as session:
+        candidates = (
+            session.execute(
+                text("""
+                SELECT o.id operation_id,a.owner attempt_owner,a.fencing_token attempt_fence
+                FROM tool_operations o
+                JOIN tool_attempts a ON a.workspace_id=o.workspace_id
+                  AND a.operation_id=o.id AND a.attempt_no=1
+                JOIN research_runs r ON r.workspace_id=o.workspace_id AND r.id=o.run_id
+                JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
+                WHERE o.workspace_id=:workspace AND t.owner_id=:actor
+                  AND o.status='STARTED'
+                  AND r.status IN ('failed','cancelled','paused')
+                  AND t.status IN ('failed','cancelled','paused')
+                  AND a.network_deadline<=clock_timestamp()
+                ORDER BY a.network_deadline,o.id LIMIT :limit
+                """),
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "limit": limit,
+                },
+            )
+            .mappings()
+            .all()
+        )
+    classified = 0
+    for candidate in candidates:
+        try:
+            with workspace_session(engine, identity) as session:
+                session.execute(
+                    text(
+                        "SELECT cr_model_unknown_operation("
+                        ":operation,:owner,:fence,'model_result_unknown')"
+                    ),
+                    {
+                        "operation": candidate["operation_id"],
+                        "owner": candidate["attempt_owner"],
+                        "fence": candidate["attempt_fence"],
+                    },
+                )
+        except DBAPIError as exc:
+            # Another classifier settled this row after the scan. The terminal
+            # outcome is already recorded, so skipping keeps the sweep idempotent.
+            if _model_unknown_denied(exc):
+                continue
+            raise
+        classified += 1
+    return classified
 
 
 def resume_task(
@@ -2002,6 +2084,63 @@ def mark_run_finished(
     if status not in {"succeeded", "partial", "failed", "cancelled", "waiting_user", "paused"}:
         raise ResearchTaskError("invalid_terminal_status")
     with workspace_session(engine, identity) as session:
+        if status in {"failed", "cancelled", "paused"}:
+            # A STARTED send has no authoritative outcome. Recording a terminal
+            # task status first would leave the operation unreachable forever, so
+            # converge it through the restricted UNKNOWN writer before finishing.
+            started = session.execute(
+                text("""
+                SELECT o.id operation_id,a.owner attempt_owner,a.fencing_token attempt_fence,
+                    a.network_deadline
+                FROM tool_operations o
+                JOIN tool_attempts a ON a.workspace_id=o.workspace_id
+                    AND a.operation_id=o.id AND a.attempt_no=1
+                WHERE o.workspace_id=:workspace AND o.run_id=:run AND o.status='STARTED'
+                """),
+                {"workspace": identity.workspace_id, "run": lease.run_id},
+            ).one_or_none()
+            if started is not None:
+                if (
+                    started.network_deadline is None
+                    or started.network_deadline
+                    > session.execute(text("SELECT clock_timestamp()")).scalar_one()
+                ):
+                    raise ResearchTaskError("model_operation_in_flight")
+                try:
+                    session.execute(
+                        text(
+                            "SELECT cr_model_unknown_operation("
+                            ":operation,:owner,:fence,'model_result_unknown')"
+                        ),
+                        {
+                            "operation": started.operation_id,
+                            "owner": started.attempt_owner,
+                            "fence": started.attempt_fence,
+                        },
+                    )
+                except DBAPIError as exc:
+                    # A concurrent classifier or worker settled the send after
+                    # the read. Only an UNKNOWN result owns run/task convergence;
+                    # any other terminal outcome lets this finish proceed.
+                    if not _model_unknown_denied(exc):
+                        raise
+                    session.rollback()
+                    settled = session.execute(
+                        text(
+                            "SELECT status FROM tool_operations "
+                            "WHERE workspace_id=:workspace AND id=:operation"
+                        ),
+                        {
+                            "workspace": identity.workspace_id,
+                            "operation": started.operation_id,
+                        },
+                    ).scalar_one_or_none()
+                    if settled != "UNKNOWN":
+                        session.rollback()
+                    else:
+                        return "model_result_unknown"
+                else:
+                    return "model_result_unknown"
         task_flags = session.execute(
             text("""
             SELECT cancel_requested,pause_requested,current_run_id FROM research_tasks

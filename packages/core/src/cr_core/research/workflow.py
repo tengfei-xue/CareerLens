@@ -799,7 +799,9 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                     if key in failure
                 } or None
         try:
-            mark_run_finished(engine, identity, lease, status, code, failure_detail=failure_detail)
+            finished = mark_run_finished(
+                engine, identity, lease, status, code, failure_detail=failure_detail
+            )
         except FencedRunError as fenced:
             # A refused finish is also just a lost race: if this run's UNKNOWN
             # already committed, that is the outcome, not the fencing refusal.
@@ -808,6 +810,14 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 if projection is not None:
                     return projection
             raise
+        if finished == "model_result_unknown":
+            # The finish classified an expired STARTED send as UNKNOWN. That
+            # commit owns the run/task outcome, so report the authoritative
+            # reconciling projection rather than the triggering failure code.
+            projection = _unknown_projection(engine, identity, lease)
+            if projection is None:
+                raise ResearchTaskError("model_ledger_inconsistent")
+            return projection
         return failure
     finally:
         if client is not None:

@@ -14,6 +14,7 @@ from cr_core.config import get_settings
 from cr_core.database import create_db_engine
 from cr_core.learning_refresh import SCAN_INTERVAL, refresh_due
 from cr_core.research.tasks import (
+    classify_abandoned_started_operations,
     close_abandoned_reconciling_tasks,
     dispatch_one,
     schedule_expired_research_deliveries,
@@ -97,6 +98,12 @@ def run_dispatch_loop(
                 schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
             if now >= next_reconciling_scan[identity]:
                 next_reconciling_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
+                # Older builds could fail a task before its STARTED operation was
+                # classified, leaving a hold no worker can settle. Converge those
+                # rows to UNKNOWN with the same restricted writer.
+                classify_abandoned_started_operations(
+                    engine, identity, limit=RECOVERY_SCAN_LIMIT
+                )
                 # A reconciling run whose model result is UNKNOWN and which has
                 # no publication can never produce a report. Sweep it here so a
                 # failed model call ends the task instead of blocking the task

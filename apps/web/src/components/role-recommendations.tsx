@@ -391,7 +391,7 @@ export default function RoleRecommendations({
             </div>
             <div className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-ink-muted">
               {item.recommendation_reason
-                ? <span className="text-action-text">匹配方向 · {item.recommendation_reason.skill}</span>
+                ? <span className="text-action-text">与你的 {item.recommendation_reason.skill} 方向相关</span>
                 : <span>来自牛客推荐</span>}
               <span>牛客 · {new Date(item.fetched_at).toLocaleDateString("zh-CN")}</span>
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>

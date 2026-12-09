@@ -94,6 +94,15 @@ AND EXISTS (SELECT 1 FROM research_tasks t JOIN research_runs r
             AND newer.run_id=research_outbox_events.run_id
             AND (newer.delivery_no>0 OR newer.resume_no>0)))
 """
+# A resume supersedes the original five-field message even when its publication
+# never committed (a dispatcher crash between send and submit). Replaying it
+# after resume would fence every worker and delay the authorized resume message.
+SUPERSEDED_INITIAL_MESSAGE_PREDICATE = """
+NOT EXISTS (SELECT 1 FROM research_outbox_events newer
+    WHERE newer.workspace_id=research_outbox_events.workspace_id
+      AND newer.run_id=research_outbox_events.run_id
+      AND newer.resume_no>0)
+"""
 
 
 @dataclass(frozen=True)
@@ -1356,12 +1365,24 @@ def claim_outbox(
                   WHERE owner_task.workspace_id=research_outbox_events.workspace_id
                     AND owner_task.id=research_outbox_events.task_id
                     AND owner_task.owner_id=:actor
-                    AND owner_task.status IN ('queued','running')
+                    AND (owner_task.status IN ('queued','running')
+                         OR (owner_task.status='retry_wait'
+                             AND research_outbox_events.event_type='research.run'
+                             AND owner_task.current_run_id=research_outbox_events.run_id
+                             AND EXISTS (SELECT 1 FROM research_runs retry_run
+                                 WHERE retry_run.workspace_id=research_outbox_events.workspace_id
+                                   AND retry_run.id=research_outbox_events.run_id
+                                   AND retry_run.status='retry_wait'
+                                   AND retry_run.graph_version='research-model-v2'
+                                   AND retry_run.input_snapshot->>'schema_version'='profile-plan-v2')))
                     AND NOT owner_task.pause_requested
                     AND NOT owner_task.cancel_requested)
               AND ((published_at IS NULL
                     AND (claim_until IS NULL OR claim_until < now())
                     AND next_attempt_at <= now()
+                    AND (event_type<>'research.run' OR """
+                    + SUPERSEDED_INITIAL_MESSAGE_PREDICATE
+                    + """)
                     AND (event_type<>'research.run.delivery' OR EXISTS (
                   SELECT 1 FROM research_tasks t JOIN research_runs r
                     ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
@@ -1401,6 +1422,9 @@ def claim_outbox(
               AND (published_at IS NULL
                    AND (claim_until IS NULL OR claim_until < now())
                    AND next_attempt_at <= now()
+                   AND (event_type<>'research.run' OR """
+                    + SUPERSEDED_INITIAL_MESSAGE_PREDICATE
+                    + """)
                    OR ("""
                     + LOST_MODEL_MESSAGE_PREDICATE
                     + """))

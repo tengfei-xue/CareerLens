@@ -389,7 +389,7 @@ def _needs_review(block: dict) -> bool:
     if block["section"] == "unassigned":
         return True
     title = block["title"].strip()
-    return not title or title == "待核对内容" or not block["description"].strip()
+    return not title or title == "待核对内容"
 
 
 def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int = 0) -> dict:
@@ -510,6 +510,13 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
                 without_period = title.replace(period.group(0), "").strip(" -–—|｜·")
                 if without_period:
                     title = without_period[:160]
+            description = part
+            if entry_kind in {"work", "learning", "projects"} and organization:
+                # The header line's title, organization and period already have their own
+                # fields. Keeping the raw line in the body repeats it on the profile page.
+                _, _, rest = part.partition("\n")
+                if rest.strip():
+                    description = rest.strip()
             blocks.append(
                 {
                     "id": str(uuid5(NAMESPACE_URL, f"resume:{digest}:{len(blocks)}:{part}")),
@@ -517,7 +524,7 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
                     "title": title,
                     "organization": organization,
                     "period": period.group(0)[:80] if period else "",
-                    "description": part,
+                    "description": description,
                 }
             )
             if len(blocks) > MAX_BLOCKS:

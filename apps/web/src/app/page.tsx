@@ -10,7 +10,7 @@ import ScheduleOverview from "../components/schedule-overview";
 import { fetchSchedule, scheduleWeek, scheduleWeekItems, type Schedule } from "../lib/preparation-schedule-api";
 import { Button } from "../components/ui/shadcn";
 import { StatusChip } from "../components/ui/card";
-const quietLink = "text-12 text-ink-muted no-underline hover:text-action";
+const quietLink = "inline-flex min-h-7 items-center text-12 text-ink-muted no-underline hover:text-action";
 
 function primaryAction(row: OverviewTask): { href: string; label: string } {
   const href = `/research/${row.task_id}`;

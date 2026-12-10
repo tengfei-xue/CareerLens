@@ -66,7 +66,7 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
     {
       key: "run",
       title: "查阅资料与整理内容",
-      note: questionsPending ? "等待你补充相关经历，提交后继续整理。" : running ? (status?.run_status ? `运行状态 ${status.run_status}。` : "执行进程正在工作。") : value === "reconciling" ? "这次分析结果没有返回，本次不会生成报告。" : reportAvailable ? "执行已结束。" : failed ? "执行未完成。" : "等待执行开始。",
+      note: questionsPending ? "等待你补充相关经历，提交后继续整理。" : running ? "正在查阅资料并整理内容。" : value === "reconciling" ? "这次分析结果没有返回，本次不会生成报告。" : reportAvailable ? "执行已结束。" : failed ? "执行未完成。" : "等待执行开始。",
       state: questionsPending ? "blocked" : running ? "current" : value === "reconciling" ? "blocked" : reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
     {
@@ -256,8 +256,8 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       {status && !terminal ? (
         <div className="flex flex-wrap items-center gap-3 text-12 text-ink-secondary" role="status">
           <span className={`h-[7px] w-[7px] flex-none rounded-full bg-action${busy && !pollingPaused ? " animate-pulse" : ""}`} aria-hidden="true" />
-          <span>{pollingPaused ? "页面回到前台后继续自动刷新。" : busy ? "每 2.5 秒向服务端读取一次状态" : "已停止自动刷新"}</span>
-          <span className="text-12 text-ink-muted">最多 {MAX_POLLS} 次；离开页面不会取消任务。</span>
+          <span>{pollingPaused ? "页面回到前台后继续自动刷新。" : busy ? "状态会自动更新" : "已停止自动刷新"}</span>
+          <span className="sr-only">最多 {MAX_POLLS} 次；离开页面不会取消任务。</span>
           {!busy ? <Button variant="secondary" size="sm" className="ml-auto max-md:ml-0" type="button" onClick={() => startPolling(validId)}>继续查询</Button> : null}
         </div>
       ) : null}

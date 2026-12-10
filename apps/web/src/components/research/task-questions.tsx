@@ -133,7 +133,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
     : review ? "提交回答并审阅方案" : "提交回答，继续执行";
   return <section className={SECTION} aria-labelledby="questions-heading" aria-busy={busy}>
     <div className={INTRO}>
-      <div className="min-w-0"><h2 id="questions-heading" className="mt-0 mb-2 text-18 leading-[1.4]">{followUp ? "再补充一点经历细节" : "补充一点实际经历，让准备更贴合你"}</h2>
+      <div className="min-w-0"><h2 id="questions-heading" className="mt-0 mb-2 text-18 leading-[1.4]">{followUp ? "再补充一点经历细节" : "补充你的实际经历"}</h2>
         <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在简历与经历中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p>
         {interaction ? <span className="mt-2 block text-13 text-ink-muted tabular-nums">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}</div>
       {pending ? <div className="flex shrink-0 flex-wrap items-center gap-2 max-lg:w-full">
@@ -150,7 +150,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
         const answer = answers.find(a => a.question_id === q.id);
         return <li key={q.id}><fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy || Boolean(attempt)}>
           <legend className="text-14 font-semibold leading-[1.6] [overflow-wrap:anywhere]"><span className="mr-3 text-13 text-action tabular-nums">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
-          <p className="my-3 max-w-[76ch] text-14 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{q.prompt}</p>
+          <p className="my-3 max-w-[76ch] text-14 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{q.prompt.startsWith(`关于「${q.requirement}」，`) ? q.prompt.slice(`关于「${q.requirement}」，`.length) : q.prompt}</p>
           <div className="mt-4 mb-0 flex flex-wrap gap-y-2 gap-x-5 max-md:grid max-md:grid-cols-2 max-md:gap-1 max-md:gap-x-3">{Object.entries(answerLabels).map(([value, label]) => <label key={value} className="inline-flex min-h-(--touch-min) items-center gap-2 text-14 cursor-pointer">
             <input type="radio" name={`answer-${q.id}`} value={value} checked={answer?.status === value}
               onChange={() => change(q.id, { status: value as TaskAnswer["status"] })} />{label}
@@ -176,6 +176,6 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
     </form> : null}
     <button type="button" className="inline-block mt-4 min-h-(--touch-min) border-0 bg-none px-0 py-1 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" disabled={busy} onClick={() => {
       if (!dirty || window.confirm("重新查询会替换当前未保存的回答，是否继续？")) void load();
-    }}>重新查询补充状态</button>
+    }}>重新读取问题</button>
   </section>;
 }

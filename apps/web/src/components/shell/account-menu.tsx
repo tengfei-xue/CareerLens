@@ -62,7 +62,7 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
     </summary>
     <div className="absolute bottom-full left-0 z-35 mb-2 hidden w-52 rounded-control border border-line bg-paper p-2 shadow-(--shadow-float) group-open:block">
       <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted">{oidc ? "账户" : "当前使用本机测试身份，无需登录。"}</p>
-      {(!oidc || state === "allowed" || state === "denied") ? <Link className="flex min-h-(--control-h) items-center rounded-control px-3 py-2 text-14 text-ink no-underline hover:bg-surface-muted" href="/settings">个人设置</Link> : null}
+      {(oidc && (state === "allowed" || state === "denied")) ? <Link className="flex min-h-(--control-h) items-center rounded-control px-3 py-2 text-14 text-ink no-underline hover:bg-surface-muted" href="/settings">个人设置</Link> : null}
       {state === "checking" ? <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted" role="status">{oidc ? "正在检查登录状态…" : "正在检查管理权限…"}</p> : null}
       {state === "allowed" ? <Link className="flex min-h-(--control-h) items-center rounded-control px-3 py-2 text-14 text-ink no-underline hover:bg-surface-muted" href="/admin/operations">管理员控制台</Link> : null}
       {state === "unassigned" ? <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted" role="status">当前账户没有可用的工作区</p> : null}

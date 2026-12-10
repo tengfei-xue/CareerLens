@@ -783,7 +783,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                   {preview.items.length === 0 ? (
                     <p className="m-0 border-t border-line-quiet py-3 text-13 leading-[1.65] text-ink-secondary max-md:px-5">
-                      这个节奏可以保存。现在还没有练习条目，点「添加行动」加入练习后，系统会按这七天分配。
+                      这个节奏可以保存。现在还没有练习条目，点「添加练习」加入后，系统会按这七天分配。
                     </p>
                   ) : null}
                   <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0 max-md:grid-cols-4">
@@ -861,7 +861,7 @@ export default function PreparationScheduleWorkspace() {
                   {!isEmptyPlan ? (
                     <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
                       <Icon name="plus" size={14} />
-                      添加行动
+                      添加练习
                     </Button>
                   ) : null}
                 </div>
@@ -873,11 +873,11 @@ export default function PreparationScheduleWorkspace() {
                     <div className="min-w-0 max-w-[60ch]">
                       <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink">还没有练习条目</h2>
           <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">可以先从已有报告里挑，也可以自己写一条，例如「复盘上次面试的追问」。</p>
-                      <p className="m-0 mt-1 text-12 text-ink-muted">{config ? "已设定可投入时间，添加后可以预览排期。" : "还没有设定可投入时间，添加的行动会先进入待安排。"}</p>
+                      <p className="m-0 mt-1 text-12 text-ink-muted">{config ? "已设定可投入时间，添加后可以预览排期。" : "还没有设定可投入时间，添加的练习会先进入待安排。"}</p>
                     </div>
                     <div className="flex flex-none flex-wrap items-center gap-2">
                       <Button disabled={!plan || busy} onClick={() => edit()}>
-                        添加第一条行动
+                        添加第一条练习
                       </Button>
                       <Button variant="link" asChild>
               <Link href="/results">从报告加入</Link>

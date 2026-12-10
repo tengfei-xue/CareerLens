@@ -170,7 +170,7 @@ export default function DiagnosticSessionPage() {
         <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-muted">已评估 {result.coverage.assessed} / {result.coverage.accepted} 项已接受要求</p>
         {result.limitations.length ? <div className="mt-4">
           <p className="m-0 text-12 font-(--weight-control) text-ink">限制与不确定</p>
-          <div className="mt-2">{result.limitations.map((item, i) => <p className="m-0 border-l-3 border-l-warning bg-warning-tint px-4 py-2.5 text-13 leading-[1.65] text-(--color-notice-warning-ink)" key={i}>{item}</p>)}</div>
+          <div className="mt-2 overflow-hidden rounded-control bg-warning-tint">{result.limitations.map((item, i) => <p className="m-0 px-4 py-2.5 text-13 leading-[1.65] text-(--color-notice-warning-ink)" key={i}>{item}</p>)}</div>
         </div> : null}
       </div>
       <Panel title="逐项核对" caption="按已接受的岗位要求逐项给出判断与依据。" bodyFull>

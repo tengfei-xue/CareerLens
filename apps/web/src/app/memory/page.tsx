@@ -300,13 +300,15 @@ export default function MemoryPage() {
           {includeTaskAnswers ? "收起任务经历建议" : "查看任务经历建议"}
         </Button>
       } />
-      <div className="pt-1" id="memory-suggestion-results">
+      {suggestions && !suggestions.suggestions.length && !suggestionError ? (
+        <p className="m-0 pb-1 text-13 leading-[1.6] text-ink-muted">暂无待审核建议，来源内容更新后会出现在这里。</p>
+      ) : <div className="pt-1" id="memory-suggestion-results">
         {suggestionError ? (
           <ErrorNotice title="暂时无法读取建议" actions={
             <Button variant="secondary" size="sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</Button>
           }>已确认背景仍可查看和编辑。</ErrorNotice>
         ) : !suggestions ? <LoadingRegion label="正在读取背景建议…" />
-          : !suggestions.suggestions.length ? <EmptyState title="没有待审核的建议">来源内容更新后，新的建议会显示在这里。</EmptyState>
+          : !suggestions.suggestions.length ? null
           : <div className="m-0 flex min-w-0 flex-col p-0" role="list">
             {suggestions.suggestions.map((candidate) => (
               <ListRow
@@ -323,7 +325,7 @@ export default function MemoryPage() {
               />
             ))}
           </div>}
-      </div>
+      </div>}
     </Surface>
   );
 
@@ -336,7 +338,7 @@ export default function MemoryPage() {
       />
 
       {error && !disabled ? <Callout tone="warning" title="操作没有完成">{error} 输入已保留；重试同一请求不会主动创建新事实。若提示冲突，请刷新并重新选择要纠正的版本。</Callout> : null}
-      {notice ? <p className="m-0 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
+      {notice ? <p className="m-0 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       {disabled ? (
         <Panel title="经历库">

@@ -10,11 +10,11 @@
   --color-action-tint-strong: #d7e9e1;
   --color-cobalt: #2f5f9e;
   --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f5f5f7;
+  --color-canvas: #f2f2f7;
   --color-paper: #ffffff;
   --color-surface-muted: #ececf0;
   --color-surface-soft: #fafafa;
-  --color-surface-row: #f6f6f8;
+  --color-surface-row: #f7f7fa;
   --color-surface-page: var(--color-canvas);
   --color-surface-panel: var(--color-paper);
   --color-surface-emphasis: var(--color-action-tint);
@@ -22,13 +22,13 @@
   --color-ink: #16161a;
   --color-ink-secondary: #43434a;
   --color-ink-muted: #66666e;
-  /* Boundary hierarchy: cards read by the white-on-canvas tone step plus one
-     quiet edge; controls get a stronger edge because they are interactive;
-     in-card dividers stay faint so rows group instead of fragmenting. */
-  --color-line: #d9d9e0;
-  --color-line-quiet: #ececf0;
-  --color-line-strong: #c2c2cc;
-  --color-hairline: #d9d9e0;
+  /* Boundary hierarchy: grouped content reads as white on the grey canvas with
+     no edge of its own; interactive controls carry a visible edge; in-card
+     separators are inset hairlines so rows group instead of fragmenting. */
+  --color-line: #d6d6db;
+  --color-line-quiet: #e5e5ea;
+  --color-line-strong: #c7c7cc;
+  --color-hairline: #d6d6db;
 
   /* Color — semantic states */
   --color-success: #1a6b47;
@@ -53,8 +53,8 @@
   --color-sidebar: #ffffff;
   --color-sidebar-ink: #16161a;
   --color-sidebar-muted: #66666e;
-  --color-sidebar-active: #ececf0;
-  --color-sidebar-hover: #f2f2f5;
+  --color-sidebar-active: #e8e8ed;
+  --color-sidebar-hover: #f2f2f7;
   --color-sidebar-line: var(--color-line-quiet);
 
   /* Accent pill */
@@ -126,13 +126,13 @@
   /* Shape — exactly four semantic radii plus tag. */
   --radius-marker: 2px;
   --radius-control: 10px;
-  --radius-card: 16px;
+  --radius-card: 14px;
   --radius-pill: 999px;
   --radius-tag: 6px;
 
-  /* Shadow — resting cards get one soft ambient lift so they read as objects
-     on the canvas; floating layers keep the stronger shadow. */
-  --shadow-card: 0 1px 2px rgb(16 16 24 / 4%), 0 10px 28px -18px rgb(16 16 24 / 14%);
+  /* Shadow — resting groups separate by tone alone; only floating layers
+     (menus, drawers, dialogs) cast a shadow. */
+  --shadow-card: none;
   --shadow-raised: 0 1px 2px rgb(16 16 24 / 5%);
   --shadow-float: 0 12px 34px rgba(18, 20, 26, 0.12);
   --shadow-drawer: -12px 0 30px rgb(16 20 24 / 10%);

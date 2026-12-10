@@ -16,7 +16,7 @@ export function EmptyState({ title, children, actions }: { title: ReactNode; chi
 
 export function ErrorNotice({ title, children, actions }: { title?: ReactNode; children: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="block my-4 py-3 px-4 rounded-control border-l-3 border-l-danger bg-danger-tint text-(--color-notice-danger-ink) text-13 leading-normal" role="alert">
+    <div className="block my-4 py-3 px-4 rounded-control bg-danger-tint text-(--color-notice-danger-ink) text-13 leading-normal" role="alert">
       {title ? <p><strong className="block mb-1 font-semibold">{title}</strong></p> : null}
       <p className={title ? "mt-2" : undefined}>{children}</p>
       {actions ? <div className="flex flex-wrap items-center gap-3 max-md:flex-col max-md:items-stretch max-md:gap-2 max-md:mt-3" style={{ marginTop: 10 }}>{actions}</div> : null}
@@ -53,7 +53,7 @@ export function LoadingRegion({ label, detail, rows = 3 }: { label: string; deta
 
 export function PartialNotice({ children }: { children: ReactNode }) {
   return (
-    <div className="block my-4 py-3 px-4 rounded-control border-l-3 border-l-warning bg-warning-tint text-(--color-notice-warning-ink) text-13 leading-normal">
+    <div className="block my-4 py-3 px-4 rounded-control bg-warning-tint text-(--color-notice-warning-ink) text-13 leading-normal">
       <strong className="block mb-1 font-semibold">部分结果</strong>
       <p>{children}</p>
     </div>
@@ -62,7 +62,7 @@ export function PartialNotice({ children }: { children: ReactNode }) {
 
 export function Callout({ tone = "info", title, children }: { tone?: "info" | "warning"; title?: ReactNode; children: ReactNode }) {
   return (
-    <div className={cn("block my-4 py-3 px-4 rounded-control border-l-3 border-l-cobalt bg-cobalt-tint text-(--color-notice-cobalt-ink) text-13 leading-normal", tone === "warning" && "border-l-warning bg-warning-tint text-(--color-notice-warning-ink)")}>
+    <div className={cn("block my-4 py-3 px-4 rounded-control bg-cobalt-tint text-(--color-notice-cobalt-ink) text-13 leading-normal", tone === "warning" && "bg-warning-tint text-(--color-notice-warning-ink)")}>
       {title ? <strong className="block mb-1 font-semibold">{title}</strong> : null}
       <p>{children}</p>
     </div>

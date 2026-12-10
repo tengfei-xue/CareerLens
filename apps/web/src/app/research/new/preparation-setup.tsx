@@ -251,7 +251,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </div>
       <Surface labelledBy="setup-options-heading" className="flex min-w-0 flex-col">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-      {receipt?.snapshot.followup_answers?.length ? <p className="m-0 border-l-2 border-l-action pl-3 text-12 leading-[1.6] text-ink-secondary" role="status">
+      {receipt?.snapshot.followup_answers?.length ? <p className="m-0 rounded-control bg-surface-row px-3 py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status">
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
       <div className="grid min-w-0 max-w-[640px] gap-y-5">
@@ -290,7 +290,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </Surface>
       </div>
 
-        <aside className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-paper p-5 shadow-card" aria-labelledby="setup-focus-heading">
+        <aside className="flex min-w-0 flex-col gap-2 rounded-card bg-paper p-5" aria-labelledby="setup-focus-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
           <span className="text-11 tabular-nums text-ink-muted">{focus.length} 条</span>

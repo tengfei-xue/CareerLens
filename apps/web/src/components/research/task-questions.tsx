@@ -141,8 +141,8 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
         <Button type="submit" form="task-questions-form" disabled={busy}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</Button>
       </div> : null}
     </div>
-    {error ? <p className="m-0 rounded-control border-l-3 border-l-danger bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">{error}</p> : null}
-    {notice ? <p className="m-0 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
+    {error ? <p className="m-0 rounded-control bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">{error}</p> : null}
+    {notice ? <p className="m-0 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
     {!view && busy ? <p className="m-0 py-5 text-13 text-ink-secondary">正在读取本次需要补充的问题…</p> : null}
     {view && !interaction ? <p className="m-0 py-5 text-13 text-ink-secondary">当前没有可填写的补充问题。可重新查询任务状态，或查看方案。</p> : null}
     {pending ? <form id="task-questions-form" noValidate className="flex min-w-0 flex-1 flex-col" onSubmit={event => { event.preventDefault(); requestSubmit(); }}>

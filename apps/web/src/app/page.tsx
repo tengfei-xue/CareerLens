@@ -166,7 +166,7 @@ export default function OverviewPage() {
       {overview ? (
         <>
           {waitingGroups.length ? (
-            <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card" aria-labelledby="waiting-title">
+            <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="waiting-title">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-2">
                 <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-16 font-(--weight-section) text-ink">
                   现在需要你处理
@@ -197,7 +197,7 @@ export default function OverviewPage() {
 
           <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <div className="flex min-w-0 flex-col gap-5">
-          <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
+          <section className="min-w-0 overflow-hidden rounded-card bg-paper">
             <div className="flex items-baseline justify-between gap-4 px-5 pt-5 pb-2">
               <div className="min-w-0">
                 <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">今天的练习</h2>
@@ -210,15 +210,15 @@ export default function OverviewPage() {
             {schedule ? <div className="min-w-0 pt-0.5">
               <ScheduleOverview part="items" compact schedule={schedule} onSchedule={setSchedule} />
               {week ? (
-                <div className="border-t border-line-quiet px-5 pt-4 pb-3">
+                <div className="px-5 pt-4 pb-3">
                   <div className="flex items-baseline justify-between gap-4 pb-1.5">
-                    <span className="text-12 font-(--weight-control) text-ink-secondary">本周安排</span>
+                    <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">本周安排</span>
                     <span className="text-12 tabular-nums text-ink-muted">{weekCount} 项 · {weekMinutes} 分钟</span>
                   </div>
                   <ol className="m-0 flex min-w-0 list-none items-stretch gap-1 p-0">
                     {weekDays.map((day) => (
                       <li key={day.key} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}
-                        className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[6px] border py-1.5 text-11 ${day.isToday ? "border-action/35 bg-action-tint text-action-text" : day.count ? "border-line-quiet bg-surface-soft text-ink-secondary" : "border-transparent text-ink-muted"}`}>
+                        className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[8px] py-1.5 text-11 ${day.isToday ? "bg-action-tint text-action-text" : day.count ? "bg-surface-soft text-ink-secondary" : "text-ink-muted"}`}>
                         <span>{day.isToday ? "今天" : `周${day.label}`}</span>
                         <span className={`tabular-nums ${day.count ? "font-(--weight-control) text-ink" : ""}`}>{day.count ? `${day.count} 项` : "—"}</span>
                       </li>
@@ -226,8 +226,8 @@ export default function OverviewPage() {
                   </ol>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line-quiet px-5 py-3">
-                <span className="text-13 text-ink">{pendingCount ? `还有 ${pendingCount} 项练习没有排时间` : "本周练习都已排定"}</span>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-surface-row px-5 py-3">
+                <span className="text-13 text-ink-secondary">{pendingCount ? `还有 ${pendingCount} 项练习没有排时间` : "本周练习都已排定"}</span>
                 <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
                   {pendingCount ? "安排时间" : "查看本周"}<Icon name="chevron" size={12} />
                 </Link>
@@ -238,7 +238,7 @@ export default function OverviewPage() {
           </div>
 
           <aside className="flex min-w-0 flex-col gap-6">
-            <section className="min-w-0 rounded-card border border-line bg-paper p-4 shadow-card" aria-labelledby="recent-reports-title">
+            <section className="min-w-0 rounded-card bg-paper p-4" aria-labelledby="recent-reports-title">
               <div className="flex items-baseline justify-between gap-4 pb-1.5">
                 <h2 id="recent-reports-title" className="m-0 text-16 font-(--weight-section) text-ink">最近生成的报告</h2>
                 <Link className={quietLink} href="/results">全部报告</Link>
@@ -263,27 +263,25 @@ export default function OverviewPage() {
                   })}
                 </ul>
               ) : <p className="m-0 py-4 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
-              <div className="mt-3 border-t border-line-quiet pt-3">
-                <h2 className="m-0 text-12 font-(--weight-section) text-ink-muted">接下来</h2>
-                <div className="mt-1 grid gap-0.5">
-                <Link className="flex min-w-0 items-baseline justify-between gap-4 py-1.5 text-13 text-ink-secondary no-underline hover:text-action" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
+            </section>
+
+            <nav className="min-w-0 overflow-hidden rounded-card bg-paper" aria-label="接下来">
+                <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet px-4 py-3 text-13 text-ink no-underline last:border-b-0 hover:bg-surface-row" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
                   <span className="min-w-0 truncate">{pendingCount ? "把练习排进本周" : "查看本周练习安排"}</span>
                   <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
                 </Link>
-                <Link className="flex min-w-0 items-baseline justify-between gap-4 py-1.5 text-13 text-ink-secondary no-underline hover:text-action" href="/sources">
+                <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet px-4 py-3 text-13 text-ink no-underline last:border-b-0 hover:bg-surface-row" href="/sources">
                   <span className="min-w-0 truncate">为岗位补充资料</span>
                   <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
                 </Link>
-                <Link className="flex min-w-0 items-baseline justify-between gap-4 py-1.5 text-13 text-ink-secondary no-underline hover:text-action" href="/profile">
+                <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet px-4 py-3 text-13 text-ink no-underline last:border-b-0 hover:bg-surface-row" href="/profile">
                   <span className="min-w-0 truncate">核对简历与经历</span>
                   <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
                 </Link>
-                </div>
-              </div>
-            </section>
+            </nav>
 
             {blocked.length ? (
-              <details className="min-w-0 rounded-card border border-line bg-paper p-4 shadow-card">
+              <details className="min-w-0 rounded-card bg-paper p-4">
                 <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
                   <span className="text-13 font-(--weight-section) text-ink">没有完成的准备</span>
                   <span className="text-12 tabular-nums text-ink-muted">{blocked.length} 项</span>

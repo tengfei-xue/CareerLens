@@ -42,7 +42,7 @@ export default function TaskActivity({ taskId, version }: { taskId: string; vers
   return <Panel title="任务活动"
     headAction={<div className="flex items-center gap-2">
       <label className="sr-only" htmlFor={`activity-filter-${taskId}`}>活动类型</label>
-      <select id={`activity-filter-${taskId}`} className="h-(--control-h) rounded-control border border-line-strong bg-paper pl-2 pr-7 text-12 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" value={filter} onChange={(event) => setFilter(event.target.value as ActivityFilter)}>
+      <select id={`activity-filter-${taskId}`} className="h-(--control-h) rounded-control bg-surface-muted pl-2 pr-7 text-12 text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25" value={filter} onChange={(event) => setFilter(event.target.value as ActivityFilter)}>
         <option value="all">全部活动</option>
         <option value="plan">方案</option>
         <option value="execution">执行状态</option>
@@ -53,10 +53,10 @@ export default function TaskActivity({ taskId, version }: { taskId: string; vers
         {busy ? "正在读取…" : "刷新"}
       </Button>
     </div>}>
-    {error ? <p className="block my-4 rounded-control border-l-3 border-l-danger bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">活动记录暂时无法读取。{page ? "下面保留上次读取的记录。" : "请刷新重试；任务状态读取保持独立。"}</p> : null}
+    {error ? <p className="block my-4 rounded-control bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">活动记录暂时无法读取。{page ? "下面保留上次读取的记录。" : "请刷新重试；任务状态读取保持独立。"}</p> : null}
     {visible.length ? <ol className="m-0 flex list-none flex-col p-0" aria-label="任务活动记录">
       {shown.map((item) => <li className="flex items-start gap-3 border-b border-line-quiet py-2 last:border-b-0" key={item.seq}>
-        <time className="w-[128px] shrink-0 pt-0.5 font-mono text-12 text-ink-muted whitespace-nowrap" dateTime={item.created_at}>
+        <time className="w-[128px] shrink-0 pt-0.5 text-12 tabular-nums text-ink-muted whitespace-nowrap" dateTime={item.created_at}>
           {new Date(item.created_at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}
         </time>
         <div className="min-w-0 flex flex-wrap items-center gap-2">

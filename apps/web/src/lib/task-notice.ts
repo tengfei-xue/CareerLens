@@ -46,7 +46,7 @@ const unknown: Explanation = [
   "请保留上方任务 ID，联系维护者检查当前任务与运行记录后再决定后续操作。",
 ];
 
-const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_p+p]:mt-2";
+const NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_p+p]:mt-2";
 
 // A pure component, written without JSX so the existing Node strip-types runner can render it.
 export default function TaskNotice({

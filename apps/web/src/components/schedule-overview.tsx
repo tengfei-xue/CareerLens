@@ -199,7 +199,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           </p>
         </div>
         {!["completed", "skipped"].includes(item.status) ? <div className="flex flex-none items-center gap-2">
-          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] border border-line-strong bg-paper px-2.5 text-12 font-(--weight-control) text-ink transition-colors hover:border-action hover:text-action disabled:opacity-50" type="button" disabled={busy} aria-label={`记录完成：${item.title}`} onClick={() => { setFinishing(item); setCompletionNote(""); }}>完成</button>
+          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] bg-action-tint px-2.5 text-12 font-(--weight-control) text-action-text transition-colors hover:bg-action hover:text-white disabled:opacity-50" type="button" disabled={busy} aria-label={`记录完成：${item.title}`} onClick={() => { setFinishing(item); setCompletionNote(""); }}>完成</button>
           <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] px-1.5 text-12 text-ink-muted transition-colors hover:text-ink disabled:opacity-50" type="button" disabled={busy} aria-label={`跳过：${item.title}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
         </div> : null}
       </li>)}</ul></> : pendingItems.length ? <div className={compact ? "" : "border-t border-line-quiet"}>
@@ -286,7 +286,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
     <ConfirmDialog open={!!preview} title="调整练习日期" confirmLabel="确认更新安排" cancelLabel="保留当前安排" busy={busy} onClose={() => setPreview(null)} onConfirm={() => void applyPreview()}>
       <p className="m-0">练习进展已保存。下面是日期建议，确认后才会更新；已接受和手动调整的项目会保留。</p>
       {preview ? (
-        <dl className="m-0 mt-3 grid grid-cols-3 gap-2 rounded-[10px] border border-line bg-surface-muted px-3 py-2.5 text-12">
+        <dl className="m-0 mt-3 grid grid-cols-3 gap-2 rounded-[10px] bg-surface-muted px-3 py-2.5 text-12">
           <div><dt className="text-ink-muted">调整</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.changes.length} 项</dd></div>
           <div><dt className="text-ink-muted">未排入</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.unscheduled.length} 项</dd></div>
           <div><dt className="text-ink-muted">超时</dt><dd className="m-0 mt-0.5 text-15 font-(--weight-section) tabular-nums text-ink">{preview.conflicts.length} 天</dd></div>

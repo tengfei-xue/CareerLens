@@ -163,7 +163,7 @@ export default function ProfilePage({ searchParams }: {
       />
 
       {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</Button>}>{error}</ErrorNotice> : null}
-      {notice ? <p className="m-0 my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
+      {notice ? <p className="m-0 my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       <fieldset className="m-0 grid min-w-0 items-start gap-x-12 gap-y-8 border-0 p-0 pt-6 lg:grid-cols-[minmax(0,1fr)_300px]" disabled={saving}>
       <div className="flex min-w-0 flex-col gap-6">

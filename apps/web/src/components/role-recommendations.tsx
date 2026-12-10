@@ -14,7 +14,7 @@ import { createJobDiscovery, fetchJobDiscovery, fetchJobDiscoveryRun, fetchNowco
 
 const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-center justify-start rounded-control border border-line-strong bg-paper px-2 text-left text-13 font-medium text-ink transition-colors duration-(--motion-fast) aria-pressed:border-action aria-pressed:bg-action-tint aria-pressed:text-action max-md:min-h-(--touch-min) max-md:min-w-(--touch-min)";
 const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
-const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
+const NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
 const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2.5 border-b border-line-quiet py-4 max-md:grid-cols-[minmax(0,1fr)] max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";

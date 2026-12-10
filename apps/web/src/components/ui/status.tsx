@@ -109,7 +109,7 @@ export function ReviewLabel({ value }: { value: string }) {
 
 export function CapabilityGap({ children }: { children: ReactNode }) {
   return (
-    <p className="m-0 flex items-start gap-2 rounded-control border border-line bg-surface-muted px-4 py-3 text-12 leading-normal text-ink-secondary">
+    <p className="m-0 flex items-start gap-2 rounded-control bg-surface-muted px-4 py-3 text-12 leading-normal text-ink-secondary">
       <Icon name="info" size={14} className="mt-1 text-ink-muted" />
       <span>{children}</span>
     </p>

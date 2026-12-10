@@ -209,7 +209,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     skill_recommendations: "技能提升建议",
     interview_checklist: "练习清单",
   };
-  // 成果按岗位聚合成侧栏，回答“每个岗位积累了多少版”，而不是再列一遍任务。
   const roleSummary = (() => {
     const map = new Map<string, { roleId: string | null; title: string; count: number; href: string }>();
     for (const group of allResultGroups) {
@@ -243,7 +242,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索面试准备"} placeholder="搜索岗位名称或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
-          <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:border [&>summary]:border-line-strong [&>summary]:bg-paper [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:bg-surface-row open:[&>summary]:bg-surface-row open:[&>summary]:text-ink">
+          <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:bg-surface-muted [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:text-ink open:[&>summary]:bg-paper open:[&>summary]:text-ink">
             <summary>更多筛选{hasAdvancedFilters ? " · 已启用" : ""}</summary>
             <div className="absolute right-0 top-full z-20 mt-1 grid w-[420px] gap-3 rounded-card border border-line bg-paper p-4 shadow-(--shadow-float) max-md:static max-md:w-full max-md:shadow-none">
               <label className="grid gap-1 text-12 text-ink-muted">岗位
@@ -302,21 +301,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       /> : null}
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
-      {resultsOnly && roleSummary.length ? (
-        <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
-          <span className="mr-1 text-12 text-ink-muted">按岗位查看</span>
-          {roleSummary.map((entry) => (
-            <Link
-              key={entry.roleId ?? entry.title}
-              className="inline-flex min-w-0 max-w-full items-baseline gap-2 rounded-control border border-line-quiet bg-paper px-2.5 py-1.5 text-12 text-ink no-underline transition-colors hover:border-line hover:bg-surface-row"
-              href={entry.href}
-            >
-              <span className="min-w-0 truncate">{entry.title}</span>
-              <span className="flex-none tabular-nums text-ink-muted">{entry.count}</span>
-            </Link>
-          ))}
-        </div>
-      ) : null}
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
         <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "准备记录"}</h2>
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取面试准备…"} /> : null}

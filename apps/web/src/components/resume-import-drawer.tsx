@@ -10,7 +10,7 @@ import { Button, Input, Textarea } from "./ui/shadcn";
 const FIELD = "flex min-w-0 flex-col gap-1 text-13 text-ink-secondary";
 const ENTRY = "grid gap-4 border-t border-line-quiet pt-5 first:border-t-0 first:pt-0";
 const EXCLUDED = " text-ink-muted";
-const NOTICE = "m-0 rounded-control border-l-2 border-l-action bg-surface-soft px-3 py-3 text-13 leading-[1.65] text-ink-secondary";
+const NOTICE = "m-0 rounded-control bg-surface-soft px-3 py-3 text-13 leading-[1.65] text-ink-secondary";
 
 export default function ResumeImportDrawer({ base, onClose, onSave, onReload }: {
   base: PersonalProfile; onClose: () => void;

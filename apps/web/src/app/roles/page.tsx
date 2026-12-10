@@ -349,7 +349,7 @@ function RolesWorkspace() {
       />
       {notice ? <p className="m-0 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</Button>}>{listError}</ErrorNotice> : null}
-      {profileReady && profileUnavailable ? <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card border border-line bg-surface-soft px-4 py-3">
+      {profileReady && profileUnavailable ? <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card bg-surface-muted px-4 py-3">
         <p className="m-0 text-13 leading-normal text-ink-secondary">简历与经历服务暂不可用，岗位仍可手动添加。</p>
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开简历与经历</Link></Button>
       </div> : null}

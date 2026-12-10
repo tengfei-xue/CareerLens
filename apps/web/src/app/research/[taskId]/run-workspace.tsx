@@ -277,7 +277,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <aside className="flex min-w-0 flex-col gap-5">
           {scope}
 
-          <section aria-labelledby="stage-heading" className="min-w-0 rounded-card border border-line bg-paper p-5 shadow-card">
+          <section aria-labelledby="stage-heading" className="min-w-0 rounded-card bg-paper p-5">
             <div className="flex items-baseline justify-between gap-3 pb-1">
               <h2 id="stage-heading" className="m-0 text-13 font-(--weight-section) text-ink">执行阶段</h2>
             </div>

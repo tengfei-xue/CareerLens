@@ -463,7 +463,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
           </fieldset>
 
           {pending ? (
-            <section className="flex flex-col gap-3 mt-4 p-4 px-5 border border-line-strong border-l-[3px] border-l-action rounded-control bg-paper" aria-label="计划决定">
+            <section className="flex flex-col gap-3 mt-4 p-4 px-5 rounded-card bg-paper" aria-label="计划决定">
               <p className="text-ink-secondary text-12 leading-[1.55]">
                 {stale
                   ? "计划已在别处变化，请先重新加载最新版本。"

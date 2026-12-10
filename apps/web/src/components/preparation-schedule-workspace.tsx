@@ -631,7 +631,7 @@ export default function PreparationScheduleWorkspace() {
       {plan ? (
         <>
           {plan.capacity && plan.capacity.used >= 450 ? (
-            <p className="m-0 rounded-card border border-line bg-surface-muted px-4 py-3 text-14 leading-[1.7] text-ink-secondary" role="status">
+            <p className="m-0 rounded-card bg-surface-muted px-4 py-3 text-14 leading-[1.7] text-ink-secondary" role="status">
               每日练习已使用 {plan.capacity.used} / {plan.capacity.limit} 条记录，其中 {plan.capacity.removed} 条已移除。移除记录会保留你的决定，防止重复加入，因此仍计入上限。
             </p>
           ) : null}
@@ -992,7 +992,7 @@ export default function PreparationScheduleWorkspace() {
                                 {config ? ` / ${config.weekly_minutes}` : ""} 分钟
                               </span>
                             </div>
-                            <ol className="m-0 mt-3 list-none overflow-hidden rounded-card border border-line-quiet bg-surface-soft p-0">
+                            <ol className="m-0 mt-3 list-none overflow-hidden rounded-[10px] bg-surface-row p-0">
                               {weekBoard.map(({ day, entries, suggested }) => {
                                 const dayMinutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
@@ -1362,7 +1362,7 @@ export default function PreparationScheduleWorkspace() {
           </div>
         ) : null}
         {preview ? (
-          <section className="mt-6 rounded-card border border-line bg-surface-soft p-5 text-14 leading-[1.7]">
+          <section className="mt-6 rounded-card bg-surface-muted p-5 text-14 leading-[1.7]">
             <h3 className="mt-0">安排预览</h3>
             {preview.role_focus && currentRoleContext ? (
               <p className="text-12 text-ink-muted">

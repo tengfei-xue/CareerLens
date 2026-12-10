@@ -78,7 +78,7 @@ function RecommendationComparison({ item }: { item: JobPostingRecommendation }) 
         <p>根据已保存的简历与经历逐项对照。未提及的要求可在准备时补充核对。</p>
         <ol className="m-0 list-none p-0">{result.requirements.map((requirement) => (
           <li key={requirement.line}>
-            <strong className="font-semibold text-ink">{requirement.status === "related_background" ? "有相关经历" : "待核对"}</strong>
+            <strong className="font-semibold text-ink">{requirement.status === "related_background" ? "简历里写过" : "还没写到"}</strong>
             <p className="mt-1 mb-1">{requirement.text}</p>
             {requirement.profile_entries.length ? <small className="text-ink-secondary">{requirement.profile_entries.map((entry) => entry.title).join("、")}</small> : null}
           </li>
@@ -401,7 +401,7 @@ export default function RoleRecommendations({
             </div>
             <div className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-ink-muted">
               {item.recommendation_reason
-                ? <span className="text-action-text">简历中有 {skillLabel(item.recommendation_reason.skill)} 相关经历</span>
+                ? <span className="text-action-text">你的简历提到过 {skillLabel(item.recommendation_reason.skill)}，可能相关</span>
                 : <span>来自牛客推荐</span>}
               <span>牛客 · {new Date(item.fetched_at).toLocaleDateString("zh-CN")} 更新</span>
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>

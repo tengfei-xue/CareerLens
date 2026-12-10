@@ -49,7 +49,13 @@ const unknown: Explanation = [
 const NOTICE = "block my-4 rounded-control border-l-3 border-l-line-strong bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_p+p]:mt-2";
 
 // A pure component, written without JSX so the existing Node strip-types runner can render it.
-export default function TaskNotice({ status }: { status: TaskState | null }) {
+export default function TaskNotice({
+  status,
+  retryHint = "recovery",
+}: {
+  status: TaskState | null;
+  retryHint?: "recovery" | "inline";
+}) {
   if (!status) return null;
   if (status.status !== "paused" && status.status !== "cancelled" &&
       status.delivery_recovery && status.delivery_recovery.status !== "none") {
@@ -72,10 +78,13 @@ export default function TaskNotice({ status }: { status: TaskState | null }) {
       "这次分析结果没有返回，本次不会生成报告，也不会自动重试。你可以按相同岗位重新准备，原任务记录会保留。");
   }
   if (status.status === "failed" && status.retry_available) {
+    const retryLocation = retryHint === "inline"
+      ? "在下方确认后重新执行。"
+      : "请点击上方“失败与恢复”，在恢复页确认后重新执行。";
     return createElement("div", { className: NOTICE, role: "alert" },
       createElement("p", null, status.error_code === "worker_lost"
-        ? "执行进程失去有效租约，本次运行已失败。你可以在下方确认后重新执行。"
-        : "这次准备没有完成，但当前记录符合重新执行的条件。你可以在下方确认后重试。"),
+        ? `执行进程失去有效租约，本次运行已失败。${retryLocation}`
+        : `这次准备没有完成，但当前记录符合重新执行的条件。${retryLocation}`),
       createElement("p", null, "已有记录会保留，系统会创建一条关联的新运行。"));
   }
   if (status.status !== "failed" || !status.error_code) return null;

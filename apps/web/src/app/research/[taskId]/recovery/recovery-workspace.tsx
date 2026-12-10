@@ -81,7 +81,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
       <Panel title="本次准备" caption={statusError ? "上次成功读取的内容" : "保留原任务、已保存的进度和执行记录"} className="flex flex-1 flex-col">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3"><StatusLabel value={status.status} /><strong className="min-w-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{status.goal}</strong></div>
-          <TaskNotice status={status} />
+          <TaskNotice status={status} retryHint="inline" />
           <RetryFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
           {unknown && status.status === "retry_wait" ? <div className="rounded-control border-l-3 border-l-warning bg-warning-tint px-4 py-3 text-13 leading-normal text-(--color-notice-warning-ink) [&_p+p]:mt-2 [&_strong]:mb-1 [&_strong]:font-semibold"><strong className="block">先核对本次执行</strong><p>系统会核对能否继续发布报告；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
           <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />

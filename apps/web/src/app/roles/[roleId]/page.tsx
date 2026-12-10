@@ -112,7 +112,7 @@ export default function RolePreparationPage() {
       {role && selectableRoles.length > 1 ? <label className="flex items-center gap-2 text-12 text-ink-muted">
         <span>切换岗位</span>
         <select
-          className="h-(--control-h-sm) max-w-[22rem] truncate rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus-visible:border-action focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25"
+          className="h-(--control-h-sm) max-w-[22rem] truncate rounded-control bg-surface-muted px-2 text-13 text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25"
           aria-label="切换目标岗位"
           value={role.id}
           onChange={(event) => router.push("/roles/" + encodeURIComponent(event.target.value))}
@@ -159,7 +159,7 @@ export default function RolePreparationPage() {
             const sourceLine = item.source_line && item.source_text ? item.source_line : null;
             const decisionStatus = decision?.status;
             const matched = decisionStatus === "has_experience" || (!decisionStatus && item.status === "related_background");
-             return <article className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,240px)] items-start gap-6 border-b border-line-quiet py-4 last:border-b-0 max-lg:grid-cols-1 max-lg:gap-2" key={item.line}>
+             return <article className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,300px)] items-start gap-6 border-b border-line-quiet py-4 last:border-b-0 max-lg:grid-cols-1 max-lg:gap-2" key={item.line}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <span className="text-12 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
@@ -297,11 +297,11 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
   }
 
   return <div className="min-w-0 text-13">
-    {decision.status ? <div className="border-l-2 border-line-strong pl-3 [overflow-wrap:anywhere]">
+    {decision.status ? <div className="rounded-control bg-surface-row px-3 py-2 [overflow-wrap:anywhere]">
       <strong>{DECISION_LABELS[decision.status]}</strong>
       {decision.detail ? <p className="mt-1 mb-2 whitespace-pre-wrap">{decision.detail}</p> : null}
     </div> : decision.revision > 0 ? <p className="mt-0 mb-2 text-ink-secondary">岗位或简历与经历已更新，请重新确认。</p> : null}
-    <details className="mt-1 rounded-control open:border open:border-line open:bg-surface-soft open:p-3" ref={details}>
+    <details className="mt-1 rounded-control open:bg-surface-row open:p-3" ref={details}>
       <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center text-12 text-action max-md:min-h-(--touch-min)">{decision.is_current ? "编辑我的情况" : "补充我的情况"}</summary>
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <fieldset disabled={saving} className="m-1 mb-3 min-w-0 border-0 p-0">
@@ -372,14 +372,14 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
   >
     <dl className="m-0 mb-6 grid grid-cols-1">
       {meta.map(([label, value]) => <div key={label} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-3 py-2">
-        <dt className="text-12 whitespace-normal text-ink-muted [overflow-wrap:anywhere]">{label}</dt><dd className="m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]">{value}</dd>
+        <dt className="text-12 whitespace-normal text-ink-muted [overflow-wrap:anywhere]">{label}</dt><dd className="m-0 text-12 text-ink-secondary [overflow-wrap:anywhere]">{value}</dd>
       </div>)}
     </dl>
     {selectedLine && selectedSourceText ? <section className="[overflow-wrap:anywhere]" aria-label="当前岗位要求原文">
       <h3 className="m-0 mb-2 text-16 text-ink">当前定位</h3>
       <p className="m-0 mb-3 leading-[1.6] text-ink-secondary">{requirementText}</p>
       <ol className="m-0 grid gap-2 list-none p-0" start={selectedLine}>
-        <li className="grid grid-cols-[86px_minmax(0,1fr)] gap-2 border-l-2 border-action bg-action-tint px-2 py-2" data-source-line={selectedLine}>
+        <li className="grid grid-cols-[86px_minmax(0,1fr)] gap-2 rounded-control bg-action-tint px-2 py-2" data-source-line={selectedLine}>
           <span className="text-12 text-ink-secondary">原文第 {selectedLine} 行</span>
           <pre className="m-0 font-[inherit] text-13 leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{selectedSourceText}</pre>
         </li>
@@ -391,7 +391,7 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
         {sourceLines.map((line, index) => {
           const lineNumber = index + 1;
           return <li
-            className={"grid grid-cols-[86px_minmax(0,1fr)] gap-2 border-l-2 px-2 py-2 " + (lineNumber === selectedLine ? "border-action bg-action-tint" : "border-transparent")}
+            className={"grid grid-cols-[86px_minmax(0,1fr)] gap-2 rounded-control px-2 py-2 " + (lineNumber === selectedLine ? "bg-action-tint" : "")}
             data-source-line={lineNumber}
             key={lineNumber}
           >

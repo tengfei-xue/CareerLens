@@ -787,9 +787,9 @@ export default function PreparationScheduleWorkspace() {
                       这个节奏可以保存。现在还没有练习条目，点「添加练习」加入后，系统会按这七天分配。
                     </p>
                   ) : null}
-                  <ol className="m-0 grid list-none grid-cols-7 border-t border-line-quiet p-0 max-md:grid-cols-4">
+                  <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0 max-md:grid-cols-4">
                     {previewWeekDays.map((day) => (
-                      <li key={day.key} className={`min-w-0 border-r border-line-quiet px-3 pb-3 pt-2.5 last:border-r-0 ${day.isToday ? "bg-surface-soft" : ""}`}>
+                      <li key={day.key} className={`min-w-0 rounded-[8px] px-3 pb-3 pt-2.5 ${day.isToday ? "bg-action-tint" : day.planned ? "bg-surface-soft" : ""}`}>
                         <div className="flex items-baseline gap-1.5">
                           <span className={`text-11 ${day.isToday ? "font-(--weight-section) text-ink" : "text-ink-secondary"}`}>周{day.label}</span>
                           <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
@@ -1439,7 +1439,7 @@ export default function PreparationScheduleWorkspace() {
         {editing ? (
           <div className="grid gap-5">
             {editingOriginal?.instructions.trim() ? (
-              <div className="border-l-2 border-line-strong pl-3">
+              <div className="rounded-control bg-surface-row px-3 py-2.5">
                 <p className="m-0 text-11 tracking-[0.04em] text-ink-muted">练习说明</p>
                 <p className="m-0 mt-1 whitespace-pre-line text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{editingOriginal.instructions}</p>
               </div>

@@ -492,7 +492,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
             <summary>你提交的背景与岗位</summary>
             <div className="grid gap-2 min-w-0">
               <h3 className="my-4 mb-2 text-13 font-semibold first:mt-0">背景事实</h3>
-              <ul className="flex flex-col gap-2 m-0 p-0 list-none [&_li]:p-3 [&_li]:border [&_li]:border-line-quiet [&_li]:rounded-control [&_li]:text-ink [&_li]:text-13 [&_li]:leading-[1.6] [&_.tag]:ml-2 [&_blockquote]:my-2 [&_blockquote]:pl-3 [&_blockquote]:border-l [&_blockquote]:border-l-2 [&_blockquote]:border-l-line-strong [&_blockquote]:text-ink-muted [&_blockquote]:text-12">
+              <ul className="flex flex-col gap-2 m-0 p-0 list-none [&_li]:p-3 [&_li]:bg-surface-row [&_li]:rounded-control [&_li]:text-ink [&_li]:text-13 [&_li]:leading-[1.6] [&_.tag]:ml-2 [&_blockquote]:my-2 [&_blockquote]:pl-3 [&_blockquote]:border-l [&_blockquote]:border-l-2 [&_blockquote]:border-l-line-strong [&_blockquote]:text-ink-muted [&_blockquote]:text-12">
                 {request.profile.map((fact, index) => (
                   <li key={index}>
                     <span>{fact.statement}</span>
@@ -502,7 +502,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                 ))}
               </ul>
               <h3 className="my-4 mb-2 text-13 font-semibold first:mt-0">{request.job.title}</h3>
-              <pre className="m-0 p-3 max-h-[320px] overflow-auto border border-line-quiet rounded-control bg-surface-row text-ink-secondary font-ui text-12 leading-[1.65] whitespace-pre-wrap">{request.job.text}</pre>
+              <pre className="m-0 p-3 max-h-[320px] overflow-auto rounded-control bg-surface-row text-ink-secondary font-ui text-12 leading-[1.65] whitespace-pre-wrap">{request.job.text}</pre>
             </div>
           </details>
 

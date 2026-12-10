@@ -153,7 +153,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
                 {claim.sameAsClaim ? (
                   <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">这段引用直接摘自原文，未另外摘录。</p>
                 ) : claim.quote ? (
-                  <details className="mt-2 border-l-2 border-line-strong pl-3">
+                  <details className="mt-2 rounded-control bg-surface-row px-3 py-2">
                     <summary className="cursor-pointer list-none text-12 leading-[1.6] text-ink-secondary marker:content-none [&::-webkit-details-marker]:hidden">
                       <span className="line-clamp-2 [overflow-wrap:anywhere]">{claim.quote}</span>
                       <span className="mt-1 block text-11 text-action">展开原文</span>

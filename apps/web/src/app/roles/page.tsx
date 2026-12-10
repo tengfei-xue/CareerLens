@@ -429,16 +429,16 @@ function RolesWorkspace() {
               </article>)}
             </section> : null}
           </Surface>
-          <aside className="flex min-w-0 flex-col lg:border-l lg:border-line lg:pl-8" aria-label="岗位后续动作">
-            <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="roles-next-heading">下一步</h2>
-            <ul className="m-0 mt-3 flex list-none flex-col p-0">
+          <aside className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="roles-next-heading">
+            <h2 className="m-0 px-4 pt-4 pb-1 text-13 font-(--weight-section) text-ink" id="roles-next-heading">下一步</h2>
+            <ul className="m-0 flex list-none flex-col p-0">
               {[
-                { href: "/diagnostics", step: "1", title: "对照岗位要求", note: "看当前经历与 JD 差在哪几项" },
-                { href: "/sources", step: "2", title: "补资料", note: "按差距挑固定版本的资料" },
+                { href: "/diagnostics", step: "1", title: "对照岗位要求", note: "看你的经历还差哪几项要求" },
+                { href: "/sources", step: "2", title: "补资料", note: "缺什么，就收藏对应的资料" },
                 { href: "/preparation", step: "3", title: "排进每日练习", note: "把要练的事分到每天的时间里" },
               ].map((item) => (
-                <li key={item.href} className="border-b border-line-quiet first:border-t">
-                  <Link className="group flex min-w-0 items-baseline gap-3 py-3 no-underline" href={item.href}>
+                <li key={item.href} className="border-b border-line-quiet last:border-b-0">
+                  <Link className="group flex min-w-0 items-baseline gap-3 px-4 py-3 no-underline hover:bg-surface-row" href={item.href}>
                     <span className="flex-none text-11 tabular-nums text-ink-muted">{item.step}</span>
                     <span className="flex min-w-0 flex-col gap-1">
                       <span className="text-13 font-(--weight-control) text-ink group-hover:text-action">{item.title}<span aria-hidden="true" className="ml-1.5 text-ink-muted group-hover:text-action">→</span></span>

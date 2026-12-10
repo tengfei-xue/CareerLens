@@ -240,7 +240,7 @@ export default function OverviewPage() {
           <aside className="flex min-w-0 flex-col gap-4">
             <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
               <div className="flex items-baseline justify-between gap-4 border-b border-line px-4 pt-4 pb-2.5">
-                <h2 className="m-0 text-15 font-(--weight-section) text-ink">最近的报告</h2>
+                <h2 className="m-0 text-15 font-(--weight-section) text-ink">最近生成的报告</h2>
                 <Link className={quietLink} href="/results">全部报告</Link>
               </div>
               {resultGroups.length ? (
@@ -253,7 +253,7 @@ export default function OverviewPage() {
                           <span className="min-w-0 flex-1">
                             <span className="block text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
                             <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
-                              {group.rows.length > 1 ? <span>{group.rows.length} 份</span> : null}
+                              {group.rows.length > 1 ? <span>最近 {group.rows.length} 份</span> : null}
                               <span>{when(latest.updated_at)}</span>
                             </span>
                           </span>

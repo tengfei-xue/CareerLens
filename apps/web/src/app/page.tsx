@@ -253,7 +253,6 @@ export default function OverviewPage() {
                           <span className="min-w-0 flex-1">
                             <span className="block text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
                             <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
-                              {group.rows.length > 1 ? <span>最近 {group.rows.length} 份</span> : null}
                               <span>{when(latest.updated_at)}</span>
                             </span>
                           </span>

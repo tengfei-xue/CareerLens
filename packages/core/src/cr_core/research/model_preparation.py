@@ -332,42 +332,51 @@ def preparation_report_draft(
         raise GenerationError(
             "model_output_rejected", outcome="rejected", safe_failure_stage=stage
         ) from None
-    draft = report_draft(prepared, base_result, restore_quote)
-    sections = []
-    for section in result.sections:
-        items = []
-        for generated, focus in zip(section.items, context.focus, strict=True):
-            action = focus.self_report_action() if focus.line not in answered_lines else None
-            item_support = supported_by_line.get(focus.line, set())
-            citation_ids = [
-                allowed[key].chunk_id
-                for key in dict.fromkeys([*generated.evidence_ids, *sorted(item_support)])
-                if key in item_support
-            ]
-            items.append(
-                PreparationItem(
-                    requirement_line=focus.line,
-                    requirement=focus.role_requirement,
-                    background_status=focus.status,
-                    related_background=focus.related_background,
-                    actions=[action, *generated.actions[:5]] if action else generated.actions,
-                    citation_ids=citation_ids,
-                    material_status="model_referenced" if citation_ids else "not_found",
+    # Assembling the final report is still part of validating provider output:
+    # a contract violation here must be a controlled rejection, never an
+    # unclassified exception that the runtime reports as an unknown result.
+    try:
+        draft = report_draft(prepared, base_result, restore_quote)
+        sections = []
+        for section in result.sections:
+            items = []
+            for generated, focus in zip(section.items, context.focus, strict=True):
+                action = focus.self_report_action() if focus.line not in answered_lines else None
+                item_support = supported_by_line.get(focus.line, set())
+                citation_ids = [
+                    allowed[key].chunk_id
+                    for key in dict.fromkeys([*generated.evidence_ids, *sorted(item_support)])
+                    if key in item_support
+                ]
+                items.append(
+                    PreparationItem(
+                        requirement_line=focus.line,
+                        requirement=focus.role_requirement,
+                        background_status=focus.status,
+                        related_background=focus.related_background,
+                        actions=[action, *generated.actions[:5]] if action else generated.actions,
+                        citation_ids=citation_ids,
+                        material_status="model_referenced" if citation_ids else "not_found",
+                    )
                 )
-            )
-        sections.append(PreparationSection(kind=section.kind, items=items))
-    preparation = PreparationReport(
-        method=METHOD,
-        draft_id=context.binding.draft_id,
-        draft_digest=context.binding.draft_digest,
-        sections=sections,
-        limitations=[
-            "建议由模型依据本次确认的岗位要求、个人背景与资料生成，需结合实际情况检查。",
-            "未提到不代表不会；关联经历不代表满足岗位要求。",
-            "资料链接保留可核对的原文，不代表已验证模型建议或个人能力。",
-            "资料结论只收录与原文一致的摘录；关于个人背景的分析保留在建议中，不作为资料结论。",
-        ],
-    )
+            sections.append(PreparationSection(kind=section.kind, items=items))
+        preparation = PreparationReport(
+            method=METHOD,
+            draft_id=context.binding.draft_id,
+            draft_digest=context.binding.draft_digest,
+            sections=sections,
+            limitations=[
+                "建议由模型依据本次确认的岗位要求、个人背景与资料生成，需结合实际情况检查。",
+                "未提到不代表不会；关联经历不代表满足岗位要求。",
+                "资料链接保留可核对的原文，不代表已验证模型建议或个人能力。",
+                "资料结论只收录与原文一致的摘录；关于个人背景的分析保留在建议中，不作为资料结论。",
+            ],
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
+        draft = sections = preparation = section = item = generated = None
+        raise GenerationError(
+            "model_output_rejected", outcome="rejected", safe_failure_stage="preparation_report"
+        ) from None
     return ReportDraft(
         {**draft.body, "adapter": adapter, "preparation": preparation.model_dump(mode="json")},
         draft.claims,

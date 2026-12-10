@@ -64,8 +64,10 @@ class PreparationItem(Contract):
 
     @model_validator(mode="after")
     def consistent_materials(self):
-        if self.answer_status is not None and self.background_status != "not_mentioned":
-            raise ValueError("answer must supplement missing background")
+        # A follow-up answer may supplement a requirement that already has
+        # related background: the profile can change between the report that
+        # asked the question and the draft that records the answer. Both
+        # signals stay visible instead of forcing one to be dropped.
         if bool(self.citation_ids) != (self.material_status != "not_found"):
             raise ValueError("inconsistent material links")
         if len(self.citation_ids) != len(set(self.citation_ids)):

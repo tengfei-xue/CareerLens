@@ -47,7 +47,7 @@ export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlyS
       if (!Number.isSafeInteger(item.requirement_line) || (item.requirement_line as number) < 1 || !text(item.requirement) ||
           !["related_background", "not_mentioned"].includes(String(item.background_status)) ||
           (item.answer_status !== undefined &&
-            (!["has_experience", "no_experience", "unsure", "skipped"].includes(String(item.answer_status)) || item.background_status !== "not_mentioned")) ||
+            !["has_experience", "no_experience", "unsure", "skipped"].includes(String(item.answer_status))) ||
           !Array.isArray(item.related_background) || !texts(item.actions) || !item.actions.length ||
           !texts(item.citation_ids) || new Set(item.citation_ids).size !== item.citation_ids.length ||
           !item.citation_ids.every((id) => uuid.test(id) && verifiedChunks.has(id)) ||

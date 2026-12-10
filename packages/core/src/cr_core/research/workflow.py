@@ -122,6 +122,7 @@ _FAILURE_STAGES = frozenset(
         "report_schema",
         "report_content",
         "report_payload",
+        "preparation_report",
         "preparation_section_order",
         "preparation_requirement_order",
         "preparation_empty_action",

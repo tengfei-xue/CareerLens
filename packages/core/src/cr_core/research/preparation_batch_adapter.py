@@ -598,5 +598,11 @@ def draft_batched_preparation_report(
                     ),
                 )
                 remaining -= sum(bool(followup_prompt(action)) for action in item["actions"])
-    PreparationReport.model_validate_json(canonical_bytes(body))
+    try:
+        PreparationReport.model_validate_json(canonical_bytes(body))
+    except (ValueError, TypeError):
+        body = draft = prepared = result = answers = item = None
+        raise GenerationError(
+            "model_output_rejected", outcome="rejected", safe_failure_stage="preparation_report"
+        ) from None
     return ReportDraft(draft.body, draft.claims)

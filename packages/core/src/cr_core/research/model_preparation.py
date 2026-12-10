@@ -284,7 +284,8 @@ def preparation_report_draft(
                     (
                         (-_shared_term_count(ref, focus.role_requirement), key)
                         for key, ref in allowed.items()
-                        if _shared_term_count(ref, focus.role_requirement) >= threshold
+                        if _reference_supports_requirement(ref, focus.role_requirement)
+                        and _shared_term_count(ref, focus.role_requirement) >= threshold
                     )
                 )
                 selected = {key for _, key in ranked[:2]}

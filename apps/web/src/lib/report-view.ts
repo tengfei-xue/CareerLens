@@ -187,6 +187,9 @@ export function exportReportMarkdown(report: ResearchReport): string {
   const sections = [preparation ? "# 面试报告" : excerptsOnly ? "# 资料摘录整理" : "# 面试报告", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), ""];
   if (excerptsOnly && !preparation) sections.push("本文件仅整理相关资料原文，不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表用户已经掌握。", "");
   if (preparation) {
+    if (!preparation.sections[0].items.some((item) => item.citation_ids.length > 0)) {
+      sections.push("本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。可以在资料库收藏更贴合岗位要求的资料，或更换资料后按相同岗位重新准备。", "");
+    }
     sections.push(...preparation.limitations.map((item) => `- ${markdownInline(item)}`), "");
     for (const section of preparation.sections) {
       sections.push(`## ${preparationOutputLabels[section.kind]}`, "");
@@ -237,6 +240,11 @@ export function exportReportMarkdown(report: ResearchReport): string {
 
 function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: string) => void) {
   const preparation = report.body_json.preparation!;
+  const referencedCount = preparation.sections[0].items.filter((item) => item.citation_ids.length > 0).length;
+  const missingNotice = referencedCount === 0
+    ? createElement("p", { className: REPORT_NOTICE },
+      "本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。可以在资料库收藏更贴合岗位要求的资料，或更换资料后按相同岗位重新准备。")
+    : null;
   const requirements = new Map<number, { item: PreparationReportItem; groups: Array<{ kind: PreparationReportSection["kind"]; actions: string[] }> }>();
   for (const section of preparation.sections) {
     for (const item of section.items) {
@@ -255,6 +263,7 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
     "aria-labelledby": "preparation-heading",
   },
     sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
+    missingNotice,
     createElement("div", { className: PREPARATION_RESULT_HEADING },
       createElement("h2", { id: "preparation-heading" }, "按岗位要求逐条准备"),
       createElement("span", null, `${requirements.size} 项`)),

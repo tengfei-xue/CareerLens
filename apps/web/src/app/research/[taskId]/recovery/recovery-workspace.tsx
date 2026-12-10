@@ -11,6 +11,7 @@ import ModelPublicationRecovery from "../../../../components/research/model-reco
 import TaskTabs from "../../../../components/research/task-tabs";
 import TaskActivity from "../../../../components/research/task-activity";
 import RetryFailedTask from "../../../../components/research/retry-failed-task";
+import RemoveFailedTask from "../../../../components/research/remove-failed-task";
 import TaskNotice from "../../../../lib/task-notice";
 import { summarizeStatus } from "../../../../lib/task-summary";
 import { ApiError, fetchResearchPlan, fetchResearchStatus, type ModelPlan, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
@@ -87,6 +88,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
           <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />
           {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
           <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
+          <RemoveFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
           {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成报告。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
         </div>
       </Panel>

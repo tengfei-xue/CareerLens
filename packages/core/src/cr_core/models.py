@@ -1041,6 +1041,7 @@ class ResearchTask(Base):
     cancel_requested: Mapped[bool] = mapped_column(server_default="false")
     pause_requested: Mapped[bool] = mapped_column(server_default="false")
     model_ledger_required: Mapped[bool] = mapped_column(server_default="false")
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (

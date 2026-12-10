@@ -167,6 +167,7 @@ def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
                     LEFT JOIN research_runs r ON r.workspace_id=t.workspace_id
                       AND r.task_id=t.id AND r.id=t.current_run_id
                     WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+                      AND t.removed_at IS NULL
                 )
                 (SELECT 'current' AS section, task_id, goal, status, updated_at, pending_action,
                         report_available, updated_at AS section_at
@@ -301,6 +302,7 @@ def list_task_catalog(
             LEFT JOIN research_reports report ON report.workspace_id=t.workspace_id
               AND report.task_id=t.id AND report.run_id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+              AND t.removed_at IS NULL
               AND (:query='' OR strpos(lower(t.goal),lower(:query))>0
                    OR strpos(CAST(t.id AS text),:query)>0)
               AND (CAST(:status AS text) IS NULL OR t.status=:status)

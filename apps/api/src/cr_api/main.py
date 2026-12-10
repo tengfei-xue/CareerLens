@@ -131,6 +131,7 @@ from cr_core.research.tasks import (
     get_task,
     request_cancel,
     request_pause,
+    remove_failed_task,
     resume_task,
     retry_failed_task,
 )
@@ -2517,6 +2518,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if exc.code in {"task_version_conflict", "task_not_closable"}:
                 return error(
                     request, 409, exc.code.upper(), "Task cannot be closed from the current state"
+                )
+            raise
+        return Response(status_code=204)
+
+    @app.post("/v1/research-tasks/{task_id}/remove", status_code=204)
+    async def remove_research_task(
+        task_id: UUID,
+        payload: CloseResearchTask,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            await run_in_threadpool(
+                remove_failed_task,
+                engine,
+                controlled_identity(request),
+                task_id,
+                expected_version=payload.expected_version,
+            )
+        except ResearchTaskError as exc:
+            if exc.code == "task_not_found":
+                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
+            if exc.code in {"task_version_conflict", "task_not_removable", "invalid_task_version"}:
+                return error(
+                    request, 409, exc.code.upper(), "Task cannot be removed from the current state"
                 )
             raise
         return Response(status_code=204)

@@ -146,6 +146,16 @@ export async function fetchModelRecovery(taskId: string) {
   return parseModelRecovery(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/model-publish-recovery`), taskId);
 }
 
+export async function removeFailedTask(taskId: string, expectedVersion: number): Promise<void> {
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1 || expectedVersion > 2147483647) {
+    throw new Error("Invalid task removal");
+  }
+  await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/remove`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_version: expectedVersion }),
+  });
+}
+
 export async function fetchTaskInteraction(taskId: string) {
   return parseTaskInteraction(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/interaction`), taskId);
 }

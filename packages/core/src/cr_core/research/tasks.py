@@ -959,6 +959,48 @@ def close_unrecoverable_task(
         )
 
 
+def remove_failed_task(
+    engine: Engine,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    *,
+    expected_version: int,
+) -> None:
+    """Hide a terminal failed/cancelled task from the catalog; history stays intact.
+
+    Only the owner may remove a task, and only after it reached a terminal
+    failed or cancelled state. Runs, events, budgets and operations are never
+    deleted, so audit and cost records survive the removal.
+    """
+    with workspace_session(engine, identity) as session:
+        task = _guard_profile_owner(
+            session, identity, task_id, expected_version=expected_version
+        )
+        if task is None or task.status not in {"failed", "cancelled"}:
+            raise ResearchTaskError("task_not_removable")
+        removed = session.execute(
+            text("""UPDATE research_tasks SET removed_at=now(),updated_at=now(),version=version+1
+                WHERE workspace_id=:workspace AND id=:task
+                  AND status IN ('failed','cancelled') AND version=:version
+                  AND removed_at IS NULL
+                RETURNING version"""),
+            {
+                "workspace": identity.workspace_id,
+                "task": task_id,
+                "version": expected_version,
+            },
+        ).one_or_none()
+        if removed is None:
+            raise ResearchTaskError("task_version_conflict")
+        session.execute(
+            text("""INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
+                SELECT :workspace,:task,coalesce(max(seq),0)+1,NULL,'task_removed',
+                    jsonb_build_object('task_id',:task)
+                FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task"""),
+            {"workspace": identity.workspace_id, "task": task_id},
+        )
+
+
 def close_abandoned_reconciling_tasks(
     engine: Engine,
     identity: WorkspaceContext,

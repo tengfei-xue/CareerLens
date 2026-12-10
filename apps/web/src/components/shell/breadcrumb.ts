@@ -37,7 +37,7 @@ const SUBPAGE_RULES: SubpageRule[] = [
   { pattern: /^\/research\/[^/]+(\/|$)/, parent: RESEARCH_PARENT, label: "进度" },
   { pattern: /^\/roles\/compare(\/|$)/, parent: { href: "/roles", label: LEAF_CRUMBS["/roles"] }, label: "岗位对比" },
   { pattern: /^\/roles\/[^/]+(\/|$)/, parent: { href: "/roles", label: LEAF_CRUMBS["/roles"] }, label: "岗位详情" },
-  { pattern: /^\/sources\/saved(\/|$)/, parent: { href: "/sources", label: LEAF_CRUMBS["/sources"] }, label: "已保存资料" },
+  { pattern: /^\/sources\/saved(\/|$)/, parent: { href: "/sources", label: LEAF_CRUMBS["/sources"] }, label: "我的收藏" },
   { pattern: /^\/diagnostics\/new(\/|$)/, parent: { href: "/diagnostics", label: LEAF_CRUMBS["/diagnostics"] }, label: "分析新岗位" },
   { pattern: /^\/diagnostics\/[^/]+(\/|$)/, parent: { href: "/diagnostics", label: LEAF_CRUMBS["/diagnostics"] }, label: "分析结果" },
   { pattern: /^\/settings\/account(\/|$)/, parent: { href: "/settings", label: "设置" }, label: "账户与安全" },

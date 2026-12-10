@@ -314,7 +314,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               <span className="flex-none tabular-nums text-ink-muted">{entry.count}</span>
             </Link>
           ))}
-          <Link className="ml-auto text-12 text-ink-muted no-underline hover:text-action" href="/roles?view=saved">管理岗位</Link>
         </div>
       ) : null}
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
@@ -464,20 +463,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </div> : null}
       </Surface>
       {resultsOnly && pendingRoles.length ? (
-        <div className="mt-4 grid min-w-0 gap-2">
+        <div className="mt-4 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line-quiet pt-3">
           <span className="text-12 text-ink-muted">这些岗位还没有报告</span>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {pendingRoles.map((role) => (
-            <Link
-              key={role.id}
-              className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-control border border-line-quiet bg-paper px-2.5 py-1.5 text-12 text-ink no-underline transition-colors hover:border-line hover:bg-surface-row"
-              href={`/research/new?roleId=${encodeURIComponent(role.id)}`}
-            >
-              <span className="min-w-0 truncate">{role.title}</span>
-              <span className="flex-none text-action">新建</span>
-            </Link>
-          ))}
-          </div>
+          <span className="min-w-0 text-12 text-ink-secondary [overflow-wrap:anywhere]">{pendingRoles.map((role) => role.title).join("、")}</span>
+          <span className="ml-auto text-12 text-ink-muted">可在“目标岗位”页新建准备</span>
         </div>
       ) : null}
       </div>

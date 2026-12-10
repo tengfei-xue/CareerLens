@@ -167,7 +167,6 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
             </>
           ) : null}
 
-          {rows?.length ? <p className="mt-3 mb-0 border-t border-line-quiet pt-3 text-12 text-ink-muted">最近 12 份报告。<Link className="text-ink-secondary underline-offset-3 hover:text-action" href="/results">查看全部报告</Link></p> : null}
           </div>
         </aside>
       </div>

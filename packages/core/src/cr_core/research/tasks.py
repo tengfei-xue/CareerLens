@@ -331,6 +331,10 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                    EXISTS (SELECT 1 FROM task_user_questions answer
                            WHERE answer.workspace_id=t.workspace_id AND answer.run_id=r.id
                              AND answer.submitted_at IS NULL) AS retry_answers_pending,
+                   (SELECT count(*) FROM model_run_budgets budget
+                    WHERE budget.workspace_id=t.workspace_id AND budget.run_id=r.id) AS retry_budgets,
+                   (SELECT count(*) FROM model_run_consents consent
+                    WHERE consent.workspace_id=t.workspace_id AND consent.run_id=r.id) AS retry_consents,
                    (SELECT count(*) FROM research_outbox_events o
                     WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
                       AND o.event_type='research.run.delivery'
@@ -383,6 +387,8 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
             "retry_operation",
             "retry_pending_outbox",
             "retry_answers_pending",
+            "retry_budgets",
+            "retry_consents",
             "recovery_attempts",
             "recovery_last_attempt_at",
             "recovery_pending",
@@ -426,6 +432,8 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                 and row["graph_version"] == "research-model-v2"
                 and row["task_model"]
                 and row["run_model"]
+                and row["retry_budgets"] == 1
+                and row["retry_consents"] == 1
             )
         )
         and not row["retry_report"]

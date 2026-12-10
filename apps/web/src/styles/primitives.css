@@ -41,8 +41,8 @@
 .btn:hover { @apply no-underline; }
 .btn-primary { @apply bg-action border-action text-white; }
 .btn-primary:hover:not(:disabled) { @apply bg-action-hover border-action-hover text-white; }
-.btn-secondary { @apply bg-paper border-line-strong text-ink; }
-.btn-secondary:hover:not(:disabled) { @apply bg-surface-row border-ink-muted text-ink no-underline; }
+.btn-secondary { @apply bg-surface-muted border-transparent text-ink; }
+.btn-secondary:hover:not(:disabled) { @apply bg-line-quiet text-ink no-underline; }
 .btn-quiet { @apply bg-transparent border-transparent text-ink-secondary px-2; }
 .btn-quiet:hover:not(:disabled) { @apply bg-surface-muted text-ink no-underline; }
 .btn-quiet-danger { @apply bg-transparent border-transparent text-danger px-2; }
@@ -58,9 +58,9 @@
 .btn-sm { @apply min-h-(--control-h-sm) px-2 text-12; }
 .btn-lg { @apply min-h-(--control-h-lg) px-5 text-14; }
 .btn-icon {
-  @apply w-(--control-h) min-h-(--control-h) flex-none p-0 rounded-control border border-transparent bg-transparent text-ink-secondary;
+  @apply w-(--control-h) min-h-(--control-h) flex-none p-0 rounded-control border border-transparent bg-surface-muted text-ink-secondary;
 }
-.btn-icon:hover:not(:disabled) { @apply bg-surface-muted text-ink; }
+.btn-icon:hover:not(:disabled) { @apply bg-line-quiet text-ink; }
 .link-action {
   @apply border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer;
 }

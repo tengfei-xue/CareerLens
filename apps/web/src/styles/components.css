@@ -307,11 +307,10 @@
 .admin-exception h3 { font-size: var(--text-14); margin: 0; }
 .admin-exception h3 span { margin-left: var(--space-3); color: var(--warning); font-variant-numeric: tabular-nums; }
 .admin-exception p { color: var(--ink-secondary); font-size: var(--text-13); margin: var(--space-1) 0 0; }
-.admin-ingestion { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--line); }
+.admin-ingestion { padding: var(--space-4) var(--space-5); border-top: 1px solid var(--line-quiet); }
 .admin-ingestion h3 { font-size: var(--text-14); margin: 0; }
 .admin-ingestion p { margin: var(--space-2) 0 0; color: var(--ink-secondary); font-size: var(--text-13); }
 .admin-access-error {
-  border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--paper);
   padding: var(--space-12) var(--space-6);
@@ -365,7 +364,7 @@
 .admin-audit-table td, .admin-audit-table th { padding: var(--space-3) var(--space-5); font-size: var(--text-14); }
 .admin-audit-table time { font-size: var(--text-13); font-variant-numeric: tabular-nums; }
 .admin-audit-table small { display: block; margin-top: var(--space-1); color: var(--ink-muted); font-size: var(--text-12); }
-.admin-audit-pagination { padding: var(--space-4) var(--space-5); display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); border-top: 1px solid var(--line); color: var(--ink-secondary); font-size: var(--text-13); }
+.admin-audit-pagination { padding: var(--space-4) var(--space-5); display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); border-top: 1px solid var(--line-quiet); color: var(--ink-secondary); font-size: var(--text-13); }
 .admin-audit-pagination > div { display: flex; gap: var(--space-2); }
 @media (max-width: 1023px) {
   .admin-rail { width: var(--rail-width-compact); align-items: center; padding: var(--space-4) var(--space-2) var(--space-3); }

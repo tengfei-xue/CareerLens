@@ -142,7 +142,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                   <li className="grid min-w-0 gap-1.5 border-b border-line-quiet py-3 last:border-b-0" key={row.key}>
                     <div className="grid min-w-0 gap-1">
                       <span className="font-mono text-12 font-(--weight-control) text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
-                      <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 条引用</span>
+                      <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 处引用</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4">
                       {row.link

@@ -107,7 +107,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
-          {report ? <span className="text-12 tabular-nums text-ink-muted">{groups.length} 个来源 · {totalChunks} 条引用</span> : null}
+          {report ? <span className="text-12 tabular-nums text-ink-muted">{groups.length} 个来源 · {totalChunks} 处引用</span> : null}
           <Button variant="secondary" asChild className="max-md:w-full"><Link href={`/research/${validId}/report`}>返回报告</Link></Button>
         </div>
       </header>

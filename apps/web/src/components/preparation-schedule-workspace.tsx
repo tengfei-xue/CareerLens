@@ -584,7 +584,6 @@ export default function PreparationScheduleWorkspace() {
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
         title="每日练习"
-        stats={config && viewStart && viewEnd ? [{ label: viewLabel, value: `${viewStart.slice(5).replace("-", "/")} – ${viewEnd.slice(5).replace("-", "/")}` }] : undefined}
         className="mb-0"
         actions={
           config ? (
@@ -921,7 +920,7 @@ export default function PreparationScheduleWorkspace() {
                         <div className="flex min-w-0 flex-col">
                           <div className="flex min-w-0 flex-col">
                             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                              <h2 className="m-0 text-16 font-(--weight-section) leading-[1.35] text-ink">{viewLabel}排期</h2>
+                              <h2 className="m-0 text-16 font-(--weight-section) leading-[1.35] text-ink">{viewLabel}排期{viewStart && viewEnd ? <span className="ml-2 text-12 font-normal tabular-nums text-ink-muted">{viewStart.slice(5).replace("-", "/")} – {viewEnd.slice(5).replace("-", "/")}</span> : null}</h2>
                               <span className="text-12 tabular-nums text-ink-muted">
                                 已排定 <strong className="text-15 font-(--weight-title) text-ink">{plannedMinutes}</strong>
                                 {config && weekOffset === 0 ? ` / ${config.weekly_minutes}` : ""} 分钟

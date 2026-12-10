@@ -166,26 +166,26 @@ export default function OverviewPage() {
       {overview ? (
         <>
           {waitingGroups.length ? (
-            <section className="min-w-0 overflow-hidden rounded-card border-l-[3px] border-l-warning bg-warning-tint" aria-labelledby="waiting-title">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-3">
-                <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-16 font-(--weight-section) text-ink">
+            <section className="min-w-0 overflow-hidden rounded-control border border-warning/30 bg-paper" aria-labelledby="waiting-title">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line px-4 pt-3 pb-2">
+                <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-13 font-(--weight-section) text-ink">
                   现在需要你处理
-                  <span className="text-12 font-normal tabular-nums text-warning">{waitingGroups.length} 项</span>
+                  <span className="text-12 font-normal tabular-nums text-ink-muted">{waitingGroups.length} 项</span>
                 </h2>
                 <Link className={quietLink} href="/research/history">查看全部</Link>
               </div>
-              <ul className="m-0 list-none border-t border-warning/25 p-0">
-                {waitingGroups.slice(0, 3).map((group, index) => {
+              <ul className="m-0 list-none p-0">
+                {waitingGroups.slice(0, 3).map((group) => {
                   const row = group[0]!;
                   const action = primaryAction(row);
                   return (
-                    <li key={row.task_id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-warning/20 px-5 py-3.5 last:border-b-0 max-md:grid-cols-[auto_minmax(0,1fr)]">
+                    <li key={row.task_id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line-quiet px-4 py-2.5 last:border-b-0 max-md:grid-cols-[auto_minmax(0,1fr)]">
                       <StatusChip tone="warning">{pendingLabel(row)}</StatusChip>
                       <span className="min-w-0">
-                        <span className="block min-w-0 text-14 leading-[1.5] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(row.goal)}</span>
-                        <span className="mt-0.5 block text-12 text-ink-secondary">{waitingActionLabel(row)} · {when(row.updated_at)}</span>
+                        <span className="block min-w-0 text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(row.goal)}</span>
+                        <span className="mt-0.5 block text-12 text-ink-muted">{waitingActionLabel(row)} · {when(row.updated_at)}</span>
                       </span>
-                      <Button variant={index === 0 ? "default" : "secondary"} size="sm" asChild className="flex-none max-md:col-start-2 max-md:justify-self-start">
+                      <Button variant="secondary" size="sm" asChild className="flex-none max-md:col-start-2 max-md:justify-self-start">
                         <Link href={action.href}>{action.label}</Link>
                       </Button>
                     </li>

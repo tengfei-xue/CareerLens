@@ -83,10 +83,9 @@ export default function PrivacyPage() {
           </div>
         </details>
       </Surface>
-      <Surface>
-        <SurfaceHead title="你的资料如何使用" />
-        <section className={SECTION} aria-labelledby="data-use-heading">
-          <h2 id="data-use-heading" className="sr-only">你的资料如何使用</h2>
+      <Surface labelledBy="data-use-heading">
+        <SurfaceHead id="data-use-heading" title="你的资料如何使用" />
+        <section className={SECTION}>
           <dl className={DATA_USE}>
             <div><dt>简历经历与目标岗位</dt><dd>你保存的内容会存入服务端，用于岗位对照和准备。更新会保留历史版本。</dd></div>
             <div><dt>面试准备与报告</dt><dd>任务输入、进展、报告和引用保存在服务端。本次准备会使用创建时的背景与岗位快照。</dd></div>
@@ -94,18 +93,16 @@ export default function PrivacyPage() {
           </dl>
         </section>
       </Surface>
-      <Surface>
-        <SurfaceHead title="授权记录" />
-        <section className={SECTION} aria-labelledby="processing-heading">
-          <h2 id="processing-heading" className="sr-only">授权记录</h2>
+      <Surface labelledBy="processing-heading">
+        <SurfaceHead id="processing-heading" title="授权记录" />
+        <section className={SECTION}>
           <PrivacyAuthorizationList />
           <p className="m-0 mt-4"><Link href="/research/history">查看面试准备 →</Link></p>
         </section>
       </Surface>
-      <Surface>
-        <SurfaceHead title="清理本浏览器记录" />
-        <section className={SECTION} aria-labelledby="local-heading">
-          <h2 id="local-heading" className="sr-only">清理本浏览器记录</h2>
+      <Surface labelledBy="local-heading">
+        <SurfaceHead id="local-heading" title="清理本浏览器记录" />
+        <section className={SECTION}>
           <p className={PROSE}>仅清理此浏览器的旧版草稿、清单和访问记录。其他设备、其他标签页的会话记录及服务端数据不受影响。</p>
           <div className="my-4">
             {LOCAL_DATA_GROUPS.map((group) => <div className={LOCAL_ROW} key={group.id}>

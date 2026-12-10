@@ -317,7 +317,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </div>
       ) : null}
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
-        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "面试准备"}</h2>
+        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "准备记录"}</h2>
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取面试准备…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有报告" : "开始第一项准备"}
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看面试准备" : "新建面试准备"}</Link></Button>}>

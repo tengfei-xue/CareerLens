@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "../../../../components/research/task-history-link";
-import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
 import PageHeader, { Panel } from "../../../../components/ui/page-header";
 import { CapabilityGap } from "../../../../components/ui/status";
@@ -97,8 +96,6 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <div className={FLOW}>
-      <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
-
       <header className="flex min-w-0 flex-wrap items-start justify-between gap-6 max-md:items-start">
         <div>
           <h1 className="m-0 text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em] [overflow-wrap:anywhere] max-md:text-20">本次任务的引用与原文</h1>

@@ -8,7 +8,6 @@ import StatusLabel from "../../../../components/ui/status";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import TaskControls from "../../../../components/research/task-controls";
 import ModelPublicationRecovery from "../../../../components/research/model-recovery";
-import TaskTabs from "../../../../components/research/task-tabs";
 import TaskActivity from "../../../../components/research/task-activity";
 import RetryFailedTask from "../../../../components/research/retry-failed-task";
 import RemoveFailedTask from "../../../../components/research/remove-failed-task";
@@ -60,7 +59,6 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   useEffect(() => { void load(); return () => { epoch.current += 1; }; }, [load]);
 
   const summary = status ? summarizeStatus(status.status) : null;
-  const reportAvailable = status?.status === "succeeded" || status?.status === "partial";
   const unknown = status?.status === "reconciling" || status?.status === "retry_wait";
   const samePlan = plan?.task_id === taskId && plan.run_id === status?.current_run_id;
   const resumeAvailable = samePlan && plan.snapshot.plan.status === "confirmed";
@@ -69,7 +67,6 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   const newHref = roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}&new=1` : "/research/new";
 
   return <div className={FLOW}>
-    <TaskTabs taskId={taskId} reportAvailable={reportAvailable && fresh} />
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}
       stats={[{ label: "说明", value: statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。" : status?.status === "queued" || status?.status === "running"
         ? "任务已进入执行流程。返回进度可自动查看更新，也可以在本页重新读取状态。"
@@ -94,7 +91,6 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
       </Panel>
       <div className="flex flex-wrap items-center gap-3">
         {status.status === "waiting_user" ? <Button asChild><Link href={`/research/${taskId}/plan`}>查看待处理方案</Link></Button> : null}
-        {reportAvailable && fresh ? <Button asChild><Link href={`/research/${taskId}/report`}>查看报告</Link></Button> : null}
         {samePlan && status.status !== "waiting_user" ? <Button variant="secondary" asChild><Link href={`/research/${taskId}/plan`}>查看方案</Link></Button> : null}
         {fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status) ? (["failed", "reconciling"].includes(status.status)
           ? <Button variant="secondary" asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>

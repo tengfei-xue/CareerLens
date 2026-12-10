@@ -11,7 +11,6 @@ import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport, fetchResearchStatus } from "../../../../lib/research-api";
 import type { ResearchStatus } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
-import TaskTabs from "../../../../components/research/task-tabs";
 import Icon from "../../../../components/ui/icon";
 import PageHeader from "../../../../components/ui/page-header";
 import SideDrawer, { ConfirmDialog } from "../../../../components/ui/overlays";
@@ -113,8 +112,6 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <div className={FLOW}>
-      <TaskTabs taskId={validId} reportAvailable={Boolean(report)} className="mb-1" />
-
       {busy ? <LoadingRegion label="正在读取报告…" /> : null}
       {error && taskStatus ? (() => {
         const pending = pendingMessage(taskStatus);
@@ -153,6 +150,8 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
           <PreviousReportLink taskId={validId} report={report} />
           {resultsHref ? <Link className="no-underline hover:text-action" href={resultsHref}>全部报告</Link> : null}
           {report.role_id ? <Link className="no-underline hover:text-action" href={learningResourcesHref("/sources", report.role_id)}>岗位资料</Link> : null}
+          <Link className="no-underline hover:text-action" href={`/research/${validId}`}>任务进度</Link>
+          <Link className="no-underline hover:text-action" href={`/research/${validId}/plan`}>查看方案</Link>
         </div>}
       /> : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}

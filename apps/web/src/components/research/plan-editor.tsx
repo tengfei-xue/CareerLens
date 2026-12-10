@@ -11,7 +11,6 @@ import { readProfileDrafts } from "../../lib/profile-draft";
 import { takeStagedRole } from "../../lib/roles";
 import PageHeader, { Panel } from "../ui/page-header";
 import StatusLabel from "../ui/status";
-import { CapabilityGap } from "../ui/status";
 import { CheckboxRow, SelectField, TextAreaField, TextField } from "../ui/form";
 import { ErrorNotice } from "../ui/states";
 import { appendMemoryProfile } from "../../lib/memory-profile";
@@ -359,7 +358,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
         </form>
 
         <aside className="sticky top-[calc(var(--topbar-height)+var(--space-4))] flex flex-col gap-4 max-lg:static">
-          <Panel title="提交后会发生什么" caption="现有后端契约">
+          <Panel title="提交后会发生什么">
             <ul className="m-0 p-0 list-none [&_li]:flex [&_li]:items-start [&_li]:gap-2 [&_li]:py-2 [&_li]:text-ink-secondary [&_li]:text-12 [&_li]:leading-[1.6] [&_li]:border-b [&_li]:border-line-quiet [&_li]:last:border-0 [&_.tag]:flex-none [&_.tag]:mt-1">
               <li><span className="tag tag-strong">计划</span>先保存一版研究计划，状态为等待你确认。</li>
               <li><span className="tag tag-strong">确认</span>你确认具体版本后才排队执行。</li>
@@ -553,7 +552,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
         </div>
 
         <aside className="sticky top-[calc(var(--topbar-height)+var(--space-4))] flex flex-col gap-4 max-lg:static">
-          <Panel title="计划摘要" caption="与服务端返回一致">
+          <Panel title="计划摘要">
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>状态</span><strong><StatusLabel value={status} /></strong></div>
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>版本</span><strong>{plan.snapshot.plan.revision} / 20</strong></div>
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>研究问题</span><strong>{content.research_questions.filter((q) => q.trim()).length} 个</strong></div>
@@ -563,12 +562,6 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>超时</span><strong>{content.budget.timeout_seconds} 秒</strong></div>
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>费用</span><strong className="muted">未接入估算</strong></div>
           </Panel>
-          <Panel title="加载其他计划" caption="需要任务 ID">
-            {lookupForm}
-          </Panel>
-          <CapabilityGap>
-            后端没有计划预览的独立渲染或费用估算接口；本页展示字段来自计划快照本身，刷新后以服务端版本为准。
-          </CapabilityGap>
         </aside>
       </div>
     </div>

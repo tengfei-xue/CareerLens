@@ -19,7 +19,6 @@ import StatusLabel from "../../../components/ui/status";
 import { ErrorNotice } from "../../../components/ui/states";
 import PageHeader, { Panel } from "../../../components/ui/page-header";
 import { Button } from "../../../components/ui/shadcn";
-import TaskTabs from "../../../components/research/task-tabs";
 import TaskActivity from "../../../components/research/task-activity";
 import TaskControls from "../../../components/research/task-controls";
 import TaskQuestions from "../../../components/research/task-questions";
@@ -223,9 +222,10 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong>
         {plan ? <span className="text-ink-muted">{plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料 · 上限 {plan.snapshot.request.budget.max_results} 条结果 · {Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟</span> : null}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
-        {reportAvailable ? <Button variant="secondary" size="sm" asChild><Link href={`/research/${validId}/sources`}>查看相关资料</Link></Button> : null}
-        <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold" href="/research/new">设置另一项准备</Link>
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
+        {currentPlan !== "unknown" ? <Link className="inline-flex min-h-7 items-center text-action text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/plan`}>查看方案</Link> : null}
+        {reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
+        <Link className="inline-flex min-h-7 items-center border-0 bg-none px-0 py-1 text-action text-12 font-semibold no-underline hover:underline" href="/research/new">设置另一项准备</Link>
       </div>
     </Panel>
   );
@@ -242,12 +242,10 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
           {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}
           {reportAvailable ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/report`}>查看报告</Link></Button> : null}
-          {needsDecision ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/plan`}>审阅并确认计划</Link></Button> : null}
+          {needsDecision ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/plan`}>去确认方案</Link></Button> : null}
           {terminal && !reportAvailable ? <Button variant="secondary" asChild className="max-md:flex-1"><Link href={`/research/${validId}/recovery`}>失败与恢复</Link></Button> : null}
         </div>
       </div>
-
-      <TaskTabs taskId={validId} reportAvailable={reportAvailable} />
 
       {error ? <ErrorNotice title="状态读取没有完成">{error}</ErrorNotice> : null}
       {status ? <TaskNotice status={status} /> : null}

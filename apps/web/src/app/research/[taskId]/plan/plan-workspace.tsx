@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PlanEditor from "../../../../components/research/plan-editor";
 import PreparationPlanReview from "../../../../components/research/preparation-plan-review";
 import Link, { useTaskHistoryNavigation } from "../../../../components/research/task-history-link";
-import TaskTabs from "../../../../components/research/task-tabs";
 import { usePendingPlanNav } from "../../../../components/shell/pending-plan-nav";
 import Icon from "../../../../components/ui/icon";
 import PageHeader from "../../../../components/ui/page-header";
@@ -52,11 +51,17 @@ export default function PlanWorkspace({ taskId }: { taskId: string }) {
     <Button variant="secondary" onClick={() => void load()}>重新读取</Button><Link href="/research/history">返回面试准备</Link></>}>{error}</ErrorNotice></div>;
   if (plan?.snapshot.preparation) return <div className={FLOW}><PreparationPlanReview key={plan.task_id} initialPlan={plan} onTrack={track} onAnswersSaved={load} /></div>;
   if (modelPlan?.snapshot.preparation) return <div className={FLOW}><PreparationPlanReview key={`${modelPlan.task_id}:${modelPlan.digest}`} initialPlan={modelPlan} onTrack={track} onAnswersSaved={load} /></div>;
-  if (modelPlan) return <div className={FLOW}><PageHeader title="确认方案" /><TaskTabs taskId={taskId} reportAvailable={shouldLoadTaskReport(modelPlan.task_status)} /><ModelPlanView plan={modelPlan} /></div>;
+  if (modelPlan) return <div className={FLOW}>
+    <Link className={BACK_LINK} href={taskHref(`/research/${taskId}`)}><Icon name="arrowLeft" size={14} />返回进度</Link>
+    <PageHeader title="确认方案" actions={shouldLoadTaskReport(modelPlan.task_status) ? <Button variant="secondary" asChild><Link href={taskHref(`/research/${taskId}/report`)}>查看报告</Link></Button> : undefined} />
+    <ModelPlanView plan={modelPlan} />
+  </div>;
   return (
     <div className={FLOW}>
-      <Link className={BACK_LINK} href="/research/history"><Icon name="arrowLeft" size={14} />面试准备</Link>
-      <TaskTabs taskId={taskId} reportAvailable={Boolean(plan && shouldLoadTaskReport(plan.task_status))} />
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+        <Link className={BACK_LINK} href={taskHref(`/research/${taskId}`)}><Icon name="arrowLeft" size={14} />返回进度</Link>
+        {plan && shouldLoadTaskReport(plan.task_status) ? <Button variant="secondary" size="sm" asChild><Link href={taskHref(`/research/${taskId}/report`)}>查看报告</Link></Button> : null}
+      </div>
       <PlanEditor
         reviewOnly
         initialTaskId={taskId}

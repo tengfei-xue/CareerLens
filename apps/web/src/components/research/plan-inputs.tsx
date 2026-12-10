@@ -13,12 +13,12 @@ export function SourceField({ id, value, onChange, disabled }: {
     <TextAreaField
       id={id}
       label="来源地址"
-      hint="每行一个，1–3 个。目前只接受 langchain-ai/langgraph 仓库固定 commit 的 Markdown（.md）文件地址。"
+      hint="每行一个，1–3 个。请使用资料库里列出的资料链接：固定版本的 GitHub Markdown（.md）文件。"
       value={value}
       maxLength={6150}
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}
-      placeholder={"https://raw.githubusercontent.com/langchain-ai/langgraph/{commit}/README.md"}
+      placeholder={"https://raw.githubusercontent.com/…/README.md"}
       className="mono"
     />
   );

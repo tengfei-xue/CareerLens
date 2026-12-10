@@ -6,8 +6,8 @@ type Explanation = readonly [reason: string, nextStep: string];
 
 export function statusLabel(value: string): string {
   const labels = new Map([
-    ["waiting_user", "待用户确认"], ["queued", "排队中"], ["running", "运行中"],
-    ["retry_wait", "等待恢复"], ["reconciling", "结果待核对"], ["paused", "已暂停"],
+    ["waiting_user", "等待你确认"], ["queued", "排队中"], ["running", "执行中"],
+    ["retry_wait", "等待恢复"], ["reconciling", "结果未返回"], ["paused", "已暂停"],
     ["succeeded", "已完成"], ["partial", "部分完成"], ["failed", "失败"], ["cancelled", "已取消"],
   ]);
   return labels.get(value) ?? "状态不可识别";

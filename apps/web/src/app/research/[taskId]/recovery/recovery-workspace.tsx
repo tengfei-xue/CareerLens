@@ -95,7 +95,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
         {reportAvailable && fresh ? <Button asChild><Link href={`/research/${taskId}/report`}>查看报告</Link></Button> : null}
         {samePlan && status.status !== "waiting_user" ? <Button variant="secondary" asChild><Link href={`/research/${taskId}/plan`}>查看方案</Link></Button> : null}
         {fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status) ? (["failed", "reconciling"].includes(status.status)
-          ? <Button asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>
+          ? <Button variant="secondary" asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>
           : <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button>) : null}
       </div>
       <TaskActivity taskId={taskId} version={status.version} />

@@ -860,7 +860,7 @@ export default function PreparationScheduleWorkspace() {
                     ))}
                   </div>
                   {!isEmptyPlan ? (
-                    <Button variant="secondary" size="sm" disabled={!plan || busy} onClick={() => edit()}>
+                    <Button size="sm" disabled={!plan || busy} onClick={() => edit()}>
                       <Icon name="plus" size={14} />
                       添加练习
                     </Button>

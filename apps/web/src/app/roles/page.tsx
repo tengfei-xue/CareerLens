@@ -362,7 +362,6 @@ function RolesWorkspace() {
           </span>
         </div>
         <span className="text-12 text-ink-muted">城市 <span className="ml-1 text-ink-secondary">{profile?.basics.city || "未填写"}</span></span>
-        <span className="text-12 text-ink-muted">已保存 <span className="ml-1 tabular-nums text-ink-secondary">{roles?.length ?? "—"} 个</span></span>
         <Button variant="link" size="sm" className="ml-auto" asChild><Link href="/profile">调整方向与经历</Link></Button>
       </section>
 

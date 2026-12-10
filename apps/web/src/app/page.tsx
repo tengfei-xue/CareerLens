@@ -150,8 +150,8 @@ export default function OverviewPage() {
   const todayMinutes = todayItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
-      <header className="flex min-w-0 flex-col gap-1">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-5 pb-16">
+      <header className="flex min-w-0 flex-col gap-1 border-b border-line pb-5">
         <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
         <p className="m-0 text-13 leading-[1.5] tabular-nums text-ink-muted">{dateLabel}</p>
       </header>
@@ -165,11 +165,11 @@ export default function OverviewPage() {
       {overview ? (
         <>
           {waitingGroups.length ? (
-            <section className="min-w-0 rounded-card border border-warning/30 bg-warning-tint px-5 shadow-card">
-              <div className="flex items-baseline justify-between gap-4 pb-1.5">
-                <h2 className="m-0 flex items-baseline gap-2 pt-4 text-15 font-(--weight-section) text-ink">
-                  需要你处理
-                  <span className="text-12 font-normal tabular-nums text-ink-muted">{waitingGroups.length} 项</span>
+            <section className="min-w-0 overflow-hidden rounded-card border border-warning/40 bg-warning-tint" aria-labelledby="waiting-title">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-3">
+                <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-16 font-(--weight-section) text-ink">
+                  现在需要你处理
+                  <span className="text-12 font-normal tabular-nums text-warning">{waitingGroups.length} 项</span>
                 </h2>
                 <Link className={quietLink} href="/research/history">查看全部</Link>
               </div>
@@ -178,14 +178,13 @@ export default function OverviewPage() {
                   const row = group[0]!;
                   const action = primaryAction(row);
                   return (
-                    <li key={row.task_id} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-warning/20 py-3 last:border-b-0">
+                    <li key={row.task_id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-warning/20 px-5 py-3.5 last:border-b-0 max-md:grid-cols-[auto_minmax(0,1fr)]">
                       <StatusChip tone="warning">{pendingLabel(row)}</StatusChip>
-                      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
-                        <span className="min-w-0 text-14 leading-[1.5] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(row.goal)}</span>
-                        <span className="text-12 text-ink-muted">{waitingActionLabel(row)}</span>
+                      <span className="min-w-0">
+                        <span className="block min-w-0 text-14 leading-[1.5] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(row.goal)}</span>
+                        <span className="mt-0.5 block text-12 text-ink-secondary">{waitingActionLabel(row)} · {when(row.updated_at)}</span>
                       </span>
-                      <span className="flex-none text-12 tabular-nums text-ink-muted">{when(row.updated_at)}</span>
-                      <Button variant={index === 0 ? "default" : "secondary"} size="sm" asChild className="flex-none">
+                      <Button variant={index === 0 ? "default" : "secondary"} size="sm" asChild className="flex-none max-md:col-start-2 max-md:justify-self-start">
                         <Link href={action.href}>{action.label}</Link>
                       </Button>
                     </li>
@@ -195,14 +194,16 @@ export default function OverviewPage() {
             </section>
           ) : null}
 
-          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+          <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
           <div className="flex min-w-0 flex-col gap-5">
           <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
             <div className="flex items-baseline justify-between gap-4 px-5 pt-4 pb-2">
-              <h2 className="m-0 text-20 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink">今天的练习</h2>
+              <div className="min-w-0">
+                <h2 className="m-0 text-20 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink">今天的练习</h2>
+                {schedule ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">{todayItems.length ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` : "今天没有安排练习"}</p> : null}
+              </div>
               <Link className={quietLink} href="/preparation">打开每日练习</Link>
             </div>
-            {schedule ? <p className="m-0 px-5 pb-1 text-13 tabular-nums text-ink-secondary">{todayItems.length ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` : "今天没有安排练习"}</p> : null}
             {scheduleFailed && !schedule ? <p role="alert" className="m-0 px-5 pb-4 text-13 text-ink-secondary">每日练习暂时没有读到。<Link className="text-action" href="/preparation">在每日练习里重试</Link></p> : null}
             {!schedule && !scheduleFailed ? <div className="px-5 pb-4"><LoadingRegion label="正在读取每日练习…" /></div> : null}
             {schedule ? <div className="min-w-0 pt-0.5">
@@ -224,7 +225,7 @@ export default function OverviewPage() {
                   </ol>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line-quiet px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line px-5 py-3">
                 <span className="text-13 text-ink">{pendingCount ? `还有 ${pendingCount} 项练习没有排时间` : "本周练习都已排定"}</span>
                 <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
                   {pendingCount ? "安排时间" : "查看本周"}<Icon name="chevron" size={12} />
@@ -235,19 +236,19 @@ export default function OverviewPage() {
 
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-5">
-            <section className="min-w-0 rounded-card border border-line bg-paper shadow-card">
-              <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet px-5 pt-4 pb-2.5">
+          <aside className="flex min-w-0 flex-col gap-4">
+            <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
+              <div className="flex items-baseline justify-between gap-4 border-b border-line px-4 pt-4 pb-2.5">
                 <h2 className="m-0 text-15 font-(--weight-section) text-ink">最近的报告</h2>
-                <Link className={quietLink} href="/results">查看全部</Link>
+                <Link className={quietLink} href="/results">全部报告</Link>
               </div>
               {resultGroups.length ? (
                 <ul className="m-0 list-none p-0">
-                  {resultGroups.slice(0, 4).map((group) => {
+                  {resultGroups.slice(0, 3).map((group) => {
                     const latest = group.rows[0]!;
                     return (
                       <li key={group.goal} className="border-b border-line-quiet last:border-b-0">
-                        <Link className="flex min-w-0 items-start gap-x-3 px-5 py-3.5 no-underline hover:bg-surface-row" href={`/research/${latest.task_id}/report`}>
+                        <Link className="flex min-w-0 items-start gap-x-3 px-4 py-3 no-underline hover:bg-surface-row" href={`/research/${latest.task_id}/report`}>
                           <span className="min-w-0 flex-1">
                             <span className="block text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
                             <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
@@ -261,14 +262,10 @@ export default function OverviewPage() {
                     );
                   })}
                 </ul>
-              ) : <p className="m-0 px-5 py-4 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
-            </section>
-
-            <section className="min-w-0 rounded-card border border-line bg-paper px-5 py-4 shadow-card">
-              <div className="flex items-baseline justify-between gap-4">
-                <h2 className="m-0 text-15 font-(--weight-section) text-ink">接下来</h2>
-              </div>
-              <div className="mt-3 grid gap-2.5">
+              ) : <p className="m-0 px-4 py-4 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
+              <div className="border-t border-line bg-surface-soft px-4 py-3">
+                <h2 className="m-0 text-13 font-(--weight-section) text-ink-secondary">接下来</h2>
+                <div className="mt-2 grid gap-2">
                 <Link className="flex min-w-0 items-baseline justify-between gap-4 text-13 text-ink no-underline hover:text-action" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
                   <span className="min-w-0 truncate">{pendingCount ? "把练习排进本周" : "查看本周练习安排"}</span>
                   <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
@@ -281,6 +278,7 @@ export default function OverviewPage() {
                   <span className="min-w-0 truncate">核对简历与经历</span>
                   <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
                 </Link>
+                </div>
               </div>
             </section>
 

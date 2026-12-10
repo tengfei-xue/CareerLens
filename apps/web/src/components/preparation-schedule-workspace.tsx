@@ -1390,9 +1390,12 @@ export default function PreparationScheduleWorkspace() {
           if (!busy) setEditing(null);
         }}
         footer={
-          <Button disabled={busy || !!invalidEdit || !editing || (!!editChanges && Object.keys(editChanges).length === 0)} onClick={() => void saveEdit()}>
-            保存行动
-          </Button>
+          <>
+            {editingOriginal ? <Button variant="quiet" className="mr-auto text-danger" disabled={busy} onClick={() => { setRemoving(editingOriginal); setEditing(null); }}>移除这项练习</Button> : null}
+            <Button disabled={busy || !!invalidEdit || !editing || (!!editChanges && Object.keys(editChanges).length === 0)} onClick={() => void saveEdit()}>
+              保存行动
+            </Button>
+          </>
         }
       >
         {editing ? (

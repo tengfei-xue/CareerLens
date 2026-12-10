@@ -88,7 +88,6 @@ export default function PreparationScheduleWorkspace() {
   const [refreshRequired, setRefreshRequired] = useState(false);
   const reloadLabel = refreshRequired && roleId ? "读取最新岗位与计划" : "读取最新计划";
   const [notice, setNotice] = useState("");
-  const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<ScheduleTab>("week");
   const [weekOffset, setWeekOffset] = useState(0);
@@ -202,41 +201,19 @@ export default function PreparationScheduleWorkspace() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [busy, editing, availability, finishing, removing, reloadAll]);
-  async function mutate(operation: () => Promise<Schedule>, message: string, feedback = false) {
+  async function mutate(operation: () => Promise<Schedule>, message: string) {
     if (mutationActive.current) return false;
     mutationActive.current = true;
     requestVersion.current += 1;
     setBusy(true);
     setError("");
     setNotice("");
-    setFeedbackSaved(false);
     setRefreshRequired(false);
     try {
       const next = await operation();
       setPlan(next);
       setPreview(null);
       setNotice(message);
-      setFeedbackSaved(feedback);
-      if (feedback && next.availability && next.items.some((item) => item.status === "suggested" && !item.user_override)) {
-        if (roleId && !roleFocus) {
-          setNotice(message + "岗位重点暂未核对，因此没有自动预览剩余安排。");
-          setFeedbackSaved(false);
-        } else {
-          try {
-            const proposed = await previewSchedule(next.revision, next.availability, roleFocus ?? undefined);
-            if (proposed.changes.length || proposed.unscheduled.length || proposed.conflicts.length) {
-              setAvailability(next.availability);
-              setPreview(proposed);
-            } else {
-              setNotice(message + (proposed.role_focus && !proposed.focused_item_ids?.length ? "当前岗位没有匹配到可调整行动。" : "剩余安排无需调整。"));
-              setFeedbackSaved(false);
-            }
-          } catch (e) {
-            setRefreshRequired(e instanceof ScheduleApiError && e.status === 409);
-            setError(message + "剩余安排暂时无法预览。你可以稍后重新预览。");
-          }
-        }
-      }
       return true;
     } catch (e) {
       setPreview(null);
@@ -268,12 +245,11 @@ export default function PreparationScheduleWorkspace() {
       }
     : null;
   const editChanges = editValues && editingOriginal ? Object.fromEntries((Object.keys(editValues) as (keyof typeof editValues)[]).filter((key) => editValues[key] !== editingOriginal[key]).map((key) => [key, editValues[key]])) : null;
-  const priorityOnly = !!editChanges && Object.keys(editChanges).length === 1 && "priority" in editChanges;
   async function saveEdit() {
     if (!editing || !editValues || !plan || invalidEdit) return;
     if (editingOriginal && (!editChanges || !Object.keys(editChanges).length)) return;
-    const replan = priorityOnly && editingOriginal?.status === "suggested" && !editingOriginal.user_override;
-    const saved = await mutate(() => (editChanges ? changeScheduleItem(plan.revision, editing.id, "edit", editChanges) : addScheduleItem(plan.revision, { ...editValues, id: editing.id })), priorityOnly ? "优先级已更新。" : "行动已保存。", replan);
+    const priorityOnly = !!editChanges && Object.keys(editChanges).length === 1 && "priority" in editChanges;
+    const saved = await mutate(() => (editChanges ? changeScheduleItem(plan.revision, editing.id, "edit", editChanges) : addScheduleItem(plan.revision, { ...editValues, id: editing.id })), priorityOnly ? "优先级已更新。" : "行动已保存。");
     if (saved) {
       setEditing(null);
       if (!editingOriginal && !editing.scheduled_date) scrollToSection("schedule-backlog");
@@ -481,7 +457,7 @@ export default function PreparationScheduleWorkspace() {
               >
                 完成
               </Button>
-              <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "skip"), "已跳过。", true)}>
+              <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "skip"), "已跳过。")}>
                 跳过
               </Button>
             </>
@@ -629,7 +605,7 @@ export default function PreparationScheduleWorkspace() {
       {notice ? (
         <div className="p-3 px-4 m-0 bg-success-tint text-success text-14 leading-[1.6]">
           <span role="status">{notice}</span>
-          {feedbackSaved && config && plan?.items.some((item) => item.status === "suggested" && !item.user_override) ? (
+          {config && plan?.items.some((item) => item.status === "suggested" && !item.user_override) ? (
             <>
               {" "}
               <Button variant="link" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
@@ -946,7 +922,7 @@ export default function PreparationScheduleWorkspace() {
                                               type="button"
                                               disabled={busy}
                                               onClick={() => edit(item, day.key)}
-                                              title={`${item.title}，${item.estimated_minutes} 分钟`}
+                                              title={`${practiceLine(item)}，${item.estimated_minutes} 分钟`}
                                               className={`flex w-full cursor-pointer items-baseline justify-between gap-4 rounded-[8px] px-2 py-1.5 text-left transition-colors hover:bg-paper disabled:opacity-50 ${suggested ? "text-ink-secondary" : "text-ink"}`}
                                             >
                                               <span className="min-w-0 text-13 leading-[1.5]">{practiceLine(item)}</span>
@@ -1363,7 +1339,7 @@ export default function PreparationScheduleWorkspace() {
               {preview.changes.map((change) => (
                 <li key={change.item_id} className="grid gap-2 py-3 border-b border-line-quiet">
                   <div className="flex min-w-0 items-baseline justify-between gap-x-4">
-                    <strong className="min-w-0 font-medium [overflow-wrap:anywhere]">{preview.items.find((i) => i.id === change.item_id)?.title}</strong>
+                    <strong className="min-w-0 font-medium [overflow-wrap:anywhere]">{(() => { const target = preview.items.find((i) => i.id === change.item_id); return target ? practiceLine(target) : ""; })()}</strong>
                     <span className="flex-none text-12 tabular-nums text-ink-secondary">
                       {change.previous_date ?? "未安排"} → {change.proposed_date ?? "暂不安排"}
                     </span>
@@ -1382,7 +1358,7 @@ export default function PreparationScheduleWorkspace() {
                 <ul className="m-0 mt-2 list-none p-0">
                   {preview.unscheduled.map((item) => (
                     <li key={item.item_id} className="border-b border-line-quiet py-2 last:border-b-0">
-                      <p className="m-0 text-13 text-ink [overflow-wrap:anywhere]">{preview.items.find((i) => i.id === item.item_id)?.title}</p>
+                      <p className="m-0 text-13 text-ink [overflow-wrap:anywhere]">{(() => { const target = preview.items.find((i) => i.id === item.item_id); return target ? practiceLine(target) : ""; })()}</p>
                       <p className="m-0 text-11 text-ink-muted">{reasons[item.reason]}</p>
                     </li>
                   ))}
@@ -1488,13 +1464,12 @@ export default function PreparationScheduleWorkspace() {
                   completion_note: note,
                 }),
               "练习完成已记录。",
-              true,
             ))
           )
             setFinishing(null);
         }}
       >
-        <p>{finishing?.title}</p>
+        <p>{finishing ? practiceLine(finishing) : ""}</p>
         <label className="flex flex-col gap-1 min-w-0">
           <span id="schedule-reflection-label">练习收获或复盘（选填）</span>
           <textarea aria-labelledby="schedule-reflection-label" className="w-full min-w-0 min-h-28 rounded-control border border-line-strong bg-paper px-2 py-2 text-13 leading-normal text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -1519,7 +1494,7 @@ export default function PreparationScheduleWorkspace() {
       if (removing && plan && (await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一报告不会重新添加。"))) setRemoving(null);
         }}
       >
-        <p>{removing?.title}</p>
+        <p>{removing ? practiceLine(removing) : ""}</p>
         {error ? (
           <div>
             <p role="alert">{error}</p>

@@ -6,7 +6,6 @@ import {
   applySchedule,
   changeScheduleItem,
   fetchSchedule,
-  previewSchedule,
   scheduleWeek,
   scheduleWeekItems,
   type Schedule,
@@ -101,20 +100,6 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       setFinishing(null);
       setCompletionNote("");
       setNotice("练习进展已记录。");
-      if (next.availability) {
-        try {
-          const proposed = await previewSchedule(next.revision, next.availability);
-          if (proposed.changes.length || proposed.unscheduled.length || proposed.conflicts.length) {
-            setPreview(proposed);
-          } else {
-            setNotice("练习进展已记录，剩余安排无需调整。");
-          }
-        } catch {
-          setError("进展已记录，但未能生成后续安排建议。可前往每日练习重新预览。");
-        }
-      } else {
-        setNotice("练习进展已记录。设置可投入时间后可预览后续安排。");
-      }
     } catch {
       setError("无法确认操作是否已保存。请重新读取计划核对后再继续。");
     } finally { mutating.current = false; setBusy(false); }
@@ -199,8 +184,8 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           </p>
         </div>
         {!["completed", "skipped"].includes(item.status) ? <div className="flex flex-none items-center gap-2">
-          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] bg-action-tint px-2.5 text-12 font-(--weight-control) text-action-text transition-colors hover:bg-action hover:text-white disabled:opacity-50" type="button" disabled={busy} aria-label={`记录完成：${item.title}`} onClick={() => { setFinishing(item); setCompletionNote(""); }}>完成</button>
-          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] px-1.5 text-12 text-ink-muted transition-colors hover:text-ink disabled:opacity-50" type="button" disabled={busy} aria-label={`跳过：${item.title}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
+          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] bg-action-tint px-2.5 text-12 font-(--weight-control) text-action-text transition-colors hover:bg-action hover:text-white disabled:opacity-50" type="button" disabled={busy} aria-label={`记录完成：${practiceLine(item)}`} onClick={() => { setFinishing(item); setCompletionNote(""); }}>完成</button>
+          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] px-1.5 text-12 text-ink-muted transition-colors hover:text-ink disabled:opacity-50" type="button" disabled={busy} aria-label={`跳过：${practiceLine(item)}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
         </div> : null}
       </li>)}</ul></> : pendingItems.length ? <div className={compact ? "" : "border-t border-line-quiet"}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-3">
@@ -209,7 +194,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
         </div>
         <ul className="m-0 list-none p-0">
           {pendingItems.slice(0, 4).map((item) => <li key={item.id} className="flex items-baseline justify-between gap-4 border-t border-line-quiet px-5 py-2.5">
-            <span className="min-w-0 truncate text-14 text-ink">{item.title}</span>
+            <span className="min-w-0 truncate text-14 text-ink">{practiceLine(item)}</span>
             <span className="flex-none text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
           </li>)}
         </ul>
@@ -279,7 +264,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       </div> : null}
     </div> : null}
     <ConfirmDialog open={!!finishing} title="记录这次练习完成" confirmLabel="确认完成" busy={busy} onClose={() => setFinishing(null)} onConfirm={() => finishing && void recordFeedback(finishing, "complete")}>
-      <p>{finishing?.title}</p>
+      <p>{finishing ? practiceLine(finishing) : ""}</p>
       <label className="flex flex-col gap-1 min-w-0"><span id="overview-completion-note">练习收获或复盘（选填）</span><textarea aria-labelledby="overview-completion-note" className="w-full min-w-0 min-h-28 py-2 px-2 rounded-control border border-line-strong bg-paper text-ink text-13 leading-normal resize-y outline-0 focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" maxLength={1000} value={completionNote} onChange={(event) => setCompletionNote(event.target.value)} /></label>
       {error ? <p role="alert">{error}</p> : null}
     </ConfirmDialog>

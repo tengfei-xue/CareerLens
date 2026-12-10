@@ -143,7 +143,7 @@ export default function RolePreparationPage() {
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,300px)] gap-6 max-lg:grid-cols-1">
          <Panel className="flex flex-1 flex-col" title="岗位要求与简历经历"
-          caption="「未提及」只表示当前保存的简历与经历中没有对应记录，不代表你不具备；补充后重新打开本页即可更新。"
+          caption="「还没提到」只表示当前保存的简历与经历中没有对应记录，不代表你不具备；补充后重新打开本页即可更新。"
           headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
             <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
             {role.source_url ? <a className="text-13 text-action underline-offset-3" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
@@ -189,8 +189,8 @@ export default function RolePreparationPage() {
                 </div>
                 <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-12 text-ink-muted">
                   {item.profile_entries.length ? <span className="flex flex-wrap items-baseline gap-x-2">{item.profile_entries.map((entry) => <Link className="text-action underline-offset-3 hover:underline" href={profileHref} key={entry.id}>{entry.title}</Link>)}</span> : null}
-                  {mentioned.length ? <span className="text-ink-secondary">提及 {mentioned.join("、")}</span> : null}
-                  {unmentioned.length ? <span>未提及 {unmentioned.join("、")}</span> : null}
+                  {!item.profile_entries.length && mentioned.length ? <span className="text-ink-secondary">经历里提到：{mentioned.join("、")}</span> : null}
+                  {unmentioned.length ? <span>还没提到：{unmentioned.join("、")}</span> : null}
                   {!item.profile_entries.length && !mentioned.length && !unmentioned.length ? <span>可补充简历与经历后再次查看</span> : null}
                 </p>
                 {decision && (decision.status || !matched) ? <RequirementDecisionEditor

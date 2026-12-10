@@ -125,7 +125,7 @@ export default function RolePreparationPage() {
     </span>} title={role?.title ?? "目标岗位"}
       stats={role && comparison ? [
         { label: "岗位要求", value: requirements.length, hint: "项" },
-        { label: "背景有对应", value: coveredCount, hint: "项" },
+        { label: "经历有对应", value: coveredCount, hint: "项" },
         { label: "待补充", value: gapCount, hint: "项" },
       ] : roleSubtitle ? [{ label: "岗位信息", value: roleSubtitle }] : undefined}
       actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>新建面试准备</Link></Button> : undefined} />
@@ -137,7 +137,7 @@ export default function RolePreparationPage() {
       该岗位可能已归档或已删除，请从目标岗位列表重新选择。
     </ErrorNotice> : null}
     {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位信息" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重试</Button>}>
-      岗位或背景服务暂时无法连接。现有资料没有被更改。
+      岗位或简历与经历服务暂时无法连接。现有资料没有被更改。
     </ErrorNotice> : null}
     {!loading && role && comparison && currentContext ? <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
@@ -182,9 +182,9 @@ export default function RolePreparationPage() {
                     {decisionStatus === "has_experience" ? "你确认有相关经历"
                       : decisionStatus === "no_experience" ? "你标记为暂未做过"
                       : decisionStatus === "unsure" ? "你标记为暂不确定"
-                      : mentioned.length && unmentioned.length ? "背景提及部分要求"
-                      : matched ? "背景中找到相关经历"
-                      : mentioned.length ? "背景已提及" : "背景暂未提及"}
+                      : mentioned.length && unmentioned.length ? "简历与经历提及部分要求"
+                      : matched ? "简历与经历中找到相关经历"
+                      : mentioned.length ? "简历与经历已提及" : "简历与经历暂未提及"}
                   </strong>
                 </div>
                 <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-12 text-ink-muted">
@@ -300,7 +300,7 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
     {decision.status ? <div className="border-l-2 border-line-strong pl-3 [overflow-wrap:anywhere]">
       <strong>{DECISION_LABELS[decision.status]}</strong>
       {decision.detail ? <p className="mt-1 mb-2 whitespace-pre-wrap">{decision.detail}</p> : null}
-    </div> : decision.revision > 0 ? <p className="mt-0 mb-2 text-ink-secondary">岗位或背景已更新，请重新确认。</p> : null}
+    </div> : decision.revision > 0 ? <p className="mt-0 mb-2 text-ink-secondary">岗位或简历与经历已更新，请重新确认。</p> : null}
     <details className="mt-1 rounded-control open:border open:border-line open:bg-surface-soft open:p-3" ref={details}>
       <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center text-12 text-action max-md:min-h-(--touch-min)">{decision.is_current ? "编辑我的情况" : "补充我的情况"}</summary>
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -331,7 +331,7 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
     {notice === "saved" ? <p className="mt-1 mb-0 text-ink-secondary" role="status">已保存</p> : null}
     {notice === "retry" ? <p className="mt-1 mb-0 text-ink-secondary" role="alert">暂时无法确认保存结果，请重试。</p> : null}
     {notice === "refresh" || notice === "conflict" ? <div className="mt-1 text-ink-secondary" role="alert">
-      <p className="m-0 mb-1">{notice === "refresh" ? "已保存，请重新读取查看结果。" : "岗位、背景或记录已更新，请重新读取后再确认。"}</p>
+      <p className="m-0 mb-1">{notice === "refresh" ? "已保存，请重新读取查看结果。" : "岗位、简历与经历或记录已更新，请重新读取后再确认。"}</p>
       <button type="button" className={SOURCE_TRIGGER} onClick={onReload}>重新读取</button>
     </div> : null}
   </div>;

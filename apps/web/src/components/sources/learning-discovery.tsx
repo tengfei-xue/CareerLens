@@ -292,6 +292,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     {loading && context ? <LoadingRegion label="正在查找公开资料…" /> : null}
     {notice || lastDismissed ? <div className="m-0 flex flex-wrap items-center gap-2 text-13 text-ink-secondary [overflow-wrap:anywhere]">
       <span role="status" aria-live="polite">{notice}</span>
+      {notice.includes("收藏") ? <Link className="text-13 font-(--weight-control) text-action no-underline hover:underline" href="/sources/saved">查看我的收藏</Link> : null}
       {lastDismissed ? <Button variant="link" type="button" className={LINK_ACTION} disabled={dismissing !== null || saving !== null}
         aria-label={`撤销隐藏 ${lastDismissed.title}`} aria-busy={dismissing === lastDismissed.url}
         onClick={() => void setDismissed(lastDismissed.url, lastDismissed.title, false)}>

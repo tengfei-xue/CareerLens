@@ -100,7 +100,7 @@ export default function SettingsPage() {
     setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES);
     setNotice("已恢复默认选项，请保存后生效");
   }
-  const saveState = notice || (dirty ? "有未保存的修改" : saved?.updated_at ? "上次保存 " + formatPreferenceTime(saved.updated_at, saved.timezone) : "正在使用默认偏好");
+  const saveState = notice || (dirty ? "有未保存的修改" : saved?.updated_at ? "已保存 · " + formatPreferenceTime(saved.updated_at, saved.timezone) : "当前设置已保存");
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
@@ -114,7 +114,7 @@ export default function SettingsPage() {
               action={<>
                 <span className={"mr-2 self-center text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{saveState}</span>
                 <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
-                <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存偏好"}</Button>
+                <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : dirty ? "保存修改" : "无需保存"}</Button>
               </>} />
             <div className={FIELD}>
               <span className={FIELD_LABEL} id="budget-label">单次准备时长上限</span>

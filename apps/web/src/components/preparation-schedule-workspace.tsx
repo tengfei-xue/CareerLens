@@ -1406,7 +1406,8 @@ export default function PreparationScheduleWorkspace() {
           </div>
         ) : null}
       </SideDrawer>
-      <SideDrawer
+      {editing ? <SideDrawer
+        key={editing.id}
         open={!!editing}
         title={editingOriginal ? "调整练习" : "添加练习"}
         onClose={() => {
@@ -1448,7 +1449,7 @@ export default function PreparationScheduleWorkspace() {
             </label>
             <label className="flex flex-col gap-1 min-w-0">
               <span>日期（可留空）</span>
-              <input className="w-full min-w-0 min-h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} />
+              <input className="w-full min-w-0 min-h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} onInput={(e) => setEditing({ ...editing, scheduled_date: e.currentTarget.value })} onBlur={(e) => { if (e.currentTarget.value !== editing.scheduled_date) setEditing({ ...editing, scheduled_date: e.currentTarget.value }); }} />
             </label>
             <label className="flex flex-col gap-1 min-w-0">
               <span id="schedule-priority-label">优先级</span>
@@ -1470,7 +1471,7 @@ export default function PreparationScheduleWorkspace() {
             </Button>
           </div>
         ) : null}
-      </SideDrawer>
+      </SideDrawer> : null}
       <ConfirmDialog
         open={!!finishing}
         title="记录这次练习完成"

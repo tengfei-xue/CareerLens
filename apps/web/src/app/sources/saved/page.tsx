@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import PageHeader from "../../../components/ui/page-header";
+import PageHeader, { Surface } from "../../../components/ui/page-header";
 import { Toolbar, ToolbarSpacer } from "../../../components/ui/toolbar";
 import SideDrawer, { ConfirmDialog } from "../../../components/ui/overlays";
 import { TextAreaField, TextField } from "../../../components/ui/form";
@@ -244,9 +244,9 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     </Toolbar>
     <p className="m-0 min-h-[22px] text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
-    <section className="flex min-w-0 flex-col border-t border-line" aria-label="我的收藏" aria-busy={loading}>
+    <Surface as="section" flush className="flex min-w-0 flex-col overflow-hidden" aria-label="我的收藏" aria-busy={loading}>
       <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-        {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
+        {page === null && loading ? <div className="px-4"><LoadingRegion label="正在读取你的收藏…" /></div> : null}
         {page?.items.length ? <>
           <div className={BATCH_TOOLBAR}>
             <Button variant="secondary" size="sm" type="button" aria-pressed={selectedIds !== null}
@@ -287,7 +287,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         </div> : null}
         {page?.items.length ? <p className="m-0 border-t border-line-quiet px-4 py-3 text-13 text-ink-secondary">收藏不代表已学习；移除收藏不会改写历史报告的引用。</p> : null}
       </div>
-    </section>
+    </Surface>
     <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传资料" : draft?.isLink ? "添加链接" : "写笔记"}
       caption="仅你可见 · 保存后可继续调整分类和备注" onClose={closeDraft}
       footer={<><Button variant="secondary" type="button" disabled={saving} onClick={closeDraft}>取消</Button>

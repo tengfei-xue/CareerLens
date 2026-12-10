@@ -194,7 +194,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     {!loading && draft && needsQuestions ? <div className="grid min-w-0 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
       <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
         runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} />
-      <aside className="flex min-w-0 flex-col gap-4 border-t border-line pt-4 lg:border-t-0 lg:pt-0" aria-label="本版方案范围">
+      <aside className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-paper p-5" aria-label="本版方案范围">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-13 font-(--weight-section) text-ink">本版方案范围</h2>
           <span className="text-11 text-ink-muted tabular-nums">{binding.time_budget_seconds / 60} 分钟上限</span>
@@ -234,7 +234,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             </li>
           ))}
         </ul>
-        <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-11 leading-[1.6] text-ink-muted">不作为能力测评</p>
+        <p className="m-0 mt-3 text-11 leading-[1.6] text-ink-muted">不作为能力测评</p>
       </Surface>
       {pending ? <Surface className="border-action/30 bg-action-tint/40">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
@@ -299,7 +299,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           <code>资料版本 {binding.source_version_ids[index]}</code></li>)}</ul>
         <p>仅在现有公开资料范围内匹配关键词，不代表资料覆盖了岗位的全部要求。</p></details>
         </div>
-        {pending ? null : <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line-quiet pt-3 text-13 text-ink-secondary">
+        {pending ? null : <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-13 text-ink-secondary">
           <span>{confirmed ? "需要改范围或时长，就从这里重新发起一项准备。" : "此方案已取消，没有安排执行。"}</span>
           <Button variant={confirmed ? "secondary" : "default"} size="sm" asChild><Link href={editHref}>{confirmed ? "基于此岗位新建准备" : "创建新准备"}</Link></Button>
         </div>}

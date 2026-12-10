@@ -66,8 +66,8 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
       {state === "checking" ? <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted" role="status">{oidc ? "正在检查登录状态…" : "正在检查管理权限…"}</p> : null}
       {state === "allowed" ? <Link className="flex min-h-(--control-h) items-center rounded-control px-3 py-2 text-14 text-ink no-underline hover:bg-surface-muted" href="/admin/operations">管理员控制台</Link> : null}
       {state === "unassigned" ? <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted" role="status">当前账户没有可用的工作区</p> : null}
-      {state === "error" ? <div className="border-t border-line p-2"><p className="m-0" role="status">{oidc ? "暂时无法检查登录状态" : "暂时无法检查管理权限"}</p><Button type="button" variant="link" className="mt-1 text-12" onClick={check}>{oidc ? "重新检查登录状态" : "重新检查管理权限"}</Button></div> : null}
-      {canLogout ? <div className="border-t border-line p-2">
+      {state === "error" ? <div className="border-t border-line-quiet p-2"><p className="m-0" role="status">{oidc ? "暂时无法检查登录状态" : "暂时无法检查管理权限"}</p><Button type="button" variant="link" className="mt-1 text-12" onClick={check}>{oidc ? "重新检查登录状态" : "重新检查管理权限"}</Button></div> : null}
+      {canLogout ? <div className="border-t border-line-quiet p-2">
         <Button type="button" variant="link" className="text-12" disabled={signingOut} onClick={() => void logout()}>{signingOut ? "正在退出…" : "退出登录"}</Button>
         {logoutError ? <p className="m-0 text-12 text-danger" role="alert">暂时无法确认已退出，请重试。</p> : null}
       </div> : null}

@@ -92,7 +92,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
           {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成报告。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
         </div>
       </Panel>
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+      <div className="flex flex-wrap items-center gap-3">
         {status.status === "waiting_user" ? <Button asChild><Link href={`/research/${taskId}/plan`}>查看待处理方案</Link></Button> : null}
         {reportAvailable && fresh ? <Button asChild><Link href={`/research/${taskId}/report`}>查看报告</Link></Button> : null}
         {samePlan && status.status !== "waiting_user" ? <Button variant="secondary" asChild><Link href={`/research/${taskId}/plan`}>查看方案</Link></Button> : null}

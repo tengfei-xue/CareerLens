@@ -99,7 +99,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
     <div className={FLOW}>
       <TaskTabs taskId={validId} reportAvailable={Boolean(report)} />
 
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-6 border-b border-line-quiet pb-4 max-md:items-start">
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-6 max-md:items-start">
         <div>
           <h1 className="m-0 text-24 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere] max-md:text-20">本次任务的引用与原文</h1>
         </div>

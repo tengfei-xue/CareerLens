@@ -47,7 +47,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="flex min-h-screen min-w-0 flex-col bg-canvas">
-        <header className="sticky top-0 z-10 flex h-(--topbar-height) items-center justify-between gap-4 border-b border-line bg-surface-topbar px-4 backdrop-blur-sm md:hidden">
+        <header className="sticky top-0 z-10 flex h-(--topbar-height) items-center justify-between gap-4 border-b border-line-quiet bg-surface-topbar px-4 backdrop-blur-sm md:hidden">
           <button
             className="inline-flex size-9 shrink-0 items-center justify-center rounded-control border border-transparent bg-transparent text-ink-secondary outline-none transition-colors duration-(--motion-fast) focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 hover:bg-surface-muted hover:text-ink"
             type="button"

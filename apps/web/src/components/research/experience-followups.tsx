@@ -76,7 +76,7 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
         </label>)}
       </fieldset>
       {error ? <p className="mt-4 mb-0 text-13 text-danger" role="alert">{error}</p> : null}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet pt-4">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <span className="text-12 text-ink-muted">{selected.length ? `已填写 ${selected.length} 项，保存后可审阅新版方案` : "任选一题补充后即可保存"}</span>
         <Button type="submit" disabled={busy || !selected.length}>
           {busy ? "正在保存…" : "保存补充并建立新版草案"}

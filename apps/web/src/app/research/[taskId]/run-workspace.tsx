@@ -232,10 +232,10 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
   return (
     <div className={FLOW}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 border-b border-line pb-5 max-md:grid-cols-1 max-md:gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 max-md:grid-cols-1 max-md:gap-3">
         <div>
           <p className="m-0 mb-2 text-12 font-(--weight-control) text-ink-muted">进度</p>
-          <h1 className="m-0 text-26 leading-[1.18] font-(--weight-title) tracking-[-0.03em] [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
+          <h1 className="m-0 text-24 leading-[1.18] font-(--weight-title) tracking-[-0.02em] [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
           {summary ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
         </div>
@@ -274,11 +274,11 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-5 border-t border-line pt-5 lg:border-t-0 lg:pt-0">
+        <aside className="flex min-w-0 flex-col gap-5">
           {scope}
 
-          <section aria-labelledby="stage-heading" className="min-w-0">
-            <div className="flex items-baseline justify-between gap-3 border-b border-line-quiet pb-2">
+          <section aria-labelledby="stage-heading" className="min-w-0 rounded-card border border-line bg-paper p-5">
+            <div className="flex items-baseline justify-between gap-3 pb-1">
               <h2 id="stage-heading" className="m-0 text-13 font-(--weight-section) text-ink">执行阶段</h2>
             </div>
             <ol className="m-0 flex min-w-0 list-none flex-col p-0">
@@ -287,7 +287,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
                 const active = stage.state === "current";
                 const blocked = stage.state === "blocked" || stage.state === "failed";
                 return (
-                  <li className="grid min-w-0 grid-cols-[8px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 border-b border-line-quiet py-2 last:border-b-0" data-state={stage.state} key={stage.key}>
+                  <li className="grid min-w-0 grid-cols-[8px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 py-2" data-state={stage.state} key={stage.key}>
                     <span className={`size-1.5 rounded-full ${done ? "bg-action" : active ? "bg-warning" : blocked ? "bg-danger" : "bg-line-strong"}`} aria-hidden="true" />
                     <div className="min-w-0">
                       <h3 className="m-0 text-13 leading-[1.5] text-ink">{stage.title}</h3>
@@ -301,14 +301,14 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           </section>
 
           {modelPlan ? (
-            <details className="mt-0 border-t border-line pt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3">
+            <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3">
               <summary>模型处理计划（只读）</summary>
               <ModelPlanView plan={modelPlan} />
             </details>
           ) : null}
           {planState === "error" ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">v2 模型计划暂不可用；任务状态读取保持独立。</p> : null}
 
-          <details className="mt-0 border-t border-line pt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3">
+          <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3">
             <summary>技术信息</summary>
             <dl className={META_GRID}>
               <div><dt className={META_DT}>任务 ID</dt><dd className={META_DD}>{validId}</dd></div>

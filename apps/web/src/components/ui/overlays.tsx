@@ -52,7 +52,7 @@ export default function SideDrawer({
             root?.querySelector<HTMLElement>("button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")?.focus();
           }}
         >
-          <SheetHeader className="flex-row items-start justify-between gap-4 border-b border-line pr-4 pb-4">
+          <SheetHeader className="flex-row items-start justify-between gap-4 border-b border-line-quiet pr-4 pb-4">
             <div className="min-w-0">
               <SheetTitle id={labelledBy} className="text-16 leading-tight">
                 {title}
@@ -71,7 +71,7 @@ export default function SideDrawer({
           </SheetHeader>
           <div className="flex-1 overflow-auto p-5">{children}</div>
           {footer ? (
-            <SheetFooter className="flex-row flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
+            <SheetFooter className="flex-row flex-wrap items-center justify-between gap-3 border-t border-line-quiet px-5 py-4">
               {footer}
             </SheetFooter>
           ) : null}

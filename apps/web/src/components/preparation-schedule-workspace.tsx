@@ -738,7 +738,7 @@ export default function PreparationScheduleWorkspace() {
                     </p>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t border-line bg-surface-soft py-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 rounded-control bg-surface-row px-4 py-4">
                   <dl className="m-0 flex flex-wrap items-baseline gap-x-8 gap-y-2">
                     {[
                       ["准备期", `${emptySpan}`, "天"],
@@ -1186,7 +1186,7 @@ export default function PreparationScheduleWorkspace() {
                         </div>
                       )}
                       {tab !== "week" && showQueueSide ? (
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line py-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line-quiet py-3">
                           <p className="m-0 text-13 text-ink-secondary">
                             {queueItems.length ? `另有 ${queueItems.length} 项待安排，共 ${queueMinutes} 分钟` : "所有行动都已排进日程"}
                           </p>
@@ -1362,7 +1362,7 @@ export default function PreparationScheduleWorkspace() {
           </div>
         ) : null}
         {preview ? (
-          <section className="pt-6 mt-6 border-t border-line text-14 leading-[1.7]">
+          <section className="mt-6 rounded-card border border-line bg-surface-soft p-5 text-14 leading-[1.7]">
             <h3 className="mt-0">安排预览</h3>
             {preview.role_focus && currentRoleContext ? (
               <p className="text-12 text-ink-muted">

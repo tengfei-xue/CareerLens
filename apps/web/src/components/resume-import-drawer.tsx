@@ -8,7 +8,7 @@ import { ErrorNotice } from "./ui/states";
 import { Button, Input, Textarea } from "./ui/shadcn";
 
 const FIELD = "flex min-w-0 flex-col gap-1 text-13 text-ink-secondary";
-const ENTRY = "grid gap-4 border-t border-line pt-5";
+const ENTRY = "grid gap-4 border-t border-line-quiet pt-5 first:border-t-0 first:pt-0";
 const EXCLUDED = " text-ink-muted";
 const NOTICE = "m-0 rounded-control border-l-2 border-l-action bg-surface-soft px-3 py-3 text-13 leading-[1.65] text-ink-secondary";
 
@@ -87,10 +87,10 @@ export default function ResumeImportDrawer({ base, onClose, onSave, onReload }: 
     <div className="grid gap-5 text-14" aria-busy={busy}>
       <p className={NOTICE}>文件仅用于本次解析，不会加入资料库或发送给模型。确认后只保存你核对过的简历与经历。</p>
       {!preview ? <div className="grid gap-3 py-5"><label htmlFor="resume-file" className="font-semibold">选择简历文件</label><input id="resume-file" type="file" accept=".pdf,.txt,.md" disabled={busy} className="max-w-full font-inherit text-ink" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setError(""); }} /><p className="m-0 text-12 leading-[1.65] text-ink-secondary">PDF、TXT 或 Markdown · 最大 2 MB · PDF 最多 20 页</p><p className="m-0 text-12 leading-[1.65] text-ink-secondary">扫描件请先转为可复制文字的文件。文本文件支持 UTF-8 / UTF-16。</p></div> : <>
-        <div className="flex items-start justify-between gap-4 border-b border-line pb-4"><div className="min-w-0 [overflow-wrap:anywhere]"><strong>{file?.name}</strong><p className="m-0 text-ink-secondary leading-[1.65]">已读到 {preview.page_count} 页 · {entries.length} 段内容</p></div><Button variant="link" type="button" className="flex-none" disabled={busy} onClick={() => { if (window.confirm("更换文件会清除本次核对内容，确定继续吗？")) { setPreview(null); setEntries([]); setError(""); setConflict(false); } }}>更换文件</Button></div>
+        <div className="flex items-start justify-between gap-4 border-b border-line-quiet pb-4"><div className="min-w-0 [overflow-wrap:anywhere]"><strong>{file?.name}</strong><p className="m-0 text-ink-secondary leading-[1.65]">已读到 {preview.page_count} 页 · {entries.length} 段内容</p></div><Button variant="link" type="button" className="flex-none" disabled={busy} onClick={() => { if (window.confirm("更换文件会清除本次核对内容，确定继续吗？")) { setPreview(null); setEntries([]); setError(""); setConflict(false); } }}>更换文件</Button></div>
         <h3 ref={target} tabIndex={-1} className="m-0 text-16">核对简历与经历</h3>
         <p>已有经历会保留，相同内容会跳过。请排除联系方式等无须保存的内容；未分类段落需选择保存位置。</p>
-        {preview.warnings.includes("pages_without_text") ? <p role="status" className="m-0 border-t border-line py-3 text-ink-secondary">部分页面没有读到文字，请对照原文件检查是否遗漏。</p> : null}
+        {preview.warnings.includes("pages_without_text") ? <p role="status" className="m-0 border-t border-line-quiet py-3 text-ink-secondary">部分页面没有读到文字，请对照原文件检查是否遗漏。</p> : null}
         <fieldset disabled={busy} className="m-0 grid min-w-0 gap-4 border-0 p-0"><legend className="mb-4 font-semibold">基本信息</legend>
           <p>已填写的信息会保留。你可在此核对或调整。</p>
           {([["city", "所在城市", 80], ["target", "期望方向", 160], ["summary", "职业概况", 1200]] as const).map(([key, label, max]) => <label className={FIELD} key={key}><span id={`resume-${key}-label`}>{label}</span>{key === "summary" ? <Textarea aria-labelledby={`resume-${key}-label`} maxLength={max} value={basics[key]} onChange={(e) => { basicEdits.current.add(key); setBasics({ ...basics, [key]: e.target.value }); }} /> : <Input aria-labelledby={`resume-${key}-label`} maxLength={max} value={basics[key]} onChange={(e) => { basicEdits.current.add(key); setBasics({ ...basics, [key]: e.target.value }); }} />}</label>)}
@@ -103,8 +103,8 @@ export default function ResumeImportDrawer({ base, onClose, onSave, onReload }: 
             <label className={FIELD}><span id={`resume-description-${index}`}>内容</span><Textarea aria-labelledby={`resume-description-${index}`} disabled={!entry.selected} rows={4} maxLength={2400} value={entry.description} onChange={(e) => edit(index, { description: e.target.value })} /></label>
           </section>)}
         </fieldset>
-        <details className="border-t border-line pt-4"><summary className="cursor-pointer">查看解析全文</summary><pre className="mt-3 mb-0 max-h-[300px] overflow-auto whitespace-pre-wrap font-inherit leading-[1.7] [overflow-wrap:anywhere]">{preview.text}</pre></details>
-        <p className="m-0 border-t border-line py-3 text-ink-secondary" role="status">{merge.error ?? `将保存 ${merge.added} 段新内容，跳过 ${merge.duplicates} 段重复内容。`}</p>
+        <details className="border-t border-line-quiet pt-4"><summary className="cursor-pointer">查看解析全文</summary><pre className="mt-3 mb-0 max-h-[300px] overflow-auto whitespace-pre-wrap font-inherit leading-[1.7] [overflow-wrap:anywhere]">{preview.text}</pre></details>
+        <p className="m-0 border-t border-line-quiet py-3 text-ink-secondary" role="status">{merge.error ?? `将保存 ${merge.added} 段新内容，跳过 ${merge.duplicates} 段重复内容。`}</p>
       </>}
       {busy ? <p className="m-0 text-ink-secondary leading-[1.65]" role="status">{saving ? "正在保存核对后的简历与经历，请稍候…" : "正在处理，请稍候…"}</p> : null}
       {error ? <ErrorNotice actions={conflict ? <Button variant="secondary" type="button" disabled={busy} onClick={() => void reload()}>读取最新背景并重新核对</Button> : undefined}>{error}</ErrorNotice> : null}

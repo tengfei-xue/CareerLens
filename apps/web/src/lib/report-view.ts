@@ -16,7 +16,7 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   project_story: "项目讲述",
   behavioral_answer: "行为面试回答",
 };
-const REPORT_HEADER = "mb-0 min-w-0 border-b border-line pb-4";
+const REPORT_HEADER = "mb-0 min-w-0";
 const REPORT_KICKER = "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
 const REPORT_KICKER_GOAL = "min-w-0 max-w-[46ch] truncate text-ink-secondary";
 const REPORT_KICKER_COUNT = "text-12 tabular-nums text-ink-muted";
@@ -31,7 +31,7 @@ function goalSubject(goal: string): string {
 const REPORT_TITLE = "mt-2.5 min-w-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em] [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2.5 max-w-[62ch] min-w-0 text-14 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
-const REPORT_ACTIONS = "mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line-quiet pt-3";
+const REPORT_ACTIONS = "mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3";
 const REPORT_SECONDARY_LINK = "no-underline transition-colors hover:text-action";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
 const PANEL_TITLE = "text-15 font-semibold";
@@ -47,7 +47,7 @@ const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} whitespace-pre-wrap text-12 text-ink-se
 const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2";
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
-const REPORT_SECTION = "min-w-0 grid gap-6";
+const REPORT_SECTION = "min-w-0 grid gap-6 rounded-card border border-line bg-paper p-6";
 const REPORT_READING = "grid min-w-0 items-start gap-x-12 gap-y-7";
 const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;
 const REPORT_MAIN = "min-w-0";
@@ -55,11 +55,11 @@ const REPORT_SECTION_TITLE = "m-0 mb-4 text-20 leading-[1.25] font-(--weight-sec
 const PREPARATION_RESULTS = "m-0 min-w-0";
 const PREPARATION_METHOD = "mb-6 text-13 text-ink-secondary";
 const PREPARATION_RESULT = "m-0 [scroll-margin-top:20px]";
-const PREPARATION_RESULT_HEADING = "flex items-baseline justify-between gap-4 border-b border-line pb-3 [&_h2]:m-0 [&_h2]:text-20 [&_h2]:leading-[1.25] [&_h2]:font-(--weight-section) [&_h2]:tracking-[-0.02em] [&>span]:whitespace-nowrap [&>span]:text-12 [&>span]:text-ink-secondary max-md:flex-col max-md:items-start max-md:gap-1";
+const PREPARATION_RESULT_HEADING = "flex items-baseline justify-between gap-4 pb-1 [&_h2]:m-0 [&_h2]:text-20 [&_h2]:leading-[1.25] [&_h2]:font-(--weight-section) [&_h2]:tracking-[-0.02em] [&>span]:whitespace-nowrap [&>span]:text-12 [&>span]:text-ink-secondary max-md:flex-col max-md:items-start max-md:gap-1";
 const PREPARATION_ITEMS = "m-0 grid list-none grid-cols-1 p-0";
 const PREPARATION_ITEM = "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line-quiet py-3 last:border-b-0 [overflow-wrap:anywhere]";
 const EXPRESSION_ITEM = "border-b border-line-quiet py-4 [overflow-wrap:anywhere]";
-const EXPRESSION_LIST = "m-0 grid list-none grid-cols-1 border-t border-line-quiet p-0 [&>li]:border-b [&>li]:border-line-quiet";
+const EXPRESSION_LIST = "m-0 grid list-none grid-cols-1 p-0 [&>li]:border-b [&>li]:border-line-quiet [&>li]:last:border-b-0";
 const PREPARATION_REQUIREMENT = "flex min-w-0 items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
 const PREPARATION_LINE = "text-12 text-ink-secondary tabular-nums";
 const PREPARATION_BACKGROUND = "shrink-0 text-11 text-ink-muted max-md:ml-8";
@@ -127,11 +127,11 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
   // status, so the same lines would otherwise be listed a second time here.
   const unresolved = unknowns.length > 0 && !preparation
     ? createElement("aside", { className: "min-w-0 rounded-none border-0 bg-transparent p-0", id: "report-unknowns", "aria-label": "尚未确认" },
-      createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line-quiet pb-2" },
+      createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1" },
         createElement("h2", { className: "m-0 text-20 font-(--weight-section) leading-[1.25] tracking-[-0.02em] text-ink" }, "尚未确认"),
         createElement("span", { className: "text-12 tabular-nums text-ink-muted" }, `${unknowns.length} 项`)),
       createElement("p", { className: "mt-2 mb-0 max-w-[76ch] text-13 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]" }, "没找到依据，不代表你不会。"),
-      createElement("ol", { className: "m-0 mt-1 grid list-none grid-cols-1 p-0 [&>li]:grid [&>li]:grid-cols-[2rem_minmax(0,1fr)] [&>li]:gap-x-2 [&>li]:border-b [&>li]:border-line-quiet [&>li]:py-2.5 [&>li]:text-13 [&>li]:leading-[1.6] [&>li]:text-ink-secondary" },
+      createElement("ol", { className: "m-0 mt-1 grid list-none grid-cols-1 p-0 [&>li]:grid [&>li]:grid-cols-[2rem_minmax(0,1fr)] [&>li]:gap-x-2 [&>li]:border-b [&>li]:border-line-quiet [&>li]:py-2.5 [&>li]:text-13 [&>li]:leading-[1.6] [&>li]:text-ink-secondary [&>li]:last:border-b-0" },
         unknowns.map((item, index) => createElement("li", { key: `${index}-${item}` },
           createElement("span", { className: "flex-none tabular-nums text-12 text-ink-muted" }, String(index + 1).padStart(2, "0")),
           createElement("span", { className: "min-w-0 [overflow-wrap:anywhere]" }, item)))))
@@ -154,7 +154,7 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence, excerptsOnly))));
 
   const excerpts = sourceExcerpts.length
-    ? createElement("details", { className: "mt-6 border-t border-line pt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-4" },
+    ? createElement("details", { className: "mt-6 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-4" },
       createElement("summary", null, `资料原文摘录（${sourceExcerpts.length} 条，未作为结论）`),
       createElement("p", { className: "mb-3 mt-2 text-12 leading-[1.6] text-ink-muted" }, "以下为来源原文拷贝，保留用于核对；它们不是岗位能力诊断或准备建议。"),
       createElement("ol", { className: CLAIMS_LIST }, sourceExcerpts.map((claim) =>

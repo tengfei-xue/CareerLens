@@ -12,7 +12,7 @@ import { fetchOperationsAccess, OperationsApiError } from "../../../lib/operatio
 
 const SECTION = "py-0";
 const DATA_USE = "m-0 grid [&>div]:grid [&>div]:grid-cols-[minmax(0,160px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-1 [&>div]:border-b [&>div]:border-line-quiet [&>div]:py-2.5 [&>div]:last:border-b-0 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] [&_dt]:text-13 [&_dt]:font-(--weight-control) [&_dt]:text-ink-muted [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-[1.6] [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
-const RELATED = "flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line pt-4";
+const RELATED = "flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 pt-4";
 
 type AccountState = "loading" | "oidc" | "controlled_local" | "signed_out" | "unassigned" | "unavailable";
 

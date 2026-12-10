@@ -11,7 +11,7 @@ import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 
 const ITEM = "grid grid-cols-[minmax(0,1fr)_110px_150px_72px] items-center gap-x-6 gap-y-2 border-b border-line-quiet py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)] ";
 const ITEM_LINK = "inline-flex items-center min-h-(--control-h) text-13 font-(--weight-control) text-action hover:text-action-hover max-md:min-h-(--touch-min)";
-const HEAD = "grid grid-cols-[minmax(0,1fr)_110px_150px_72px] items-center gap-x-6 border-b border-line py-2 text-11 font-(--weight-control) text-ink-muted max-md:hidden";
+const HEAD = "grid grid-cols-[minmax(0,1fr)_110px_150px_72px] items-center gap-x-6 border-b border-line-quiet py-2 text-11 font-(--weight-control) text-ink-muted max-md:hidden";
 
 const labels = {
   draft: { label: "待审阅", tone: "amber" },
@@ -107,13 +107,13 @@ export default function DiagnosticsPage() {
           <time className="text-12 tabular-nums text-ink-muted max-md:col-span-full" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
           <Link className={ITEM_LINK + " justify-start max-md:col-span-full"} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
         </li>)}</ul>
-        {history.length > PREVIEW_ROWS || (data && (offset > 0 || data.has_more)) ? <div className="flex flex-wrap items-center gap-2 border-t border-line-quiet py-2.5">
+        {history.length > PREVIEW_ROWS || (data && (offset > 0 || data.has_more)) ? <div className="flex flex-wrap items-center gap-2 pt-2.5">
           {history.length > PREVIEW_ROWS ? <Button variant="quiet" size="sm" type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? "收起" : `查看全部 ${history.length} 条`}</Button> : null}
           {offset > 0 && <Button variant="quiet" size="sm" disabled={loading} onClick={() => setOffset(n => Math.max(0, n - PAGE_SIZE))}>上一页</Button>}
           {data?.has_more && offset < BROWSE_LIMIT && <Button variant="quiet" size="sm" disabled={loading} onClick={() => setOffset(n => n + PAGE_SIZE)}>下一页</Button>}
           {data?.has_more && offset >= BROWSE_LIMIT && <span className="text-12 text-ink-muted">已到达记录浏览上限，较早的记录暂不可查看。</span>}
         </div> : null}
-        {pageNotice && <p className="m-0 border-t border-line-quiet py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
+        {pageNotice && <p className="m-0 py-2.5 text-12 text-ink-muted" role="status">记录列表已更新，已返回最近的可用页面。</p>}
       </Surface>
       </div>
       </div>}

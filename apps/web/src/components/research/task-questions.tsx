@@ -8,9 +8,9 @@ import { Button } from "../ui/shadcn";
 
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
 const SECTION = "flex min-w-0 flex-1 flex-col gap-4";
-const INTRO = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-3 border-b border-line pb-4 max-lg:grid-cols-1 [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
-const LIST = "m-0 flex min-w-0 flex-1 flex-col list-none p-0 [&>li]:border-t [&>li]:border-line [&>li]:py-5";
-const FOOTER = "border-t border-line pt-4 grid min-w-0 gap-2";
+const INTRO = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-3 max-lg:grid-cols-1 [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
+const LIST = "m-0 flex min-w-0 flex-1 flex-col list-none p-0 [&>li]:border-t [&>li]:border-line-quiet [&>li]:py-5 [&>li]:first:border-t-0 [&>li]:first:pt-1";
+const FOOTER = "grid min-w-0 gap-2";
 
 export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
   taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void; review?: boolean;

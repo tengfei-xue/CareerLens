@@ -28,7 +28,7 @@ export default function HistoryPage() {
         <div className="pt-1">
         <DraftsPanel />
         </div>
-        <details className="mt-2 border-t border-line-quiet pt-3 [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-ink-secondary">
+        <details className="mt-2 [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-ink-secondary">
           <summary>找回旧任务与本机记录</summary>
           <div className="mt-3 grid gap-4">
             <div>

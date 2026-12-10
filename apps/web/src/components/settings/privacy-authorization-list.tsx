@@ -236,7 +236,7 @@ export default function PrivacyAuthorizationList() {
       每次任务确认的授权范围将在这里显示。
     </EmptyState> : null}
     {groups.length ? <ol className="m-0 list-none p-0" aria-label="模型授权记录">
-      {groups.map((group) => <li className="border-t border-line-quiet py-5" key={group.key}>
+      {groups.map((group) => <li className="border-t border-line-quiet py-5 first:border-t-0 first:pt-1" key={group.key}>
         <div className="flex items-start justify-between gap-4 max-[720px]:flex-col max-[720px]:items-stretch">
           <div className="min-w-0">
             <h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{PROVIDER_LABELS[group.provider] ?? group.provider} · {group.model}</h3>

@@ -56,8 +56,8 @@ export default function TaskActivity({ taskId, version }: { taskId: string; vers
     {error ? <p className="block my-4 rounded-control border-l-3 border-l-danger bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">活动记录暂时无法读取。{page ? "下面保留上次读取的记录。" : "请刷新重试；任务状态读取保持独立。"}</p> : null}
     {visible.length ? <ol className="m-0 flex list-none flex-col p-0" aria-label="任务活动记录">
       {shown.map((item) => <li className="flex items-start gap-3 border-b border-line-quiet py-2 last:border-b-0" key={item.seq}>
-        <time className="w-[96px] shrink-0 pt-1 font-mono text-12 text-ink-muted whitespace-normal" dateTime={item.created_at}>
-          {new Date(item.created_at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}
+        <time className="w-[128px] shrink-0 pt-0.5 font-mono text-12 text-ink-muted whitespace-nowrap" dateTime={item.created_at}>
+          {new Date(item.created_at).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}
         </time>
         <div className="min-w-0 flex flex-wrap items-center gap-2">
           <strong className="text-13 font-(--weight-section)">{ACTIVITY_LABELS[item.event_type]}</strong>

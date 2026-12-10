@@ -19,7 +19,7 @@ import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContex
   type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext, type RoleRecord } from "../../../lib/roles-api";
 
 const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-4 *:min-w-0";
-const FIELDSET = "m-0 min-w-0 border-0 p-0 pb-5 border-b border-line disabled:opacity-60";
+const FIELDSET = "m-0 min-w-0 border-0 p-0 disabled:opacity-60";
 const LEGEND = "flex items-baseline gap-2 p-0 text-14 font-(--weight-section) text-ink";
 const HINT = "mb-2 mt-0.5 text-12 leading-[1.55] text-ink-muted";
 const CHOICE_GRID = "mt-1 grid grid-cols-1";
@@ -240,7 +240,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && !loadError && role ? <>
       <div className="grid min-w-0 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_288px]">
       <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <Link href={`/roles/${encodeURIComponent(role.id)}`} className="min-w-0 text-14 leading-[1.4] font-(--weight-section) text-ink underline-offset-3 hover:text-action [overflow-wrap:anywhere]">{role.title}</Link>
         {role.company ? <span className="text-12 text-ink-muted">{role.company}</span> : null}
         <span className="text-12 text-ink-muted">· 准备重点 {focus.length} 条</span>
@@ -276,7 +276,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           identity.current = null; setMemory(refs); setError(null); remember(selected, duration, null, refs);
         }} />}
       </div>
-      <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-4">
+      <div className="flex min-w-0 flex-col gap-3">
         {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
           actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位资料</Link></Button> : null}>{error}</ErrorNotice> : null}
         {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。</p> : null}
@@ -290,12 +290,12 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </Surface>
       </div>
 
-        <aside className="flex min-w-0 flex-col gap-2 border-t border-line pt-4 lg:border-t-0 lg:border-l lg:border-line lg:pl-7 lg:pt-0" aria-labelledby="setup-focus-heading">
+        <aside className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-paper p-5" aria-labelledby="setup-focus-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
           <span className="text-11 tabular-nums text-ink-muted">{focus.length} 条</span>
         </div>
-        <ul className="m-0 grid list-none gap-0 border-t border-line-quiet p-0">
+        <ul className="m-0 grid list-none gap-0 p-0">
           {focus.map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-1 border-b border-line-quiet py-2.5 leading-[1.55] text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
             <span className="min-w-0 text-12">{item.text}</span>
             {item.selfReport === "has_experience" || item.selfReport === "no_experience" || item.selfReport === "unsure" || item.status !== "related_background" ? (

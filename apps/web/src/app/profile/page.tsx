@@ -232,7 +232,7 @@ export default function ProfilePage({ searchParams }: {
                 : "尚未填写"}
             </dd>
           </dl>
-          {changes.length ? <details className="mt-4 border-t border-line pt-3">
+          {changes.length ? <details className="mt-4">
             <summary className="w-fit cursor-pointer list-none text-12 text-ink-muted marker:content-none hover:text-ink [&::-webkit-details-marker]:hidden">最近更新 · {changes.length} 次</summary>
             <ol className="m-0 mt-2 grid list-none gap-0 p-0">
               {changes.slice(0, 4).map((change) => (

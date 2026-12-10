@@ -73,7 +73,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
     {!loading && !error && !drafts.length
       ? <p className="py-2 m-0 text-12 leading-[1.6] text-ink-muted">暂无已保存的草案。</p>
       : null}
-    {!loading && !error && drafts.length ? <ul className="m-0 list-none border-t border-line-quiet p-0">
+    {!loading && !error && drafts.length ? <ul className="m-0 list-none p-0">
       {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
           <Link className="min-w-0 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
@@ -281,10 +281,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <ToolbarSpacer />
           <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load()}>刷新</Button>
         </Toolbar>
-        {!resultsOnly && !hasFilters ? <div className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-5 gap-y-1 py-1">
-          <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/preparation">打开每日练习</Link>
-          <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/roles">选择目标岗位</Link>
-        </div> : null}
       </form>
       {error ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</Button>}>{error}</ErrorNotice> : null}
       {!loading && !error && !rows.length && !hasFilters ? <WorkspaceEmpty
@@ -361,8 +357,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               {group.length > 1 ? (() => {
                 const groupKey = group.map((row) => row.task_id).join("|");
                 const open = openGroups.has(groupKey);
-                return <div className="border-t border-line-quiet">
-                  <button type="button" className="flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-5 py-2.5 text-12 text-ink-secondary hover:text-action" aria-expanded={open}
+                return <div>
+                  <button type="button" className="flex w-fit cursor-pointer items-center gap-1.5 border-0 bg-transparent px-5 pb-3 text-12 text-ink-secondary hover:text-action" aria-expanded={open}
                     onClick={() => setOpenGroups((previous) => {
                       const next = new Set(previous);
                       if (open) next.delete(groupKey); else next.add(groupKey);
@@ -371,12 +367,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                     {open ? "收起更早的报告" : `展开其余 ${group.length - 1} 份`}
                   </button>
-                  {open ? <ul className="m-0 list-none pb-2">
+                  {open ? <ul className="m-0 list-none px-5 pb-2">
                     {group.slice(1).map((row) => {
                       const rowHref = row.report_available
                         ? taskLink(`/research/${row.task_id}/report`)
                         : taskLink(`/research/${row.task_id}`);
-                      return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-1.5">
+                      return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                         <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
                         <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
                         <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
@@ -421,8 +417,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           {group.length > 1 ? (() => {
             const groupKey = group.map((row) => row.task_id).join("|");
             const open = openGroups.has(groupKey);
-            return <div className="border-t border-line-quiet">
-              <button type="button" className="flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-5 py-2.5 text-12 text-ink-secondary hover:text-action" aria-expanded={open}
+            return <div>
+              <button type="button" className="flex w-fit cursor-pointer items-center gap-1.5 border-0 bg-transparent px-5 pb-3 text-12 text-ink-secondary hover:text-action" aria-expanded={open}
                 onClick={() => setOpenGroups((previous) => {
                   const next = new Set(previous);
                   if (open) next.delete(groupKey); else next.add(groupKey);
@@ -431,12 +427,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 {open ? "收起更早的记录" : `展开其余 ${group.length - 1} 条`}
               </button>
-              {open ? <ul className="m-0 list-none pb-2">
+              {open ? <ul className="m-0 list-none px-5 pb-2">
                 {group.slice(1).map((row) => {
                   const rowHref = row.report_available
                     ? taskLink(`/research/${row.task_id}/report`)
                     : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
-                  return <li key={row.task_id} className="flex items-center gap-4 border-t border-line-quiet py-1.5">
+                  return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                     <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
                     <StatusLabel value={row.status} />
                     <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
@@ -448,12 +444,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           })() : null}
           </li>;
         })}</ul> : null}
-        {resultsOnly && cursor ? <div className="border-t border-line-quiet px-5 py-2">
+        {resultsOnly && cursor ? <div className="px-5 pt-2">
           <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => void load(cursor)}>
             {loading ? "正在加载…" : "加载更早的报告"}
           </button>
         </div> : null}
-        {!resultsOnly && (hiddenTasks > 0 || cursor) ? <div className="border-t border-line-quiet px-5 py-2">
+        {!resultsOnly && (hiddenTasks > 0 || cursor) ? <div className="px-5 pt-2">
           <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => {
             if (hiddenTasks > 0) setExpanded(true);
             else if (cursor) void load(cursor);
@@ -468,7 +464,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </div> : null}
       </Surface>
       {resultsOnly && pendingRoles.length ? (
-        <div className="mt-4 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line-quiet pt-3">
+        <div className="mt-4 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
           <span className="text-12 text-ink-muted">这些岗位还没有报告</span>
           <span className="min-w-0 text-12 text-ink-secondary [overflow-wrap:anywhere]">{pendingRoles.map((role) => role.title).join("、")}</span>
           <Link className="ml-auto text-12 font-(--weight-control) text-action no-underline hover:underline" href="/roles">去目标岗位新建准备</Link>

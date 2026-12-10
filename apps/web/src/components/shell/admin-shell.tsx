@@ -27,7 +27,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <p className="mx-4 mb-3 mt-10 text-12 text-sidebar-muted max-lg:hidden">系统管理</p><nav className="flex flex-col gap-1 w-full" aria-label="管理员导航">{links}</nav>
       <Link className="mx-3 mt-auto flex items-center gap-2 border-t border-sidebar-hover py-5 pb-0 pl-0 pr-0 text-14 text-sidebar-muted no-underline max-lg:hidden" href="/"><Icon name="arrowLeft" size={17} />返回个人工作区</Link>
     </aside>
-    <div className="ml-(--rail-width) flex min-h-screen flex-col max-lg:ml-(--rail-width-compact) max-md:ml-0"><header className="sticky top-0 z-10 flex min-h-(--topbar-height) items-center justify-between gap-5 border-b border-line bg-surface-topbar px-(--content-pad) max-md:mx-4 max-md:gap-2 max-md:px-0">
+    <div className="ml-(--rail-width) flex min-h-screen flex-col max-lg:ml-(--rail-width-compact) max-md:ml-0"><header className="sticky top-0 z-10 flex min-h-(--topbar-height) items-center justify-between gap-5 border-b border-line-quiet bg-surface-topbar px-(--content-pad) max-md:mx-4 max-md:gap-2 max-md:px-0">
       <details className="relative hidden max-md:block" ref={mobile}>
         <summary aria-label="管理员导航菜单" className="flex cursor-pointer list-none items-center gap-2 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"><Icon name="menu" />导航</summary>
         <nav className="absolute left-0 top-full z-25 w-55 rounded-control bg-sidebar p-2 text-sidebar-ink shadow-(--shadow-float)" aria-label="管理员移动导航">{links}<Link className="flex min-h-(--touch-min) items-center gap-3 rounded-control px-2 py-2 no-underline hover:bg-sidebar-hover" href="/">返回个人工作区</Link></nav>

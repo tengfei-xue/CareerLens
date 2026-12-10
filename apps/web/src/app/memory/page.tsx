@@ -368,7 +368,7 @@ export default function MemoryPage() {
                 }>暂时无法读取已保存的背景。</ErrorNotice>
               ) : null}
               {loaded && !facts.length && !busy ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line-quiet py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
                     <span className="text-ink">还没有保存的背景信息。</span> 从左侧审核建议，或手动添加一条。
                   </p>

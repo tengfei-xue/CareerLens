@@ -117,7 +117,7 @@ export default function PrivacyPage() {
       <Surface labelledBy="deletion-heading">
         <DeletionPreview />
       </Surface>
-      <footer className="border-t border-line pt-4">
+      <footer className="pt-4">
         <p className="m-0 max-w-[70ch] text-12 leading-(--line-prose) text-ink-muted">{oidc ? "当前已通过账户登录，数据与操作范围限于该账户可访问的当前工作区。请妥善保管登录凭据，并在共享设备使用后退出登录。" : "当前使用本机工作区身份，尚未接入独立账号登录。请妥善保管运行此服务的设备。"}</p>
       </footer>
       <ConfirmDialog open={target !== null} title={target === "all" ? "清理上述全部浏览器记录？" : "清理" + (LOCAL_DATA_GROUPS.find((group) => group.id === target)?.label ?? "浏览器记录") + "？"} confirmLabel="确认清理" danger onClose={() => setTarget(null)} onConfirm={clear}>

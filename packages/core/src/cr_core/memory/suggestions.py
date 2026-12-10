@@ -25,6 +25,27 @@ def _nonblank(value):
     return value.strip() if isinstance(value, str) else ""
 
 
+def _without_repeated_title(title, description):
+    """Drop a description's leading repeat of the entry title.
+
+    Older profile versions stored the raw header line (title plus period) at the
+    start of the description.  The suggestion already prints the title, so keeping
+    that line makes the same school or employer appear twice.
+    """
+    first, separator, rest = description.partition("\n")
+    normalized_first = re.sub(r"\s+", " ", first).strip()
+    normalized_title = re.sub(r"\s+", " ", title).strip()
+    if not normalized_title or not normalized_first.startswith(normalized_title):
+        return description
+    remainder = normalized_first[len(normalized_title):].strip(" -–—|｜·:：")
+    if not remainder:
+        return rest.strip()
+    if re.fullmatch(r"(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?\s*(?:至|到|[-–—~～])\s*"
+                    r"(?:(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?|至今|现在|present|now)", remainder, re.I):
+        return rest.strip()
+    return "\n".join(part for part in (remainder, rest) if part).strip()
+
+
 def _statements(content):
     basics = content.get("basics")
     target = _nonblank(basics.get("target")) if isinstance(basics, dict) else ""
@@ -44,6 +65,7 @@ def _statements(content):
             title = _nonblank(entry.get("title"))
             description = _nonblank(entry.get("description"))
             if title and description:
+                description = _without_repeated_title(title, description)
                 yield source, f"{label}：{title}。{description}"
 
 

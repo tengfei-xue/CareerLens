@@ -53,13 +53,15 @@ export async function fetchTaskOverview(signal: AbortSignal): Promise<TaskOvervi
   return data;
 }
 
-export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = "", status = "", roleId,
+export async function fetchTaskCatalog({ resultsOnly = false, limit = 20, cursor, query = "", status = "", roleId,
   taskKind, deliverable, dateFrom, dateTo, timezone = "Asia/Shanghai", signal }: {
+  limit?: number;
   resultsOnly?: boolean; cursor?: string; query?: string; status?: string; roleId?: string;
   taskKind?: CatalogItem["task_kind"] | ""; deliverable?: PreparationDeliverable | "";
   dateFrom?: string; dateTo?: string; timezone?: string; signal?: AbortSignal;
 } = {}): Promise<CatalogPage> {
-  const params = new URLSearchParams({ limit: "20" });
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid task catalog limit");
+  const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
   if (query.trim()) params.set("query", query.trim());
   if (status) params.set("status", status);
@@ -75,7 +77,7 @@ export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = ""
   if (!response.ok) throw new ApiError(response.status);
   const data: unknown = await response.json();
   if (!data || typeof data !== "object" || !("items" in data) || !("next_cursor" in data) ||
-      !Array.isArray(data.items) || data.items.length > 20 ||
+      !Array.isArray(data.items) || data.items.length > limit ||
       (data.next_cursor !== null && (typeof data.next_cursor !== "string" || !data.next_cursor || data.next_cursor.length > 512))) {
     throw new Error("Invalid task catalog");
   }
@@ -97,20 +99,9 @@ export async function fetchTaskCatalog({ resultsOnly = false, cursor, query = ""
   return data as CatalogPage;
 }
 
-// 报告按岗位合并版本；一次只取前若干页会让第 101 条以后静默消失。
-// 保留明确上限，并在达到上限时告诉页面还有下一页。
-export async function fetchResultCatalog({ pages = 5, signal, ...options }: {
-  pages?: number;
-} & Parameters<typeof fetchTaskCatalog>[0] = {}): Promise<CatalogPage> {
-  const items: CatalogItem[] = [];
-  let cursor = options.cursor;
-  for (let page = 0; page < pages; page += 1) {
-    const result = await fetchTaskCatalog({ ...options, cursor, resultsOnly: true, signal });
-    items.push(...result.items);
-    cursor = result.next_cursor ?? undefined;
-    if (!cursor) return { items, next_cursor: null };
-  }
-  return { items, next_cursor: cursor ?? null };
+// 报告按岗位合并版本；首屏一次取 100 条，更多记录由底部显式继续加载。
+export function fetchResultCatalog(options: Parameters<typeof fetchTaskCatalog>[0] = {}): Promise<CatalogPage> {
+  return fetchTaskCatalog({ ...options, limit: 100, resultsOnly: true });
 }
 
 // 同一目标已经有更新的完成报告时，更早的信息补充请求只是历史遗留，不能再占据“下一步”。

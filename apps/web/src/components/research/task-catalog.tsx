@@ -139,7 +139,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         // 报告按岗位合并；一次取前 100 条，更多记录由底部显式继续加载，
         // 避免第 101 条以后静默消失，也不与组内“查看 N 次”争夺同一件事。
         const page = await fetchResultCatalog({
-          pages: 5, query: appliedQuery, status, roleId,
+          query: appliedQuery, status, roleId,
           taskKind: taskKind as CatalogItem["task_kind"] | "",
           deliverable: deliverable as PreparationDeliverable | "",
           dateFrom, dateTo, timezone, cursor: next, signal: abort.signal,

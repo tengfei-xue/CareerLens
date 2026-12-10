@@ -8,6 +8,8 @@ import { dropSupersededWaiting, fetchTaskOverview, type OverviewTask } from "../
 import { goalSubject } from "../lib/goal-label";
 import ScheduleOverview from "../components/schedule-overview";
 import { fetchSchedule, scheduleWeek, scheduleWeekItems, type Schedule } from "../lib/preparation-schedule-api";
+import { fetchProfile } from "../lib/profile-api";
+import { fetchRoles } from "../lib/roles-api";
 import { Button } from "../components/ui/shadcn";
 import { StatusChip } from "../components/ui/card";
 const quietLink = "inline-flex min-h-7 items-center text-12 text-ink-muted no-underline hover:text-action";
@@ -93,6 +95,7 @@ export default function OverviewPage() {
   const [scheduleFailed, setScheduleFailed] = useState(false);
   const [error, setError] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [setup, setSetup] = useState<{ hasProfile: boolean; hasRoles: boolean } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -109,6 +112,20 @@ export default function OverviewPage() {
     fetchSchedule()
       .then((value) => { if (active) { setSchedule(value); setScheduleFailed(false); } })
       .catch(() => { if (active) setScheduleFailed(true); });
+    return () => { active = false; };
+  }, [refresh]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([fetchProfile(), fetchRoles()]).then(([profile, roles]) => {
+      if (!active) return;
+      if (profile.status === "rejected" && roles.status === "rejected") return;
+      const content = profile.status === "fulfilled" ? profile.value.content : null;
+      setSetup({
+        hasProfile: Boolean(content && (content.basics.summary.trim() || content.work.length || content.projects.length || content.learning.length)),
+        hasRoles: roles.status === "fulfilled" ? roles.value.length > 0 : true,
+      });
+    });
     return () => { active = false; };
   }, [refresh]);
 
@@ -149,12 +166,21 @@ export default function OverviewPage() {
     : 0;
   const todayItems = schedule ? schedule.items.filter((item) => item.scheduled_date === schedule.today && item.status !== "skipped") : [];
   const todayMinutes = todayItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
+  const needsSetup = setup !== null && (!setup.hasProfile || !setup.hasRoles);
+  const flowSteps = [
+    { index: 1, title: "导入简历与经历", note: "让系统了解你的背景", href: "/profile", done: setup?.hasProfile ?? false },
+    { index: 2, title: "选定目标岗位", note: "推荐岗位或粘贴招聘信息", href: "/roles", done: setup?.hasRoles ?? false },
+    { index: 3, title: "生成面试准备", note: "对照差距，产出报告和练习", href: "/research/new", done: resultGroups.length > 0 },
+    { index: 4, title: "每天练习，面试前看报告", note: "练习按天排，报告随时回看", href: "/preparation", done: false },
+  ];
+  const firstOpenStep = flowSteps.find((step) => !step.done && step.index < 4) ?? flowSteps[2]!;
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
       <header className="flex min-w-0 flex-col gap-1.5 pb-1">
         <p className="m-0 text-13 leading-[1.5] tabular-nums font-(--weight-control) text-ink-muted">{dateLabel}</p>
-        <h1 className="m-0 text-34 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
+        <h1 className="m-0 text-34 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">{needsSetup ? "开始求职准备" : "今天"}</h1>
+        <p className="m-0 max-w-[64ch] text-14 leading-[1.6] text-ink-secondary">CareerLens 是你的求职准备助手：导入简历、选定岗位后，它对照岗位要求找出差距，生成面试报告和每日练习。</p>
       </header>
 
       {error ? <ErrorNotice title="无法读取待办与报告" actions={
@@ -162,6 +188,30 @@ export default function OverviewPage() {
       }>请稍后重试。</ErrorNotice> : null}
 
       {!overview && !error ? <LoadingRegion label="正在读取…" /> : null}
+
+      {needsSetup ? (
+        <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="setup-title">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-2">
+            <h2 id="setup-title" className="m-0 text-16 font-(--weight-section) text-ink">从这里开始</h2>
+            <Button size="sm" asChild><Link href={firstOpenStep.href}>{firstOpenStep.index === 1 ? "导入简历" : firstOpenStep.index === 2 ? "去选岗位" : "新建面试准备"}</Link></Button>
+          </div>
+          <ol className="m-0 grid list-none gap-0 p-0">
+            {flowSteps.map((step) => (
+              <li key={step.index} className="border-t border-line-quiet first:border-t-0">
+                <Link className="group flex min-w-0 items-center gap-x-4 px-5 py-3 no-underline hover:bg-surface-row" href={step.href}>
+                  <span className={`flex size-6 flex-none items-center justify-center rounded-full text-12 tabular-nums ${step.done ? "bg-action-tint text-action-text" : "bg-surface-muted text-ink-secondary"}`}>{step.done ? <Icon name="check" size={12} /> : step.index}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-14 font-(--weight-control) text-ink group-hover:text-action">{step.title}</span>
+                    <span className="mt-0.5 block text-12 text-ink-muted">{step.note}</span>
+                  </span>
+                  {step.done ? <span className="flex-none text-12 text-ink-muted">已完成</span> : null}
+                  <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
 
       {overview ? (
         <>

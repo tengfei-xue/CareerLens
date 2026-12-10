@@ -2,18 +2,18 @@ export type NavItem = { href: string; label: string; icon: string };
 export const NEW_PREPARATION: NavItem = { href: "/research/new", label: "新建面试准备", icon: "plus" };
 export const WORKSPACE: NavItem = { href: "/", label: "首页", icon: "overview" };
 export const NAV_GROUPS = [
-  { label: "我的资料", items: [
+  { label: "第一步 · 我的背景", items: [
     { href: "/profile", label: "简历与经历", icon: "person" },
-    { href: "/memory", label: "经历库", icon: "database" },
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
-  ] },
-  { label: "准备与练习", items: [
-    { href: "/diagnostics", label: "岗位分析", icon: "search" },
+    { href: "/memory", label: "经历库", icon: "database" },
     { href: "/sources", label: "资料库", icon: "folder" },
+  ] },
+  { label: "第二步 · 准备与练习", items: [
     { href: "/research/history", label: "面试准备", icon: "briefcase" },
     { href: "/preparation", label: "每日练习", icon: "clock" },
+    { href: "/diagnostics", label: "岗位分析", icon: "search" },
   ] },
-  { label: "结果", items: [
+  { label: "第三步 · 结果", items: [
     { href: "/results", label: "我的报告", icon: "file" },
   ] },
 ];

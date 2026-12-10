@@ -192,7 +192,6 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-1) 0;
-  border-top: 1px solid var(--sidebar-hover);
 }
 
 .rail-identity strong {
@@ -227,7 +226,7 @@
   height: var(--topbar-height);
   padding: 0 var(--content-pad);
   background: var(--surface-topbar);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-quiet);
 }
 
 .topbar .crumbs {
@@ -390,8 +389,8 @@
 .rail .nav-link span { font-size: var(--text-14); }
 .nav-group { display: flex; flex-direction: column; gap: var(--space-1); }
 .nav-group-label { margin: var(--space-4) var(--space-3) var(--space-2); color: var(--sidebar-muted); font-size: var(--text-12); }
-.rail .nav-create { border: 1px solid #4d8178; margin-bottom: var(--space-1); }
-.nav-settings { margin-top: auto; padding-top: var(--space-4); border-top: 1px solid #376961; }
+.rail .nav-create { border: 1px solid var(--color-action-tint-strong); margin-bottom: var(--space-1); }
+.nav-settings { margin-top: auto; padding-top: var(--space-4); }
 
 /* Phone: top app bar over a sheet navigation */
 @media (max-width: 767px) {

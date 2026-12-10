@@ -17,7 +17,7 @@ export default function SettingsNav() {
     : pathname === href;
 
   return (
-    <nav className="-mb-px flex min-w-0 flex-wrap items-stretch gap-x-6 gap-y-0 max-lg:gap-x-5" aria-label="设置分类">
+    <nav className="flex min-w-0 flex-wrap items-stretch gap-x-6 gap-y-0 max-lg:gap-x-5" aria-label="设置分类">
       {ITEMS.map((item) => (
         <Link
           key={item.href}
@@ -28,7 +28,7 @@ export default function SettingsNav() {
             "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
             active(item.href)
               ? "border-action font-(--weight-section) text-ink"
-              : "border-transparent text-ink-secondary hover:border-line-strong hover:text-ink",
+              : "border-transparent text-ink-secondary hover:text-ink",
           )}
         >
           {item.label}

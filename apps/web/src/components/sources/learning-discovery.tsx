@@ -251,9 +251,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
 
   return <section className="grid min-w-0 gap-4" aria-label="为目标岗位查找资料">
     <div className="grid min-w-0 content-start gap-3">
-    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-      <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.016em] text-ink">按岗位查找资料</h2>
-    </div>
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" rows={2} /> : null}
     {roles?.length === 0 ? <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
       <div className="min-w-0 max-w-[60ch]">
@@ -302,8 +299,8 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       </Button> : null}
     </div> : null}
     </div>
-    {displayedResults ? <div className="min-w-0 border-t border-line pt-4">
-      <div className="flex items-baseline justify-between gap-4 border-b border-line pb-2.5 max-md:flex-col max-md:items-start max-md:gap-1"><h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+    {displayedResults ? <div className="min-w-0">
+      <div className="flex items-baseline justify-between gap-4 pb-2.5 max-md:flex-col max-md:items-start max-md:gap-1"><h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
       {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>
         {displayedTopicReason?.background_status === "not_mentioned"

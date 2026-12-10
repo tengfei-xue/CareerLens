@@ -14,10 +14,10 @@ export default function PageHeader({ eyebrow, title, actions, stats, className }
 }) {
   return (
     <header className={cn("min-w-0", className)}>
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-4 pb-7">
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-10 gap-y-4 pb-5">
         <div className="min-w-0 flex-1 basis-[min(100%,18rem)]">
           {eyebrow ? <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums tracking-[0.02em] text-ink-muted">{eyebrow}</div> : null}
-          <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.035em] text-ink [overflow-wrap:anywhere]">{title}</h1>
+          <h1 className="m-0 text-24 leading-[1.2] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{title}</h1>
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2 max-md:w-full max-md:pt-0">{actions}</div> : null}
       </div>
@@ -40,7 +40,7 @@ export default function PageHeader({ eyebrow, title, actions, stats, className }
 
 export function SectionHead({ title, note, action, className }: { title: ReactNode; note?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-      <div className={cn("mt-12 mb-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-2", className)}>
+      <div className={cn("mt-8 mb-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-2", className)}>
       <div className="min-w-0">
         <h2 className="flex items-baseline gap-2.5 text-14 leading-[1.4] font-(--weight-section) tracking-[-0.01em] text-ink">{title}</h2>
         {note ? <p className="mt-1 mb-0 max-w-[78ch] px-1 text-12 leading-[1.6] text-ink-muted">{note}</p> : null}
@@ -50,9 +50,8 @@ export function SectionHead({ title, note, action, className }: { title: ReactNo
   );
 }
 
-/* A section is a run of the page, not a card on it. Sections are separated by a
-   single hairline, so a page reads as one document. Borders and radius are
-   reserved for interactive or genuinely grouped content. */
+/* A surface is an independent grouped region: white on the canvas with one
+   quiet edge, no shadow. Interactive controls inside keep stronger edges. */
 export function Surface({ children, className, labelledBy, id, as: Tag = "section", flush = false }: {
   children: ReactNode;
   className?: string;
@@ -66,7 +65,7 @@ export function Surface({ children, className, labelledBy, id, as: Tag = "sectio
       id={id}
       aria-labelledby={labelledBy}
       className={cn(
-        "min-w-0 rounded-card border border-line bg-paper p-5 shadow-card [&>*]:min-w-0",
+        "min-w-0 rounded-card border border-line bg-paper p-5 [&>*]:min-w-0",
         flush ? "px-0 py-0" : "",
         className,
       )}
@@ -78,7 +77,7 @@ export function Surface({ children, className, labelledBy, id, as: Tag = "sectio
 
 export function SurfaceHead({ title, note, action, id }: { title: ReactNode; note?: ReactNode; action?: ReactNode; id?: string }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-line-quiet pb-3.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 pb-3">
       <div className="min-w-0">
         <h2 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink" id={id}>{title}</h2>
       </div>
@@ -98,7 +97,7 @@ export function Panel({ title, caption, headAction, children, surface = false, b
   className?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-card border border-line bg-paper p-5 shadow-card", className)}>
+    <section className={cn("min-w-0 rounded-card border border-line bg-paper p-5", className)}>
       {title || headAction ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
           <div className="min-w-0 max-md:w-full">

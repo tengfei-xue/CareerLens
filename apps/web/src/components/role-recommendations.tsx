@@ -391,7 +391,7 @@ export default function RoleRecommendations({
       </p> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
-        <li className={JOB_ROW + " border-t border-line-quiet last:border-b-0"} key={`${item.platform}:${item.platform_job_id}`}>
+        <li className={JOB_ROW + " first:border-t-0"} key={`${item.platform}:${item.platform_job_id}`}>
           <div className="grid min-w-0 gap-1.5">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               <a className={JOB_TITLE} href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
@@ -401,7 +401,7 @@ export default function RoleRecommendations({
             </div>
             <div className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-ink-muted">
               {item.recommendation_reason
-                ? <span className="text-action-text">你的简历提到过 {skillLabel(item.recommendation_reason.skill)}，可能相关</span>
+                ? <span className="text-ink-secondary">与你的 {skillLabel(item.recommendation_reason.skill)} 经历相关</span>
                 : <span>来自牛客推荐</span>}
               <span>牛客 · {new Date(item.fetched_at).toLocaleDateString("zh-CN")} 更新</span>
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>

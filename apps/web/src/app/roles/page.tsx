@@ -354,7 +354,7 @@ function RolesWorkspace() {
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开简历与经历</Link></Button>
       </div> : null}
 
-      <section aria-label="求职方向" className="flex flex-wrap items-baseline gap-x-8 gap-y-2.5 border-b border-line pb-3.5">
+      <section aria-label="求职方向" className="flex flex-wrap items-baseline gap-x-8 gap-y-2.5">
         <div className="flex min-w-0 items-baseline gap-2.5">
           <span className="flex-none text-12 text-ink-muted">求职方向</span>
           <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">

@@ -16,7 +16,7 @@ const FIELD_LABEL = "block min-w-0 pt-1 text-13 font-(--weight-control) leading-
 const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
 const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-8 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[16px] [&_input]:m-0 [&_input]:accent-action";
 const SELECT = "h-(--control-h) w-full max-w-[400px] rounded-control border border-line-strong bg-paper px-3 text-14 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25 disabled:bg-surface-row disabled:text-ink-muted max-[720px]:h-(--touch-min)";
-const RELATED = "flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 border-t border-line pt-4";
+const RELATED = "flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2";
 
 export default function SettingsPage() {
   const [saved, setSaved] = useState<Preferences | null>(null);
@@ -155,10 +155,6 @@ export default function SettingsPage() {
               <span>界面语言</span>
               <span className="text-ink-secondary">简体中文</span>
             </span>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-              <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline underline-offset-3 hover:text-action hover:underline" href="/settings/account">账号与安全</Link>
-              <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline underline-offset-3 hover:text-action hover:underline" href="/settings/privacy">数据与隐私</Link>
-            </div>
           </footer>
         </form>
       ) : null}

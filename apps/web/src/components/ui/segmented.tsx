@@ -36,18 +36,18 @@ export function SegmentedGroup({
   );
 }
 
-/* A tab strip for switching the content of one region. It sits on the section
-   rule instead of inside its own box, so the page keeps a single frame. */
+/* A tab strip for switching the content of one region. The active tab carries
+   the only mark; no full-width rule under the strip. */
 export const tabBarGroupClass =
-  "flex min-w-0 flex-wrap items-stretch gap-x-6 border-b border-line";
+  "flex min-w-0 flex-wrap items-stretch gap-x-6";
 
 export function tabBarItemClass(active: boolean, className?: string) {
   return cn(
-    "-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-0 pb-2.5 pt-1 text-14 whitespace-nowrap no-underline transition-colors",
+    "inline-flex shrink-0 items-center gap-1.5 border-b-2 px-0 pb-2 pt-1 text-14 whitespace-nowrap no-underline transition-colors",
     "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
     active
       ? "border-action font-(--weight-section) text-ink"
-      : "border-transparent text-ink-secondary hover:border-line-strong hover:text-ink",
+      : "border-transparent text-ink-secondary hover:text-ink",
     className,
   );
 }

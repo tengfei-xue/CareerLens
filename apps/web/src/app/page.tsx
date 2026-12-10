@@ -152,8 +152,8 @@ export default function OverviewPage() {
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
-      <header className="flex min-w-0 flex-col gap-1 border-b border-line pb-5">
-        <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
+      <header className="flex min-w-0 flex-col gap-1 pb-1">
+        <h1 className="m-0 text-24 leading-[1.2] font-(--weight-title) tracking-[-0.02em] text-ink">今天</h1>
         <p className="m-0 text-13 leading-[1.5] tabular-nums text-ink-muted">{dateLabel}</p>
       </header>
 
@@ -166,8 +166,8 @@ export default function OverviewPage() {
       {overview ? (
         <>
           {waitingGroups.length ? (
-            <section className="min-w-0 overflow-hidden rounded-control border border-warning/30 bg-paper" aria-labelledby="waiting-title">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line px-4 pt-3 pb-2">
+            <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper" aria-labelledby="waiting-title">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-3.5 pb-2">
                 <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-13 font-(--weight-section) text-ink">
                   现在需要你处理
                   <span className="text-12 font-normal tabular-nums text-ink-muted">{waitingGroups.length} 项</span>
@@ -179,7 +179,7 @@ export default function OverviewPage() {
                   const row = group[0]!;
                   const action = primaryAction(row);
                   return (
-                    <li key={row.task_id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line-quiet px-4 py-2.5 last:border-b-0 max-md:grid-cols-[auto_minmax(0,1fr)]">
+                    <li key={row.task_id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line-quiet px-4 py-3 last:border-b-0 max-md:grid-cols-[auto_minmax(0,1fr)]">
                       <StatusChip tone="warning">{pendingLabel(row)}</StatusChip>
                       <span className="min-w-0">
                         <span className="block min-w-0 text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(row.goal)}</span>
@@ -195,13 +195,12 @@ export default function OverviewPage() {
             </section>
           ) : null}
 
-          <div className="grid min-w-0 gap-8 xl:grid-cols-[minmax(0,1fr)_288px] xl:items-start">
+          <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <div className="flex min-w-0 flex-col gap-5">
-          <section className="min-w-0 overflow-hidden rounded-card border border-line-strong bg-paper shadow-raised">
-            <div className="h-1 bg-action" aria-hidden="true" />
+          <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper">
             <div className="flex items-baseline justify-between gap-4 px-5 pt-5 pb-2">
               <div className="min-w-0">
-                <h2 className="m-0 text-20 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink">今天的练习</h2>
+                <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.01em] text-ink">今天的练习</h2>
                 {schedule ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">{todayItems.length ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` : "今天没有安排练习"}</p> : null}
               </div>
               <Link className={quietLink} href="/preparation">打开每日练习</Link>
@@ -227,7 +226,7 @@ export default function OverviewPage() {
                   </ol>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line-quiet px-5 py-3">
                 <span className="text-13 text-ink">{pendingCount ? `还有 ${pendingCount} 项练习没有排时间` : "本周练习都已排定"}</span>
                 <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
                   {pendingCount ? "安排时间" : "查看本周"}<Icon name="chevron" size={12} />
@@ -239,8 +238,8 @@ export default function OverviewPage() {
           </div>
 
           <aside className="flex min-w-0 flex-col gap-6">
-            <section className="min-w-0 border-t border-line pt-3" aria-labelledby="recent-reports-title">
-              <div className="flex items-baseline justify-between gap-4 pb-1">
+            <section className="min-w-0 rounded-card border border-line bg-paper p-4" aria-labelledby="recent-reports-title">
+              <div className="flex items-baseline justify-between gap-4 pb-1.5">
                 <h2 id="recent-reports-title" className="m-0 text-14 font-(--weight-section) text-ink">最近生成的报告</h2>
                 <Link className={quietLink} href="/results">全部报告</Link>
               </div>
@@ -264,7 +263,7 @@ export default function OverviewPage() {
                   })}
                 </ul>
               ) : <p className="m-0 py-4 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
-              <div className="mt-4 border-t border-line pt-4">
+              <div className="mt-3 border-t border-line-quiet pt-3">
                 <h2 className="m-0 text-12 font-(--weight-section) text-ink-muted">接下来</h2>
                 <div className="mt-1 grid gap-0.5">
                 <Link className="flex min-w-0 items-baseline justify-between gap-4 py-1.5 text-13 text-ink-secondary no-underline hover:text-action" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
@@ -284,7 +283,7 @@ export default function OverviewPage() {
             </section>
 
             {blocked.length ? (
-              <details className="min-w-0 border-t border-line-quiet pt-3">
+              <details className="min-w-0 rounded-card border border-line bg-paper p-4">
                 <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
                   <span className="text-13 font-(--weight-section) text-ink">没有完成的准备</span>
                   <span className="text-12 tabular-nums text-ink-muted">{blocked.length} 项</span>

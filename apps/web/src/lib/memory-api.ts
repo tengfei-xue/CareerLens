@@ -37,8 +37,8 @@ export class MemoryApiError extends Error {
   readonly status: number;
   constructor(status: number) {
     super(status === 409 ? "资料已变化，请刷新后重新操作。" :
-      status === 422 ? "请检查事实、原文片段和确认选项。" :
-        "背景资料暂不可用。你仍可返回研究页手工填写事实。");
+      status === 422 ? "请检查经历内容、原文片段和确认选项。" :
+        "经历库暂不可用。你仍可以在准备任务中手动填写经历。");
     this.status = status;
   }
 }
@@ -180,7 +180,7 @@ export async function deleteMemory(reference: MemoryReference): Promise<void> {
 }
 export async function selectMemory(references: MemoryReference[]): Promise<ProfileFact[]> {
   if (references.length < 1 || references.length > 5 || new Set(references.map((ref) => ref.id)).size !== references.length) {
-    throw new Error("请选择 1–5 条不同的背景事实。");
+    throw new Error("请选择 1–5 条不同的经历。");
   }
   const row = object(await request("/selection", { facts: references }));
   if (!Array.isArray(row.profile) || row.profile.length !== references.length) throw new Error("Invalid Memory response");

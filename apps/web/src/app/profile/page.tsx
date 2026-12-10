@@ -35,6 +35,23 @@ function formatDate(value?: string) {
   return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
+function EntryDescription({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const long = lines.length > 4 || text.length > 260;
+  const shown = expanded || !long ? lines : lines.slice(0, 3);
+  return (
+    <div className="m-0 mt-1.5 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
+      {shown.map((line, index) => <p key={index} className={`m-0 ${index > 0 ? "mt-1.5" : ""}`}>{line}</p>)}
+      {long ? (
+        <button type="button" onClick={() => setExpanded(!expanded)} className="mt-1.5 inline-flex min-h-7 cursor-pointer items-center border-0 bg-none p-0 text-12 font-(--weight-control) text-action hover:underline">
+          {expanded ? "收起" : "展开全文"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export default function ProfilePage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
@@ -192,15 +209,12 @@ export default function ProfilePage({ searchParams }: {
                           <h4 className="m-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{item.title || "未命名经历"}</h4>
                           <p className="mt-0.5 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p>
                         </div>
-                        <div className="flex flex-none items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                        <div className="flex flex-none items-center gap-1">
                           <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(item, group.id)}>编辑</Button>
                           <Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item, group.id)}>删除</Button>
                         </div>
                       </div>
-                      <div className="m-0 mt-1.5 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
-                        {(item.description || "尚未填写经历描述").split("\n").filter((line) => line.trim()).map((line, index) =>
-                          <p key={index} className={`m-0 ${index > 0 ? "mt-1.5" : ""}`}>{line.trim()}</p>)}
-                      </div>
+                      <EntryDescription text={item.description || "尚未填写经历描述"} />
                     </article>)}</div>}
                 </section>;
               })}

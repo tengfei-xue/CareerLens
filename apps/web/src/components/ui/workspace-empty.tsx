@@ -23,7 +23,7 @@ export default function WorkspaceEmpty({
   className?: string;
 }) {
   return (
-    <div className={`grid min-w-0 gap-x-10 gap-y-8 rounded-card border border-line bg-paper p-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] ${className ?? ""}`}>
+    <div className={`grid min-w-0 gap-x-10 gap-y-8 rounded-card border border-line bg-paper p-6 shadow-card lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] ${className ?? ""}`}>
       <div className="min-w-0 max-w-[62ch]">
         <h2 className="m-0 text-20 leading-[1.35] font-(--weight-title) text-ink [overflow-wrap:anywhere]">{title}</h2>
         <p className="m-0 mt-2.5 text-13 leading-[1.7] text-ink-secondary">{description}</p>

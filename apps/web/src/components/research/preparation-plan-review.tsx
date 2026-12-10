@@ -194,7 +194,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     {!loading && draft && needsQuestions ? <div className="grid min-w-0 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
       <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
         runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} />
-      <aside className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-paper p-5" aria-label="本版方案范围">
+      <aside className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-paper p-5 shadow-card" aria-label="本版方案范围">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-13 font-(--weight-section) text-ink">本版方案范围</h2>
           <span className="text-11 text-ink-muted tabular-nums">{binding.time_budget_seconds / 60} 分钟上限</span>

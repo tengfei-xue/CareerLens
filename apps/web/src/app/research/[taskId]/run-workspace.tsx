@@ -235,7 +235,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 max-md:grid-cols-1 max-md:gap-3">
         <div>
           <p className="m-0 mb-2 text-12 font-(--weight-control) text-ink-muted">进度</p>
-          <h1 className="m-0 text-24 leading-[1.18] font-(--weight-title) tracking-[-0.02em] [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
+          <h1 className="m-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em] [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
           {summary ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
         </div>
@@ -277,7 +277,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <aside className="flex min-w-0 flex-col gap-5">
           {scope}
 
-          <section aria-labelledby="stage-heading" className="min-w-0 rounded-card border border-line bg-paper p-5">
+          <section aria-labelledby="stage-heading" className="min-w-0 rounded-card border border-line bg-paper p-5 shadow-card">
             <div className="flex items-baseline justify-between gap-3 pb-1">
               <h2 id="stage-heading" className="m-0 text-13 font-(--weight-section) text-ink">执行阶段</h2>
             </div>

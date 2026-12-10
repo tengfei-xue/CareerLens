@@ -6,7 +6,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
     <div className="flex min-w-0 flex-col gap-6">
       <header className="min-w-0">
         <div className="pb-3">
-          <h1 className="m-0 text-24 leading-[1.2] font-(--weight-title) tracking-[-0.02em]">设置</h1>
+          <h1 className="m-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em]">设置</h1>
         </div>
         <SettingsNav />
       </header>

@@ -152,9 +152,9 @@ export default function OverviewPage() {
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
-      <header className="flex min-w-0 flex-col gap-1 pb-1">
-        <h1 className="m-0 text-24 leading-[1.2] font-(--weight-title) tracking-[-0.02em] text-ink">今天</h1>
-        <p className="m-0 text-13 leading-[1.5] tabular-nums text-ink-muted">{dateLabel}</p>
+      <header className="flex min-w-0 flex-col gap-1.5 pb-1">
+        <p className="m-0 text-13 leading-[1.5] tabular-nums font-(--weight-control) text-ink-muted">{dateLabel}</p>
+        <h1 className="m-0 text-34 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
       </header>
 
       {error ? <ErrorNotice title="无法读取待办与报告" actions={
@@ -166,9 +166,9 @@ export default function OverviewPage() {
       {overview ? (
         <>
           {waitingGroups.length ? (
-            <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper" aria-labelledby="waiting-title">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-3.5 pb-2">
-                <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-13 font-(--weight-section) text-ink">
+            <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card" aria-labelledby="waiting-title">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-2">
+                <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-16 font-(--weight-section) text-ink">
                   现在需要你处理
                   <span className="text-12 font-normal tabular-nums text-ink-muted">{waitingGroups.length} 项</span>
                 </h2>
@@ -179,13 +179,13 @@ export default function OverviewPage() {
                   const row = group[0]!;
                   const action = primaryAction(row);
                   return (
-                    <li key={row.task_id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line-quiet px-4 py-3 last:border-b-0 max-md:grid-cols-[auto_minmax(0,1fr)]">
+                    <li key={row.task_id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line-quiet px-5 py-3.5 last:border-b-0 max-md:grid-cols-[auto_minmax(0,1fr)]">
                       <StatusChip tone="warning">{pendingLabel(row)}</StatusChip>
                       <span className="min-w-0">
-                        <span className="block min-w-0 text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(row.goal)}</span>
+                        <span className="block min-w-0 text-14 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(row.goal)}</span>
                         <span className="mt-0.5 block text-12 text-ink-muted">{waitingActionLabel(row)} · {when(row.updated_at)}</span>
                       </span>
-                      <Button variant="secondary" size="sm" asChild className="flex-none max-md:col-start-2 max-md:justify-self-start">
+                      <Button size="sm" asChild className="flex-none max-md:col-start-2 max-md:justify-self-start">
                         <Link href={action.href}>{action.label}</Link>
                       </Button>
                     </li>
@@ -197,10 +197,10 @@ export default function OverviewPage() {
 
           <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <div className="flex min-w-0 flex-col gap-5">
-          <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper">
+          <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
             <div className="flex items-baseline justify-between gap-4 px-5 pt-5 pb-2">
               <div className="min-w-0">
-                <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.01em] text-ink">今天的练习</h2>
+                <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">今天的练习</h2>
                 {schedule ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">{todayItems.length ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` : "今天没有安排练习"}</p> : null}
               </div>
               <Link className={quietLink} href="/preparation">打开每日练习</Link>
@@ -238,9 +238,9 @@ export default function OverviewPage() {
           </div>
 
           <aside className="flex min-w-0 flex-col gap-6">
-            <section className="min-w-0 rounded-card border border-line bg-paper p-4" aria-labelledby="recent-reports-title">
+            <section className="min-w-0 rounded-card border border-line bg-paper p-4 shadow-card" aria-labelledby="recent-reports-title">
               <div className="flex items-baseline justify-between gap-4 pb-1.5">
-                <h2 id="recent-reports-title" className="m-0 text-14 font-(--weight-section) text-ink">最近生成的报告</h2>
+                <h2 id="recent-reports-title" className="m-0 text-16 font-(--weight-section) text-ink">最近生成的报告</h2>
                 <Link className={quietLink} href="/results">全部报告</Link>
               </div>
               {resultGroups.length ? (
@@ -283,7 +283,7 @@ export default function OverviewPage() {
             </section>
 
             {blocked.length ? (
-              <details className="min-w-0 rounded-card border border-line bg-paper p-4">
+              <details className="min-w-0 rounded-card border border-line bg-paper p-4 shadow-card">
                 <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
                   <span className="text-13 font-(--weight-section) text-ink">没有完成的准备</span>
                   <span className="text-12 tabular-nums text-ink-muted">{blocked.length} 项</span>

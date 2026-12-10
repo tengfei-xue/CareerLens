@@ -101,7 +101,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
       <header className="flex min-w-0 flex-wrap items-start justify-between gap-6 max-md:items-start">
         <div>
-          <h1 className="m-0 text-24 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere] max-md:text-20">本次任务的引用与原文</h1>
+          <h1 className="m-0 text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em] [overflow-wrap:anywhere] max-md:text-20">本次任务的引用与原文</h1>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
           {report ? <span className="text-12 tabular-nums text-ink-muted">{groups.length} 个来源 · {totalChunks} 处引用</span> : null}

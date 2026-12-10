@@ -63,16 +63,24 @@ const priorityLabels: Record<string, string> = {
 const unknownLabels: Record<string, string> = {
   category_and_scope_unclear: "无法判断属于哪类要求，适用范围也不明确",
   requirement_text_exceeds_display_bound_read_original_quote: "要求原文过长，已截断显示，请对照下方原文核对",
+  requirement_ambiguous: "这条要求的含义不够明确，需要你确认具体范围",
 };
 function unknownText(code: string) {
   return unknownLabels[code] ?? "需要你判断这条要求的含义";
 }
 function plainText(text: string) {
   return text
+    .replace(/(req|jd|pf|pe|ev|fact)-\d+「([^」]*)」/g, "「$2」")
     .replace(/(req|jd|pf|pe|ev|fact)-\d+/g, "")
     .replace(/Personal Facts?/gi, "个人经历")
     .replace(/Requirements?/g, "岗位要求")
     .replace(/Unknown/g, "待确认")
+    .replace(/requirement_ambiguous/g, "含义待确认")
+    .replace(/category_and_scope_unclear/g, "类别与范围不明确")
+    .replace(/unclear_user_claim/g, "实践深度不明确")
+    .replace(/no_relevant_fact/g, "没有找到相关个人经历")
+    .replace(/conflicting_facts/g, "个人经历材料存在冲突")
+    .replace(/evidence_gap/g, "材料不足")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])[ \t]+([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])/g, "$1$2")
     .trim();
@@ -210,17 +218,17 @@ export default function DiagnosticSessionPage() {
               {assessment.unknowns.length ? <details className="disclosure mt-1">
                 <summary>待确认的 {assessment.unknowns.length} 处</summary>
                 <ul className="m-0 mt-2 grid list-disc gap-1 pl-5 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
-                  {assessment.unknowns.map((u, i) => <li key={i}>{plainText(u)}</li>)}
+                  {assessment.unknowns.map((u, i) => <li key={i}>{unknownLabels[u] ?? plainText(u)}</li>)}
                 </ul>
               </details> : null}
             </div> : <p className={UNKNOWN}>该岗位要求尚未完成评估。</p>}
-            {req.extraction_status !== "extracted" && req.unknowns.length ? <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">要求含义待确认：{req.unknowns.map(plainText).join("；")}</p> : null}
+            {req.extraction_status !== "extracted" && req.unknowns.length ? <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">要求含义待确认：{req.unknowns.map(unknownText).join("；")}</p> : null}
           </article>;
         })}
       </Panel>
       <Panel title="后续行动" caption="按当前结论给出的下一步，确认后再执行。" bodyFull>
         {result.actions.length ? <ol className="m-0 grid list-none gap-0 p-0">{result.actions.map((action, index) => <li className={ITEM} key={action.action_id}>
-          <h3 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{plainText(action.title)}</h3>
+          <h3 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{(() => { const title = plainText(action.title); if (!/^澄清.{0,4}的要求范围$/.test(title)) return title; const target = result.review.requirements.find((item) => item.requirement_id === action.target_requirement_ids[0]); return target ? `澄清「${target.normalized_text}」的要求范围` : title; })()}</h3>
           <p className={PROSE}>{plainText(action.action)}</p>
           <p className="m-0 max-w-[76ch] text-13 leading-(--line-prose) text-ink-muted">{plainText(action.why_now)}</p>
           <p className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-12 text-ink-muted"><span>关联要求：{action.target_requirement_ids.map((rid, i) => { const target = result.review.requirements.find((item) => item.requirement_id === rid); const label = target ? (target.normalized_text.length > 18 ? target.normalized_text.slice(0, 18) + "…" : target.normalized_text) : rid; return <span key={rid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + rid}>{label}</a></span>; })}</span>{action.basis_evidence_ids.some(eid => facts.get(evidence.get(eid) ?? "")) ? <span>参考经历：{action.basis_evidence_ids.map(eid => ({ eid, fact: facts.get(evidence.get(eid) ?? "") })).filter((item): item is { eid: string; fact: NonNullable<typeof item.fact> } => Boolean(item.fact)).map((item, i) => { const label = item.fact.statement.length > 18 ? item.fact.statement.slice(0, 18) + "…" : item.fact.statement; return <span key={item.eid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + item.eid}>{label}</a></span>; })}</span> : null}</p>

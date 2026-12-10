@@ -12,6 +12,7 @@ import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-ap
 import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
 import { fetchTaskCatalog } from "../../lib/task-catalog";
+import { settleInBatches } from "../../lib/settle-in-batches";
 import { Button } from "../../components/ui/shadcn";
 
 type SourceRow = {
@@ -27,6 +28,7 @@ type SourceRow = {
 };
 
 const LINK = "inline-flex items-center";
+const REPORT_CONCURRENCY = 6;
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
   const selection = learningSelection(use(searchParams));
@@ -59,7 +61,8 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         setRows([]);
         return;
       }
-      const results = await Promise.allSettled(entries.map((entry) => fetchResearchReport(entry.task_id, signal)));
+      const results = await settleInBatches(entries, REPORT_CONCURRENCY,
+        (entry) => fetchResearchReport(entry.task_id, signal));
       if (signal.aborted) return;
       const groups = new Map<string, SourceRow>();
       let reports = 0;

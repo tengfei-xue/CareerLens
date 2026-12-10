@@ -52,6 +52,7 @@ export function resolveRequestIdentity(
 type CreatedTask = { task_id: string; run_id: string; generation: number };
 type Claim = { id: string; type: string; review_status: string; text: string; citation_ids: string[] };
 export const REPORT_SCHEMA_VERSION = "research-report-v1";
+const REPORT_TIMEOUT_MS = 15000;
 
 export type ReportPublication = {
   operation_id: string;
@@ -234,7 +235,7 @@ export async function fetchTaskActivity(taskId: string, before?: number) {
 
 export async function fetchResearchReport(taskId: string, signal?: AbortSignal): Promise<ResearchReport> {
   const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/report`,
-    signal ? { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]) } : undefined));
+    signal ? { signal: AbortSignal.any([signal, AbortSignal.timeout(REPORT_TIMEOUT_MS)]) } : undefined));
   const body = record(data.body_json);
   if (body.schema_version !== REPORT_SCHEMA_VERSION || !string(body.adapter) || !string(body.goal) ||
       !Array.isArray(body.claims) || !Array.isArray(body.unknowns) || !Array.isArray(data.citations)) {

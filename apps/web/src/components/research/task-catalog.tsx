@@ -232,7 +232,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             ? { label: "岗位", value: allResultGroups.length, hint: "个" }
             : { label: "记录", value: rows.length, hint: "项" },
           resultsOnly
-            ? { label: "任务", value: rows.length, hint: "个" }
+            ? { label: "报告", value: rows.length, hint: "份" }
             : { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) },
           ...(resultsOnly ? [{ label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) }] : []),
         ] : undefined}
@@ -369,7 +369,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       return next;
                     })}>
                     <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    {open ? "收起记录" : `查看 ${group.length} 次`}
+                    {open ? "收起更早的报告" : `展开其余 ${group.length - 1} 份`}
                   </button>
                   {open ? <ul className="m-0 list-none pb-2">
                     {group.slice(1).map((row) => {
@@ -408,7 +408,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
                   {title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
                   <StatusLabel value={latest.status} />
-                  {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 次</span> : null}
+                  {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">{group.length} 次准备</span> : null}
                 </div>
                 <GoalLine goal={latest.goal} title={title} />
               </div>
@@ -429,7 +429,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   return next;
                 })}>
                 <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                {open ? "收起本次已加载的记录" : `查看本次已加载的 ${group.length} 条记录`}
+                {open ? "收起更早的记录" : `展开其余 ${group.length - 1} 条`}
               </button>
               {open ? <ul className="m-0 list-none pb-2">
                 {group.slice(1).map((row) => {
@@ -471,7 +471,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         <div className="mt-4 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line-quiet pt-3">
           <span className="text-12 text-ink-muted">这些岗位还没有报告</span>
           <span className="min-w-0 text-12 text-ink-secondary [overflow-wrap:anywhere]">{pendingRoles.map((role) => role.title).join("、")}</span>
-          <span className="ml-auto text-12 text-ink-muted">可在“目标岗位”页新建准备</span>
+          <Link className="ml-auto text-12 font-(--weight-control) text-action no-underline hover:underline" href="/roles">去目标岗位新建准备</Link>
         </div>
       ) : null}
       </div>

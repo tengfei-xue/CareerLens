@@ -122,7 +122,10 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
             {rows ? `${rows.length} 个来源` : "正在汇总最近报告的引用"}
           </p>
           <div>
-          <p className="m-0 text-12 text-ink-muted" role="status" aria-live="polite">{notice}</p>
+          <div className="m-0 flex flex-wrap items-center gap-2 text-12 text-ink-muted">
+            <p className="m-0" role="status" aria-live="polite">{notice}</p>
+            {notice.includes("已加入我的收藏") ? <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/sources/saved">查看我的收藏</Link> : null}
+          </div>
 
           {rows === null ? <LoadingRegion label="正在读取报告引用…" /> : null}
           {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取报告引用"}>{error}</ErrorNotice> : null}

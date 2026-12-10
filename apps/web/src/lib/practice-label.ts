@@ -14,3 +14,8 @@ export function fallbackTitle(title: string): string {
   const index = title.indexOf(" · ");
   return index > 0 ? title.slice(index + 3) : title;
 }
+
+/* 编辑表单预填用户视角的行动文本，与列表行显示一致。 */
+export function editableTitle(item: { title: string; instructions: string }): string {
+  return practiceLine(item);
+}

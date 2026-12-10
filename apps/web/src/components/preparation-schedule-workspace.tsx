@@ -14,7 +14,7 @@ import { readPreparation, type PreparationItem as LocalItem } from "../lib/prepa
 import { TIMEZONES } from "../lib/preferences-api";
 import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
-import { fallbackTitle, practiceLine } from "../lib/practice-label";
+import { editableTitle, fallbackTitle, practiceLine } from "../lib/practice-label";
 
 type Draft = {
   id: string;
@@ -253,7 +253,7 @@ export default function PreparationScheduleWorkspace() {
     setEditingOriginal(item);
     setEditing({
       id: item?.id ?? crypto.randomUUID(),
-      title: item?.title ?? "",
+      title: item ? editableTitle(item) : "",
       estimated_minutes: item?.estimated_minutes ?? 30,
       priority: item?.priority ?? 2,
       scheduled_date: item?.scheduled_date || suggestedDate || "",
@@ -430,6 +430,7 @@ export default function PreparationScheduleWorkspace() {
         : item.status === "accepted" && !item.scheduled_date
           ? "bg-warning-tint text-warning"
           : "bg-neutral-tint text-neutral";
+    const editedAction = item.user_override && item.origin === "report" && fallbackTitle(item.title).trim() !== practiceLine(item).trim() ? fallbackTitle(item.title) : null;
     return (
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5 gap-y-2 py-2.5 max-lg:grid-cols-1" key={item.id}>
         <div className="min-w-0">
@@ -446,6 +447,7 @@ export default function PreparationScheduleWorkspace() {
           {item.instructions ? (
             <details className="mt-1 text-13 leading-[1.7] text-ink-secondary">
               <summary className="w-fit cursor-pointer">查看建议行动</summary>
+              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的行动</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{item.instructions}</p>
               {item.source_task_id ? (
                 <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>

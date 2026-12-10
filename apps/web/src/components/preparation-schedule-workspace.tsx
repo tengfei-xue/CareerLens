@@ -12,7 +12,7 @@ import { WeekdayPicker } from "./ui/weekday-picker";
 import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
 import { TIMEZONES } from "../lib/preferences-api";
-import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, scheduleWeekMinutes, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
+import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, scheduleWeekItems, scheduleWeekMinutes, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
 import { fallbackTitle, practiceLine } from "../lib/practice-label";
 
@@ -359,6 +359,7 @@ export default function PreparationScheduleWorkspace() {
     .sort((a, b) => (a.scheduled_date ?? "9999").localeCompare(b.scheduled_date ?? "9999") || a.priority - b.priority);
   const plannedMinutes = plan ? scheduleWeekMinutes(plan) : 0;
   const pending = (plan?.items ?? []).filter((i) => (!i.scheduled_date || i.scheduled_date < plan!.today) && !["completed", "skipped"].includes(i.status)).length;
+  const weekItems = plan ? scheduleWeekItems(plan) : [];
   const weekDays = (() => {
     if (!plan || !week) return [];
     const day = new Date(week.start + "T00:00:00Z");
@@ -367,7 +368,7 @@ export default function PreparationScheduleWorkspace() {
       const date = new Date(day);
       date.setUTCDate(day.getUTCDate() + index);
       const key = date.toISOString().slice(0, 10);
-      const items = (plan.items ?? []).filter((item) => item.scheduled_date === key && item.status !== "skipped");
+      const items = weekItems.filter((item) => item.scheduled_date === key);
       const minutes = items.reduce((sum, item) => sum + item.estimated_minutes, 0);
       return {
         key,

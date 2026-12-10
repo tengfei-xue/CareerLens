@@ -8,6 +8,7 @@ import {
   fetchSchedule,
   previewSchedule,
   scheduleWeek,
+  scheduleWeekItems,
   type Schedule,
   type ScheduleItem,
   type SchedulePreview,
@@ -148,12 +149,13 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
   const previewTitles = new Map((preview?.items ?? []).map((item) => [item.id, item.title]));
   const weekDays = (() => {
     if (!schedule || !week) return [];
+    const weekItems = scheduleWeekItems(schedule);
     const base = new Date(`${week.start}T00:00:00Z`);
     return Array.from({ length: 7 }, (_, index) => {
       const date = new Date(base);
       date.setUTCDate(base.getUTCDate() + index);
       const key = date.toISOString().slice(0, 10);
-      const items = (schedule.items ?? []).filter((item) => item.scheduled_date === key && item.status !== "skipped");
+      const items = weekItems.filter((item) => item.scheduled_date === key);
       return {
         key,
         label: ["一", "二", "三", "四", "五", "六", "日"][index]!,

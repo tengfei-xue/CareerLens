@@ -78,12 +78,14 @@ export async function importReportSchedule(revision: number, taskId: string): Pr
   if (!UUID.test(taskId)) throw new Error("报告标识无效");
   return parseSchedule(await request("/import-report", "POST", { expected_revision: revision, task_id: taskId }));
 }
-export function scheduleWeekMinutes(schedule: Schedule): number {
+// 首页与准备页共用同一份“本周已排定”口径：跳过已移除、已跳过和早于今天仍未完成的条目，
+// 已完成项按实际完成日期归属。否则同一份计划会在两个页面显示不同分钟数。
+export function scheduleWeekItems(schedule: Schedule): ScheduleItem[] {
   const { start, end } = scheduleWeek(schedule.today);
   const completionDate = new Intl.DateTimeFormat("en", {
     timeZone: schedule.timezone, year: "numeric", month: "2-digit", day: "2-digit",
   });
-  let minutes = 0;
+  const items: ScheduleItem[] = [];
   for (const item of schedule.items) {
     if (item.status === "skipped") continue;
     let day = item.scheduled_date;
@@ -94,9 +96,12 @@ export function scheduleWeekMinutes(schedule: Schedule): number {
     } else if (!day || day < schedule.today) {
       continue;
     }
-    if (day && day >= start && day <= end) minutes += item.estimated_minutes;
+    if (day && day >= start && day <= end) items.push({ ...item, scheduled_date: day });
   }
-  return minutes;
+  return items;
+}
+export function scheduleWeekMinutes(schedule: Schedule): number {
+  return scheduleWeekItems(schedule).reduce((sum, item) => sum + item.estimated_minutes, 0);
 }
 export function scheduleWeek(today: string): { start: string; end: string } {
   const day = new Date(today + "T00:00:00Z");

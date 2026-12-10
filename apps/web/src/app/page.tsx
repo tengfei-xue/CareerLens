@@ -7,7 +7,7 @@ import { ErrorNotice, LoadingRegion } from "../components/ui/states";
 import { dropSupersededWaiting, fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
 import { goalSubject } from "../lib/goal-label";
 import ScheduleOverview from "../components/schedule-overview";
-import { fetchSchedule, scheduleWeek, type Schedule } from "../lib/preparation-schedule-api";
+import { fetchSchedule, scheduleWeek, scheduleWeekItems, type Schedule } from "../lib/preparation-schedule-api";
 import { Button } from "../components/ui/shadcn";
 import { StatusChip } from "../components/ui/card";
 const quietLink = "text-12 text-ink-muted no-underline hover:text-action";
@@ -126,12 +126,13 @@ export default function OverviewPage() {
   const week = schedule ? scheduleWeek(schedule.today) : null;
   const weekDays = (() => {
     if (!schedule || !week) return [];
+    const weekItems = scheduleWeekItems(schedule);
     const base = new Date(`${week.start}T00:00:00Z`);
     return Array.from({ length: 7 }, (_, index) => {
       const date = new Date(base);
       date.setUTCDate(base.getUTCDate() + index);
       const key = date.toISOString().slice(0, 10);
-      const items = schedule.items.filter((item) => item.scheduled_date === key && item.status !== "skipped");
+      const items = weekItems.filter((item) => item.scheduled_date === key);
       return {
         key,
         label: ["一", "二", "三", "四", "五", "六", "日"][index]!,

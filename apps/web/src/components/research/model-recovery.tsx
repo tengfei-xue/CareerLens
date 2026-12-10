@@ -102,9 +102,12 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
     } catch { setStorageError(true); setRepairStorage(false); }
   }
 
-  // result_unknown is terminal for publication recovery: the operation may not be
-  // re-sent and no saved result exists, so the affordance would never become eligible.
-  if ((state?.reason === "unsupported" || state?.reason === "result_unknown") && !pending && !error && !storageError) return null;
+  // These reasons cannot become eligible on this run: unsupported and
+  // result_unknown are terminal, and not_stopped means the run is not waiting
+  // for publication recovery (for example, a failed run offering a retry).
+  // Rendering them would contradict the action shown elsewhere on the page.
+  if (state && ["unsupported", "result_unknown", "not_stopped"].includes(state.reason) &&
+      !pending && !error && !storageError) return null;
   return <section className="my-4" aria-label="报告发布恢复">
     <h3>报告发布</h3>
     <p className="mt-2">{loading && !state ? "正在核对已保存的分析结果…" : state ? explanations[state.reason] : "恢复条件尚未读取。"}</p>

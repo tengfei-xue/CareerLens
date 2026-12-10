@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, retryFailedTask, type ResearchStatus } from "../../lib/research-api";
+import { retryView } from "../../lib/task-retry-view";
 
 type RetryAttempt = { requestId: string; version: number; runId: string };
 
@@ -116,7 +117,16 @@ export default function RetryFailedTask({
     }
   }
 
-  if (!status.retry_available && !message) return null;
+  const view = retryView(status.retry_available === true, message);
+  if (view === "hidden") return null;
+
+  if (view === "notice") {
+    return (
+      <section className="retry-failed-task" aria-label="重新执行结果">
+        <p className="tiny" role="status">{message}</p>
+      </section>
+    );
+  }
 
   return (
     <section className="retry-failed-task" aria-labelledby="retry-failed-task-title">
@@ -130,8 +140,9 @@ export default function RetryFailedTask({
       </button>
       {message ? <p className="tiny" role="status">{message}</p> : null}
 
-      <dialog ref={dialog} className="task-control-dialog" aria-labelledby="retry-dialog-title"
-        onCancel={() => setAttempt(null)} onClose={() => setAttempt(null)}>
+      <dialog ref={dialog} className="task-control-dialog"
+        aria-labelledby="retry-dialog-title" onCancel={() => setAttempt(null)}
+        onClose={() => setAttempt(null)}>
         <h2 id="retry-dialog-title">重新执行这次准备？</h2>
         <p>系统将使用原方案、原预算和已提交内容创建第 {(status.generation ?? 1) + 1} 次运行。
           失败记录与已有资料会继续保留。</p>

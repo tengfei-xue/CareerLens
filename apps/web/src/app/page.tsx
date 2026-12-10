@@ -191,10 +191,7 @@ export default function OverviewPage() {
           <div className="flex min-w-0 flex-col gap-5">
           <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
             <div className="flex items-baseline justify-between gap-4 px-5 pt-4 pb-2">
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) text-ink">今天的练习</h2>
-                {schedule ? <span className="text-12 tabular-nums text-ink-muted">{weekCount ? `本周 ${weekCount} 项 · ${weekMinutes} 分钟` : "本周未排定"}</span> : null}
-              </div>
+              <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) text-ink">今天的练习</h2>
               <Link className={quietLink} href="/preparation">打开每日练习</Link>
             </div>
             {scheduleFailed && !schedule ? <p role="alert" className="m-0 px-5 pb-4 text-13 text-ink-secondary">每日练习暂时没有读到。<Link className="text-action" href="/preparation">在每日练习里重试</Link></p> : null}

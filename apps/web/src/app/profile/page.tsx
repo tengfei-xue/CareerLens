@@ -258,6 +258,22 @@ export default function ProfilePage({ searchParams }: {
             </ol>
           </details> : null}
         </Surface>
+        <nav className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="profile-next-heading">
+          <h2 className="m-0 px-4 pt-4 pb-1 text-13 font-(--weight-section) text-ink" id="profile-next-heading">下一步</h2>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {[
+              { href: "/roles", title: "选定目标岗位", note: "从推荐岗位里挑，或粘贴招聘信息" },
+              { href: "/research/new", title: "生成面试准备", note: "对照岗位要求，产出报告和练习" },
+            ].map((item) => (
+              <li key={item.href} className="border-b border-line-quiet last:border-b-0">
+                <Link className="group flex min-w-0 flex-col gap-1 px-4 py-3 no-underline hover:bg-surface-row" href={item.href}>
+                  <span className="text-13 font-(--weight-control) text-ink group-hover:text-action">{item.title}<span aria-hidden="true" className="ml-1.5 text-ink-muted group-hover:text-action">→</span></span>
+                  <span className="text-12 leading-[1.5] text-ink-muted">{item.note}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </aside>
       </fieldset>
       {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}

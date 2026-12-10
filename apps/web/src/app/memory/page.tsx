@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import PageHeader, { Panel, Surface, SurfaceHead } from "../../components/ui/page-header";
+import Icon from "../../components/ui/icon";
 import SideDrawer from "../../components/ui/overlays";
 import { CapabilityGap } from "../../components/ui/status";
 import StatusLabel from "../../components/ui/status";
@@ -438,6 +439,10 @@ export default function MemoryPage() {
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
           }>{reuseError}</ErrorNotice> : null}
           </section>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card bg-paper px-5 py-3.5">
+            <span className="text-13 text-ink-secondary">经历确认后，新建面试准备时可以勾选带上。</span>
+            <Link className="inline-flex min-h-7 items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href="/research/new">去新建面试准备<Icon name="chevron" size={12} /></Link>
+          </div>
           </div>
         </>
       ) : null}

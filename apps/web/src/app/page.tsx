@@ -187,7 +187,7 @@ export default function OverviewPage() {
             ) : <p className="m-0 border-t border-line py-3 text-13 text-ink-secondary">现在没有等你处理的事项。</p>}
           </section>
 
-          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,1fr)] xl:items-start">
           <div className="flex min-w-0 flex-col gap-6">
           <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
             <div className="flex items-baseline justify-between gap-4 px-5 pt-4 pb-1.5">
@@ -242,21 +242,21 @@ export default function OverviewPage() {
           ) : null}
           </div>
 
-          <aside className="min-w-0 rounded-card border border-line-quiet bg-paper">
-            <div className="flex items-baseline justify-between gap-4 px-5 pt-4 pb-2">
+          <aside className="min-w-0 rounded-card border border-line bg-paper shadow-card">
+            <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet px-5 pt-4 pb-2.5">
               <h2 className="m-0 text-15 font-(--weight-section) text-ink">最近的报告</h2>
               <Link className={quietLink} href="/results">查看全部</Link>
             </div>
             {resultGroups.length ? (
-              <ul className="m-0 list-none border-t border-line-quiet p-0">
+              <ul className="m-0 list-none p-0">
                 {resultGroups.slice(0, 5).map((group) => {
                   const latest = group.rows[0]!;
                   return (
-                    <li key={group.goal} className="border-b border-line-quiet">
-                      <Link className="flex min-w-0 items-start gap-x-3 px-5 py-3 no-underline hover:text-action" href={`/research/${latest.task_id}/report`}>
+                    <li key={group.goal} className="border-b border-line-quiet last:border-b-0">
+                      <Link className="flex min-w-0 items-start gap-x-3 px-5 py-4 no-underline hover:bg-surface-row" href={`/research/${latest.task_id}/report`}>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-14 leading-[1.4] text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
-                          <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
+                          <span className="block text-14 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
+                          <span className="mt-1.5 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
                             {group.rows.length > 1 ? <span>{group.rows.length} 版</span> : null}
                             <span>{when(latest.updated_at)}</span>
                           </span>

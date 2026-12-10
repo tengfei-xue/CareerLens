@@ -228,7 +228,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
       <PageHeader title={resultsOnly ? "我的报告" : "准备记录"}
         stats={rows.length ? [
-          { label: resultsOnly ? "岗位" : "目标", value: resultsOnly ? allResultGroups.length : new Set(rows.map((row) => `${row.role_title ?? ""}\u0000${row.goal.trim()}`)).size, hint: "个" },
           { label: resultsOnly ? "报告" : "记录", value: rows.length, hint: resultsOnly ? "份" : "项" },
           { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) },
         ] : undefined}
@@ -303,8 +302,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
       {resultsOnly && roleSummary.length ? (
-        <div className="mb-5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
-          <span className="mr-1 text-12 text-ink-muted">按岗位</span>
+        <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line-quiet pb-3">
+          <span className="mr-1 text-12 text-ink-muted">按岗位查看</span>
           {roleSummary.map((entry) => (
             <Link
               key={entry.roleId ?? entry.title}

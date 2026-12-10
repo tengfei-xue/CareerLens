@@ -7,7 +7,7 @@ const summaries = new Map<string, Omit<StatusSummary, "hasReport" | "active">>([
   ["retry_wait", { headline: "等待恢复处理", detail: "执行进度已保留，请前往中断处理核对恢复条件。" }],
   ["reconciling", { headline: "这次没有生成报告", detail: "分析结果没有返回。你可以按相同岗位重新准备，原任务记录会保留。" }],
   ["paused", { headline: "任务已暂停", detail: "准备尚未完成。" }],
-  ["succeeded", { headline: "准备已完成", detail: "报告和引用出处已生成。" }],
+  ["succeeded", { headline: "准备已完成", detail: "报告已生成，可打开报告核对内容与引用。" }],
   ["partial", { headline: "任务部分完成", detail: "已生成部分报告，但只覆盖了可用的资料。阅读时请先看未覆盖的内容。" }],
   ["failed", { headline: "准备未完成", detail: "这次任务没有生成报告。" }],
   ["cancelled", { headline: "任务已取消", detail: "准备已取消，没有生成报告。" }],

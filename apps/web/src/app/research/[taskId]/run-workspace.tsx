@@ -72,7 +72,7 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
     {
       key: "report",
       title: "整理报告",
-      note: reportAvailable ? (value === "partial" ? "报告已生成，但只覆盖可用资料。" : "报告与相关资料已生成。") : failed ? "本次没有生成报告。" : "报告只在完成或部分完成时生成。",
+      note: reportAvailable ? (value === "partial" ? "报告已生成，但只覆盖可用资料。" : "报告已生成，内容与引用请在报告页核对。") : failed ? "本次没有生成报告。" : "报告只在完成或部分完成时生成。",
       state: reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
   ];

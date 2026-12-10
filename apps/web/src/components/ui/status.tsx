@@ -12,7 +12,7 @@ const STATUS_VIEW: Record<string, { label: string; tone: StatusTone; note: strin
   retry_wait: { label: "等待恢复", tone: "amber", note: "进度已保留，请查看中断处理并核对恢复条件。" },
   reconciling: { label: "结果未返回", tone: "amber", note: "这次分析结果没有返回，本次不会生成报告。" },
   paused: { label: "已暂停", tone: "gray", note: "准备已暂停，尚未完成。" },
-  succeeded: { label: "已完成", tone: "green", note: "报告与引用出处已生成。" },
+  succeeded: { label: "已完成", tone: "green", note: "报告已生成；引用情况以报告页为准。" },
   partial: { label: "部分完成", tone: "amber", note: "已生成部分报告，但只覆盖可用资料；未覆盖内容需要单独确认。" },
   failed: { label: "失败", tone: "red", note: "本次准备没有生成报告。" },
   cancelled: { label: "已取消", tone: "gray", note: "准备已取消，没有生成报告。" },

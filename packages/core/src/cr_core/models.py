@@ -1146,6 +1146,8 @@ class TaskUserQuestions(Base):
             ["workspace_id", "task_id", "run_id"],
             ["research_runs.workspace_id", "research_runs.task_id", "research_runs.id"],
             name="fk_task_questions_run",
+            deferrable=True,
+            initially="DEFERRED",
         ),
         ForeignKeyConstraint(
             ["workspace_id", "owner_id"],

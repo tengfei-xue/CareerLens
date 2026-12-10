@@ -307,8 +307,8 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
       {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>
         {displayedTopicReason?.background_status === "not_mentioned"
-          ? `已从目标岗位要求中识别“${displayedResults.topic}”，简历与经历中尚未提及；资料未提及不代表你不会。`
-          : displayedTopicReason ? `已从目标岗位要求中识别“${displayedResults.topic}”，简历与经历中也已提及。` : ""}
+          ? `“${displayedResults.topic}”出现在目标岗位要求里，简历与经历中还没有写到；资料里没提到不代表你不会。`
+          : displayedTopicReason ? `“${displayedResults.topic}”既出现在目标岗位要求里，也写在你的简历与经历中。` : ""}
         {displayedResults.incomplete ? " 来源仅返回了部分匹配结果，你可以稍后重新查找。" : ""}
       </p> : null}
       {shownAutomatically && automatic?.status === "unavailable" ? <p className={NOTE}>自动检查暂时不可用，以下保留上次完整结果。</p> : null}

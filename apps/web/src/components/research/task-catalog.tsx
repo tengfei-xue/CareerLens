@@ -99,7 +99,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-  // 每个岗位组内“更早版本”的展开状态，与显示其余岗位组的 expanded 相互独立。
+  // 每个岗位组内更早记录的展开状态，与显示其余岗位组的 expanded 相互独立。
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
@@ -136,8 +136,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     if (!next) { setRows([]); setCursor(null); }
     try {
       if (resultsOnly) {
-        // 报告按岗位合并版本；一次取前 100 条，更多记录由底部显式继续加载，
-        // 避免第 101 条以后静默消失，也不与组内“查看 N 个版本”争夺同一件事。
+        // 报告按岗位合并；一次取前 100 条，更多记录由底部显式继续加载，
+        // 避免第 101 条以后静默消失，也不与组内“查看 N 次”争夺同一件事。
         const page = await fetchResultCatalog({
           pages: 5, query: appliedQuery, status, roleId,
           taskKind: taskKind as CatalogItem["task_kind"] | "",
@@ -232,7 +232,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             ? { label: "岗位", value: allResultGroups.length, hint: "个" }
             : { label: "记录", value: rows.length, hint: "项" },
           resultsOnly
-            ? { label: "版本", value: rows.length, hint: "份" }
+            ? { label: "任务", value: rows.length, hint: "个" }
             : { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) },
           ...(resultsOnly ? [{ label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) }] : []),
         ] : undefined}
@@ -369,7 +369,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       return next;
                     })}>
                     <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    {open ? "收起版本" : `查看 ${group.length} 个版本`}
+                    {open ? "收起记录" : `查看 ${group.length} 次`}
                   </button>
                   {open ? <ul className="m-0 list-none pb-2">
                     {group.slice(1).map((row) => {

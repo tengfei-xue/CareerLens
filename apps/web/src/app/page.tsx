@@ -67,7 +67,7 @@ function groupWaiting(rows: OverviewTask[]): OverviewTask[][] {
     .sort((a, b) => Date.parse(b[0]!.updated_at) - Date.parse(a[0]!.updated_at));
 }
 
-// 同一目标的多版成果合并成一条，版本作为可单独打开的入口，避免同一标题重复占行。
+// 同一目标的多份报告合并成一条，每份报告作为可单独打开的入口，避免同一标题重复占行。
 function groupResults(results: OverviewTask[]) {
   const byGoal = new Map<string, (OverviewTask & { version: number })[]>();
   for (const row of [...results].sort((a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at))) {
@@ -242,7 +242,7 @@ export default function OverviewPage() {
                           <span className="min-w-0 flex-1">
                             <span className="block text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
                             <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
-                              {group.rows.length > 1 ? <span>{group.rows.length} 版</span> : null}
+                              {group.rows.length > 1 ? <span>{group.rows.length} 份</span> : null}
                               <span>{when(latest.updated_at)}</span>
                             </span>
                           </span>

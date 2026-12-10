@@ -16,6 +16,7 @@ from cr_core.learning_refresh import SCAN_INTERVAL, refresh_due
 from cr_core.research.tasks import (
     classify_abandoned_started_operations,
     close_abandoned_reconciling_tasks,
+    close_orphaned_initial_outbox,
     dispatch_one,
     schedule_expired_research_deliveries,
 )
@@ -118,6 +119,15 @@ def run_dispatch_loop(
                         "reconciling_tasks_closed workspace=%s count=%s",
                         identity.workspace_id,
                         closed,
+                    )
+                retired = close_orphaned_initial_outbox(
+                    engine, identity, limit=RECOVERY_SCAN_LIMIT
+                )
+                if retired:
+                    logger.info(
+                        "orphaned_initial_outbox_retired workspace=%s count=%s",
+                        identity.workspace_id,
+                        retired,
                     )
             dispatched = dispatch_one(engine, identity, send, owner=owner)
             job_dispatched = dispatch_one_discovery(

@@ -1027,6 +1027,54 @@ def close_abandoned_reconciling_tasks(
     return closed
 
 
+def close_orphaned_initial_outbox(
+    engine: Engine, identity: WorkspaceContext, *, limit: int = 20
+) -> int:
+    """Retire initial run messages whose task and run are already terminal.
+
+    A run can fail before its ``research.run`` message is ever claimed (for
+    example, source publication fails while the task is still being created).
+    ``claim_outbox`` only selects queued/running work, so that row would stay
+    unpublished forever, keep the operations page reporting pending delivery,
+    and make the retry guard see an outbox message that can never be sent.
+    Retiring it records the terminal outcome without sending anything.
+    """
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ResearchTaskError("invalid_outbox_scan_limit")
+    with workspace_session(engine, identity) as session:
+        retired = session.execute(
+            text(
+                """UPDATE research_outbox_events o SET
+                       published_at=now(),claim_owner=NULL,claim_until=NULL
+                   WHERE o.workspace_id=:workspace AND o.id IN (
+                       SELECT candidate.id FROM research_outbox_events candidate
+                       JOIN research_tasks t
+                         ON t.workspace_id=candidate.workspace_id AND t.id=candidate.task_id
+                       JOIN research_runs r
+                         ON r.workspace_id=candidate.workspace_id AND r.id=candidate.run_id
+                       WHERE candidate.workspace_id=:workspace AND t.owner_id=:actor
+                         AND candidate.event_type='research.run'
+                         AND candidate.delivery_no=0 AND candidate.resume_no=0
+                         AND candidate.published_at IS NULL
+                         AND (candidate.claim_until IS NULL OR candidate.claim_until<now())
+                         AND t.status IN ('failed','cancelled')
+                         AND r.status IN ('failed','cancelled')
+                         AND NOT EXISTS (SELECT 1 FROM research_reports report
+                             WHERE report.workspace_id=candidate.workspace_id
+                               AND report.run_id=candidate.run_id)
+                         AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
+                             WHERE newer.workspace_id=candidate.workspace_id
+                               AND newer.run_id=candidate.run_id
+                               AND (newer.delivery_no>0 OR newer.resume_no>0))
+                       ORDER BY candidate.created_at,candidate.id
+                       LIMIT :limit FOR UPDATE SKIP LOCKED)
+                   RETURNING o.id"""
+            ),
+            {"workspace": identity.workspace_id, "actor": identity.actor_id, "limit": limit},
+        ).all()
+        return len(retired)
+
+
 def classify_abandoned_started_operations(
     engine: Engine,
     identity: WorkspaceContext,

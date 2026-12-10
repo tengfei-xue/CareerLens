@@ -9,6 +9,7 @@ import { answerLabels, type TaskInteraction } from "../../lib/task-interaction";
 import Icon from "../ui/icon";
 import { ErrorNotice, LoadingRegion } from "../ui/states";
 import { Button } from "../ui/shadcn";
+import { ConfirmDialog } from "../ui/overlays";
 import PageHeader, { Surface, SurfaceHead } from "../ui/page-header";
 import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt, type PreparationExecutionPlan } from "../../lib/preparation-setup";
 import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan, rebindModelPlan } from "../../lib/research-api";
@@ -40,6 +41,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const [rebindable, setRebindable] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [disclosure, setDisclosure] = useState(false);
+  const [abandoning, setAbandoning] = useState(false);
   const [interaction, setInteraction] = useState<TaskInteraction | null>(null);
   const busyRef = useRef(false);
   const alive = useRef(true);
@@ -158,6 +160,29 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     } finally { busyRef.current = false; if (alive.current) setBusy(false); }
   }
 
+  async function abandon() {
+    if (busyRef.current || !pending || unknown) return;
+    busyRef.current = true; setBusy(true); setError(null);
+    try {
+      const decide = modelConsent ? decideModelPlan : decideProfilePlan;
+      const result = await decide(plan.task_id, plan.snapshot.plan.revision, plan.digest, "rejected");
+      if (!alive.current) return;
+      if (draft) assertPreparationDraft(result, draft);
+      setPlan(result); setConsent(null); setAbandoning(false); clearSetupDraft();
+    } catch (cause) {
+      if (!alive.current) return;
+      setAbandoning(false);
+      try {
+        const latest = await readCurrent();
+        if (latest && latest.snapshot.plan.status !== "rejected" && alive.current) {
+          setError(preparationPlanErrorMessage(cause));
+        }
+      } catch {
+        if (alive.current) setError("放弃结果暂时无法核实。请先重新读取当前状态，再决定下一步。");
+      }
+    } finally { busyRef.current = false; if (alive.current) setBusy(false); }
+  }
+
   const focus = draft?.snapshot.preparation_focus ?? [];
   const visible = expanded ? focus : focus.slice(0, 4);
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
@@ -259,6 +284,12 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             </Button>
           </div>
         </div>
+        <div className="mt-3 border-t border-line-quiet pt-3">
+          <Button variant="quiet" size="sm" type="button" disabled={busy || unknown} onClick={() => setAbandoning(true)}>
+            放弃此方案
+          </Button>
+          <span className="ml-2 text-12 text-ink-muted">不执行，也不产生模型费用；记录会保留。</span>
+        </div>
       </Surface> : null}
       <Surface>
         <SurfaceHead title="方案细节" />
@@ -317,5 +348,17 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <dt>当前限制</dt><dd>{modelConsent ? "AI 可能给出不准确或不适合的建议，不能据此认定你已掌握某项技能。此勾选仅授权本版任务的数据处理与上述费用上限。" : "当前按本地规则生成提纲，不进行模型分析或能力测评，没有模型计费或已发布服务条款。此勾选仅表示你同意按上述方式执行本次任务。"}</dd></dl>
       <Button variant="secondary" type="button" onClick={() => setDisclosure(false)}>关闭说明</Button>
     </dialog>
+    <ConfirmDialog
+      open={abandoning}
+      title="放弃此方案？"
+      confirmLabel={busy ? "正在放弃…" : "确认放弃"}
+      cancelLabel="先保留"
+      danger
+      busy={busy}
+      onConfirm={() => void abandon()}
+      onClose={() => { if (!busy) setAbandoning(false); }}
+    >
+      <p>放弃后这项准备不会执行，也不会产生模型费用；方案与记录会保留，任务标记为已取消。需要时可以基于此岗位新建准备。</p>
+    </ConfirmDialog>
   </div>;
 }

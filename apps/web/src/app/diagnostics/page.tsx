@@ -59,7 +59,7 @@ export default function DiagnosticsPage() {
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="岗位分析"
       stats={data ? [
-        { label: "分析记录", value: items.length, hint: "条" },
+        { label: "全部记录", value: items.length, hint: "条" },
         { label: "进行中", value: pending, hint: "条" },
         { label: "已完成", value: finished, hint: "条" },
         { label: "已保存岗位", value: roles.length, hint: "个" },
@@ -98,7 +98,7 @@ export default function DiagnosticsPage() {
       <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
           <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">分析记录</h2>
-          <span className="ml-auto text-12 tabular-nums text-ink-muted">{history.length > PREVIEW_ROWS && !expanded ? `显示最近 ${PREVIEW_ROWS} 条` : `共 ${history.length} 条`}</span>
+          {history.length > PREVIEW_ROWS && !expanded ? <span className="ml-auto text-12 tabular-nums text-ink-muted">显示最近 {PREVIEW_ROWS} 条</span> : null}
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>
         <ul className="m-0 flex list-none flex-col p-0">{historyVisible.map(item => <li className={ITEM} key={item.session_id}>

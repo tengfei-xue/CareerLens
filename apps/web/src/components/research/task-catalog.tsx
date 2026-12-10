@@ -240,7 +240,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0 border-b border-line pb-3" onSubmit={search}>
         <Toolbar className="mb-0 flex-wrap items-center gap-2 max-md:items-stretch">
-          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索面试准备"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
+          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索面试准备"} placeholder="搜索岗位名称或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
           <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:border [&>summary]:border-line-strong [&>summary]:bg-paper [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:bg-surface-row open:[&>summary]:bg-surface-row open:[&>summary]:text-ink">

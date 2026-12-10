@@ -285,14 +285,14 @@ export default function OverviewPage() {
             {blocked.length ? (
               <details className="min-w-0 rounded-card border border-line-quiet bg-surface-soft px-5 py-2">
                 <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
-                  <span className="text-13 font-(--weight-section) text-ink">没有返回结果的准备</span>
+                  <span className="text-13 font-(--weight-section) text-ink">没有完成的准备</span>
                   <span className="text-12 tabular-nums text-ink-muted">{blocked.length} 项</span>
                 </summary>
                 <ul className="m-0 list-none border-t border-line-quiet p-0">
                   {blocked.map((row) => (
                     <li key={row.task_id} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-quiet py-2.5 last:border-b-0">
                       <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
-                      <span className="flex-none text-12 text-ink-muted">{row.status === "retry_wait" ? "等待恢复" : "结果未返回"}</span>
+                      <span className="flex-none text-12 text-ink-muted">{row.status === "retry_wait" ? "等待恢复" : "没有生成报告"}</span>
                       <Button variant="quiet" size="sm" asChild className="flex-none">
                         <Link href={`/research/${row.task_id}/recovery`}>查看原因</Link>
                       </Button>

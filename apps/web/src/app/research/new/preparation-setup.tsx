@@ -23,7 +23,8 @@ const FIELDSET = "m-0 min-w-0 border-0 p-0 disabled:opacity-60";
 const LEGEND = "flex items-baseline gap-2 p-0 text-14 font-(--weight-section) text-ink";
 const HINT = "mb-2 mt-0.5 text-12 leading-[1.55] text-ink-muted";
 const CHOICE_GRID = "mt-1 grid grid-cols-1";
-const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 border-b border-line-quiet px-0 py-3 has-checked:text-ink hover:bg-surface-row max-md:min-h-(--touch-min) max-md:items-center";
+const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 border-b border-line-quiet px-0 py-3 last:border-b-0 has-checked:text-ink hover:bg-surface-row max-md:min-h-(--touch-min) max-md:items-center";
+const DURATION_CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 rounded-control px-3 py-2.5 has-checked:bg-action-tint hover:bg-surface-row max-md:min-h-(--touch-min) max-md:items-center";
 const CHOICE_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5";
 const CHOICE_INPUT = "mt-0.5 size-4 flex-none accent-action";
 
@@ -264,7 +265,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </fieldset>
       <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
         <legend className={LEGEND}>本次任务时长上限</legend><p className={HINT}>单次任务的执行时间上限。</p>
-        <div className="mt-1 grid grid-cols-3 gap-x-6 max-md:grid-cols-1">{([600, 1200, 1800] as const).map((seconds) => <label className={CHOICE} key={seconds}>
+        <div className="mt-1 grid grid-cols-3 gap-2 max-md:grid-cols-1">{([600, 1200, 1800] as const).map((seconds) => <label className={DURATION_CHOICE} key={seconds}>
           <input className={CHOICE_INPUT} type="radio" name="duration" checked={duration === seconds} onChange={() => {
             durationChosen.current = true; identity.current = null; setDuration(seconds); setError(null); remember(selected, seconds, null);
           }} /><span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong><small className="text-12 leading-[1.45] text-ink-muted">{seconds === 600 ? "较短任务" : seconds === 1200 ? "较长任务" : "深度任务"}</small></span></label>)}</div>

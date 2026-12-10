@@ -111,7 +111,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
 
         <aside className="min-w-0 xl:col-span-5 xl:border-l xl:border-line xl:pl-8" aria-labelledby="cited-sources-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2">
-            <h2 className="m-0 text-15 font-(--weight-section) leading-[1.35] text-ink" id="cited-sources-heading">报告引用过的资料</h2>
+            <h2 className="m-0 text-15 font-(--weight-section) leading-[1.35] text-ink" id="cited-sources-heading">报告里用到的资料</h2>
             <Button variant="quiet" size="sm" type="button" disabled={rows === null}
               onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
           </div>

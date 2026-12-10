@@ -19,6 +19,8 @@ _SENSITIVE = re.compile(
     r"-----BEGIN .*PRIVATE KEY|\b(?:password|api_key|secret_key)\s*[:=]|\bsk-[A-Za-z0-9]{20,}",
     re.I,
 )
+_SCHOOL = re.compile(r"(大学|学院|学校|中学|高中|职业技术|职业学院)")
+_CJK_DASH_PAIR = re.compile(r"^(.{2,80}?)\s*[-–—－]\s*(.{1,120})$")
 
 
 def _nonblank(value):
@@ -46,6 +48,18 @@ def _without_repeated_title(title, description):
     return "\n".join(part for part in (remainder, rest) if part).strip()
 
 
+def _split_legacy_education(entry):
+    """Split an old education title such as "河南科技学院-数据科学与大数据技术"."""
+    organization = _nonblank(entry.get("organization"))
+    title = _nonblank(entry.get("title"))
+    if organization or not title:
+        return organization, title
+    match = _CJK_DASH_PAIR.match(title)
+    if match and _SCHOOL.search(match.group(1)):
+        return match.group(1).strip(), match.group(2).strip()
+    return organization, title
+
+
 def _statements(content):
     basics = content.get("basics")
     target = _nonblank(basics.get("target")) if isinstance(basics, dict) else ""
@@ -62,11 +76,16 @@ def _statements(content):
         for entry in entries:
             if not isinstance(entry, dict):
                 continue
-            title = _nonblank(entry.get("title"))
+            raw_title = _nonblank(entry.get("title"))
+            organization, title = (
+                _split_legacy_education(entry) if key == "learning"
+                else (_nonblank(entry.get("organization")), raw_title)
+            )
             description = _nonblank(entry.get("description"))
             if title and description:
-                description = _without_repeated_title(title, description)
-                yield source, f"{label}：{title}。{description}"
+                description = _without_repeated_title(raw_title, description)
+                heading = f"{title}（{organization}）" if key == "learning" and organization else title
+                yield source, f"{label}：{heading}。{description}"
 
 
 def profile_suggestions(identity: WorkspaceContext, content: dict | None) -> list[dict]:

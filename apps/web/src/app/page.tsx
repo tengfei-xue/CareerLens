@@ -228,7 +228,7 @@ export default function OverviewPage() {
               ) : null}
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-surface-row px-5 py-3">
                 <span className="text-13 text-ink-secondary">{pendingCount ? `还有 ${pendingCount} 项练习没有排时间` : "本周练习都已排定"}</span>
-                <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
+                <Link className="inline-flex min-h-7 items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
                   {pendingCount ? "安排时间" : "查看本周"}<Icon name="chevron" size={12} />
                 </Link>
               </div>

@@ -142,7 +142,7 @@ export default function OverviewPage() {
     : 0;
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-7 pb-16">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
       <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
           <h1 className="m-0 text-26 leading-[1.15] font-(--weight-title) tracking-[-0.03em] text-ink">今天</h1>
@@ -159,7 +159,7 @@ export default function OverviewPage() {
 
       {overview ? (
         <>
-          <section className="min-w-0 rounded-card border-l-3 border-l-action bg-action-tint/45 px-5">
+          <section className="min-w-0 rounded-card border border-line bg-paper px-5 shadow-card">
             <div className="flex items-baseline justify-between gap-4 pb-1.5">
               <h2 className="m-0 flex items-baseline gap-2 pt-4 text-15 font-(--weight-section) text-ink">
                 需要你处理
@@ -187,32 +187,38 @@ export default function OverviewPage() {
             ) : <p className="m-0 border-t border-line py-3 text-13 text-ink-secondary">现在没有等你处理的事项。</p>}
           </section>
 
-          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,1fr)] xl:items-start">
-          <div className="flex min-w-0 flex-col gap-6">
+          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+          <div className="flex min-w-0 flex-col gap-5">
           <section className="min-w-0 overflow-hidden rounded-card border border-line bg-paper shadow-card">
-            <div className="flex items-baseline justify-between gap-4 px-5 pt-4 pb-1.5">
-              <h2 className="m-0 text-15 font-(--weight-section) text-ink">今天的练习</h2>
+            <div className="flex items-baseline justify-between gap-4 px-5 pt-4 pb-2">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) text-ink">今天的练习</h2>
+                {schedule ? <span className="text-12 tabular-nums text-ink-muted">{weekCount ? `本周 ${weekCount} 项 · ${weekMinutes} 分钟` : "本周未排定"}</span> : null}
+              </div>
               <Link className={quietLink} href="/preparation">打开每日练习</Link>
             </div>
             {scheduleFailed && !schedule ? <p role="alert" className="m-0 px-5 pb-4 text-13 text-ink-secondary">每日练习暂时没有读到。<Link className="text-action" href="/preparation">在每日练习里重试</Link></p> : null}
             {!schedule && !scheduleFailed ? <div className="px-5 pb-4"><LoadingRegion label="正在读取每日练习…" /></div> : null}
-            {schedule ? <div className="min-w-0 pt-1">
+            {schedule ? <div className="min-w-0 pt-0.5">
               <ScheduleOverview part="items" compact schedule={schedule} onSchedule={setSchedule} />
               {week ? (
-                <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 border-t border-line-quiet px-5 py-3">
-                  <ol className="m-0 flex min-w-0 flex-1 list-none items-center gap-1 p-0">
+                <div className="border-t border-line-quiet px-5 py-3">
+                  <div className="flex items-baseline justify-between gap-4 pb-1.5">
+                    <span className="text-12 font-(--weight-control) text-ink-secondary">本周安排</span>
+                    <span className="text-12 tabular-nums text-ink-muted">{weekCount} 项 · {weekMinutes} 分钟</span>
+                  </div>
+                  <ol className="m-0 flex min-w-0 list-none items-stretch gap-1 p-0">
                     {weekDays.map((day) => (
                       <li key={day.key} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}
-                        className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-[6px] py-1 text-11 ${day.isToday ? "bg-action-tint text-action-text" : "text-ink-muted"}`}>
+                        className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[6px] border py-1.5 text-11 ${day.isToday ? "border-action/35 bg-action-tint text-action-text" : day.count ? "border-line-quiet bg-surface-soft text-ink-secondary" : "border-transparent text-ink-muted"}`}>
                         <span>{day.isToday ? "今天" : `周${day.label}`}</span>
-                        <span className={`tabular-nums ${day.count ? "font-(--weight-control) text-ink" : ""}`}>{day.count || "—"}</span>
+                        <span className={`tabular-nums ${day.count ? "font-(--weight-control) text-ink" : ""}`}>{day.count ? `${day.count} 项` : "—"}</span>
                       </li>
                     ))}
                   </ol>
-                  <p className="m-0 flex-none text-12 tabular-nums text-ink-muted">本周 {weekCount} 项 · {weekMinutes} 分钟</p>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line-quiet bg-surface-row px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line-quiet px-5 py-3">
                 <span className="text-13 text-ink">{pendingCount ? `还有 ${pendingCount} 项练习没有排时间` : "本周练习都已排定"}</span>
                 <Link className="inline-flex items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
                   {pendingCount ? "安排时间" : "查看本周"}<Icon name="chevron" size={12} />
@@ -221,53 +227,77 @@ export default function OverviewPage() {
             </div> : null}
           </section>
 
-          {blocked.length ? (
-            <details className="min-w-0 rounded-card border border-line-quiet bg-surface-row px-5 py-2">
-              <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
-                <span className="text-13 font-(--weight-section) text-ink">没有返回结果的准备</span>
-                <span className="text-12 tabular-nums text-ink-muted">{blocked.length} 项</span>
-              </summary>
-              <ul className="m-0 list-none border-t border-line p-0">
-                {blocked.map((row) => (
-                  <li key={row.task_id} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-quiet py-2.5">
-                    <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
-                    <span className="flex-none text-12 text-ink-muted">{row.status === "retry_wait" ? "等待恢复" : "结果未返回"}</span>
-                    <Button variant="quiet" size="sm" asChild className="flex-none">
-                      <Link href={`/research/${row.task_id}/recovery`}>查看原因</Link>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
           </div>
 
-          <aside className="min-w-0 rounded-card border border-line bg-paper shadow-card">
-            <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet px-5 pt-4 pb-2.5">
-              <h2 className="m-0 text-15 font-(--weight-section) text-ink">最近的报告</h2>
-              <Link className={quietLink} href="/results">查看全部</Link>
-            </div>
-            {resultGroups.length ? (
-              <ul className="m-0 list-none p-0">
-                {resultGroups.slice(0, 5).map((group) => {
-                  const latest = group.rows[0]!;
-                  return (
-                    <li key={group.goal} className="border-b border-line-quiet last:border-b-0">
-                      <Link className="flex min-w-0 items-start gap-x-3 px-5 py-4 no-underline hover:bg-surface-row" href={`/research/${latest.task_id}/report`}>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-14 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
-                          <span className="mt-1.5 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
-                            {group.rows.length > 1 ? <span>{group.rows.length} 版</span> : null}
-                            <span>{when(latest.updated_at)}</span>
+          <aside className="flex min-w-0 flex-col gap-5">
+            <section className="min-w-0 rounded-card border border-line bg-paper shadow-card">
+              <div className="flex items-baseline justify-between gap-4 border-b border-line-quiet px-5 pt-4 pb-2.5">
+                <h2 className="m-0 text-15 font-(--weight-section) text-ink">最近的报告</h2>
+                <Link className={quietLink} href="/results">查看全部</Link>
+              </div>
+              {resultGroups.length ? (
+                <ul className="m-0 list-none p-0">
+                  {resultGroups.slice(0, 4).map((group) => {
+                    const latest = group.rows[0]!;
+                    return (
+                      <li key={group.goal} className="border-b border-line-quiet last:border-b-0">
+                        <Link className="flex min-w-0 items-start gap-x-3 px-5 py-3.5 no-underline hover:bg-surface-row" href={`/research/${latest.task_id}/report`}>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
+                            <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
+                              {group.rows.length > 1 ? <span>{group.rows.length} 版</span> : null}
+                              <span>{when(latest.updated_at)}</span>
+                            </span>
                           </span>
-                        </span>
-                        <Icon name="chevron" size={12} className="mt-1 flex-none text-ink-muted" />
-                      </Link>
+                          <Icon name="chevron" size={12} className="mt-1 flex-none text-ink-muted" />
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="m-0 px-5 py-4 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
+            </section>
+
+            <section className="min-w-0 rounded-card border border-line bg-paper px-5 py-4 shadow-card">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="m-0 text-15 font-(--weight-section) text-ink">接下来</h2>
+                <Link className={quietLink} href="/roles">目标岗位</Link>
+              </div>
+              <div className="mt-3 grid gap-2.5">
+                <Link className="flex min-w-0 items-baseline justify-between gap-4 text-13 text-ink no-underline hover:text-action" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
+                  <span className="min-w-0 truncate">{pendingCount ? "把练习排进本周" : "查看本周练习安排"}</span>
+                  <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
+                </Link>
+                <Link className="flex min-w-0 items-baseline justify-between gap-4 text-13 text-ink no-underline hover:text-action" href="/sources">
+                  <span className="min-w-0 truncate">为岗位补充资料</span>
+                  <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
+                </Link>
+                <Link className="flex min-w-0 items-baseline justify-between gap-4 text-13 text-ink no-underline hover:text-action" href="/profile">
+                  <span className="min-w-0 truncate">核对简历与经历</span>
+                  <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
+                </Link>
+              </div>
+            </section>
+
+            {blocked.length ? (
+              <details className="min-w-0 rounded-card border border-line-quiet bg-surface-soft px-5 py-2">
+                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
+                  <span className="text-13 font-(--weight-section) text-ink">没有返回结果的准备</span>
+                  <span className="text-12 tabular-nums text-ink-muted">{blocked.length} 项</span>
+                </summary>
+                <ul className="m-0 list-none border-t border-line-quiet p-0">
+                  {blocked.map((row) => (
+                    <li key={row.task_id} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-quiet py-2.5 last:border-b-0">
+                      <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
+                      <span className="flex-none text-12 text-ink-muted">{row.status === "retry_wait" ? "等待恢复" : "结果未返回"}</span>
+                      <Button variant="quiet" size="sm" asChild className="flex-none">
+                        <Link href={`/research/${row.task_id}/recovery`}>查看原因</Link>
+                      </Button>
                     </li>
-                  );
-                })}
-              </ul>
-            ) : <p className="m-0 border-t border-line-quiet px-5 py-3 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
+                  ))}
+                </ul>
+              </details>
+            ) : null}
           </aside>
           </div>
         </>

@@ -23,7 +23,7 @@ export default function NewDiagnosticPage() {
     const input: DiagnosticInput = { job: { job_id: crypto.randomUUID(), title: title.trim(), text: jd.trim(), origin: "user_pasted_text" },
       facts: facts.map((statement, index) => ({ fact_id: "fact-" + (index + 1), statement: statement.trim(), evidence_status: "self_reported", excerpt: null, origin: "user_entered" })) };
     try { const created = await createDiagnostic(input); router.push("/diagnostics/" + created.session_id); }
-    catch { setError("岗位匹配服务暂时不可用或输入无效。请检查材料后重试。"); setBusy(false); }
+    catch { setError("岗位分析服务暂时不可用或输入无效。请检查材料后重试。"); setBusy(false); }
   }
   const submitButton = <Button type="submit" form="diagnostic-new-form" disabled={!ready}>{busy ? "正在抽取要求…" : "提交并抽取要求"}</Button>;
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">

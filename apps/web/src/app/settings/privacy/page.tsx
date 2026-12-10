@@ -99,7 +99,7 @@ export default function PrivacyPage() {
         <section className={SECTION} aria-labelledby="processing-heading">
           <h2 id="processing-heading" className="sr-only">授权记录</h2>
           <PrivacyAuthorizationList />
-          <p className="m-0 mt-4"><Link href="/research/history">查看准备记录 →</Link></p>
+          <p className="m-0 mt-4"><Link href="/research/history">查看面试准备 →</Link></p>
         </section>
       </Surface>
       <Surface>
@@ -124,7 +124,7 @@ export default function PrivacyPage() {
         <p className="m-0 max-w-[70ch] text-12 leading-(--line-prose) text-ink-muted">{oidc ? "当前已通过账户登录，数据与操作范围限于该账户可访问的当前工作区。请妥善保管登录凭据，并在共享设备使用后退出登录。" : "当前使用本机工作区身份，尚未接入独立账号登录。请妥善保管运行此服务的设备。"}</p>
       </footer>
       <ConfirmDialog open={target !== null} title={target === "all" ? "清理上述全部浏览器记录？" : "清理" + (LOCAL_DATA_GROUPS.find((group) => group.id === target)?.label ?? "浏览器记录") + "？"} confirmLabel="确认清理" danger onClose={() => setTarget(null)} onConfirm={clear}>
-        <p>本浏览器中的所选记录将被移除，未保存的旧版草稿无法恢复。服务端简历与经历、目标岗位、面试准备记录、报告和已保存偏好仍会保留。</p>
+        <p>本浏览器中的所选记录将被移除，未保存的旧版草稿无法恢复。服务端简历与经历、目标岗位、面试准备、报告和已保存偏好仍会保留。</p>
       </ConfirmDialog>
     </div>
   );

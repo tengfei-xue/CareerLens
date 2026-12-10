@@ -226,7 +226,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const pendingRoles = roles.filter((role) => !role.archived && !roleSummary.some((entry) => entry.roleId === role.id)).slice(0, 4);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-      <PageHeader title={resultsOnly ? "我的报告" : "准备记录"}
+      <PageHeader title={resultsOnly ? "我的报告" : "面试准备"}
         stats={rows.length ? [
           { label: resultsOnly ? "报告" : "记录", value: rows.length, hint: resultsOnly ? "份" : "项" },
           { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) },
@@ -235,7 +235,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0 border-b border-line pb-3" onSubmit={search}>
         <Toolbar className="mb-0 flex-wrap items-center gap-2 max-md:items-stretch">
-          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索准备记录"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
+          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索面试准备"} placeholder="搜索准备目标或任务 ID，回车确认" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
           <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:border [&>summary]:border-line-strong [&>summary]:bg-paper [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:bg-surface-row open:[&>summary]:bg-surface-row open:[&>summary]:text-ink">
@@ -318,10 +318,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </div>
       ) : null}
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
-        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "准备记录"}</h2>
-        {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取准备记录…"} /> : null}
+        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "面试准备"}</h2>
+        {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取面试准备…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有报告" : "开始第一项准备"}
-          actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备记录" : "新建面试准备"}</Link></Button>}>
+          actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看面试准备" : "新建面试准备"}</Link></Button>}>
           {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "完成一次准备后，报告会归档在这里；部分报告会标注覆盖范围。" : "根据简历与经历和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
         {rows.length && resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">

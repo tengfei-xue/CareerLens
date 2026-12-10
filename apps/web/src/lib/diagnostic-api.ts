@@ -39,14 +39,14 @@ export type DiagnosticResult = {
 };
 type JsonRecord = Record<string, unknown>;
 function record(value: unknown): JsonRecord {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("岗位匹配服务返回了无法识别的数据。");
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("岗位分析服务返回了无法识别的数据。");
   return value as JsonRecord;
 }
 function string(value: unknown): value is string { return typeof value === "string"; }
 function parseSession(value: unknown): DiagnosticSession {
   const d = record(value), review = record(d.review), snapshot = record(d.snapshot), request = record(snapshot.request), job = record(request.job);
   if (!string(d.session_id) || !string(d.state) || !Number.isInteger(d.revision) || !string(d.review_digest) || !string(snapshot.snapshot_digest) ||
-      !string(job.title) || !string(job.text) || !Array.isArray(request.facts) || !Array.isArray(review.requirements) || !string(review.extraction_outcome)) throw new Error("岗位匹配服务返回了不完整的审阅数据。");
+      !string(job.title) || !string(job.text) || !Array.isArray(request.facts) || !Array.isArray(review.requirements) || !string(review.extraction_outcome)) throw new Error("岗位分析服务返回了不完整的审阅数据。");
   const requirements = review.requirements.map((raw): Requirement => {
     const r = record(raw), evidence = record(r.job_evidence);
     if (!string(r.requirement_id) || !string(r.normalized_text) || !string(r.category) || !string(r.priority) || !string(r.extraction_status) ||

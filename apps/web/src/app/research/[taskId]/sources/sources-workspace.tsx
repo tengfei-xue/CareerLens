@@ -81,7 +81,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
   useEffect(() => {
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务编号不完整。请从准备记录列表重新打开这项任务。");
+      setError("链接里的任务编号不完整。请从面试准备列表重新打开这项任务。");
       return;
     }
     void load(validId);
@@ -89,7 +89,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
   if (!validId) {
     return <div className={FLOW}><PageHeader title="相关资料" /><ErrorNotice title="这个链接打不开">{error}</ErrorNotice>
-      <Button variant="secondary" asChild><Link href="/research/history">回到准备记录</Link></Button></div>;
+      <Button variant="secondary" asChild><Link href="/research/history">回到面试准备</Link></Button></div>;
   }
 
   const groups = report ? groupSources(report) : [];

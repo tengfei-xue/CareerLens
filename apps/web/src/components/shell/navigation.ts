@@ -8,9 +8,9 @@ export const NAV_GROUPS = [
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
   ] },
   { label: "准备与练习", items: [
-    { href: "/diagnostics", label: "岗位匹配", icon: "search" },
+    { href: "/diagnostics", label: "岗位分析", icon: "search" },
     { href: "/sources", label: "资料库", icon: "folder" },
-    { href: "/research/history", label: "准备记录", icon: "briefcase" },
+    { href: "/research/history", label: "面试准备", icon: "briefcase" },
     { href: "/preparation", label: "每日练习", icon: "clock" },
   ] },
   { label: "结果", items: [

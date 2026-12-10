@@ -165,7 +165,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     let active = true;
     if (!validId) {
       setBusy(false);
-      setError("链接里的任务编号不完整。请从准备记录列表重新打开这项任务。");
+      setError("链接里的任务编号不完整。请从面试准备列表重新打开这项任务。");
       return;
     }
     saveSessionTaskId(validId);
@@ -201,7 +201,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       <div className={FLOW}>
         <PageHeader title="任务进度" />
         <ErrorNotice title="这个任务链接打不开">{error}</ErrorNotice>
-        <Button variant="secondary" asChild><Link href="/research/history">回到准备记录</Link></Button>
+        <Button variant="secondary" asChild><Link href="/research/history">回到面试准备</Link></Button>
       </div>
     );
   }

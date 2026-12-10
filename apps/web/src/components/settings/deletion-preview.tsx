@@ -121,7 +121,7 @@ export default function DeletionPreview() {
           <div><dt>偏好与经历库</dt><dd>{preview.counts.preferences} 份偏好设置；{preview.memory_availability === "installed" ? `${preview.counts.memories} 条记忆` : "经历库尚未启用"}。</dd></div>
         </dl>
         <h3 className="mt-5 mb-3 text-14 font-(--weight-section)">删除前需要处理</h3>
-        {preview.blockers.length ? <><ul className="m-0 pl-5 text-13 leading-(--line-prose) text-ink-secondary">{preview.blockers.map((code) => <li key={code}>{BLOCKER_MESSAGES[code]}</li>)}</ul><p className={PROSE}><Link href="/research/history">查看准备记录 →</Link></p></> : <p className={PROSE}>本次查询未发现进行中的任务、后台处理、待确认用量或待核对文件。实际删除前仍需再次检查。</p>}
+        {preview.blockers.length ? <><ul className="m-0 pl-5 text-13 leading-(--line-prose) text-ink-secondary">{preview.blockers.map((code) => <li key={code}>{BLOCKER_MESSAGES[code]}</li>)}</ul><p className={PROSE}><Link href="/research/history">查看面试准备 →</Link></p></> : <p className={PROSE}>本次查询未发现进行中的任务、后台处理、待确认用量或待核对文件。实际删除前仍需再次检查。</p>}
         <h3 className="mt-5 mb-3 text-14 font-(--weight-section)">不在本次范围内</h3>
         <p className={PROSE}>共享资料原文件与索引、其他成员的数据、本浏览器记录、已经下载的导出文件、外部服务留存和备份。查询不代表这些副本已被清理。</p>
         {preview.blockers.length === 0 && !retryRequestId ? <div className={DATA_ACTION + " " + RULE}>
@@ -145,7 +145,7 @@ export default function DeletionPreview() {
         <div className="row">
           <Button variant="secondary" onClick={() => void erase()}>使用原请求重试</Button>
         </div>
-        <p><Link href="/research/history">查看并处理准备记录 →</Link></p>
+        <p><Link href="/research/history">查看并处理面试准备 →</Link></p>
       </div> : null}
     </div> : null}
     <ConfirmDialog open={confirmed} title="确认删除本工作区个人数据？" confirmLabel="永久删除个人数据" danger busy={deleting} confirmDisabled={!acknowledged} onClose={() => setConfirmed(false)} onConfirm={() => void erase()}>

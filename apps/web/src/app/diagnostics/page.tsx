@@ -57,7 +57,7 @@ export default function DiagnosticsPage() {
   const history = [...items].sort((a, b) => Number(a.state === "executed") - Number(b.state === "executed"));
   const historyVisible = expanded ? history : history.slice(0, PREVIEW_ROWS);
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
-    <PageHeader title="岗位匹配"
+    <PageHeader title="岗位分析"
       stats={data ? [
         { label: "分析记录", value: items.length, hint: "条" },
         { label: "进行中", value: pending, hint: "条" },

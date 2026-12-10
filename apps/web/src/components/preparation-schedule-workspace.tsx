@@ -579,7 +579,7 @@ export default function PreparationScheduleWorkspace() {
           config ? (
             <div className="flex flex-wrap items-center gap-2">
               {queueItems.length ? (
-                <Button variant="secondary" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                <Button variant="quiet" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
                   {roleLoading ? "正在核对岗位…" : "自动排进本周"}
                 </Button>
               ) : null}
@@ -996,7 +996,7 @@ export default function PreparationScheduleWorkspace() {
                               {weekBoard.map(({ day, entries, suggested }) => {
                                 const dayMinutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
-                                  <li key={day.key} className={`grid min-w-0 grid-cols-[132px_minmax(0,1fr)] items-baseline gap-x-4 px-3 py-3 [&+&]:border-t [&+&]:border-line-quiet ${day.isToday ? "bg-action-tint" : ""}`}>
+                                  <li key={day.key} className={`grid min-w-0 grid-cols-[132px_minmax(0,1fr)] items-baseline gap-x-4 px-3 py-3 [&+&]:border-t [&+&]:border-line ${day.isToday ? "bg-action-tint" : ""}`}>
                                     <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap pt-0.5">
                                       <span className={`text-13 font-(--weight-control) ${day.isToday ? "text-action-text" : "text-ink"}`}>周{day.label}</span>
                                       <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>

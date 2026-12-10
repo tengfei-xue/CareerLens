@@ -307,7 +307,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
       {resultsOnly && roleSummary.length ? (
-        <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line-quiet pb-3">
+        <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line pb-3">
           <span className="mr-1 text-12 text-ink-muted">按岗位查看</span>
           {roleSummary.map((entry) => (
             <Link
@@ -336,7 +336,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             const href = latest.report_available
               ? taskLink(`/research/${latest.task_id}/report`)
               : taskLink(`/research/${latest.task_id}`);
-            return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
+            return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line last:border-b-0 hover:bg-surface-row">
               <div className="grid min-w-0 content-start gap-3 px-5 py-4">
                 <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
                   <div className="min-w-0 flex-1">
@@ -400,7 +400,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           const actionLabel = latest.report_available
             ? "查看报告"
             : latest.status === "failed" ? "中断与恢复" : "任务详情";
-          return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
+          return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line last:border-b-0 hover:bg-surface-row">
           <div className="grid min-w-0 content-start gap-3 px-5 py-4">
             <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
               <div className="min-w-0 flex-1">

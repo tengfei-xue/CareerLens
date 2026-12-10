@@ -201,7 +201,7 @@ export default function OverviewPage() {
             <div className="h-1 bg-action" aria-hidden="true" />
             <div className="flex items-baseline justify-between gap-4 px-5 pt-5 pb-2">
               <div className="min-w-0">
-                <h2 className="m-0 text-24 leading-[1.25] font-(--weight-title) tracking-[-0.025em] text-ink">今天的练习</h2>
+                <h2 className="m-0 text-20 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink">今天的练习</h2>
                 {schedule ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">{todayItems.length ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` : "今天没有安排练习"}</p> : null}
               </div>
               <Link className={quietLink} href="/preparation">打开每日练习</Link>
@@ -239,7 +239,7 @@ export default function OverviewPage() {
           </div>
 
           <aside className="flex min-w-0 flex-col gap-6">
-            <section className="min-w-0 border-t-2 border-t-ink pt-3" aria-labelledby="recent-reports-title">
+            <section className="min-w-0 border-t border-line pt-3" aria-labelledby="recent-reports-title">
               <div className="flex items-baseline justify-between gap-4 pb-1">
                 <h2 id="recent-reports-title" className="m-0 text-14 font-(--weight-section) text-ink">最近生成的报告</h2>
                 <Link className={quietLink} href="/results">全部报告</Link>
@@ -250,7 +250,7 @@ export default function OverviewPage() {
                     const latest = group.rows[0]!;
                     return (
                       <li key={group.goal} className="border-b border-line-quiet last:border-b-0">
-                        <Link className="flex min-w-0 items-start gap-x-3 py-3 no-underline hover:text-action" href={`/research/${latest.task_id}/report`}>
+                        <Link className="-mx-2 flex min-w-0 items-start gap-x-3 rounded-[6px] px-2 py-3 no-underline hover:bg-surface-row hover:text-action" href={`/research/${latest.task_id}/report`}>
                           <span className="min-w-0 flex-1">
                             <span className="block text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
                             <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
@@ -264,7 +264,7 @@ export default function OverviewPage() {
                   })}
                 </ul>
               ) : <p className="m-0 py-4 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
-              <div className="mt-3 border-t border-line-quiet pt-3">
+              <div className="mt-4 border-t border-line pt-4">
                 <h2 className="m-0 text-12 font-(--weight-section) text-ink-muted">接下来</h2>
                 <div className="mt-1 grid gap-0.5">
                 <Link className="flex min-w-0 items-baseline justify-between gap-4 py-1.5 text-13 text-ink-secondary no-underline hover:text-action" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>

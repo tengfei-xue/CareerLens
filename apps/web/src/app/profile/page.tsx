@@ -186,20 +186,20 @@ export default function ProfilePage({ searchParams }: {
                   </div>
                   {list.length === 0
                     ? <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-muted">还没有{group.label}。</p>
-                    : <div className="flex min-w-0 flex-col">{list.map((item) => <article className="min-w-0 border-b border-line-quiet py-3 last:border-b-0" key={item.id}>
+                    : <div className="flex min-w-0 flex-col">{list.map((item) => <article className="min-w-0 border-b border-line py-4 last:border-b-0" key={item.id}>
                       <div className="flex min-w-0 items-baseline justify-between gap-4">
                         <div className="min-w-0">
                           <h4 className="m-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{item.title || "未命名经历"}</h4>
                           <p className="mt-0.5 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p>
                         </div>
                         <div className="flex flex-none items-center gap-1">
-                          <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(item, group.id)}>编辑</Button>
-                          <Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item, group.id)}>删除</Button>
+                          <Button variant="secondary" size="sm" type="button" onClick={() => editEntry(item, group.id)}>编辑</Button>
+                          <Button variant="destructive" size="sm" type="button" onClick={() => removeEntry(item, group.id)}>删除</Button>
                         </div>
                       </div>
                       <div className="m-0 mt-1.5 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
                         {(item.description || "尚未填写经历描述").split("\n").filter((line) => line.trim()).map((line, index) =>
-                          <p key={index} className={`m-0 ${/^[0〇①-⑳]/.test(line.trim()) || /^[0-9]+[.、]/.test(line.trim()) ? "mt-1.5" : ""}`}>{line.trim()}</p>)}
+                          <p key={index} className={`m-0 ${index > 0 ? "mt-1.5" : ""}`}>{line.trim()}</p>)}
                       </div>
                     </article>)}</div>}
                 </section>;

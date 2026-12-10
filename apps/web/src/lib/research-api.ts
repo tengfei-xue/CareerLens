@@ -677,7 +677,7 @@ export type PreparationBinding = {
   draft_id: string; draft_digest: string;
   role_id: string; role_revision: number;
   profile_version_id: string; profile_revision: number;
-  deliverables: PreparationDeliverable[]; time_budget_seconds: 600 | 1200;
+  deliverables: PreparationDeliverable[]; time_budget_seconds: 600 | 1200 | 1800;
   source_version_ids: string[];
   background_fragments_total?: number;
 };
@@ -701,7 +701,7 @@ function strings(value: unknown, min: number, max: number, length: number): stri
 function budget(value: unknown): PlanBudget {
   const b = record(value);
   return { max_rounds: integer(b.max_rounds, 1, 1), max_results: integer(b.max_results, 1, 10),
-    timeout_seconds: integer(b.timeout_seconds, 1, 1200) };
+    timeout_seconds: integer(b.timeout_seconds, 1, 1800) };
 }
 function planContent(value: unknown): PlanContent {
   const c = record(value);
@@ -749,7 +749,7 @@ function preparationBinding(value: unknown, request: ProfileInput, plan: PlanRev
   if (p.retrieval_strategy !== "published-keyword-v1" ||
       !string(p.draft_id) || !UUID.test(p.draft_id) || !string(p.role_id) || !UUID.test(p.role_id) ||
       !string(p.profile_version_id) || !UUID.test(p.profile_version_id) ||
-      (p.time_budget_seconds !== 600 && p.time_budget_seconds !== 1200) ||
+      (p.time_budget_seconds !== 600 && p.time_budget_seconds !== 1200 && p.time_budget_seconds !== 1800) ||
       !Array.isArray(p.deliverables) || p.deliverables.length < 1 || p.deliverables.length > 3 ||
       !p.deliverables.every((item) => ["gap_report", "skill_recommendations", "interview_checklist"].includes(item)) ||
       new Set(p.deliverables).size !== p.deliverables.length) throw new Error("Invalid response");

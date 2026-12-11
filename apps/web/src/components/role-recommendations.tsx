@@ -113,6 +113,8 @@ export default function RoleRecommendations({
   const [nowcoderError, setNowcoderError] = useState<string | null>(null);
   const [nowcoderLoading, setNowcoderLoading] = useState(false);
   const [nowcoderRefresh, setNowcoderRefresh] = useState(0);
+  const [checkingProgress, setCheckingProgress] = useState(false);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [showAllNowcoder, setShowAllNowcoder] = useState(false);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
@@ -150,6 +152,7 @@ export default function RoleRecommendations({
       const startedAt = Date.now();
       const first = await fetchJobDiscoveryRun(runId);
       setRun(first);
+      if (active) setCheckedAt(new Date());
       if (!["queued", "running"].includes(first.status)) {
         const latest = await fetchJobDiscovery();
         if (active) setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
@@ -162,6 +165,7 @@ export default function RoleRecommendations({
         if (!active) return;
         const run = await fetchJobDiscoveryRun(runId);
         setRun(run);
+        if (active) setCheckedAt(new Date());
         if (!["queued", "running"].includes(run.status)) {
           const latest = await fetchJobDiscovery();
           if (active) setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
@@ -178,11 +182,13 @@ export default function RoleRecommendations({
         setCanPreview(snapshot.comparison_available === true);
         const platform = snapshot.platforms.find((item) => item.platform === "nowcoder") ?? null;
         setNowcoder(platform);
+        if (active) setCheckedAt(new Date());
         const latest = platform?.latest_run ?? null;
         if (latest && ["queued", "running"].includes(latest.status)) {
           // Keep the toolbar usable while the worker runs: the poll loop can last
           // minutes, so it must not hold the loading state that disables the button.
           setNowcoderLoading(false);
+          setCheckingProgress(true);
           void poll(latest.id);
           return;
         }
@@ -205,6 +211,7 @@ export default function RoleRecommendations({
             const latest = await fetchJobDiscovery();
             const platform = latest.platforms.find((item) => item.platform === "nowcoder") ?? null;
             if (active) setNowcoder(platform);
+            if (active) setCheckedAt(new Date());
             if (active && platform?.latest_run && ["queued", "running"].includes(platform.latest_run.status)) {
               setNowcoderLoading(false);
               await poll(platform.latest_run.id);
@@ -214,7 +221,7 @@ export default function RoleRecommendations({
         }
         if (active) setNowcoderError("暂时无法读取牛客岗位状态。已保存的岗位仍可使用，你也可以稍后重试或手动添加岗位。");
       } finally {
-        if (active) setNowcoderLoading(false);
+        if (active) { setNowcoderLoading(false); setCheckingProgress(false); }
       }
     }
     void load();
@@ -360,8 +367,12 @@ export default function RoleRecommendations({
             <span className={`size-1.5 rounded-full ${nowcoderLoading || currentRunActive ? "animate-pulse bg-action" : nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
             {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
           </span>
-          <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading} onClick={() => setNowcoderRefresh((value) => value + 1)}>
-            {nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
+          <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || checkingProgress} onClick={() => {
+            if (!currentRunActive) { setNowcoderError(null); setNowcoder((current) => current ? { ...current, latest_run: null } : current); }
+            setCheckedAt(null);
+            setNowcoderRefresh((value) => value + 1);
+          }}>
+            {checkingProgress ? "正在核对…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
           </Button>
         </>} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
@@ -375,8 +386,9 @@ export default function RoleRecommendations({
         <span className="font-(--weight-control) text-ink">{latestRun.status === "queued" ? "已排队" : "正在查找新岗位"}</span>
         <span>{latestRun.status === "queued"
           ? "轮到后会自动开始，下面先显示上次成功查找的结果。"
-          : `已核对 ${latestRun.scanned_count} 个，暂未命中新岗位。受平台限速，完成后自动更新。`}</span>
-        {!nowcoderLoading ? <span className="text-ink-muted">可点“检查进度”手动刷新。</span> : null}
+          : `已核对 ${latestRun.scanned_count} 个，命中 ${latestRun.discovered_count} 个。受平台限速，完成后自动更新。`}</span>
+        {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">进度已核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> :
+          !nowcoderLoading && !checkingProgress ? <span className="text-ink-muted">可点“检查进度”手动刷新。</span> : null}
       </p> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (

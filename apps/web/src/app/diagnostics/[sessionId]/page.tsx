@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import { Button } from "../../../components/ui/shadcn/button";
 import { SelectField, TextAreaField } from "../../../components/ui/form";
 import PageHeader, { Panel } from "../../../components/ui/page-header";
@@ -89,7 +88,6 @@ function plainText(text: string) {
 const ITEM = "min-w-0 border-t border-line-quiet py-4 first:border-t-0 first:pt-4";
 const ITEM_HEAD = "flex flex-wrap items-start justify-between gap-x-4 gap-y-2";
 const QUOTE = "my-3 border-l-2 border-l-line-strong pl-4 text-13 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]";
-const TRACE = "m-0 max-w-[72ch] text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]";
 const PROSE = "m-0 max-w-[72ch] text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]";
 const UNKNOWN = "m-0 border-l-2 border-l-ink-muted pl-3 text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]";
 const EVIDENCE_LIST = "m-0 mt-2 list-disc pl-5 text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]";
@@ -151,16 +149,15 @@ export default function DiagnosticSessionPage() {
   const evidence = new Map((result?.personal_evidence ?? []).map(e => [e.evidence_id, e.fact_id]));
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
     <PageHeader
-      eyebrow={<Link className="text-ink-muted no-underline hover:text-action" href="/diagnostics">返回岗位分析</Link>}
       title={session.snapshot.request.job.title}
-      stats={[{ label: "抽取情况", value: `已识别 ${session.review.requirements.length} 条岗位要求，逐条可核对原文位置` }]}
+      stats={[{ label: "岗位要求", value: session.review.requirements.length, hint: "项" }]}
       actions={<>
         <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} />
         {stale ? <Button variant="secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</Button> : null}
         {forwardAction}
       </>} />
     {error ? <ErrorNotice title="操作未完成">{error}</ErrorNotice> : null}
-    {!result && <Panel title="岗位要求" caption="逐项核对岗位原文、类别和优先级。可修正或排除不相关项，确认后生成分析。" bodyFull>
+    {!result && <Panel title="岗位要求" caption="可修正或排除不相关的项，确认后生成分析。" bodyFull>
       {session.review.requirements.map((req) => { const value = { ...req, ...edits[req.requirement_id] };
         return <article className={ITEM} id={req.requirement_id} key={req.requirement_id}>
           <div className={ITEM_HEAD}>
@@ -168,11 +165,7 @@ export default function DiagnosticSessionPage() {
             {req.extraction_status !== "extracted" ? <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : "待分类"} tone="amber" /> : null}
           </div>
           {req.job_evidence.quote.trim() !== value.normalized_text.trim() ? <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote> : null}
-          <details className={"mt-4 " + DISCLOSURE}>
-            <summary>定位信息</summary>
-            <p className={TRACE}>来自岗位原文第 {req.job_evidence.line_start} 行 · 条目编号 <span className="font-mono">{req.requirement_id}</span></p>
-          </details>
-          <details className={"mt-2 " + DISCLOSURE}>
+          <details className={"mt-3 " + DISCLOSURE}>
             <summary>修改此项</summary>
           <fieldset disabled={!editable || busy || stale} className={EDIT}>
             <TextAreaField id={req.requirement_id + "-text"} label="审阅后的要求" maxLength={500} value={value.normalized_text} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], normalized_text: e.target.value } }))} />
@@ -208,10 +201,6 @@ export default function DiagnosticSessionPage() {
               <StatusLabel label={position.label} tone={position.tone} />
             </div>
             {req.job_evidence.quote.trim() !== req.normalized_text.trim() ? <blockquote className="m-0 mt-3 border-l-2 border-l-line-strong pl-3 text-12 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]" id={req.job_evidence.evidence_id}>{req.job_evidence.quote}</blockquote> : <span className="hidden" id={req.job_evidence.evidence_id} />}
-            <details className={"mt-4 " + DISCLOSURE}>
-              <summary>定位信息</summary>
-              <p className={TRACE}>来自岗位原文第 {req.job_evidence.line_start} 行 · 条目编号 <span className="font-mono">{req.requirement_id}</span></p>
-            </details>
             {assessment ? <div className="mt-3 grid gap-1.5">
               <p className="m-0 flex flex-wrap items-baseline gap-x-3 text-13 text-ink">
                 <strong className="font-(--weight-control)">{relations[assessment.relation] ?? assessment.relation}</strong>

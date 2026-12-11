@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "../../../components/research/task-history-link";
-import ModelPlanView from "../../../lib/model-plan-view";
 import TaskNotice from "../../../lib/task-notice";
 import { fetchTaskProgress, isTerminalStatus } from "../../../lib/task-polling";
 import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
@@ -214,7 +213,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     headline: "方案等待你确认", detail: "审阅当前方案，明确确认后才会开始执行。" } : questionsPending ? { ...summarizeStatus(status.status),
       headline: "等待你补充相关经历", detail: "完成下方问题后继续准备；也可以先保存草稿，稍后回来填写。" } : summarizeStatus(status.status) : null;
   const stages = stagesFor(status, reportAvailable, currentPlan, questionsPending);
-  const showProgressFirst = status?.status === "running";
   const scope = (
     <Panel title="本次准备">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
@@ -223,9 +221,8 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         {plan ? <span className="text-ink-muted">{plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料 · 上限 {plan.snapshot.request.budget.max_results} 条结果 · {Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟</span> : null}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
-        {currentPlan !== "unknown" ? <Link className="inline-flex min-h-7 items-center text-action text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/plan`}>查看方案</Link> : null}
+        {currentPlan !== "unknown" && !needsDecision && !reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/plan`}>查看方案</Link> : null}
         {reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
-        <Link className="inline-flex min-h-7 items-center border-0 bg-none px-0 py-1 text-action text-12 font-semibold no-underline hover:underline" href="/research/new">设置另一项准备</Link>
       </div>
     </Panel>
   );
@@ -234,10 +231,9 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     <div className={FLOW}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 max-md:grid-cols-1 max-md:gap-3">
         <div>
-          <p className="m-0 mb-2 text-12 font-(--weight-control) text-ink-muted">进度</p>
           <h1 className="m-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em] [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
-          {summary ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
+          {summary && !reportAvailable ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
           {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}
@@ -275,7 +271,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <aside className="flex min-w-0 flex-col gap-5">
           {scope}
 
-          <section aria-labelledby="stage-heading" className="min-w-0 rounded-card bg-paper p-5">
+          {!terminal ? <section aria-labelledby="stage-heading" className="min-w-0 rounded-card bg-paper p-5">
             <div className="flex items-baseline justify-between gap-3 pb-1">
               <h2 id="stage-heading" className="m-0 text-13 font-(--weight-section) text-ink">执行阶段</h2>
             </div>
@@ -296,15 +292,8 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
                 );
               })}
             </ol>
-          </section>
-
-          {modelPlan ? (
-            <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3">
-              <summary>模型处理计划（只读）</summary>
-              <ModelPlanView plan={modelPlan} />
-            </details>
-          ) : null}
-          {planState === "error" ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">v2 模型计划暂不可用；任务状态读取保持独立。</p> : null}
+          </section> : null}
+          {planState === "error" ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">方案内容暂时读不到，任务进度不受影响。</p> : null}
 
           <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3">
             <summary>技术信息</summary>

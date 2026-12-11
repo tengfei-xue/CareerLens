@@ -108,8 +108,8 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <LibraryTabs roleId={roleScope} draftId={draftId} />
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-6">
         <Surface labelledBy="learning-discovery-heading">
-          <SurfaceHead id="learning-discovery-heading" title="查找资料"
-            note="按目标岗位的要求找公开学习资料：预览确认内容合适后收藏，新建面试准备时可以选用。" />
+          <SurfaceHead id="learning-discovery-heading" title="按岗位要求找资料"
+            note="预览确认内容合适后收藏，新建面试准备时可以选用。" />
           <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
         </Surface>
 
@@ -141,7 +141,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                 {filtered.map((row) => (
                   <li className="grid min-w-0 gap-1.5 border-b border-line-quiet py-3 last:border-b-0" key={row.key}>
                     <div className="grid min-w-0 gap-1">
-                      <span className="font-mono text-12 font-(--weight-control) text-ink [overflow-wrap:anywhere]" title={row.commit ? `固定提交 ${row.commit}` : undefined}>{row.file}</span>
+                      <span className="font-mono text-12 font-(--weight-control) text-ink [overflow-wrap:anywhere]">{row.file}</span>
                       <span className="text-12 text-ink-muted [overflow-wrap:anywhere]">{row.chunks} 处引用</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4">

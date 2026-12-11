@@ -72,7 +72,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   const [hiddenUrls, setHiddenUrls] = useState<ReadonlySet<string>>(() => new Set());
   const [lastDismissed, setLastDismissed] = useState<{ url: string; title: string } | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
-  const [showAllItems, setShowAllItems] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const automaticController = useRef<AbortController | null>(null);
   const dismissalController = useRef<AbortController | null>(null);
@@ -106,7 +105,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     closePreview();
     setLastDismissed(null);
     setContext(null); setResults(null); setTopic(""); setError(""); setNotice("");
-    setShowAllItems(false);
     setLoading(Boolean(roleId));
     if (roleId) void fetchLearningContext(roleId, request.signal).then((value) => {
       if (!request.signal.aborted) { setContext(value); setTopic(value.topics[0] ?? ""); }
@@ -141,8 +139,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
   const shownAutomatically = Boolean(!matchingResults && automaticResult &&
     (!searchedResult || Date.parse(automaticResult.checked_at) > Date.parse(searchedResult.checked_at)));
   const displayedResults = shownAutomatically ? automaticResult : searchedResult;
-  const allVisibleItems = displayedResults?.items.filter((item) => !hiddenUrls.has(item.url.toLowerCase())) ?? [];
-  const visibleItems = showAllItems ? allVisibleItems : allVisibleItems.slice(0, 5);
+  const visibleItems = displayedResults?.items.filter((item) => !hiddenUrls.has(item.url.toLowerCase())) ?? [];
   const displayedTopicReason = displayedResults && learningResultsMatchContext(displayedResults, currentContext, topic)
     ? context?.topic_reasons?.[displayedResults.topic]
     : undefined;
@@ -162,7 +159,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     setLastDismissed(null);
     const request = new AbortController(); controller.current = request;
     setLoading(true); setError(""); setNotice("");
-    setShowAllItems(false);
     try {
       const value = await discoverLearningResources(currentContext.role_id, topic, request.signal);
       if (!request.signal.aborted && learningResultsMatchContext(value, currentContext, topic)) setResults(value);
@@ -311,10 +307,10 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     {displayedResults ? <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-4 pb-2.5 max-md:flex-col max-md:items-start max-md:gap-1"><h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
-      {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>
+      {displayedTopicReason?.background_status === "not_mentioned" || displayedResults.incomplete ? <p className={NOTE}>
         {displayedTopicReason?.background_status === "not_mentioned"
-          ? `“${displayedResults.topic}”出现在目标岗位要求里，个人背景中还没有写到；资料里没提到不代表你不会。`
-          : displayedTopicReason ? `“${displayedResults.topic}”既出现在目标岗位要求里，也写在你的个人背景中。` : ""}
+          ? `“${displayedResults.topic}”出现在目标岗位要求里，个人背景中还没有写到。`
+          : ""}
         {displayedResults.incomplete ? " 来源仅返回了部分匹配结果，你可以稍后重新查找。" : ""}
       </p> : null}
       {shownAutomatically && automatic?.status === "unavailable" ? <p className={NOTE}>自动检查暂时不可用，以下保留上次完整结果。</p> : null}
@@ -329,7 +325,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
           <span className="mt-1 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
         </div><div className={RESOURCE_ACTIONS}>
           <Button variant="secondary" size="sm" type="button" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览</Button>
-          <Button size="sm" type="button" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
+          <Button variant={item.saved ? "secondary" : "default"} size="sm" type="button" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
             {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "收藏"}</Button>
           <Button variant="quiet" size="sm" type="button" disabled={saving !== null || dismissing !== null}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
@@ -337,7 +333,6 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
             {dismissing === item.url ? "隐藏中…" : "忽略"}</Button>
         </div></li>)}
       </ul>}
-      {!showAllItems && allVisibleItems.length > visibleItems.length ? <Button variant="link" type="button" className={LINK_ACTION + " mt-3"} onClick={() => setShowAllItems(true)}>查看全部 {allVisibleItems.length} 项资料</Button> : null}
     </div> : null}
     <SideDrawer open={preview !== null} title="README 预览" caption={preview?.item.title}
       labelledBy="learning-preview-title" onClose={closePreview} wide

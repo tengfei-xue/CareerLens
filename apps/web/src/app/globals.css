@@ -1,9 +1,127 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../styles/tokens.css";
-@import "../styles/primitives.css" layer(components);
-@import "../styles/base.css" layer(base);
-@import "../styles/layout.css" layer(components);
-@import "../styles/components.css" layer(components);
-@import "../styles/pages.css" layer(components);
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+    background: var(--canvas);
+  }
+
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-14);
+    line-height: var(--line-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--action-tint-strong);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  p,
+  ul,
+  ol,
+  dl,
+  figure,
+  blockquote,
+  pre,
+  table {
+    margin: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: var(--weight-section);
+    line-height: var(--line-heading);
+  }
+
+  ul,
+  ol {
+    padding-left: var(--space-5);
+  }
+
+  li {
+    margin: 0;
+  }
+
+  /* 折叠面板的内容显示由 details 自身控制，需压过 utilities 层的 display 类。 */
+  details:not([open]) > *:not(summary) {
+    display: none !important;
+  }
+
+  a {
+    color: var(--action);
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--action-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  img,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  svg {
+    flex: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 767px) {
+  a {
+    color: var(--action-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+}
 

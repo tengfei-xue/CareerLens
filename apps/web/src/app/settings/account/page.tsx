@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/shadcn/button";
 import { Surface, SurfaceHead } from "../../../components/ui/page-header";
@@ -12,7 +11,6 @@ import { fetchOperationsAccess, OperationsApiError } from "../../../lib/operatio
 
 const SECTION = "py-0";
 const DATA_USE = "m-0 grid [&>div]:grid [&>div]:grid-cols-[minmax(0,160px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-1 [&>div]:border-b [&>div]:border-line-quiet [&>div]:py-2.5 [&>div]:last:border-b-0 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] [&_dt]:text-13 [&_dt]:font-(--weight-control) [&_dt]:text-ink-muted [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-[1.6] [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
-const RELATED = "flex min-w-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 pt-4";
 
 type AccountState = "loading" | "oidc" | "controlled_local" | "signed_out" | "unassigned" | "unavailable";
 
@@ -89,36 +87,8 @@ export default function AccountSecurityPage() {
               }</dd></div>
               <div><dt>可访问范围</dt><dd>仅当前工作区。其他工作区的背景、岗位与任务不可见。</dd></div>
             </dl>
-            <div className="mt-5 border-t border-line-quiet pt-4">
-              <p className="m-0 max-w-[62ch] text-13 leading-(--line-prose) text-ink-secondary">保存背景或偏好不代表同意把资料发送给模型；每次准备开始前都需要确认处理范围。</p>
-            </div>
           </section>
         </Surface>
-        <Surface labelledBy="workspace-heading">
-          <SurfaceHead id="workspace-heading" title="工作区里有什么" />
-          <section className={SECTION}>
-            <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
-            {[
-              { label: "个人背景", detail: "经历、技能与求职方向", href: "/profile" },
-              { label: "目标岗位", detail: "已保存的岗位与匹配结果", href: "/roles" },
-              { label: "面试准备与报告", detail: "方案、执行记录与报告", href: "/research/history" },
-              { label: "资料与经历库", detail: "收藏、笔记与已保存的经历", href: "/sources" },
-            ].map((item) => (
-              <Link key={item.href} href={item.href} className="group flex min-w-0 flex-col gap-1 border-b border-line-quiet pb-4 no-underline">
-                <span className="text-14 font-(--weight-control) text-ink group-hover:text-action">{item.label}</span>
-                <span className="text-12 text-ink-muted">{item.detail}</span>
-              </Link>
-            ))}
-            </div>
-          </section>
-        </Surface>
-        <footer className={RELATED}>
-          <span className="text-12 text-ink-muted">相关设置</span>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline underline-offset-3 hover:text-action hover:underline" href="/settings/privacy">数据与隐私</Link>
-            <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline underline-offset-3 hover:text-action hover:underline" href="/settings">使用偏好</Link>
-          </div>
-        </footer>
       </>
     ) : null}
   </div>

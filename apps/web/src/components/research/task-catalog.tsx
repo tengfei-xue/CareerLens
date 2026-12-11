@@ -77,7 +77,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
       {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
           <Link className="min-w-0 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
-          {draft.count > 1 ? <span className="flex-none text-12 tabular-nums text-ink-muted">{draft.count} 份</span> : null}
+          {draft.count > 1 ? <span className="flex-none text-12 tabular-nums text-ink-muted">{draft.count} 份草稿</span> : null}
         </div>
         <time className="flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</time>
         <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
@@ -330,7 +330,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <div className="flex flex-none items-center gap-4">
                     <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.completed_at, timezone)}</time>
                     <Button variant="secondary" size="sm" asChild>
-                      <Link href={href}>{latest.report_available ? "阅读报告" : "任务详情"}</Link>
+                      <Link href={href}>{latest.report_available ? "阅读报告" : latest.status === "waiting_user" ? "继续确认" : latest.status === "queued" || latest.status === "running" ? "查看进度" : "查看详情"}</Link>
                     </Button>
                   </div>
                 </div>
@@ -349,7 +349,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       return next;
                     })}>
                     <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    {open ? "收起更早的报告" : `展开其余 ${group.length - 1} 份`}
+                    {open ? "收起" : `查看更早的 ${group.length - 1} 份报告`}
                   </button>
                   {open ? <ul className="m-0 list-none px-5 pb-2">
                     {group.slice(1).map((row) => {
@@ -379,7 +379,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               : taskLink(`/research/${latest.task_id}`);
           const actionLabel = latest.report_available
             ? "查看报告"
-            : latest.status === "failed" ? "中断与恢复" : "任务详情";
+            : latest.status === "waiting_user" ? "继续确认"
+            : latest.status === "queued" || latest.status === "running" ? "查看进度"
+            : latest.status === "failed" ? "查看中断原因" : "查看详情";
           return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
           <div className="grid min-w-0 content-start gap-3 px-5 py-4">
             <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
@@ -388,7 +390,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
                   {title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
                   <StatusLabel value={latest.status} />
-                  {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">{group.length} 次准备</span> : null}
+                  {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 次</span> : null}
                 </div>
                 <GoalLine goal={latest.goal} title={title} />
               </div>
@@ -409,7 +411,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   return next;
                 })}>
                 <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                {open ? "收起更早的记录" : `展开其余 ${group.length - 1} 条`}
+                {open ? "收起" : `查看更早的 ${group.length - 1} 次`}
               </button>
               {open ? <ul className="m-0 list-none px-5 pb-2">
                 {group.slice(1).map((row) => {
@@ -420,7 +422,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
                     <StatusLabel value={row.status} />
                     <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
-                    <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                    <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>查看</Link>
                   </li>;
                 })}
               </ul> : null}
@@ -438,12 +440,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             if (hiddenTasks > 0) setExpanded(true);
             else if (cursor) void load(cursor);
           }}>
-            {loading ? "正在加载…"
-              : cursor && hiddenTasks > 0
-                ? "显示更多目标"
-                : cursor
-                  ? "加载更早的目标"
-                  : `显示其余 ${hiddenTasks} 条`}
+            {loading ? "正在加载…" : hiddenTasks > 0 ? `显示其余 ${hiddenTasks} 个岗位的准备` : "加载更早的记录"}
           </button>
         </div> : null}
       </Surface>

@@ -1,4 +1,4 @@
-const STEPS = ["设置产出与时间", "确认方案", "开始执行"];
+const STEPS = ["选择内容与时长", "确认方案", "开始准备"];
 
 export default function PreparationSteps({ current, compact = false }: { current: 1 | 2 | 3; compact?: boolean }) {
   return (
@@ -18,7 +18,7 @@ export default function PreparationSteps({ current, compact = false }: { current
                 aria-hidden="true"
                 className={`grid size-4 flex-none place-items-center rounded-full text-10 tabular-nums ${active ? "bg-action text-paper" : done ? "bg-action-tint text-action" : "bg-surface-muted text-ink-muted"}`}
               >
-                {done ? "✓" : step}
+                {step}
               </span>
               <span className={`truncate text-12 ${active ? "font-(--weight-section) text-ink" : done ? "text-ink-secondary" : "text-ink-muted"}`}>
                 {label}

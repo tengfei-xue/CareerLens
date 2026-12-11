@@ -21,10 +21,9 @@ import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContex
 const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-4 *:min-w-0";
 const FIELDSET = "m-0 min-w-0 border-0 p-0 disabled:opacity-60";
 const LEGEND = "flex items-baseline gap-2 p-0 text-14 font-(--weight-section) text-ink";
-const HINT = "mb-2 mt-0.5 text-12 leading-[1.55] text-ink-muted";
 const CHOICE_GRID = "mt-1 grid grid-cols-1";
 const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 border-b border-line-quiet px-0 py-3 last:border-b-0 has-checked:text-ink hover:bg-surface-row max-md:min-h-(--touch-min) max-md:items-center";
-const DURATION_CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 rounded-control px-3 py-2.5 has-checked:bg-action-tint hover:bg-surface-row max-md:min-h-(--touch-min) max-md:items-center";
+const DURATION_CHOICE = "flex min-w-0 cursor-pointer items-center gap-3 rounded-control px-3 py-2.5 has-checked:bg-action-tint hover:bg-surface-row max-md:min-h-(--touch-min)";
 const CHOICE_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5";
 const CHOICE_INPUT = "mt-0.5 size-4 flex-none accent-action";
 
@@ -33,9 +32,9 @@ function requestMessage(error: unknown): string {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，准备草案与选择已保存。请稍后重试生成方案。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。可以前往资料库查看可用于准备的内容，之后返回这份草案继续。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
-    if (error.code === "MEMORY_REUSE_DISABLED") return "记忆复用未开启。请清除本次记忆选择后重试，或前往经历库重新开启。";
-    if (error.code === "MEMORY_SELECTION_STALE") return "所选记忆已经更新、失效或过期，请重新选择或清除选择后重试。";
-    if (error.code === "MEMORY_SELECTION_BUDGET") return "所选记忆的内容超出本次输入上限，请减少选择后重试。";
+    if (error.code === "MEMORY_REUSE_DISABLED") return "经历库的自动带入已关闭。请清除本次经历选择后重试，或前往经历库重新开启。";
+    if (error.code === "MEMORY_SELECTION_STALE") return "所选经历已经更新、失效或过期，请重新选择或清除选择后重试。";
+    if (error.code === "MEMORY_SELECTION_BUDGET") return "所选经历的内容超出本次输入上限，请减少选择后重试。";
     if (error.status === 404) return "岗位或草案已不可用，请返回目标岗位重新选择。";
     if (error.status === 409) return "岗位、个人背景或草案版本已变化。请重新读取最新准备重点，原草案仍保留。";
     if (error.status === 422) return "这份设置暂时无法生成方案。草案和选择已保留，请检查后重试。";
@@ -147,7 +146,6 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     preparationRole,
     ...(receipt ? { preparationDraft: receipt.id } : {}),
   }) : "/profile";
-  const profileRevision = receipt?.snapshot.profile.revision ?? context?.profile.revision;
   const sourcesHref = role ? "/sources?" + new URLSearchParams({
     roleId: role.id, ...(receipt ? { draftId: receipt.id } : {}),
   }) : "/sources";
@@ -157,6 +155,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   })) : (context?.comparison.requirements ?? []).map((item, index) => ({
     ...item, selfReport: context?.decisions?.[index]?.status,
   }));
+  const pendingBackground = focus.some((item) => item.status !== "related_background" && !item.selfReport);
 
   function remember(choices: PreparationDeliverable[], seconds: 600 | 1200 | 1800, saved = receipt, refs = memory) {
     if (role) saveSetupDraft({ roleId: role.id, selected: choices, duration: seconds, identity: identity.current,
@@ -244,11 +243,6 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <Link href={`/roles/${encodeURIComponent(role.id)}`} className="min-w-0 text-14 leading-[1.4] font-(--weight-section) text-ink underline-offset-3 hover:text-action [overflow-wrap:anywhere]">{role.title}</Link>
         {role.company ? <span className="text-12 text-ink-muted">{role.company}</span> : null}
-        <span className="text-12 text-ink-muted">· 准备重点 {focus.length} 条</span>
-        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-12">
-          <Link href={profileHref} className="text-ink-secondary underline-offset-3 hover:text-action">查看个人背景</Link>
-          <Link href={sourcesHref} className="text-ink-secondary underline-offset-3 hover:text-action">岗位资料</Link>
-        </div>
       </div>
       <Surface labelledBy="setup-options-heading" className="flex min-w-0 flex-col">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -257,22 +251,22 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       </p> : null}
       <div className="grid min-w-0 max-w-[640px] gap-y-5">
       <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
-        <legend className={LEGEND}>需要哪些产出</legend><p className={HINT}>可多选，至少选择一项。</p>
+        <legend className={LEGEND}>需要准备的内容</legend>
         <div className={CHOICE_GRID}>{PREPARATION_OUTPUTS.map((item) => <label className={CHOICE} key={item.id}>
           <input className={CHOICE_INPUT} type="checkbox" checked={selected.includes(item.id)} onChange={() => changeDeliverable(item.id)} />
           <span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{item.title}</strong><small className="text-12 leading-[1.45] text-ink-muted">{item.detail}</small></span></label>)}</div>
-        {!selected.length ? <p className="m-0 mt-2 text-12 text-danger" role="alert">请至少选择一项产出。</p> : null}
+        {!selected.length ? <p className="m-0 mt-2 text-12 text-danger" role="alert">请至少选择一项内容。</p> : null}
       </fieldset>
       <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
-        <legend className={LEGEND}>本次任务时长上限</legend><p className={HINT}>单次任务的执行时间上限。</p>
+        <legend className={LEGEND}>本次任务时长上限</legend>
         <div className="mt-1 grid grid-cols-3 gap-2 max-md:grid-cols-1">{([600, 1200, 1800] as const).map((seconds) => <label className={DURATION_CHOICE} key={seconds}>
           <input className={CHOICE_INPUT} type="radio" name="duration" checked={duration === seconds} onChange={() => {
             durationChosen.current = true; identity.current = null; setDuration(seconds); setError(null); remember(selected, seconds, null);
-          }} /><span className={CHOICE_TEXT}><strong className="text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong><small className="text-12 leading-[1.45] text-ink-muted">{seconds === 600 ? "较短任务" : seconds === 1200 ? "较长任务" : "深度任务"}</small></span></label>)}</div>
+          }} /><strong className="text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong></label>)}</div>
         {preferenceWarning ? <p className="m-0 text-12 text-ink-muted" role="status">默认时长读取失败，请确认当前选择。</p> : null}
       </fieldset>
       </div>
-      {receipt ? memory.length > 0 ? <p className="m-0 text-12 text-ink-muted">本次草案选用了 {memory.length} 条经历库记录。</p> : null :
+      {receipt ? memory.length > 0 ? <p className="m-0 text-12 text-ink-muted">已带入 {memory.length} 条经历。</p> : null :
         <PreparationMemory value={memory} disabled={saving} onChange={(refs) => {
           identity.current = null; setMemory(refs); setError(null); remember(selected, duration, null, refs);
         }} />}
@@ -281,12 +275,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
           actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位资料</Link></Button> : null}>{error}</ErrorNotice> : null}
         {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。</p> : null}
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <span className="text-12 tabular-nums text-ink-muted">
-            已选 {selected.length} 项产出 · 时长上限 {duration / 60} 分钟
-          </span>
-          {stale ? <span className="text-12 text-warning">准备重点已更新，请先重新读取设置。</span> : null}
-        </div>
+        {stale ? <p className="m-0 text-12 text-warning">准备重点已更新，请先重新读取设置。</p> : null}
       </div>
       </Surface>
       </div>
@@ -309,7 +298,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
             ) : null}
           </li>)}
         </ul>
-        <p className="m-0 text-11 text-ink-muted">岗位版本 {role.revision} · 背景版本 {profileRevision}</p>
+        {pendingBackground ? <Link href={profileHref} className="mt-1 w-fit text-12 font-(--weight-control) text-action underline-offset-3 hover:text-action-hover hover:underline">补充个人背景</Link> : null}
       </aside>
       </div>
     </> : null}

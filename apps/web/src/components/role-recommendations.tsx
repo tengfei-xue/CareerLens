@@ -332,7 +332,6 @@ export default function RoleRecommendations({
           })()}
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" disabled={!selectedDirections.length || confirming} onClick={() => void confirmDirection()}>{confirming ? "正在确认…" : "确认并查找岗位"}</Button>
-            <Button variant="link" asChild><Link href="/profile">调整经历</Link></Button>
           </div>
           {confirmation ? <p className={confirmation.tone === "error" ? "m-0 text-12 text-danger" : "m-0 text-12 text-ink-secondary"} role={confirmation.tone === "error" ? "alert" : "status"}>{confirmation.message}</p> : null}
         </div>

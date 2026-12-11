@@ -440,7 +440,6 @@ function RolesWorkspace() {
             </span>
             {!cityEditing ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setCityDraft(citySelection); setCityEditing(true); setDirectionEditing(false); setCityError(null); }}>更改</Button> : null}
           </div>
-          <Button variant="link" size="sm" className="ml-auto" asChild><Link href="/profile">调整经历</Link></Button>
         </div>
         {directionEditing ? (
           <form className={PICK_PANEL} onSubmit={(event) => { event.preventDefault(); void saveDirectionChoice(); }}>

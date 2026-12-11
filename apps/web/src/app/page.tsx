@@ -266,10 +266,12 @@ export default function OverviewPage() {
                   </div>
                   <ol className="m-0 flex min-w-0 list-none items-stretch gap-1 p-0">
                     {weekDays.map((day) => (
-                      <li key={day.key} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}
-                        className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[8px] py-1.5 text-11 ${day.isToday ? "bg-action-tint text-action-text" : day.count ? "bg-surface-soft text-ink-secondary" : "text-ink-muted"}`}>
-                        <span>{day.isToday ? "今天" : `周${day.label}`}</span>
-                        <span className={`tabular-nums ${day.count ? "font-(--weight-control) text-ink" : ""}`}>{day.count ? `${day.count} 项` : "—"}</span>
+                      <li key={day.key} className="flex min-w-0 flex-1">
+                        <Link href={`/preparation?view=week&date=${day.key}`} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}，点击查看当天安排`}
+                          className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[8px] py-1.5 text-11 no-underline transition-colors hover:bg-surface-muted ${day.isToday ? "bg-action-tint text-action-text" : day.count ? "bg-surface-soft text-ink-secondary" : "text-ink-muted"}`}>
+                          <span>{day.isToday ? "今天" : `周${day.label}`}</span>
+                          <span className={`tabular-nums ${day.count ? "font-(--weight-control) text-ink" : ""}`}>{day.count ? `${day.count} 项` : "—"}</span>
+                        </Link>
                       </li>
                     ))}
                   </ol>

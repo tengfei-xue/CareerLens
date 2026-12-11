@@ -76,6 +76,7 @@ function availabilityProblem(value: Availability | null): string {
 export default function PreparationScheduleWorkspace() {
   const searchParams = useSearchParams();
   const requestedView = searchParams.get("view");
+  const requestedDate = searchParams.get("date");
   const roleId = searchParams.get("roleId")?.trim() || null;
   const requestVersion = useRef(0);
   const roleRequestVersion = useRef(0);
@@ -174,6 +175,15 @@ export default function PreparationScheduleWorkspace() {
       return () => window.clearTimeout(timer);
     }
   }, [requestedView]);
+  useEffect(() => {
+    if (requestedView === "week" && requestedDate && validDay(requestedDate) && plan) {
+      const weekStart = scheduleWeek(plan.today).start;
+      const offset = Math.round((Date.parse(requestedDate + "T00:00:00Z") - Date.parse(weekStart + "T00:00:00Z")) / (7 * 86400000));
+      setWeekOffset(Math.min(Math.max(offset, -8), 8));
+      const timer = window.setTimeout(() => document.getElementById("schedule-day-" + requestedDate)?.scrollIntoView({ block: "center" }), 300);
+      return () => window.clearTimeout(timer);
+    }
+  }, [requestedView, requestedDate, plan?.today]);
   function selectTab(value: ScheduleTab) {
     setTab(value);
     const url = new URL(window.location.href);
@@ -916,7 +926,7 @@ export default function PreparationScheduleWorkspace() {
                               {weekBoard.map(({ day, entries, suggested }) => {
                                 const dayMinutes = entries.reduce((sum, item) => sum + item.estimated_minutes, 0);
                                 return (
-                                  <li key={day.key} className={`grid min-w-0 grid-cols-[132px_minmax(0,1fr)] items-baseline gap-x-4 px-3 py-3 [&+&]:border-t [&+&]:border-line-quiet ${day.isToday ? "bg-action-tint" : ""}`}>
+                                  <li key={day.key} id={"schedule-day-" + day.key} className={`grid min-w-0 grid-cols-[132px_minmax(0,1fr)] items-baseline gap-x-4 px-3 py-3 [&+&]:border-t [&+&]:border-line-quiet ${day.isToday ? "bg-action-tint" : ""}`}>
                                     <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap pt-0.5">
                                       <span className={`text-13 font-(--weight-control) ${day.isToday ? "text-action-text" : "text-ink"}`}>周{day.label}</span>
                                       <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>

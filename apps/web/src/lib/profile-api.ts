@@ -9,7 +9,7 @@ export type ProfileEntry = {
 };
 
 export type PersonalProfile = {
-  basics: { city: string; target: string; summary: string };
+  basics: { city: string; target: string; summary: string; job_city: string };
   work: ProfileEntry[];
   projects: ProfileEntry[];
   learning: ProfileEntry[];
@@ -37,7 +37,7 @@ export class ProfileApiError extends Error {
 }
 
 export const EMPTY_PROFILE: PersonalProfile = {
-  basics: { city: "", target: "", summary: "" },
+  basics: { city: "", target: "", summary: "", job_city: "" },
   work: [],
   projects: [],
   learning: [],
@@ -131,6 +131,7 @@ function profile(value: unknown): PersonalProfile {
       city: cleanText(basics.city === undefined ? "" : text(basics.city)),
       target: cleanText(basics.target === undefined ? "" : text(basics.target)),
       summary: cleanText(basics.summary === undefined ? "" : text(basics.summary)),
+      job_city: cleanText(optionalText(basics.job_city)),
     },
     work: work.map(entry),
     projects: projects.map(entry),

@@ -354,7 +354,7 @@ export default function RoleRecommendations({
     {intent?.status === "confirmed" && target ? <div className="grid min-w-0">
     <Surface labelledBy="nowcoder-recommendations-title">
       <SurfaceHead id="nowcoder-recommendations-title" title="牛客公开岗位"
-        note={target ? `按“${target}”${city ? ` · ${city}` : ""}查找。` : "确认求职方向后自动查找公开岗位。"}
+        note={target ? `按“${target}”${city ? ` · ${city}` : " · 不限城市"}查找。` : "确认求职方向后自动查找公开岗位。"}
         action={<>
           <span className="flex items-center gap-1.5 text-11 text-ink-muted">
             <span className={`size-1.5 rounded-full ${nowcoderLoading || currentRunActive ? "animate-pulse bg-action" : nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />

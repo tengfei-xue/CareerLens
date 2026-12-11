@@ -55,8 +55,8 @@ export async function parseResume(file: File): Promise<ResumePreview> {
 }
 
 export type ResumeMerge = { content: PersonalProfile; added: number; duplicates: number; error: string | null };
-export function prefillBasics(base: PersonalProfile["basics"], parsed: PersonalProfile["basics"]): PersonalProfile["basics"] {
-  return { city: base.city || parsed.city, target: base.target || parsed.target, summary: base.summary || parsed.summary };
+export function prefillBasics(base: PersonalProfile["basics"], parsed: Pick<PersonalProfile["basics"], "city" | "target" | "summary">): PersonalProfile["basics"] {
+  return { ...base, city: base.city || parsed.city, target: base.target || parsed.target, summary: base.summary || parsed.summary };
 }
 export function summarySupplement(entries: ResumeEntry[], base: PersonalProfile["basics"], parsed: PersonalProfile["basics"]): ResumeEntry[] {
   const parsedSummary = parsed.summary.trim();

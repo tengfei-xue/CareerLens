@@ -75,6 +75,7 @@ export default function ResumeImportDrawer({ base, onClose, onSave, onReload }: 
   }
   // Rebase only untouched basics after an explicit reload; keep the user's reviewed edits.
   useEffect(() => { setBasics((value) => ({
+    ...value,
     city: basicEdits.current.has("city") ? value.city : base.basics.city || value.city,
     target: basicEdits.current.has("target") ? value.target : base.basics.target || value.target,
     summary: basicEdits.current.has("summary") ? value.summary : base.basics.summary,

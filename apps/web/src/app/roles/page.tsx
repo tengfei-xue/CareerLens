@@ -51,6 +51,10 @@ function RolesWorkspace() {
   const [profile, setProfile] = useState<PersonalProfile | null>(null);
   const [profileReady, setProfileReady] = useState(false);
   const [profileUnavailable, setProfileUnavailable] = useState(false);
+  const [cityEditing, setCityEditing] = useState(false);
+  const [cityDraft, setCityDraft] = useState("");
+  const [citySaving, setCitySaving] = useState(false);
+  const [cityError, setCityError] = useState<string | null>(null);
   const [jobIntent, setJobIntent] = useState<JobIntentSuggestion | null>(null);
   const [jobIntentReady, setJobIntentReady] = useState(false);
   const [jobIntentError, setJobIntentError] = useState(false);
@@ -337,9 +341,40 @@ function RolesWorkspace() {
     }
   }
 
+  async function saveJobCity() {
+    if (citySaving) return;
+    const value = cityDraft.trim();
+    if (value.length > 80) { setCityError("城市名称不能超过 80 字。"); return; }
+    setCitySaving(true);
+    setCityError(null);
+    try {
+      const latest = await fetchProfile();
+      const current = latest.content ?? EMPTY_PROFILE;
+      if ((current.basics.job_city ?? "").trim() === value) {
+        setProfile(current);
+        setCityEditing(false);
+        return;
+      }
+      const snapshot = await saveProfile(latest.revision, {
+        ...current,
+        basics: { ...current.basics, job_city: value },
+      }, crypto.randomUUID());
+      if (!snapshot.content) throw new Error("保存结果缺少个人背景");
+      setProfile(snapshot.content);
+      setCityEditing(false);
+    } catch (cause) {
+      setCityError(cause instanceof ProfileApiError && cause.status === 409
+        ? "个人背景已在其他位置更新，请重新打开后保存。"
+        : "意向城市暂未保存，请检查连接后重试。");
+    } finally {
+      setCitySaving(false);
+    }
+  }
+
   const target = profile?.basics.target.trim();
   const confirmedTarget = jobIntent?.status === "confirmed" ? jobIntent.target ?? "" : "";
   const displayedTarget = confirmedTarget || target;
+  const jobCity = profile?.basics.job_city?.trim() ?? "";
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5">
@@ -364,7 +399,33 @@ function RolesWorkspace() {
             {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}
           </span>
         </div>
-        <span className="text-12 text-ink-muted">城市 <span className="ml-1 text-ink-secondary">{profile?.basics.city || "未填写"}</span></span>
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <span className="flex-none text-12 text-ink-muted">意向城市</span>
+          {cityEditing ? (
+            <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void saveJobCity(); }}>
+              <input
+                autoFocus
+                aria-label="意向求职城市"
+                className="h-8 w-36 rounded-control border border-line-strong bg-paper px-2.5 text-13 text-ink outline-none focus:border-action"
+                maxLength={80}
+                placeholder="如：上海；留空不限"
+                value={cityDraft}
+                disabled={citySaving}
+                onChange={(event) => { setCityDraft(event.target.value); setCityError(null); }}
+              />
+              <Button size="sm" type="submit" disabled={citySaving}>{citySaving ? "保存中…" : "保存"}</Button>
+              <Button size="sm" variant="quiet" type="button" disabled={citySaving} onClick={() => { setCityEditing(false); setCityError(null); }}>取消</Button>
+              {cityError ? <span className="text-12 text-danger" role="alert">{cityError}</span> : null}
+            </form>
+          ) : (
+            <>
+              <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
+                {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : jobCity || "不限城市"}
+              </span>
+              <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setCityDraft(jobCity); setCityEditing(true); }}>更改</Button>
+            </>
+          )}
+        </div>
         <Button variant="link" size="sm" className="ml-auto" asChild><Link href="/profile">调整方向与经历</Link></Button>
       </section>
 
@@ -383,7 +444,7 @@ function RolesWorkspace() {
             <RoleRecommendations
               ready={profileReady}
               target={confirmedTarget}
-              city={profile?.basics.city ?? ""}
+              city={jobCity}
               intent={jobIntent}
               intentReady={jobIntentReady}
               intentError={jobIntentError}

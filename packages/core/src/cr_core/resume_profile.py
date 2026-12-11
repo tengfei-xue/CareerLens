@@ -22,6 +22,7 @@ class ResumeBasics(ResumeModel):
     city: str = Field(max_length=80)
     target: str = Field(max_length=160)
     summary: str = Field(max_length=1200)
+    job_city: str = Field(default="", max_length=80)
 
 
 class ResumeExperience(ResumeModel):

@@ -250,14 +250,14 @@ export default function OverviewPage() {
             <div className="flex items-baseline justify-between gap-4 px-5 pt-5 pb-2">
               <div className="min-w-0">
                 <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">今天的练习</h2>
-                {schedule ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">{todayItems.length ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` : "今天没有安排练习"}</p> : null}
+                {schedule && todayItems.length ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">今天 {todayItems.length} 项 · {todayMinutes} 分钟</p> : null}
               </div>
             </div>
             {scheduleFailed && !schedule ? <p role="alert" className="m-0 px-5 pb-4 text-13 text-ink-secondary">每日练习暂时没有读到。<Link className="text-action" href="/preparation">在每日练习里重试</Link></p> : null}
             {!schedule && !scheduleFailed ? <div className="px-5 pb-4"><LoadingRegion label="正在读取每日练习…" /></div> : null}
             {schedule ? <div className="min-w-0 pt-0.5">
               <ScheduleOverview part="items" compact schedule={schedule} onSchedule={setSchedule} />
-              {week ? (
+              {week && weekCount ? (
                 <div className="px-5 pt-4 pb-3">
                   <div className="flex items-baseline justify-between gap-4 pb-1.5">
                     <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">本周安排</span>
@@ -276,12 +276,12 @@ export default function OverviewPage() {
                   </ol>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-surface-row px-5 py-3">
+              {(pendingCount && todayItems.length) || !pendingCount ? <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-surface-row px-5 py-3">
                 <span className="text-13 text-ink-secondary">{pendingCount ? `还有 ${pendingCount} 项练习没有排时间` : weekCount ? "本周练习都已排定" : "本周还没有练习，完成一次面试准备后可以排进来"}</span>
                 <Link className="inline-flex min-h-7 items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
                   {pendingCount ? "安排时间" : weekCount ? "查看本周" : "去安排"}<Icon name="chevron" size={12} />
                 </Link>
-              </div>
+              </div> : null}
             </div> : null}
           </section>
 

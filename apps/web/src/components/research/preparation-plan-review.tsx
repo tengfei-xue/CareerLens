@@ -39,7 +39,6 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const [busy, setBusy] = useState(false);
   const [unknown, setUnknown] = useState(false);
   const [rebindable, setRebindable] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [disclosure, setDisclosure] = useState(false);
   const [abandoning, setAbandoning] = useState(false);
   const [interaction, setInteraction] = useState<TaskInteraction | null>(null);
@@ -184,7 +183,6 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   }
 
   const focus = draft?.snapshot.preparation_focus ?? [];
-  const visible = expanded ? focus : focus.slice(0, 4);
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
     <PageHeader
       eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}</span>}
@@ -199,10 +197,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     />
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <PreparationSteps current={confirmed ? 3 : 2} compact />
-      <div className="flex items-center gap-3">
-        <Link className="text-12 text-ink-muted no-underline hover:text-action" href="/research/history">返回面试准备</Link>
-        <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
-      </div>
+      <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
     </div>
     {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
     {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : rebindable ? "这版方案需要重新授权" : "方案读取未完成"}
@@ -246,10 +241,9 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     </div> : null}
     {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次方案">
       <Surface className="flex flex-1 flex-col">
-        <SurfaceHead title="要准备的内容"
-          action={focus.length > 4 ? <Button variant="quiet" size="sm" type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "收起" : `查看全部 ${focus.length} 项`}</Button> : null} />
+        <SurfaceHead title="要准备的内容" />
         <ul className="m-0 mt-1 list-none p-0">
-          {visible.map((item) => (
+          {focus.map((item) => (
             <li key={item.line} className="flex min-w-0 items-baseline gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">
               <span className={`mt-1 size-1.5 flex-none rounded-full ${item.status === "related_background" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
               <div className="min-w-0">
@@ -259,7 +253,6 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             </li>
           ))}
         </ul>
-        <p className="m-0 mt-3 text-11 leading-[1.6] text-ink-muted">不作为能力测评</p>
       </Surface>
       {pending ? <Surface className="border-action/30 bg-action-tint/40">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
@@ -331,7 +324,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <p>仅在现有公开资料范围内匹配关键词，不代表资料覆盖了岗位的全部要求。</p></details>
         </div>
         {pending ? null : <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-13 text-ink-secondary">
-          <span>{confirmed ? "需要改范围或时长，就从这里重新发起一项准备。" : "此方案已取消，没有安排执行。"}</span>
+          {confirmed ? null : <span>此方案已取消，没有安排执行。</span>}
           <Button variant={confirmed ? "secondary" : "default"} size="sm" asChild><Link href={editHref}>{confirmed ? "基于此岗位新建准备" : "创建新准备"}</Link></Button>
         </div>}
       </Surface>

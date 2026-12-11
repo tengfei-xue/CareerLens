@@ -20,7 +20,6 @@ const labels = {
   executed: { label: "分析完成", tone: "green" },
 } as const;
 const PAGE_SIZE = 50;
-const PREVIEW_ROWS = 6;
 const BROWSE_LIMIT = 10000;
 
 export default function DiagnosticsPage() {
@@ -29,7 +28,6 @@ export default function DiagnosticsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [pageNotice, setPageNotice] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   useEffect(() => {
@@ -50,12 +48,10 @@ export default function DiagnosticsPage() {
       setOffset(n => Math.max(0, n - PAGE_SIZE));
     }
   }, [data, offset]);
-  useEffect(() => { setExpanded(false); }, [offset]);
   const items = data?.items ?? [];
   const pending = items.filter(item => item.state !== "executed").length;
   const finished = items.length - pending;
   const history = [...items].sort((a, b) => Number(a.state === "executed") - Number(b.state === "executed"));
-  const historyVisible = expanded ? history : history.slice(0, PREVIEW_ROWS);
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="岗位分析"
       stats={data ? [
@@ -99,17 +95,15 @@ export default function DiagnosticsPage() {
       <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
           <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">分析记录</h2>
-          {history.length > PREVIEW_ROWS && !expanded ? <span className="ml-auto text-12 tabular-nums text-ink-muted">显示最近 {PREVIEW_ROWS} 条</span> : null}
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>
-        <ul className="m-0 flex list-none flex-col p-0">{historyVisible.map(item => <li className={ITEM} key={item.session_id}>
+        <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li className={ITEM} key={item.session_id}>
           <h3 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] [overflow-wrap:anywhere] max-md:col-span-full"><Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link></h3>
           <span className="max-md:col-span-full"><StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} /></span>
           <time className="text-12 tabular-nums text-ink-muted max-md:col-span-full" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
           <Link className={ITEM_LINK + " justify-start max-md:col-span-full"} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
         </li>)}</ul>
-        {history.length > PREVIEW_ROWS || (data && (offset > 0 || data.has_more)) ? <div className="flex flex-wrap items-center gap-2 pt-2.5">
-          {history.length > PREVIEW_ROWS ? <Button variant="quiet" size="sm" type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? "收起" : `查看全部 ${history.length} 条`}</Button> : null}
+        {data && (offset > 0 || data.has_more) ? <div className="flex flex-wrap items-center gap-2 pt-2.5">
           {offset > 0 && <Button variant="quiet" size="sm" disabled={loading} onClick={() => setOffset(n => Math.max(0, n - PAGE_SIZE))}>上一页</Button>}
           {data?.has_more && offset < BROWSE_LIMIT && <Button variant="quiet" size="sm" disabled={loading} onClick={() => setOffset(n => n + PAGE_SIZE)}>下一页</Button>}
           {data?.has_more && offset >= BROWSE_LIMIT && <span className="text-12 text-ink-muted">已到达记录浏览上限，较早的记录暂不可查看。</span>}

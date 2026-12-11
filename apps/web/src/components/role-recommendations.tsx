@@ -120,7 +120,6 @@ export default function RoleRecommendations({
   const [checkingProgress, setCheckingProgress] = useState(false);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [pendingSearch, setPendingSearch] = useState<{ target: string; city: string | null } | null>(null);
-  const [showAllNowcoder, setShowAllNowcoder] = useState(false);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
 
@@ -298,11 +297,9 @@ export default function RoleRecommendations({
   const needle = query.trim().toLocaleLowerCase();
   const records = nowcoder?.records ?? [];
   const locations = [...new Set(records.flatMap((item) => item.city ? [item.city] : []))].sort();
-  const filterChanged = () => setShowAllNowcoder(false);
   const matchedRecords = records.filter((item) => (!location || item.city === location) &&
     (!needle || `${item.title} ${item.company ?? ""} ${item.career ?? ""}`.toLocaleLowerCase().includes(needle)));
-  const nowcoderRecords = showAllNowcoder ? matchedRecords : matchedRecords.slice(0, 5);
-  const hiddenCount = matchedRecords.length - nowcoderRecords.length;
+  const nowcoderRecords = matchedRecords;
   const latestRun = nowcoder?.latest_run ?? null;
   const currentRunActive = latestRun !== null && ["queued", "running"].includes(latestRun.status);
   const nowcoderStatus = nowcoderLoading || currentRunActive ? "查找中" :
@@ -391,8 +388,8 @@ export default function RoleRecommendations({
         </>} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
         {records.length ? <>
-          <SearchInput fluid value={query} onChange={(value) => { setQuery(value); filterChanged(); }} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
-          <FilterSelect label="岗位地区" value={location} onChange={(value) => { setLocation(value); filterChanged(); }} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
+          <SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
+          <FilterSelect label="岗位地区" value={location} onChange={setLocation} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
           <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个结果</span>
         </> : null}
       </div>
@@ -426,7 +423,7 @@ export default function RoleRecommendations({
           </div>
         </li>
       ))}</ul> : records.length ? <EmptyState title="没有匹配筛选的岗位"
-        actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setLocation(""); filterChanged(); }}>清除筛选</Button>}
+        actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setLocation(""); }}>清除筛选</Button>}
       >试试其他岗位名称或地区。</EmptyState> : nowcoderLoading ? <div className="grid gap-1.5 py-4" role="status">
         <p className="m-0 text-13 text-ink">正在读取牛客岗位状态</p>
         <p className="m-0 text-12 leading-[1.6] text-ink-secondary">如果有正在进行的查找，会在这里显示进度和已找到的岗位。</p>
@@ -440,7 +437,6 @@ export default function RoleRecommendations({
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}
         actions={<><Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button><Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button></>}
       >可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
-      {hiddenCount > 0 ? <Button variant="link" className="max-md:min-h-(--touch-min)" type="button" onClick={() => setShowAllNowcoder(true)}>查看全部 {matchedRecords.length} 个岗位</Button> : null}
       {nowcoder?.last_success_at ? <p className="m-0 flex flex-wrap items-baseline gap-x-3 border-t border-line-quiet py-2.5 text-11 text-ink-muted">
         {currentRunActive ? "以上是上次成功查找的结果" : "上次成功查找"} · 职位状态以牛客原页为准
       </p> : null}

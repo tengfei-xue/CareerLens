@@ -9,7 +9,6 @@ import SideDrawer from "../../../components/ui/overlays";
 import { Button, Textarea } from "../../../components/ui/shadcn";
 import { RoleApiError, roleContextMatches, roleDiscoverySourceName, roleSourceLines, type RequirementDecisionStatus, type RolePreparationContext, type RoleRecord, type RoleRequirementDecision, fetchRolePreparationContext, fetchRoles, saveRoleRequirementDecision } from "../../../lib/roles-api";
 
-const REQUIREMENT_PREVIEW_COUNT = 5;
 const SOURCE_TRIGGER = "inline-flex min-h-7 cursor-pointer items-center border-0 bg-transparent p-0 text-left text-13 text-action underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action max-md:min-h-(--touch-min)";
 
 type SourceDrawerState = {
@@ -30,7 +29,6 @@ export default function RolePreparationPage() {
   const [rolesError, setRolesError] = useState(false);
   const [error, setError] = useState<"profile" | "role" | "service" | null>(null);
   const [sourceDrawer, setSourceDrawer] = useState<SourceDrawerState | null>(null);
-  const [showAllRequirements, setShowAllRequirements] = useState(false);
   const requestGeneration = useRef(0);
   const load = useCallback(async () => {
     const generation = ++requestGeneration.current;
@@ -98,7 +96,6 @@ export default function RolePreparationPage() {
   const roleSubtitle = role
     ? [role.company, role.location, role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位", "第 " + role.revision + " 版"].filter(Boolean).join(" · ")
     : "";
-  const visibleRequirements = showAllRequirements ? comparison?.requirements ?? [] : comparison?.requirements.slice(0, REQUIREMENT_PREVIEW_COUNT) ?? [];
   const selectableRoles = roles?.filter((item) => !item.archived) ?? [];
   const requirements = comparison?.requirements ?? [];
   const coveredCount = requirements.filter((item) => {
@@ -142,38 +139,27 @@ export default function RolePreparationPage() {
     {!loading && role && comparison && currentContext ? <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,300px)] gap-6 max-lg:grid-cols-1">
-         <Panel className="flex flex-1 flex-col" title="岗位要求与简历经历"
-          caption="「还没提到」只表示当前保存的个人背景中没有对应记录，不代表你不具备；补充后重新打开本页即可更新。"
+         <Panel className="flex flex-1 flex-col" title="岗位要求与你的经历"
           headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
             <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
-            {role.source_url ? <a className="text-13 text-action underline-offset-3" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原文 ↗</a> : null}
           </div>}>
          {comparison.requirements.length ? <section className="mt-1 flex min-w-0 flex-1 flex-col" aria-label="岗位要求与简历经历逐项对照">
-          {visibleRequirements.map((item) => {
+          {comparison.requirements.map((item) => {
             const mentioned = item.skill_coverage?.filter((skill) => skill.mentioned).map((skill) => skill.name) ?? [];
             const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name) ?? [];
             const priority = item.priority === "required" ? "必须项"
               : item.priority === "preferred" ? "加分项"
               : null;
             const decision = decisions.get(item.line);
-            const sourceLine = item.source_line && item.source_text ? item.source_line : null;
             const decisionStatus = decision?.status;
             const matched = decisionStatus === "has_experience" || (!decisionStatus && item.status === "related_background");
-             return <article className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,300px)] items-start gap-6 border-b border-line-quiet py-4 last:border-b-0 max-lg:grid-cols-1 max-lg:gap-2" key={item.line}>
+             return <article className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,220px)] items-start gap-6 border-b border-line-quiet py-4 last:border-b-0 max-md:grid-cols-1 max-md:gap-2" key={item.line}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <span className="text-12 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
                   <p className="m-0 flex-1 text-15 leading-[1.6] whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{item.text}</p>
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-ink-muted">
-                  {priority ? <span>{priority}</span> : null}
-                  {sourceLine ? <button className="underline-offset-3 hover:text-action hover:underline" type="button"
-                    onClick={() => setSourceDrawer({
-                      roleId: role.id, sourceLine,
-                      sourceText: item.source_text ?? null,
-                      requirementText: item.text,
-                    })}>原文第 {sourceLine} 行</button> : null}
-                </div>
+                {priority ? <div className="mt-1.5 text-12 text-ink-muted">{priority}</div> : null}
               </div>
               <div className="grid min-w-0 gap-1.5 self-start [overflow-wrap:anywhere]">
                 <div className="flex items-center gap-2">
@@ -191,7 +177,6 @@ export default function RolePreparationPage() {
                   {item.profile_entries.length ? <span className="flex flex-wrap items-baseline gap-x-2">{item.profile_entries.map((entry) => <Link className="text-action underline-offset-3 hover:underline" href={profileHref} key={entry.id}>{entry.title}</Link>)}</span> : null}
                   {!item.profile_entries.length && mentioned.length ? <span className="text-ink-secondary">经历里提到：{mentioned.join("、")}</span> : null}
                   {unmentioned.length ? <span>还没提到：{unmentioned.join("、")}</span> : null}
-                  {!item.profile_entries.length && !mentioned.length && !unmentioned.length ? <span>可补充个人背景后再次查看</span> : null}
                 </p>
                 {decision && (decision.status || !matched) ? <RequirementDecisionEditor
                   key={role.id + ":" + decision.requirement_sha256}
@@ -206,12 +191,6 @@ export default function RolePreparationPage() {
         </section> : <EmptyState title="岗位描述中暂未识别到逐项要求">
           可编辑目标岗位，补充清晰的岗位职责和要求后再查看匹配。
         </EmptyState>}
-        {comparison.requirements.length > REQUIREMENT_PREVIEW_COUNT ? <div className="mt-3">
-          <button className={SOURCE_TRIGGER} type="button" aria-expanded={showAllRequirements}
-            onClick={() => setShowAllRequirements((value) => !value)}>
-            {showAllRequirements ? "收起要求列表" : "查看全部 " + comparison.requirements.length + " 项要求"}
-          </button>
-        </div> : null}
         </Panel>
 
         <aside className="grid min-w-0 content-start gap-5 [&>*]:min-w-0 lg:sticky lg:top-[calc(var(--topbar-height)+24px)]">
@@ -220,22 +199,16 @@ export default function RolePreparationPage() {
           <dl className="m-0 mt-3 grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-2 text-12">
             <dt className="text-ink-muted">来源</dt>
             <dd className="m-0 text-ink">{role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位"}</dd>
-            <dt className="text-ink-muted">版本</dt>
-            <dd className="m-0 tabular-nums text-ink">第 {role.revision} 版</dd>
             {role.company ? <><dt className="text-ink-muted">公司</dt><dd className="m-0 text-ink">{role.company}</dd></> : null}
             {role.location ? <><dt className="text-ink-muted">地点</dt><dd className="m-0 text-ink">{role.location}</dd></> : null}
           </dl>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-3 text-12">
-            {role.source_url ? <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}
-            <Link className="text-action underline-offset-3 hover:underline" href={`/preparation?roleId=${encodeURIComponent(role.id)}&view=week`}>每日练习</Link>
-          </div>
+          {role.source_url ? <div className="mt-3 border-t border-line-quiet pt-3 text-12">
+            <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a>
+          </div> : null}
         </Surface>
-        {focus.length ? <Panel title="本次建议准备重点" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
+        {focus.length ? <Panel title="还需要补充" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
           <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对经历"}「{item.text}」</li>)}</ul>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link className="text-action underline-offset-3" href={"/sources?" + new URLSearchParams({ roleId: role.id })}>查找资料</Link>
-          </div>
           </div>
         </Panel> : null}
         </aside>

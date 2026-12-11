@@ -217,7 +217,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
     {!loading && loadError === "missing_role" ? <div className="flex min-w-0 flex-1 flex-col gap-4">
       <Surface labelledBy="setup-pick-role" className="min-w-0">
         <SurfaceHead id="setup-pick-role" title="选择一个目标岗位"
-          action={<Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link>} />
+          action={activeRoles.length ? <Link className="text-12 font-(--weight-control) text-ink-secondary underline-offset-3 hover:text-action" href="/roles">管理目标岗位</Link> : undefined} />
         {roleChoices === null ? <div className="py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
         {activeRoles.length ? <ul className="m-0 grid list-none p-0">
           {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="border-b border-line-quiet last:border-b-0">

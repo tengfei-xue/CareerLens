@@ -74,12 +74,11 @@ export default function DiagnosticsPage() {
           <SurfaceHead id="diagnostics-empty-heading" title="还没有分析过岗位" />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
             <Button asChild><Link href="/diagnostics/new">分析新岗位</Link></Button>
-            <Button variant="secondary" asChild><Link href="/roles">先看目标岗位</Link></Button>
           </div>
         </Surface>
         <Surface labelledBy="diagnostics-roles-heading">
           <SurfaceHead id="diagnostics-roles-heading" title="已保存的岗位"
-            action={<Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link>} />
+            action={roles.length ? <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link> : undefined} />
           {roles.length ? <ul className="m-0 list-none p-0">
             {roles.slice(0, 6).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
               <Link className="block min-w-0 py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
@@ -88,9 +87,11 @@ export default function DiagnosticsPage() {
               </Link>
             </li>)}
           </ul> : <p className="m-0 py-3 text-12 leading-[1.7] text-ink-muted">还没有保存的岗位。先到目标岗位页添加一个，之后就能在这里直接对照。</p>}
-          <div className="mt-2 border-t border-line-quiet pt-3">
-            <Button variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
-          </div>
+          {roles.length ? null : (
+            <div className="mt-2 border-t border-line-quiet pt-3">
+              <Button variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
+            </div>
+          )}
         </Surface>
       </div> :
       <div className="flex min-w-0 flex-col gap-6">

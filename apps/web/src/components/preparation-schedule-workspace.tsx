@@ -799,8 +799,7 @@ export default function PreparationScheduleWorkspace() {
                 </div>
               </Surface>
               <Surface labelledBy="empty-weeks-heading" className="min-w-0">
-                <SurfaceHead id="empty-weeks-heading" title="按周分布"
-        action={<Link className="text-12 text-ink-muted no-underline hover:text-action" href="/results">也可以从已有报告开始</Link>} />
+                <SurfaceHead id="empty-weeks-heading" title="按周分布" />
                 {emptyPlan.weeks.length ? (
                   <ol className="m-0 grid list-none grid-cols-2 gap-x-8 pb-4 pt-1 sm:grid-cols-3 lg:grid-cols-5">
                     {emptyPlan.weeks.map((week) => (

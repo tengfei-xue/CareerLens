@@ -472,6 +472,60 @@ export default function PreparationScheduleWorkspace() {
       </div>
     );
   }
+  // 未来几周的排期只需要浏览和少量调整，把次要操作收进“更多”，
+  // 避免每条练习平铺一排按钮把页面撑成按钮墙。
+  function renderCompactItem(item: ScheduleItem, revision: number) {
+    const tone =
+      item.status === "completed"
+        ? "bg-success-tint text-success"
+        : item.status === "accepted" && !item.scheduled_date
+          ? "bg-warning-tint text-warning"
+          : "bg-neutral-tint text-neutral";
+    const active = item.status !== "completed" && item.status !== "skipped";
+    const editedAction = item.user_override && item.origin === "report" && fallbackTitle(item.title).trim() !== practiceLine(item).trim() ? fallbackTitle(item.title) : null;
+    return (
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-2.5 max-lg:grid-cols-1" key={item.id}>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="m-0 text-13 font-(--weight-control) leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</h3>
+            <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
+              {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
+            </span>
+          </div>
+          <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟 · {item.origin === "report" ? "来自报告" : "自己添加"}</p>
+          {item.instructions ? (
+            <details className="mt-1 text-12 leading-[1.7] text-ink-secondary">
+              <summary className="w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">查看建议行动</summary>
+              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的行动</span>{editedAction}</p> : null}
+              <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{item.instructions}</p>
+              {item.source_task_id ? <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
+            </details>
+          ) : null}
+        </div>
+        <div className="flex flex-none items-center justify-end gap-1 max-lg:justify-start">
+          {active
+            ? <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setFinishing(item); setNote(""); }}>完成</Button>
+            : <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。")}>重新打开</Button>}
+          <details className="group relative">
+            <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-control px-2 text-12 font-(--weight-control) text-ink-secondary hover:bg-surface-muted hover:text-ink [&::-webkit-details-marker]:hidden">更多</summary>
+            <div className="absolute right-0 z-10 mt-1 flex min-w-40 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">
+              {item.status === "suggested" && active ? (
+                <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void mutate(() => changeScheduleItem(revision, item.id, "accept"), "已接受建议，后续排程会保留这项安排。"); }}>接受建议</button>
+              ) : null}
+              {active ? (
+                <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void mutate(() => changeScheduleItem(revision, item.id, "skip"), "已跳过。"); }}>跳过这项</button>
+              ) : null}
+              <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); edit(item); }}>调整时间</button>
+              {item.status === "completed" ? (
+                <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setFinishing(item); setNote(item.completion_note); }}>修改复盘</button>
+              ) : null}
+              <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-danger hover:bg-danger-tint disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setRemoving(item); }}>移除</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    );
+  }
   const config = plan?.availability;
   const projectedDays = (() => {
     if (!config || !week || !queueItems.length) return [];
@@ -1122,11 +1176,12 @@ export default function PreparationScheduleWorkspace() {
                     {laterItems.length} 项 · {laterItems.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟
                   </p>
                 </div>
+                <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">已经排进未来几周的练习，按天列出。需要改动时点「完成」记录进度，或点「更多」调整。</p>
                 <ol className="m-0 mt-3 list-none p-0">
                   {laterGroups.map(([date, items]) => (
                     <li key={date} className="border-t border-line-quiet py-2.5">
                       <span className="block text-11 tabular-nums text-ink-muted">{date.slice(5).replace("-", " / ")}</span>
-                      <div className="mt-1 min-w-0 divide-y divide-line-quiet">{items.map((item) => renderScheduleItem(item, plan.revision))}</div>
+                      <div className="mt-1 min-w-0 divide-y divide-line-quiet">{items.map((item) => renderCompactItem(item, plan.revision))}</div>
                     </li>
                   ))}
                 </ol>

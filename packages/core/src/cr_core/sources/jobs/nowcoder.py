@@ -460,8 +460,10 @@ class NowcoderJobAdapter:
                 if progress is not None:
                     progress(scanned, skipped)
                 continue
-            fields = f"{record.title}\n{record.career or ''}\n{record.requirements}".casefold()
-            if not any(any(term.search(fields) for term in direction) for direction in directions):
+            # 岗位名称与职类决定是否相关；JD 正文几乎都会提到 Java 等通用技能，
+            # 不能作为"算法工程师""AI 应用开发"进入 Java 后端结果集的理由。
+            identity = f"{record.title}\n{record.career or ''}".casefold()
+            if not any(any(term.search(identity) for term in direction) for direction in directions):
                 if progress is not None:
                     progress(scanned, skipped)
                 continue

@@ -27,8 +27,6 @@ const filters = [
   { value: "cancelled", label: "已取消" },
 ];
 
-const PREVIEW_COUNT = 6;
-
 function GoalLine({ goal, title }: { goal: string; title: string }) {
   const text = remainingGoal(goal, title);
   if (!text) return null;
@@ -98,9 +96,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  // 每个岗位组内更早记录的展开状态，与显示其余岗位组的 expanded 相互独立。
-  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
@@ -202,8 +197,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     }
     return [...groups.values()];
   })();
-  const resultGroups = expanded ? allResultGroups : allResultGroups.slice(0, PREVIEW_COUNT);
-  const hiddenTasks = allResultGroups.length - resultGroups.length;
+  const resultGroups = allResultGroups;
   const deliverableLabels: Record<PreparationDeliverable, string> = {
     gap_report: "岗位匹配报告",
     skill_recommendations: "技能提升建议",
@@ -226,15 +220,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
       <PageHeader title={resultsOnly ? "我的报告" : "面试准备"}
-        stats={rows.length ? [
-          resultsOnly
-            ? { label: "岗位", value: allResultGroups.length, hint: "个" }
-            : { label: "记录", value: rows.length, hint: "项" },
-          resultsOnly
-            ? { label: "报告", value: rows.length, hint: "份" }
-            : { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) },
-          ...(resultsOnly ? [{ label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) }] : []),
-        ] : undefined}
+        stats={rows.length ? (resultsOnly
+          ? [{ label: "共", value: rows.length, hint: "份报告" }]
+          : [{ label: "记录", value: rows.length, hint: "项" }, { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) }])
+          : undefined}
         actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建面试准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
@@ -334,36 +323,26 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     </Button>
                   </div>
                 </div>
-                {latest.report_available && latest.deliverables.length ? <p className="m-0 flex flex-wrap content-start items-center gap-x-2 gap-y-1 text-12 text-ink-muted">
-                  {latest.deliverables.map((item) => <span key={item} className="[&+&]:before:mr-2 [&+&]:before:text-line-strong [&+&]:before:content-['·']">{deliverableLabels[item]}</span>)}
+                {latest.report_available && latest.deliverables.length ? <p className="m-0 text-12 text-ink-muted">
+                  {group.length > 1 ? "最新一版 · " : ""}{latest.deliverables.includes("gap_report") ? "按岗位要求整理的准备建议" : deliverableLabels[latest.deliverables[0]!]}
                 </p> : null}
               </div>
               {group.length > 1 ? (() => {
                 const groupKey = group.map((row) => row.task_id).join("|");
-                const open = openGroups.has(groupKey);
-                return <div>
-                  <button type="button" className="flex w-fit cursor-pointer items-center gap-1.5 border-0 bg-transparent px-5 pb-3 text-12 text-ink-secondary hover:text-action" aria-expanded={open}
-                    onClick={() => setOpenGroups((previous) => {
-                      const next = new Set(previous);
-                      if (open) next.delete(groupKey); else next.add(groupKey);
-                      return next;
-                    })}>
-                    <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                    {open ? "收起" : `查看更早的 ${group.length - 1} 份报告`}
-                  </button>
-                  {open ? <ul className="m-0 list-none px-5 pb-2">
-                    {group.slice(1).map((row) => {
-                      const rowHref = row.report_available
-                        ? taskLink(`/research/${row.task_id}/report`)
-                        : taskLink(`/research/${row.task_id}`);
-                      return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
-                        <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                        <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
-                        <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
-                      </li>;
-                    })}
-                  </ul> : null}
-                </div>;
+                // 同一岗位的历次报告直接列出，不再用"查看更早的 N 份"折叠。
+                const older = group.slice(1);
+                return older.length ? <ul className="m-0 list-none px-5 pb-3">
+                  {older.map((row) => {
+                    const rowHref = row.report_available
+                      ? taskLink(`/research/${row.task_id}/report`)
+                      : taskLink(`/research/${row.task_id}`);
+                    return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
+                      <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                      <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">更早一版</span>
+                      <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
+                    </li>;
+                  })}
+                </ul> : null;
               })() : null}
             </li>;
           })}
@@ -390,7 +369,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
                   {title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
                   <StatusLabel value={latest.status} />
-                  {group.length > 1 ? <span className="text-11 tabular-nums text-ink-muted">共 {group.length} 次</span> : null}
                 </div>
                 <GoalLine goal={latest.goal} title={title} />
               </div>
@@ -401,32 +379,19 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             </div>
           </div>
           {group.length > 1 ? (() => {
-            const groupKey = group.map((row) => row.task_id).join("|");
-            const open = openGroups.has(groupKey);
-            return <div>
-              <button type="button" className="flex w-fit cursor-pointer items-center gap-1.5 border-0 bg-transparent px-5 pb-3 text-12 text-ink-secondary hover:text-action" aria-expanded={open}
-                onClick={() => setOpenGroups((previous) => {
-                  const next = new Set(previous);
-                  if (open) next.delete(groupKey); else next.add(groupKey);
-                  return next;
-                })}>
-                <svg aria-hidden="true" className={`size-3.5 flex-none transition-transform duration-(--motion-fast) ${open ? "rotate-180" : ""}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 6.5 8 10.5 12 6.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                {open ? "收起" : `查看更早的 ${group.length - 1} 次`}
-              </button>
-              {open ? <ul className="m-0 list-none px-5 pb-2">
-                {group.slice(1).map((row) => {
-                  const rowHref = row.report_available
-                    ? taskLink(`/research/${row.task_id}/report`)
-                    : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
-                  return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
-                    <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
-                    <StatusLabel value={row.status} />
-                    <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">{row.role_company ?? kindLabel}</span>
-                    <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>查看</Link>
-                  </li>;
-                })}
-              </ul> : null}
-            </div>;
+            // 同一岗位的历次准备直接列出，不再用"查看更早的 N 次"折叠。
+            return <ul className="m-0 list-none px-5 pb-3">
+              {group.slice(1).map((row) => {
+                const rowHref = row.report_available
+                  ? taskLink(`/research/${row.task_id}/report`)
+                  : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
+                return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
+                  <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
+                  <StatusLabel value={row.status} />
+                  <Link className="min-w-0 flex-1 truncate text-12 text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.role_company ?? kindLabel}</Link>
+                </li>;
+              })}
+            </ul>;
           })() : null}
           </li>;
         })}</ul> : null}
@@ -435,12 +400,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             {loading ? "正在加载…" : "加载更早的报告"}
           </button>
         </div> : null}
-        {!resultsOnly && (hiddenTasks > 0 || cursor) ? <div className="px-5 pt-2">
-          <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => {
-            if (hiddenTasks > 0) setExpanded(true);
-            else if (cursor) void load(cursor);
-          }}>
-            {loading ? "正在加载…" : hiddenTasks > 0 ? `显示其余 ${hiddenTasks} 个岗位的准备` : "加载更早的记录"}
+        {!resultsOnly && cursor ? <div className="px-5 pt-2">
+          <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => void load(cursor)}>
+            {loading ? "正在加载…" : "加载更早的记录"}
           </button>
         </div> : null}
       </Surface>

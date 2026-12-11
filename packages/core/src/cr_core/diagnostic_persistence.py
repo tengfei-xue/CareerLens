@@ -20,6 +20,7 @@ from cr_core.diagnostic_execution import (
     confirm_review,
     execute_diagnostic,
     extract_requirements,
+    refresh_legacy_wording,
     validate_grounding,
 )
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -456,7 +457,9 @@ def execute_persisted_diagnostic(
                 text("SELECT body_json FROM cr_diagnostic.results WHERE id=:id"),
                 {"id": current["current_result_id"]},
             ).scalar_one()
-            return validate_grounding(DiagnosticReport.model_validate(stored))
+            return validate_grounding(
+                refresh_legacy_wording(DiagnosticReport.model_validate(stored))
+            )
         report = execute_diagnostic(snapshot, review)
         result_id = current["current_result_id"] or uuid4()
         if current["current_result_id"] is None:
@@ -512,6 +515,8 @@ def read_result(engine, identity: WorkspaceContext, session_id: UUID) -> Diagnos
         if row is None:
             raise DiagnosticPersistenceError("diagnostic_result_not_found")
         try:
-            return validate_grounding(DiagnosticReport.model_validate(row["body_json"]))
+            return validate_grounding(
+                refresh_legacy_wording(DiagnosticReport.model_validate(row["body_json"]))
+            )
         except ValueError as exc:
             raise DiagnosticPersistenceError("stored_result_invalid") from exc

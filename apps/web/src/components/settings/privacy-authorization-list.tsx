@@ -265,7 +265,7 @@ export default function PrivacyAuthorizationList() {
                     <span>撤回于 <time dateTime={item.withdrawn_at}>{formatTime(item.withdrawn_at)}</time></span>
                   </> : null}
                 </p>
-                {item.status === "active" ? <button type="button" className="link-action is-danger"
+                {item.status === "active" ? <button type="button" className="border-0 bg-none px-0 py-1 min-h-0 text-danger text-12 font-semibold cursor-pointer hover:text-danger hover:underline hover:underline-offset-3 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center"
                   onClick={() => { setSelected(item); setFeedback(null); }}>撤回授权</button> : null}
               </div>
               <dl className={FACTS}>
@@ -281,7 +281,7 @@ export default function PrivacyAuthorizationList() {
       </li>)}
     </ol> : null}
     {items.length ? <div className="flex items-center justify-between gap-4 border-t border-line-quiet pt-4 max-[720px]:flex-col max-[720px]:items-stretch">
-      <span className="tiny muted">{nextOffset === null ? `共 ${items.length} 条记录` : `已显示 ${items.length} 条，还有更早的记录`}</span>
+      <span className="text-12 text-ink-muted">{nextOffset === null ? `共 ${items.length} 条记录` : `已显示 ${items.length} 条，还有更早的记录`}</span>
       {nextOffset !== null ? <Button variant="secondary" disabled={loading}
         onClick={() => void load(nextOffset, true)}>{loading ? "正在加载…" : "加载更多"}</Button> : null}
     </div> : null}

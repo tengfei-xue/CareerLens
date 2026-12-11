@@ -239,7 +239,7 @@ export default function MemoryPage() {
       <div>
         <form className="pt-4" onSubmit={save}>
           <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled={busy}>
-            <legend className="visually-hidden">经历编辑</legend>
+            <legend className="sr-only">经历编辑</legend>
             <TextAreaField
               id="memory-statement"
               label="经历内容"

@@ -336,9 +336,9 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         </div>}
       </Surface>
     </section> : null}
-    <dialog className="preparation-disclosure" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
+    <dialog className="w-[min(560px,calc(100%-32px))] max-h-[calc(100dvh-48px)] m-auto p-6 border border-line rounded-card bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(22,34,29,0.38)] max-md:p-4 [&_h2]:m-0 [&_h2]:text-16 [&_h2]:font-(--weight-section) [&_p]:text-ink-secondary [&_p]:text-13 [&_p]:leading-[1.65] [&_dd]:text-ink-secondary [&_dd]:text-13 [&_dd]:leading-[1.65] [&_dl]:my-5 [&_dt]:mt-3 [&_dt]:text-ink [&_dt]:text-13 [&_dt]:font-(--weight-section) [&_dd]:mt-1 [&_dd]:mb-0" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
-      <div className="preparation-disclosure-head"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><Button variant="icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></Button></div>
+      <div className="flex items-center justify-between gap-3"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><Button variant="icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></Button></div>
       <p>{modelConsent ? "用于结合你的简历与经历和目标岗位，生成所选的准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
       <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、简历与经历片段{experienceFollowupCount ? `、${experienceFollowupCount} 条经历补充` : ""}{memory.length ? `、本次选用的 ${memory.length} 条经历库内容` : ""}、准备问题和选定的公开资料。</dd>
         <dt>处理方式</dt><dd>{modelConsent ? <>上述简历与经历{memory.length ? "、选用的经历库内容" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>

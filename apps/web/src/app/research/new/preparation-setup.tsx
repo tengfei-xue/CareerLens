@@ -209,7 +209,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`}>修改设置</Link>
         </Button> : null}
         <Button type="button" disabled={!selected.length || saving || stale || !focus.length} onClick={() => void save()}>
-          {saving ? <><span className="spinner" aria-hidden="true" />正在生成方案…</> : receipt ? "继续生成方案" : "生成方案"}
+          {saving ? <><span className="w-3 h-3 rounded-full border-2 border-current border-r-transparent animate-spin" aria-hidden="true" />正在生成方案…</> : receipt ? "继续生成方案" : "生成方案"}
         </Button>
       </div> : null} />
     <PreparationSteps current={1} />

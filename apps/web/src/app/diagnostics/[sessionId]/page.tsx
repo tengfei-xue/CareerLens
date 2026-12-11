@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "../../../components/ui/shadcn/button";
+import { SelectField, TextAreaField } from "../../../components/ui/form";
 import PageHeader, { Panel } from "../../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import StatusLabel, { type StatusTone } from "../../../components/ui/status";
@@ -94,6 +95,9 @@ const UNKNOWN = "m-0 border-l-2 border-l-ink-muted pl-3 text-13 leading-(--line-
 const EVIDENCE_LIST = "m-0 mt-2 list-disc pl-5 text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]";
 const EDIT = "m-0 grid min-w-0 gap-3 border-0 p-0 pt-3";
 const CHECK = "flex w-fit cursor-pointer items-center gap-2 text-13 [&>input]:m-0 [&>input]:size-[18px] [&>input]:accent-action";
+const DISCLOSURE = "[&>summary]:w-fit [&>summary]:text-ink-muted [&>summary]:text-12 [&>summary]:cursor-pointer [&>summary:hover]:text-ink open:[&>summary]:mb-3 max-md:[&>summary]:min-h-(--touch-min) max-md:[&>summary]:inline-flex max-md:[&>summary]:items-center";
+const NOTICE = "block my-4 py-3 px-4 rounded-control bg-surface-row text-ink-secondary text-13 leading-normal";
+const PLAN_TEXT = "m-0 p-3 max-h-[320px] overflow-auto border border-line-quiet rounded-control bg-surface-row text-ink-secondary font-ui text-12 leading-[1.65] whitespace-pre-wrap";
 
 export default function DiagnosticSessionPage() {
   const params = useParams<{ sessionId: string }>(); const id = params.sessionId;
@@ -164,23 +168,23 @@ export default function DiagnosticSessionPage() {
             {req.extraction_status !== "extracted" ? <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : "待分类"} tone="amber" /> : null}
           </div>
           {req.job_evidence.quote.trim() !== value.normalized_text.trim() ? <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote> : null}
-          <details className="disclosure">
+          <details className={"mt-4 " + DISCLOSURE}>
             <summary>定位信息</summary>
             <p className={TRACE}>来自岗位原文第 {req.job_evidence.line_start} 行 · 条目编号 <span className="font-mono">{req.requirement_id}</span></p>
           </details>
-          <details className="disclosure mt-2">
+          <details className={"mt-2 " + DISCLOSURE}>
             <summary>修改此项</summary>
           <fieldset disabled={!editable || busy || stale} className={EDIT}>
-            <div className="field"><label htmlFor={req.requirement_id + "-text"}>审阅后的要求</label><textarea id={req.requirement_id + "-text"} maxLength={500} value={value.normalized_text} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], normalized_text: e.target.value } }))} /></div>
-            <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1"><div className="field"><label htmlFor={req.requirement_id + "-category"}>类别</label><select id={req.requirement_id + "-category"} value={value.category} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], category: e.target.value } }))}>{categories.map(x => <option key={x} value={x}>{categoryLabels[x]}</option>)}</select></div>
-              <div className="field"><label htmlFor={req.requirement_id + "-priority"}>优先级</label><select id={req.requirement_id + "-priority"} value={value.priority} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], priority: e.target.value } }))}>{priorities.map(x => <option key={x} value={x}>{priorityLabels[x]}</option>)}</select></div></div>
+            <TextAreaField id={req.requirement_id + "-text"} label="审阅后的要求" maxLength={500} value={value.normalized_text} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], normalized_text: e.target.value } }))} />
+            <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1"><SelectField id={req.requirement_id + "-category"} label="类别" value={value.category} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], category: e.target.value } }))}>{categories.map(x => <option key={x} value={x}>{categoryLabels[x]}</option>)}</SelectField>
+              <SelectField id={req.requirement_id + "-priority"} label="优先级" value={value.priority} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], priority: e.target.value } }))}>{priorities.map(x => <option key={x} value={x}>{priorityLabels[x]}</option>)}</SelectField></div>
             <label className={CHECK}><input type="checkbox" checked={value.decision === "excluded"} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], decision: e.target.checked ? "excluded" : "accepted", exclusion_reason: e.target.checked ? "用户审阅后排除该项" : null } }))} />排除该要求</label>
-            {value.extraction_status !== "extracted" && <p className="notice">此项保留语义不确定性：{req.unknowns.map(unknownText).join("；")}</p>}
+            {value.extraction_status !== "extracted" && <p className={NOTICE}>此项保留语义不确定性：{req.unknowns.map(unknownText).join("；")}</p>}
           </fieldset>
           </details>
         </article>;
       })}
-      {session.review.requirements.length === 0 && <p className="notice">没有抽取到可审阅要求，本次尚不能进入分析执行。</p>}
+      {session.review.requirements.length === 0 && <p className={NOTICE}>没有抽取到可审阅要求，本次尚不能进入分析执行。</p>}
       {editable && dirty && <div className="mt-5 flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</Button></div>}
     </Panel>}
     {result && <>
@@ -204,7 +208,7 @@ export default function DiagnosticSessionPage() {
               <StatusLabel label={position.label} tone={position.tone} />
             </div>
             {req.job_evidence.quote.trim() !== req.normalized_text.trim() ? <blockquote className="m-0 mt-3 border-l-2 border-l-line-strong pl-3 text-12 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]" id={req.job_evidence.evidence_id}>{req.job_evidence.quote}</blockquote> : <span className="hidden" id={req.job_evidence.evidence_id} />}
-            <details className="disclosure">
+            <details className={"mt-4 " + DISCLOSURE}>
               <summary>定位信息</summary>
               <p className={TRACE}>来自岗位原文第 {req.job_evidence.line_start} 行 · 条目编号 <span className="font-mono">{req.requirement_id}</span></p>
             </details>
@@ -215,7 +219,7 @@ export default function DiagnosticSessionPage() {
               </p>
               <p className={PROSE}>{plainText(assessment.explanation)}</p>
               {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}>{fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : null}
-              {assessment.unknowns.length ? <details className="disclosure mt-1">
+              {assessment.unknowns.length ? <details className={"mt-1 " + DISCLOSURE}>
                 <summary>待确认的 {assessment.unknowns.length} 处</summary>
                 <ul className="m-0 mt-2 grid list-disc gap-1 pl-5 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
                   {assessment.unknowns.map((u, i) => <li key={i}>{unknownLabels[u] ?? plainText(u)}</li>)}
@@ -233,9 +237,9 @@ export default function DiagnosticSessionPage() {
           <p className="m-0 max-w-[76ch] text-13 leading-(--line-prose) text-ink-muted">{plainText(action.why_now)}</p>
           <p className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-12 text-ink-muted"><span>关联要求：{action.target_requirement_ids.map((rid, i) => { const target = result.review.requirements.find((item) => item.requirement_id === rid); const label = target ? (target.normalized_text.length > 18 ? target.normalized_text.slice(0, 18) + "…" : target.normalized_text) : rid; return <span key={rid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + rid}>{label}</a></span>; })}</span>{action.basis_evidence_ids.some(eid => facts.get(evidence.get(eid) ?? "")) ? <span>参考经历：{action.basis_evidence_ids.map(eid => ({ eid, fact: facts.get(evidence.get(eid) ?? "") })).filter((item): item is { eid: string; fact: NonNullable<typeof item.fact> } => Boolean(item.fact)).map((item, i) => { const label = item.fact.statement.length > 18 ? item.fact.statement.slice(0, 18) + "…" : item.fact.statement; return <span key={item.eid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + item.eid}>{label}</a></span>; })}</span> : null}</p>
           <p className="m-0 text-12 leading-[1.6] text-ink-muted">完成标志：{plainText(action.completion_evidence)}</p>
-        </li>)}</ol> : <p className="m-0 notice">本次分析没有需要新增的行动。{result.no_actions_reason}</p>}
+        </li>)}</ol> : <p className={"m-0 " + NOTICE}>本次分析没有需要新增的行动。{result.no_actions_reason}</p>}
       </Panel>
-      <details className="disclosure">
+      <details className={"mt-4 " + DISCLOSURE}>
         <summary>查看本次使用的材料、版本与摘要</summary>
         <h3>版本与摘要</h3>
         <dl className="m-0 grid gap-x-8 gap-y-2 text-12">
@@ -246,7 +250,7 @@ export default function DiagnosticSessionPage() {
         <h3>个人经历与技能</h3>
         <ul>{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.statement}</li>)}</ul>
         <h3>岗位描述</h3>
-        <pre className="plan-text">{result.snapshot.request.job.text}</pre>
+        <pre className={PLAN_TEXT}>{result.snapshot.request.job.text}</pre>
       </details>
     </>}
   </div>;

@@ -110,7 +110,7 @@ export default function DeletionPreview() {
     </div>
     <div id="deletion-preview" aria-busy={loading}>
       {loading ? <p className="m-0 mt-4" role="status">正在读取数据数量与任务状态…</p> : null}
-      {error ? <p className="notice notice-error mt-4" role="alert">{error}</p> : null}
+      {error ? <p className="block my-4 py-3 px-4 rounded-control bg-danger-tint text-(--color-notice-danger-ink) text-13 leading-normal mt-4" role="alert">{error}</p> : null}
       {preview ? <>
         <h3 className="mt-5 mb-3 text-14 font-(--weight-section)">当前数据范围</h3>
         <p className={PROSE} role="status">查询完成，未提交删除申请。统计时间：<time dateTime={preview.snapshot_at}>{new Date(preview.snapshot_at).toLocaleString("zh-CN", { hour12: false })}</time>。</p>
@@ -130,7 +130,7 @@ export default function DeletionPreview() {
         </div> : null}
       </> : null}
     </div>
-    {receipt || deleting || deleteError || retryRequestId ? <div ref={resultRef} tabIndex={-1} className="mt-5 flex min-w-0 flex-col gap-4 outline-none pt-4 border-t border-line-quiet [&_.notice]:m-0">
+    {receipt || deleting || deleteError || retryRequestId ? <div ref={resultRef} tabIndex={-1} className="mt-5 flex min-w-0 flex-col gap-4 outline-none pt-4 border-t border-line-quiet">
       {receipt ? <div className={CLEAN_RESULT} role="status" aria-live="polite">
         <strong>个人数据已删除</strong>
         <p>本工作区内属于你的预览范围数据已清除。共享资料、浏览器记录、已下载文件和外部副本不在本次范围内。</p>
@@ -138,11 +138,11 @@ export default function DeletionPreview() {
         <p>完成时间：<time dateTime={receipt.completedAt}>{new Date(receipt.completedAt).toLocaleString("zh-CN", { hour12: false })}</time></p>
       </div> : null}
       {deleting ? <p role="status" aria-live="polite">正在删除并核对结果，请勿新增或修改个人数据…</p> : null}
-      {deleteError ? <p className="notice notice-error" role="alert">{deleteError}</p> : null}
+      {deleteError ? <p className="block my-4 py-3 px-4 rounded-control bg-danger-tint text-(--color-notice-danger-ink) text-13 leading-normal m-0" role="alert">{deleteError}</p> : null}
       {retryRequestId && !deleting ? <div className="mt-5 border-t border-line-quiet pt-4 [&_a]:text-13">
         <p className={PROSE}>有一项删除请求尚未确认结果。请勿新增或修改个人数据；重试会沿用原编号，完成尚未执行的删除或读取已完成回执。</p>
         <p>请求编号：<code>{retryRequestId}</code></p>
-        <div className="row">
+        <div className="flex flex-wrap items-center gap-3">
           <Button variant="secondary" onClick={() => void erase()}>使用原请求重试</Button>
         </div>
         <p><Link href="/research/history">查看并处理面试准备 →</Link></p>

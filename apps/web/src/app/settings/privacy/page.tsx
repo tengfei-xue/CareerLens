@@ -22,6 +22,8 @@ const DETAILS = "min-w-0 border-t border-line-quiet";
 const DETAILS_SUMMARY = "flex min-w-0 cursor-pointer items-baseline justify-between gap-x-6 gap-y-1 py-3 marker:content-[''] [&::-webkit-details-marker]:hidden";
 const DETAILS_BODY = "grid min-w-0 gap-3 pb-4 [&>*]:min-w-0";
 const PROSE = "m-0 max-w-[62ch] text-13 leading-(--line-prose) text-ink-secondary";
+const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
+const NOTICE_ERROR = "block my-4 py-3 px-4 rounded-control bg-danger-tint text-(--color-notice-danger-ink) text-13 leading-normal";
 
 export default function PrivacyPage() {
   const [data, setData] = useState<ReturnType<typeof inspectLocalData> | null>(null);
@@ -70,7 +72,7 @@ export default function PrivacyPage() {
         <SurfaceHead id="export-heading" title="导出个人数据"
           note="JSON · 含个人信息"
           action={<Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>} />
-        {exportNotice ? <p className={(exportFailed ? "notice notice-error" : CLEAN_RESULT) + " m-0 mt-3"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
+        {exportNotice ? <p className={(exportFailed ? NOTICE_ERROR : CLEAN_RESULT) + " m-0 mt-3"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
         <details className={DETAILS + " mt-3"}>
           <summary className={DETAILS_SUMMARY}>
             <span className="text-13 font-(--weight-section) leading-[1.35] text-ink">导出内容范围</span>
@@ -107,11 +109,11 @@ export default function PrivacyPage() {
           <div className="my-4">
             {LOCAL_DATA_GROUPS.map((group) => <div className={LOCAL_ROW} key={group.id}>
               <strong>{group.label}</strong><span>{!data ? "正在读取…" : data[group.id] === "present" ? "有本地记录" : data[group.id] === "empty" ? "暂无记录" : "未能读取"}</span>
-              <button type="button" className={"link-action " + (data && data[group.id] === "present" ? "is-danger" : "text-ink-muted opacity-60")} disabled={!data || data[group.id] === "empty"} aria-label={"清理" + group.label} onClick={() => setTarget(group.id)}>清理</button>
+              <button type="button" className={LINK_ACTION + " " + (data && data[group.id] === "present" ? "text-danger hover:text-danger" : "text-ink-muted opacity-60")} disabled={!data || data[group.id] === "empty"} aria-label={"清理" + group.label} onClick={() => setTarget(group.id)}>清理</button>
             </div>)}
           </div>
           <Button variant="destructive" type="button" disabled={!data || Object.values(data).every((state) => state === "empty")} onClick={() => setTarget("all")}>清理上述全部记录</Button>
-          {notice ? <p className={(failed ? "notice notice-error m-0" : CLEAN_RESULT)} role={failed ? "alert" : "status"}>{notice}</p> : null}
+          {notice ? <p className={(failed ? NOTICE_ERROR + " m-0" : CLEAN_RESULT)} role={failed ? "alert" : "status"}>{notice}</p> : null}
         </section>
       </Surface>
       <Surface labelledBy="deletion-heading">

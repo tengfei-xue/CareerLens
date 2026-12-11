@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchCitationSource } from "../../lib/research-api";
+import { Button } from "../ui/shadcn";
 
 type SourceState =
   | { status: "idle" }
@@ -48,45 +49,46 @@ export default function CitationSourcePreview({
   };
 
   return (
-    <div className={`citation-source ${state.status}`}>
+    <div className="mt-3">
       {state.status === "idle" ? (
-        <button
-          className="btn btn-secondary btn-sm"
+        <Button
+          variant="secondary"
+          size="sm"
           type="button"
           aria-expanded="false"
           aria-controls={regionId}
           onClick={() => void load()}
         >
           查看已保存原文
-        </button>
+        </Button>
       ) : null}
 
       {state.status === "loading" ? (
-        <div id={regionId} className="citation-source-status" role="status" aria-live="polite">
-          <span className="spinner" aria-hidden="true" />
+        <div id={regionId} className="flex items-center gap-2 text-ink-muted text-13" role="status" aria-live="polite">
+          <span className="w-3 h-3 rounded-full border-2 border-current border-r-transparent animate-spin" aria-hidden="true" />
           正在读取已保存原文…
         </div>
       ) : null}
 
       {state.status === "error" ? (
-        <div id={regionId} className="citation-source-status error" role="alert">
+        <div id={regionId} className="block text-danger text-13 [&_p]:m-0 [&_p]:mb-2" role="alert">
           <p>已保存原文暂不可用，且不会改为访问外部链接。</p>
-          <button className="btn btn-quiet btn-sm" type="button" onClick={() => void load()}>
+          <Button variant="quiet" size="sm" type="button" onClick={() => void load()}>
             重试
-          </button>
+          </Button>
         </div>
       ) : null}
 
       {state.status === "ready" ? (
         <section id={regionId} aria-label="已保存原文">
-          <div className="citation-source-head">
+          <div className="flex justify-between items-center gap-3 text-ink-muted text-12">
             <span>已保存原文</span>
-            <button className="btn btn-quiet btn-sm" type="button" onClick={close}>
+            <Button variant="quiet" size="sm" type="button" onClick={close}>
               收起
-            </button>
+            </Button>
           </div>
           <pre
-            className="citation-source-text"
+            className="max-h-[22rem] mt-2 mb-0 p-3 overflow-auto rounded-control bg-surface-row text-ink-secondary font-mono text-12 leading-[1.65] whitespace-pre-wrap [overflow-wrap:anywhere]"
             tabIndex={0}
             aria-label="已保存原文，纯文本内容"
           >

@@ -5,6 +5,10 @@ import { useRef, useState } from "react";
 import { fetchMemory, selectMemory, type MemoryFact } from "../../lib/memory-api";
 import type { ProfileFact } from "../../lib/research-api";
 import Icon from "../ui/icon";
+import { Button } from "../ui/shadcn";
+
+const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
+const PICK_ITEM = "flex items-start gap-2 py-2 text-ink-secondary text-12 cursor-pointer [&>input]:flex-none [&>input]:w-[15px] [&>input]:h-[15px] [&>input]:mt-1 [&>input]:accent-action";
 
 export default function MemoryPicker({ onCopy, onBusyChange }: {
   onCopy: (facts: ProfileFact[]) => void;
@@ -53,24 +57,24 @@ export default function MemoryPicker({ onCopy, onBusyChange }: {
   const available = (fact: MemoryFact) => fact.status === "active" && (!fact.expires_at || Date.parse(fact.expires_at) > Date.now());
 
   return (
-    <div className="memory-pick">
-      <div className="memory-pick-head">
-        <p className="field-hint">已经保存过背景资料？可以选择最多 5 条复制到这里，复制后仍可编辑。</p>
-        <div className="row">
-          <button className="btn btn-secondary btn-sm" type="button" disabled={busy} onClick={() => void load(0)}>
+    <div className="p-3 px-4 rounded-control bg-surface-row">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <p className="m-0 text-ink-muted text-12 leading-[1.55] flex-1 min-w-[220px]">已经保存过背景资料？可以选择最多 5 条复制到这里，复制后仍可编辑。</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => void load(0)}>
             {loaded ? "重新加载可选资料" : "加载可选背景资料"}
-          </button>
-          <Link className="link-action" href="/memory">管理经历库</Link>
+          </Button>
+          <Link className={LINK_ACTION} href="/memory">管理经历库</Link>
         </div>
       </div>
 
       {loaded ? (
-        <div className="memory-pick-body">
-          {!facts.length ? <p className="panel-empty">这一页没有可选资料；可以继续手工填写。</p> : null}
+        <div className="mt-3 pt-3 border-t border-line-quiet">
+          {!facts.length ? <p className="py-2 px-0 text-ink-muted text-12 leading-[1.6]">这一页没有可选资料；可以继续手工填写。</p> : null}
           {facts.map((fact) => {
             const usable = available(fact);
             return (
-              <label key={fact.id} className={`memory-pick-item${usable ? "" : " is-unavailable"}`}>
+              <label key={fact.id} className={PICK_ITEM + (usable ? "" : " cursor-not-allowed opacity-60")}>
                 <input
                   type="checkbox"
                   checked={selected.includes(fact.id)}
@@ -78,8 +82,8 @@ export default function MemoryPicker({ onCopy, onBusyChange }: {
                   onChange={(event) => setSelected((values) => event.target.checked ? [...values, fact.id] : values.filter((id) => id !== fact.id))}
                 />
                 <span>
-                  <span className="memory-pick-statement">{fact.statement}</span>
-                  <span className="memory-pick-meta">
+                  <span className="block text-ink text-13 leading-[1.55] [overflow-wrap:anywhere]">{fact.statement}</span>
+                  <span className="block mt-1 text-ink-muted text-12">
                     {fact.evidence_status === "self_reported" ? "个人自述" : "证据不足"} · 用户显式确认 · 版本 {fact.revision}
                     {usable ? "" : " · 已失效或过期"}
                   </span>
@@ -87,9 +91,9 @@ export default function MemoryPicker({ onCopy, onBusyChange }: {
               </label>
             );
           })}
-          <div className="memory-pick-actions">
-            <button
-              className="btn btn-primary btn-sm"
+          <div className="flex items-center gap-3 flex-wrap mt-3 pt-3 border-t border-line-quiet">
+            <Button
+              size="sm"
               type="button"
               disabled={!selected.length || busy}
               onClick={() => void perform(async () => {
@@ -101,18 +105,18 @@ export default function MemoryPicker({ onCopy, onBusyChange }: {
               })}
             >
               复制所选事实到本次输入
-            </button>
-            <span className="tiny muted">已选 {selected.length} / 5</span>
-            <span className="memory-pick-pager">
-              <button className="link-action" type="button" disabled={page === 0 || busy} onClick={() => void load(page - 1)}>上一页</button>
-              <button className="link-action" type="button" disabled={facts.length < 20 || busy} onClick={() => void load(page + 1)}>下一页</button>
+            </Button>
+            <span className="text-12 text-ink-muted">已选 {selected.length} / 5</span>
+            <span className="inline-flex gap-2">
+              <button className={LINK_ACTION} type="button" disabled={page === 0 || busy} onClick={() => void load(page - 1)}>上一页</button>
+              <button className={LINK_ACTION} type="button" disabled={facts.length < 20 || busy} onClick={() => void load(page + 1)}>下一页</button>
             </span>
           </div>
         </div>
       ) : null}
 
       {notice ? (
-        <p className="memory-pick-notice" role="status">
+        <p className="flex items-start gap-1 mt-3 text-ink-secondary text-12 leading-[1.55]" role="status">
           <Icon name="info" size={13} />{notice}
         </p>
       ) : null}

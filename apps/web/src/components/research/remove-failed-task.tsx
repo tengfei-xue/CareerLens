@@ -5,6 +5,8 @@ import { ApiError, removeFailedTask, type ResearchStatus } from "../../lib/resea
 import { forgetTask } from "../../lib/task-ledger";
 import { Button } from "../ui/shadcn";
 
+const CONTROL_DIALOG = "w-[min(520px,calc(100%-32px))] max-h-[calc(100dvh-32px)] m-auto p-6 border border-line rounded-card bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(12,32,27,0.38)] [&_h2]:m-0 [&_h2]:mb-3 [&_h2]:text-20 [&_h2]:leading-[1.4] [&_p]:m-0 [&_p]:text-14 [&_p]:leading-[1.7] [&_p]:text-ink-secondary";
+
 export default function RemoveFailedTask({
   status,
   onRefresh,
@@ -52,12 +54,12 @@ export default function RemoveFailedTask({
           从列表移除
         </Button>
       )}
-      <dialog ref={dialog} className="task-control-dialog" aria-labelledby="remove-task-dialog-title">
+      <dialog ref={dialog} className={CONTROL_DIALOG} aria-labelledby="remove-task-dialog-title">
         <h2 id="remove-task-dialog-title">从列表移除这项任务？</h2>
         <p>
           移除后它不再出现在面试准备列表；执行记录、失败原因与费用台账仍保留在服务端，不会删除。
         </p>
-        <div className="row">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
           <Button variant="secondary" type="button" autoFocus onClick={() => dialog.current?.close()}>先不移除</Button>
           <Button type="button" disabled={busy || unavailable} onClick={() => void confirm()}>{busy ? "移除中…" : "确认移除"}</Button>
         </div>

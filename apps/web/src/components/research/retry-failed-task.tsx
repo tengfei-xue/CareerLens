@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, retryFailedTask, type ResearchStatus } from "../../lib/research-api";
 import { retryView } from "../../lib/task-retry-view";
+import { Button } from "../ui/shadcn";
+
+const RETRY_REGION = "flex flex-wrap items-center justify-between gap-3 p-4 rounded-control bg-surface-row [&_h3]:m-0 [&_h3]:mb-2 [&_h3]:text-16 [&_p]:m-0 [&_p]:text-ink-secondary [&>p[role=status]]:basis-full";
+const CONTROL_DIALOG = "w-[min(520px,calc(100%-32px))] max-h-[calc(100dvh-32px)] m-auto p-6 border border-line rounded-card bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(12,32,27,0.38)] [&_h2]:m-0 [&_h2]:mb-3 [&_h2]:text-20 [&_h2]:leading-[1.4] [&_p]:m-0 [&_p]:text-14 [&_p]:leading-[1.7] [&_p]:text-ink-secondary";
 
 type RetryAttempt = { requestId: string; version: number; runId: string };
 
@@ -122,25 +126,25 @@ export default function RetryFailedTask({
 
   if (view === "notice") {
     return (
-      <section className="retry-failed-task" aria-label="重新执行结果">
-        <p className="tiny" role="status">{message}</p>
+      <section className={RETRY_REGION} aria-label="重新执行结果">
+        <p className="text-12" role="status">{message}</p>
       </section>
     );
   }
 
   return (
-    <section className="retry-failed-task" aria-labelledby="retry-failed-task-title">
+    <section className={RETRY_REGION} aria-labelledby="retry-failed-task-title">
       <div>
         <h3 id="retry-failed-task-title">从本次失败继续</h3>
         <p>保留已确认的方案和已提交经历，以相同条件创建下一次运行。先前记录不会被覆盖。</p>
       </div>
-      <button className="btn btn-primary btn-sm" type="button" disabled={busy || unavailable}
+      <Button size="sm" type="button" disabled={busy || unavailable}
         onClick={begin}>
         {busy ? "正在提交…" : "重新执行"}
-      </button>
-      {message ? <p className="tiny" role="status">{message}</p> : null}
+      </Button>
+      {message ? <p className="text-12" role="status">{message}</p> : null}
 
-      <dialog ref={dialog} className="task-control-dialog"
+      <dialog ref={dialog} className={CONTROL_DIALOG}
         aria-labelledby="retry-dialog-title" onCancel={() => setAttempt(null)}
         onClose={() => setAttempt(null)}>
         <h2 id="retry-dialog-title">重新执行这次准备？</h2>
@@ -148,10 +152,10 @@ export default function RetryFailedTask({
           失败记录与已有资料会继续保留。</p>
         {attempt && (attempt.version !== status.version || attempt.runId !== status.current_run_id)
           ? <p role="alert">任务状态已经更新，请关闭后重新读取。</p> : null}
-        <div className="row">
-          <button className="btn btn-secondary" type="button" autoFocus onClick={close}>暂不重试</button>
-          <button className="btn btn-primary" type="button" disabled={busy || unavailable}
-            onClick={() => void confirm()}>{busy ? "正在创建运行…" : "确认重新执行"}</button>
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <Button variant="secondary" type="button" autoFocus onClick={close}>暂不重试</Button>
+          <Button type="button" disabled={busy || unavailable}
+            onClick={() => void confirm()}>{busy ? "正在创建运行…" : "确认重新执行"}</Button>
         </div>
       </dialog>
     </section>

@@ -102,7 +102,6 @@ export default function PreparationScheduleWorkspace() {
   const [finishing, setFinishing] = useState<ScheduleItem | null>(null);
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
-  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [backlogExpanded, setBacklogExpanded] = useState(false);
   const currentRoleContext = roleId && roleContext && roleContextMatches(roleId, roleContext) ? roleContext : null;
   const roleFocus: RoleFocus | null = currentRoleContext
@@ -393,24 +392,6 @@ export default function PreparationScheduleWorkspace() {
     (item) => (item.status === "accepted" || item.status === "suggested") && (!item.scheduled_date || item.scheduled_date < plan!.today),
   );
   const queueMinutes = queueItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
-  const queueGroups = (() => {
-    const order: string[] = [];
-    const map = new Map<string, { title: string; requirement: string; selfAdded: boolean; kinds: Array<{ label: string; item: ScheduleItem }> }>();
-    for (const item of queueItems) {
-      // 同一岗位要求会派生出“差距自查 / 学习实践 / 面试练习”几种练法，按岗位要求分组；
-      // 分组标题显示具体练什么，岗位原文退到副行，避免整列复读 JD。
-      const body = queueTitle(item.title);
-      const selfAdded = item.origin !== "report";
-      const key = selfAdded ? `self:${item.id}` : body;
-      if (!map.has(key)) {
-        order.push(key);
-        map.set(key, { title: practiceLine(item), requirement: body, selfAdded, kinds: [] });
-      }
-      const kind = item.title.includes(" · ") ? item.title.split(" · ")[0]! : "安排";
-      map.get(key)!.kinds.push({ label: kind, item });
-    }
-    return order.map((key) => ({ key, ...map.get(key)! }));
-  })();
   function renderScheduleItem(item: ScheduleItem, revision: number) {
     const tone =
       item.status === "completed"
@@ -583,18 +564,18 @@ export default function PreparationScheduleWorkspace() {
         title="每日练习"
         className="mb-0"
         actions={
-          config ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {queueItems.length ? (
-                <Button variant="quiet" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
-                  {roleLoading ? "正在核对岗位…" : "自动排进本周"}
-                </Button>
-              ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {config && queueItems.length ? (
+              <Button variant="quiet" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                {roleLoading ? "正在核对岗位…" : "自动排进本周"}
+              </Button>
+            ) : null}
+            {config ? (
               <Button variant="quiet" size="sm" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
                 可投入时间
               </Button>
-            </div>
-          ) : undefined
+            ) : null}
+          </div>
         }
       />
       {error ? (
@@ -969,14 +950,21 @@ export default function PreparationScheduleWorkspace() {
                               <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">本周还没排定</h2>
                               <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">
                                 {queueItems.length
-                                  ? `按当前节奏推算，${queueItems.length} 项要练 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。下面是前 ${Math.min(projectedDays.length, 5)} 天，接受前不写入日程。`
+                                  ? `${queueItems.length} 项待安排，按每天 ${config?.daily_minutes ?? 60} 分钟约需 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。可以逐项安排，或一键排进本周。`
                                   : "先去「面试准备」生成报告，报告里的内容可以加入练习。"}
                               </p>
                             </div>
                             {queueItems.length ? (
-                              <Button variant="quiet" size="sm" disabled={busy} onClick={() => scrollToSection("schedule-backlog")}>
-                                逐项安排
-                              </Button>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {config ? (
+                                  <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>一键排进本周</Button>
+                                ) : (
+                                  <Button size="sm" disabled={busy} onClick={() => { setAvailability(initialAvailability(plan!.today)); setSchedulingMode("settings"); }}>
+                                    设置可投入时间
+                                  </Button>
+                                )}
+                                <Button variant="quiet" size="sm" disabled={busy} onClick={() => scrollToSection("schedule-backlog")}>逐项安排</Button>
+                              </div>
                             ) : (
                               <Button variant="secondary" size="sm" asChild>
                                 <Link href="/research/history">查看面试准备</Link>
@@ -1097,74 +1085,32 @@ export default function PreparationScheduleWorkspace() {
                 </div>
                 <p className="m-0 pb-1 text-12 leading-[1.6] text-ink-muted">报告建议的练习先放在这里，点“安排”选一天开始练。</p>
                 <ul className="m-0 list-none p-0">
-                  {(backlogExpanded ? queueGroups : queueGroups.slice(0, 5)).map((group) => {
-                    const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
-                    const open = expandedGroup === group.key;
-                    const kinds = [...new Set(group.kinds.map(({ label }) => label))];
-                    return (
-                      <li key={group.key} className="border-b border-line-quiet last:border-b-0">
-                        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-3">
-                          <div className="min-w-0">
-                            <p className="m-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{group.title}</p>
-                            <p className="m-0 mt-0.5 text-12 text-ink-muted">
-                              {group.selfAdded ? null : <span className="mr-2">{group.requirement}</span>}
-                              {kinds.length > 1 ? `${kinds.join(" / ")} · ${group.kinds.length} 项` : kinds[0]}
-                            </p>
-                          </div>
-                          <div className="flex flex-none items-center gap-4">
-                            <span className="text-13 tabular-nums text-ink-secondary">{groupMinutes} 分钟</span>
-                            {group.kinds.length === 1 ? (
-                              <Button variant="quiet" size="sm" disabled={busy} onClick={() => edit(group.kinds[0]!.item)}>
-                                安排
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="quiet"
-                                size="sm"
-                                disabled={busy}
-                                aria-expanded={open}
-                                aria-label={open ? `收起 ${group.title} 的练习类型` : `展开 ${group.title} 的练习类型`}
-                                onClick={() => setExpandedGroup(open ? null : group.key)}
-                              >
-                                <span className="max-sm:hidden">{open ? "收起" : "选择练习"}</span>
-                                <Icon name="chevron" size={12} className={open ? "rotate-90 transition-transform" : "transition-transform"} />
-                              </Button>
-                            )}
-                          </div>
+                  {(backlogExpanded ? queueItems : queueItems.slice(0, 8)).map((item) => (
+                    <li key={item.id} className="border-b border-line-quiet last:border-b-0">
+                      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-3">
+                        <div className="min-w-0">
+                          <p className="m-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</p>
+                          {item.origin === "report" ? <p className="m-0 mt-0.5 line-clamp-1 text-12 text-ink-muted">{queueTitle(item.title)}</p> : null}
                         </div>
-                        {open ? (
-                          <ul className="m-0 mb-3 list-none border-t border-line-quiet p-0">
-                            {group.kinds.map(({ label, item }) => (
-                              <li key={item.id} className="border-b border-line-quiet last:border-b-0">
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => edit(item)}
-                                  className="flex w-full cursor-pointer items-start justify-between gap-x-6 py-2.5 text-left hover:text-action disabled:opacity-50"
-                                >
-                                  <span className="flex min-w-0 flex-col gap-0.5">
-                                    <span className="flex flex-wrap items-center gap-x-2 text-11 text-ink-muted">
-                                      <span className="rounded-[3px] border border-line px-1.5 py-px text-ink-secondary">{label}</span>
-                                      <span className="tabular-nums">{item.estimated_minutes} 分钟</span>
-                                    </span>
-                                    <span className="line-clamp-2 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">
-                                      {item.instructions.split("\n").find((line) => line.trim()) ?? "点开安排时间"}
-                                    </span>
-                                  </span>
-                                  <span className="flex-none pt-3 text-12 text-action">安排</span>
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </li>
-                    );
-                  })}
+                        <div className="flex flex-none items-center gap-4">
+                          <span className="text-13 tabular-nums text-ink-secondary">{item.estimated_minutes} 分钟</span>
+                          <Button variant="quiet" size="sm" disabled={busy} onClick={() => edit(item)}>安排</Button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
                 </ul>
-                {queueGroups.length > 5 ? (
-                  <Button variant="link" size="sm" className="mt-1 w-fit" type="button" onClick={() => setBacklogExpanded((value) => !value)}>
-                    {backlogExpanded ? "收起，只看前 5 组" : `展开全部 ${queueItems.length} 项练习`}
-                  </Button>
+                {queueItems.length > 8 ? (
+                  <div className="pt-3">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="cursor-pointer border-0 bg-transparent p-0 text-13 font-(--weight-control) text-action hover:underline"
+                      onClick={() => setBacklogExpanded((value) => !value)}
+                    >
+                      {backlogExpanded ? "只看前 8 项" : `展开全部 ${queueItems.length} 项练习`}
+                    </button>
+                  </div>
                 ) : null}
               </Surface>
             ) : null}
@@ -1227,7 +1173,7 @@ export default function PreparationScheduleWorkspace() {
       <SideDrawer
         open={!!availability}
         title={schedulingMode === "preview" ? "排进本周" : "调整时间与安排"}
-        caption={schedulingMode === "preview" ? "按下方时间预算生成安排预览；确认保存前不会写入日程。" : "设置你的学习与练习时间，独立于单次 Agent 执行预算。"}
+        caption={schedulingMode === "preview" ? "按下方时间预算生成安排预览；确认保存前不会写入日程。" : "设置你每天和每周能投入多少时间，以及通常在哪些天练习。"}
         onClose={() => {
           if (!busy) {
             setAvailability(null);

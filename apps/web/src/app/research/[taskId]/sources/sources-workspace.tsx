@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "../../../../components/research/task-history-link";
 import Icon from "../../../../components/ui/icon";
 import PageHeader, { Panel } from "../../../../components/ui/page-header";
-import { CapabilityGap } from "../../../../components/ui/status";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
 import { fetchResearchReport, type ResearchReport } from "../../../../lib/research-api";
 import { evidenceForClaim } from "../../../../lib/report-view";
@@ -27,7 +26,6 @@ function plainText(value: string): string {
 type SourceGroup = {
   key: string;
   file: string;
-  commit: string | null;
   link: string | null;
   chunks: number;
   claims: Array<{ index: number; text: string; claimId: string; quote: string; sameAsClaim: boolean; line: string | null }>;
@@ -38,11 +36,10 @@ function groupSources(report: ResearchReport): SourceGroup[] {
   report.body_json.claims.forEach((claim, index) => {
     for (const { citation, locator, sameAsClaim } of evidenceForClaim(report, claim.id)) {
       const file = locator.find((entry) => entry.label === "文件")?.value ?? citation.source_id;
-      const commit = locator.find((entry) => entry.label === "提交")?.value ?? null;
       const link = locator.find((entry) => entry.label === "源码链接")?.href ?? null;
       const line = locator.find((entry) => entry.label === "行")?.value ?? null;
       const key = `${file}|${citation.source_version_id}`;
-      const group = groups.get(key) ?? { key, file, commit, link, chunks: 0, claims: [] };
+      const group = groups.get(key) ?? { key, file, link, chunks: 0, claims: [] };
       group.chunks += 1;
       group.claims.push({
         index: index + 1,
@@ -121,7 +118,6 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           key={group.key}
           className="min-w-0"
           title={group.file}
-          caption={group.commit ? `固定提交 ${group.commit}` : "提交未返回"}
           bodyFull
           headAction={group.link ? (
             <Button variant="secondary" size="sm" asChild><a href={group.link} target="_blank" rel="noopener noreferrer">
@@ -134,7 +130,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
               <li key={`${claim.claimId}-${claim.line ?? claim.index}`} className="border-t border-line-quiet py-4 first:border-t-0">
                 <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                   <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>引用 {claim.index}</Link>
-                  <span className="text-12 tabular-nums text-ink-muted">{claim.line ?? "未提供行号"}</span>
+                  {claim.line ? <span className="text-12 tabular-nums text-ink-muted">{claim.line}</span> : null}
                 </div>
                 {claim.text.length > 160 ? (
                   <details className="mt-1.5">
@@ -147,9 +143,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
                 ) : (
                   <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
                 )}
-                {claim.sameAsClaim ? (
-                  <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">这段引用直接摘自原文，未另外摘录。</p>
-                ) : claim.quote ? (
+                {claim.quote && !claim.sameAsClaim ? (
                   <details className="mt-2 rounded-control bg-surface-row px-3 py-2">
                     <summary className="cursor-pointer list-none text-12 leading-[1.6] text-ink-secondary marker:content-none [&::-webkit-details-marker]:hidden">
                       <span className="line-clamp-2 [overflow-wrap:anywhere]">{claim.quote}</span>
@@ -157,7 +151,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
                     </summary>
                     <blockquote className="m-0 mt-2 max-h-[220px] overflow-auto text-12 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{claim.quote}</blockquote>
                   </details>
-                ) : (
+                ) : claim.sameAsClaim ? null : (
                   <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">来源未返回原文片段。</p>
                 )}
               </li>
@@ -165,12 +159,6 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
           </ol>
         </Panel>
       ))}
-
-      {report ? (
-        <CapabilityGap>
-          这里只显示当前报告引用的资料。查看其他内容，请前往资料库。
-        </CapabilityGap>
-      ) : null}
       </div>
     </div>
   );

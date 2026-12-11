@@ -103,6 +103,7 @@ export default function PreparationScheduleWorkspace() {
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const [backlogExpanded, setBacklogExpanded] = useState(false);
   const currentRoleContext = roleId && roleContext && roleContextMatches(roleId, roleContext) ? roleContext : null;
   const roleFocus: RoleFocus | null = currentRoleContext
     ? {
@@ -1094,8 +1095,9 @@ export default function PreparationScheduleWorkspace() {
                     </span>
                   ) : null}
                 </div>
+                <p className="m-0 pb-1 text-12 leading-[1.6] text-ink-muted">报告建议的练习先放在这里，点“安排”选一天开始练。</p>
                 <ul className="m-0 list-none p-0">
-                  {queueGroups.map((group) => {
+                  {(backlogExpanded ? queueGroups : queueGroups.slice(0, 5)).map((group) => {
                     const groupMinutes = group.kinds.reduce((sum, kind) => sum + kind.item.estimated_minutes, 0);
                     const open = expandedGroup === group.key;
                     const kinds = [...new Set(group.kinds.map(({ label }) => label))];
@@ -1159,6 +1161,11 @@ export default function PreparationScheduleWorkspace() {
                     );
                   })}
                 </ul>
+                {queueGroups.length > 5 ? (
+                  <Button variant="link" size="sm" className="mt-1 w-fit" type="button" onClick={() => setBacklogExpanded((value) => !value)}>
+                    {backlogExpanded ? "收起，只看前 5 组" : `展开全部 ${queueItems.length} 项练习`}
+                  </Button>
+                ) : null}
               </Surface>
             ) : null}
             {laterItems.length ? (

@@ -283,13 +283,18 @@ def change_schedule_item(
                 target = {"complete": "completed", "skip": "skipped", "reopen": "accepted"}[
                     payload.action
                 ]
-                if (payload.action == "reopen") != (item.status in {"completed", "skipped"}):
+                if payload.action == "reopen" and item.status not in {"completed", "skipped"}:
                     raise ScheduleError("schedule_invalid_transition")
-                updates.update(
-                    status=target,
-                    completed_at=now if target == "completed" else None,
-                    completion_note=payload.completion_note if target == "completed" else "",
-                )
+                if payload.action == "skip" and item.status == target:
+                    raise ScheduleError("schedule_invalid_transition")
+                if payload.action == "complete" and item.status == "completed":
+                    updates.update(completion_note=payload.completion_note)
+                else:
+                    updates.update(
+                        status=target,
+                        completed_at=now if target == "completed" else None,
+                        completion_note=payload.completion_note if target == "completed" else "",
+                    )
             updated = StoredItem.model_validate({**item.model_dump(), **updates})
             items = [updated if value.id == item_id else value for value in items]
         row = _save(session, identity, row, items, _availability(row))

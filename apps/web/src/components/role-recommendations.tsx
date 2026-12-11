@@ -191,7 +191,7 @@ export default function RoleRecommendations({
         const recent = matches && previousSuccess !== null &&
           Date.now() - Date.parse(previousSuccess.updated_at) < 24 * 60 * 60 * 1000;
         const latestFailedForCurrentSearch = latest?.query === target && latest.city === searchCity &&
-          ["failed", "partial"].includes(latest.status);
+          (latest.status === "failed" || (latest.status === "partial" && latest.discovered_count > 0));
         if (recent && nowcoderRefresh === 0) return;
         if (latestFailedForCurrentSearch && nowcoderRefresh === 0) return;
 

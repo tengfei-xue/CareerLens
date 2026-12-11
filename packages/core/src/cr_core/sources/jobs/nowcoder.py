@@ -389,7 +389,21 @@ class NowcoderJobAdapter:
             raise ValueError("invalid discovery query")
         directions = []
         for direction in re.split(r"[/／、;；|｜]", query.casefold()):
-            terms = direction.split()
+            terms = []
+            for token in direction.split():
+                # CJK job titles run words together ("Java后端工程师"); split latin
+                # skills from CJK phrases and drop generic role suffixes so
+                # "后端开发工程师" still matches the direction term "后端".
+                for part in re.findall(r"[a-z0-9+#.]+|[^\x00-\x7f]+", token):
+                    if part.isascii():
+                        terms.append(part)
+                        continue
+                    pieces = [
+                        piece
+                        for piece in re.split(r"工程师|开发岗|岗位|方向|管培生|实习生|专家|架构师", part)
+                        if len(piece) >= 2
+                    ]
+                    terms.extend(pieces)
             if terms:
                 directions.append(
                     [
@@ -439,7 +453,7 @@ class NowcoderJobAdapter:
                     progress(scanned, skipped)
                 continue
             fields = f"{record.title}\n{record.career or ''}\n{record.requirements}".casefold()
-            if not any(all(term.search(fields) for term in direction) for direction in directions):
+            if not any(any(term.search(fields) for term in direction) for direction in directions):
                 if progress is not None:
                     progress(scanned, skipped)
                 continue

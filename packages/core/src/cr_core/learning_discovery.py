@@ -378,6 +378,14 @@ def read_learning_preview(repository: str) -> dict:
     try:
         data = json.loads(raw)
         if (
+            isinstance(data, dict)
+            and data.get("type") == "file"
+            and data.get("encoding") == "base64"
+            and type(data.get("size")) is int
+            and data["size"] > MAX_README_BYTES
+        ):
+            raise LearningDiscoveryError("learning_readme_too_large")
+        if (
             not isinstance(data, dict)
             or data.get("type") != "file"
             or data.get("encoding") != "base64"

@@ -731,6 +731,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "learning_repository_invalid": 422,
             "learning_candidate_missing": 404,
             "learning_readme_missing": 404,
+            "learning_readme_too_large": 422,
             "learning_url_invalid": 422,
             "learning_dismissal_limit": 409,
             "learning_search_rate_limited": 429,

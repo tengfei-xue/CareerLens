@@ -25,11 +25,10 @@ type PreviewState = { item: LearningResource } & (
 
 const NOTE = "m-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const LINK_ACTION = "inline-flex min-h-(--touch-min) items-center";
-const RESOURCE_ITEM = "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-2 border-b border-line-quiet py-3.5 last:border-b-0 max-md:grid-cols-1";
+const RESOURCE_ITEM = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-2 border-b border-line-quiet py-3.5 last:border-b-0 max-md:grid-cols-1";
 const RESOURCE_BODY = "min-w-0 flex-1";
 const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
-const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 pt-0.5 max-md:justify-start";
-const RESOURCE_ACTION = "max-md:flex-[1_1_auto] max-md:min-w-0";
+const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-2 max-md:justify-start";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 function cleanText(value: string): string {
@@ -190,8 +189,10 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     } catch (cause) {
       if (request.signal.aborted) return;
       const status = cause instanceof LearningApiError ? cause.status : 0;
+      const code = cause instanceof LearningApiError ? cause.code : null;
       const message = status === 404 ? "这条资料暂时没有可用的预览，可打开原仓库查看。"
         : status === 429 ? "预览请求过于频繁，请稍后重试。"
+        : code === "LEARNING_README_TOO_LARGE" ? "这份 README 超出预览大小上限，请打开原仓库查看全文。"
         : "暂时无法读取 README，请重试或打开原仓库。";
       setPreview({ item, status: "error", message });
     }
@@ -320,17 +321,16 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
           <p className="m-0 mt-1 line-clamp-2 max-w-[68ch] text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{cleanText(item.description) || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="mt-1 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
         </div><div className={RESOURCE_ACTIONS}>
-          <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline disabled:opacity-50" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览</button>
-          <button type="button" className="text-12 font-(--weight-control) text-ink-secondary underline-offset-4 hover:text-action hover:underline disabled:opacity-50" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
-            {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "收藏"}</button>
-          <button type="button" className="text-12 text-ink-muted underline-offset-4 hover:text-ink hover:underline disabled:opacity-50" disabled={saving !== null || dismissing !== null}
+          <Button variant="secondary" size="sm" type="button" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览</Button>
+          <Button size="sm" type="button" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
+            {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "收藏"}</Button>
+          <Button variant="quiet" size="sm" type="button" disabled={saving !== null || dismissing !== null}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
             onClick={() => void setDismissed(item.url, item.title, true)}>
-            {dismissing === item.url ? "隐藏中…" : "忽略"}</button>
+            {dismissing === item.url ? "隐藏中…" : "忽略"}</Button>
         </div></li>)}
       </ul>}
       {!showAllItems && allVisibleItems.length > visibleItems.length ? <Button variant="link" type="button" className={LINK_ACTION + " mt-3"} onClick={() => setShowAllItems(true)}>查看全部 {allVisibleItems.length} 项资料</Button> : null}
-      <p className={NOTE}>候选来自公开仓库检索，尚未核验其内容质量或是否适合你的具体面试；打开原站后再决定使用。</p>
     </div> : null}
     <SideDrawer open={preview !== null} title="README 预览" caption={preview?.item.title}
       labelledBy="learning-preview-title" onClose={closePreview} wide

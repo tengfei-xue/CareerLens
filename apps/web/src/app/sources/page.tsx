@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import PageHeader from "../../components/ui/page-header";
+import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import LibraryTabs, { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../components/sources/library-tabs";
 import LearningDiscovery from "../../components/sources/learning-discovery";
@@ -27,7 +27,6 @@ type SourceRow = {
   versionId: string;
 };
 
-const LINK = "inline-flex items-center";
 const REPORT_CONCURRENCY = 6;
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
@@ -107,20 +106,18 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
         title="资料库"
       />
       <LibraryTabs roleId={roleScope} draftId={draftId} />
-      <div className="mt-1 grid min-w-0 flex-1 grid-cols-12 items-start gap-x-10 gap-y-6 max-xl:grid-cols-1">
-        <section className="min-w-0 xl:col-span-7" aria-labelledby="learning-discovery-heading">
+      <div className="mt-1 flex min-w-0 flex-1 flex-col gap-6">
+        <Surface labelledBy="learning-discovery-heading">
+          <SurfaceHead id="learning-discovery-heading" title="查找资料"
+            note="按目标岗位的要求找公开学习资料：预览确认内容合适后收藏，新建面试准备时可以选用。" />
           <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
-        </section>
+        </Surface>
 
-        <aside className="min-w-0 xl:col-span-5 xl:rounded-card xl:border xl:border-line xl:bg-paper xl:p-5" aria-labelledby="cited-sources-heading">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2">
-            <h2 className="m-0 text-15 font-(--weight-section) leading-[1.35] text-ink" id="cited-sources-heading">报告里用到的资料</h2>
-            <Button variant="quiet" size="sm" type="button" disabled={rows === null}
-              onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
-          </div>
-          <p className="m-0 pb-3 text-12 leading-[1.55] text-ink-muted">
-            {rows ? `${rows.length} 个来源` : "正在汇总最近报告的引用"}
-          </p>
+        <Surface labelledBy="cited-sources-heading">
+          <SurfaceHead id="cited-sources-heading" title="报告里用到的资料"
+            note={rows ? `最近报告引用过的 ${rows.length} 个来源，可一键收藏备用。` : "正在汇总最近报告的引用"}
+            action={<Button variant="quiet" size="sm" type="button" disabled={rows === null}
+              onClick={() => setRefresh((value) => value + 1)}>刷新</Button>} />
           <div>
           <div className="m-0 flex flex-wrap items-center gap-2 text-12 text-ink-muted">
             <p className="m-0" role="status" aria-live="polite">{notice}</p>
@@ -149,8 +146,8 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4">
                       {row.link
-                        ? <><Button variant="link" asChild className={LINK}><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
-                          <Button variant="link" type="button" className={LINK} disabled={saving !== null} onClick={async () => {
+                        ? <><Button variant="secondary" size="sm" asChild><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
+                          <Button size="sm" type="button" disabled={saving !== null} onClick={async () => {
                             setSaving(row.key);
                             try {
                               await saveResource(crypto.randomUUID(), { expected_revision: 0, title: row.file.slice(0,160), url: row.link,
@@ -174,7 +171,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
           ) : null}
 
           </div>
-        </aside>
+        </Surface>
       </div>
 
     </div>

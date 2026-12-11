@@ -25,7 +25,8 @@ export type AutomaticLearningResponse = {
 };
 export class LearningApiError extends Error {
   readonly status: number;
-  constructor(status: number) { super("资料检索失败"); this.status = status; }
+  readonly code: string | null;
+  constructor(status: number, code: string | null = null) { super("资料检索失败"); this.status = status; this.code = code; }
 }
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("资料格式无法识别");
@@ -60,7 +61,11 @@ async function request(path: string, signal: AbortSignal | undefined, body?: obj
     cache: "no-store", credentials: API_CREDENTIALS, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
     ...(method || body ? { method: method ?? "POST", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) } : {}),
   });
-  if (!response.ok) throw new LearningApiError(response.status);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const code = typeof body?.error?.code === "string" ? body.error.code : null;
+    throw new LearningApiError(response.status, code);
+  }
   return response.json();
 }
 export async function fetchLearningContext(roleId: string, signal?: AbortSignal): Promise<LearningContext> {

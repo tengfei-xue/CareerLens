@@ -1,6 +1,8 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 const COUNT_KEYS = [
   "profile_versions", "role_versions", "preparation_drafts", "saved_resources",
+  "role_requirement_decisions", "learning_results", "saved_resource_file_blobs",
+  "job_postings", "job_discovery_runs", "active_job_discovery_runs",
   "preferences", "preparation_schedules", "tasks", "task_answers", "runs", "reports", "task_events",
   "checkpoints", "model_runs", "active_tasks", "active_model_requests",
   "unresolved_model_usage", "linked_source_versions", "research_outbox_events",
@@ -88,7 +90,7 @@ export async function requestDeletionPreview(signal?: AbortSignal): Promise<Pers
     [counts.active_model_requests as number, "model_request_in_flight"],
     [counts.unresolved_model_usage as number, "model_usage_requires_reconciliation"],
     [counts.linked_source_versions as number, "linked_sources_require_ownership_review"],
-    [(counts.live_run_leases as number) + (counts.live_outbox_claims as number), "background_work_must_finish"],
+    [(counts.live_run_leases as number) + (counts.live_outbox_claims as number) + (counts.active_job_discovery_runs as number), "background_work_must_finish"],
   ];
   if (needs.some(([count, blocker]) => Boolean(count) !== blockers.includes(blocker)) ||
       (data.memory_availability === "not_installed" && counts.memories !== 0)) throw invalid();

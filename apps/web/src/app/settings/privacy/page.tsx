@@ -70,13 +70,12 @@ export default function PrivacyPage() {
       <SettingsSection />
       <Surface labelledBy="export-heading">
         <SurfaceHead id="export-heading" title="导出个人数据"
-          note="JSON · 含个人信息"
           action={<Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>} />
         {exportNotice ? <p className={(exportFailed ? NOTICE_ERROR : CLEAN_RESULT) + " m-0 mt-3"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
         <details className={DETAILS + " mt-3"}>
           <summary className={DETAILS_SUMMARY}>
             <span className="text-13 font-(--weight-section) leading-[1.35] text-ink">导出内容范围</span>
-            <span className="text-12 text-ink-muted">JSON · 含个人信息</span>
+            <span className="text-12 text-ink-muted">JSON 文件 · 含个人信息</span>
           </summary>
           <div className={DETAILS_BODY}>
             <p id="export-description" className={PROSE}>包含个人背景、岗位历史、每日练习、收藏、任务、已发布报告、引用、经历库、使用偏好及已有授权和用量记录。</p>
@@ -99,7 +98,6 @@ export default function PrivacyPage() {
         <SurfaceHead id="processing-heading" title="授权记录" />
         <section className={SECTION}>
           <PrivacyAuthorizationList />
-          <p className="m-0 mt-4"><Link href="/research/history">查看面试准备 →</Link></p>
         </section>
       </Surface>
       <Surface labelledBy="local-heading">

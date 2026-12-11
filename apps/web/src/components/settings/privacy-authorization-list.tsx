@@ -280,8 +280,8 @@ export default function PrivacyAuthorizationList() {
         </details>
       </li>)}
     </ol> : null}
-    {items.length ? <div className="flex items-center justify-between gap-4 border-t border-line-quiet pt-4 max-[720px]:flex-col max-[720px]:items-stretch">
-      <span className="text-12 text-ink-muted">{nextOffset === null ? `共 ${items.length} 条记录` : `已显示 ${items.length} 条，还有更早的记录`}</span>
+    {items.length && nextOffset !== null ? <div className="flex items-center justify-between gap-4 border-t border-line-quiet pt-4 max-[720px]:flex-col max-[720px]:items-stretch">
+      <span className="text-12 text-ink-muted">已显示 {items.length} 条，还有更早的记录</span>
       {nextOffset !== null ? <Button variant="secondary" disabled={loading}
         onClick={() => void load(nextOffset, true)}>{loading ? "正在加载…" : "加载更多"}</Button> : null}
     </div> : null}

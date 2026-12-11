@@ -53,7 +53,7 @@ export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDe
       <div className="flex flex-none flex-wrap items-center justify-end gap-x-2 gap-y-2 self-center max-md:justify-start">
         {link ? <Button variant="quiet" size="sm" asChild><a href={link} target="_blank" rel="noopener noreferrer">打开原文</a></Button> : null}
         {row.file_available ? <Button variant="quiet" size="sm" type="button" onClick={() => onDownloadFile(row)} aria-label={"下载文件：" + row.title}>下载</Button> : null}
-        <Button variant="secondary" size="sm" type="button" onClick={() => onOpen(row)} aria-label={"查看与编辑：" + row.title}>查看</Button>
+        <Button variant="secondary" size="sm" type="button" onClick={() => onOpen(row)} aria-label={"编辑收藏：" + row.title}>编辑</Button>
         {row.file_available ? <Button variant="quiet" size="sm" type="button" onClick={() => onDeleteFile(row)} aria-label={"删除文件：" + row.title}>删除文件</Button> : null}
         {row.file_name && !row.file_available ? <Button variant="quiet" size="sm" type="button" onClick={() => onReplaceFile(row)} aria-label={"重新上传文件：" + row.title}>重新上传</Button> : null}
         {onPublish && !row.source_version_id && githubRepositoryOf(row.url) ? <Button variant="secondary" size="sm" type="button"

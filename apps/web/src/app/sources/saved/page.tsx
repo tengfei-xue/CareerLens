@@ -236,16 +236,14 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     <p className="m-0 min-h-[22px] text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
     <Surface as="section" labelledBy="saved-resources-heading" className="flex min-w-0 flex-col" aria-busy={loading}>
-      <SurfaceHead id="saved-resources-heading" title="我的收藏"
+      <SurfaceHead id="saved-resources-heading" title="收藏列表"
         note={page ? `${page.total} 项 · 收藏的资料在新建面试准备时可以选用。` : "收藏的链接、笔记和文件都在这里。"}
         action={<>
-          {page?.items.length ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
+          {page && page.items.length > 1 ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
             disabled={loading || Boolean(listError) || saving}
             onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
             {selectedIds === null ? "批量管理" : "退出批量"}
           </Button> : null}
-          <Button variant="secondary" size="sm" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
-          <Button variant="secondary" size="sm" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
           <Button size="sm" type="button" onClick={() => open(undefined, true)}>添加链接</Button>
         </>} />
       {selectedIds !== null ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet pb-3">
@@ -254,7 +252,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           disabled={!selectedRows.length || loading || Boolean(listError) || saving}
           onClick={() => confirmRemoval(selectedRows)}>移除所选收藏</Button>
       </div> : null}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line-quiet py-3">
+      {page && page.total > 1 ? <div className="flex flex-wrap items-center gap-2 border-b border-line-quiet py-3">
         <SearchInput fluid value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
         <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}
           options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
@@ -265,7 +263,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         <label className="w-[140px]"><span className="sr-only">按标签筛选</span><input aria-label="按标签筛选" className={TAG_FILTER_INPUT} value={tag}
           onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
           maxLength={32} placeholder="按标签筛选" /></label>
-      </div>
+      </div> : null}
       <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
         {page?.items.length ? <SavedList rows={page.items} onOpen={open}
@@ -283,10 +281,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
-            <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
-            <Button variant="link" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
           </div>
-          <p className="m-0 mt-8 border-t border-line-quiet pt-3 text-12 leading-[1.7] text-ink-muted">收藏的资料会随面试准备固定版本；报告里的引用指向该版本，后续编辑不会改写历史报告。</p>
         </div>) : null}
         {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 pt-4">
           <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
@@ -327,8 +322,10 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           </> : null}
         </section> : null}
         <fieldset disabled={saving || filePreviewing} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-          {!draft.revision && !draft.isFile ? <div className="mb-5 flex flex-wrap gap-2 [&_button[aria-pressed=true]]:border-action [&_button[aria-pressed=true]]:bg-action-tint [&_button[aria-pressed=true]]:text-action-text"><Button variant="secondary" type="button" aria-pressed={draft.isLink} onClick={() => change({ isLink: true })}>粘贴链接</Button>
-            <Button variant="secondary" type="button" aria-pressed={!draft.isLink} onClick={() => change({ isLink: false })}>写笔记</Button></div> : null}
+          {!draft.revision ? <div className="mb-5 flex flex-wrap gap-2 [&_button[aria-pressed=true]]:border-action [&_button[aria-pressed=true]]:bg-action-tint [&_button[aria-pressed=true]]:text-action-text">
+            <Button variant="secondary" type="button" aria-pressed={draft.isLink && !draft.isFile} onClick={() => change({ isLink: true, isFile: false })}>粘贴链接</Button>
+            <Button variant="secondary" type="button" aria-pressed={!draft.isLink && !draft.isFile} onClick={() => change({ isLink: false, isFile: false })}>写笔记</Button>
+            <Button variant="secondary" type="button" aria-pressed={draft.isFile} onClick={() => change({ isLink: false, isFile: true })}>上传文件</Button></div> : null}
           <TextField label="资料标题" id="saved-title" value={draft.title} onChange={(e) => change({ title: e.target.value })} maxLength={160} required />
           {draft.isLink ? <TextField label="资料链接" id="saved-url" type="url" value={draft.url} onChange={(e) => change({ url: e.target.value })} maxLength={2048} required
             hint="保存链接不会自动抓取网页正文。" /> : null}

@@ -129,9 +129,9 @@ from cr_core.research.tasks import (
     close_unrecoverable_task,
     create_task,
     get_task,
+    remove_failed_task,
     request_cancel,
     request_pause,
-    remove_failed_task,
     resume_task,
     retry_failed_task,
 )
@@ -151,6 +151,7 @@ from cr_core.saved_resources import (
     SaveResource,
     active_saved_urls,
     attach_saved_file,
+    bind_saved_source,
     delete_saved_file,
     get_saved_file,
     get_saved_resource,
@@ -505,6 +506,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     preparation_source_slots = asyncio.Semaphore(1)
     next_learning_search = 0.0
     next_learning_preview = 0.0
+    next_learning_publish = 0.0
 
     def controlled_identity(request: Request) -> WorkspaceContext:
         if oidc_enabled:
@@ -1545,6 +1547,84 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         next_learning_preview = time.monotonic() + 2
         async with learning_search_slots:
             return await run_in_threadpool(read_learning_preview, payload.repository)
+
+    @app.post("/v1/learning-resources/publish")
+    async def publish_learning_candidate(
+        payload: LearningPreviewInput,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        from cr_core.learning_publication import publish_candidate_document
+
+        nonlocal next_learning_publish
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        context = await run_in_threadpool(
+            get_role_preparation_context, engine, identity, payload.role_id
+        )
+        if payload.topic not in discovery_topics(context):
+            raise LearningDiscoveryError("learning_topic_invalid")
+        role_revision = context["role"]["revision"]
+        profile_revision = context["profile"]["revision"]
+        recent = await run_in_threadpool(
+            latest_learning_results, engine, identity, payload.role_id, context
+        )
+        items = recent.get(payload.topic, {}).get("items", [])
+        if not any(item["title"] == payload.repository for item in items):
+            automatic = (await run_in_threadpool(read_refresh, engine, identity))["result"]
+            if (
+                not automatic
+                or str(automatic["role_id"]) != str(payload.role_id)
+                or automatic["role_revision"] != role_revision
+                or automatic["profile_revision"] != profile_revision
+                or automatic["topic"] != payload.topic
+                or not any(item["title"] == payload.repository for item in automatic["items"])
+            ):
+                raise LearningDiscoveryError("learning_candidate_missing")
+        if learning_search_slots.locked() or time.monotonic() < next_learning_publish:
+            raise LearningDiscoveryError("learning_search_rate_limited")
+        next_learning_publish = time.monotonic() + 2
+
+        def publish():
+            client = storage_client(settings)
+            try:
+                result = publish_candidate_document(
+                    engine,
+                    identity,
+                    SnapshotObjects(client, settings.s3_bucket),
+                    payload.repository,
+                )
+            finally:
+                client.close()
+            bind_saved_source(
+                engine,
+                identity,
+                f"https://github.com/{payload.repository}",
+                result.source_id,
+                result.source_version_id,
+            )
+            return {
+                "repository": payload.repository,
+                "source_id": str(result.source_id),
+                "source_version_id": str(result.source_version_id),
+                "reused": result.reused,
+            }
+
+        try:
+            async with learning_search_slots:
+                return await run_in_threadpool(publish)
+        except SourceError as exc:
+            learning_codes = {
+                "learning_readme_missing",
+                "learning_readme_too_large",
+                "learning_search_rate_limited",
+                "learning_search_invalid_response",
+                "learning_search_unavailable",
+            }
+            if exc.code in learning_codes:
+                raise LearningDiscoveryError(exc.code) from None
+            logger.warning("Learning candidate publication failed: %s", exc.code)
+            raise LearningDiscoveryError("learning_search_unavailable") from None
 
     @app.get("/v1/sources")
     async def read_sources(

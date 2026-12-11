@@ -34,7 +34,7 @@ from cr_core.research.planning import (
 )
 from cr_core.research.plans import _create_plan_in_session, _row
 from cr_core.research.plans import _view as plan_view
-from cr_core.sources.acquire import normalize_public_markdown_urls, validate_url
+from cr_core.sources.acquire import normalize_public_markdown_urls, parse_github_raw_url
 from cr_core.sources.keywords import tokenize
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -117,7 +117,7 @@ def _select_sources(session, identity, role):
         )
         try:
             url = normalize_public_markdown_urls([url])[0]
-            source = validate_url(url)
+            source = parse_github_raw_url(url)
         except SourceError:
             continue
         if source.repository_uri + "#" + quote(source.path, safe="/-._~") != uri:

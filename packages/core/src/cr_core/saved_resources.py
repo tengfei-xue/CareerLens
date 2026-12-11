@@ -421,6 +421,44 @@ def active_saved_urls(engine, identity: WorkspaceContext, urls: list[str]) -> se
         )
 
 
+def bind_saved_source(
+    engine, identity: WorkspaceContext, url: str, source_id: UUID, source_version_id: UUID
+) -> None:
+    """Attach a published version to an existing link-only bookmark, once, without rebinding."""
+    with workspace_session(engine, identity) as session:
+        _lock(session, identity)
+        if not session.scalar(
+            select(SourceVersion.id).where(
+                SourceVersion.workspace_id == identity.workspace_id,
+                SourceVersion.source_id == source_id,
+                SourceVersion.id == source_version_id,
+                SourceVersion.index_status == "ready",
+                SourceVersion.published_at.is_not(None),
+            )
+        ):
+            raise SavedResourceError("saved_resource_source_unavailable")
+        row = session.scalar(
+            select(SavedResource).where(
+                *_owned(identity),
+                SavedResource.removed_at.is_(None),
+                SavedResource.url == url,
+            )
+        )
+        if row is None:
+            raise SavedResourceError("saved_resource_not_found")
+        if (row.source_id, row.source_version_id) == (source_id, source_version_id):
+            return
+        if row.source_id is not None or row.source_version_id is not None:
+            raise SavedResourceError("saved_resource_source_immutable")
+        if row.revision >= 100000:
+            raise SavedResourceError("saved_resource_revision_limit")
+        row.source_id = source_id
+        row.source_version_id = source_version_id
+        row.revision += 1
+        row.updated_at = func.now()
+        session.flush()
+
+
 def _lock(session, identity):
     session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),

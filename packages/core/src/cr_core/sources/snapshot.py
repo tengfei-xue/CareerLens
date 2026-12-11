@@ -76,7 +76,7 @@ class Snapshot(Contract):
 
     def verify(self) -> str:
         # Late import keeps policy as the single authority for identities on reload too.
-        from cr_core.sources.acquire import acquisition_version, validate_url
+        from cr_core.sources.acquire import acquisition_version, parse_github_raw_url
 
         meta = self.metadata
         if (
@@ -94,7 +94,7 @@ class Snapshot(Contract):
             if document is None:
                 raise SourceError("snapshot_identity_mismatch")
             expected_url = "https://api.github.com" + document.contents_target
-        if validate_url(meta.request_url) != meta.source or meta.final_url != expected_url:
+        if parse_github_raw_url(meta.request_url) != meta.source or meta.final_url != expected_url:
             raise SourceError("snapshot_identity_mismatch")
         if len(self.raw) != meta.byte_count or len(self.raw) > meta.acquisition.max_bytes:
             raise SourceError("snapshot_size_mismatch")

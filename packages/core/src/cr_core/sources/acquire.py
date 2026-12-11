@@ -28,6 +28,7 @@ from cr_core.sources.snapshot import (
 
 HOST = "raw.githubusercontent.com"
 FASTAPI_REPOSITORY = ("fastapi", "fastapi")
+GITHUB_REPOSITORY = re.compile(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 # Keep the existing LangGraph contract. New sources require review at the file and commit level.
 _PINNED_DOCUMENTS = frozenset(document.path for document in LEARNING_DOCUMENTS)
 
@@ -38,7 +39,8 @@ def acquisition_version(source: SourceIdentity) -> str:
     return "github-raw-markdown-v2"
 
 
-def validate_url(url: str) -> SourceIdentity:
+def parse_github_raw_url(url: str) -> SourceIdentity:
+    """Validate the raw-Markdown URL shape; publication policy is enforced separately."""
     # Reject ambiguous URL forms rather than trying to repair untrusted input.
     if not url.isascii() or any(ord(c) <= 32 or ord(c) == 127 for c in url):
         raise SourceError("source_not_allowed")
@@ -67,10 +69,8 @@ def validate_url(url: str) -> SourceIdentity:
     )
     if (
         len(parts) < 5
-        or (
-            repository not in {("langchain-ai", "langgraph"), FASTAPI_REPOSITORY}
-            and path not in _PINNED_DOCUMENTS
-        )
+        or not GITHUB_REPOSITORY.fullmatch("/".join(parts[1:3]))
+        or repository[1] in {".", ".."}
         or not fastapi_path_allowed
         or not re.fullmatch(r"[0-9a-f]{40}", parts[3])
         or any(p in {"", ".", ".."} for p in parts[1:])
@@ -86,6 +86,19 @@ def validate_url(url: str) -> SourceIdentity:
     )
 
 
+def validate_url(url: str) -> SourceIdentity:
+    source = parse_github_raw_url(url)
+    repository_path = source.repository_uri.removeprefix("https://github.com/")
+    path = f"/{repository_path}/{source.commit_sha}/{source.path}"
+    repository = tuple(repository_path.split("/"))
+    if (
+        repository not in {("langchain-ai", "langgraph"), FASTAPI_REPOSITORY}
+        and path not in _PINNED_DOCUMENTS
+    ):
+        raise SourceError("source_not_allowed")
+    return source
+
+
 def normalize_public_markdown_urls(urls: list[str] | tuple[str, ...]) -> tuple[str, ...]:
     if not isinstance(urls, (list, tuple)) or not 1 <= len(urls) <= 3:
         raise SourceError("source_count_not_allowed")
@@ -93,7 +106,13 @@ def normalize_public_markdown_urls(urls: list[str] | tuple[str, ...]) -> tuple[s
     for url in urls:
         if not isinstance(url, str) or len(url) > 2048:
             raise SourceError("source_not_allowed")
-        source = validate_url(url)
+        source = parse_github_raw_url(url)
+        # Sealed plans cite the root README only; nested paths need their own review.
+        if source.path != "README.md" and source.repository_uri not in {
+            "https://github.com/langchain-ai/langgraph",
+            "https://github.com/fastapi/fastapi",
+        }:
+            raise SourceError("source_not_allowed")
         repository = source.repository_uri.removeprefix("https://github.com/")
         normalized.append(
             f"https://{HOST}/{repository}/{source.commit_sha}/{quote(source.path, safe='/-._~')}"
@@ -206,7 +225,7 @@ def _read_once(url: str, address: str, config: AcquisitionConfig) -> bytes:
 
 
 def acquire_markdown(url: str, config: AcquisitionConfig | None = None) -> Snapshot:
-    source = validate_url(url)
+    source = parse_github_raw_url(url)
     version = acquisition_version(source)
     config = config or AcquisitionConfig(version=version)
     if config.version != version:

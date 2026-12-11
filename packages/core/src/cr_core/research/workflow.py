@@ -62,7 +62,11 @@ from cr_core.research.tasks import (
     require_deterministic_run,
 )
 from cr_core.research.user_interaction import wait_for_preparation_answers
-from cr_core.sources.acquire import acquire_markdown, normalize_public_markdown_urls, validate_url
+from cr_core.sources.acquire import (
+    acquire_markdown,
+    normalize_public_markdown_urls,
+    parse_github_raw_url,
+)
 from cr_core.sources.embedding import (
     MAX_TOKENS,
     EmbeddingBackend,
@@ -540,7 +544,7 @@ def _frozen_preparation_sources(engine, identity, plan):
     versions = plan.preparation.source_version_ids
     with workspace_session(engine, identity, read_only=True) as session:
         for version, url in zip(versions, plan.plan.content.source_urls, strict=True):
-            source = validate_url(url)
+            source = parse_github_raw_url(url)
             uri = source.repository_uri + "#" + quote(source.path, safe="/-._~")
             exists = session.scalar(
                 text("""
@@ -771,9 +775,7 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         if code == "research_failed":
             # Domain errors carry their own codes; anything else is a defect and
             # must stay diagnosable without widening the client-facing payload.
-            logger.exception(
-                "research run failed with an unmapped %s", type(exc).__name__
-            )
+            logger.exception("research run failed with an unmapped %s", type(exc).__name__)
         status = (
             "cancelled"
             if code == "task_cancelled"

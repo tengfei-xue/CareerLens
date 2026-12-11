@@ -19,7 +19,7 @@ export function SourceField({ id, value, onChange, disabled }: {
       disabled={disabled}
       onChange={(event) => onChange(event.target.value)}
       placeholder={"https://raw.githubusercontent.com/…/README.md"}
-      className="mono"
+      className="font-mono text-12"
     />
   );
 }
@@ -55,7 +55,7 @@ export function BudgetFields({ value, onChange, prefix, disabled }: {
   disabled?: boolean;
 }) {
   return (
-    <div className="form-grid">
+    <div className="grid grid-cols-2 gap-4 [&>*]:min-w-0 max-md:grid-cols-1">
       <TextField
         id={`${prefix}-results`}
         label="最多结果数（1–10）"
@@ -78,7 +78,7 @@ export function BudgetFields({ value, onChange, prefix, disabled }: {
         disabled={disabled}
         onChange={(event) => onChange({ ...value, timeout_seconds: event.target.valueAsNumber })}
       />
-      <p className="field-hint form-grid-span">检索固定为 1 轮；超过限制会停止并在报告中说明未覆盖的部分。</p>
+      <p className="m-0 text-ink-muted text-12 leading-[1.55] col-[1/-1] max-md:col-auto">检索固定为 1 轮；超过限制会停止并在报告中说明未覆盖的部分。</p>
     </div>
   );
 }

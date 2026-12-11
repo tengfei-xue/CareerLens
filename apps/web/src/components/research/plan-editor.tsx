@@ -11,7 +11,8 @@ import { readProfileDrafts } from "../../lib/profile-draft";
 import { takeStagedRole } from "../../lib/roles";
 import PageHeader, { Panel } from "../ui/page-header";
 import StatusLabel from "../ui/status";
-import { CheckboxRow, SelectField, TextAreaField, TextField } from "../ui/form";
+import { Button } from "../ui/shadcn";
+import { SelectField, TextAreaField, TextField } from "../ui/form";
 import { ErrorNotice } from "../ui/states";
 import { appendMemoryProfile } from "../../lib/memory-profile";
 import {
@@ -23,6 +24,14 @@ import {
 } from "../../lib/research-api";
 
 const initialBudget: PlanBudget = { max_rounds: 1, max_results: 10, timeout_seconds: 1200 };
+const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
+const FIELD_HINT = "m-0 text-ink-muted text-12 leading-[1.55]";
+const FORM_GRID = "grid grid-cols-2 gap-4 [&>*]:min-w-0 max-md:grid-cols-1";
+const DISCLOSURE_SUMMARY = "[&>summary]:w-fit [&>summary]:text-ink-muted [&>summary]:text-12 [&>summary]:cursor-pointer [&>summary:hover]:text-ink open:[&>summary]:mb-3 max-md:[&>summary]:min-h-(--touch-min) max-md:[&>summary]:inline-flex max-md:[&>summary]:items-center";
+const TAG = "inline-flex items-center gap-1 py-1 px-2 rounded-tag text-12 leading-snug whitespace-nowrap";
+const SPINNER = "w-3 h-3 rounded-full border-2 border-current border-r-transparent animate-spin";
+const LOADING_REGION = "flex items-start gap-3 py-5 text-ink-muted text-13 [&_p]:m-0 before:content-[''] before:w-3 before:h-3 before:flex-none before:mt-1 before:rounded-full before:border-2 before:border-current before:border-r-transparent before:animate-spin";
+const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-ink-muted [&_dt]:text-12 [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:text-ink-secondary [&_dd]:font-mono [&_dd]:text-12 [&_dd]:[overflow-wrap:anywhere]";
 const newFact = (): ProfileFact => ({ statement: "", evidence_status: "self_reported", excerpt: null });
 const lines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
@@ -221,11 +230,11 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
         required
         disabled={busy || memoryBusy}
         pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-        className="mono"
+        className="font-mono text-12"
       />
-      <button className="btn btn-secondary" disabled={busy || memoryBusy || !lookup.trim()}>
+      <Button variant="secondary" disabled={busy || memoryBusy || !lookup.trim()}>
         {dirty ? "重新加载并放弃未保存修改" : hasDraft ? "加载计划并替换当前未保存资料" : "加载最新计划"}
-      </button>
+      </Button>
     </form>
   );
 
@@ -234,7 +243,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
     return (
       <div className="grid gap-5 items-start min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-lg:grid-cols-1">
         <form onSubmit={submit} aria-labelledby="create-heading">
-          <h2 className="visually-hidden" id="create-heading">背景、岗位与来源</h2>
+          <h2 className="sr-only" id="create-heading">背景、岗位与来源</h2>
           <fieldset className="flex flex-col gap-4 m-0 p-0 border-0 min-w-0" disabled={busy || memoryBusy}>
             <Panel title="研究目标">
               <TextAreaField
@@ -256,12 +265,12 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
               />
               <ol className="flex flex-col gap-4 my-4 p-0 list-none">
                 {facts.map((fact, index) => (
-                  <li className="p-4 border border-line rounded-control bg-surface-row [&>.field]:mt-3" key={index}>
+                  <li className="p-4 border border-line rounded-control bg-surface-row" key={index}>
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-ink-secondary text-12 font-semibold">经历 {index + 1}</span>
                       {facts.length > 1 ? (
                         <button
-                          className="link-action is-danger"
+                          className={LINK_ACTION + " text-danger hover:text-danger"}
                           type="button"
                           onClick={() => setFacts((values) => values.filter((_, i) => i !== index))}
                         >
@@ -287,7 +296,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                       <option value="self_reported">个人自述</option>
                       <option value="insufficient">证据不足</option>
                     </SelectField>
-                    <details className="disclosure" open={Boolean(fact.excerpt)}>
+                    <details className={"mt-4 " + DISCLOSURE_SUMMARY} open={Boolean(fact.excerpt)}>
                       <summary>附原文片段（可选）</summary>
                       <TextAreaField
                         id={`excerpt-${index}`}
@@ -302,19 +311,19 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                 ))}
               </ol>
               {facts.length < 12 ? (
-                <button className="btn btn-secondary btn-sm" type="button" onClick={() => setFacts((values) => [...values, newFact()])}>
+                <Button variant="secondary" size="sm" type="button" onClick={() => setFacts((values) => [...values, newFact()])}>
                   <Icon name="plus" size={13} />添加一条经历
-                </button>
+                </Button>
               ) : null}
               {draftsCount > 0 && facts.length < 12 ? (
-                <button className="btn btn-quiet btn-sm" type="button" onClick={importDrafts}>
+                <Button variant="quiet" size="sm" type="button" onClick={importDrafts}>
                   带入本机背景（{draftsCount}）
-                </button>
+                </Button>
               ) : null}
             </Panel>
 
             <Panel title="目标岗位">
-              <div className="form-grid">
+              <div className={FORM_GRID}>
                 <TextField
                   id="job-title"
                   label="岗位名称"
@@ -338,7 +347,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
 
             <Panel title="资料来源">
               <SourceField id="profile-sources" value={sources} onChange={setSources} />
-              <details className="disclosure">
+              <details className={"mt-4 " + DISCLOSURE_SUMMARY}>
                 <summary>研究限制</summary>
                 <BudgetFields value={limits} onChange={setLimits} prefix="initial" />
               </details>
@@ -349,9 +358,9 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                 <strong>{busy ? "正在提交…" : "提交后先生成待确认计划"}</strong>
                 <span>只填写虚构的经历与岗位，不要填写真实简历或密钥。</span>
               </div>
-              <button className="btn btn-primary" type="submit" disabled={busy}>
-                {busy ? <><span className="spinner" aria-hidden="true" />提交中…</> : identity.current ? "提交资料（相同输入重试原任务）" : "生成并保存待确认计划"}
-              </button>
+              <Button type="submit" disabled={busy}>
+                {busy ? <><span className={SPINNER} aria-hidden="true" />提交中…</> : identity.current ? "提交资料（相同输入重试原任务）" : "生成并保存待确认计划"}
+              </Button>
             </div>
           </fieldset>
           {error ? <ErrorNotice title="提交没有完成">{error}</ErrorNotice> : null}
@@ -359,11 +368,11 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
 
         <aside className="sticky top-[calc(var(--topbar-height)+var(--space-4))] flex flex-col gap-4 max-lg:static">
           <Panel title="提交后会发生什么">
-            <ul className="m-0 p-0 list-none [&_li]:flex [&_li]:items-start [&_li]:gap-2 [&_li]:py-2 [&_li]:text-ink-secondary [&_li]:text-12 [&_li]:leading-[1.6] [&_li]:border-b [&_li]:border-line-quiet [&_li]:last:border-0 [&_.tag]:flex-none [&_.tag]:mt-1">
-              <li><span className="tag tag-strong">计划</span>先保存一版研究计划，状态为等待你确认。</li>
-              <li><span className="tag tag-strong">确认</span>你确认具体版本后才排队执行。</li>
-              <li><span className="tag tag-strong">修改</span>计划每改一次就生成新版本，旧版本保留。</li>
-              <li><span className="tag tag-strong">证据</span>报告结论只能引用来源原文，不能编造。</li>
+            <ul className="m-0 p-0 list-none [&_li]:flex [&_li]:items-start [&_li]:gap-2 [&_li]:py-2 [&_li]:text-ink-secondary [&_li]:text-12 [&_li]:leading-[1.6] [&_li]:border-b [&_li]:border-line-quiet [&_li]:last:border-0 [&_li>span:first-child]:flex-none [&_li>span:first-child]:mt-1">
+              <li><span className={TAG + " bg-action-tint text-action"}>计划</span>先保存一版研究计划，状态为等待你确认。</li>
+              <li><span className={TAG + " bg-action-tint text-action"}>确认</span>你确认具体版本后才排队执行。</li>
+              <li><span className={TAG + " bg-action-tint text-action"}>修改</span>计划每改一次就生成新版本，旧版本保留。</li>
+              <li><span className={TAG + " bg-action-tint text-action"}>证据</span>报告结论只能引用来源原文，不能编造。</li>
             </ul>
           </Panel>
           <Panel title="已经生成过计划？" caption="按任务 ID 打开">
@@ -378,7 +387,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
   if (reviewOnly && !plan) {
     return (
       <>
-        {busy ? <p className="loading-region" role="status">正在读取研究计划…</p> : null}
+        {busy ? <p className={LOADING_REGION} role="status">正在读取研究计划…</p> : null}
         {error ? <ErrorNotice title="读取计划没有完成">{error}</ErrorNotice> : null}
         <Panel title="按任务 ID 重新加载计划">{lookupForm}</Panel>
       </>
@@ -386,7 +395,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
   }
 
   if (!plan || !content || !request) {
-    return error ? <ErrorNotice title="读取计划没有完成">{error}</ErrorNotice> : <p className="loading-region">正在读取研究计划…</p>;
+    return error ? <ErrorNotice title="读取计划没有完成">{error}</ErrorNotice> : <p className={LOADING_REGION}>正在读取研究计划…</p>;
   }
 
   const status = plan.snapshot.plan.status;
@@ -401,13 +410,13 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
         actions={
           <>
             <StatusLabel value={status} />
-            <Link className="btn btn-secondary" href={`/research/${plan.task_id}`}>研究进展</Link>
+            <Button variant="secondary" asChild><Link href={`/research/${plan.task_id}`}>研究进展</Link></Button>
           </>
         }
       />
 
       {stale ? (
-        <div className="callout callout-warning">
+        <div className="block my-4 py-3 px-4 rounded-control bg-warning-tint text-(--color-notice-warning-ink) text-13 leading-normal [&_strong]:block [&_strong]:mb-1 [&_strong]:font-semibold">
           <strong>计划已在别处变化</strong>
           <p>请用右侧的“重新加载当前计划”读取最新版本，再决定确认或拒绝。</p>
         </div>
@@ -449,7 +458,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                 onChange={(value) => setContent({ ...content, source_urls: value.split("\n") })}
                 disabled={busy || !pending || stale}
               />
-              <details className="disclosure">
+              <details className={"mt-4 " + DISCLOSURE_SUMMARY}>
                 <summary>研究限制</summary>
                 <BudgetFields
                   value={content.budget}
@@ -470,32 +479,32 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                     ? "你修改了计划。保存为新版本后才能确认。"
                     : `当前是第 ${plan.snapshot.plan.revision} 版。确认后按这一版开始研究；拒绝则不会执行。`}
               </p>
-              <div className="flex gap-2 flex-wrap max-md:flex-col [&>.btn]:max-md:w-full">
+              <div className="flex gap-2 flex-wrap max-md:flex-col max-md:[&>button]:w-full">
                 {dirty ? (
-                  <button className="btn btn-secondary" type="button" disabled={busy || atLimit} onClick={() => void save()}>
+                  <Button variant="secondary" type="button" disabled={busy || atLimit} onClick={() => void save()}>
                     保存为下一版本
-                  </button>
+                  </Button>
                 ) : null}
-                <button className="btn btn-primary" type="button" disabled={busy || dirty || stale} onClick={() => void decide("confirmed")}>
+                <Button type="button" disabled={busy || dirty || stale} onClick={() => void decide("confirmed")}>
                   确认此版本并执行
-                </button>
-                <button className="btn btn-danger" type="button" disabled={busy || dirty || stale} onClick={() => void decide("rejected")}>
+                </Button>
+                <Button variant="destructive" type="button" disabled={busy || dirty || stale} onClick={() => void decide("rejected")}>
                   拒绝此计划
-                </button>
+                </Button>
               </div>
-              {atLimit ? <p className="field-hint">已达 20 个版本；如需继续修改，请创建新任务。</p> : null}
+              {atLimit ? <p className={FIELD_HINT}>已达 20 个版本；如需继续修改，请创建新任务。</p> : null}
             </section>
           ) : null}
 
-          <details className="disclosure mt-4">
+          <details className={"mt-4 " + DISCLOSURE_SUMMARY}>
             <summary>你提交的背景与岗位</summary>
             <div className="grid gap-2 min-w-0">
               <h3 className="my-4 mb-2 text-13 font-semibold first:mt-0">背景事实</h3>
-              <ul className="flex flex-col gap-2 m-0 p-0 list-none [&_li]:p-3 [&_li]:bg-surface-row [&_li]:rounded-control [&_li]:text-ink [&_li]:text-13 [&_li]:leading-[1.6] [&_.tag]:ml-2 [&_blockquote]:my-2 [&_blockquote]:pl-3 [&_blockquote]:border-l [&_blockquote]:border-l-2 [&_blockquote]:border-l-line-strong [&_blockquote]:text-ink-muted [&_blockquote]:text-12">
+              <ul className="flex flex-col gap-2 m-0 p-0 list-none [&_li]:p-3 [&_li]:bg-surface-row [&_li]:rounded-control [&_li]:text-ink [&_li]:text-13 [&_li]:leading-[1.6] [&_li>span+span]:ml-2 [&_blockquote]:my-2 [&_blockquote]:pl-3 [&_blockquote]:border-l [&_blockquote]:border-l-2 [&_blockquote]:border-l-line-strong [&_blockquote]:text-ink-muted [&_blockquote]:text-12">
                 {request.profile.map((fact, index) => (
                   <li key={index}>
                     <span>{fact.statement}</span>
-                    <span className="tag tag-outline">{fact.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
+                    <span className={TAG + " bg-transparent border border-line text-ink-muted"}>{fact.evidence_status === "self_reported" ? "个人自述" : "证据不足"}</span>
                     {fact.excerpt ? <blockquote><p>{fact.excerpt}</p></blockquote> : null}
                   </li>
                 ))}
@@ -505,7 +514,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
             </div>
           </details>
 
-          <details className="disclosure mt-4">
+          <details className={"mt-4 " + DISCLOSURE_SUMMARY}>
             <summary>版本记录</summary>
             {plan.history ? (
               <ol className="flex flex-col gap-2 m-0 p-0 list-none [&_li]:p-3 [&_li]:border [&_li]:border-line-quiet [&_li]:rounded-control [&_strong]:flex [&_strong]:items-center [&_strong]:gap-2 [&_strong]:text-12 [&_strong]:font-semibold [&_p]:mt-1 [&_p]:text-ink-muted [&_p]:text-12 [&_p]:leading-[1.55]">
@@ -521,9 +530,9 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
             )}
           </details>
 
-          <details className="disclosure mt-4">
+          <details className={"mt-4 " + DISCLOSURE_SUMMARY}>
             <summary>技术信息</summary>
-            <dl className="meta-grid">
+            <dl className={META_GRID}>
               <div><dt>任务 ID</dt><dd>{plan.task_id}</dd></div>
               <div><dt>版本</dt><dd>{plan.snapshot.plan.revision}</dd></div>
               <div><dt>审阅摘要</dt><dd>{plan.digest}</dd></div>
@@ -533,7 +542,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
 
           {!reviewOnly ? (
             <button
-              className="link-action"
+              className={LINK_ACTION}
               type="button"
               disabled={busy}
               onClick={() => {
@@ -560,7 +569,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>来源</span><strong>{sourceCount} / 3</strong></div>
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>结果上限</span><strong>{content.budget.max_results}</strong></div>
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>超时</span><strong>{content.budget.timeout_seconds} 秒</strong></div>
-            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>费用</span><strong className="muted">未接入估算</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>费用</span><strong className="text-ink-muted">未接入估算</strong></div>
           </Panel>
         </aside>
       </div>

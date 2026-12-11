@@ -45,7 +45,7 @@ export default function RecoveryForm({ busy = false }: { busy?: boolean }) {
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? "recovery-error" : undefined}
         onChange={(event) => { setValue(event.target.value); setError(null); }}
-        className="mono"
+        className="font-mono text-12"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button variant="secondary" type="submit" disabled={!canSubmitRecoveryTask(hydrated, busy, value)}>

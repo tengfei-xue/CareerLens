@@ -181,7 +181,7 @@ export default function PreparationScheduleWorkspace() {
     window.history.pushState(null, "", url.pathname + url.search + url.hash);
   }
   function shiftWeek(delta: number) {
-    setWeekOffset((offset) => Math.min(Math.max(offset + delta, 0), 8));
+    setWeekOffset((offset) => Math.min(Math.max(offset + delta, -8), 8));
     selectTab("week");
   }
   function scrollToSection(id: string) {
@@ -353,6 +353,7 @@ export default function PreparationScheduleWorkspace() {
     return end.toISOString().slice(0, 10);
   })();
   const viewLabel = weekOffset === 0 ? "本周" : weekOffset === 1 ? "下周" : `${weekOffset} 周后`;
+  const viewLabelPast = weekOffset === -1 ? "上周" : `${-weekOffset} 周前`;
   const viewItems = (plan?.items ?? []).filter((item) => !!item.scheduled_date && !!viewStart && !!viewEnd && item.scheduled_date >= viewStart && item.scheduled_date <= viewEnd);
   const plannedMinutes = viewItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
   const weekDays = (() => {
@@ -436,9 +437,16 @@ export default function PreparationScheduleWorkspace() {
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1 max-lg:justify-start">
           {item.status === "completed" || item.status === "skipped" ? (
-            <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。")}>
-              重新打开
-            </Button>
+            <>
+              {item.status === "completed" ? (
+                <Button variant="quiet" size="sm" disabled={busy} onClick={() => { setFinishing(item); setNote(item.completion_note); }}>
+                  修改复盘
+                </Button>
+              ) : null}
+              <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。")}>
+                重新打开
+              </Button>
+            </>
           ) : (
             <>
               {item.status === "suggested" ? (
@@ -508,7 +516,7 @@ export default function PreparationScheduleWorkspace() {
   const isEmptyPlan = !!plan && (plan.items ?? []).length === 0;
   const weekAgenda = weekDays
     .map((day) => {
-      if (weekOffset > 0) return { day, entries: day.items, suggested: false };
+      if (weekOffset !== 0) return { day, entries: day.items, suggested: false };
       const suggested = day.items.length === 0;
       const entries = day.items.length ? day.items : (projectedDays.find((entry) => entry.key === day.key)?.items ?? []);
       return { day, entries, suggested };
@@ -844,14 +852,14 @@ export default function PreparationScheduleWorkspace() {
                     </div>
                     {tab === "week" ? (
                       <div className="flex items-center gap-0.5">
-                        <button type="button" aria-label="上一周" disabled={weekOffset === 0} onClick={() => shiftWeek(-1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-ink-secondary hover:bg-surface-muted disabled:cursor-default disabled:opacity-35">
+                        <button type="button" aria-label="上一周" disabled={weekOffset <= -8} onClick={() => shiftWeek(-1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-ink-secondary hover:bg-surface-muted disabled:cursor-default disabled:opacity-35">
                           <Icon name="arrowLeft" size={14} />
                         </button>
-                        <span className="min-w-12 text-center text-13 font-(--weight-control) text-ink">{viewLabel}</span>
+                        <span className="min-w-12 text-center text-13 font-(--weight-control) text-ink">{weekOffset < 0 ? viewLabelPast : viewLabel}</span>
                         <button type="button" aria-label="下一周" disabled={weekOffset >= 8} onClick={() => shiftWeek(1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-ink-secondary hover:bg-surface-muted disabled:cursor-default disabled:opacity-35">
                           <Icon name="chevron" size={14} />
                         </button>
-                        {weekOffset > 0 ? (
+                        {weekOffset !== 0 ? (
                           <button type="button" onClick={() => { setWeekOffset(0); selectTab("week"); }} className="ml-1 cursor-pointer text-12 font-(--weight-control) text-action hover:underline">
                             回到本周
                           </button>
@@ -898,7 +906,7 @@ export default function PreparationScheduleWorkspace() {
                         <div className="flex min-w-0 flex-col">
                           <div className="flex min-w-0 flex-col">
                             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                              <h2 className="m-0 text-16 font-(--weight-section) leading-[1.35] text-ink">{viewLabel}排期{viewStart && viewEnd ? <span className="ml-2 text-12 font-normal tabular-nums text-ink-muted">{viewStart.slice(5).replace("-", "/")} – {viewEnd.slice(5).replace("-", "/")}</span> : null}</h2>
+                              <h2 className="m-0 text-16 font-(--weight-section) leading-[1.35] text-ink">{weekOffset < 0 ? viewLabelPast : viewLabel}排期{viewStart && viewEnd ? <span className="ml-2 text-12 font-normal tabular-nums text-ink-muted">{viewStart.slice(5).replace("-", "/")} – {viewEnd.slice(5).replace("-", "/")}</span> : null}</h2>
                               <span className="text-12 tabular-nums text-ink-muted">
                                 已排定 <strong className="text-15 font-(--weight-title) text-ink">{plannedMinutes}</strong>
                                 {config && weekOffset === 0 ? ` / ${config.weekly_minutes}` : ""} 分钟
@@ -941,8 +949,8 @@ export default function PreparationScheduleWorkspace() {
                         </div>
                         ) : (
                         <div className="flex min-w-0 flex-col pt-4 pb-2">
-                          {weekOffset > 0 ? (
-                            <p className="m-0 text-13 leading-[1.7] text-ink-secondary">{viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。</p>
+                          {weekOffset !== 0 ? (
+                            <p className="m-0 text-13 leading-[1.7] text-ink-secondary">{weekOffset < 0 ? `${viewLabelPast}没有安排记录。可以回本周查看。` : `${viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。`}</p>
                           ) : (
                           <>
                           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
@@ -1400,6 +1408,15 @@ export default function PreparationScheduleWorkspace() {
       >
         {editing ? (
           <div className="grid gap-5">
+            {editingOriginal?.status === "completed" ? (
+              <div className="rounded-control bg-surface-row px-3 py-2.5">
+                <p className="m-0 text-11 tracking-[0.04em] text-ink-muted">练习复盘</p>
+                <p className="m-0 mt-1 whitespace-pre-line text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{editingOriginal.completion_note || "还没有记录复盘。"}</p>
+                <Button variant="quiet" size="sm" className="mt-1.5" disabled={busy} onClick={() => { setFinishing(editingOriginal); setNote(editingOriginal.completion_note); setEditing(null); }}>
+                  修改复盘
+                </Button>
+              </div>
+            ) : null}
             {editingOriginal?.instructions.trim() ? (
               <div className="rounded-control bg-surface-row px-3 py-2.5">
                 <p className="m-0 text-11 tracking-[0.04em] text-ink-muted">练习说明</p>
@@ -1453,8 +1470,8 @@ export default function PreparationScheduleWorkspace() {
       </SideDrawer> : null}
       <ConfirmDialog
         open={!!finishing}
-        title="记录这次练习完成"
-        confirmLabel="确认完成"
+        title={finishing?.status === "completed" ? "修改练习复盘" : "记录这次练习完成"}
+        confirmLabel={finishing?.status === "completed" ? "保存复盘" : "确认完成"}
         busy={busy}
         onClose={() => setFinishing(null)}
         onConfirm={async () => {
@@ -1466,7 +1483,7 @@ export default function PreparationScheduleWorkspace() {
                 changeScheduleItem(plan.revision, finishing.id, "complete", {
                   completion_note: note,
                 }),
-              "练习完成已记录。",
+              finishing?.status === "completed" ? "复盘已更新。" : "练习完成已记录。",
             ))
           )
             setFinishing(null);

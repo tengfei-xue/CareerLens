@@ -86,14 +86,15 @@ class Snapshot(Contract):
             raise SourceError("unsupported_acquisition_config")
         expected_url = meta.request_url
         if meta.acquisition.version == "github-contents-readme-v1":
-            from cr_core.learning_catalog import LEARNING_DOCUMENTS
-
-            document = next(
-                (item for item in LEARNING_DOCUMENTS if item.url == meta.request_url), None
-            )
-            if document is None:
+            if meta.source.path != "README.md":
                 raise SourceError("snapshot_identity_mismatch")
-            expected_url = "https://api.github.com" + document.contents_target
+            repository = meta.source.repository_uri.removeprefix("https://github.com/")
+            expected_url = (
+                "https://api.github.com/repos/"
+                + repository
+                + "/contents/README.md?ref="
+                + meta.source.commit_sha
+            )
         if parse_github_raw_url(meta.request_url) != meta.source or meta.final_url != expected_url:
             raise SourceError("snapshot_identity_mismatch")
         if len(self.raw) != meta.byte_count or len(self.raw) > meta.acquisition.max_bytes:

@@ -114,7 +114,7 @@ def publish_learning_document(
 
 
 def candidate_readme_url(repository: str) -> str:
-    """Resolve a discovered repository to its README at the current default-branch commit."""
+    """Resolve a discovered repository to its README at the default branch's current commit."""
     try:
         data = json.loads(_read_github_json(f"/repos/{repository}/readme"))
         if (
@@ -123,21 +123,27 @@ def candidate_readme_url(repository: str) -> str:
             or data.get("name") != "README.md"
         ):
             raise ValueError()
-        source_url = data.get("html_url")
-        if not isinstance(source_url, str) or len(source_url) > 2048:
+        path = data.get("path")
+        download_url = data.get("download_url")
+        if (
+            not isinstance(path, str)
+            or path != "README.md"
+            or not isinstance(download_url, str)
+            or len(download_url) > 2048
+        ):
             raise ValueError()
-        parsed = urlsplit(source_url)
+        parsed = urlsplit(download_url)
         match = re.fullmatch(
-            re.escape(f"/{repository}/blob/") + r"([0-9a-f]{40})/README\.md",
+            re.escape(f"/{repository}/") + r"([^/]+)/README\.md",
             parsed.path,
             re.IGNORECASE,
         )
         if (
             parsed.scheme != "https"
-            or parsed.netloc != "github.com"
+            or parsed.netloc != "raw.githubusercontent.com"
             or parsed.query
             or parsed.fragment
-            or "\\" in source_url
+            or "\\" in download_url
             or match is None
         ):
             raise ValueError()
@@ -145,7 +151,20 @@ def candidate_readme_url(repository: str) -> str:
         raise SourceError(exc.code) from None
     except (ValueError, RecursionError):
         raise SourceError("learning_search_invalid_response") from None
-    return f"https://raw.githubusercontent.com/{repository}/{match[1]}/README.md"
+    # The README endpoint returns a branch name; resolve it to an immutable commit.
+    try:
+        commit = json.loads(_read_github_json(f"/repos/{repository}/commits/{match[1]}"))
+        if (
+            not isinstance(commit, dict)
+            or not isinstance(commit.get("sha"), str)
+            or not re.fullmatch(r"[0-9a-f]{40}", commit["sha"])
+        ):
+            raise ValueError()
+    except LearningDiscoveryError as exc:
+        raise SourceError(exc.code) from None
+    except (ValueError, RecursionError):
+        raise SourceError("learning_search_invalid_response") from None
+    return f"https://raw.githubusercontent.com/{repository}/{commit['sha']}/README.md"
 
 
 def publish_candidate_document(
@@ -155,7 +174,59 @@ def publish_candidate_document(
     if parse_github_raw_url(url).repository_uri != f"https://github.com/{repository}":
         raise SourceError("snapshot_identity_mismatch")
     config = AcquisitionConfig(max_attempts=1, max_bytes=262144, body_timeout=5.0)
-    snapshot = acquire_markdown(url, config)
+    try:
+        snapshot = acquire_markdown(url, config)
+    except SourceError as exc:
+        if exc.code not in {
+            "read_failure",
+            "connection_failure",
+            "network_timeout",
+            "body_timeout",
+        }:
+            raise
+        snapshot = acquire_candidate_contents(repository, url, config)
     if snapshot.metadata.request_url != url:
         raise SourceError("snapshot_identity_mismatch")
     return publish_snapshot(snapshot, chunk_markdown(snapshot), engine, identity, objects)
+
+
+def acquire_candidate_contents(repository: str, url: str, config: AcquisitionConfig) -> Snapshot:
+    """Same-commit contents API fallback when raw.githubusercontent.com is unreachable."""
+    commit = parse_github_raw_url(url).commit_sha
+    try:
+        data = json.loads(_read_github_json(f"/repos/{repository}/contents/README.md?ref={commit}"))
+        if (
+            not isinstance(data, dict)
+            or data.get("type") != "file"
+            or data.get("path") != "README.md"
+            or data.get("encoding") != "base64"
+            or type(data.get("size")) is not int
+            or not 0 < data["size"] <= config.max_bytes
+            or not isinstance(data.get("content"), str)
+        ):
+            raise ValueError()
+        raw = base64.b64decode(data["content"].replace("\n", ""), validate=True)
+        blob_header = f"blob {len(raw)}\0".encode("ascii")
+        if len(raw) != data["size"] or hashlib.sha1(
+            blob_header + raw, usedforsecurity=False
+        ).hexdigest() != data.get("sha"):
+            raise ValueError()
+    except LearningDiscoveryError as exc:
+        raise SourceError(exc.code) from None
+    except (ValueError, RecursionError):
+        raise SourceError("learning_search_invalid_response") from None
+    snapshot = Snapshot(
+        raw=raw,
+        metadata=SnapshotMetadata(
+            source=parse_github_raw_url(url),
+            request_url=url,
+            final_url="https://api.github.com"
+            + f"/repos/{repository}/contents/README.md?ref={commit}",
+            fetched_at=datetime.now(UTC),
+            content_sha256=sha256(raw),
+            byte_count=len(raw),
+            acquisition=config.model_copy(update={"version": "github-contents-readme-v1"}),
+        ),
+    )
+    snapshot.verify()
+    return snapshot

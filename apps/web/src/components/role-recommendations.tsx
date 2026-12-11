@@ -119,6 +119,7 @@ export default function RoleRecommendations({
   const [nowcoderRefresh, setNowcoderRefresh] = useState(0);
   const [checkingProgress, setCheckingProgress] = useState(false);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [pendingSearch, setPendingSearch] = useState<{ target: string; city: string | null } | null>(null);
   const [showAllNowcoder, setShowAllNowcoder] = useState(false);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
@@ -162,7 +163,13 @@ export default function RoleRecommendations({
       if (active) setCheckedAt(new Date());
       if (!["queued", "running"].includes(first.status)) {
         const latest = await fetchJobDiscovery();
-        if (active) setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
+        if (active) {
+          setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
+          setPendingSearch((pending) => {
+            if (pending) setNowcoderRefresh((value) => value + 1);
+            return pending;
+          });
+        }
         return;
       }
       const deadline = discoveryPollDeadline(first.started_at, startedAt);
@@ -175,7 +182,13 @@ export default function RoleRecommendations({
         if (active) setCheckedAt(new Date());
         if (!["queued", "running"].includes(run.status)) {
           const latest = await fetchJobDiscovery();
-          if (active) setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
+          if (active) {
+            setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
+            setPendingSearch((pending) => {
+              if (pending) setNowcoderRefresh((value) => value + 1);
+              return pending;
+            });
+          }
           return;
         }
       }
@@ -196,9 +209,11 @@ export default function RoleRecommendations({
           // minutes, so it must not hold the loading state that disables the button.
           setNowcoderLoading(false);
           setCheckingProgress(true);
+          setPendingSearch(latest.query === target && latest.city === searchCity ? null : { target, city: searchCity });
           void poll(latest.id);
           return;
         }
+        setPendingSearch(null);
         const previousSuccess = platform?.last_success_run ?? null;
         const matches = previousSuccess?.query === target && previousSuccess.city === searchCity;
         const recent = matches && previousSuccess !== null &&
@@ -209,6 +224,7 @@ export default function RoleRecommendations({
         if (latestFailedForCurrentSearch && nowcoderRefresh === 0) return;
 
         const started = await createJobDiscovery(target, searchCity);
+        setPendingSearch(null);
         setRun(started);
         setNowcoderLoading(false);
         await poll(started.id);
@@ -221,6 +237,8 @@ export default function RoleRecommendations({
             if (active) setCheckedAt(new Date());
             if (active && platform?.latest_run && ["queued", "running"].includes(platform.latest_run.status)) {
               setNowcoderLoading(false);
+              setCheckingProgress(true);
+              setPendingSearch(platform.latest_run.query === target && platform.latest_run.city === searchCity ? null : { target, city: searchCity });
               await poll(platform.latest_run.id);
             }
             return;
@@ -380,10 +398,12 @@ export default function RoleRecommendations({
         </> : null}
       </div>
       {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
-        <span className="font-(--weight-control) text-ink">{latestRun.status === "queued" ? "已排队" : "正在查找新岗位"}</span>
-        <span>{latestRun.status === "queued"
-          ? "轮到后会自动开始，下面先显示上次成功查找的结果。"
-          : `已核对 ${latestRun.scanned_count} 个，命中 ${latestRun.discovered_count} 个。受平台限速，完成后自动更新。`}</span>
+        <span className="font-(--weight-control) text-ink">{pendingSearch ? "上一次查找还在进行" : latestRun.status === "queued" ? "已排队" : "正在查找新岗位"}</span>
+        <span>{pendingSearch
+          ? `正在跑的是“${latestRun.query}”${latestRun.city ? ` · ${latestRun.city}` : " · 不限城市"}，已核对 ${latestRun.scanned_count} 个。同一时间只能跑一次查找，结束后会自动按“${pendingSearch.target}”${pendingSearch.city ? ` · ${pendingSearch.city}` : " · 不限城市"}重新查找。`
+          : latestRun.status === "queued"
+            ? "轮到后会自动开始，下面先显示上次成功查找的结果。"
+            : `已核对 ${latestRun.scanned_count} 个，命中 ${latestRun.discovered_count} 个。受平台限速，完成后自动更新。`}</span>
         {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">进度已核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> :
           !nowcoderLoading && !checkingProgress ? <span className="text-ink-muted">可点“检查进度”手动刷新。</span> : null}
       </p> : null}

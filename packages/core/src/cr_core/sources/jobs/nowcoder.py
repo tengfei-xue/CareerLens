@@ -394,7 +394,7 @@ class NowcoderJobAdapter:
                 # CJK job titles run words together ("Java后端工程师"); split latin
                 # skills from CJK phrases and drop generic role suffixes so
                 # "后端开发工程师" still matches the direction term "后端".
-                for part in re.findall(r"[a-z0-9+#.]+|[^\x00-\x7f]+", token):
+                for part in re.findall(r"[a-z0-9+#.]+|\S+", token):
                     if part.isascii():
                         terms.append(part)
                         continue

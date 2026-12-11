@@ -20,9 +20,18 @@ import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type Persona
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
 const SEGMENT = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
-const CITY_OPTIONS = ["北京", "上海", "广州", "深圳", "杭州", "成都", "南京", "武汉", "西安", "苏州", "重庆", "天津", "长沙", "郑州", "合肥", "无锡"];
+// 城市按招聘平台常见的分组方式排列，而不是一串无层级的标签。
+const CITY_GROUPS = [
+  { label: "热门", items: ["北京", "上海", "广州", "深圳", "杭州"] },
+  { label: "新一线", items: ["成都", "南京", "武汉", "西安", "苏州", "重庆", "天津", "长沙", "郑州", "合肥", "无锡"] },
+];
 const DIRECTION_OPTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
 const PICK_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+const PICK_GROUP = "grid grid-cols-[64px_minmax(0,1fr)] items-start gap-x-4 gap-y-2";
+const PICK_GROUP_LABEL = "pt-2 text-12 text-ink-muted";
+const PICK_GROUP_ITEMS = "flex flex-wrap gap-2";
+const PICK_PANEL = "grid gap-4 rounded-card border border-line-quiet bg-surface-row p-5";
+const PICK_ACTIONS = "flex flex-wrap items-center gap-2 border-t border-line-quiet pt-4";
 function splitPreference(value: string): string[] {
   return value.split(/[、，,/／;；|｜]/).map((part) => part.trim()).filter(Boolean);
 }
@@ -395,7 +404,7 @@ function RolesWorkspace() {
   const displayedTarget = confirmedTarget || target;
   const jobCity = profile?.basics.job_city?.trim() ?? "";
   const citySelection = splitPreference(jobCity);
-  const cityOptions = [...new Set([...citySelection, ...CITY_OPTIONS])];
+  const cityOptions = [...new Set([...citySelection, ...CITY_GROUPS.flatMap((group) => group.items)])];
   const directionSelection = splitPreference(displayedTarget ?? "");
   const directionOptions = [...new Set([...(jobIntent?.candidates ?? []).map((candidate) => candidate.target), ...directionSelection, ...DIRECTION_OPTIONS])];
 
@@ -418,14 +427,14 @@ function RolesWorkspace() {
       <section aria-label="求职方向" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2.5">
           <div className="flex min-w-0 items-baseline gap-2.5">
-            <span className="flex-none text-12 text-ink-muted">求职方向</span>
+            <span className="flex-none text-12 text-ink-muted">想找的方向</span>
             <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
               {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}
             </span>
             {jobIntent?.status === "confirmed" && !directionEditing ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); }}>更改</Button> : null}
           </div>
           <div className="flex min-w-0 items-baseline gap-2.5">
-            <span className="flex-none text-12 text-ink-muted">意向城市</span>
+            <span className="flex-none text-12 text-ink-muted">想去的城市</span>
             <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
               {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : jobCity || "不限城市"}
             </span>
@@ -434,23 +443,38 @@ function RolesWorkspace() {
           <Button variant="link" size="sm" className="ml-auto" asChild><Link href="/profile">调整经历</Link></Button>
         </div>
         {directionEditing ? (
-          <form className="grid gap-3 rounded-card border border-line-quiet bg-surface-row p-4" onSubmit={(event) => { event.preventDefault(); void saveDirectionChoice(); }}>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="选择求职方向">
-              {directionOptions.map((option) => <CheckboxRow key={option} checked={directionDraft.includes(option)} disabled={saving} onChange={(checked) => setDirectionDraft((previous) => togglePick(previous, option, checked))} className={PICK_OPTION}>{option}</CheckboxRow>)}
+          <form className={PICK_PANEL} onSubmit={(event) => { event.preventDefault(); void saveDirectionChoice(); }}>
+            <div className={PICK_GROUP} role="group" aria-label="选择求职方向">
+              <span className={PICK_GROUP_LABEL}>方向</span>
+              <div className={PICK_GROUP_ITEMS}>
+                {directionOptions.map((option) => <CheckboxRow key={option} checked={directionDraft.includes(option)} disabled={saving} onChange={(checked) => setDirectionDraft((previous) => togglePick(previous, option, checked))} className={PICK_OPTION}>{option}</CheckboxRow>)}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={!directionDraft.length || saving}>{saving ? "保存中…" : "保存并查找岗位"}</Button>
               <Button size="sm" variant="quiet" type="button" disabled={saving} onClick={() => setDirectionEditing(false)}>取消</Button>
+              <span className="text-12 text-ink-muted">可多选，保存后会按这些方向重新查找岗位。</span>
             </div>
           </form>
         ) : null}
         {cityEditing ? (
-          <form className="grid gap-3 rounded-card border border-line-quiet bg-surface-row p-4" onSubmit={(event) => { event.preventDefault(); void saveJobCity(); }}>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="选择意向城市">
-              <CheckboxRow checked={!cityDraft.length} disabled={citySaving} onChange={(checked) => { if (checked) { setCityDraft([]); setCityError(null); } }} className={PICK_OPTION}>不限城市</CheckboxRow>
-              {cityOptions.map((option) => <CheckboxRow key={option} checked={cityDraft.includes(option)} disabled={citySaving} onChange={(checked) => { setCityDraft((previous) => togglePick(previous, option, checked)); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
+          <form className={PICK_PANEL} onSubmit={(event) => { event.preventDefault(); void saveJobCity(); }}>
+            <div className={PICK_GROUP} role="group" aria-label="选择意向城市">
+              <span className={PICK_GROUP_LABEL}>城市</span>
+              <div className="grid gap-3">
+                <div className={PICK_GROUP_ITEMS}>
+                  <CheckboxRow checked={!cityDraft.length} disabled={citySaving} onChange={(checked) => { if (checked) { setCityDraft([]); setCityError(null); } }} className={PICK_OPTION}>不限城市</CheckboxRow>
+                </div>
+                {CITY_GROUPS.map((group) => <div key={group.label} className="grid grid-cols-[52px_minmax(0,1fr)] items-start gap-x-3">
+                  <span className="pt-2 text-12 text-ink-muted">{group.label}</span>
+                  <div className={PICK_GROUP_ITEMS}>
+                    {group.items.map((option) => <CheckboxRow key={option} checked={cityDraft.includes(option)} disabled={citySaving} onChange={(checked) => { setCityDraft((previous) => togglePick(previous, option, checked)); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
+                  </div>
+                </div>)}
+                {cityOptions.filter((option) => !CITY_GROUPS.some((group) => group.items.includes(option))).map((option) => <CheckboxRow key={option} checked disabled={citySaving} onChange={() => {}} className={PICK_OPTION}>{option}</CheckboxRow>)}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={citySaving}>{citySaving ? "保存中…" : "保存"}</Button>
               <Button size="sm" variant="quiet" type="button" disabled={citySaving} onClick={() => { setCityEditing(false); setCityError(null); }}>取消</Button>
               {cityError ? <span className="text-12 text-danger" role="alert">{cityError}</span> : null}

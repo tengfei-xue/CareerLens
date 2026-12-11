@@ -262,7 +262,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <input id="catalog-date-to" className="h-(--control-h) min-w-0 flex-1 rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" type="date" aria-label="结束日期" value={dateTo} min={dateFrom || undefined} onChange={(event) => updateFilters({ dateTo: event.target.value })} />
                 </div>
               </div>
-              <p className="m-0 text-12 leading-[1.6] text-ink-muted">按{timezone}{timezoneFallback ? "（偏好暂不可读取，使用中国标准时间）" : ""}显示与筛选。</p>
+              {timezoneFallback ? <p className="m-0 text-12 leading-[1.6] text-ink-muted">偏好时区暂不可读取，暂用中国标准时间显示与筛选。</p> : null}
             </div>
           </details>
           {hasFilters ? <Button variant="ghost" size="sm" type="button" onClick={clearFilters}>清除筛选</Button> : null}

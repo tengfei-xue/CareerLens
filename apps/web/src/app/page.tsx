@@ -252,7 +252,6 @@ export default function OverviewPage() {
                 <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">今天的练习</h2>
                 {schedule ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">{todayItems.length ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` : "今天没有安排练习"}</p> : null}
               </div>
-              <Link className={quietLink} href="/preparation">打开每日练习</Link>
             </div>
             {scheduleFailed && !schedule ? <p role="alert" className="m-0 px-5 pb-4 text-13 text-ink-secondary">每日练习暂时没有读到。<Link className="text-action" href="/preparation">在每日练习里重试</Link></p> : null}
             {!schedule && !scheduleFailed ? <div className="px-5 pb-4"><LoadingRegion label="正在读取每日练习…" /></div> : null}
@@ -315,21 +314,6 @@ export default function OverviewPage() {
                 </ul>
               ) : <p className="m-0 py-4 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
             </section>
-
-            <nav className="min-w-0 overflow-hidden rounded-card bg-paper" aria-label="接下来">
-                <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet px-4 py-3 text-13 text-ink no-underline last:border-b-0 hover:bg-surface-row" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
-                  <span className="min-w-0 truncate">{pendingCount ? "把练习排进本周" : "查看本周练习安排"}</span>
-                  <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
-                </Link>
-                <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet px-4 py-3 text-13 text-ink no-underline last:border-b-0 hover:bg-surface-row" href="/sources">
-                  <span className="min-w-0 truncate">为岗位补充资料</span>
-                  <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
-                </Link>
-                <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet px-4 py-3 text-13 text-ink no-underline last:border-b-0 hover:bg-surface-row" href="/profile">
-                  <span className="min-w-0 truncate">核对个人背景</span>
-                  <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
-                </Link>
-            </nav>
 
             {blocked.length ? (
               <details className="min-w-0 rounded-card bg-paper p-4">

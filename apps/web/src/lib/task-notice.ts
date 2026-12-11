@@ -48,14 +48,7 @@ const unknown: Explanation = [
 
 const NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_p+p]:mt-2";
 
-// A pure component, written without JSX so the existing Node strip-types runner can render it.
-export default function TaskNotice({
-  status,
-  retryHint = "recovery",
-}: {
-  status: TaskState | null;
-  retryHint?: "recovery" | "inline";
-}) {
+function noticeFor(status: TaskState | null, retryHint: "recovery" | "inline") {
   if (!status) return null;
   if (status.status !== "paused" && status.status !== "cancelled" &&
       status.delivery_recovery && status.delivery_recovery.status !== "none") {
@@ -92,4 +85,19 @@ export default function TaskNotice({
   return createElement("div", { className: NOTICE, role: "alert" },
     createElement("p", null, status.error_code === "model_result_unknown" ? `本次准备已结束：${reason}` : `研究未完成：${reason}`),
     createElement("p", null, `下一步：${nextStep}`));
+}
+
+export function hasTaskNotice(status: TaskState | null): boolean {
+  return noticeFor(status, "recovery") !== null;
+}
+
+// A pure component, written without JSX so the existing Node strip-types runner can render it.
+export default function TaskNotice({
+  status,
+  retryHint = "recovery",
+}: {
+  status: TaskState | null;
+  retryHint?: "recovery" | "inline";
+}) {
+  return noticeFor(status, retryHint);
 }

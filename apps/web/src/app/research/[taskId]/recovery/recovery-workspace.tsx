@@ -11,7 +11,7 @@ import ModelPublicationRecovery from "../../../../components/research/model-reco
 import TaskActivity from "../../../../components/research/task-activity";
 import RetryFailedTask from "../../../../components/research/retry-failed-task";
 import RemoveFailedTask from "../../../../components/research/remove-failed-task";
-import TaskNotice from "../../../../lib/task-notice";
+import TaskNotice, { hasTaskNotice } from "../../../../lib/task-notice";
 import { summarizeStatus } from "../../../../lib/task-summary";
 import { ApiError, fetchResearchPlan, fetchResearchStatus, type ModelPlan, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
@@ -65,14 +65,15 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   const fresh = !busy && !statusError;
   const roleId = samePlan ? plan.snapshot.preparation?.role_id : undefined;
   const newHref = roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}&new=1` : "/research/new";
+  const recoveryNote = statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。"
+    : status?.status === "queued" || status?.status === "running" ? "任务已进入执行流程。返回进度可自动查看更新，也可以在本页重新读取状态。"
+    : hasTaskNotice(status) ? null : summary?.detail ?? "正在核对当前任务与保存的方案。";
 
   return <div className={FLOW}>
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}
-      stats={[{ label: "说明", value: statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。" : status?.status === "queued" || status?.status === "running"
-        ? "任务已进入执行流程。返回进度可自动查看更新，也可以在本页重新读取状态。"
-        : summary?.detail ?? "正在核对当前任务与保存的方案。" }]}
       actions={<><Button variant="secondary" type="button" disabled={busy} onClick={() => void load()}><Icon name="refresh" size={14} />{busy ? "读取中…" : "重新读取状态"}</Button>
         <Button variant="secondary" asChild><Link href={`/research/${taskId}`}>返回进度</Link></Button></>} />
+    {recoveryNote ? <p className="m-0 -mt-2 max-w-[70ch] text-13 leading-relaxed text-ink-secondary">{recoveryNote}</p> : null}
     {statusError ? <ErrorNotice title="状态读取没有完成">{statusError}</ErrorNotice> : null}
     {busy && !status ? <LoadingRegion label="正在读取任务与方案…" /> : null}
     {status ? <>
@@ -86,7 +87,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
           {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
           <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
           <RemoveFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
-          {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成报告。另一项准备需重新确认岗位、产出物和时间预算，不会改写本任务。</p> : null}
+          {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成报告。重新准备会新建一条记录，不会改写这次的内容。</p> : null}
         </div>
       </Panel>
       <div className="flex flex-wrap items-center gap-3">

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "../../../components/research/task-history-link";
-import TaskNotice from "../../../lib/task-notice";
+import TaskNotice, { hasTaskNotice } from "../../../lib/task-notice";
 import { fetchTaskProgress, isTerminalStatus } from "../../../lib/task-polling";
 import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
 import { summarizeStatus } from "../../../lib/task-summary";
@@ -233,7 +233,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <div>
           <h1 className="m-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em] [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
-          {summary && !reportAvailable ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
+          {summary && !reportAvailable && !hasTaskNotice(status) ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
           {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}

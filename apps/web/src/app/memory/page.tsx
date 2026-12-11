@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import PageHeader, { Panel, Surface, SurfaceHead } from "../../components/ui/page-header";
-import Icon from "../../components/ui/icon";
 import SideDrawer from "../../components/ui/overlays";
 import { CapabilityGap } from "../../components/ui/status";
 import StatusLabel from "../../components/ui/status";
@@ -291,7 +290,8 @@ export default function MemoryPage() {
 
   const suggestionsPanel = (
     <Surface labelledBy="memory-suggestions-heading">
-      <SurfaceHead id="memory-suggestions-heading" title="待审核建议" action={
+      <SurfaceHead id="memory-suggestions-heading" title="待审核建议"
+        note="从你的个人背景和任务回答里整理的经历要点，确认后才会加入已保存的经历。" action={
         <Button variant="secondary" size="sm" type="button" disabled={busy}
           aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
             setSuggestions(null);
@@ -350,10 +350,10 @@ export default function MemoryPage() {
       {!disabled ? (
         <>
           <div className="flex min-w-0 flex-1 flex-col gap-8">
-          {suggestionsPanel}
           <section className="flex min-w-0 flex-col gap-6" aria-label="已保存的经历">
           <Surface labelledBy="memory-facts-heading">
             <SurfaceHead id="memory-facts-heading" title="已保存的经历"
+              note="这里存放你确认过的经历要点。新建面试准备时可以勾选带入，让报告更贴近你的真实经历。"
               action={<>
                 <span className="flex items-center gap-2 text-12 text-ink-muted">
                   新准备自动带上
@@ -439,10 +439,7 @@ export default function MemoryPage() {
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
           }>{reuseError}</ErrorNotice> : null}
           </section>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card bg-paper px-5 py-3.5">
-            <span className="text-13 text-ink-secondary">经历确认后，新建面试准备时可以勾选带上。</span>
-            <Link className="inline-flex min-h-7 items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href="/research/new">去新建面试准备<Icon name="chevron" size={12} /></Link>
-          </div>
+          {suggestionsPanel}
           </div>
         </>
       ) : null}

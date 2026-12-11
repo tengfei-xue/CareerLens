@@ -81,6 +81,7 @@ export function SurfaceHead({ title, note, action, id }: { title: ReactNode; not
     <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 pb-3">
       <div className="min-w-0">
         <h2 className="m-0 flex items-baseline gap-2 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink" id={id}>{title}</h2>
+        {note ? <p className="mt-1 mb-0 max-w-[78ch] text-12 leading-[1.6] text-ink-muted">{note}</p> : null}
       </div>
       {action ? <div className="flex flex-none flex-wrap items-center gap-2">{action}</div> : null}
     </div>

@@ -2,8 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import PageHeader, { Surface } from "../../../components/ui/page-header";
-import { Toolbar, ToolbarSpacer } from "../../../components/ui/toolbar";
+import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
 import SideDrawer, { ConfirmDialog } from "../../../components/ui/overlays";
 import { TextAreaField, TextField } from "../../../components/ui/form";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
@@ -19,9 +18,7 @@ type Draft = { id: string; revision: number; title: string; url: string; categor
   tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;
   sourceId: string | null; sourceVersionId: string | null };
 
-const TOOLBAR = "mt-4 items-end max-md:gap-2 [&>div:nth-child(1)]:min-w-[200px] [&>div:nth-child(1)]:max-w-[480px] [&>div:nth-child(1)]:flex-[1_1_260px] max-md:[&>div:nth-child(1)]:basis-full max-md:[&>div:nth-child(1)]:max-w-none max-md:[&>select]:max-w-[42%] max-md:[&>div>select]:min-h-(--touch-min) max-md:[&>select]:min-h-(--touch-min)";
 const TAG_FILTER_INPUT = "h-(--control-h) w-full min-w-0 rounded-control bg-surface-muted px-3 text-12 text-ink outline-none placeholder:text-ink-muted focus:bg-paper focus:ring-[3px] focus:ring-(--focus-ring-color)/25";
-const BATCH_TOOLBAR = "flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet px-4 py-3 max-md:[&>button]:min-h-(--touch-min)";
 const CONFLICT_LATEST_FIELD = "m-2 my-2 grid grid-cols-[100px_minmax(0,1fr)] gap-3 text-13 leading-normal [overflow-wrap:anywhere]";
 
 export default function SavedResourcesPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
@@ -219,73 +216,69 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   }
   const categories = page?.categories ?? [];
 
-  return <div className="flex flex-1 flex-col *:min-w-0">
-    <PageHeader title="我的收藏" actions={
-      page?.items.length ? <Button type="button" onClick={() => open()}>添加资料</Button> : undefined
-    } />
+  return <div className="flex flex-1 flex-col gap-4 *:min-w-0">
+    <PageHeader title="资料库" className="mb-1" />
     <LibraryTabs saved roleId={roleId} draftId={draftId} />
     {draftId ? <Button variant="link" asChild><Link href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link></Button> : null}
-    <Toolbar className={TOOLBAR}>
-      <SearchInput value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
-      <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}
-        options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
-      <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as typeof kind); setOffset(0); }}
-        options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }, { value: "file", label: "文件" }]} />
-      <FilterSelect label="排序方式" value={sort} onChange={(value) => { setSort(value as ResourceSort); setOffset(0); }}
-        options={[{ value: "updated_desc", label: "最近更新" }, { value: "title_asc", label: "标题升序" }, { value: "title_desc", label: "标题降序" }]} />
-      <label className="min-w-[150px]"><span className="sr-only">按标签筛选</span><input aria-label="按标签筛选" className={TAG_FILTER_INPUT} value={tag}
-        onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
-        maxLength={32} placeholder="按标签筛选" /></label>
-      <ToolbarSpacer />
-      {page?.items.length ? <>
-        <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
-        <Button variant="ghost" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
-      </> : null}
-    </Toolbar>
     <p className="m-0 min-h-[22px] text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
-    <Surface as="section" flush className="flex min-w-0 flex-col overflow-hidden" aria-label="我的收藏" aria-busy={loading}>
+    <Surface as="section" labelledBy="saved-resources-heading" className="flex min-w-0 flex-col" aria-busy={loading}>
+      <SurfaceHead id="saved-resources-heading" title="我的收藏"
+        note={page ? `${page.total} 项 · 收藏的资料在新建面试准备时可以选用。` : "收藏的链接、笔记和文件都在这里。"}
+        action={<>
+          {page?.items.length ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
+            disabled={loading || Boolean(listError) || saving}
+            onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
+            {selectedIds === null ? "批量管理" : "退出批量"}
+          </Button> : null}
+          <Button variant="secondary" size="sm" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
+          <Button variant="secondary" size="sm" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
+          <Button size="sm" type="button" onClick={() => open(undefined, true)}>添加链接</Button>
+        </>} />
+      {selectedIds !== null ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet pb-3">
+        <span className="text-12 text-ink-muted" aria-live="polite">本页已选 {selectedRows.length} 项</span>
+        <Button variant="secondary" size="sm" type="button"
+          disabled={!selectedRows.length || loading || Boolean(listError) || saving}
+          onClick={() => confirmRemoval(selectedRows)}>移除所选收藏</Button>
+      </div> : null}
+      <div className="flex flex-wrap items-center gap-2 border-b border-line-quiet py-3">
+        <SearchInput fluid value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
+        <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}
+          options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
+        <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as typeof kind); setOffset(0); }}
+          options={[{ value: "", label: "全部类型" }, { value: "link", label: "链接" }, { value: "note", label: "笔记" }, { value: "file", label: "文件" }]} />
+        <FilterSelect label="排序方式" value={sort} onChange={(value) => { setSort(value as ResourceSort); setOffset(0); }}
+          options={[{ value: "updated_desc", label: "最近更新" }, { value: "title_asc", label: "标题升序" }, { value: "title_desc", label: "标题降序" }]} />
+        <label className="w-[140px]"><span className="sr-only">按标签筛选</span><input aria-label="按标签筛选" className={TAG_FILTER_INPUT} value={tag}
+          onChange={(event) => { setTag(event.target.value.slice(0, 32)); setOffset(0); }}
+          maxLength={32} placeholder="按标签筛选" /></label>
+      </div>
       <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-        {page === null && loading ? <div className="px-4"><LoadingRegion label="正在读取你的收藏…" /></div> : null}
-        {page?.items.length ? <>
-          <div className={BATCH_TOOLBAR}>
-            <Button variant="secondary" size="sm" type="button" aria-pressed={selectedIds !== null}
-              disabled={loading || Boolean(listError) || saving}
-              onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
-              {selectedIds === null ? "批量管理" : "退出批量管理"}
-            </Button>
-            {selectedIds !== null ? <>
-              <span className="text-12 text-ink-muted" aria-live="polite">本页已选 {selectedRows.length} 项</span>
-              <Button variant="secondary" size="sm" type="button"
-                disabled={!selectedRows.length || loading || Boolean(listError) || saving}
-                onClick={() => confirmRemoval(selectedRows)}>移除所选收藏</Button>
-            </> : null}
-          </div>
-          <SavedList rows={page.items} onOpen={open}
+        {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
+        {page?.items.length ? <SavedList rows={page.items} onOpen={open}
           selectedIds={selectedIds} onToggleSelection={toggleSelection}
           onRemove={(row) => confirmRemoval([row])} onDownloadFile={(row) => void downloadFile(row)}
           onDeleteFile={(row) => { setDeleteFileError(null); setDeletingFile(row); }}
           onReplaceFile={(row) => open(row, false, true)} />
-        </> : null}
+        : null}
         {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <div className="flex flex-1 items-center"><EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState></div> : <div className="mx-auto w-full max-w-[52ch] px-6 py-12">
+        </EmptyState></div> : <div className="mx-auto w-full max-w-[52ch] py-10">
           <h2 className="m-0 text-18 leading-[1.35] font-(--weight-section) tracking-[-0.015em] text-ink">还没有收藏的资料</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={() => open(undefined, true)}>添加资料</Button>
+            <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
             <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
             <Button variant="link" type="button" onClick={() => open(undefined, false)}>写笔记</Button>
           </div>
           <p className="m-0 mt-8 border-t border-line-quiet pt-3 text-12 leading-[1.7] text-ink-muted">收藏的资料会随面试准备固定版本；报告里的引用指向该版本，后续编辑不会改写历史报告。</p>
         </div>) : null}
-        {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 p-4">
+        {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 pt-4">
           <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
           <Button variant="secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</Button>
           <Button variant="secondary" type="button" disabled={loading || offset + page.limit >= page.total || offset + page.limit > 10000} onClick={() => setOffset(offset + page.limit)}>下一页</Button>
         </div> : null}
-        {page?.items.length ? <p className="m-0 border-t border-line-quiet px-4 py-3 text-13 text-ink-secondary">收藏不代表已学习；移除收藏不会改写历史报告的引用。</p> : null}
       </div>
     </Surface>
     <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传资料" : draft?.isLink ? "添加链接" : "写笔记"}

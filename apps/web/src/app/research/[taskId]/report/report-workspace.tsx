@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import ExperienceFollowups from "../../../../components/research/experience-followups";
-import { experienceFollowupsAvailable } from "../../../../lib/experience-followups";
 import { flushSync } from "react-dom";
-import Link, { useTaskHistoryNavigation } from "../../../../components/research/task-history-link";
-import { learningResourcesHref } from "../../../../components/sources/library-tabs";
+import Link from "../../../../components/research/task-history-link";
 import ReportView, { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report-view";
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport, fetchResearchStatus } from "../../../../lib/research-api";
@@ -53,7 +51,6 @@ function pendingMessage(status: ResearchStatus | null): { title: string; detail:
 
 export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const validId = normalizeTaskId(taskId);
-  const { resultsHref } = useTaskHistoryNavigation();
   const [report, setReport] = useState<ResearchReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [taskStatus, setTaskStatus] = useState<ResearchStatus | null>(null);
@@ -140,18 +137,12 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
       {report && !busy ? <ReportView
         report={report}
+        taskId={validId}
         onOpenEvidence={setOpenClaim}
         onExport={setExportFormat}
-        secondaryActions={<div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-12 text-ink-secondary">
+        secondaryActions={<div className="flex flex-wrap items-center gap-x-2 gap-y-2">
           <ReportPlanAction key={validId} taskId={validId} />
-          {experienceFollowupsAvailable(report)
-            ? <a className="text-13 font-semibold text-action no-underline hover:underline" href="#experience-followups-section">补充经历，生成新版</a>
-            : null}
           <PreviousReportLink taskId={validId} report={report} />
-          {resultsHref ? <Link className="no-underline hover:text-action" href={resultsHref}>全部报告</Link> : null}
-          {report.role_id ? <Link className="no-underline hover:text-action" href={learningResourcesHref("/sources", report.role_id)}>岗位资料</Link> : null}
-          <Link className="no-underline hover:text-action" href={`/research/${validId}`}>任务进度</Link>
-          <Link className="no-underline hover:text-action" href={`/research/${validId}/plan`}>查看方案</Link>
         </div>}
       /> : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}

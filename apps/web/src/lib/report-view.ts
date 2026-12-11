@@ -6,6 +6,7 @@ import type {
   InterviewExpressionOutline,
   InterviewExpressions,
 } from "./interview-expressions.ts";
+import { learningResourcesHref } from "./learning-resources-path.ts";
 
 type Claim = ResearchReport["body_json"]["claims"][number];
 type Citation = ResearchReport["citations"][number];
@@ -20,8 +21,8 @@ const REPORT_HEADER = "mb-0 min-w-0";
 const REPORT_KICKER = "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
 const REPORT_KICKER_GOAL = "min-w-0 max-w-[46ch] truncate text-ink-secondary";
 const REPORT_KICKER_COUNT = "text-12 tabular-nums text-ink-muted";
-const REPORT_SECTION_NAV = "mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-12";
-const REPORT_SECTION_NAV_LINK = "no-underline text-ink-muted transition-colors hover:text-action";
+const REPORT_SUMMARY_LINE = "mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-12 text-ink-muted";
+const REPORT_SUMMARY_DOT = "text-line-strong";
 
 // 概览接口的目标是固定句式，页面上只留岗位名，避免同一句话铺两遍。
 function goalSubject(goal: string): string {
@@ -31,9 +32,13 @@ function goalSubject(goal: string): string {
 const REPORT_TITLE = "mt-2.5 min-w-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em] [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2.5 max-w-[62ch] min-w-0 text-14 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
-const REPORT_ACTIONS = "mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3";
-const REPORT_SECONDARY_LINK = "no-underline transition-colors hover:text-action";
+const REPORT_ACTIONS = "mt-5 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
+const REPORT_ACTIONS_PRIMARY = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2";
+const REPORT_ACTIONS_MENU = "relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden";
+const REPORT_ACTIONS_MENU_TRIGGER = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
+const REPORT_ACTIONS_MENU_PANEL = "absolute right-0 top-full z-20 mt-1 grid min-w-[200px] gap-0.5 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)";
+const REPORT_ACTIONS_MENU_ITEM = "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row";
 const PANEL_TITLE = "text-15 font-semibold";
 const REPORT_NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary";
 const REPORT_OUTLINE = "sticky top-[calc(var(--topbar-height)+24px)] max-h-[calc(100vh-var(--topbar-height)-48px)] overflow-y-auto rounded-none border-0 bg-transparent p-0";
@@ -81,11 +86,27 @@ function exportMenu(onExport?: (format: "markdown" | "print") => void) {
       createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("print") }, "打印")));
 }
 
+// 任务进度、查看方案、岗位资料都是"离开报告页"的入口，收进同一个菜单，
+// 避免报告标题下方铺一排跳转链接。
+function pageActionMenu({ taskId, roleId }: { taskId: string | null; roleId: string | null }) {
+  const links = [
+    taskId ? { label: "任务进度", href: `/research/${encodeURIComponent(taskId)}` } : null,
+    taskId ? { label: "查看方案", href: `/research/${encodeURIComponent(taskId)}/plan` } : null,
+    roleId ? { label: "岗位资料", href: learningResourcesHref("/sources", roleId) } : null,
+  ].filter((item): item is { label: string; href: string } => Boolean(item));
+  if (!links.length) return null;
+  return createElement("details", { className: REPORT_ACTIONS_MENU },
+    createElement("summary", { className: REPORT_ACTIONS_MENU_TRIGGER }, "更多"),
+    createElement("div", { className: REPORT_ACTIONS_MENU_PANEL },
+      links.map((link) => createElement("a", { key: link.href, className: REPORT_ACTIONS_MENU_ITEM, href: link.href }, link.label))));
+}
+
 // Pure presentational component, written without JSX so the repository's
 // `node --experimental-strip-types --test` runner can render it directly.
 // It performs no data fetching and treats every server string as untrusted text.
-export default function ReportView({ report, onOpenEvidence, preparationAction, secondaryActions, onExport }: {
+export default function ReportView({ report, taskId, onOpenEvidence, preparationAction, secondaryActions, onExport }: {
   report: ResearchReport;
+  taskId?: string | null;
   onOpenEvidence?: (claimId: string) => void;
   preparationAction?: ReactNode;
   secondaryActions?: ReactNode;
@@ -112,16 +133,27 @@ export default function ReportView({ report, onOpenEvidence, preparationAction, 
     preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
       ? `本次整理了 ${claims.length} 条相关资料原文，不是岗位能力诊断，不代表你已经掌握。`
       : `${claims.length} 条准备内容，可逐条核对引用出处。`),
-    createElement("nav", { className: REPORT_SECTION_NAV, "aria-label": "报告内容跳转" },
-      preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#preparation-gap_report" }, "按岗位要求准备") : null,
-      interviewExpressions ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#interview-expressions" }, "面试表达") : null,
-      conclusions.length ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-content" }, contentLabel) : null,
-      unknowns.length && !preparation ? createElement("a", { className: REPORT_SECTION_NAV_LINK, href: "#report-unknowns" }, "尚未确认") : null),
+    (() => {
+      const parts: ReactNode[] = [];
+      if (preparation) {
+        const withSources = preparation.sections[0].items.filter((item) => item.citation_ids.length > 0).length;
+        parts.push(`共 ${requirementCount} 项岗位要求`);
+        if (withSources) parts.push(`${withSources} 项有参考资料`);
+        parts.push(`${report.citations.length} 条引用`);
+      } else {
+        parts.push(`${claims.length} 条内容`, `${report.citations.length} 条引用`);
+      }
+      return createElement("p", { className: REPORT_SUMMARY_LINE }, parts.flatMap((part, index) => index === 0
+        ? [part]
+        : [createElement("span", { key: `dot-${index}`, className: REPORT_SUMMARY_DOT, "aria-hidden": "true" }, "·"), part]));
+    })(),
     createElement("div", { className: REPORT_ACTIONS },
-      createElement("div", { className: "min-w-0 flex flex-wrap items-center gap-x-4 gap-y-2"},
+      createElement("div", { className: REPORT_ACTIONS_PRIMARY },
         preparation ? secondaryActions : null,
         preparationAction ?? null),
-      exportMenu(onExport)));
+      createElement("div", { className: "flex flex-none items-center gap-2" },
+        exportMenu(onExport),
+        pageActionMenu({ taskId: taskId ?? null, roleId: report.role_id ?? null }))));
 
   // A preparation report already labels every requirement with its background
   // status, so the same lines would otherwise be listed a second time here.
@@ -269,7 +301,7 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
     sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
     missingNotice,
     createElement("div", { className: PREPARATION_RESULT_HEADING },
-      createElement("h2", { id: "preparation-heading" }, "按岗位要求逐条准备"),
+      createElement("h2", { id: "preparation-heading" }, "岗位要求与准备建议"),
       createElement("span", null, `${requirements.size} 项`)),
     requirementList);
 
@@ -286,29 +318,41 @@ function preparationRequirementItem(
   item: PreparationReportItem,
   groups: Array<{ kind: PreparationReportSection["kind"]; actions: string[] }>,
 ) {
-  return createElement("details", { className: "border-b border-line-quiet last:border-b-0 [&[open]_.req-chevron]:rotate-90" },
-    createElement("summary", { className: "grid cursor-pointer list-none grid-cols-[28px_minmax(0,1fr)_20px] items-baseline gap-x-4 py-3 marker:content-none [&::-webkit-details-marker]:hidden" },
-      createElement("span", { className: `${PREPARATION_LINE} pt-0.5` }, String(item.requirement_line).padStart(2, "0")),
-      createElement("span", { className: "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" },
-        createElement("h3", { className: "m-0 text-15 font-(--weight-section) leading-[1.45] text-ink" }, item.requirement),
-        createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
-      createElement("span", { className: "req-chevron flex-none text-14 text-ink-muted transition-transform" }, "›")),
-    createElement("article", { className: "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 pb-4" },
-      createElement("span", { "aria-hidden": true }),
-      createElement("div", { className: PREPARATION_ITEM_BODY },
-        createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, item.related_background.length
-          ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}`
-          : preparationBackgroundText(item)),
-        ...groups.map((group) => createElement("div", { key: group.kind, className: PREPARATION_GROUP },
-          createElement("p", { className: PREPARATION_GROUP_LABEL }, preparationOutputLabels[group.kind]),
-          createElement("ol", { className: group.kind === "interview_checklist" ? PREPARATION_CHECK : PREPARATION_ACTIONS },
-            group.actions.map((action, index) => createElement("li", { key: index },
-              group.kind === "interview_checklist"
-                ? [
-                  createElement("span", { key: "box", className: "mt-[5px] block h-3 w-3 rounded-[2px] border border-line-strong", "aria-hidden": true }),
-                  createElement("span", { key: "text" }, action),
-                ]
-                : action))))))));
+  const checklist = groups.filter((group) => group.kind === "interview_checklist").flatMap((group) => group.actions);
+  const notes = groups.filter((group) => group.kind !== "interview_checklist");
+  // 条目标签已经说明"有关联经历/已补充经历"，这里只补充用户真正需要的信息：
+  // 关联到哪段经历。没有关联经历时不重复解释标签的含义。
+  const backgroundText = item.related_background.length
+    ? `关联经历：${item.related_background.map((entry) => entry.title).join("、")}`
+    : null;
+  const checklistNode = checklist.length
+    ? createElement("div", { className: PREPARATION_GROUP },
+      createElement("p", { className: PREPARATION_GROUP_LABEL }, "准备清单"),
+      createElement("ol", { className: PREPARATION_CHECK },
+        checklist.map((action, index) => createElement("li", { key: index },
+          createElement("span", { className: "mt-[5px] block h-3 w-3 rounded-[2px] border border-line-strong", "aria-hidden": true }),
+          createElement("span", null, action)))))
+    : null;
+  const noteNodes = notes.map((group) => createElement("div", { key: group.kind, className: PREPARATION_GROUP },
+    createElement("p", { className: PREPARATION_GROUP_LABEL }, preparationOutputLabels[group.kind]),
+    createElement("ol", { className: PREPARATION_ACTIONS },
+      group.actions.map((action, index) => createElement("li", { key: index }, action)))));
+  const notesNode = notes.length
+    ? createElement("details", { className: "mt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2" },
+      createElement("summary", null, "展开说明"),
+      noteNodes)
+    : null;
+  return createElement("div", { className: "border-b border-line-quiet py-4 last:border-b-0" },
+    createElement("div", { className: PREPARATION_REQUIREMENT },
+      createElement("span", { className: PREPARATION_LINE }, String(item.requirement_line).padStart(2, "0")),
+      createElement("h3", { className: "m-0 min-w-0 text-15 font-(--weight-section) leading-[1.45] text-ink [overflow-wrap:anywhere]" }, item.requirement),
+      createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" || item.answer_status === "has_experience" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
+    createElement("div", { className: PREPARATION_ITEM_BODY },
+      backgroundText
+        ? createElement("p", { className: "mt-1.5 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]" }, backgroundText)
+        : null,
+      checklistNode,
+      notesNode));
 }
 
 /* One requirement block often shares a single source across every line. Listing
@@ -349,7 +393,7 @@ function interviewExpressionSection(value: InterviewExpressions) {
 
 function interviewExpressionItem(outline: InterviewExpressionOutline) {
   const label = interviewExpressionLabels[outline.kind];
-  return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90` },
+  return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90`, open: true },
     createElement("summary", { className: "grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_20px] items-baseline gap-x-4 marker:content-none [&::-webkit-details-marker]:hidden" },
       createElement("span", { className: "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" },
         createElement("h3", { className: "m-0 text-14 font-(--weight-section) text-ink" }, label),

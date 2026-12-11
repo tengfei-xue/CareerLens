@@ -65,8 +65,8 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
     } finally { sending.current = false; setBusy(false); }
   }
 
-  return <Surface id="experience-followups-section" labelledBy="experience-followups" className="mt-8 [scroll-margin-top:20px]">
-    <SurfaceHead id="experience-followups" title="补充你的经历" />
+  return <Surface id="experience-followups-section" labelledBy="experience-followups" className="mt-6 [scroll-margin-top:20px]">
+    <SurfaceHead id="experience-followups" title="还有一段经历可以补充" note="回答后会生成新版草案，确认后才会替换当前报告。" />
     <form className="mt-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset className="m-0 grid min-w-0 gap-5 border-0 p-0" disabled={busy}>
         {questions.map(({ line, prompt }) => <label key={line} className="grid min-w-0 gap-2">

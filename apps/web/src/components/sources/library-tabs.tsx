@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { normalizeTaskId } from "../../lib/task-session";
+import { learningResourcesHref } from "../../lib/learning-resources-path";
 import { tabBarGroupClass, tabBarItemClass } from "../ui/segmented";
 
 export type LearningSearchParams = { roleId?: string | string[]; draftId?: string | string[] };
@@ -11,12 +12,7 @@ export function learningSelection({ roleId, draftId }: LearningSearchParams) {
   };
 }
 
-export function learningResourcesHref(path: "/sources" | "/sources/saved", roleId = "", draftId = "") {
-  const params = new URLSearchParams();
-  if (roleId) params.set("roleId", roleId);
-  if (draftId) params.set("draftId", draftId);
-  return params.size ? path + "?" + params : path;
-}
+export { learningResourcesHref };
 
 export default function LibraryTabs({ saved = false, roleId, draftId }: {
   saved?: boolean; roleId?: string; draftId?: string;

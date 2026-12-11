@@ -413,7 +413,15 @@ class NowcoderJobAdapter:
                         for term in terms
                     ]
                 )
-        city_key = city.strip().casefold() if isinstance(city, str) else ""
+        city_keys = (
+            {
+                part.strip().casefold()
+                for part in re.split(r"[、，,/／;；|｜]", city)
+                if part.strip()
+            }
+            if isinstance(city, str)
+            else set()
+        )
         job_ids = await self._job_ids()
         records: list[JobRecord] = []
         scanned = 0
@@ -457,7 +465,9 @@ class NowcoderJobAdapter:
                 if progress is not None:
                     progress(scanned, skipped)
                 continue
-            if city_key and city_key not in {value.casefold() for value in record.city.split("/")}:
+            if city_keys and not city_keys.intersection(
+                value.strip().casefold() for value in record.city.split("/")
+            ):
                 if progress is not None:
                     progress(scanned, skipped)
                 continue

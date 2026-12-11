@@ -150,9 +150,9 @@ def extract_requirements(snapshot: InputSnapshot) -> RequirementReview:
         )
     outcome = ("partial" if truncated else "complete") if requirements else "blocked"
     note = (
-        "每条非空 JD 要求行已保留原文定位；类别不明确的条目会标记为待确认。"
+        "每条岗位要求都保留了原文位置；类别不明确的条目会标记为待确认。"
         if requirements
-        else "JD 没有可供审查的非空要求行。"
+        else "岗位描述里没有可以审阅的要求条目。"
     )
     return RequirementReview(
         snapshot_digest=snapshot.snapshot_digest,
@@ -160,7 +160,7 @@ def extract_requirements(snapshot: InputSnapshot) -> RequirementReview:
         extraction_outcome=outcome,
         coverage_note=note
         if outcome != "partial"
-        else "仅抽取前 40 条；剩余 JD 未覆盖，请缩小输入范围。",
+        else "仅抽取前 40 条要求；其余内容未覆盖，请缩小岗位描述范围后重试。",
         requirements=tuple(requirements),
     )
 
@@ -182,7 +182,7 @@ def review_requirements(
         req.model_copy(
             update={
                 "decision": "excluded",
-                "exclusion_reason": "用户在 Requirement Review 中排除该候选项。",
+                "exclusion_reason": "你在审阅要求时排除了这一条。",
             }
         )
         if req.requirement_id in exclusions
@@ -203,10 +203,10 @@ def _assessment_for(req: Requirement, facts: tuple) -> Assessment:
     relation, support, refs = grounded_relation(req, facts)
     explanations = {
         "no_relevant_fact": "个人经历里没有可确认的相关材料，这里只能记为材料不足，不能据此判断你不具备该能力。",
-        "learning_or_exposure_only": "材料含学习或接触限定词，不能据此断言直接实践。",
-        "unclear_user_claim": "材料或要求超出保守匹配语法；实践深度和完整要求支持情况未知。",
-        "conflicting_facts": "材料存在相互冲突的实践陈述，需要用户澄清。",
-        "direct_practice_claim": "原始事实包含同一主题的明确实践陈述；仅为 self-reported claim。",
+        "learning_or_exposure_only": "你的记录只提到学习或接触过这项技术，还不能证明实际做过。",
+        "unclear_user_claim": "现有描述还看不出你实际做到什么程度，这项要求的支持情况暂时无法判断。",
+        "conflicting_facts": "你的几条经历描述互相矛盾，需要你确认哪条符合实际。",
+        "direct_practice_claim": "你的经历里有与这项要求直接相关的实践描述；这是你的自述，未经核实。",
     }
     return Assessment(
         assessment_id=f"assessment-{req.requirement_id}",
@@ -217,7 +217,7 @@ def _assessment_for(req: Requirement, facts: tuple) -> Assessment:
         explanation=explanations[relation],
         unknowns=()
         if relation == "direct_practice_claim"
-        else ("用户实践能力、范围及结果尚不能确定。",),
+        else ("你实际做到什么程度、负责范围和结果，目前还无法确定。",),
     )
 
 
@@ -263,9 +263,9 @@ def _action_for(req: Requirement, assessment: Assessment) -> ActionSuggestion | 
             action_type="clarify_requirement",
             target_requirement_ids=(req.requirement_id,),
             basis_evidence_ids=(req.job_evidence.evidence_id,),
-            why_now="JD 要求语义不明确，暂不能判断支持程度。",
-            action=f"请向岗位方澄清 {req.requirement_id}「{req.normalized_text[:120]}」的实际职责与验收标准。",
-            completion_evidence="记录岗位方对该要求的明确说明并重新审查输入。",
+            why_now="这条岗位要求的含义还不明确，暂时无法判断你的经历能否支持。",
+            action=f"请向招聘方确认 {req.requirement_id}「{req.normalized_text[:120]}」的实际职责与验收标准。",
+            completion_evidence="记录招聘方对这条要求的明确说明，然后重新分析。",
             priority="high",
         )
     if assessment.relation == "learning_or_exposure_only":
@@ -275,7 +275,7 @@ def _action_for(req: Requirement, assessment: Assessment) -> ActionSuggestion | 
             action_type="practice_targeted_skill",
             target_requirement_ids=(req.requirement_id,),
             basis_evidence_ids=basis,
-            why_now="现有材料只有学习或接触记录，无法证明直接实践。",
+            why_now="现有记录只有学习或接触，还证明不了实际做过。",
             action=f"针对 {req.requirement_id}「{req.normalized_text[:120]}」，完成可展示的最小实践，记录个人决策、结果和边界。",
             completion_evidence="可回看的代码、实验记录或项目说明，包含个人负责部分和结果。",
             priority="high",
@@ -283,7 +283,7 @@ def _action_for(req: Requirement, assessment: Assessment) -> ActionSuggestion | 
     if assessment.relation == "no_relevant_fact":
         action_type = "collect_personal_evidence"
         title = f"补充「{req.normalized_text[:60]}」的相关事实"
-        action = "先确认是否有相关经历；若有，补充项目、个人职责和结果，若没有则保持 Unknown。"
+        action = "先确认是否有相关经历；若有，补充项目、个人职责和结果；若没有，就标记为待确认。"
         basis = (req.job_evidence.evidence_id,)
     else:
         action_type = "collect_personal_evidence"
@@ -297,7 +297,7 @@ def _action_for(req: Requirement, assessment: Assessment) -> ActionSuggestion | 
         basis_evidence_ids=basis,
         why_now=assessment.explanation,
         action=f"{req.requirement_id}「{req.normalized_text[:120]}」：{action}",
-        completion_evidence="新增一条与该 Requirement 直接相关、可回读的 Personal Fact 或澄清记录。",
+        completion_evidence="新增一条与这项岗位要求直接相关、可回看的个人经历或澄清记录。",
         priority="high",
     )
 
@@ -328,26 +328,26 @@ def execute_diagnostic(snapshot: InputSnapshot, review: RequirementReview) -> Di
     if review.extraction_outcome != "complete":
         limitations.append(review.coverage_note)
     if not accepted:
-        limitations.append("没有已接受的要求，无法安全产出可用诊断。")
+        limitations.append("没有已确认的要求，这次无法给出可靠的分析结果。")
     if any(r.extraction_status != "extracted" for r in accepted):
-        limitations.append("不明确要求保留为 requirement_ambiguous。")
+        limitations.append("含义不明确的要求已标记为待确认，未参与判断。")
     report = DiagnosticReport(
         snapshot=snapshot,
         review=review,
         personal_evidence=personal_evidence,
         assessments=assessments,
-        headline="已完成本次要求覆盖诊断。"
+        headline="已完成本次岗位要求对照。"
         if review.extraction_outcome == "complete" and accepted
-        else "没有可诊断要求，无法安全产出可用诊断。"
+        else "没有可分析的要求，这次无法给出结果。"
         if not accepted
-        else "已生成可用但范围有限的诊断。",
+        else "已生成分析结果，但覆盖范围有限。",
         limitations=tuple(limitations),
         actions=actions,
         no_actions_reason=(
             (
-                "所有已确认要求都有可回读的评估；没有发现需要新增行动的证据缺口。"
+                "所有已确认要求都有可回看的评估；没有发现需要补充材料的地方。"
                 if accepted
-                else "无可诊断要求，无法安全建议行动。"
+                else "没有可分析的要求，暂时无法给出行动建议。"
             )
             if not actions
             else None

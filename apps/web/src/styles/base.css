@@ -137,10 +137,6 @@ svg {
   font-size: var(--text-12);
 }
 
-.nowrap {
-  white-space: nowrap;
-}
-
 .stack {
   display: flex;
   flex-direction: column;
@@ -152,12 +148,6 @@ svg {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-}
-
-@keyframes cr-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

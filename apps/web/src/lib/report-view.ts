@@ -243,7 +243,11 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
   const referencedCount = preparation.sections[0].items.filter((item) => item.citation_ids.length > 0).length;
   const missingNotice = referencedCount === 0
     ? createElement("p", { className: REPORT_NOTICE },
-      "本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。可以在资料库收藏更贴合岗位要求的资料，或更换资料后按相同岗位重新准备。")
+      "本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。可以在资料库收藏更贴合岗位要求的资料，或更换资料后按相同岗位重新准备。",
+      createElement("a", {
+        className: "ml-2 text-12 font-semibold text-action no-underline hover:underline",
+        href: report.role_id ? `/sources?roleId=${encodeURIComponent(report.role_id)}` : "/sources",
+      }, "去资料库补充资料"))
     : null;
   const requirements = new Map<number, { item: PreparationReportItem; groups: Array<{ kind: PreparationReportSection["kind"]; actions: string[] }> }>();
   for (const section of preparation.sections) {

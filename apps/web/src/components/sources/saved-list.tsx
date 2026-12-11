@@ -9,10 +9,17 @@ function hostOf(url: string): string {
   try { return new URL(url).hostname; } catch { return url; }
 }
 
-export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDeleteFile, onReplaceFile, selectedIds, onToggleSelection }: {
+export function githubRepositoryOf(url: string | null): string | null {
+  if (!url) return null;
+  const match = /^https:\/\/github\.com\/([A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100})\/?$/.exec(url);
+  return match ? match[1]! : null;
+}
+
+export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDeleteFile, onReplaceFile, onPublish, publishing, selectedIds, onToggleSelection }: {
   rows: SavedResource[]; onOpen: (row: SavedResource) => void; onRemove: (row: SavedResource) => void;
   onDownloadFile: (row: SavedResource) => void; onDeleteFile: (row: SavedResource) => void;
   onReplaceFile: (row: SavedResource) => void;
+  onPublish?: (row: SavedResource) => void; publishing?: string | null;
   selectedIds: string[] | null;
   onToggleSelection: (row: SavedResource) => void;
 }) {
@@ -39,6 +46,7 @@ export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDe
           {row.category ? <span>{row.category}</span> : null}
           <span>{origin}</span>
           {row.tags.length ? <span>{row.tags.join(" · ")}</span> : null}
+          {row.source_version_id ? <span className="text-action-text">可用于报告引用</span> : null}
         </p>
         {row.note ? <p className="m-0 line-clamp-2 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{row.note}</p> : null}
       </div>
@@ -48,6 +56,9 @@ export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDe
         <Button variant="secondary" size="sm" type="button" onClick={() => onOpen(row)} aria-label={"查看与编辑：" + row.title}>查看</Button>
         {row.file_available ? <Button variant="quiet" size="sm" type="button" onClick={() => onDeleteFile(row)} aria-label={"删除文件：" + row.title}>删除文件</Button> : null}
         {row.file_name && !row.file_available ? <Button variant="quiet" size="sm" type="button" onClick={() => onReplaceFile(row)} aria-label={"重新上传文件：" + row.title}>重新上传</Button> : null}
+        {onPublish && !row.source_version_id && githubRepositoryOf(row.url) ? <Button variant="secondary" size="sm" type="button"
+          disabled={publishing !== null} aria-busy={publishing === row.id}
+          onClick={() => onPublish(row)}>{publishing === row.id ? "正在保存…" : "存为可引用资料"}</Button> : null}
         <Button variant="quiet" size="sm" type="button" disabled={row.file_available} title={row.file_available ? "请先单独删除文件" : undefined}
           onClick={() => onRemove(row)} aria-label={"移除收藏：" + row.title}>移除</Button>
       </div>

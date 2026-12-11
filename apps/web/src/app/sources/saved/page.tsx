@@ -13,6 +13,7 @@ import { Button } from "../../../components/ui/shadcn";
 import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource, fetchSavedResources,
   previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
   uploadSavedResourceFile, type ResourcePage, type ResourceSort, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
+import { publishSavedResource } from "../../../lib/learning-resources-api";
 
 type Draft = { id: string; revision: number; title: string; url: string; category: string; note: string;
   tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;
@@ -51,6 +52,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const [fileError, setFileError] = useState<string | null>(null);
   const [deletingFile, setDeletingFile] = useState<SavedResource | null>(null);
   const [deleteFileError, setDeleteFileError] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState<string | null>(null);
   const busy = useRef(false);
   const original = useRef("");
 
@@ -172,6 +174,17 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     } catch (cause) { setDeleteFileError(resourceErrorMessage(cause)); }
     finally { busy.current = false; setSaving(false); }
   }
+  async function publish(row: SavedResource) {
+    if (busy.current || publishing) return;
+    setPublishing(row.id); setNotice("");
+    try {
+      await publishSavedResource(row.id);
+      setNotice(`已把「${row.title}」存为可引用资料，报告可以引用它了。`);
+      setRefresh((value) => value + 1);
+    } catch {
+      setNotice(`「${row.title}」暂时没有保存成功，请稍后重试。`);
+    } finally { setPublishing(null); }
+  }
   async function remove() {
     if (!removing || busy.current) return;
     busy.current = true; setSaving(true); setRemoveError(null);
@@ -257,6 +270,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page === null && loading ? <LoadingRegion label="正在读取你的收藏…" /> : null}
         {page?.items.length ? <SavedList rows={page.items} onOpen={open}
           selectedIds={selectedIds} onToggleSelection={toggleSelection}
+          onPublish={(row) => void publish(row)} publishing={publishing}
           onRemove={(row) => confirmRemoval([row])} onDownloadFile={(row) => void downloadFile(row)}
           onDeleteFile={(row) => { setDeleteFileError(null); setDeletingFile(row); }}
           onReplaceFile={(row) => open(row, false, true)} />

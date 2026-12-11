@@ -136,6 +136,28 @@ export async function fetchLearningPreview(roleId: string, topic: string, reposi
   return { markdown: row.markdown, sourceUrl: source.href };
 }
 
+export type PublishedLearningResource = { repository: string; source_id: string; source_version_id: string; reused: boolean };
+
+export async function publishSavedResource(resourceId: string, signal?: AbortSignal): Promise<void> {
+  if (!UUID.test(resourceId)) throw new Error("收藏编号无效");
+  await request("/v1/saved-resources/" + resourceId + "/publish", signal, {});
+}
+
+export async function publishLearningResource(roleId: string, topic: string, repository: string, signal?: AbortSignal): Promise<PublishedLearningResource> {
+  if (!UUID.test(roleId) || !text(topic, 32) || !topic.trim() ||
+      !REPOSITORY.test(repository) || [".", ".."].includes(repository.split("/")[1]!)) {
+    throw new Error("资料发布参数无效");
+  }
+  const row = object(await request("/v1/learning-resources/publish", signal, { role_id: roleId, topic, repository }));
+  if (row.repository !== repository ||
+      !(typeof row.source_id === "string" && UUID.test(row.source_id)) ||
+      !(typeof row.source_version_id === "string" && UUID.test(row.source_version_id)) ||
+      typeof row.reused !== "boolean") {
+    throw new Error("资料发布结果无法识别");
+  }
+  return { repository, source_id: row.source_id, source_version_id: row.source_version_id, reused: row.reused };
+}
+
 function parseReviewedSnapshot(value: unknown): ReviewedLearningSnapshot | null {
   if (value === null) return null;
   const row = object(value);

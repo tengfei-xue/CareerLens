@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime
@@ -297,6 +298,16 @@ class LearningPreviewInput(BaseModel):
     role_id: UUID = Field(strict=False)
     topic: StrictStr = Field(min_length=1, max_length=32)
     repository: StrictStr = Field(pattern=r"^[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
+
+
+def saved_github_repository(url: str | None) -> str | None:
+    """Extract an owner/repository pair from a saved GitHub link, or None."""
+    if not url:
+        return None
+    match = re.fullmatch(r"https://github\.com/([A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100})/?", url)
+    if match is None or match[1].split("/")[1] in {".", ".."}:
+        return None
+    return match[1]
 
 
 class ErrorDetail(BaseModel):
@@ -1624,6 +1635,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if exc.code in learning_codes:
                 raise LearningDiscoveryError(exc.code) from None
             logger.warning("Learning candidate publication failed: %s", exc.code)
+            raise LearningDiscoveryError("learning_search_unavailable") from None
+
+    @app.post("/v1/saved-resources/{resource_id}/publish")
+    async def publish_saved_resource(
+        resource_id: UUID,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        from cr_core.learning_publication import publish_candidate_document
+
+        nonlocal next_learning_publish
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        if learning_search_slots.locked() or time.monotonic() < next_learning_publish:
+            raise LearningDiscoveryError("learning_search_rate_limited")
+        next_learning_publish = time.monotonic() + 2
+
+        def publish():
+            row = get_saved_resource(engine, identity, resource_id)
+            repository = saved_github_repository(row["url"])
+            if repository is None:
+                raise LearningDiscoveryError("learning_repository_invalid")
+            if row["source_version_id"] is not None:
+                return row
+            client = storage_client(settings)
+            try:
+                result = publish_candidate_document(
+                    engine,
+                    identity,
+                    SnapshotObjects(client, settings.s3_bucket),
+                    repository,
+                )
+            finally:
+                client.close()
+            bind_saved_source(
+                engine, identity, row["url"], result.source_id, result.source_version_id
+            )
+            return get_saved_resource(engine, identity, resource_id)
+
+        try:
+            async with learning_search_slots:
+                return await run_in_threadpool(publish)
+        except SourceError as exc:
+            if exc.code.startswith("learning_"):
+                raise LearningDiscoveryError(exc.code) from None
+            logger.warning("Saved resource publication failed: %s", exc.code)
             raise LearningDiscoveryError("learning_search_unavailable") from None
 
     @app.get("/v1/sources")

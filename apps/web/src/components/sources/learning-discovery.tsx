@@ -10,7 +10,7 @@ import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import {
   discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, fetchLearningPreview, learningErrorMessage,
   LearningApiError, learningResultsMatchContext, type AutomaticLearningResponse, type LearningContext, type LearningPreview, type LearningResource,
-  type LearningResults, setLearningResourceDismissed,
+  type LearningResults, publishLearningResource, setLearningResourceDismissed,
 } from "../../lib/learning-resources-api";
 import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import SideDrawer from "../ui/overlays";
@@ -217,10 +217,17 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     try {
       await saveResource(id, { expected_revision: 0, title: item.title.slice(0,160), url: item.url, category: "开源资料",
         note: item.description, tags: displayedResults ? [displayedResults.topic] : [], source_id: null, source_version_id: null });
-      markSaved("已加入我的收藏。");
+      markSaved("已收藏，正在保存可用于报告引用的资料…");
+      if (currentContext && topic) {
+        await publishLearningResource(currentContext.role_id, topic, item.title);
+        setNotice("已收藏，报告现在可以引用这份资料。");
+      } else {
+        setNotice("已加入我的收藏。");
+      }
     } catch (cause) {
       if (cause instanceof ResourceApiError && cause.code === "SAVED_RESOURCE_DUPLICATE_URL") markSaved("已在我的收藏中。");
-      else setNotice(resourceErrorMessage(cause));
+      else if (cause instanceof ResourceApiError) setNotice(resourceErrorMessage(cause));
+      else setNotice("已收藏，但资料快照暂时没有保存成功。可到“我的收藏”里对这条资料点“存为可引用资料”重试。");
     }
     finally { setSaving(null); }
   }

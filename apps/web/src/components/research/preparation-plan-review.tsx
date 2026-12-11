@@ -297,7 +297,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       {modelConsent ? <details className={SOURCE_DETAILS}><summary>本次模型与费用</summary>
         <p>{providerName} · {modelConsent.processing.model}</p>
         <p>最多 {modelConsent.limits.request_limit} 次模型请求 · 费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}</p>
-        <p>岗位版本 {binding.role_revision} · 简历与经历版本 {binding.profile_revision}</p></details> : null}
+        <p>岗位版本 {binding.role_revision} · 个人背景版本 {binding.profile_revision}</p></details> : null}
       {answerRound ? <details className={SOURCE_DETAILS}><summary>查看已补充的经历（{answerRound.answers.length} 项）</summary>
         <p>确认本版方案后，下列回答会随本次请求发送给 {providerName}。</p>
         <ol>{answerRound.questions.map((q, index) => {
@@ -322,9 +322,9 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       </details> : null}
       <details className={SOURCE_DETAILS}><summary>查看本次使用的资料与版本</summary>
         <p>{backgroundTotal > background.length
-          ? `已保存的完整简历与经历参与岗位对照。本次提问从 ${backgroundTotal} 段内容中，按岗位关键词选取 ${background.length} 段；未选片段仍保留在简历与经历。`
-          : `本次提问参考 ${background.length} 段已保存的简历与经历。`}</p>
-        <details><summary>查看本次提问参考的简历与经历片段</summary><ol>{background.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol></details>
+          ? `已保存的完整个人背景参与岗位对照。本次提问从 ${backgroundTotal} 段内容中，按岗位关键词选取 ${background.length} 段；未选片段仍保留在个人背景。`
+          : `本次提问参考 ${background.length} 段已保存的个人背景。`}</p>
+        <details><summary>查看本次提问参考的个人背景片段</summary><ol>{background.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol></details>
         <p>系统已选择 {binding.source_version_ids.length} 份已发布资料，执行时使用这些固定版本。</p>
         <ul>{plan.snapshot.request.source_urls.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a>
           <code>资料版本 {binding.source_version_ids[index]}</code></li>)}</ul>
@@ -339,9 +339,9 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     <dialog className="w-[min(560px,calc(100%-32px))] max-h-[calc(100dvh-48px)] m-auto p-6 border border-line rounded-card bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(22,34,29,0.38)] max-md:p-4 [&_h2]:m-0 [&_h2]:text-16 [&_h2]:font-(--weight-section) [&_p]:text-ink-secondary [&_p]:text-13 [&_p]:leading-[1.65] [&_dd]:text-ink-secondary [&_dd]:text-13 [&_dd]:leading-[1.65] [&_dl]:my-5 [&_dt]:mt-3 [&_dt]:text-ink [&_dt]:text-13 [&_dt]:font-(--weight-section) [&_dd]:mt-1 [&_dd]:mb-0" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
       <div className="flex items-center justify-between gap-3"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><Button variant="icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></Button></div>
-      <p>{modelConsent ? "用于结合你的简历与经历和目标岗位，生成所选的准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
-      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、简历与经历片段{experienceFollowupCount ? `、${experienceFollowupCount} 条经历补充` : ""}{memory.length ? `、本次选用的 ${memory.length} 条经历库内容` : ""}、准备问题和选定的公开资料。</dd>
-        <dt>处理方式</dt><dd>{modelConsent ? <>上述简历与经历{memory.length ? "、选用的经历库内容" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
+      <p>{modelConsent ? "用于结合你的个人背景和目标岗位，生成所选的准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
+      <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段{experienceFollowupCount ? `、${experienceFollowupCount} 条经历补充` : ""}{memory.length ? `、本次选用的 ${memory.length} 条经历库内容` : ""}、准备问题和选定的公开资料。</dd>
+        <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景{memory.length ? "、选用的经历库内容" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多 {modelConsent.limits.request_limit} 次请求，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>
         <dt>执行范围</dt><dd>最多使用 {binding.source_version_ids.length} 份固定版本资料；本次时长上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd>
         <dt>保存与确认</dt><dd>方案、执行记录及结果会保存在当前工作区。此操作确认方案第 {plan.snapshot.plan.revision} 版，刷新或方案变化后需要重新勾选。</dd>
         {modelConsent ? <><dt>费用与授权有效期</dt><dd>费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}，实际费用取决于使用量。授权有效期：<time dateTime={modelConsent.valid_from}>{new Date(modelConsent.valid_from).toLocaleString("zh-CN")}</time> 至 <time dateTime={modelConsent.expires_at}>{new Date(modelConsent.expires_at).toLocaleString("zh-CN")}</time>。</dd></> : null}

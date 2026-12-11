@@ -600,14 +600,14 @@ export default function PreparationScheduleWorkspace() {
       ) : null}
       {roleError ? (
         <ErrorNotice
-          title={roleError === "role" ? "岗位上下文不可用" : roleError === "profile" ? "简历与经历版本不可用" : "岗位上下文暂未读取"}
+          title={roleError === "role" ? "岗位上下文不可用" : roleError === "profile" ? "个人背景版本不可用" : "岗位上下文暂未读取"}
           actions={
             <Button variant="secondary" size="sm" onClick={() => void reloadAll()} disabled={busy || roleLoading}>
               重新读取
             </Button>
           }
         >
-          {roleError === "role" ? "该岗位可能已归档、已删除或不属于当前账户。请返回目标岗位重新选择。" : roleError === "profile" ? "岗位或简历与经历已更新，也可能尚未保存简历与经历。重新读取后再预览安排。" : "岗位重点服务暂时无法连接。计划本身没有被更改。"}
+          {roleError === "role" ? "该岗位可能已归档、已删除或不属于当前账户。请返回目标岗位重新选择。" : roleError === "profile" ? "岗位或个人背景已更新，也可能尚未保存个人背景。重新读取后再预览安排。" : "岗位重点服务暂时无法连接。计划本身没有被更改。"}
         </ErrorNotice>
       ) : null}
       {notice ? (
@@ -1332,12 +1332,12 @@ export default function PreparationScheduleWorkspace() {
             <h3 className="mt-0">安排预览</h3>
             {preview.role_focus && currentRoleContext ? (
               <p className="text-12 text-ink-muted">
-                按“{currentRoleContext.role.title}”和你的简历与经历排定；已接受和手动调整的安排不会被改动。
+                按“{currentRoleContext.role.title}”和你的个人背景排定；已接受和手动调整的安排不会被改动。
               </p>
             ) : null}
             {preview.role_focus ? (
               <p className="text-12 text-ink-muted" role="status">
-                {preview.focused_item_ids?.length ? `找到 ${preview.focused_item_ids.length} 项与当前岗位准备重点匹配的待调整行动。` : "已核对当前岗位和简历与经历，但计划中没有匹配到待调整行动。"}
+                {preview.focused_item_ids?.length ? `找到 ${preview.focused_item_ids.length} 项与当前岗位准备重点匹配的待调整行动。` : "已核对当前岗位和个人背景，但计划中没有匹配到待调整行动。"}
               </p>
             ) : null}
             <p>

@@ -168,7 +168,7 @@ export default function OverviewPage() {
   const todayMinutes = todayItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
   const needsSetup = setup !== null && (!setup.hasProfile || !setup.hasRoles);
   const flowSteps = [
-    { index: 1, title: "导入简历与经历", note: "让系统了解你的背景", href: "/profile", done: setup?.hasProfile ?? false },
+    { index: 1, title: "导入简历", note: "让系统了解你的背景", href: "/profile", done: setup?.hasProfile ?? false },
     { index: 2, title: "选定目标岗位", note: "推荐岗位或粘贴招聘信息", href: "/roles", done: setup?.hasRoles ?? false },
     { index: 3, title: "生成面试准备", note: "对照差距，产出报告和练习", href: "/research/new", done: resultGroups.length > 0 },
     { index: 4, title: "每天练习，面试前看报告", note: "练习按天排，报告随时回看", href: "/preparation", done: false },
@@ -180,7 +180,6 @@ export default function OverviewPage() {
       <header className="flex min-w-0 flex-col gap-1.5 pb-1">
         <p className="m-0 text-13 leading-[1.5] tabular-nums font-(--weight-control) text-ink-muted">{dateLabel}</p>
         <h1 className="m-0 text-34 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">{needsSetup ? "开始求职准备" : "今天"}</h1>
-        <p className="m-0 max-w-[64ch] text-14 leading-[1.6] text-ink-secondary">CareerLens 是你的求职准备助手：导入简历、选定岗位后，它对照岗位要求找出差距，生成面试报告和每日练习。</p>
       </header>
 
       {error ? <ErrorNotice title="无法读取待办与报告" actions={
@@ -325,7 +324,7 @@ export default function OverviewPage() {
                   <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
                 </Link>
                 <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet px-4 py-3 text-13 text-ink no-underline last:border-b-0 hover:bg-surface-row" href="/profile">
-                  <span className="min-w-0 truncate">核对简历与经历</span>
+                  <span className="min-w-0 truncate">核对个人背景</span>
                   <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
                 </Link>
             </nav>

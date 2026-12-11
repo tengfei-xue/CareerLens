@@ -18,18 +18,18 @@ import {
 } from "../../lib/memory-api";
 
 const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
-  profile_target: "简历与经历 · 求职方向",
-  profile_work: "简历与经历 · 工作经历",
-  profile_project: "简历与经历 · 项目经历",
-  profile_learning: "简历与经历 · 教育经历",
+  profile_target: "个人背景 · 求职方向",
+  profile_work: "个人背景 · 工作经历",
+  profile_project: "个人背景 · 项目经历",
+  profile_learning: "个人背景 · 教育经历",
   task_answer: "任务经历 · 已提交的回答",
 };
 const FACT_PROVENANCE: Record<MemoryFact["provenance_kind"], string> = {
   user_entered: "手动录入",
-  profile_target: "简历与经历 · 求职方向",
-  profile_work: "简历与经历 · 工作经历",
-  profile_project: "简历与经历 · 项目经历",
-  profile_learning: "简历与经历 · 教育经历",
+  profile_target: "个人背景 · 求职方向",
+  profile_work: "个人背景 · 工作经历",
+  profile_project: "个人背景 · 项目经历",
+  profile_learning: "个人背景 · 教育经历",
   task_answer: "任务经历 · 已提交的回答",
 };
 
@@ -39,7 +39,7 @@ function isDisabled(error: unknown): boolean {
 
 function message(error: unknown) {
   if (error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError")) {
-    return "经历库服务暂不可用。你仍可以在简历与经历中补充经历。";
+    return "经历库服务暂不可用。你仍可以在个人背景中补充经历。";
   }
   return error instanceof Error ? error.message : "经历库服务暂不可用，请稍后刷新。";
 }
@@ -343,7 +343,7 @@ export default function MemoryPage() {
 
       {disabled ? (
         <Panel title="经历库">
-          <EmptyState title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去简历与经历补充</Link></Button>} />
+          <EmptyState title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>} />
         </Panel>
       ) : null}
 

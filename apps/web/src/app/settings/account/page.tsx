@@ -99,7 +99,7 @@ export default function AccountSecurityPage() {
           <section className={SECTION}>
             <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
             {[
-              { label: "简历与经历", detail: "经历、技能与求职方向", href: "/profile" },
+              { label: "个人背景", detail: "经历、技能与求职方向", href: "/profile" },
               { label: "目标岗位", detail: "已保存的岗位与匹配结果", href: "/roles" },
               { label: "面试准备与报告", detail: "方案、执行记录与报告", href: "/research/history" },
               { label: "资料与经历库", detail: "收藏、笔记与已保存的经历", href: "/sources" },

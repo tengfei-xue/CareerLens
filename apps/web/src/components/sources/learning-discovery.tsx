@@ -255,7 +255,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     {roles?.length === 0 ? <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
       <div className="min-w-0 max-w-[60ch]">
         <p className="m-0 text-14 font-(--weight-section) text-ink">先添加一个目标岗位</p>
-        <p className="m-0 mt-1 text-13 leading-[1.65] text-ink-secondary">保存岗位和简历与经历后，系统会从岗位要求里提取准备方向，再按方向检索公开仓库。</p>
+        <p className="m-0 mt-1 text-13 leading-[1.65] text-ink-secondary">保存岗位和个人背景后，系统会从岗位要求里提取准备方向，再按方向检索公开仓库。</p>
       </div>
       <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
     </div> : null}
@@ -305,8 +305,8 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
       {displayedTopicReason || displayedResults.incomplete ? <p className={NOTE}>
         {displayedTopicReason?.background_status === "not_mentioned"
-          ? `“${displayedResults.topic}”出现在目标岗位要求里，简历与经历中还没有写到；资料里没提到不代表你不会。`
-          : displayedTopicReason ? `“${displayedResults.topic}”既出现在目标岗位要求里，也写在你的简历与经历中。` : ""}
+          ? `“${displayedResults.topic}”出现在目标岗位要求里，个人背景中还没有写到；资料里没提到不代表你不会。`
+          : displayedTopicReason ? `“${displayedResults.topic}”既出现在目标岗位要求里，也写在你的个人背景中。` : ""}
         {displayedResults.incomplete ? " 来源仅返回了部分匹配结果，你可以稍后重新查找。" : ""}
       </p> : null}
       {shownAutomatically && automatic?.status === "unavailable" ? <p className={NOTE}>自动检查暂时不可用，以下保留上次完整结果。</p> : null}

@@ -161,7 +161,7 @@ export async function fetchProfile(): Promise<ProfileSnapshot> {
 
 export async function fetchProfileChanges(limit = 8): Promise<ProfileChange[]> {
   const data = await request(`/v1/profile/changes?limit=${encodeURIComponent(String(limit))}`);
-  if (!Array.isArray(data)) throw new Error("简历与经历更新记录格式无法识别");
+  if (!Array.isArray(data)) throw new Error("个人背景更新记录格式无法识别");
   return data.map((item) => {
     const value = record(item);
     const allowed = new Set(["基本信息", "工作经历", "项目经历", "学习经历"]);
@@ -169,7 +169,7 @@ export async function fetchProfileChanges(limit = 8): Promise<ProfileChange[]> {
         typeof value.created_at !== "string" || !Number.isFinite(Date.parse(value.created_at)) ||
         !Array.isArray(value.changed_sections) ||
         value.changed_sections.some((section) => typeof section !== "string" || !allowed.has(section))) {
-      throw new Error("简历与经历更新记录格式无法识别");
+      throw new Error("个人背景更新记录格式无法识别");
     }
     return value as unknown as ProfileChange;
   });

@@ -295,7 +295,7 @@ function RolesWorkspace() {
     try {
       latest = await fetchProfile();
     } catch {
-      return { ok: false, message: "暂时无法读取最新简历与经历，尚未保存方向。请检查连接后重试。" };
+      return { ok: false, message: "暂时无法读取最新个人背景，尚未保存方向。请检查连接后重试。" };
     }
 
     try {
@@ -317,7 +317,7 @@ function RolesWorkspace() {
         ...current,
         basics: { ...current.basics, target },
       }, crypto.randomUUID());
-      if (!snapshot.content) throw new Error("保存结果缺少简历与经历");
+      if (!snapshot.content) throw new Error("保存结果缺少个人背景");
       setProfile(snapshot.content);
       setProfileUnavailable(false);
       setProfileReady(true);
@@ -331,7 +331,7 @@ function RolesWorkspace() {
       return { ok: true };
     } catch (cause) {
       if (cause instanceof ProfileApiError && cause.status === 409) {
-        return { ok: false, message: "简历与经历已在其他位置更新。本次方向尚未覆盖任何字段；再次确认时会先读取最新版本并保留其他内容。" };
+        return { ok: false, message: "个人背景已在其他位置更新。本次方向尚未覆盖任何字段；再次确认时会先读取最新版本并保留其他内容。" };
       }
       return { ok: false, message: "求职方向暂未保存。请检查服务连接后重试。" };
     }
@@ -353,8 +353,8 @@ function RolesWorkspace() {
       {notice ? <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 leading-normal text-ink-secondary" role="status">{notice}{savedRoleId ? <Link className="font-(--weight-control) text-action no-underline hover:underline" href={`/roles/${encodeURIComponent(savedRoleId)}`}>对照岗位要求</Link> : null}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</Button>}>{listError}</ErrorNotice> : null}
       {profileReady && profileUnavailable ? <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card bg-surface-muted px-4 py-3">
-        <p className="m-0 text-13 leading-normal text-ink-secondary">简历与经历服务暂不可用，岗位仍可手动添加。</p>
-        <Button variant="secondary" size="sm" asChild><Link href="/profile">打开简历与经历</Link></Button>
+        <p className="m-0 text-13 leading-normal text-ink-secondary">个人背景服务暂不可用，岗位仍可手动添加。</p>
+        <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
       </div> : null}
 
       <section aria-label="求职方向" className="flex flex-wrap items-baseline gap-x-8 gap-y-2.5">

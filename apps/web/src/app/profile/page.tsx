@@ -92,7 +92,7 @@ export default function ProfilePage({ searchParams }: {
         setChanges([]);
       }
     } catch {
-      setError("暂时无法读取简历与经历，请检查服务连接后重试。");
+      setError("暂时无法读取个人背景，请检查服务连接后重试。");
     } finally {
       setLoading(false);
     }
@@ -136,7 +136,7 @@ export default function ProfilePage({ searchParams }: {
       const savedContent = result.content ?? content;
       setSnapshot({ revision: result.revision, content: savedContent, updatedAt: result.created_at });
       setDraft(structuredClone(savedContent));
-      setNotice("简历与经历已保存。");
+      setNotice("个人背景已保存。");
       try {
         setChanges(await fetchProfileChanges());
       } catch {
@@ -145,7 +145,7 @@ export default function ProfilePage({ searchParams }: {
     } catch (cause) {
       if (bubbleError) throw cause;
       if (cause instanceof ProfileApiError && cause.status === 409) {
-        setError("简历与经历已在其他位置更新。请重新载入最新版本后再编辑。");
+        setError("个人背景已在其他位置更新。请重新载入最新版本后再编辑。");
       } else {
         setError("保存失败，当前修改仍保留在页面中。请重试。");
       }
@@ -165,16 +165,16 @@ export default function ProfilePage({ searchParams }: {
     <div className="flex max-w-[1240px] flex-1 flex-col">
       <PageHeader
         eyebrow={returnHref ? <Link href={returnHref} onNavigate={(event) => {
-          if (dirty && !window.confirm("简历与经历有未保存的修改。仍要返回吗？")) event.preventDefault();
+          if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
         }}>{preparationHref ? "返回新建面试准备" : "返回岗位对照"}</Link> : null}
-        title="简历与经历"
+        title="个人背景"
         actions={<>
           <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "已保存"}</span>
           <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </Button>
           {dirty
-            ? <Button type="button" onClick={() => void persist()} disabled={saving || loading}>{saving ? "正在保存…" : "保存简历与经历"}</Button>
+            ? <Button type="button" onClick={() => void persist()} disabled={saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</Button>
             : null}
         </>}
       />
@@ -190,7 +190,7 @@ export default function ProfilePage({ searchParams }: {
             </div>
             <Button variant="link" asChild><Link href="/roles">前往目标岗位</Link></Button>
           </div> : null}
-          {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取简历与经历…" /></Surface> : null}
+          {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取个人背景…" /></Surface> : null}
           {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
             <h2 id="profile-experiences" className="sr-only">工作、项目与教育经历</h2>
             <div className="flex min-w-0 flex-col">
@@ -251,7 +251,7 @@ export default function ProfilePage({ searchParams }: {
             <ol className="m-0 mt-2 grid list-none gap-0 p-0">
               {changes.slice(0, 4).map((change) => (
                 <li key={change.revision} className="flex min-w-0 items-baseline gap-4 border-b border-line-quiet py-2 last:border-b-0">
-                  <span className="min-w-0 flex-1 text-12 leading-[1.5] text-ink-secondary [overflow-wrap:anywhere]">{change.revision === 1 ? "创建简历与经历" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "简历与经历"}`}</span>
+                  <span className="min-w-0 flex-1 text-12 leading-[1.5] text-ink-secondary [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</span>
                   <time className="flex-none text-11 text-ink-muted tabular-nums" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
                 </li>
               ))}
@@ -299,7 +299,7 @@ function ProfileEditor({ editor, basics, onClose, onSaveEntry, onSaveBasics }: {
     <DialogContent className="max-w-[560px] max-h-[min(760px,calc(100vh-40px))] overflow-auto gap-0 p-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[88vh] max-md:translate-y-0 max-md:rounded-b-none">
       <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-line-quiet px-5 py-4">
         <div>
-          <p className="m-0 mb-1 text-12 text-ink-secondary [overflow-wrap:anywhere]">简历与经历</p>
+          <p className="m-0 mb-1 text-12 text-ink-secondary [overflow-wrap:anywhere]">个人背景</p>
           <DialogTitle>{isBasics ? "编辑基本信息" : entry?.title ? "编辑经历" : "添加经历"}</DialogTitle>
         </div>
       </DialogHeader>

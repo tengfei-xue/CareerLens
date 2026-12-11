@@ -32,12 +32,12 @@ function requestMessage(error: unknown): string {
   if (error instanceof RoleApiError || error instanceof ApiError) {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，准备草案与选择已保存。请稍后重试生成方案。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。可以前往资料库查看可用于准备的内容，之后返回这份草案继续。";
-    if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份简历与经历。草案已保留，请先精简重复内容或稍后重试。";
+    if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
     if (error.code === "MEMORY_REUSE_DISABLED") return "记忆复用未开启。请清除本次记忆选择后重试，或前往经历库重新开启。";
     if (error.code === "MEMORY_SELECTION_STALE") return "所选记忆已经更新、失效或过期，请重新选择或清除选择后重试。";
     if (error.code === "MEMORY_SELECTION_BUDGET") return "所选记忆的内容超出本次输入上限，请减少选择后重试。";
     if (error.status === 404) return "岗位或草案已不可用，请返回目标岗位重新选择。";
-    if (error.status === 409) return "岗位、简历与经历或草案版本已变化。请重新读取最新准备重点，原草案仍保留。";
+    if (error.status === 409) return "岗位、个人背景或草案版本已变化。请重新读取最新准备重点，原草案仍保留。";
     if (error.status === 422) return "这份设置暂时无法生成方案。草案和选择已保留，请检查后重试。";
   }
   return "暂时无法连接准备服务，已保留本次选择。请重试同一请求。";
@@ -235,7 +235,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         <span className="text-12 text-ink-muted">保存岗位后即可开始。</span>
       </div> : null}
     </div> : null}
-    {!loading && loadError === "profile" ? <EmptyState title="先完善简历与经历" actions={<Button asChild><Link href={profileHref}>完善简历与经历</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
+    {!loading && loadError === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>保存个人经历后，系统就能整理与岗位相关的准备重点。</EmptyState> : null}
     {!loading && loadError === "role" ? <ErrorNotice title="岗位或草案暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>请重新选择目标岗位；其他已保存内容不受影响。</ErrorNotice> : null}
     {!loading && loadError === "service" ? <ErrorNotice title="无法读取准备重点" actions={<Button variant="secondary" onClick={() => void load(recoveryId.current)}>重新读取</Button>}>{error ?? "服务暂时不可用，请稍后重试。"}</ErrorNotice> : null}
     {!loading && !loadError && role ? <>
@@ -246,7 +246,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         {role.company ? <span className="text-12 text-ink-muted">{role.company}</span> : null}
         <span className="text-12 text-ink-muted">· 准备重点 {focus.length} 条</span>
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-12">
-          <Link href={profileHref} className="text-ink-secondary underline-offset-3 hover:text-action">查看简历与经历</Link>
+          <Link href={profileHref} className="text-ink-secondary underline-offset-3 hover:text-action">查看个人背景</Link>
           <Link href={sourcesHref} className="text-ink-secondary underline-offset-3 hover:text-action">岗位资料</Link>
         </div>
       </div>
@@ -304,7 +304,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
                 {item.selfReport === "has_experience" ? "已补充相关经历"
                   : item.selfReport === "no_experience" ? "标记为暂未做过"
                   : item.selfReport === "unsure" ? "标记为暂不确定"
-                  : "简历与经历待补充"}
+                  : "个人背景待补充"}
               </small>
             ) : null}
           </li>)}

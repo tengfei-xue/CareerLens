@@ -52,7 +52,7 @@ export class ScheduleApiError extends Error {
   readonly status: number;
   readonly code: string | null;
   constructor(status: number, code?: string) {
-    super(code === "SCHEDULE_ITEM_LIMIT" ? "每日练习已达到 500 条记录上限（包含已移除记录）。现有练习仍可调整。" : code === "SCHEDULE_ROLE_NOT_FOUND" ? "当前岗位已归档、已删除或不属于此账户。" : code === "SCHEDULE_PROFILE_NOT_FOUND" ? "当前简历与经历暂不可用，请先完善简历与经历。" : code === "SCHEDULE_ROLE_FOCUS_STALE" ? "岗位或简历与经历已更新，请重新读取后再预览。" : status === 409 ? "计划已发生变化，请重新读取后再操作。" : "每日练习暂时无法保存，请检查连接后重新读取，核对操作是否已生效。");
+    super(code === "SCHEDULE_ITEM_LIMIT" ? "每日练习已达到 500 条记录上限（包含已移除记录）。现有练习仍可调整。" : code === "SCHEDULE_ROLE_NOT_FOUND" ? "当前岗位已归档、已删除或不属于此账户。" : code === "SCHEDULE_PROFILE_NOT_FOUND" ? "当前个人背景暂不可用，请先完善个人背景。" : code === "SCHEDULE_ROLE_FOCUS_STALE" ? "岗位或个人背景已更新，请重新读取后再预览。" : status === 409 ? "计划已发生变化，请重新读取后再操作。" : "每日练习暂时无法保存，请检查连接后重新读取，核对操作是否已生效。");
     this.status = status;
     this.code = code ?? null;
   }

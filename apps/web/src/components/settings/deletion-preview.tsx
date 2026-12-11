@@ -149,7 +149,7 @@ export default function DeletionPreview() {
       </div> : null}
     </div> : null}
     <ConfirmDialog open={confirmed} title="确认删除本工作区个人数据？" confirmLabel="永久删除个人数据" danger busy={deleting} confirmDisabled={!acknowledged} onClose={() => setConfirmed(false)} onConfirm={() => void erase()}>
-      <p>此操作会删除预览中列出的简历与经历、岗位、每日练习、收藏、任务、补充回答、报告、记录、偏好和经历库；其他成员数据及共享资料原文件不受影响。</p>
+      <p>此操作会删除预览中列出的个人背景、岗位、每日练习、收藏、任务、补充回答、报告、记录、偏好和经历库；其他成员数据及共享资料原文件不受影响。</p>
       <p><strong>删除后无法恢复。</strong>操作会再次检查任务、模型请求、用量和关联记录；若状态已变化，将停止删除并说明原因。</p>
       <label className="mt-5 flex cursor-pointer items-start gap-3 text-14 leading-(--line-prose) [&>input]:m-0 [&>input]:mt-1 [&>input]:size-[18px] [&>input]:shrink-0 [&>input]:accent-action"><input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />我已了解删除范围及不可恢复后果</label>
     </ConfirmDialog>

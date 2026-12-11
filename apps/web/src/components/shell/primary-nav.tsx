@@ -29,9 +29,8 @@ export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { 
       {itemLink(NEW_PREPARATION, undefined, NEW_LINK)}
       <div className="mb-1.5 border-b border-line-quiet" />
       {itemLink(WORKSPACE)}
-      {NAV_GROUPS.map((group) => (
-        <section className="flex w-full flex-col gap-px" key={group.label} aria-label={group.label}>
-          <p className="mx-2.5 mt-5 mb-1 text-11 font-(--weight-section) tracking-[0.06em] text-ink-muted">{group.label}</p>
+      {NAV_GROUPS.map((group, index) => (
+        <section className={cn("flex w-full flex-col gap-px", index > 0 && "mt-4")} key={group.label} aria-label={group.label}>
           {group.items.map((item) => itemLink(item))}
         </section>
       ))}

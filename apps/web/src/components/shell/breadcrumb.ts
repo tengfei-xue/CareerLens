@@ -3,7 +3,7 @@ type Crumb = { href: string; label: string };
 const ROOT_CRUMB: Crumb = { href: "/", label: "首页" };
 
 const LEAF_CRUMBS: Record<string, string> = {
-  "/profile": "简历与经历",
+  "/profile": "个人背景",
   "/roles": "目标岗位",
   "/diagnostics": "岗位分析",
   "/sources": "资料库",

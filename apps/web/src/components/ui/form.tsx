@@ -88,12 +88,12 @@ export function SelectField({ label, hint, error, id, children, className, ...re
   );
 }
 
-export function CheckboxRow({ checked, onChange, disabled, children, id, name, value, label }: {
+export function CheckboxRow({ checked, onChange, disabled, children, id, name, value, label, className }: {
   checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; children: ReactNode;
-  id?: string; name?: string; value?: string; label?: string;
+  id?: string; name?: string; value?: string; label?: string; className?: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 text-12 leading-[1.55] text-ink-secondary">
+    <label className={cn("flex cursor-pointer items-start gap-2 text-12 leading-[1.55] text-ink-secondary", className)}>
       <ShadcnCheckbox
         id={id}
         name={name}

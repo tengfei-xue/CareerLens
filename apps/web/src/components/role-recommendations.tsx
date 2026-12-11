@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Surface, SurfaceHead } from "./ui/page-header";
 import { EmptyState, ErrorNotice } from "./ui/states";
-import { TextField } from "./ui/form";
+import { CheckboxRow } from "./ui/form";
 import { Callout } from "./ui/states";
 import { Button } from "./ui/shadcn";
 import { FilterSelect, SearchInput } from "./ui/toolbar";
@@ -12,12 +12,16 @@ import SideDrawer from "./ui/overlays";
 import { discoveryPollDeadline } from "../lib/job-discovery-poll";
 import { createJobDiscovery, fetchJobDiscovery, fetchJobDiscoveryRun, fetchNowcoderComparison, fetchRoles, RoleApiError, saveNowcoderRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type JobPostingRecommendation, type NowcoderComparison, type RoleRecord } from "../lib/roles-api";
 
-const CANDIDATE = "inline-flex min-h-(--control-h) min-w-(--control-h-sm) items-center justify-start rounded-control border border-line-strong bg-paper px-2 text-left text-13 font-medium text-ink transition-colors duration-(--motion-fast) aria-pressed:border-action aria-pressed:bg-action-tint aria-pressed:text-action max-md:min-h-(--touch-min) max-md:min-w-(--touch-min)";
 const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
 const NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
 const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2.5 border-b border-line-quiet py-4 max-md:grid-cols-[minmax(0,1fr)] max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
+const COMMON_DIRECTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
+const DIRECTION_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+function splitDirections(value: string): string[] {
+  return value.split(/[、，,/／;；|｜]/).map((part) => part.trim()).filter(Boolean);
+}
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
     JOB_POSTING_NOT_FOUND: "这份牛客岗位已过期或不可读取，请更新推荐后再试。",
@@ -105,7 +109,7 @@ export default function RoleRecommendations({
   const [knownError, setKnownError] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [direction, setDirection] = useState("");
+  const [selectedDirections, setSelectedDirections] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [confirmation, setConfirmation] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [canPreview, setCanPreview] = useState(false);
@@ -121,11 +125,14 @@ export default function RoleRecommendations({
 
   useEffect(() => {
     if (intent?.status !== "suggested") {
-      setDirection("");
+      setSelectedDirections([]);
       return;
     }
-    setDirection((current) => intent.candidates.some((candidate) => candidate.target === current)
-      ? current : intent.candidates[0]?.target ?? "");
+    setSelectedDirections((current) => {
+      const targets = intent.candidates.map((candidate) => candidate.target);
+      const kept = current.filter((value) => targets.includes(value));
+      return kept.length ? kept : targets.slice(0, 1);
+    });
   }, [intent]);
 
   useEffect(() => {
@@ -229,7 +236,7 @@ export default function RoleRecommendations({
   }, [ready, intentReady, intent?.status, target, city, nowcoderRefresh]);
 
   async function confirmDirection() {
-    const selected = direction.trim();
+    const selected = selectedDirections.join("、");
     if (!selected || confirming) return;
     setConfirming(true);
     setConfirmation(null);
@@ -292,31 +299,21 @@ export default function RoleRecommendations({
       title="暂时无法读取求职方向"
       actions={<><Button variant="secondary" type="button" onClick={onRetryIntent}>重新读取</Button><Button variant="secondary" asChild><Link href="/profile">查看个人背景</Link></Button></>}
     >系统不会在方向确认前请求岗位推荐。你仍可通过上方按钮添加招聘链接或手动填写岗位。</ErrorNotice> : intent?.status === "suggested" ? <Surface labelledBy="job-intent-suggestion-title" className="mb-4">
-      <SurfaceHead id="job-intent-suggestion-title" title="确认求职方向" note="系统根据已保存的经历整理了方向。选定或改写后确认，才会开始查找岗位。" />
+      <SurfaceHead id="job-intent-suggestion-title" title="确认求职方向" note="勾选想做的方向（可多选），确认后开始查找岗位。" />
       <div className="grid gap-x-8 gap-y-4 py-4">
         <div className="grid min-w-0 gap-3">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="系统整理的求职方向建议">
-          {intent.candidates.map((candidate, index) => <button
-              key={`${candidate.target}-${index}`}
-              className={CANDIDATE}
-              type="button"
-              aria-pressed={direction === candidate.target}
-              onClick={() => { setDirection(candidate.target); setConfirmation(null); }}
-            >
-              建议 {index + 1} · {candidate.target}
-            </button>)}
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[240px] flex-1">
-              <TextField
-                label="方向名称（可修改）"
-                maxLength={160}
-                value={direction}
-                onChange={(event) => { setDirection(event.target.value); setConfirmation(null); }}
-                placeholder="例如：后端工程师"
-              />
-            </div>
-            <Button type="button" disabled={!direction.trim() || confirming} onClick={() => void confirmDirection()}>{confirming ? "正在确认…" : "确认并查找岗位"}</Button>
+          {(() => {
+            const options = [...new Set([...intent.candidates.map((candidate) => candidate.target), ...COMMON_DIRECTIONS])];
+            const toggle = (value: string, checked: boolean) => {
+              setSelectedDirections((previous) => checked ? [...new Set([...previous, value])] : previous.filter((item) => item !== value));
+              setConfirmation(null);
+            };
+            return <div className="flex flex-wrap gap-2" role="group" aria-label="选择求职方向">
+              {options.map((option) => <CheckboxRow key={option} checked={selectedDirections.includes(option)} onChange={(checked) => toggle(option, checked)} className={DIRECTION_OPTION}>{option}</CheckboxRow>)}
+            </div>;
+          })()}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" disabled={!selectedDirections.length || confirming} onClick={() => void confirmDirection()}>{confirming ? "正在确认…" : "确认并查找岗位"}</Button>
             <Button variant="link" asChild><Link href="/profile">调整经历</Link></Button>
           </div>
           {confirmation ? <p className={confirmation.tone === "error" ? "m-0 text-12 text-danger" : "m-0 text-12 text-ink-secondary"} role={confirmation.tone === "error" ? "alert" : "status"}>{confirmation.message}</p> : null}

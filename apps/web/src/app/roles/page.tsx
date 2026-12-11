@@ -9,7 +9,7 @@ import Icon from "../../components/ui/icon";
 import { Button } from "../../components/ui/shadcn";
 import { SearchInput } from "../../components/ui/toolbar";
 import RoleRecommendations from "../../components/role-recommendations";
-import { TextAreaField, TextField } from "../../components/ui/form";
+import { CheckboxRow, TextAreaField, TextField } from "../../components/ui/form";
 import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import { SegmentedGroup, segmentedItemClass, tabBarGroupClass, tabBarItemClass } from "../../components/ui/segmented";
 import { ListRow, RowActions } from "../../components/ui/list-row";
@@ -20,6 +20,15 @@ import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type Persona
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
 const SEGMENT = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
+const CITY_OPTIONS = ["北京", "上海", "广州", "深圳", "杭州", "成都", "南京", "武汉", "西安", "苏州", "重庆", "天津", "长沙", "郑州", "合肥", "无锡"];
+const DIRECTION_OPTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
+const PICK_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+function splitPreference(value: string): string[] {
+  return value.split(/[、，,/／;；|｜]/).map((part) => part.trim()).filter(Boolean);
+}
+function togglePick(list: string[], value: string, checked: boolean): string[] {
+  return checked ? [...new Set([...list, value])] : list.filter((item) => item !== value);
+}
 function toDraft(role: RoleRecord): Draft {
   return { id: role.id, revision: role.revision, title: role.title, company: role.company ?? "", location: role.location ?? "", text: role.description, url: role.source_url ?? "", sourceKind: role.source_kind };
 }
@@ -52,9 +61,11 @@ function RolesWorkspace() {
   const [profileReady, setProfileReady] = useState(false);
   const [profileUnavailable, setProfileUnavailable] = useState(false);
   const [cityEditing, setCityEditing] = useState(false);
-  const [cityDraft, setCityDraft] = useState("");
+  const [cityDraft, setCityDraft] = useState<string[]>([]);
   const [citySaving, setCitySaving] = useState(false);
   const [cityError, setCityError] = useState<string | null>(null);
+  const [directionEditing, setDirectionEditing] = useState(false);
+  const [directionDraft, setDirectionDraft] = useState<string[]>([]);
   const [jobIntent, setJobIntent] = useState<JobIntentSuggestion | null>(null);
   const [jobIntentReady, setJobIntentReady] = useState(false);
   const [jobIntentError, setJobIntentError] = useState(false);
@@ -343,8 +354,7 @@ function RolesWorkspace() {
 
   async function saveJobCity() {
     if (citySaving) return;
-    const value = cityDraft.trim();
-    if (value.length > 80) { setCityError("城市名称不能超过 80 字。"); return; }
+    const value = cityDraft.join("、");
     setCitySaving(true);
     setCityError(null);
     try {
@@ -371,10 +381,23 @@ function RolesWorkspace() {
     }
   }
 
+  async function saveDirectionChoice() {
+    if (!directionDraft.length || saving) return;
+    setSaving(true);
+    const result = await confirmJobIntent(directionDraft.join("、"));
+    setSaving(false);
+    if (result.ok) setDirectionEditing(false);
+    else setNotice(result.message);
+  }
+
   const target = profile?.basics.target.trim();
   const confirmedTarget = jobIntent?.status === "confirmed" ? jobIntent.target ?? "" : "";
   const displayedTarget = confirmedTarget || target;
   const jobCity = profile?.basics.job_city?.trim() ?? "";
+  const citySelection = splitPreference(jobCity);
+  const cityOptions = [...new Set([...citySelection, ...CITY_OPTIONS])];
+  const directionSelection = splitPreference(displayedTarget ?? "");
+  const directionOptions = [...new Set([...(jobIntent?.candidates ?? []).map((candidate) => candidate.target), ...directionSelection, ...DIRECTION_OPTIONS])];
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5">
@@ -392,41 +415,48 @@ function RolesWorkspace() {
         <Button variant="secondary" size="sm" asChild><Link href="/profile">打开个人背景</Link></Button>
       </div> : null}
 
-      <section aria-label="求职方向" className="flex flex-wrap items-baseline gap-x-8 gap-y-2.5">
-        <div className="flex min-w-0 items-baseline gap-2.5">
-          <span className="flex-none text-12 text-ink-muted">求职方向</span>
-          <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
-            {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}
-          </span>
+      <section aria-label="求职方向" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2.5">
+          <div className="flex min-w-0 items-baseline gap-2.5">
+            <span className="flex-none text-12 text-ink-muted">求职方向</span>
+            <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
+              {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}
+            </span>
+            {jobIntent?.status === "confirmed" && !directionEditing ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); }}>更改</Button> : null}
+          </div>
+          <div className="flex min-w-0 items-baseline gap-2.5">
+            <span className="flex-none text-12 text-ink-muted">意向城市</span>
+            <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
+              {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : jobCity || "不限城市"}
+            </span>
+            {!cityEditing ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setCityDraft(citySelection); setCityEditing(true); setDirectionEditing(false); setCityError(null); }}>更改</Button> : null}
+          </div>
+          <Button variant="link" size="sm" className="ml-auto" asChild><Link href="/profile">调整经历</Link></Button>
         </div>
-        <div className="flex min-w-0 items-baseline gap-2.5">
-          <span className="flex-none text-12 text-ink-muted">意向城市</span>
-          {cityEditing ? (
-            <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void saveJobCity(); }}>
-              <input
-                autoFocus
-                aria-label="意向求职城市"
-                className="h-8 w-36 rounded-control border border-line-strong bg-paper px-2.5 text-13 text-ink outline-none focus:border-action"
-                maxLength={80}
-                placeholder="如：上海；留空不限"
-                value={cityDraft}
-                disabled={citySaving}
-                onChange={(event) => { setCityDraft(event.target.value); setCityError(null); }}
-              />
+        {directionEditing ? (
+          <form className="grid gap-3 rounded-card border border-line-quiet bg-surface-row p-4" onSubmit={(event) => { event.preventDefault(); void saveDirectionChoice(); }}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="选择求职方向">
+              {directionOptions.map((option) => <CheckboxRow key={option} checked={directionDraft.includes(option)} disabled={saving} onChange={(checked) => setDirectionDraft((previous) => togglePick(previous, option, checked))} className={PICK_OPTION}>{option}</CheckboxRow>)}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" type="submit" disabled={!directionDraft.length || saving}>{saving ? "保存中…" : "保存并查找岗位"}</Button>
+              <Button size="sm" variant="quiet" type="button" disabled={saving} onClick={() => setDirectionEditing(false)}>取消</Button>
+            </div>
+          </form>
+        ) : null}
+        {cityEditing ? (
+          <form className="grid gap-3 rounded-card border border-line-quiet bg-surface-row p-4" onSubmit={(event) => { event.preventDefault(); void saveJobCity(); }}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="选择意向城市">
+              <CheckboxRow checked={!cityDraft.length} disabled={citySaving} onChange={(checked) => { if (checked) { setCityDraft([]); setCityError(null); } }} className={PICK_OPTION}>不限城市</CheckboxRow>
+              {cityOptions.map((option) => <CheckboxRow key={option} checked={cityDraft.includes(option)} disabled={citySaving} onChange={(checked) => { setCityDraft((previous) => togglePick(previous, option, checked)); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" type="submit" disabled={citySaving}>{citySaving ? "保存中…" : "保存"}</Button>
               <Button size="sm" variant="quiet" type="button" disabled={citySaving} onClick={() => { setCityEditing(false); setCityError(null); }}>取消</Button>
               {cityError ? <span className="text-12 text-danger" role="alert">{cityError}</span> : null}
-            </form>
-          ) : (
-            <>
-              <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
-                {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : jobCity || "不限城市"}
-              </span>
-              <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setCityDraft(jobCity); setCityEditing(true); }}>更改</Button>
-            </>
-          )}
-        </div>
-        <Button variant="link" size="sm" className="ml-auto" asChild><Link href="/profile">调整方向与经历</Link></Button>
+            </div>
+          </form>
+        ) : null}
       </section>
 
       <div className="flex min-w-0 flex-col gap-4">

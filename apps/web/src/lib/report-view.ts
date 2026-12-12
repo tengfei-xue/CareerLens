@@ -85,13 +85,11 @@ function exportMenu(onExport?: (format: "markdown" | "print") => void) {
       createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("print") }, "打印")));
 }
 
-// 任务进度、查看方案、岗位资料都是"离开报告页"的入口，收进同一个菜单，
-// 避免报告标题下方铺一排跳转链接。
-function pageActionMenu({ taskId, roleId }: { taskId: string | null; roleId: string | null }) {
+// 返回任务进度与方案在面包屑里已经有了，不再在报告内重复一遍。只有本次没有
+// 任何引用时，"岗位资料"才是读者接下来真正需要的一步。
+function pageActionMenu({ roleId, missingCitations }: { roleId: string | null; missingCitations: boolean }) {
   const links = [
-    taskId ? { label: "任务进度", href: `/research/${encodeURIComponent(taskId)}` } : null,
-    taskId ? { label: "查看方案", href: `/research/${encodeURIComponent(taskId)}/plan` } : null,
-    roleId ? { label: "岗位资料", href: learningResourcesHref("/sources", roleId) } : null,
+    roleId && missingCitations ? { label: "补充岗位资料", href: learningResourcesHref("/sources", roleId) } : null,
   ].filter((item): item is { label: string; href: string } => Boolean(item));
   if (!links.length) return null;
   return createElement("details", { className: REPORT_ACTIONS_MENU },
@@ -148,7 +146,7 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
         preparationAction ?? null),
       createElement("div", { className: "flex flex-none items-center gap-2" },
         exportMenu(onExport),
-        pageActionMenu({ taskId: taskId ?? null, roleId: report.role_id ?? null }))));
+        pageActionMenu({ roleId: report.role_id ?? null, missingCitations: report.citations.length === 0 }))));
 
   // A preparation report already labels every requirement with its background
   // status, so the same lines would otherwise be listed a second time here.

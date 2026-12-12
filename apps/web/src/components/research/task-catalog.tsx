@@ -315,9 +315,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   </div>
                   <div className="flex flex-none items-center gap-4">
                     <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.completed_at, timezone)}</time>
-                    <Button variant="secondary" size="sm" asChild>
-                      <Link href={href}>{latest.report_available ? "阅读报告" : latest.status === "waiting_user" ? "继续确认" : latest.status === "queued" || latest.status === "running" ? "查看进度" : "查看详情"}</Link>
-                    </Button>
+                      <Button variant="secondary" size="sm" asChild>
+                        <Link href={href}>{latest.report_available ? "查看报告" : latest.status === "waiting_user" ? "继续确认" : latest.status === "queued" || latest.status === "running" ? "查看进度" : "查看详情"}</Link>
+                      </Button>
                   </div>
                 </div>
                 {latest.report_available && latest.deliverables.length ? <p className="m-0 text-12 text-ink-muted">
@@ -339,7 +339,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                       <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
                       <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
-                      <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "打开报告" : "查看"}</Link>
+                      <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                     </li>;
                   })}
                 </ul>
@@ -396,7 +396,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "打开报告" : "查看"}</Link>
+                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                 </li>;
               })}
               {interrupted.map((row) => {
@@ -405,7 +405,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted">没有生成报告</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>查看原因</Link>
+                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>查看中断原因</Link>
                 </li>;
               })}
             </ul>;

@@ -36,7 +36,7 @@ function pendingMessage(status: ResearchStatus | null): { title: string; detail:
     return { title: "这项准备还在等你处理", detail: "补充经历或确认方案后才会继续准备，报告会在完成时生成。", actionHref: "/plan", actionLabel: "去处理方案" };
   }
   if (["failed", "cancelled", "reconciling", "retry_wait"].includes(status.status)) {
-    return { title: "这次准备没有生成报告", detail: "可查看原因，决定是否重新执行。", actionHref: "/recovery", actionLabel: "查看原因" };
+    return { title: "这次准备没有生成报告", detail: "可查看中断原因，决定是否重新执行。", actionHref: "/recovery", actionLabel: "查看中断原因" };
   }
   if (status.status === "paused") {
     return { title: "任务已暂停", detail: "恢复执行后，报告会在完成时生成。", actionHref: "/recovery", actionLabel: "去恢复任务" };

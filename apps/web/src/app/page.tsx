@@ -23,7 +23,7 @@ function primaryAction(row: OverviewTask): { href: string; label: string } {
     return { href: `${href}/report`, label: "查看报告" };
   }
   if (["failed", "cancelled", "paused", "reconciling", "retry_wait"].includes(row.status)) {
-    return { href: `${href}/recovery`, label: "查看原因" };
+    return { href: `${href}/recovery`, label: "查看中断原因" };
   }
   return { href, label: "查看进度" };
 }
@@ -330,7 +330,7 @@ export default function OverviewPage() {
                       <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
                       <span className="flex-none text-12 text-ink-muted">{row.status === "retry_wait" ? "等待恢复" : "没有生成报告"}</span>
                       <Button variant="quiet" size="sm" asChild className="flex-none">
-                        <Link href={`/research/${row.task_id}/recovery`}>查看原因</Link>
+                        <Link href={`/research/${row.task_id}/recovery`}>查看中断原因</Link>
                       </Button>
                     </li>
                   ))}

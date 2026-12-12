@@ -38,6 +38,11 @@ const statuses = {
 };
 
 const queueTitle = fallbackTitle;
+function laterDateLabel(value: string) {
+  const day = new Date(`${value}T00:00:00Z`);
+  const weekday = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][day.getUTCDay()] ?? "";
+  return `${value.slice(5, 7)}月${value.slice(8, 10)}日 ${weekday}`;
+}
 function readableError(e: unknown, fallback: string): string {
   if (e instanceof ScheduleApiError || e instanceof RoleApiError) return e.message;
   if (e instanceof Error && e.name === "TimeoutError") return "请求超时，请检查连接后重新读取。";
@@ -1132,7 +1137,6 @@ export default function PreparationScheduleWorkspace() {
                     </span>
                   ) : null}
                 </div>
-                <p className="m-0 pb-1 text-12 leading-[1.6] text-ink-muted">报告建议的练习先放在这里，点“安排”选一天开始练。</p>
                 <ul className="m-0 list-none p-0">
                   {(backlogExpanded ? queueItems : queueItems.slice(0, 8)).map((item) => (
                     <li key={item.id} className="border-b border-line-quiet last:border-b-0">
@@ -1171,11 +1175,10 @@ export default function PreparationScheduleWorkspace() {
                     {laterItems.length} 项 · {laterItems.reduce((sum, item) => sum + item.estimated_minutes, 0)} 分钟
                   </p>
                 </div>
-                <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">已经排进未来几周的练习，按天列出。需要改动时点「完成」记录进度，或点「更多」调整。</p>
                 <ol className="m-0 mt-3 list-none p-0">
                   {laterGroups.map(([date, items]) => (
                     <li key={date} className="border-t border-line-quiet py-2.5">
-                      <span className="block text-11 tabular-nums text-ink-muted">{date.slice(5).replace("-", " / ")}</span>
+                      <span className="block text-11 tabular-nums text-ink-muted">{laterDateLabel(date)}</span>
                       <div className="mt-1 min-w-0 divide-y divide-line-quiet">{items.map((item) => renderCompactItem(item, plan.revision))}</div>
                     </li>
                   ))}

@@ -170,7 +170,7 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
   return createElement("section", { className: REPORT_SECTION, "aria-labelledby": "report-heading" },
     header,
     preparation ? preparationSections(report, onOpenEvidence) : null,
-    interviewExpressions ? interviewExpressionSection(interviewExpressions) : null,
+    interviewExpressions ? interviewExpressionSection(interviewExpressions, taskId) : null,
     createElement("div", { className: outline ? REPORT_READING_WITH_OUTLINE : REPORT_READING, id: "report-content" },
       outline ? createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline) : null,
       createElement("div", { className: REPORT_MAIN },
@@ -253,21 +253,22 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
   const referencedCount = preparation.sections[0].items.filter((item) => item.citation_ids.length > 0).length;
   const uncovered = [...new Set(preparation.sections.flatMap((section) => section.items
     .filter((item) => item.citation_ids.length === 0)
-    .map((item) => item.requirement.trim().replace(/[。；;]+$/, ""))))].slice(0, 3);
+    .map((item) => item.requirement.trim().replace(/[。；;]+$/, ""))))];
   const sourceHref = (() => {
     const params = new URLSearchParams();
     if (report.role_id) params.set("roleId", report.role_id);
-    if (uncovered.length) params.set("gap", uncovered.join(" "));
+    // 只把前几条作为资料库检索的预填关键词，避免链接过长。
+    if (uncovered.length) params.set("gap", uncovered.slice(0, 3).join(" "));
     const query = params.toString();
     return query ? `/sources?${query}` : "/sources";
   })();
   const missingNotice = referencedCount === 0
     ? createElement("div", { className: REPORT_NOTICE },
       "本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。",
-      uncovered.length ? createElement("span", { className: "mt-2 block text-ink" }, "最需要补的方向：",
-        createElement("ul", { className: "mt-1 mb-0 list-disc pl-5 leading-[1.6]" },
-          uncovered.map((item) => createElement("li", { key: item }, item)))) : null,
-      createElement("span", { className: "mt-2 block" }, "到资料库按这些方向收藏资料后，用相同岗位重新准备即可。"),
+      createElement("span", { className: "mt-2 block" },
+        uncovered.length
+          ? `最需要补的方向共 ${uncovered.length} 项，已在下方逐条列出。到资料库按这些方向收藏资料后，用相同岗位重新准备即可。`
+          : "到资料库收藏贴合岗位要求的资料后，用相同岗位重新准备即可。"),
       createElement("a", {
         className: "ml-2 text-12 font-semibold text-action no-underline hover:underline",
         href: sourceHref,
@@ -369,7 +370,7 @@ function sectionSourceLine(report: ResearchReport, section: PreparationReportSec
       : createElement("a", { key: claim.id, className: LINK_ACTION, href: `#claim-${report.body_json.claims.indexOf(claim) + 1}` }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)));
 }
 
-function interviewExpressionSection(value: InterviewExpressions) {
+function interviewExpressionSection(value: InterviewExpressions, taskId?: string | null) {
   return createElement("section", {
     className: PREPARATION_RESULTS,
     id: "interview-expressions",
@@ -378,13 +379,13 @@ function interviewExpressionSection(value: InterviewExpressions) {
   createElement("div", { className: PREPARATION_RESULT_HEADING },
     createElement("div", null,
       createElement("h2", { id: "interview-expressions-heading" }, "面试表达"),
-      createElement("span", { className: "sr-only" }, `围绕${value.role_title}`))),
+      createElement("span", { className: "sr-only" }, `围绕 ${value.role_title}`))),
   createElement("ol", { className: EXPRESSION_LIST },
     value.outlines.map((outline) => createElement("li", { key: outline.kind },
-      interviewExpressionItem(outline)))));
+      interviewExpressionItem(outline, taskId)))));
 }
 
-function interviewExpressionItem(outline: InterviewExpressionOutline) {
+function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: string | null) {
   const label = interviewExpressionLabels[outline.kind];
   return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90`, open: true },
     createElement("summary", { className: "grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_20px] items-baseline gap-x-4 marker:content-none [&::-webkit-details-marker]:hidden" },
@@ -405,26 +406,31 @@ function interviewExpressionItem(outline: InterviewExpressionOutline) {
           createElement("summary", null,
             `${outline.source.origin === "profile" ? "个人背景原文" : "你的自述"} · ${outline.source.label}`),
           createElement("blockquote", { className: CITATION_QUOTE }, outline.source.excerpt))
-        : interviewExpressionEmptyState(outline.kind),
+        : interviewExpressionEmptyState(outline.kind, taskId),
       createElement("div", { className: PREPARATION_ITEM_BODY },
         createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, "待练习内容"),
         createElement("ol", { className: PREPARATION_ACTIONS },
           outline.prompts.map((prompt, index) => createElement("li", { key: index }, prompt))))));
 }
 
-function interviewExpressionEmptyState(kind: InterviewExpressionKind) {
+function interviewExpressionEmptyState(kind: InterviewExpressionKind, taskId?: string | null) {
   const message = kind === "self_introduction"
     ? "还没有可用的个人背景原文。完善个人背景后，再回来完善自我介绍。"
     : kind === "project_story"
       ? "还没有可用的项目经历原文。补充个人背景中的项目经历后，再回来完善项目讲述。"
-      : "还没有你的补充说明。先按下面的问题练习，或回到任务中补充这段经历。";
+      : [
+        "还没有你的补充说明。先按下面的问题练习，",
+        taskId
+          ? createElement("a", { className: "text-action no-underline hover:underline", href: `/research/${taskId}` }, "或回到任务中补充这段经历。")
+          : "或回到任务中补充这段经历。",
+      ];
   return createElement("div", { className: PREPARATION_METHOD, role: "note" },
     createElement("strong", null, "可以先补齐这段信息"),
     createElement("p", null, message));
 }
 
 function interviewExpressionMarkdown(value: InterviewExpressions): string[] {
-  const sections = ["## 面试表达", "", `围绕${markdownInline(value.role_title)}，先核对原文，再按提纲补充自己的职责、取舍和结果。`, ""];
+  const sections = ["## 面试表达", "", `围绕 ${markdownInline(value.role_title)}，先核对原文，再按提纲补充自己的职责、取舍和结果。`, ""];
   for (const outline of value.outlines) {
     sections.push(`### ${interviewExpressionLabels[outline.kind]}`, "");
     if (outline.requirement) {

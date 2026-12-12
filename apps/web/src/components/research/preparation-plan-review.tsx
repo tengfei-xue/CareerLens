@@ -182,7 +182,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       stats={[
         { label: "状态", value: pending ? "待确认" : confirmed ? "已确认" : "已取消" },
         { label: "岗位要求", value: focus.length, hint: "项" },
-        { label: "时长上限", value: binding.time_budget_seconds / 60, hint: "分钟" },
+        { label: "本次时长上限", value: binding.time_budget_seconds / 60, hint: "分钟" },
       ]}
       actions={pending ? <Button variant="secondary" asChild><Link href={editHref}>修改设置</Link></Button>
         : confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看进度</Button> : undefined}
@@ -208,7 +208,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       <aside className="flex min-w-0 flex-col gap-4 rounded-card bg-paper p-5" aria-label="本版方案范围">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="m-0 text-13 font-(--weight-section) text-ink">本版方案范围</h2>
-          <span className="text-11 text-ink-muted tabular-nums">{binding.time_budget_seconds / 60} 分钟上限</span>
+          <span className="text-11 text-ink-muted tabular-nums">本次时长上限 {binding.time_budget_seconds / 60} 分钟</span>
         </div>
         <ul className="m-0 list-none p-0">
           {selectedNames.map((name) => <li key={name} className="border-b border-line-quiet py-2 text-13 leading-[1.5] text-ink last:border-b-0">{name}</li>)}

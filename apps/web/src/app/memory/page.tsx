@@ -368,12 +368,12 @@ export default function MemoryPage() {
       {!disabled ? (
         <>
           <div className="flex min-w-0 flex-1 flex-col gap-8">
-          <section className="flex min-w-0 flex-col gap-6" aria-label="已保存的经历">
+          <section className="flex min-w-0 flex-col gap-6" aria-label="我的经历与方向">
           <Surface labelledBy="memory-facts-heading">
-            <SurfaceHead id="memory-facts-heading" title="已保存的经历" note="新建面试准备时，按你的选择带入这些经历。" action={
+            <SurfaceHead id="memory-facts-heading" title="我的经历与方向" note="新建面试准备时，按你的选择带入这些内容。" action={
               <>
               <span className="flex items-center gap-2 text-12 text-ink-muted">
-                新准备自动带入已保存经历
+                新准备自动带上已保存的经历
                 <Switch label="新准备自动带上已保存的经历" checked={reuse?.enabled ?? false}
                   disabled={busy || !reuse} onChange={changeReuse} />
               </span>

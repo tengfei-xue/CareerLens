@@ -14,7 +14,7 @@ import { readPreparation, type PreparationItem as LocalItem } from "../lib/prepa
 import { TIMEZONES } from "../lib/preferences-api";
 import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
-import { editableTitle, fallbackTitle, practiceLine } from "../lib/practice-label";
+import { editableTitle, fallbackTitle, practiceInstructions, practiceLine } from "../lib/practice-label";
 
 type Draft = {
   id: string;
@@ -425,7 +425,7 @@ export default function PreparationScheduleWorkspace() {
             <details className="mt-1 text-13 leading-[1.7] text-ink-secondary">
               <summary className="w-fit cursor-pointer">查看建议行动</summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的行动</span>{editedAction}</p> : null}
-              <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{item.instructions}</p>
+              <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? (
                 <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>
                   查看原报告
@@ -505,7 +505,7 @@ export default function PreparationScheduleWorkspace() {
             <details className="mt-1 text-12 leading-[1.7] text-ink-secondary">
               <summary className="w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">查看建议行动</summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的行动</span>{editedAction}</p> : null}
-              <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{item.instructions}</p>
+              <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
             </details>
           ) : null}
@@ -1293,7 +1293,7 @@ export default function PreparationScheduleWorkspace() {
             {editingOriginal?.instructions.trim() ? (
               <div className="rounded-control bg-surface-row px-3 py-2.5">
                 <p className="m-0 text-11 tracking-[0.04em] text-ink-muted">练习说明</p>
-                <p className="m-0 mt-1 whitespace-pre-line text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{editingOriginal.instructions}</p>
+                <p className="m-0 mt-1 whitespace-pre-line text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{practiceInstructions(editingOriginal.instructions)}</p>
               </div>
             ) : null}
             <label className="flex flex-col gap-1 min-w-0">

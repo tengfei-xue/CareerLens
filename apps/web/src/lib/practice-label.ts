@@ -25,6 +25,15 @@ export function practiceLine(item: { title: string; instructions: string }): str
   return action || fallbackTitle(item.title);
 }
 
+/* 展开后的明细逐行归一，与列表行同一套口径，不把内部提示留给用户。 */
+export function practiceInstructions(instructions: string): string {
+  return instructions
+    .split("\n")
+    .map((line) => toUserFacing(line.trim()))
+    .filter(Boolean)
+    .join("\n");
+}
+
 /* 标题格式为“来源 · 正文”，没有来源时整体即正文。 */
 export function fallbackTitle(title: string): string {
   const index = title.indexOf(" · ");

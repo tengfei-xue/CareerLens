@@ -290,26 +290,37 @@ export default function MemoryPage() {
 
   const suggestionsPanel = (
     <Surface labelledBy="memory-suggestions-heading">
-      <SurfaceHead id="memory-suggestions-heading" title="待审核建议"
-        note="从你的个人背景和任务回答里整理的经历要点，确认后才会加入已保存的经历。" action={
-        <Button variant="secondary" size="sm" type="button" disabled={busy}
-          aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
-            setSuggestions(null);
-            setSuggestionError(false);
-            setIncludeTaskAnswers((value) => !value);
-          }}>
-          {includeTaskAnswers ? "收起任务经历建议" : "查看任务经历建议"}
-        </Button>
-      } />
       {suggestions && !suggestions.suggestions.length && !suggestionError ? (
-        <p className="m-0 pb-1 text-13 leading-[1.6] text-ink-muted">暂无待审核建议，来源内容更新后会出现在这里。</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <h2 id="memory-suggestions-heading" className="sr-only">待审核建议</h2>
+          <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
+            <span className="text-ink">暂无待审核建议。</span> 个人背景或任务回答更新后，新的要点会出现在这里。
+          </p>
+          <Button variant="secondary" size="sm" type="button" disabled={busy}
+            aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
+              setSuggestions(null);
+              setSuggestionError(false);
+              setIncludeTaskAnswers((value) => !value);
+            }}>
+            {includeTaskAnswers ? "收起任务经历建议" : "查看任务经历建议"}
+          </Button>
+        </div>
       ) : <div className="pt-1" id="memory-suggestion-results">
+        <SurfaceHead id="memory-suggestions-heading" title="待审核建议" action={
+          <Button variant="secondary" size="sm" type="button" disabled={busy}
+            aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
+              setSuggestions(null);
+              setSuggestionError(false);
+              setIncludeTaskAnswers((value) => !value);
+            }}>
+            {includeTaskAnswers ? "收起任务经历建议" : "查看任务经历建议"}
+          </Button>
+        } />
         {suggestionError ? (
           <ErrorNotice title="暂时无法读取建议" actions={
             <Button variant="secondary" size="sm" type="button" onClick={() => setSuggestionRefresh((value) => value + 1)}>重新读取</Button>
           }>已保存的经历仍可查看和编辑。</ErrorNotice>
         ) : !suggestions ? <LoadingRegion label="正在读取待审核建议…" />
-          : !suggestions.suggestions.length ? null
           : <div className="m-0 flex min-w-0 flex-col p-0" role="list">
             {suggestions.suggestions.map((candidate) => (
               <ListRow
@@ -352,16 +363,15 @@ export default function MemoryPage() {
           <div className="flex min-w-0 flex-1 flex-col gap-8">
           <section className="flex min-w-0 flex-col gap-6" aria-label="已保存的经历">
           <Surface labelledBy="memory-facts-heading">
-            <SurfaceHead id="memory-facts-heading" title="已保存的经历"
-              note="这里存放你确认过的经历要点。新建面试准备时可以勾选带入，让报告更贴近你的真实经历。"
-              action={<>
-                <span className="flex items-center gap-2 text-12 text-ink-muted">
-                  新准备自动带上
-                  <Switch label="新准备自动带上已保存的经历" checked={reuse?.enabled ?? false}
-                    disabled={busy || !reuse} onChange={changeReuse} />
-                </span>
-                <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>
-              </>} />
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3">
+              <h2 id="memory-facts-heading" className="sr-only">已保存的经历</h2>
+              <span className="flex items-center gap-2 text-12 text-ink-muted">
+                新准备自动带上
+                <Switch label="新准备自动带上已保存的经历" checked={reuse?.enabled ?? false}
+                  disabled={busy || !reuse} onChange={changeReuse} />
+              </span>
+              <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>
+            </div>
             <div className="pt-1">
               {!loaded && !loadFailed ? <LoadingRegion label="正在读取经历…" /> : null}
               {!loaded && loadFailed && !disabled ? (
@@ -393,14 +403,11 @@ export default function MemoryPage() {
                       </>}
                       detail={<>
                         {item.excerpt ? <blockquote className="m-0 border-l-2 border-line-strong pl-3 text-12 leading-[1.6] text-ink-secondary"><p className="m-0 [overflow-wrap:anywhere]">{item.excerpt}</p></blockquote> : null}
-                        <details className="mt-1.5">
-                          <summary className="inline-flex min-h-7 w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">核对信息</summary>
-                          <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">
-                            {item.evidence_status === "self_reported" ? "个人自述" : "证据不足"} · 更新于 {date(item.updated_at)}
-                            {item.last_used_at && item.last_used_task_id ? <> · 最近用于<Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>一次面试准备</Link>（{date(item.last_used_at)}）</> : null}
-                          </p>
-                          <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">确认于 {date(item.confirmed_at)}{item.expires_at ? ` · 到期 ${date(item.expires_at)}` : ""}</p>
-                        </details>
+                        <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">
+                          更新于 {date(item.updated_at)}
+                          {item.last_used_at && item.last_used_task_id ? <> · 最近用于<Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>一次面试准备</Link>（{date(item.last_used_at)}）</> : null}
+                          {item.expires_at ? ` · 到期 ${date(item.expires_at)}` : ""}
+                        </p>
                         {decision?.fact.id === item.id ? (
                           <div className="mt-2 rounded-card border border-danger/35 bg-danger-tint p-3 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" role="group" aria-label="确认资料变更">
                             <p className="m-0">{decision.action === "delete"

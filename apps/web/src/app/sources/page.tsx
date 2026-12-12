@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import PageHeader, { Surface } from "../../components/ui/page-header";
+import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../lib/learning-resources-path";
 import LearningDiscovery from "../../components/sources/learning-discovery";
@@ -110,13 +110,10 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
           <LearningDiscovery requestedRole={requestedRole} requestedGap={gap} onRoleChange={setRoleScope} />
         </Surface>
 
-        <details className="min-w-0 rounded-card bg-paper">
-          <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-4 marker:content-none [&::-webkit-details-marker]:hidden">
-            <span className="text-15 font-(--weight-section) text-ink">报告里引用过的资料</span>
-            <span className="text-12 tabular-nums text-ink-muted">{rows === null ? "正在汇总…" : `${rows.length} 个来源`}</span>
-          </summary>
-          <div className="border-t border-line-quiet px-5 pb-4">
-          <div>
+        <Surface labelledBy="report-sources-heading">
+          <SurfaceHead id="report-sources-heading" title="报告里引用过的资料"
+            note={rows === null ? "正在汇总本次工作区的报告引用。" : `${rows.length} 个来源`} />
+          <div className="min-w-0">
           <div className="m-0 flex flex-wrap items-center gap-2 text-12 text-ink-muted">
             <p className="m-0" role="status" aria-live="polite">{notice}</p>
             {notice.includes("已加入我的收藏") ? <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/sources/saved">查看我的收藏</Link> : null}
@@ -171,8 +168,7 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
           ) : null}
 
           </div>
-          </div>
-        </details>
+        </Surface>
       </div>
 
     </div>

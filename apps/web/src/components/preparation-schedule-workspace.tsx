@@ -473,8 +473,8 @@ export default function PreparationScheduleWorkspace() {
       </div>
     );
   }
-  // 未来几周的排期只需要浏览和少量调整，把次要操作收进“更多”，
-  // 避免每条练习平铺一排按钮把页面撑成按钮墙。
+  // 未来几周的排期只需要浏览和少量调整：行标题本身就是“完成 / 重新打开”的主操作，
+  // 其余次要动作收进“更多”，避免每条练习平铺一排按钮把页面撑成按钮墙。
   function renderCompactItem(item: ScheduleItem, revision: number) {
     const tone =
       item.status === "completed"
@@ -488,7 +488,22 @@ export default function PreparationScheduleWorkspace() {
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-2.5 max-lg:grid-cols-1" key={item.id}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="m-0 text-13 font-(--weight-control) leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (active) {
+                  setFinishing(item);
+                  setNote("");
+                } else {
+                  void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。");
+                }
+              }}
+              title={active ? `把「${practiceLine(item)}」标记为已完成` : `把「${practiceLine(item)}」重新打开`}
+              className="m-0 text-13 font-(--weight-control) leading-[1.5] cursor-pointer text-ink [overflow-wrap:anywhere] hover:text-action hover:underline disabled:opacity-50"
+            >
+              {practiceLine(item)}
+            </button>
             {item.status !== "suggested" ? (
               <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
                 {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
@@ -506,9 +521,6 @@ export default function PreparationScheduleWorkspace() {
           ) : null}
         </div>
         <div className="flex flex-none items-center justify-end gap-1 max-lg:justify-start">
-          {active
-            ? <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setFinishing(item); setNote(""); }}>完成</Button>
-            : <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。")}>重新打开</Button>}
           <details className="group relative">
             <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-control px-2 text-12 font-(--weight-control) text-ink-secondary hover:bg-surface-muted hover:text-ink [&::-webkit-details-marker]:hidden">更多</summary>
             <div className="absolute right-0 z-10 mt-1 flex min-w-40 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">

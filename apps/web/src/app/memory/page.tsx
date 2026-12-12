@@ -352,7 +352,6 @@ export default function MemoryPage() {
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <PageHeader
         title="我的经历"
-        note="保存你的工作、项目与教育经历，新建面试准备时可以带上。"
         stats={[{ label: "已保存", value: loaded ? facts.length : "—", hint: "条" }]}
         actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>}
       />

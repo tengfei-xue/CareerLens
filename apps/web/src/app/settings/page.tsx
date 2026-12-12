@@ -109,9 +109,9 @@ export default function SettingsPage() {
         <form className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
           <div className="flex min-w-0 flex-col gap-5">
           <Surface labelledBy="defaults-heading">
-            <SurfaceHead id="defaults-heading" title="默认设置"
+            <SurfaceHead id="defaults-heading"
+              title={<>默认设置<span className={"text-12 font-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status"> · {saveState}</span></>}
               action={<>
-                <span className={"mr-2 self-center text-12 " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{saveState}</span>
                 <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
                 {dirty || saving ? <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存修改"}</Button> : null}
               </>} />

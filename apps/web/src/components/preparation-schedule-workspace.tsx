@@ -594,7 +594,6 @@ export default function PreparationScheduleWorkspace() {
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
         title="每日练习"
-        note="把面试准备拆成的练习排进日程，按天完成并记录进展。"
         className="mb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -997,16 +996,16 @@ export default function PreparationScheduleWorkspace() {
             {queueItems.length ? (
               <Surface id="schedule-backlog" className="flex min-w-0 scroll-mt-24 flex-col">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-2">
-                  <div className="flex items-baseline gap-2.5">
+                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                     <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">待安排</h2>
                     <span className="text-12 tabular-nums text-ink-muted">{queueItems.length} 项 · {queueMinutes} 分钟</span>
+                      {config ? (
+                        <span className="text-12 tabular-nums text-ink-muted">
+                          每天 {config.daily_minutes} 分钟 · 排完约需 {Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1)} 天
+                        </span>
+                      ) : null}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    {config ? (
-                      <span className="text-12 tabular-nums text-ink-muted">
-                        每天 {config.daily_minutes} 分钟 · 排完约需 {Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1)} 天
-                      </span>
-                    ) : null}
+                    <div className="flex flex-none items-center">
                     {config ? (
                       <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
                         {roleLoading ? "正在核对岗位…" : "自动排进本周"}

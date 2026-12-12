@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
+import PageHeader, { Surface } from "../../../components/ui/page-header";
 import SideDrawer, { ConfirmDialog } from "../../../components/ui/overlays";
 import { TextAreaField, TextField } from "../../../components/ui/form";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/states";
@@ -236,16 +236,18 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     <p className="m-0 min-h-[22px] text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p>
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
     <Surface as="section" labelledBy="saved-resources-heading" className="flex min-w-0 flex-col" aria-busy={loading}>
-      <SurfaceHead id="saved-resources-heading" title="收藏列表"
-        note={page ? `${page.total} 项 · 收藏的资料在新建面试准备时可以选用。` : "收藏的链接、笔记和文件都在这里。"}
-        action={<>
+      <h2 id="saved-resources-heading" className="sr-only">收藏列表</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3">
+        <p className="m-0 text-12 text-ink-muted">{page ? `共 ${page.total} 项` : "正在读取…"}</p>
+        <div className="flex flex-none flex-wrap items-center gap-2">
           {page && page.items.length > 1 ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
             disabled={loading || Boolean(listError) || saving}
             onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
             {selectedIds === null ? "批量管理" : "退出批量"}
           </Button> : null}
           <Button size="sm" type="button" onClick={() => open(undefined, true)}>添加链接</Button>
-        </>} />
+        </div>
+      </div>
       {selectedIds !== null ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet pb-3">
         <span className="text-12 text-ink-muted" aria-live="polite">本页已选 {selectedRows.length} 项</span>
         <Button variant="secondary" size="sm" type="button"

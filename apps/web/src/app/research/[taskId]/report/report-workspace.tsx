@@ -19,11 +19,6 @@ import CitationSourcePreview from "../../../../components/research/citation-sour
 import PreviousReportLink from "../../../../components/research/previous-report-link";
 
 const FLOW = "mx-auto grid w-full min-w-0 max-w-[1120px] gap-5 *:min-w-0";
-const TECH_DETAILS = "[&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3";
-const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
-const META_DT = "text-12 text-ink-muted whitespace-nowrap";
-const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
-
 function failureMessage(error: unknown): string {
   if (error instanceof Error && "status" in error) {
     const status = (error as { status: number }).status;
@@ -146,20 +141,6 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         </div>}
       /> : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}
-
-      {report ? (
-        <details className={TECH_DETAILS}>
-          <summary>报告信息</summary>
-          <dl className={META_GRID}>
-            <div><dt className={META_DT}>报告编号</dt><dd className={META_DD}>{validId}</dd></div>
-            <div><dt className={META_DT}>内容结构</dt><dd className={META_DD}>{report.body_json.schema_version}</dd></div>
-            <div><dt className={META_DT}>生成方式</dt><dd className={META_DD}>{report.body_json.adapter}</dd></div>
-            <div><dt className={META_DT}>报告条目</dt><dd className={META_DD}>{report.body_json.claims.length}</dd></div>
-            <div><dt className={META_DT}>引用来源</dt><dd className={META_DD}>{report.citations.length}</dd></div>
-            <div><dt className={META_DT}>是否已保存</dt><dd className={META_DD}>{report.publication ? "已保存" : "未保存"}</dd></div>
-          </dl>
-        </details>
-      ) : null}
 
       <ConfirmDialog
         open={exportFormat !== null && Boolean(report) && !busy}

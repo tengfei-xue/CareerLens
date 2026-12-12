@@ -457,7 +457,7 @@ function RolesWorkspace() {
             </div>
             <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={!directionDraft.length || saving}>{saving ? "保存中…" : "保存并查找岗位"}</Button>
-              <Button size="sm" variant="link" type="button" disabled={saving} onClick={() => { setCityDraft(citySelection); setCityEditing(true); setDirectionEditing(false); setCityError(null); }}>更改意向城市</Button>
+              <Button size="sm" variant="link" type="button" disabled={saving} onClick={() => { setCityDraft(citySelection.slice(0, 1)); setCityEditing(true); setDirectionEditing(false); setCityError(null); }}>更改意向城市</Button>
               <Button size="sm" variant="quiet" type="button" disabled={saving} onClick={() => setDirectionEditing(false)}>取消</Button>
               <span className="text-12 text-ink-muted">可多选；保存后按这些方向重新查找岗位。</span>
             </div>
@@ -468,14 +468,14 @@ function RolesWorkspace() {
             <div className={PICK_GROUP} role="group" aria-label="选择意向城市">
               <div className={PICK_GROUP_ITEMS}>
                 <CheckboxRow checked={!cityDraft.length} disabled={citySaving} onChange={(checked) => { if (checked) { setCityDraft([]); setCityError(null); } }} className={PICK_OPTION}>不限城市</CheckboxRow>
-                {cityOptions.map((option) => <CheckboxRow key={option} checked={cityDraft.includes(option)} disabled={citySaving} onChange={(checked) => { setCityDraft((previous) => togglePick(previous, option, checked)); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
+                {cityOptions.map((option) => <CheckboxRow key={option} checked={cityDraft.length === 1 && cityDraft[0] === option} disabled={citySaving} onChange={(checked) => { setCityDraft(checked ? [option] : []); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
               </div>
             </div>
             <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={citySaving}>{citySaving ? "保存中…" : "保存并查找岗位"}</Button>
               <Button size="sm" variant="link" type="button" disabled={citySaving} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); }}>更改求职方向</Button>
               <Button size="sm" variant="quiet" type="button" disabled={citySaving} onClick={() => { setCityEditing(false); setCityError(null); }}>取消</Button>
-              <span className="text-12 text-ink-muted">可多选；不选即不限城市，保存后按这些城市重新查找。</span>
+              <span className="text-12 text-ink-muted">最多选 1 个城市；不选即不限城市，保存后按所选城市重新查找岗位。</span>
               {cityError ? <span className="text-12 text-danger" role="alert">{cityError}</span> : null}
             </div>
           </form>

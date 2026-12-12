@@ -335,9 +335,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     const rowHref = row.report_available
                       ? taskLink(`/research/${row.task_id}/report`)
                       : taskLink(`/research/${row.task_id}`);
+                    const versionLabel = row.report_available ? (row === older[older.length - 1] ? "首版" : "旧版") : null;
                     return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                       <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                      <span className="min-w-0 flex-1" />
+                      <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
                       <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "阅读报告" : "查看"}</Link>
                     </li>;
                   })}
@@ -384,10 +385,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 const rowHref = row.report_available
                   ? taskLink(`/research/${row.task_id}/report`)
                   : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
+                // 旧版只靠时间和按钮区分，读者看不出这是同一岗位的早期版本。
+                const versionLabel = row.report_available ? (row === group[group.length - 1] ? "首版" : "旧版") : null;
                 return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
-                  <span className="min-w-0 flex-1" />
+                  <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
                   <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "阅读报告" : "查看"}</Link>
                 </li>;
               })}

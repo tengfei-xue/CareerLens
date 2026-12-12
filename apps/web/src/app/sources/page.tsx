@@ -31,10 +31,10 @@ const REPORT_CONCURRENCY = 6;
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
   const selection = learningSelection(use(searchParams));
-  return <SourcesWorkspace key={selection.roleId} requestedRole={selection.roleId} draftId={selection.draftId} />;
+  return <SourcesWorkspace key={selection.roleId + selection.gap} requestedRole={selection.roleId} draftId={selection.draftId} gap={selection.gap} />;
 }
 
-function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; draftId: string }) {
+function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: string; draftId: string; gap: string }) {
   const [roleScope, setRoleScope] = useState(requestedRole);
   const [rows, setRows] = useState<SourceRow[] | null>(null);
   const [scanned, setScanned] = useState(0);
@@ -107,7 +107,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-6">
         <Surface labelledBy="learning-discovery-heading">
           <h2 id="learning-discovery-heading" className="sr-only">按岗位要求找资料</h2>
-          <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
+          <LearningDiscovery requestedRole={requestedRole} requestedGap={gap} onRoleChange={setRoleScope} />
         </Surface>
 
         <Surface labelledBy="cited-sources-heading">

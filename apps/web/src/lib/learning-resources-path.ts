@@ -1,11 +1,12 @@
 import { normalizeTaskId } from "./task-session";
 
-export type LearningSearchParams = { roleId?: string | string[]; draftId?: string | string[] };
+export type LearningSearchParams = { roleId?: string | string[]; draftId?: string | string[]; gap?: string | string[] };
 
-export function learningSelection({ roleId, draftId }: LearningSearchParams) {
+export function learningSelection({ roleId, draftId, gap }: LearningSearchParams) {
   return {
     roleId: typeof roleId === "string" ? normalizeTaskId(roleId) ?? "" : "",
     draftId: typeof draftId === "string" ? normalizeTaskId(draftId) ?? "" : "",
+    gap: typeof gap === "string" ? gap.trim().slice(0, 160) : "",
   };
 }
 

@@ -247,12 +247,26 @@ export function exportReportMarkdown(report: ResearchReport): string {
 function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: string) => void) {
   const preparation = report.body_json.preparation!;
   const referencedCount = preparation.sections[0].items.filter((item) => item.citation_ids.length > 0).length;
+  const uncovered = [...new Set(preparation.sections.flatMap((section) => section.items
+    .filter((item) => item.citation_ids.length === 0)
+    .map((item) => item.requirement.trim().replace(/[。；;]+$/, ""))))].slice(0, 3);
+  const sourceHref = (() => {
+    const params = new URLSearchParams();
+    if (report.role_id) params.set("roleId", report.role_id);
+    if (uncovered.length) params.set("gap", uncovered.join(" "));
+    const query = params.toString();
+    return query ? `/sources?${query}` : "/sources";
+  })();
   const missingNotice = referencedCount === 0
-    ? createElement("p", { className: REPORT_NOTICE },
-      "本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。可以在资料库收藏更贴合岗位要求的资料，或更换资料后按相同岗位重新准备。",
+    ? createElement("div", { className: REPORT_NOTICE },
+      "本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。",
+      uncovered.length ? createElement("span", { className: "mt-2 block text-ink" }, "最需要补的方向：",
+        createElement("ul", { className: "mt-1 mb-0 list-disc pl-5 leading-[1.6]" },
+          uncovered.map((item) => createElement("li", { key: item }, item)))) : null,
+      createElement("span", { className: "mt-2 block" }, "到资料库按这些方向收藏资料后，用相同岗位重新准备即可。"),
       createElement("a", {
         className: "ml-2 text-12 font-semibold text-action no-underline hover:underline",
-        href: report.role_id ? `/sources?roleId=${encodeURIComponent(report.role_id)}` : "/sources",
+        href: sourceHref,
       }, "去资料库补充资料"))
     : null;
   const requirements = new Map<number, { item: PreparationReportItem; groups: Array<{ kind: PreparationReportSection["kind"]; actions: string[] }> }>();

@@ -51,8 +51,8 @@ function readmeUrl(value: string, field: string, sourceUrl: string): string | un
     ? resolved.href : undefined;
 }
 
-export default function LearningDiscovery({ requestedRole, onRoleChange }: {
-  requestedRole: string; onRoleChange: (roleId: string) => void;
+export default function LearningDiscovery({ requestedRole, requestedGap = "", onRoleChange }: {
+  requestedRole: string; requestedGap?: string; onRoleChange: (roleId: string) => void;
 }) {
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   const [roleId, setRoleId] = useState("");
@@ -112,6 +112,12 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => { request.abort(); controller.current?.abort(); busy.current = false; };
   }, [roleId, refresh]);
+
+  useEffect(() => {
+    if (!requestedGap || !context?.topics.length) return;
+    const hit = context.topics.find((value) => requestedGap.toLowerCase().includes(value.toLowerCase()));
+    if (hit) setTopic(hit);
+  }, [context, requestedGap]);
 
   useEffect(() => {
     const request = new AbortController();

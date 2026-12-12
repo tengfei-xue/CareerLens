@@ -36,38 +36,39 @@ function failureMessage(error: unknown): string {
   return "网络连接暂时不可用；请保留任务 ID 后重试。";
 }
 
-type Stage = { key: string; title: string; note: string; state: "done" | "current" | "blocked" | "failed" | "upcoming" };
+type Stage = { key: string; title: string; note?: string; state: "done" | "current" | "blocked" | "failed" | "upcoming" };
 
+/* 阶段行只说用户需要知道或需要做的事：状态由右侧词与圆点表达，说明只在
+   它带来额外信息时出现，不重复状态词、不解释系统内部如何推断。 */
 function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, planState: ReturnType<typeof taskPlanState>, questionsPending = false): Stage[] {
   const value = status?.status ?? "";
   const confirmed = planState === "confirmed";
   const queued = questionsPending || ["queued", "running", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled", "paused"].includes(value);
   const running = ["running", "retry_wait"].includes(value);
-  const waiting = value === "waiting_user";
   const failed = value === "failed" || value === "cancelled";
   return [
     {
       key: "plan",
       title: "计划确认",
-      note: planState === "pending_confirmation" ? "当前已保存方案待审阅，明确确认后才会执行。" : confirmed ? "已读取到明确确认的方案版本。" : planState === "rejected" ? "当前方案已取消。" : "尚未核对到方案，不根据任务状态推断已确认。",
+      note: planState === "pending_confirmation" ? "方案已保存，确认后才会执行。" : confirmed ? undefined : planState === "rejected" ? "方案已取消。" : undefined,
       state: planState === "pending_confirmation" ? "blocked" : confirmed ? "done" : "upcoming",
     },
     {
       key: "queue",
       title: "排队",
-      note: queued ? "任务已进入执行队列。" : "确认计划后进入队列。",
-      state: queued ? "done" : waiting ? "upcoming" : "upcoming",
+      note: queued ? "已进入执行队列。" : undefined,
+      state: queued ? "done" : "upcoming",
     },
     {
       key: "run",
       title: "查阅资料与整理内容",
-      note: questionsPending ? "等待你补充相关经历，提交后继续整理。" : running ? "正在查阅资料并整理内容。" : value === "reconciling" ? "这次分析结果没有返回，本次不会生成报告。" : reportAvailable ? "执行已结束。" : failed ? "执行未完成。" : "等待执行开始。",
+      note: questionsPending ? "等你补充经历后继续。" : running ? "正在查阅资料并整理内容。" : value === "reconciling" ? "这次结果没有返回，不会生成报告。" : reportAvailable ? undefined : failed ? "执行未完成。" : undefined,
       state: questionsPending ? "blocked" : running ? "current" : value === "reconciling" ? "blocked" : reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
     {
       key: "report",
       title: "整理报告",
-      note: reportAvailable ? (value === "partial" ? "报告已生成，但只覆盖可用资料。" : "报告已生成，内容与引用请在报告页核对。") : failed ? "本次没有生成报告。" : "报告只在完成或部分完成时生成。",
+      note: reportAvailable ? (value === "partial" ? "报告已生成，只覆盖可用资料。" : "报告已生成，请到报告页核对。") : failed ? "本次没有生成报告。" : undefined,
       state: reportAvailable ? "done" : failed ? "failed" : "upcoming",
     },
   ];
@@ -282,7 +283,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
                     <span className={`size-1.5 rounded-full ${done ? "bg-action" : active ? "bg-warning" : blocked ? "bg-danger" : "bg-line-strong"}`} aria-hidden="true" />
                     <div className="min-w-0">
                       <span className="m-0 text-13 leading-[1.5] text-ink">{stage.title}</span>
-                      <p className="m-0 mt-0.5 text-11 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">{stage.note}</p>
+                      {stage.note ? <p className="m-0 mt-0.5 text-11 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">{stage.note}</p> : null}
                     </div>
                     <span className="flex-none text-11 text-ink-muted">{done ? "已完成" : active ? "进行中" : blocked ? "待处理" : "未开始"}</span>
                   </li>

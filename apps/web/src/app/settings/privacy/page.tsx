@@ -67,7 +67,7 @@ export default function PrivacyPage() {
       <SettingsSection />
       <Surface labelledBy="export-heading">
         <SurfaceHead id="export-heading" title="导出个人数据"
-          action={<Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>} />
+          action={<Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "开始导出"}</Button>} />
         {exportNotice ? <p className={(exportFailed ? NOTICE_ERROR : CLEAN_RESULT) + " m-0 mt-3"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
         <div className="mt-3 border-t border-line-quiet pt-3">
           <p id="export-description" className={PROSE}>包含个人背景、岗位历史、每日练习、收藏、任务、已发布报告、引用、经历库、使用偏好及已有授权和用量记录。</p>
@@ -96,10 +96,14 @@ export default function PrivacyPage() {
         <section className={SECTION}>
           <p className={PROSE}>仅清理此浏览器的旧版草稿、清单和访问记录。其他设备、其他标签页的会话记录及服务端数据不受影响。</p>
           <div className="my-4">
-            {LOCAL_DATA_GROUPS.map((group) => <div className={LOCAL_ROW} key={group.id}>
-              <strong>{group.label}</strong><span>{!data ? "正在读取…" : data[group.id] === "present" ? "有本地记录" : data[group.id] === "empty" ? "暂无记录" : "未能读取"}</span>
-              <button type="button" className={LINK_ACTION + " " + (data && data[group.id] === "present" ? "text-danger hover:text-danger" : "text-ink-muted opacity-60")} disabled={!data || data[group.id] === "empty"} aria-label={"清理" + group.label} onClick={() => setTarget(group.id)}>清理</button>
-            </div>)}
+            {LOCAL_DATA_GROUPS.map((group) => {
+              const state = data ? data[group.id] : "unavailable";
+              const hasRecord = state === "present";
+              return <div className={LOCAL_ROW} key={group.id}>
+                <strong>{group.label}</strong><span>{state === "unavailable" && !data ? "正在读取…" : hasRecord ? "有本地记录" : state === "empty" ? "暂无记录" : "未能读取"}</span>
+                {data && (hasRecord || state === "unavailable") ? <button type="button" className={LINK_ACTION + " " + (hasRecord ? "text-danger hover:text-danger" : "text-ink-muted opacity-60")} disabled={!hasRecord} aria-label={"清理" + group.label} onClick={() => setTarget(group.id)}>清理</button> : null}
+              </div>;
+            })}
           </div>
           <Button variant="destructive" type="button" disabled={!data || Object.values(data).every((state) => state === "empty")} onClick={() => setTarget("all")}>清理上述全部记录</Button>
           {notice ? <p className={(failed ? NOTICE_ERROR + " m-0" : CLEAN_RESULT)} role={failed ? "alert" : "status"}>{notice}</p> : null}

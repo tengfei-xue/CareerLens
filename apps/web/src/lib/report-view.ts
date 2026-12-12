@@ -293,10 +293,10 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
     id: "preparation-gap_report",
     "aria-labelledby": "preparation-heading",
   },
-    sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
-    missingNotice,
     createElement("div", { className: PREPARATION_RESULT_HEADING },
       createElement("h2", { id: "preparation-heading" }, "岗位要求与准备建议")),
+    sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
+    missingNotice,
     requirementList);
 
   const methodNote = createElement("details", {

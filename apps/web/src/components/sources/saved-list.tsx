@@ -4,6 +4,11 @@ import { safeResourceUrl, type SavedResource } from "../../lib/saved-resources-a
 const ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2 border-b border-line-quiet py-4 last:border-b-0 max-md:grid-cols-[minmax(0,1fr)]";
 const TITLE = "cursor-pointer border-0 bg-transparent p-0 text-left text-15 font-(--weight-section) leading-[1.4] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
 const META = "m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted [overflow-wrap:anywhere]";
+/* 一行只保留「打开原文 / 编辑」两个常驻动作，
+   文件与发布类的低频操作收进「更多」，避免每条收藏平铺一排按钮。 */
+const MENU_SUMMARY = "flex min-h-8 cursor-pointer list-none items-center rounded-control px-2 text-12 font-(--weight-control) text-ink-secondary hover:bg-surface-muted hover:text-ink [&::-webkit-details-marker]:hidden";
+const MENU_ITEM = "cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50";
+const MENU_ITEM_DANGER = "cursor-pointer rounded-control px-3 py-2 text-left text-12 text-danger hover:bg-danger-tint disabled:opacity-50";
 
 function hostOf(url: string): string {
   try { return new URL(url).hostname; } catch { return url; }
@@ -52,15 +57,18 @@ export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDe
       </div>
       <div className="flex flex-none flex-wrap items-center justify-end gap-x-2 gap-y-2 self-center max-md:justify-start">
         {link ? <Button variant="quiet" size="sm" asChild><a href={link} target="_blank" rel="noopener noreferrer">打开原文</a></Button> : null}
-        {row.file_available ? <Button variant="quiet" size="sm" type="button" onClick={() => onDownloadFile(row)} aria-label={"下载文件：" + row.title}>下载</Button> : null}
         <Button variant="secondary" size="sm" type="button" onClick={() => onOpen(row)} aria-label={"编辑收藏：" + row.title}>编辑</Button>
-        {row.file_available ? <Button variant="quiet" size="sm" type="button" onClick={() => onDeleteFile(row)} aria-label={"删除文件：" + row.title}>删除文件</Button> : null}
-        {row.file_name && !row.file_available ? <Button variant="quiet" size="sm" type="button" onClick={() => onReplaceFile(row)} aria-label={"重新上传文件：" + row.title}>重新上传</Button> : null}
-        {onPublish && !row.source_version_id && githubRepositoryOf(row.url) ? <Button variant="secondary" size="sm" type="button"
-          disabled={publishing !== null} aria-busy={publishing === row.id}
-          onClick={() => onPublish(row)}>{publishing === row.id ? "正在保存…" : "存为可引用资料"}</Button> : null}
-        <Button variant="quiet" size="sm" type="button" disabled={row.file_available} title={row.file_available ? "请先单独删除文件" : undefined}
-          onClick={() => onRemove(row)} aria-label={"移除收藏：" + row.title}>移除</Button>
+        <details className="group relative">
+          <summary className={MENU_SUMMARY}>更多</summary>
+          <div className="absolute right-0 z-10 mt-1 flex min-w-44 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">
+            {row.file_available ? <button type="button" className={MENU_ITEM} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onDownloadFile(row); }}>下载文件</button> : null}
+            {row.file_available ? <button type="button" className={MENU_ITEM} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onDeleteFile(row); }}>删除文件</button> : null}
+            {row.file_name && !row.file_available ? <button type="button" className={MENU_ITEM} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onReplaceFile(row); }}>重新上传</button> : null}
+            {onPublish && !row.source_version_id && githubRepositoryOf(row.url) ? <button type="button" className={MENU_ITEM} disabled={publishing !== null} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onPublish(row); }}>{publishing === row.id ? "正在保存…" : "存为可引用资料"}</button> : null}
+            <button type="button" className={MENU_ITEM_DANGER} disabled={row.file_available} title={row.file_available ? "请先单独删除文件" : undefined}
+              onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onRemove(row); }} aria-label={"移除收藏：" + row.title}>移除</button>
+          </div>
+        </details>
       </div>
     </li>;
   })}</ul>;

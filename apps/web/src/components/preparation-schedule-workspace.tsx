@@ -415,6 +415,7 @@ export default function PreparationScheduleWorkspace() {
           ? "bg-warning-tint text-warning"
           : "bg-neutral-tint text-neutral";
     const editedAction = item.user_override && item.origin === "report" && fallbackTitle(item.title).trim() !== practiceLine(item).trim() ? fallbackTitle(item.title) : null;
+    const active = item.status !== "completed" && item.status !== "skipped";
     return (
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5 gap-y-2 py-2.5 max-lg:grid-cols-1" key={item.id}>
         <div className="min-w-0">
@@ -443,46 +444,31 @@ export default function PreparationScheduleWorkspace() {
           {item.completion_note ? <p className="m-0 mt-1 text-12 text-ink-muted">复盘：{item.completion_note}</p> : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1 max-lg:justify-start">
-          {item.status === "completed" || item.status === "skipped" ? (
-            <>
-              {item.status === "completed" ? (
-                <Button variant="quiet" size="sm" disabled={busy} onClick={() => { setFinishing(item); setNote(item.completion_note); }}>
-                  修改复盘
-                </Button>
-              ) : null}
-              <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。")}>
-                重新打开
-              </Button>
-            </>
+          {active ? (
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setFinishing(item); setNote(""); }}>
+              完成
+            </Button>
           ) : (
-            <>
-              {item.status === "suggested" ? (
-                <Button variant="secondary" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "accept"), "已接受建议，后续排程会保留这项安排。")}>
-                  接受建议
-                </Button>
-              ) : null}
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  setFinishing(item);
-                  setNote("");
-                }}
-              >
-                完成
-              </Button>
-              <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "skip"), "已跳过。")}>
-                跳过
-              </Button>
-            </>
+            <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。")}>
+              重新打开
+            </Button>
           )}
-          <Button variant="quiet" size="sm" disabled={busy} onClick={() => edit(item)}>
-            调整
-          </Button>
-          <Button variant="quiet" size="sm" className="text-danger hover:bg-danger-tint hover:text-danger" disabled={busy} onClick={() => setRemoving(item)}>
-            移除
-          </Button>
+          <details className="group relative">
+            <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-control px-2 text-12 font-(--weight-control) text-ink-secondary hover:bg-surface-muted hover:text-ink [&::-webkit-details-marker]:hidden">更多</summary>
+            <div className="absolute right-0 z-10 mt-1 flex min-w-40 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">
+              {item.status === "suggested" && active ? (
+                <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void mutate(() => changeScheduleItem(revision, item.id, "accept"), "已接受建议，后续排程会保留这项安排。"); }}>接受建议</button>
+              ) : null}
+              {active ? (
+                <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void mutate(() => changeScheduleItem(revision, item.id, "skip"), "已跳过。"); }}>跳过这项</button>
+              ) : null}
+              {item.status === "completed" ? (
+                <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setFinishing(item); setNote(item.completion_note); }}>修改复盘</button>
+              ) : null}
+              <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); edit(item); }}>调整时间</button>
+              <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-danger hover:bg-danger-tint disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setRemoving(item); }}>移除</button>
+            </div>
+          </details>
         </div>
       </div>
     );

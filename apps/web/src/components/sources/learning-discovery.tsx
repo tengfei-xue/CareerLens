@@ -17,6 +17,7 @@ import SideDrawer from "../ui/overlays";
 import { SelectField } from "../ui/form";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import { Button } from "../ui/shadcn";
+import { cn } from "../ui/lib/utils";
 import ReviewedSnapshot from "./reviewed-snapshot";
 
 type PreviewState = { item: LearningResource } & (
@@ -29,6 +30,9 @@ const RESOURCE_ITEM = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 
 const RESOURCE_BODY = "min-w-0 flex-1";
 const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
 const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 max-md:justify-start";
+/* 行内动作是列表里的次要操作，标题本身已是可点元素。
+   用无底色文字动作承载，避免每行两个带底色的按钮把列表撑成按钮墙。 */
+const RESOURCE_ROW_ACTION = "inline-flex min-h-7 items-center gap-1 border-0 bg-transparent px-0 text-12 font-(--weight-control) no-underline";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 function cleanText(value: string): string {
@@ -332,10 +336,12 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
         </div><div className={RESOURCE_ACTIONS}>
           {/* 本页主操作只有「查找资料」；逐行「收藏」是行内次要动作，
               一行一个实心按钮会让整屏出现多个主操作。 */}
-          <Button variant="secondary" size="sm" type="button" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
+          <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, item.saved ? "text-ink-muted" : "text-action hover:text-action-hover hover:underline")}
+            disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
             {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "收藏"}</Button>
-          <Button variant="quiet" size="sm" type="button" disabled={saving !== null || dismissing !== null}
+          <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, "text-ink-muted hover:text-ink hover:underline")}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
+            disabled={saving !== null || dismissing !== null}
             onClick={() => void setDismissed(item.url, item.title, true)}>
             {dismissing === item.url ? "隐藏中…" : "忽略"}</Button>
         </div></li>)}

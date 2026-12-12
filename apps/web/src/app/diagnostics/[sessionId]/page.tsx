@@ -229,13 +229,7 @@ export default function DiagnosticSessionPage() {
         </li>)}</ol> : <p className={"m-0 " + NOTICE}>本次分析没有需要新增的行动。{result.no_actions_reason}</p>}
       </Panel>
       <details className={"mt-4 " + DISCLOSURE}>
-        <summary>查看本次使用的材料、版本与摘要</summary>
-        <h3>版本与摘要</h3>
-        <dl className="m-0 grid gap-x-8 gap-y-2 text-12">
-          <div className="flex flex-wrap items-baseline gap-x-2"><dt className="font-(--weight-control) text-ink">修订版本</dt><dd className="m-0 tabular-nums text-ink-muted">第 {session.revision} 版</dd></div>
-          <div className="flex flex-wrap items-baseline gap-x-2"><dt className="font-(--weight-control) text-ink">快照摘要</dt><dd className="m-0 font-mono text-ink-muted [overflow-wrap:anywhere]">{session.snapshot.snapshot_digest}</dd></div>
-          <div className="flex flex-wrap items-baseline gap-x-2"><dt className="font-(--weight-control) text-ink">审阅摘要</dt><dd className="m-0 font-mono text-ink-muted [overflow-wrap:anywhere]">{session.review_digest}</dd></div>
-        </dl>
+        <summary>查看本次使用的材料</summary>
         <h3>个人经历与技能</h3>
         <ul>{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.statement}</li>)}</ul>
         <h3>岗位描述</h3>

@@ -64,7 +64,7 @@ export default function PrivacyPage() {
   }
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
-      <SettingsSection />
+      <SettingsSection description="导出你的个人数据、查看模型授权记录，或清理本浏览器记录。" />
       <Surface labelledBy="export-heading">
         <SurfaceHead id="export-heading" title="导出个人数据"
           action={<Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "开始导出"}</Button>} />

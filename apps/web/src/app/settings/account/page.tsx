@@ -58,6 +58,7 @@ export default function AccountSecurityPage() {
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <SettingsSection
+        description="查看当前登录方式、会话可访问的范围，以及如何退出登录。"
         actions={canEndSession ? (
           <Button variant="destructive" type="button" disabled={loggingOut} onClick={() => void logout()}>
             {loggingOut ? "正在退出…" : "退出登录"}
@@ -86,7 +87,7 @@ export default function AccountSecurityPage() {
                 state === "controlled_local" ? "本地访问已启用" : state === "unassigned" ? "账户没有可用的工作区" : "已登录"
               }</dd></div>
               <div><dt>可访问范围</dt><dd>仅当前工作区。其他工作区的背景、岗位与任务不可见。</dd></div>
-              {state === "controlled_local" ? <div><dt>换个账号环境</dt><dd>本部署只启用一个本机身份，页面上没有注册或切换入口。要测试全新账号环境，需要改动本机身份配置并重启服务后才会生效，原有账号数据仍保留。</dd></div> : null}
+              {state === "controlled_local" ? <div><dt>换个账号环境</dt><dd>本部署只启用一个本机身份，没有注册或切换账号的入口。想用全新账号环境测试，需要由部署者调整本机身份配置并重启服务，原有账号数据会保留。</dd></div> : null}
             </dl>
           </section>
         </Surface>

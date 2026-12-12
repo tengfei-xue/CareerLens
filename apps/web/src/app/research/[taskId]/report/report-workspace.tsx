@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import ExperienceFollowups from "../../../../components/research/experience-followups";
 import { flushSync } from "react-dom";
 import Link from "../../../../components/research/task-history-link";
-import ReportView, { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report-view";
+import ReportView, { downloadReportMarkdown, evidenceForClaim, publicationMetaRows } from "../../../../lib/report-view";
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport, fetchResearchStatus } from "../../../../lib/research-api";
 import type { ResearchStatus } from "../../../../lib/research-api";
@@ -157,6 +157,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
             <div><dt className={META_DT}>内容条目数</dt><dd className={META_DD}>{report.body_json.claims.length}</dd></div>
             <div><dt className={META_DT}>引用数</dt><dd className={META_DD}>{report.citations.length}</dd></div>
             <div><dt className={META_DT}>发布记录</dt><dd className={META_DD}>{report.publication ? "有" : "无"}</dd></div>
+            {publicationMetaRows(report).map(([label, value]) => <div key={label}><dt className={META_DT}>{label}</dt><dd className={META_DD}>{value}</dd></div>)}
           </dl>
         </details>
       ) : null}

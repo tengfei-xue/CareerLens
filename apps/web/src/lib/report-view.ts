@@ -167,15 +167,6 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
         createElement("li", { key: claim.id }, claimArticle(claim, claims.indexOf(claim), report.citations, onOpenEvidence, excerptsOnly)))))
     : null;
 
-  const publication = report.publication
-    ? createElement("details", { className: "mt-4 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-3" },
-      createElement("summary", null, "报告校验信息"),
-      createElement("dl", { className: META_GRID },
-        metaRow("发布操作", report.publication.operation_id),
-        metaRow("结果摘要", report.publication.result_sha256),
-        metaRow("回读摘要", report.publication.readback_sha256)))
-    : null;
-
   return createElement("section", { className: REPORT_SECTION, "aria-labelledby": "report-heading" },
     header,
     preparation ? preparationSections(report, onOpenEvidence) : null,
@@ -184,7 +175,20 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
       outline ? createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline) : null,
       createElement("div", { className: REPORT_MAIN },
         conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE }, contentLabel) : null,
-        empty, body, unresolved, excerpts, publication)));
+        empty, body, unresolved, excerpts)));
+}
+
+/* Publication provenance is audit data, not report content. It is rendered by the
+   report page inside its single technical appendix instead of as a second
+   collapsed block at the end of the report body. */
+export function publicationMetaRows(report: ResearchReport): Array<[label: string, value: string]> {
+  const publication = report.publication;
+  if (!publication) return [];
+  return [
+    ["发布操作", publication.operation_id],
+    ["结果摘要", publication.result_sha256],
+    ["回读摘要", publication.readback_sha256],
+  ];
 }
 
 export function exportReportMarkdown(report: ResearchReport): string {

@@ -19,6 +19,15 @@ const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start g
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 const COMMON_DIRECTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
 const DIRECTION_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+
+/* 查找进行中时，只报已核对的数量与是否有新增，不把“暂时没有新岗位”说成失败。 */
+function discoverySummary(run: JobDiscoveryRun): string {
+  const scanned = `已核对 ${run.scanned_count} 个`;
+  return run.discovered_count > 0
+    ? `${scanned}，新增 ${run.discovered_count} 个。受平台限速，查找仍在继续。`
+    : `${scanned}，暂无新增岗位。受平台限速，查找仍在继续。`;
+}
+
 function splitDirections(value: string): string[] {
   return value.split(/[、，,/／;；|｜]/).map((part) => part.trim()).filter(Boolean);
 }
@@ -279,8 +288,6 @@ export default function RoleRecommendations({
         const latest = await fetchJobDiscovery();
         setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
         setCheckNotice("查找已结束，结果已更新。");
-      } else {
-        setCheckNotice(`已核对 ${run.scanned_count} 个，命中 ${run.discovered_count} 个；查找仍在进行，完成后自动更新。`);
       }
     } catch {
       setCheckNotice("暂时无法核对进度，请稍后再试。");
@@ -392,7 +399,7 @@ export default function RoleRecommendations({
     {intent?.status === "confirmed" && target ? <div className="grid min-w-0">
     <Surface labelledBy="nowcoder-recommendations-title">
       <SurfaceHead id="nowcoder-recommendations-title" title="牛客公开岗位"
-        note={target ? `按“${target}”${city ? ` · ${city}` : " · 不限城市"}查找。` : "确认求职方向后自动查找公开岗位。"}
+        note={target ? undefined : "确认求职方向后自动查找公开岗位。"}
         action={
           <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || checkingOnce} onClick={() => {
             if (currentRunActive) { void checkProgressNow(); return; }
@@ -411,16 +418,15 @@ export default function RoleRecommendations({
           <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个结果</span>
         </> : null}
       </div>
-      {checkNotice ? <p className="m-0 border-b border-line-quiet py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status">{checkNotice}</p> : null}
+      {checkNotice && !currentRunActive ? <p className="m-0 border-b border-line-quiet py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status">{checkNotice}</p> : null}
       {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
         <span className="font-(--weight-control) text-ink">{pendingSearch ? "上一次查找还在进行" : latestRun.status === "queued" ? "已排队" : "正在查找新岗位"}</span>
         <span>{pendingSearch
           ? `正在跑的是“${latestRun.query}”${latestRun.city ? ` · ${latestRun.city}` : " · 不限城市"}，已核对 ${latestRun.scanned_count} 个。同一时间只能跑一次查找，结束后会自动按“${pendingSearch.target}”${pendingSearch.city ? ` · ${pendingSearch.city}` : " · 不限城市"}重新查找。`
           : latestRun.status === "queued"
             ? "轮到后会自动开始，下面先显示上次成功查找的结果。"
-            : `已核对 ${latestRun.scanned_count} 个，命中 ${latestRun.discovered_count} 个。受平台限速，完成后自动更新。`}</span>
-        {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">进度已核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> :
-          !nowcoderLoading && !checkingOnce ? <span className="text-ink-muted">可点“检查进度”手动刷新。</span> : null}
+            : discoverySummary(latestRun)}</span>
+        {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">最近核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> : null}
       </p> : null}
       {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
@@ -449,9 +455,8 @@ export default function RoleRecommendations({
       </div> : currentRunActive ? <div className="grid gap-1.5 py-4" role="status">
         <p className="m-0 text-13 text-ink">正在牛客公开页逐条核对岗位</p>
         <p className="m-0 text-12 leading-[1.6] text-ink-secondary">
-          {latestRun.status === "queued" ? "任务已排队，轮到后开始查找。" : `已核对 ${latestRun.scanned_count} 个，跳过 ${latestRun.skipped_count} 个，命中 ${latestRun.discovered_count} 个。`}
+          {latestRun.status === "queued" ? "任务已排队，轮到后开始查找。" : discoverySummary(latestRun)}
         </p>
-        <p className="m-0 text-12 text-ink-muted">完成后本页自动显示结果，你也可以先看“我的岗位”。</p>
       </div> : nowcoder && !nowcoderLoading ? <EmptyState
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}
         actions={<><Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button><Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button></>}

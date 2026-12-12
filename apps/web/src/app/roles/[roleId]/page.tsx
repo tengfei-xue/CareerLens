@@ -173,7 +173,7 @@ export default function RolePreparationPage() {
                   <strong className={`text-13 font-(--weight-control) ${matched ? "text-ink" : "text-ink-secondary"}`}>{statusLabel}</strong>
                 </div> : null}
                 <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-12 text-ink-muted">
-                  {item.profile_entries.length ? <span className="flex flex-wrap items-baseline gap-x-2">{item.profile_entries.map((entry) => <Link className="text-action underline-offset-3 hover:underline" href={profileHref} key={entry.id}>{entry.title}</Link>)}</span> : null}
+                  {item.profile_entries.length ? <span className="text-ink-secondary">背景里对应：{item.profile_entries.map((entry) => entry.title).join("、")}</span> : null}
                   {!item.profile_entries.length && mentioned.length ? <span className="text-ink-secondary">经历里提到：{mentioned.join("、")}</span> : null}
                   {unmentioned.length ? <span>还没提到：{unmentioned.join("、")}</span> : null}
                 </p>

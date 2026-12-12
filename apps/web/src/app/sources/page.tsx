@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
-import LibraryTabs, { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../components/sources/library-tabs";
+import { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../lib/learning-resources-path";
 import LearningDiscovery from "../../components/sources/learning-discovery";
 import { SearchInput } from "../../components/ui/toolbar";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
@@ -102,10 +102,8 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
-      <PageHeader
-        title="资料库"
-      />
-      <LibraryTabs roleId={roleScope} draftId={draftId} />
+      <PageHeader title="查找资料"
+        actions={<Button variant="secondary" asChild><Link href={learningResourcesHref("/sources/saved", roleScope, draftId)}>我的收藏</Link></Button>} />
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-6">
         <Surface labelledBy="learning-discovery-heading">
           <h2 id="learning-discovery-heading" className="sr-only">按岗位要求找资料</h2>

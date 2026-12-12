@@ -25,7 +25,7 @@ export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDe
 }) {
   return <ul className="m-0 list-none p-0">{rows.map((row) => {
     const kind = row.file_name ? "文件" : row.url ? "链接" : "笔记";
-    const origin = row.source_version_id ? "来自报告引用" : row.file_name ? "我上传的" : row.url ? "我添加的" : "我写的";
+    const origin = row.source_version_id ? null : row.file_name ? "我上传的" : row.url ? "我添加的" : "我写的";
     const link = row.url && safeResourceUrl(row.url) ? row.url : null;
     const host = row.url ? hostOf(row.url) : null;
     return <li key={row.id} className={ROW}>
@@ -44,9 +44,9 @@ export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDe
           {row.file_name ? <span className="[overflow-wrap:anywhere]">{row.file_name}{row.file_available ? "" : " · 文件已删除"}</span> :
             host ? <span>{host}</span> : null}
           {row.category ? <span>{row.category}</span> : null}
-          <span>{origin}</span>
+          {origin ? <span>{origin}</span> : null}
           {row.tags.length ? <span>{row.tags.join(" · ")}</span> : null}
-          {row.source_version_id ? <span className="text-action-text">可用于报告引用</span> : null}
+          {row.source_version_id ? <span className="text-action-text">报告可引用</span> : null}
         </p>
         {row.note ? <p className="m-0 line-clamp-2 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{row.note}</p> : null}
       </div>

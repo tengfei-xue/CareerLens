@@ -90,7 +90,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
-  const busy = useRef(false);
   useEffect(() => { setQuery(appliedQuery); }, [appliedQuery]);
   useEffect(() => {
     let active = true;
@@ -114,17 +113,15 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     return () => { active = false; };
   }, []);
   const load = useCallback(async (next?: string) => {
-    if (next && busy.current) return;
     controller.current?.abort();
     const abort = new AbortController();
     controller.current = abort;
     const current = ++generation.current;
-    busy.current = true; setLoading(true); setError(null);
+    setLoading(true); setError(null);
     if (!next) { setRows([]); setCursor(null); }
     try {
       if (resultsOnly) {
-        // 报告按岗位合并；一次取前 100 条，更多记录由底部显式继续加载，
-        // 避免第 101 条以后静默消失，也不与组内“查看 N 次”争夺同一件事。
+        // 报告按岗位合并；一次取前 100 条，剩余记录自动续载直到取完。
         const page = await fetchResultCatalog({
           query: appliedQuery, status, roleId,
           taskKind: taskKind as CatalogItem["task_kind"] | "",
@@ -136,7 +133,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           const items = next ? [...previous, ...page.items] : page.items;
           return [...new Map(items.map((item) => [item.task_id, item])).values()];
         });
-        setCursor(page.next_cursor);
+        setCursor(page.next_cursor && page.next_cursor !== next ? page.next_cursor : null);
       } else {
         const page = await fetchTaskCatalog({
           resultsOnly, query: appliedQuery, status, roleId,
@@ -149,15 +146,20 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           const items = next ? [...previous, ...page.items] : page.items;
           return [...new Map(items.map((item) => [item.task_id, item])).values()];
         });
-        setCursor(page.next_cursor);
+        setCursor(page.next_cursor && page.next_cursor !== next ? page.next_cursor : null);
       }
     } catch {
       if (current === generation.current && !abort.signal.aborted) setError("暂时无法读取记录，请检查连接后重试。");
     } finally {
-      if (current === generation.current) { setLoading(false); busy.current = false; }
+      if (current === generation.current) setLoading(false);
     }
   }, [resultsOnly, appliedQuery, status, roleId, taskKind, deliverable, dateFrom, dateTo, timezone]);
   useEffect(() => { void load(); return () => { ++generation.current; controller.current?.abort(); }; }, [load]);
+
+  useEffect(() => {
+    if (!cursor || loading || error) return;
+    void load(cursor);
+  }, [cursor, loading, error, load]);
   function updateFilters(changes: Partial<TaskCatalogFilters>) {
     const current = parseTaskCatalogFilters(new URLSearchParams(window.location.search), resultsOnly);
     window.history.replaceState(null, "", taskCatalogHref(resultsOnly, { ...current, ...changes }));
@@ -407,16 +409,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           })() : null}
           </li>;
         })}</ul> : null}
-        {resultsOnly && cursor ? <div className="px-5 pt-2">
-          <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => void load(cursor)}>
-            {loading ? "正在加载…" : "加载更早的报告"}
-          </button>
-        </div> : null}
-        {!resultsOnly && cursor ? <div className="px-5 pt-2">
-          <button type="button" className="w-full cursor-pointer border-0 bg-transparent py-2 text-12 font-(--weight-control) text-action hover:underline disabled:cursor-not-allowed disabled:text-ink-muted" disabled={loading} onClick={() => void load(cursor)}>
-            {loading ? "正在加载…" : "加载更早的记录"}
-          </button>
-        </div> : null}
+        {cursor && loading && rows.length ? <p className="m-0 px-5 py-2 text-12 text-ink-muted" role="status">正在加载更早的记录…</p> : null}
       </Surface>
       {resultsOnly && pendingRoles.length ? (
         <div className="mt-4 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 px-1">

@@ -99,7 +99,7 @@ export async function fetchTaskCatalog({ resultsOnly = false, limit = 20, cursor
   return data as CatalogPage;
 }
 
-// 报告按岗位合并版本；首屏一次取 100 条，更多记录由底部显式继续加载。
+// 报告按岗位合并版本；首屏一次取 100 条，剩余记录由页面自动续载。
 export function fetchResultCatalog(options: Parameters<typeof fetchTaskCatalog>[0] = {}): Promise<CatalogPage> {
   return fetchTaskCatalog({ ...options, limit: 100, resultsOnly: true });
 }

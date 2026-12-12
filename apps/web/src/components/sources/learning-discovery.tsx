@@ -28,7 +28,7 @@ const LINK_ACTION = "inline-flex min-h-(--touch-min) items-center";
 const RESOURCE_ITEM = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-2 border-b border-line-quiet py-3.5 last:border-b-0 max-md:grid-cols-1";
 const RESOURCE_BODY = "min-w-0 flex-1";
 const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
-const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-2 max-md:justify-start";
+const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 max-md:justify-start";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 function cleanText(value: string): string {
@@ -320,11 +320,10 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
           : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
       </EmptyState> : <ul className="m-0 list-none p-0">
         {visibleItems.map((item) => <li key={item.url} className={RESOURCE_ITEM}><div className={RESOURCE_BODY}>
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className={RESOURCE_TITLE}>{cleanText(item.title)}</a>
+          <button type="button" className={RESOURCE_TITLE + " cursor-pointer border-0 bg-transparent p-0 text-left"} onClick={() => void showPreview(item)}>{cleanText(item.title)}</button>
           <p className="m-0 mt-1 line-clamp-2 max-w-[68ch] text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{cleanText(item.description) || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="mt-1 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
         </div><div className={RESOURCE_ACTIONS}>
-          <Button variant="secondary" size="sm" type="button" aria-label={`预览资料 ${item.title}`} onClick={() => void showPreview(item)}>预览</Button>
           <Button variant={item.saved ? "secondary" : "default"} size="sm" type="button" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
             {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "收藏"}</Button>
           <Button variant="quiet" size="sm" type="button" disabled={saving !== null || dismissing !== null}

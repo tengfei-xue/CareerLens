@@ -68,7 +68,7 @@ export default function TaskControls({ status, onRefresh, resumeAvailable = fals
         : attempt?.version === status.version ? attempt.message
           : "暂停或取消会保留已有记录；已发出的外部请求可能仍在处理。"}</p>
     <dialog ref={dialog} className="w-[min(520px,calc(100%-32px))] max-h-[calc(100dvh-32px)] m-auto p-6 rounded-card border border-line bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(12,32,27,0.38)]" aria-labelledby="task-control-title" onCancel={() => setChoice(null)} onClose={() => setChoice(null)}>
-      <h2 id="task-control-title" className="mb-3 text-20 leading-[1.4]">{choice?.action === "resume" ? "继续这项任务？" : choice?.action === "close" ? "结束这次准备？" : choice?.action === "pause" ? "暂停这项任务？" : "取消这项任务？"}</h2>
+      <h2 id="task-control-title" className="m-0 mb-3 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">{choice?.action === "resume" ? "继续这项任务？" : choice?.action === "close" ? "结束这次准备？" : choice?.action === "pause" ? "暂停这项任务？" : "取消这项任务？"}</h2>
       <p className="m-0 text-14 leading-[1.7] text-ink-secondary">{choice?.action === "resume" ? "系统会从已保存的进度继续本次执行，保留原任务与记录。提交后请以更新后的任务状态为准。" : choice?.action === "close" ? "这次分析结果没有返回，无法再生成报告。结束后任务标记为未完成，记录与费用凭据保留，不会再次调用模型。" : <>{choice?.action === "pause" ? "系统会在安全位置暂停，并保留已完成的记录。" : "系统会请求停止本次执行，保留已有记录。取消后不会自动重新执行。"} 已发出的外部请求可能继续处理，请以更新后的任务状态为准。</>}</p>
       {choice && choice.version !== status.version ? <p role="alert">任务状态已更新，请关闭后重新选择操作。</p> : null}
       <div className="mt-6 flex flex-wrap justify-end gap-3">

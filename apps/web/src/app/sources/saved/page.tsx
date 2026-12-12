@@ -275,7 +275,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
         </EmptyState></div> : <div className="mx-auto w-full max-w-[52ch] py-10">
-          <h2 className="m-0 text-18 leading-[1.35] font-(--weight-section) tracking-[-0.015em] text-ink">还没有收藏的资料</h2>
+          <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">还没有收藏的资料</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
@@ -302,7 +302,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       {draft ? <form id="saved-resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         {error ? <ErrorNotice title="资料尚未保存">{error}</ErrorNotice> : null}
         {conflict ? <section className="my-5 rounded-control border border-line bg-surface-soft p-4 [&>p]:text-13 [&>p]:leading-[1.55] [&>p]:text-ink-secondary" aria-label="版本冲突恢复">
-          <h3 className="m-0 mb-2 text-16">这份资料已在别处更新</h3>
+          <h3 className="m-0 mb-2 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">这份资料已在别处更新</h3>
           <p>你的草稿保留在编辑框中。先核对最新已保存版本，再选择如何继续。</p>
           {conflictLoading ? <p role="status">正在读取最新版本…</p> : null}
           {conflictLoadError ? <p role="alert" className="m-0 text-13 leading-[1.55] text-ink-secondary">{conflictLoadError} <Button variant="link" type="button" onClick={() => void readConflictVersion(draft.id)}>重试读取</Button></p> : null}

@@ -95,10 +95,10 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
     <div className={FLOW}>
       <header className="flex min-w-0 flex-wrap items-start justify-between gap-6 max-md:items-start">
         <div>
-          <h1 className="m-0 text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em] [overflow-wrap:anywhere] max-md:text-20">本次任务的引用与原文</h1>
+          <h1 className="m-0 [overflow-wrap:anywhere] max-md:text-20 text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em]">本次任务的引用与原文</h1>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
-          {report ? <span className="text-12 tabular-nums text-ink-muted">{groups.length} 个来源 · {totalChunks} 处引用</span> : null}
+          {report && groups.length ? <span className="text-12 tabular-nums text-ink-muted">{groups.length} 个来源 · {totalChunks} 处引用</span> : null}
           <Button variant="secondary" asChild className="max-md:w-full"><Link href={`/research/${validId}/report`}>返回报告</Link></Button>
         </div>
       </header>
@@ -108,7 +108,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
       <div className="flex min-w-0 flex-col gap-5">
       {report && !busy && !groups.length ? (
-        <EmptyState level={2} title="这次任务没有可用引用">
+        <EmptyState level={3} title="没有可用引用">
           这份报告没有绑定来源片段，因此无法给出可核对的原文。
         </EmptyState>
       ) : null}

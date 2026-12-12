@@ -109,7 +109,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         const pending = pendingMessage(taskStatus);
         return (
           <section className="mx-auto w-full max-w-[52ch] rounded-card bg-paper px-6 py-10 text-center" aria-label="报告尚未生成">
-            <h1 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">{pending.title}</h1>
+            <h1 className="m-0 text-ink text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em]">{pending.title}</h1>
             <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">{pending.detail}</p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
               <Button asChild><Link href={`/research/${validId}${pending.actionHref}`}>{pending.actionLabel}</Link></Button>

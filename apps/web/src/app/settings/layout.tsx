@@ -18,9 +18,9 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
       <header className="min-w-0">
         <div className="pb-3">
           {isOverview ? (
-            <h1 className="m-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em]">{title}</h1>
+            <h1 className="m-0 text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em]">{title}</h1>
           ) : (
-            <h1 className="sr-only">{title}</h1>
+            <h1 className="sr-only text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em]">{title}</h1>
           )}
         </div>
         <SettingsNav />

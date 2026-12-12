@@ -87,10 +87,10 @@ export default function RolePreparationPage() {
   const focus = (comparison?.requirements ?? []).flatMap((item) => {
     const decision = decisions.get(item.line);
     if (decision?.status === "has_experience") return [];
-    if (decision?.status === "no_experience") return [{ line: item.line, text: item.text, action: "优先练习" }];
+    if (decision?.status === "no_experience") return [{ line: item.line, text: item.text, action: "建议优先练习" }];
     const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name);
-    if (unmentioned?.length) return [{ line: item.line, text: unmentioned.join("、"), action: "核对经历" }];
-    if (item.status === "not_mentioned") return [{ line: item.line, text: item.text, action: "补充经历" }];
+    if (unmentioned?.length) return [{ line: item.line, text: unmentioned.join("、"), action: "还需核对" }];
+    if (item.status === "not_mentioned") return [{ line: item.line, text: item.text, action: "还需补充" }];
     return [];
   }).slice(0, 3);
 
@@ -208,7 +208,7 @@ export default function RolePreparationPage() {
         </Surface>
         {focus.length ? <Panel title="还需要补充" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
-          <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.action}「{item.text}」</li>)}</ul>
+          <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.action}：{item.text}</li>)}</ul>
           </div>
         </Panel> : null}
         </aside>
@@ -349,7 +349,7 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
       </div>)}
     </dl>
     {selectedLine && selectedSourceText ? <section className="[overflow-wrap:anywhere]" aria-label="当前岗位要求原文">
-      <h3 className="m-0 mb-2 text-16 text-ink">当前定位</h3>
+      <h3 className="m-0 mb-2 text-ink text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">当前定位</h3>
       <p className="m-0 mb-3 leading-[1.6] text-ink-secondary">{requirementText}</p>
       <ol className="m-0 grid gap-2 list-none p-0" start={selectedLine}>
         <li className="grid grid-cols-[86px_minmax(0,1fr)] gap-2 rounded-control bg-action-tint px-2 py-2" data-source-line={selectedLine}>
@@ -359,7 +359,7 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
       </ol>
     </section> : null}
     <section className="mt-6 [overflow-wrap:anywhere]" aria-label="完整岗位原文">
-      <h3 className="m-0 mb-2 text-16 text-ink">完整岗位原文</h3>
+      <h3 className="m-0 mb-2 text-ink text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">完整岗位原文</h3>
       <ol className="m-0 grid gap-2 list-none p-0">
         {sourceLines.map((line, index) => {
           const lineNumber = index + 1;

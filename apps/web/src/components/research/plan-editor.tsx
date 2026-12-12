@@ -243,7 +243,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
     return (
       <div className="grid gap-5 items-start min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] max-lg:grid-cols-1">
         <form onSubmit={submit} aria-labelledby="create-heading">
-          <h2 className="sr-only" id="create-heading">背景、岗位与来源</h2>
+          <h2 className="sr-only text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]" id="create-heading">背景、岗位与来源</h2>
           <fieldset className="flex flex-col gap-4 m-0 p-0 border-0 min-w-0" disabled={busy || memoryBusy}>
             <Panel title="研究目标">
               <TextAreaField
@@ -499,7 +499,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
           <details className={"mt-4 " + DISCLOSURE_SUMMARY}>
             <summary>你提交的背景与岗位</summary>
             <div className="grid gap-2 min-w-0">
-              <h3 className="my-4 mb-2 text-13 font-semibold first:mt-0">背景事实</h3>
+              <h3 className="my-4 mb-2 font-semibold first:mt-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">背景事实</h3>
               <ul className="flex flex-col gap-2 m-0 p-0 list-none [&_li]:p-3 [&_li]:bg-surface-row [&_li]:rounded-control [&_li]:text-ink [&_li]:text-13 [&_li]:leading-[1.6] [&_li>span+span]:ml-2 [&_blockquote]:my-2 [&_blockquote]:pl-3 [&_blockquote]:border-l [&_blockquote]:border-l-2 [&_blockquote]:border-l-line-strong [&_blockquote]:text-ink-muted [&_blockquote]:text-12">
                 {request.profile.map((fact, index) => (
                   <li key={index}>
@@ -509,7 +509,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                   </li>
                 ))}
               </ul>
-              <h3 className="my-4 mb-2 text-13 font-semibold first:mt-0">{request.job.title}</h3>
+              <h3 className="my-4 mb-2 font-semibold first:mt-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">{request.job.title}</h3>
               <pre className="m-0 p-3 max-h-[320px] overflow-auto rounded-control bg-surface-row text-ink-secondary font-ui text-12 leading-[1.65] whitespace-pre-wrap">{request.job.text}</pre>
             </div>
           </details>

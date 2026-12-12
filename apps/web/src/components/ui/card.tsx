@@ -12,7 +12,7 @@ export function CardHeader({ title, meta, action }: { title: ReactNode; meta?: R
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line-quiet px-5 py-3.5">
       <div className="flex min-w-0 items-baseline gap-2">
-        <h2 className="m-0 text-15 leading-[1.35] font-(--weight-section) tracking-[-0.01em] text-ink">{title}</h2>
+        <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">{title}</h2>
         {meta ? <span className="text-12 tabular-nums text-ink-muted">{meta}</span> : null}
       </div>
       {action ? <div className="flex flex-none items-center gap-2">{action}</div> : null}

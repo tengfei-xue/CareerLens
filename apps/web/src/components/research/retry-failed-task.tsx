@@ -5,8 +5,8 @@ import { ApiError, retryFailedTask, type ResearchStatus } from "../../lib/resear
 import { retryView } from "../../lib/task-retry-view";
 import { Button } from "../ui/shadcn";
 
-const RETRY_REGION = "flex flex-wrap items-center justify-between gap-3 p-4 rounded-control bg-surface-row [&_h3]:m-0 [&_h3]:mb-2 [&_h3]:text-16 [&_p]:m-0 [&_p]:text-ink-secondary [&>p[role=status]]:basis-full";
-const CONTROL_DIALOG = "w-[min(520px,calc(100%-32px))] max-h-[calc(100dvh-32px)] m-auto p-6 border border-line rounded-card bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(12,32,27,0.38)] [&_h2]:m-0 [&_h2]:mb-3 [&_h2]:text-20 [&_h2]:leading-[1.4] [&_p]:m-0 [&_p]:text-14 [&_p]:leading-[1.7] [&_p]:text-ink-secondary";
+const RETRY_REGION = "flex flex-wrap items-center justify-between gap-3 p-4 rounded-control bg-surface-row [&_h3]:m-0 [&_h3]:mb-2 [&_h3]:text-16 [&_h3]:font-(--weight-section) [&_h3]:leading-[1.35] [&_h3]:tracking-[-0.012em] [&_h3]:text-ink [&_p]:m-0 [&_p]:text-ink-secondary [&>p[role=status]]:basis-full";
+const CONTROL_DIALOG = "w-[min(520px,calc(100%-32px))] max-h-[calc(100dvh-32px)] m-auto p-6 border border-line rounded-card bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(12,32,27,0.38)] [&_h2]:m-0 [&_h2]:mb-3 [&_h2]:text-20 [&_h2]:leading-[1.3] [&_h2]:tracking-[-0.015em] [&_p]:m-0 [&_p]:text-14 [&_p]:leading-[1.7] [&_p]:text-ink-secondary";
 
 type RetryAttempt = { requestId: string; version: number; runId: string };
 
@@ -135,7 +135,7 @@ export default function RetryFailedTask({
   return (
     <section className={RETRY_REGION} aria-labelledby="retry-failed-task-title">
       <div>
-        <h3 id="retry-failed-task-title">从本次失败继续</h3>
+        <h3 id="retry-failed-task-title" className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">从本次失败继续</h3>
         <p>保留已确认的方案和已提交经历，以相同条件创建下一次运行。先前记录不会被覆盖。</p>
       </div>
       <Button size="sm" type="button" disabled={busy || unavailable}
@@ -147,7 +147,7 @@ export default function RetryFailedTask({
       <dialog ref={dialog} className={CONTROL_DIALOG}
         aria-labelledby="retry-dialog-title" onCancel={() => setAttempt(null)}
         onClose={() => setAttempt(null)}>
-        <h2 id="retry-dialog-title">重新执行这次准备？</h2>
+        <h2 id="retry-dialog-title" className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">重新执行这次准备？</h2>
         <p>系统将使用原方案、原预算和已提交内容创建第 {(status.generation ?? 1) + 1} 次运行。
           失败记录与已有资料会继续保留。</p>
         {attempt && (attempt.version !== status.version || attempt.runId !== status.current_run_id)

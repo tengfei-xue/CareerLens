@@ -229,7 +229,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     <div className={FLOW}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 max-md:grid-cols-1 max-md:gap-3">
         <div>
-          <h1 className="m-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em] [overflow-wrap:anywhere] max-md:text-20">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
+          <h1 className="m-0 [overflow-wrap:anywhere] max-md:text-20 text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em]">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
           {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
           {summary && !reportAvailable && !hasTaskNotice(status) ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
         </div>
@@ -271,7 +271,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
           {!terminal ? <section aria-labelledby="stage-heading" className="min-w-0 rounded-card bg-paper p-5">
             <div className="flex items-baseline justify-between gap-3 pb-1">
-              <h2 id="stage-heading" className="m-0 text-13 font-(--weight-section) text-ink">执行阶段</h2>
+              <h2 id="stage-heading" className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">执行阶段</h2>
             </div>
             <ol className="m-0 flex min-w-0 list-none flex-col p-0">
               {stages.map((stage) => {

@@ -217,7 +217,7 @@ export default function ProfilePage({ searchParams }: {
                 const list = draft?.[group.id] ?? [];
                 return <section key={group.id} className="min-w-0 border-t border-line-quiet pt-4 first:border-t-0 first:pt-0" aria-labelledby={`profile-${group.id}`}>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                    <h3 className="m-0 text-15 font-(--weight-section) text-ink" id={`profile-${group.id}`}>{group.label}</h3>
+                    <h3 className="m-0 text-ink text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]" id={`profile-${group.id}`}>{group.label}</h3>
                     <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(null, group.id)} disabled={!draft}><Icon name="plus" size={14} /> 添加{group.label}</Button>
                   </div>
                   {list.length === 0
@@ -227,7 +227,7 @@ export default function ProfilePage({ searchParams }: {
                       return <article className="group min-w-0 border-b border-line-quiet py-4 last:border-b-0" key={item.id}>
                       <div className="flex min-w-0 items-baseline justify-between gap-4">
                         <div className="min-w-0">
-                          <h4 className="m-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{item.title || "未命名经历"}</h4>
+                          <h4 className="m-0 text-ink [overflow-wrap:anywhere] text-14 font-(--weight-section) leading-[1.4]">{item.title || "未命名经历"}</h4>
                           <p className="mt-0.5 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p>
                         </div>
                         <div className="flex flex-none items-center gap-1">

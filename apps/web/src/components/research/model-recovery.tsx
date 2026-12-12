@@ -109,7 +109,7 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
   if (state && ["unsupported", "result_unknown", "not_stopped"].includes(state.reason) &&
       !pending && !error && !storageError) return null;
   return <section className="my-4" aria-label="报告发布恢复">
-    <h3>报告发布</h3>
+    <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">报告发布</h3>
     <p className="mt-2">{loading && !state ? "正在核对已保存的分析结果…" : state ? explanations[state.reason] : "恢复条件尚未读取。"}</p>
     {error ? <p role="alert">{error}</p> : null}
     {storageError ? <p role="alert">无法安全保存或读取本标签页的恢复编号，暂不可提交。请保留任务链接，并检查浏览器会话存储。</p> : null}

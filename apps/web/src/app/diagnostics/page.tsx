@@ -84,7 +84,7 @@ export default function DiagnosticsPage() {
       <div className="flex min-w-0 flex-col">
       <Surface labelledBy="diagnostics-history-heading" className="flex min-w-0 flex-col">
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
-          <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">分析记录</h2>
+          <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]" id="diagnostics-history-heading">分析记录</h2>
         </div>
         <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li className={ITEM} key={item.session_id}>
           <span className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] text-ink [overflow-wrap:anywhere]">{item.title}</span>

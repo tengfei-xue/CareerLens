@@ -207,7 +207,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} />
       <aside className="flex min-w-0 flex-col gap-4 rounded-card bg-paper p-5" aria-label="本版方案范围">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="m-0 text-13 font-(--weight-section) text-ink">本版方案范围</h2>
+          <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">本版方案范围</h2>
           <span className="text-11 text-ink-muted tabular-nums">本次时长上限 {binding.time_budget_seconds / 60} 分钟</span>
         </div>
         <ul className="m-0 list-none p-0">
@@ -248,7 +248,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       {pending ? <Surface className="border-action/30 bg-action-tint/40">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 text-15 font-(--weight-section) text-ink">确认后开始执行</h2>
+            <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">确认后开始执行</h2>
             <p className="m-0 mt-1 max-w-[70ch] text-13 leading-[1.6] text-ink-secondary">
               {unknown ? "确认结果待核实，请先重新读取。" : consent !== consentKey ? "阅读并勾选数据使用说明后，即可确认本版方案。" : "确认后才会将这项任务加入执行队列。"}
             </p>
@@ -291,7 +291,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       {answerBatches ? <details className={SOURCE_DETAILS}><summary>查看已补充的回答（{supplementalAnswerCount} 项）</summary>
         <p>确认本版方案后，下列回答会随本次请求发送给 {providerName}。</p>
         {answerBatches.map((batch) => <section key={batch.round_id}>
-          <h3>第 {batch.batch_no} 批</h3>
+          <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">第 {batch.batch_no} 批</h3>
           <ol>{batch.questions.map((q, index) => {
             const answer = batch.answers[index];
             return <li key={q.id}><strong>{q.requirement}</strong><p>{answerLabels[answer.status]}{answer.detail ? `：${answer.detail}` : ""}</p></li>;
@@ -320,9 +320,9 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         </div>}
       </Surface>
     </section> : null}
-    <dialog className="w-[min(560px,calc(100%-32px))] max-h-[calc(100dvh-48px)] m-auto p-6 border border-line rounded-card bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(22,34,29,0.38)] max-md:p-4 [&_h2]:m-0 [&_h2]:text-16 [&_h2]:font-(--weight-section) [&_p]:text-ink-secondary [&_p]:text-13 [&_p]:leading-[1.65] [&_dd]:text-ink-secondary [&_dd]:text-13 [&_dd]:leading-[1.65] [&_dl]:my-5 [&_dt]:mt-3 [&_dt]:text-ink [&_dt]:text-13 [&_dt]:font-(--weight-section) [&_dd]:mt-1 [&_dd]:mb-0" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
+    <dialog className="w-[min(560px,calc(100%-32px))] max-h-[calc(100dvh-48px)] m-auto p-6 border border-line rounded-card bg-paper text-ink shadow-float overflow-y-auto backdrop:bg-[rgba(22,34,29,0.38)] max-md:p-4 [&_h2]:m-0 [&_h2]:text-20 [&_h2]:font-(--weight-section) [&_h2]:leading-[1.3] [&_h2]:tracking-[-0.015em] [&_p]:text-ink-secondary [&_p]:text-13 [&_p]:leading-[1.65] [&_dd]:text-ink-secondary [&_dd]:text-13 [&_dd]:leading-[1.65] [&_dl]:my-5 [&_dt]:mt-3 [&_dt]:text-ink [&_dt]:text-13 [&_dt]:font-(--weight-section) [&_dd]:mt-1 [&_dd]:mb-0" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)}
       onCancel={() => setDisclosure(false)} onClick={(event) => { if (event.target === event.currentTarget) setDisclosure(false); }}>
-      <div className="flex items-center justify-between gap-3"><h2 id="preparation-data-title">本次任务的数据使用说明</h2><Button variant="icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></Button></div>
+      <div className="flex items-center justify-between gap-3"><h2 id="preparation-data-title" className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">本次任务的数据使用说明</h2><Button variant="icon" aria-label="关闭说明" onClick={() => setDisclosure(false)} autoFocus><Icon name="close" /></Button></div>
       <p>{modelConsent ? "用于结合你的个人背景和目标岗位，生成所选的准备建议。" : "用于对照岗位要求、检索已发布资料，并生成所选的准备提纲与练习提示。"}</p>
       <dl><dt>使用的数据</dt><dd>本版方案中已保存的岗位描述、个人背景片段{experienceFollowupCount ? `、${experienceFollowupCount} 条经历补充` : ""}{memory.length ? `、本次选用的 ${memory.length} 条经历` : ""}、准备问题和选定的公开资料。</dd>
         <dt>处理方式</dt><dd>{modelConsent ? <>上述个人背景{memory.length ? "、选用的经历" : ""}、岗位描述、准备问题{hasSupplementalAnswers ? "、本次补充回答" : ""}及选定资料的摘录将发送至 {providerName}（{modelConsent.processing.model}）处理。最多调用模型 {modelConsent.limits.request_limit} 次，输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。</> : "当前流程在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。此次确认不包含外部模型处理授权。"}</dd>

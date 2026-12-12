@@ -60,7 +60,7 @@ export default function AccessAuditWorkspace() {
         <div className="flex items-center justify-between gap-3 border-t border-line-quiet px-5 py-4 text-13 text-ink-secondary max-md:flex-wrap"><span>第 {page + 1} 页 · 本页 {data.items.length} 条</span><div className="flex gap-2"><Button type="button" variant="secondary" disabled={!page || loading} onClick={() => void load(page - 1, cursors.current[page - 1])}>上一页</Button><Button type="button" variant="secondary" disabled={!data.next_cursor || loading} onClick={() => { if (data.next_cursor) { cursors.current[page + 1] = data.next_cursor; void load(page + 1, data.next_cursor); } }}>下一页</Button></div></div>
       </Panel>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-2 pt-4">
-          <h3 className="m-0 text-14 font-(--weight-section) text-ink">记录范围</h3>
+          <h3 className="m-0 text-ink text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">记录范围</h3>
           <p className="m-0 max-w-[62ch] text-13 leading-(--line-prose) text-ink-secondary">仅记录功能启用后的访问，不补造历史。已失效身份、跨站请求与数据库不可用时的请求不在此列表中。</p>
         </div>
       </> : null}

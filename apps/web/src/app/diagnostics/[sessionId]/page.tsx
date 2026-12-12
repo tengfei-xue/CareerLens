@@ -48,9 +48,9 @@ const categoryLabels: Record<string, string> = {
 };
 const priorities = ["required", "preferred", "responsibility", "constraint", "unspecified"];
 const stateLabels = {
-  draft: { label: "待审阅", tone: "amber" },
-  reviewed: { label: "已审阅，待确认", tone: "amber" },
-  confirmed: { label: "已确认，待执行", tone: "blue" },
+  draft: { label: "正在整理", tone: "amber" },
+  reviewed: { label: "已整理，待你确认", tone: "amber" },
+  confirmed: { label: "已确认，可以开始", tone: "blue" },
   executed: { label: "分析完成", tone: "green" },
 } as const;
 const priorityLabels: Record<string, string> = {
@@ -230,9 +230,9 @@ export default function DiagnosticSessionPage() {
       </Panel>
       <details className={"mt-4 " + DISCLOSURE}>
         <summary>查看本次使用的材料</summary>
-        <h3>个人经历与技能</h3>
+        <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">个人经历与技能</h3>
         <ul>{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.statement}</li>)}</ul>
-        <h3>岗位描述</h3>
+        <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">岗位描述</h3>
         <pre className={PLAN_TEXT}>{result.snapshot.request.job.text}</pre>
       </details>
     </>}

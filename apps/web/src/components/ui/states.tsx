@@ -7,8 +7,8 @@ export function EmptyState({ title, children, actions, level = 3 }: { title: Rea
     <div className="flex min-w-0 items-start gap-4 py-5 max-md:flex-col max-md:gap-3">
       <div className="grid min-w-0 flex-1 gap-1">
         {level === 2
-          ? <h2 className="m-0 text-14 font-(--weight-section) text-ink">{title}</h2>
-          : <h3 className="m-0 text-14 font-(--weight-section) text-ink">{title}</h3>}
+          ? <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">{title}</h2>
+          : <h3 className="m-0 text-ink text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">{title}</h3>}
         {children ? <p className="m-0 max-w-[64ch] text-13 leading-[1.6] text-ink-secondary">{children}</p> : null}
       </div>
       {actions ? <div className="flex flex-none flex-wrap items-center gap-2 max-md:w-full max-md:items-stretch">{actions}</div> : null}

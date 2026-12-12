@@ -239,7 +239,7 @@ export default function PrivacyAuthorizationList() {
       {groups.map((group) => <li className="border-t border-line-quiet py-5 first:border-t-0 first:pt-1" key={group.key}>
         <div className="flex items-start justify-between gap-4 max-[720px]:flex-col max-[720px]:items-stretch">
           <div className="min-w-0">
-            <h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{PROVIDER_LABELS[group.provider] ?? group.provider} · {group.model}</h3>
+            <h3 className="m-0 [overflow-wrap:anywhere] text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">{PROVIDER_LABELS[group.provider] ?? group.provider} · {group.model}</h3>
             <p className="mt-1 mb-0 text-13 leading-(--line-prose) text-ink-secondary">{PURPOSE_LABELS[group.purpose] ?? group.purpose}</p>
           </div>
           <div className="flex flex-none items-center gap-3">

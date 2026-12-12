@@ -280,7 +280,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
 
         <aside className="flex min-w-0 flex-col gap-2 rounded-card bg-paper p-5" aria-labelledby="setup-focus-heading">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="m-0 text-13 font-(--weight-section) text-ink" id="setup-focus-heading">本次准备重点</h2>
+          <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]" id="setup-focus-heading">本次准备重点</h2>
           <span className="text-11 tabular-nums text-ink-muted">{focus.length} 条</span>
         </div>
         <ul className="m-0 grid list-none gap-0 p-0">

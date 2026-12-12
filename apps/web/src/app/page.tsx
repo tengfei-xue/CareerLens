@@ -213,7 +213,7 @@ export default function OverviewPage() {
           <div className="grid gap-5 px-6 py-7">
             <div className="min-w-0 max-w-[52ch]">
               <p className="m-0 text-12 font-(--weight-control) tracking-[0.04em] text-ink-muted">下一步</p>
-              <h2 id="setup-title" className="m-0 mt-1.5 text-24 leading-[1.25] font-(--weight-title) tracking-[-0.02em] text-ink">{setupTarget.title}</h2>
+              <h2 id="setup-title" className="m-0 mt-1.5 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">{setupTarget.title}</h2>
               <p className="mt-2 mb-0 text-14 leading-[1.65] text-ink-secondary">{setupTarget.note}</p>
             </div>
             <div>
@@ -228,7 +228,7 @@ export default function OverviewPage() {
           {waitingGroups.length ? (
             <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="waiting-title">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-2">
-                <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-16 font-(--weight-section) text-ink">
+                <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">
                   现在需要你处理
                   <span className="text-12 font-normal tabular-nums text-ink-muted">{waitingGroups.length} 项</span>
                 </h2>
@@ -260,7 +260,7 @@ export default function OverviewPage() {
           <section className="min-w-0 overflow-hidden rounded-card bg-paper">
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 pb-2">
               <div className="min-w-0">
-                <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">练习安排</h2>
+                <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">练习安排</h2>
                 <p className="mt-1 mb-0 text-13 leading-[1.6] tabular-nums text-ink-secondary">{practiceNote}</p>
               </div>
               <Button asChild className="flex-none"><Link href={practiceAction.href}>{practiceAction.label}</Link></Button>
@@ -296,7 +296,7 @@ export default function OverviewPage() {
           <aside className="flex min-w-0 flex-col gap-6">
             <section className="min-w-0 rounded-card bg-paper p-4" aria-labelledby="recent-reports-title">
               <div className="flex items-baseline justify-between gap-4 pb-1.5">
-                <h2 id="recent-reports-title" className="m-0 text-16 font-(--weight-section) text-ink">最近生成的报告</h2>
+                <h2 id="recent-reports-title" className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">最近生成的报告</h2>
                 <Link className={quietLink} href="/results">全部报告</Link>
               </div>
               {resultGroups.length ? (

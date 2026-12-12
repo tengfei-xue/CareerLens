@@ -95,7 +95,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
                   <div key={item.name} className="flex w-full items-start gap-3 border-t border-line-quiet px-5 py-4 first:border-t-0">
                     <Icon name="warning" size={19} className="mt-1 flex-none text-warning" />
                     <div>
-                      <h3 className="m-0 text-14">{item.name}<span className="ml-3 text-warning tabular-nums">{item.count}</span></h3>
+                      <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">{item.name}<span className="ml-3 text-warning tabular-nums">{item.count}</span></h3>
                       <p className="mx-0 mt-1 mb-0 text-13 text-ink-secondary">{item.note}</p>
                     </div>
                   </div>
@@ -172,7 +172,7 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
       </div>
     </> : null}
     <dialog ref={dialog} className="w-[min(520px,calc(100%-32px))] rounded-card border border-line bg-paper p-6 text-ink shadow-(--shadow-float) [&::backdrop]:bg-black/35" aria-labelledby="admin-inspection-title" onClose={() => setDetail(null)}>
-      <div className="flex items-center justify-between gap-3"><h2 className="m-0 text-20" id="admin-inspection-title">{detail?.title}</h2><Button variant="icon" size="icon" type="button" aria-label="关闭检查说明" onClick={() => dialog.current?.close()}><Icon name="close" /></Button></div>
+      <div className="flex items-center justify-between gap-3"><h2 className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]" id="admin-inspection-title">{detail?.title}</h2><Button variant="icon" size="icon" type="button" aria-label="关闭检查说明" onClick={() => dialog.current?.close()}><Icon name="close" /></Button></div>
       <p className="mt-5 mb-6 leading-[1.8]">{detail?.body}</p><Button variant="secondary" type="button" onClick={() => dialog.current?.close()}>知道了</Button>
     </dialog>
     </div>

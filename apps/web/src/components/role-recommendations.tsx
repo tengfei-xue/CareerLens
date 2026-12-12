@@ -74,9 +74,9 @@ function RecommendationComparison({ item }: { item: JobPostingRecommendation }) 
     return () => controller.abort();
   }, [item, retry]);
 
-  return <div className="text-14 leading-[1.65] [overflow-wrap:anywhere] [&_p]:text-ink-secondary [&_h3]:mt-6 [&_h3]:text-16">
+  return <div className="text-14 leading-[1.65] [overflow-wrap:anywhere] [&_p]:text-ink-secondary [&_h3]:mt-6 [&_h3]:text-16 [&_h3]:font-(--weight-section) [&_h3]:leading-[1.35] [&_h3]:tracking-[-0.012em] [&_h3]:text-ink">
     <Button variant="link" asChild><a href={item.source_url} target="_blank" rel="noreferrer">查看牛客招聘原页 ↗</a></Button>
-    <h3>岗位要求与简历经历</h3>
+    <h3 className="text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">岗位要求与简历经历</h3>
     {error ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<Button variant="secondary" type="button" onClick={() => setRetry((value) => value + 1)}>重试</Button>}>{error}</ErrorNotice> :
       !result ? <p role="status">正在对照个人背景…</p> :
       result.profile_revision === 0 ? <EmptyState title="先完善个人背景" actions={<Button variant="secondary" asChild><Link href="/profile">前往个人背景</Link></Button>}>填写经历后可查看岗位要求与经历的对照。</EmptyState> :
@@ -93,9 +93,9 @@ function RecommendationComparison({ item }: { item: JobPostingRecommendation }) 
       </>}
     <details>
       <summary>查看岗位原文</summary>
-      <h3>任职要求</h3>
+      <h3 className="text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">任职要求</h3>
       <p className="whitespace-pre-wrap">{item.requirements}</p>
-      {item.duties ? <><h3>岗位职责</h3><p className="whitespace-pre-wrap">{item.duties}</p></> : null}
+      {item.duties ? <><h3 className="text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">岗位职责</h3><p className="whitespace-pre-wrap">{item.duties}</p></> : null}
     </details>
   </div>;
 }
@@ -392,7 +392,7 @@ export default function RoleRecommendations({
     </Surface> : intent?.status === "insufficient" ? <Surface labelledBy="job-intent-insufficient-title">
       <div className="grid gap-6 py-7">
         <div className="max-w-[560px]">
-          <h2 className="m-0 text-18 leading-[1.3] font-(--weight-title) tracking-[-0.01em] text-ink" id="job-intent-insufficient-title">还不能可靠判断求职方向</h2>
+          <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]" id="job-intent-insufficient-title">还不能可靠判断求职方向</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">依据不足时系统不会猜测方向，也不会提前发起岗位推荐。先补齐下面两项，再回到这里确认。</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
             <Button asChild><Link href="/profile">完善个人背景</Link></Button>

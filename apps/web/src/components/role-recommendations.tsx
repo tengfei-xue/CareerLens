@@ -281,12 +281,22 @@ export default function RoleRecommendations({
     setConfirming(false);
   }
 
-  async function checkProgressNow() {
-    const runId = nowcoder?.latest_run?.id;
-    if (!runId || checkingOnce) return;
+  // 同一个按钮承担两件事：有进行中的查找就立刻核对一次，没有就重新发起查找。
+  // 这样按钮不会出现“当前状态点下去没反应”的情况。
+  async function refreshDiscovery() {
+    if (checkingOnce || nowcoderLoading) return;
+    const latestRun = nowcoder?.latest_run ?? null;
+    const running = latestRun !== null && ["queued", "running"].includes(latestRun.status);
+    if (!running || !latestRun.id) {
+      setNowcoderError(null);
+      setNowcoder((current) => current ? { ...current, latest_run: null } : current);
+      setCheckedAt(null);
+      setNowcoderRefresh((value) => value + 1);
+      return;
+    }
     setCheckingOnce(true);
     try {
-      const run = await fetchJobDiscoveryRun(runId);
+      const run = await fetchJobDiscoveryRun(latestRun.id);
       setNowcoder((current) => current ? { ...current, latest_run: run } : current);
       setCheckedAt(new Date());
       if (!["queued", "running"].includes(run.status)) {
@@ -406,14 +416,8 @@ export default function RoleRecommendations({
       <SurfaceHead id="nowcoder-recommendations-title" title="牛客公开岗位"
         note={target ? undefined : "确认求职方向后自动查找公开岗位。"}
         action={
-          <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || checkingOnce} onClick={() => {
-            if (currentRunActive) { void checkProgressNow(); return; }
-            setNowcoderError(null);
-            setNowcoder((current) => current ? { ...current, latest_run: null } : current);
-            setCheckedAt(null);
-            setNowcoderRefresh((value) => value + 1);
-          }}>
-            {checkingOnce ? "正在核对…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
+          <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || checkingOnce} onClick={() => void refreshDiscovery()}>
+            {checkingOnce ? "正在核对…" : nowcoderLoading ? "正在查找…" : "查找岗位"}
           </Button>
         } />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">

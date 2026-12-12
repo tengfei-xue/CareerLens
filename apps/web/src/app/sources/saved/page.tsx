@@ -231,7 +231,6 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
 
   return <div className="flex flex-1 flex-col gap-4 *:min-w-0">
     <PageHeader title="我的收藏" className="mb-1"
-      stats={[{ label: "共", value: page ? page.total : "—", hint: "项" }]}
       actions={<>
         <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
         {page && page.items.length > 1 ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
@@ -282,10 +281,14 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
             <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
           </div>
         </div>) : null}
-        {page && (offset > 0 || page.total > page.limit) ? <div className="flex flex-wrap items-center gap-3 pt-4">
-          <span className="mr-auto text-12 text-ink-muted">共 {page.total} 项 · 第 {Math.floor(offset / page.limit) + 1} 页</span>
-          <Button variant="secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</Button>
-          <Button variant="secondary" type="button" disabled={loading || offset + page.limit >= page.total || offset + page.limit > 10000} onClick={() => setOffset(offset + page.limit)}>下一页</Button>
+        {page && page.total > 0 ? <div className="flex flex-wrap items-center gap-3 pt-4">
+          <span className="mr-auto text-12 tabular-nums text-ink-muted">
+            共 {page.total} 项{offset > 0 || page.total > page.limit ? ` · 第 ${Math.floor(offset / page.limit) + 1} 页` : ""}
+          </span>
+          {offset > 0 || page.total > page.limit ? <>
+            <Button variant="secondary" type="button" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - page.limit))}>上一页</Button>
+            <Button variant="secondary" type="button" disabled={loading || offset + page.limit >= page.total || offset + page.limit > 10000} onClick={() => setOffset(offset + page.limit)}>下一页</Button>
+          </> : null}
         </div> : null}
       </div>
     </Surface>

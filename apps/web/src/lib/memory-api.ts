@@ -33,6 +33,30 @@ export type MemorySuggestion = { id: string; statement: string } & (
 export type MemorySuggestions = { profile_revision: number; suggestions: MemorySuggestion[] };
 export type MemoryReuse = { enabled: boolean; revision: number };
 
+const LEARNING_PREFIX = /^学习经历[：:]\s*/;
+const DEGREE = /(?:本科|专科|大专|硕士|博士|研究生|学士|高中|中专)/g;
+const YEAR = /(?:19|20)\d{2}(?:[./年-]\d{1,2}(?:月)?)?/g;
+
+export function memoryStatement(item: Pick<MemoryFact, "statement" | "provenance_kind">): string {
+  if (item.provenance_kind !== "profile_learning") return item.statement;
+  const text = item.statement.replace(LEARNING_PREFIX, "");
+  const [head, ...rest] = text.split("。");
+  if (!rest.length) return text;
+  const match = /^(.+?)(?:（(.+)）)?$/.exec(head);
+  const title = match?.[1] ?? head;
+  const organization = match?.[2] ?? "";
+  const [first, ...tail] = rest;
+  let remainder = first;
+  if (organization) remainder = remainder.split(organization).join("");
+  for (const part of title.replace(DEGREE, "").split(/\s+/)) {
+    if (part) remainder = remainder.split(part).join("");
+  }
+  remainder = remainder.replace(DEGREE, "").replace(YEAR, "").replace(/[\s\-–—|｜·:：,，./]+/g, "");
+  if (remainder) return text;
+  const kept = tail.join("。").trim();
+  return kept ? `${head}。${kept}` : head;
+}
+
 export class MemoryApiError extends Error {
   readonly status: number;
   constructor(status: number) {

@@ -60,6 +60,33 @@ def _split_legacy_education(entry):
     return organization, title
 
 
+_DEGREE = re.compile(r"(?:本科|专科|大专|硕士|博士|研究生|学士|高中|中专)")
+_YEAR = re.compile(r"(?:19|20)\d{2}(?:[./年-]\d{1,2}(?:月)?)?")
+
+
+def _without_repeated_learning_header(organization, title, period, description):
+    """Drop a description's leading school/major/period line.
+
+    Imported resumes often repeat the education header as the first description
+    line (for example "杭州电子科技大学-软件工程 2016.09-2020.06 本科").
+    The heading already prints those fields, so keep only the remaining text.
+    """
+    first, _, rest = description.partition("\n")
+    remainder = first
+    if organization:
+        remainder = remainder.replace(organization, "")
+    for part in re.split(r"\s+", _DEGREE.sub("", title)):
+        if part:
+            remainder = remainder.replace(part, "")
+    if period:
+        remainder = remainder.replace(period, "")
+    remainder = _YEAR.sub("", _DEGREE.sub("", remainder))
+    remainder = re.sub(r"[\s\-–—|｜·:：,，./]+", "", remainder)
+    if remainder:
+        return description
+    return rest.strip()
+
+
 def _statements(content):
     basics = content.get("basics")
     target = _nonblank(basics.get("target")) if isinstance(basics, dict) else ""
@@ -83,9 +110,17 @@ def _statements(content):
             )
             description = _nonblank(entry.get("description"))
             if title and description:
-                description = _without_repeated_title(raw_title, description)
+                if key == "learning":
+                    description = _without_repeated_learning_header(
+                        organization, title, _nonblank(entry.get("period")), description
+                    )
+                else:
+                    description = _without_repeated_title(raw_title, description)
                 heading = f"{title}（{organization}）" if key == "learning" and organization else title
-                yield source, f"{label}：{heading}。{description}"
+                yield source, (
+                    f"{label}：{heading}。{description}" if description
+                    else f"{label}：{heading}"
+                )
 
 
 def profile_suggestions(identity: WorkspaceContext, content: dict | None) -> list[dict]:

@@ -12,7 +12,7 @@ import { Button } from "../../components/ui/shadcn";
 import { ListRow, RowActions } from "../../components/ui/list-row";
 import {
   acceptMemorySuggestion, correctMemory, deleteMemory, dismissMemorySuggestion, fetchMemory, fetchMemorySuggestions,
-  invalidateMemory, saveMemory, fetchMemoryReuse, saveMemoryReuse, MemoryApiError,
+  invalidateMemory, saveMemory, fetchMemoryReuse, saveMemoryReuse, memoryStatement, MemoryApiError,
   type MemoryContent, type MemoryFact, type MemoryReuse, type MemorySuggestion, type MemorySuggestions,
 } from "../../lib/memory-api";
 
@@ -48,9 +48,10 @@ function shortDate(value: string) {
 }
 
 function displayStatement(item: MemoryFact) {
-  return item.provenance_kind === "user_entered" || item.provenance_kind === "task_answer"
-    ? item.statement
-    : item.statement.replace(/^(工作经历|项目经历|学习经历|教育经历|求职方向)[：:]\s*/, "");
+  if (item.provenance_kind === "user_entered" || item.provenance_kind === "task_answer") {
+    return item.statement;
+  }
+  return memoryStatement(item).replace(/^(工作经历|项目经历|学习经历|教育经历|求职方向)[：:]\s*/, "");
 }
 
 function factState(item: MemoryFact) {

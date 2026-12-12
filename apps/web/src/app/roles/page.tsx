@@ -435,15 +435,14 @@ function RolesWorkspace() {
             <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
               {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : displayedTarget || (jobIntent?.status === "suggested" ? "待确认" : "未设置")}
             </span>
-            {jobIntent?.status === "confirmed" && !directionEditing ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); }}>更改</Button> : null}
           </div>
           <div className="flex min-w-0 items-baseline gap-2.5">
             <span className="flex-none text-12 text-ink-muted">想去的城市</span>
             <span className="min-w-0 text-15 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">
               {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : jobCity || "不限城市"}
             </span>
-            {!cityEditing ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setCityDraft(citySelection); setCityEditing(true); setDirectionEditing(false); setCityError(null); }}>更改</Button> : null}
           </div>
+          {!directionEditing && !cityEditing ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); setCityError(null); }}>更改求职偏好</Button> : null}
         </div>
         {directionEditing ? (
           <form className={PICK_PANEL} onSubmit={(event) => { event.preventDefault(); void saveDirectionChoice(); }}>
@@ -459,6 +458,7 @@ function RolesWorkspace() {
             </div>
             <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={!directionDraft.length || saving}>{saving ? "保存中…" : "保存并查找岗位"}</Button>
+              <Button size="sm" variant="link" type="button" disabled={saving} onClick={() => { setCityDraft(citySelection); setCityEditing(true); setDirectionEditing(false); setCityError(null); }}>更改意向城市</Button>
               <Button size="sm" variant="quiet" type="button" disabled={saving} onClick={() => setDirectionEditing(false)}>取消</Button>
               <span className="text-12 text-ink-muted">可多选；保存后按这些方向重新查找岗位。</span>
             </div>
@@ -483,6 +483,7 @@ function RolesWorkspace() {
             </div>
             <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={citySaving}>{citySaving ? "保存中…" : "保存"}</Button>
+              <Button size="sm" variant="link" type="button" disabled={citySaving} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); }}>更改求职方向</Button>
               <Button size="sm" variant="quiet" type="button" disabled={citySaving} onClick={() => { setCityEditing(false); setCityError(null); }}>取消</Button>
               {cityError ? <span className="text-12 text-danger" role="alert">{cityError}</span> : null}
             </div>

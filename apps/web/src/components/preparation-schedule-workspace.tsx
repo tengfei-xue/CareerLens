@@ -954,17 +954,13 @@ export default function PreparationScheduleWorkspace() {
                           </div>
                         </div>
                         ) : (
-                        <div className="flex min-w-0 flex-col pt-4 pb-2">
-                          <p className="m-0 text-13 leading-[1.7] text-ink-secondary">
-                            {weekOffset !== 0
-                              ? weekOffset < 0
-                                ? `${viewLabelPast}没有安排记录。可以回本周查看。`
-                                : `${viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。`
-                              : queueItems.length
-                                ? "本周还没有安排，待安排的练习列在下方。"
-                                : "本周还没有练习。完成一次面试准备后，可以把练习排进来。"}
+                        weekOffset !== 0 ? (
+                          <p className="m-0 py-4 text-13 leading-[1.7] text-ink-secondary">
+                            {weekOffset < 0
+                              ? `${viewLabelPast}没有安排记录。可以回本周查看。`
+                              : `${viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。`}
                           </p>
-                        </div>
+                        ) : null
                         )
                       ) : todayItems.length ? (
                         <div className="flex min-w-0 flex-col py-4">

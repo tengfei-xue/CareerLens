@@ -35,6 +35,18 @@ function formatDate(value?: string) {
   return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
+// 导入简历时，教育经历常把「学校-专业 时间 学历」整段写进描述。
+// 标题与副标题已经展示这些字段，描述里再重复一次只会让同一条经历看起来像两条。
+function redundantDescription(entry: ProfileEntry): string {
+  const parts = [entry.organization, entry.title, entry.period, ...entry.title.split(/\s+/)]
+    .map((part) => part?.trim()).filter(Boolean) as string[];
+  return entry.description.split("\n").filter((line) => {
+    const value = line.trim();
+    if (!value) return false;
+    return !parts.some((part) => value === part || value.startsWith(part + " ") || value.startsWith(part + "·") || value.includes(part) && parts.length >= 3 && value.length <= parts.join(" ").length + 12);
+  }).join("\n").trim();
+}
+
 function EntryDescription({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
@@ -218,7 +230,7 @@ export default function ProfilePage({ searchParams }: {
                           <Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item, group.id)}>删除</Button>
                         </div>
                       </div>
-                      <EntryDescription text={item.description || "尚未填写经历描述"} />
+                      {redundantDescription(item) ? <EntryDescription text={redundantDescription(item)} /> : null}
                     </article>)}</div>}
                 </section>;
               })}

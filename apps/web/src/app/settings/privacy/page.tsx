@@ -18,9 +18,6 @@ const SECTION = "py-0";
 const DATA_USE = "m-0 grid gap-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-2 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-14 [&_dt]:font-(--weight-control) [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 const CLEAN_RESULT = "text-13 leading-(--line-prose) text-success [overflow-wrap:anywhere] [&_strong]:mb-1 [&_strong]:block [&_strong]:font-(--weight-section) [&_code]:text-12 [&_code]:[overflow-wrap:anywhere] [&_p]:mt-1 [&_p:first-child]:mt-0";
 const LOCAL_ROW = "flex flex-wrap items-center justify-between gap-3 border-b border-line-quiet py-3 text-13 max-[720px]:gap-2 [&>span]:tabular-nums";
-const DETAILS = "min-w-0 border-t border-line-quiet";
-const DETAILS_SUMMARY = "flex min-w-0 cursor-pointer items-baseline justify-between gap-x-6 gap-y-1 py-3 marker:content-[''] [&::-webkit-details-marker]:hidden";
-const DETAILS_BODY = "grid min-w-0 gap-3 pb-4 [&>*]:min-w-0";
 const PROSE = "m-0 max-w-[62ch] text-13 leading-(--line-prose) text-ink-secondary";
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
 const NOTICE_ERROR = "block my-4 py-3 px-4 rounded-control bg-danger-tint text-(--color-notice-danger-ink) text-13 leading-normal";
@@ -72,17 +69,11 @@ export default function PrivacyPage() {
         <SurfaceHead id="export-heading" title="导出个人数据"
           action={<Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出个人数据"}</Button>} />
         {exportNotice ? <p className={(exportFailed ? NOTICE_ERROR : CLEAN_RESULT) + " m-0 mt-3"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
-        <details className={DETAILS + " mt-3"}>
-          <summary className={DETAILS_SUMMARY}>
-            <span className="text-13 font-(--weight-section) leading-[1.35] text-ink">导出内容范围</span>
-            <span className="text-12 text-ink-muted">JSON 文件 · 含个人信息</span>
-          </summary>
-          <div className={DETAILS_BODY}>
-            <p id="export-description" className={PROSE}>包含个人背景、岗位历史、每日练习、收藏、任务、已发布报告、引用、经历库、使用偏好及已有授权和用量记录。</p>
-            <p className={PROSE}>不含原始简历文件、共享资料原文件、未发布报告或浏览器记录。</p>
-            <p className="m-0 mt-3"><Link href="/results">逐份导出报告</Link></p>
-          </div>
-        </details>
+        <div className="mt-3 border-t border-line-quiet pt-3">
+          <p id="export-description" className={PROSE}>包含个人背景、岗位历史、每日练习、收藏、任务、已发布报告、引用、经历库、使用偏好及已有授权和用量记录。</p>
+          <p className={PROSE + " mt-1"}>不含原始简历文件、共享资料原文件、未发布报告或浏览器记录。</p>
+          <p className="m-0 mt-2 text-12"><Link href="/results">逐份导出报告</Link></p>
+        </div>
       </Surface>
       <Surface labelledBy="data-use-heading">
         <SurfaceHead id="data-use-heading" title="你的资料如何使用" />

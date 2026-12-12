@@ -21,6 +21,13 @@ const sections: Array<{ id: Section; label: string }> = [
   { id: "learning", label: "教育经历" },
 ];
 
+// 三种经历的同一段内容，用户叫法不同；用统一字段名会让“名称/单位”读起来不知所云。
+const ENTRY_FIELDS: Record<Section, { title: string; organization: string }> = {
+  work: { title: "职位", organization: "公司" },
+  projects: { title: "项目名称", organization: "所属组织" },
+  learning: { title: "专业与学位", organization: "学校" },
+};
+
 function newEntry(): ProfileEntry {
   return { id: crypto.randomUUID(), title: "", organization: "", period: "", description: "" };
 }
@@ -106,6 +113,12 @@ export default function ProfilePage({ searchParams }: {
   useEffect(() => { void load(); }, [load]);
 
   const dirty = snapshot && draft ? JSON.stringify(snapshot.content) !== JSON.stringify(draft) : false;
+  // 置灰的按钮必须说明原因，否则用户只看到按钮不可点、不知道什么时候能点。
+  const importBlockedReason = !draft || loading
+    ? "正在读取个人背景，稍候即可导入"
+    : saving ? "正在保存个人背景，稍候即可导入"
+    : dirty ? "先保存当前修改，再导入简历"
+    : undefined;
   function editEntry(entry: ProfileEntry | null, target: Section = section) {
     setSection(target);
     setEditor({ section: target, entry: entry ? { ...entry } : newEntry() });
@@ -176,7 +189,7 @@ export default function ProfilePage({ searchParams }: {
         title="个人背景"
         actions={<>
           {dirty || savedNow ? <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "已保存"}</span> : null}
-          <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
+          <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={importBlockedReason} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </Button>
           {dirty
@@ -286,6 +299,7 @@ function ProfileEditor({ editor, basics, onClose, onSaveEntry, onSaveBasics }: {
   const [entry, setEntry] = useState<ProfileEntry | null>(editor.section === "basics" ? null : { ...editor.entry! });
   const [basicDraft, setBasicDraft] = useState(basics);
   const isBasics = editor.section === "basics";
+  const fields = ENTRY_FIELDS[editor.section === "basics" ? "work" : editor.section];
   const FIELD = "grid min-w-0 gap-1 text-13 text-ink-secondary";
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent className="max-w-[560px] max-h-[min(760px,calc(100vh-40px))] overflow-auto gap-0 p-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[88vh] max-md:translate-y-0 max-md:rounded-b-none">
@@ -297,11 +311,11 @@ function ProfileEditor({ editor, basics, onClose, onSaveEntry, onSaveBasics }: {
       </DialogHeader>
       {isBasics ? <div className="grid gap-4 p-5">
         <label className={FIELD}>所在城市<Input autoFocus maxLength={80} value={basicDraft.city} onChange={(event) => setBasicDraft({ ...basicDraft, city: event.target.value })} /></label>
-        <label className={FIELD}>期望方向<Input maxLength={160} value={basicDraft.target} onChange={(event) => setBasicDraft({ ...basicDraft, target: event.target.value })} /></label>
+        <label className={FIELD}>求职方向<Input maxLength={160} value={basicDraft.target} onChange={(event) => setBasicDraft({ ...basicDraft, target: event.target.value })} /></label>
         <label className={FIELD}>职业概况<Textarea className="min-h-[100px]" rows={4} maxLength={1200} value={basicDraft.summary} onChange={(event) => setBasicDraft({ ...basicDraft, summary: event.target.value })} /></label>
       </div> : <div className="grid gap-4 p-5">
-        <label className={FIELD}>名称<Input autoFocus maxLength={160} required value={entry?.title ?? ""} onChange={(event) => setEntry({ ...entry!, title: event.target.value })} /></label>
-        <label className={FIELD}>单位 / 组织<Input maxLength={160} value={entry?.organization ?? ""} onChange={(event) => setEntry({ ...entry!, organization: event.target.value })} /></label>
+        <label className={FIELD}>{fields.title}<Input autoFocus maxLength={160} required value={entry?.title ?? ""} onChange={(event) => setEntry({ ...entry!, title: event.target.value })} /></label>
+        <label className={FIELD}>{fields.organization}<Input maxLength={160} value={entry?.organization ?? ""} onChange={(event) => setEntry({ ...entry!, organization: event.target.value })} /></label>
         <label className={FIELD}>时间<Input maxLength={80} placeholder="例如：2022.06 – 2024.03" value={entry?.period ?? ""} onChange={(event) => setEntry({ ...entry!, period: event.target.value })} /></label>
         <label className={FIELD}>经历描述<Textarea className="min-h-[120px]" rows={5} maxLength={2400} value={entry?.description ?? ""} onChange={(event) => setEntry({ ...entry!, description: event.target.value })} /></label>
       </div>}

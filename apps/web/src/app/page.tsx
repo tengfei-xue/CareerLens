@@ -180,12 +180,20 @@ export default function OverviewPage() {
         href: "/roles",
         action: "选择目标岗位",
       };
-  const nextAction = (() => {
-    if (todayItems.length) return { href: "/preparation", label: "开始今天的练习", note: `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` };
-    if (pendingCount) return { href: "/preparation?view=pending", label: "安排练习时间", note: `${pendingCount} 项练习还没有排时间` };
-    if (resultGroups.length) return { href: "/research/new", label: "准备下一个岗位", note: "已有报告可以随时回看" };
-    return { href: "/research/new", label: "开始第一次面试准备", note: "从个人背景和目标岗位开始" };
-  })();
+  const practiceAction = todayItems.length
+    ? { href: "/preparation", label: "开始今天的练习" }
+    : pendingCount
+      ? { href: "/preparation?view=pending", label: "安排练习时间" }
+      : weekCount
+        ? { href: "/preparation?view=week", label: "查看本周" }
+        : { href: "/research/new", label: "开始第一次面试准备" };
+  const practiceNote = todayItems.length
+    ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟`
+    : pendingCount
+      ? `${pendingCount} 项练习还没有排时间`
+      : weekCount
+        ? `本周 ${weekCount} 项 · ${weekMinutes} 分钟`
+        : "完成一次面试准备后，练习会排到这里";
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
@@ -217,18 +225,6 @@ export default function OverviewPage() {
 
       {overview ? (
         <>
-          {!needsSetup && !waitingGroups.length ? (
-            <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="next-action-title">
-              <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-5">
-                <div className="min-w-0 max-w-[56ch]">
-                  <p className="m-0 text-12 font-(--weight-control) tracking-[0.04em] text-ink-muted">下一步</p>
-                  <h2 id="next-action-title" className="m-0 mt-1 text-19 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">{nextAction.label}</h2>
-                  <p className="mt-1 mb-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{nextAction.note}</p>
-                </div>
-                <Button asChild><Link href={nextAction.href}>{nextAction.label}</Link></Button>
-              </div>
-            </section>
-          ) : null}
           {waitingGroups.length ? (
             <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="waiting-title">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-2">
@@ -262,11 +258,12 @@ export default function OverviewPage() {
           <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
           <div className="flex min-w-0 flex-col gap-5">
           <section className="min-w-0 overflow-hidden rounded-card bg-paper">
-            <div className="flex items-baseline justify-between gap-4 px-5 pt-5 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 pb-2">
               <div className="min-w-0">
                 <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">练习安排</h2>
-                {schedule && todayItems.length ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">今天 {todayItems.length} 项 · {todayMinutes} 分钟</p> : null}
+                <p className="mt-1 mb-0 text-13 leading-[1.6] tabular-nums text-ink-secondary">{practiceNote}</p>
               </div>
+              <Button asChild className="flex-none"><Link href={practiceAction.href}>{practiceAction.label}</Link></Button>
             </div>
             {scheduleFailed && !schedule ? <p role="alert" className="m-0 px-5 pb-4 text-13 text-ink-secondary">每日练习暂时没有读到。<Link className="text-action" href="/preparation">在每日练习里重试</Link></p> : null}
             {!schedule && !scheduleFailed ? <div className="px-5 pb-4"><LoadingRegion label="正在读取每日练习…" /></div> : null}
@@ -291,12 +288,6 @@ export default function OverviewPage() {
                   </ol>
                 </div>
               ) : null}
-              {(pendingCount && todayItems.length) || !pendingCount ? <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-surface-row px-5 py-3">
-                <span className="text-13 text-ink-secondary">{pendingCount ? `还有 ${pendingCount} 项练习没有排时间` : weekCount ? "本周练习都已排定" : "本周还没有练习，完成一次面试准备后可以排进来"}</span>
-                <Link className="inline-flex min-h-7 items-center gap-1 text-13 font-(--weight-control) text-action no-underline hover:underline" href={pendingCount ? "/preparation?view=pending" : "/preparation?view=week"}>
-                  {pendingCount ? "安排时间" : weekCount ? "查看本周" : "去安排"}<Icon name="chevron" size={12} />
-                </Link>
-              </div> : null}
             </div> : null}
           </section>
 

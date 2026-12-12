@@ -102,7 +102,7 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
-      <PageHeader title="查找资料"
+      <PageHeader title="学习资料"
         actions={<Button variant="secondary" asChild><Link href={learningResourcesHref("/sources/saved", roleScope, draftId)}>我的收藏</Link></Button>} />
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-6">
         <Surface labelledBy="learning-discovery-heading">

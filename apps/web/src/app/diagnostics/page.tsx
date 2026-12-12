@@ -51,7 +51,7 @@ export default function DiagnosticsPage() {
   const pending = items.filter(item => item.state !== "executed").length;
   const history = [...items].sort((a, b) => Number(a.state === "executed") - Number(b.state === "executed"));
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
-    <PageHeader title="岗位分析"
+    <PageHeader title="岗位匹配"
       stats={data ? [
         { label: "记录", value: items.length, hint: "条" },
         ...(pending ? [{ label: "待处理", value: pending, hint: "条" }] : []),

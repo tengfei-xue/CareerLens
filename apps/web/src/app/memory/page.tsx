@@ -23,14 +23,14 @@ const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
   profile_learning: "个人背景 · 教育经历",
   task_answer: "任务经历 · 已提交的回答",
 };
-const FACT_PROVENANCE: Record<MemoryFact["provenance_kind"], string> = {
-  user_entered: "手动录入",
-  profile_target: "个人背景 · 求职方向",
-  profile_work: "个人背景 · 工作经历",
-  profile_project: "个人背景 · 项目经历",
-  profile_learning: "个人背景 · 教育经历",
-  task_answer: "任务经历 · 已提交的回答",
-};
+const FACT_GROUPS: { kind: MemoryFact["provenance_kind"]; label: string }[] = [
+  { kind: "profile_work", label: "工作经历" },
+  { kind: "profile_project", label: "项目经历" },
+  { kind: "profile_learning", label: "教育经历" },
+  { kind: "profile_target", label: "求职方向" },
+  { kind: "task_answer", label: "任务回答" },
+  { kind: "user_entered", label: "手动添加" },
+];
 
 function isDisabled(error: unknown): boolean {
   return error instanceof MemoryApiError && (error.status === 404 || error.status === 501);
@@ -43,8 +43,14 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : "经历库服务暂不可用，请稍后刷新。";
 }
 
-function date(value: string) {
-  return new Date(value).toLocaleString("zh-CN");
+function shortDate(value: string) {
+  return new Date(value).toLocaleDateString("zh-CN");
+}
+
+function displayStatement(item: MemoryFact) {
+  return item.provenance_kind === "user_entered" || item.provenance_kind === "task_answer"
+    ? item.statement
+    : item.statement.replace(/^(工作经历|项目经历|学习经历|教育经历|求职方向)[：:]\s*/, "");
 }
 
 function factState(item: MemoryFact) {
@@ -363,15 +369,16 @@ export default function MemoryPage() {
           <div className="flex min-w-0 flex-1 flex-col gap-8">
           <section className="flex min-w-0 flex-col gap-6" aria-label="已保存的经历">
           <Surface labelledBy="memory-facts-heading">
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3">
-              <h2 id="memory-facts-heading" className="sr-only">已保存的经历</h2>
+            <SurfaceHead id="memory-facts-heading" title="已保存的经历" note="新建面试准备时，按你的选择带入这些经历。" action={
+              <>
               <span className="flex items-center gap-2 text-12 text-ink-muted">
                 新准备自动带入已保存经历
                 <Switch label="新准备自动带上已保存的经历" checked={reuse?.enabled ?? false}
                   disabled={busy || !reuse} onChange={changeReuse} />
               </span>
               <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>
-            </div>
+              </>
+            } />
             <div className="pt-1">
               {!loaded && !loadFailed ? <LoadingRegion label="正在读取经历…" /> : null}
               {!loaded && loadFailed && !disabled ? (
@@ -388,25 +395,30 @@ export default function MemoryPage() {
                   <Button variant="secondary" size="sm" type="button" onClick={() => { reset(); setEditorOpen(true); }}>手动添加</Button>
                 </div>
               ) : null}
-              <div className="m-0 flex min-w-0 flex-col p-0" role="list">
-                {facts.map((item) => {
+              <div className="m-0 flex min-w-0 flex-col gap-5 p-0" role="list">
+                {FACT_GROUPS.map((group) => {
+                  const rows = facts.filter((item) => item.provenance_kind === group.kind);
+                  if (!rows.length) return null;
+                  return <div key={group.kind} className="min-w-0">
+                    <h3 className="m-0 pb-1 text-12 font-(--weight-control) text-ink-muted">{group.label}</h3>
+                    {rows.map((item) => {
                   const state = factState(item);
                   return (
                     <ListRow
                       key={item.id}
                       className="items-start [&>div:last-child]:self-start"
-                      title={item.statement}
+                      title={displayStatement(item)}
                       meta={<>
                         <StatusLabel label={state}
                           tone={state === "有效" ? "green" : state === "已过期" ? "amber" : "gray"} />
-                        <span>来源：{FACT_PROVENANCE[item.provenance_kind]}</span>
                       </>}
                       detail={<>
                         {item.excerpt ? <blockquote className="m-0 border-l-2 border-line-strong pl-3 text-12 leading-[1.6] text-ink-secondary"><p className="m-0 [overflow-wrap:anywhere]">{item.excerpt}</p></blockquote> : null}
                         <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">
-                          更新于 {date(item.updated_at)}
-                          {item.last_used_at && item.last_used_task_id ? <> · 最近用于<Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>一次面试准备</Link>（{date(item.last_used_at)}）</> : null}
-                          {item.expires_at ? ` · 到期 ${date(item.expires_at)}` : ""}
+                          {item.last_used_at && item.last_used_task_id
+                            ? <>最近用于<Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>一次面试准备</Link> · {shortDate(item.last_used_at)}</>
+                            : "尚未用于面试准备"}
+                          {item.expires_at ? ` · 到期 ${shortDate(item.expires_at)}` : ""}
                         </p>
                         {decision?.fact.id === item.id ? (
                           <div className="mt-2 rounded-card border border-danger/35 bg-danger-tint p-3 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" role="group" aria-label="确认资料变更">
@@ -432,6 +444,8 @@ export default function MemoryPage() {
                       </details>}
                     />
                   );
+                    })}
+                  </div>;
                 })}
               </div>
               {page > 0 || facts.length >= 20 ? (

@@ -154,9 +154,72 @@ _REQUIREMENT_FILLER = frozenset(
     }
 )
 
+# Nouns that describe the shape of a document or a generic software concept, not
+# the specific capability a requirement asks for. A README index table saying
+# "API 接口" or "消息发送" must not become support for "接口性能监控" or
+# "消息可靠投递"; the discriminating terms are 性能/监控/可靠/投递.
+_GENERIC_TERMS = frozenset(
+    {
+        "接口",
+        "消息",
+        "服务",
+        "系统",
+        "数据",
+        "管理",
+        "开发",
+        "支持",
+        "实现",
+        "功能",
+        "使用",
+        "配置",
+        "项目",
+        "应用",
+        "示例",
+        "文档",
+        "代码",
+        "内容",
+        "方式",
+        "相关",
+        "进行",
+        "提供",
+        "包括",
+        "主要",
+        "需要",
+        "以及",
+        "可以",
+        "通过",
+        "基于",
+        "处理",
+        "介绍",
+        "模块",
+        "组件",
+        "框架",
+        "平台",
+    }
+)
+
+
+def _is_index_or_table_excerpt(text: str) -> bool:
+    """A directory/index listing links to entries; it explains no capability.
+
+    Only link rows count, so a real data table (metrics, comparisons) is not
+    rejected just for being a table.
+    """
+
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) < 2:
+        return False
+    listing = 0
+    for line in lines:
+        if line.startswith(("- [", "* [", "+ [")):
+            listing += 1
+        elif line.startswith("|") and "](" in line:
+            listing += 1
+    return listing / len(lines) >= 0.6
+
 
 def _requirement_terms(text: str) -> set[str]:
-    return _relevance_terms(text) - _REQUIREMENT_FILLER
+    return _relevance_terms(text) - _REQUIREMENT_FILLER - _GENERIC_TERMS
 
 
 def _reference_supports_requirement(ref: EvidenceReference, requirement: str) -> bool:
@@ -172,7 +235,9 @@ def _reference_supports_requirement(ref: EvidenceReference, requirement: str) ->
     requirement_terms = _requirement_terms(requirement)
     if not requirement_terms:
         return False
-    shared = _relevance_terms(ref.text) & requirement_terms
+    if _is_index_or_table_excerpt(ref.text):
+        return False
+    shared = (_relevance_terms(ref.text) - _GENERIC_TERMS) & requirement_terms
     if not shared:
         return False
     if shared - _TOPIC_TERMS:
@@ -185,7 +250,7 @@ def _reference_supports_requirement(ref: EvidenceReference, requirement: str) ->
 
 
 def _shared_term_count(ref: EvidenceReference, requirement: str) -> int:
-    return len(_relevance_terms(ref.text) & _relevance_terms(requirement))
+    return len((_relevance_terms(ref.text) - _GENERIC_TERMS) & _requirement_terms(requirement))
 
 
 def preparation_input(context: PreparationContext) -> dict:
@@ -276,7 +341,7 @@ def preparation_report_draft(
         # ids keeps its selection, so an unrelated pick is still dropped.
         if not any(item.evidence_ids for section in result.sections for item in section.items):
             for focus in context.focus:
-                terms = _relevance_terms(focus.role_requirement)
+                terms = _requirement_terms(focus.role_requirement)
                 if not terms:
                     continue
                 threshold = min(2, len(terms))

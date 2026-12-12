@@ -82,12 +82,9 @@ export default function DiagnosticsPage() {
                 <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "已保存岗位"}</span>
               </Link>
             </li>)}
-          </ul> : <p className="m-0 py-3 text-12 leading-[1.7] text-ink-muted">还没有保存的岗位。先到目标岗位页添加一个，之后就能在这里直接对照。</p>}
-          {roles.length ? null : (
-            <div className="mt-2 border-t border-line-quiet pt-3">
-              <Button variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
-            </div>
-          )}
+          </ul> : <div className="py-3">
+            <Button variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
+          </div>}
         </Surface>
       </div> :
       <div className="flex min-w-0 flex-col gap-6">

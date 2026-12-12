@@ -66,7 +66,7 @@ function RecommendationComparison({ item }: { item: JobPostingRecommendation }) 
     {error ? <ErrorNotice title="暂时无法读取岗位匹配" actions={<Button variant="secondary" type="button" onClick={() => setRetry((value) => value + 1)}>重试</Button>}>{error}</ErrorNotice> :
       !result ? <p role="status">正在对照个人背景…</p> :
       result.profile_revision === 0 ? <EmptyState title="先完善个人背景" actions={<Button variant="secondary" asChild><Link href="/profile">前往个人背景</Link></Button>}>填写经历后可查看岗位要求与经历的对照。</EmptyState> :
-      result.requirements.length === 0 ? <EmptyState title="招聘原文没有可对照的岗位要求" /> :
+      result.requirements.length === 0 ? <EmptyState title="招聘原文没有可对照的岗位要求">在目标岗位里编辑这个岗位，补充清晰的岗位职责和要求后再查看对照。</EmptyState> :
       <>
         <p>根据已保存的个人背景逐项对照。未提及的要求可在准备时补充核对。</p>
         <ol className="m-0 list-none p-0">{result.requirements.map((requirement) => (

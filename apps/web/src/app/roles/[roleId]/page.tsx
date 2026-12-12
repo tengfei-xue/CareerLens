@@ -127,7 +127,7 @@ export default function RolePreparationPage() {
       ] : roleSubtitle ? [{ label: "岗位信息", value: roleSubtitle }] : undefined}
       actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>新建面试准备</Link></Button> : undefined} />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
-    {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>完善个人背景</Link></Button>}>
+    {!loading && error === "profile" ? <EmptyState title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>前往个人背景</Link></Button>}>
       保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
     </EmptyState> : null}
     {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>

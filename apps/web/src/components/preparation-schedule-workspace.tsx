@@ -369,7 +369,11 @@ export default function PreparationScheduleWorkspace() {
   })();
   const viewLabel = weekOffset === 0 ? "本周" : weekOffset === 1 ? "下周" : `${weekOffset} 周后`;
   const viewLabelPast = weekOffset === -1 ? "上周" : `${-weekOffset} 周前`;
-  const viewItems = (plan?.items ?? []).filter((item) => !!item.scheduled_date && !!viewStart && !!viewEnd && item.scheduled_date >= viewStart && item.scheduled_date <= viewEnd);
+  // 逾期未完成的条目已经在“待安排”里，若还留在当天格子里，同一件事会出现两次。
+  // 本周视图只展示今天及之后，过去日期的格子留空。
+  const viewItems = (plan?.items ?? []).filter((item) => !!item.scheduled_date && !!viewStart && !!viewEnd &&
+    item.scheduled_date >= viewStart && item.scheduled_date <= viewEnd &&
+    (item.scheduled_date >= plan!.today || item.status === "completed"));
   const plannedMinutes = viewItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
   const weekDays = (() => {
     if (!plan || !viewStart) return [];
@@ -1002,12 +1006,9 @@ export default function PreparationScheduleWorkspace() {
                           <>
                           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                             <div className="min-w-0">
-                              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">本周还没排定</h2>
-                              <p className="m-0 mt-1 text-13 leading-[1.6] text-ink-secondary">
-                                {queueItems.length
-                                  ? `${queueItems.length} 项待安排，按每天 ${config?.daily_minutes ?? 60} 分钟约需 ${Math.max(Math.ceil(queueMinutes / Math.max(config?.daily_minutes ?? 60, 1)), 1)} 天。可以逐项安排，或一键排进本周。`
-                                  : "先去「面试准备」生成报告，报告里的内容可以加入练习。"}
-                              </p>
+                              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">
+                                {queueItems.length ? `还有 ${queueItems.length} 项没排进本周` : "本周还没有练习"}
+                              </h2>
                             </div>
                             {queueItems.length ? (
                               <div className="flex flex-wrap items-center gap-2">

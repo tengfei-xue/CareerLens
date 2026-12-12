@@ -167,13 +167,19 @@ export default function OverviewPage() {
   const todayItems = schedule ? schedule.items.filter((item) => item.scheduled_date === schedule.today && item.status !== "skipped") : [];
   const todayMinutes = todayItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
   const needsSetup = setup !== null && (!setup.hasProfile || !setup.hasRoles);
-  const flowSteps = [
-    { index: 1, title: "导入简历", note: "让系统了解你的背景", href: "/profile", done: setup?.hasProfile ?? false },
-    { index: 2, title: "选定目标岗位", note: "推荐岗位或粘贴招聘信息", href: "/roles", done: setup?.hasRoles ?? false },
-    { index: 3, title: "生成面试准备", note: "对照差距，产出报告和练习", href: "/research/new", done: resultGroups.length > 0 },
-    { index: 4, title: "每天练习，面试前看报告", note: "练习按天排，报告随时回看", href: "/preparation", done: false },
-  ];
-  const firstOpenStep = flowSteps.find((step) => !step.done && step.index < 4) ?? flowSteps[2]!;
+  const setupTarget = setup && !setup.hasProfile
+    ? {
+        title: "先导入你的简历",
+        note: "系统会从简历里整理你的经历，用来匹配岗位和准备面试。",
+        href: "/profile",
+        action: "导入简历",
+      }
+    : {
+        title: "选一个想准备的岗位",
+        note: "选定岗位后，系统会对照岗位要求生成面试准备报告和每日练习。",
+        href: "/roles",
+        action: "选择目标岗位",
+      };
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
@@ -190,25 +196,13 @@ export default function OverviewPage() {
 
       {needsSetup ? (
         <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="setup-title">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 px-5 pt-4 pb-2">
-            <h2 id="setup-title" className="m-0 text-16 font-(--weight-section) text-ink">从这里开始</h2>
-            <Button size="sm" asChild><Link href={firstOpenStep.href}>{firstOpenStep.index === 1 ? "导入简历" : firstOpenStep.index === 2 ? "去选岗位" : "新建面试准备"}</Link></Button>
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-6">
+            <div className="min-w-0 max-w-[52ch]">
+              <h2 id="setup-title" className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">{setupTarget.title}</h2>
+              <p className="mt-1.5 mb-0 text-13 leading-[1.65] text-ink-secondary">{setupTarget.note}</p>
+            </div>
+            <Button asChild><Link href={setupTarget.href}>{setupTarget.action}</Link></Button>
           </div>
-          <ol className="m-0 grid list-none gap-0 p-0">
-            {flowSteps.map((step) => (
-              <li key={step.index} className="border-t border-line-quiet first:border-t-0">
-                <Link className="group flex min-w-0 items-center gap-x-4 px-5 py-3 no-underline hover:bg-surface-row" href={step.href}>
-                  <span className={`flex size-6 flex-none items-center justify-center rounded-full text-12 tabular-nums ${step.done ? "bg-action-tint text-action-text" : "bg-surface-muted text-ink-secondary"}`}>{step.done ? <Icon name="check" size={12} /> : step.index}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-14 font-(--weight-control) text-ink group-hover:text-action">{step.title}</span>
-                    <span className="mt-0.5 block text-12 text-ink-muted">{step.note}</span>
-                  </span>
-                  {step.done ? <span className="flex-none text-12 text-ink-muted">已完成</span> : null}
-                  <Icon name="chevron" size={12} className="flex-none text-ink-muted" />
-                </Link>
-              </li>
-            ))}
-          </ol>
         </section>
       ) : null}
 

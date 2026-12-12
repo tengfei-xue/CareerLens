@@ -6,6 +6,7 @@ import { Button } from "../../../components/ui/shadcn/button";
 import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
 import { ErrorNotice } from "../../../components/ui/states";
 import { createDiagnostic, type DiagnosticInput } from "../../../lib/diagnostic-api";
+import { fetchMemory, type MemoryFact } from "../../../lib/memory-api";
 
 const FIELD = "m-0 grid content-start gap-1.5 text-13 text-ink";
 const LABEL = "font-(--weight-control) text-ink";
@@ -17,6 +18,23 @@ export default function NewDiagnosticPage() {
   const router = useRouter();
   const [title, setTitle] = useState(""); const [jd, setJd] = useState(""); const [facts, setFacts] = useState([""]);
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<MemoryFact[]>([]);
+  const [savedState, setSavedState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [picking, setPicking] = useState(false);
+  const [added, setAdded] = useState<string[]>([]);
+  function loadSaved() {
+    if (savedState !== "idle") return;
+    setSavedState("loading");
+    fetchMemory(0).then(result => {
+      setSaved(result.facts.filter(fact => fact.status === "active" && fact.provenance_kind !== "profile_target" && (!fact.expires_at || Date.parse(fact.expires_at) > Date.now())));
+      setSavedState("ready");
+    }).catch(() => setSavedState("error"));
+  }
+  function addSaved(fact: MemoryFact) {
+    if (added.includes(fact.id) || facts.filter(item => item.trim()).length >= 12) return;
+    setFacts(items => [...items.filter(item => item.trim()), fact.statement]);
+    setAdded(ids => [...ids, fact.id]);
+  }
   const ready = !busy && !!title.trim() && !!jd.trim() && facts.every(f => f.trim());
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy || !ready) return; setBusy(true); setError("");
@@ -44,7 +62,22 @@ export default function NewDiagnosticPage() {
         </div>
       </Surface>
       <Surface labelledBy="diagnostic-facts-heading" className="flex flex-col">
-        <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能" />
+        <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能"
+          action={<Button variant="secondary" size="sm" type="button" aria-expanded={picking} onClick={() => { setPicking(value => !value); loadSaved(); }}>{picking ? "收起经历库" : "从经历库选择"}</Button>} />
+        {picking ? <div className="rounded-control bg-surface-row px-4 py-3">
+          {savedState === "loading" ? <p className="m-0 text-12 text-ink-muted" role="status">正在读取经历库…</p> : null}
+          {savedState === "error" ? <p className="m-0 text-12 text-ink-muted" role="status">经历库暂时读不到，可以在下方直接填写。</p> : null}
+          {savedState === "ready" && !saved.length ? <p className="m-0 text-12 text-ink-muted">经历库里还没有可用经历。</p> : null}
+          {savedState === "ready" && saved.length ? <ul className="m-0 flex list-none flex-col p-0">
+            {saved.map(fact => {
+              const used = added.includes(fact.id);
+              return <li className="flex items-start justify-between gap-3 border-b border-line-quiet py-2 first:pt-0 last:border-b-0 last:pb-0" key={fact.id}>
+                <span className="min-w-0 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{fact.statement}</span>
+                <Button variant="quiet" size="sm" type="button" className="shrink-0" disabled={used} onClick={() => addSaved(fact)}>{used ? "已添加" : "添加"}</Button>
+              </li>;
+            })}
+          </ul> : null}
+        </div> : null}
         <div className="flex min-w-0 flex-col gap-4 py-4">
           {facts.map((fact, i) => <div className="flex min-w-0 flex-col gap-2" key={i}>
             <label className="m-0 flex min-w-0 flex-col gap-1.5 text-13 text-ink">

@@ -9,9 +9,8 @@ import StatusLabel from "../../components/ui/status";
 import { fetchDiagnosticSessions, type DiagnosticList } from "../../lib/diagnostic-api";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 
-const ITEM = "grid grid-cols-[minmax(0,1fr)_110px_150px_72px] items-center gap-x-6 gap-y-2 border-b border-line-quiet py-3.5 last:border-b-0 hover:bg-surface-row max-md:grid-cols-[minmax(0,1fr)] ";
-const ITEM_LINK = "inline-flex items-center min-h-(--control-h) text-13 font-(--weight-control) text-action hover:text-action-hover max-md:min-h-(--touch-min)";
-const HEAD = "grid grid-cols-[minmax(0,1fr)_110px_150px_72px] items-center gap-x-6 border-b border-line-quiet py-2 text-11 font-(--weight-control) text-ink-muted max-md:hidden";
+const ITEM = "grid min-w-0 gap-1.5 border-b border-line-quiet py-3.5 last:border-b-0 hover:bg-surface-row";
+const ITEM_LINK = "inline-flex items-center min-h-7 text-13 font-(--weight-control) text-action hover:text-action-hover";
 
 const labels = {
   draft: { label: "待审阅", tone: "amber" },
@@ -50,15 +49,12 @@ export default function DiagnosticsPage() {
   }, [data, offset]);
   const items = data?.items ?? [];
   const pending = items.filter(item => item.state !== "executed").length;
-  const finished = items.length - pending;
   const history = [...items].sort((a, b) => Number(a.state === "executed") - Number(b.state === "executed"));
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="岗位分析"
       stats={data ? [
-        { label: "全部记录", value: items.length, hint: "条" },
-        { label: "进行中", value: pending, hint: "条" },
-        { label: "已完成", value: finished, hint: "条" },
-        { label: "已保存岗位", value: roles.length, hint: "个" },
+        { label: "记录", value: items.length, hint: "条" },
+        ...(pending ? [{ label: "待处理", value: pending, hint: "条" }] : []),
       ] : undefined}
       className="mb-5"
       actions={items.length || loading || error ? <Button asChild><Link href="/diagnostics/new">分析新岗位</Link></Button> : undefined} />
@@ -93,12 +89,13 @@ export default function DiagnosticsPage() {
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
           <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">分析记录</h2>
         </div>
-        <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>
         <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li className={ITEM} key={item.session_id}>
-          <h3 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] text-ink [overflow-wrap:anywhere] max-md:col-span-full">{item.title}</h3>
-          <span className="max-md:col-span-full"><StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} /></span>
-          <time className="text-12 tabular-nums text-ink-muted max-md:col-span-full" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
-          <Link className={ITEM_LINK + " justify-start max-md:col-span-full"} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
+          <h3 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] text-ink [overflow-wrap:anywhere]">{item.title}</h3>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />
+            <time className="text-12 tabular-nums text-ink-muted" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
+            <Link className={ITEM_LINK} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
+          </div>
         </li>)}</ul>
         {data && (offset > 0 || data.has_more) ? <div className="flex flex-wrap items-center gap-2 pt-2.5">
           {offset > 0 && <Button variant="quiet" size="sm" disabled={loading} onClick={() => setOffset(n => Math.max(0, n - PAGE_SIZE))}>上一页</Button>}

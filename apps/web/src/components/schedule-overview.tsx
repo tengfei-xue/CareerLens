@@ -188,7 +188,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] px-1.5 text-12 text-ink-muted transition-colors hover:text-ink disabled:opacity-50" type="button" disabled={busy} aria-label={`跳过：${practiceLine(item)}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
         </div> : null}
       </li>)}</ul></> : pendingItems.length ? <div className={compact ? "" : "border-t border-line-quiet"}>
-        <p className="m-0 px-5 py-3 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有排定时间，下面 {pendingItems.length} 项已经写好。</p>
+        {compact ? null : <p className="m-0 px-5 py-3 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有排定时间，下面 {pendingItems.length} 项已经写好。</p>}
         <ul className="m-0 list-none p-0">
           {pendingItems.slice(0, 4).map((item) => <li key={item.id} className="flex items-baseline justify-between gap-4 border-t border-line-quiet px-5 py-2.5">
             <span className="min-w-0 truncate text-14 text-ink">{practiceLine(item)}</span>

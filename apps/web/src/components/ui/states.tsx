@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 import Icon from "./icon";
 import { cn } from "./lib/utils";
 
-export function EmptyState({ title, children, actions }: { title: ReactNode; children?: ReactNode; actions?: ReactNode }) {
+export function EmptyState({ title, children, actions, level = 3 }: { title: ReactNode; children?: ReactNode; actions?: ReactNode; level?: 2 | 3 }) {
   return (
     <div className="flex min-w-0 items-start gap-4 py-5 max-md:flex-col max-md:gap-3">
       <div className="grid min-w-0 flex-1 gap-1">
-        <h3 className="m-0 text-14 font-(--weight-section) text-ink">{title}</h3>
+        {level === 2
+          ? <h2 className="m-0 text-14 font-(--weight-section) text-ink">{title}</h2>
+          : <h3 className="m-0 text-14 font-(--weight-section) text-ink">{title}</h3>}
         {children ? <p className="m-0 max-w-[64ch] text-13 leading-[1.6] text-ink-secondary">{children}</p> : null}
       </div>
       {actions ? <div className="flex flex-none flex-wrap items-center gap-2 max-md:w-full max-md:items-stretch">{actions}</div> : null}

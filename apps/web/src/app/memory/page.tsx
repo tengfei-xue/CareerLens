@@ -360,8 +360,8 @@ export default function MemoryPage() {
       {notice ? <p className="m-0 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       {disabled ? (
-        <Panel title="经历素材">
-          <EmptyState title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>} />
+        <Panel>
+          <EmptyState level={2} title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>} />
         </Panel>
       ) : null}
 

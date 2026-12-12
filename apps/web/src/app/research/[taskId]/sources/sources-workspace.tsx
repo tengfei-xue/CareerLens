@@ -108,7 +108,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
 
       <div className="flex min-w-0 flex-col gap-5">
       {report && !busy && !groups.length ? (
-        <EmptyState title="这次任务没有可用引用">
+        <EmptyState level={2} title="这次任务没有可用引用">
           这份报告没有绑定来源片段，因此无法给出可核对的原文。
         </EmptyState>
       ) : null}

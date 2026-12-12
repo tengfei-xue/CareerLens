@@ -515,8 +515,8 @@ function RolesWorkspace() {
             </div> : null}
             <div className="flex min-w-0 flex-col">
             {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}
-            {!loading && !listError && roles?.length === 0 ? <EmptyState title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <Button variant="secondary" type="button" onClick={() => openDraft()}>添加岗位</Button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}
-            {roles?.length && !visible.length ? <EmptyState title="没有匹配的岗位">试试其他岗位名称或公司名。</EmptyState> : null}
+            {!loading && !listError && roles?.length === 0 ? <EmptyState level={2} title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <Button variant="secondary" type="button" onClick={() => openDraft()}>添加岗位</Button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}
+            {roles?.length && !visible.length ? <EmptyState level={2} title="没有匹配的岗位">试试其他岗位名称或公司名。</EmptyState> : null}
             {visible.length ? <div>{visible.map((role) => (
               <ListRow
                 key={role.id}

@@ -218,7 +218,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
         <span className="text-ink-muted">方案</span>
         <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong>
-        {plan ? <span className="text-ink-muted">{plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料 · 最多找 {plan.snapshot.request.budget.max_results} 条 · 等待上限 {Math.round(plan.snapshot.request.budget.timeout_seconds / 60)} 分钟</span> : null}
+        {plan ? <span className="text-ink-muted">本次准备使用 {plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料</span> : null}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
         {currentPlan !== "unknown" && !needsDecision && !reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/plan`}>查看方案</Link> : null}

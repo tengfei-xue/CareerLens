@@ -95,7 +95,7 @@ export default function RolePreparationPage() {
   }).slice(0, 3);
 
   const roleSubtitle = role
-    ? [role.company, role.location, role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位", "第 " + role.revision + " 版"].filter(Boolean).join(" · ")
+    ? [role.company, role.location, role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位"].filter(Boolean).join(" · ")
     : "";
   const selectableRoles = roles?.filter((item) => !item.archived) ?? [];
   const requirements = comparison?.requirements ?? [];

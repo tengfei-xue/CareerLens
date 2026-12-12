@@ -2,10 +2,26 @@
    列表行只显示动作本身；完成标准/检查方式属于展开后的细节。 */
 const DETAIL_MARKER = /完成标准[：:]|完成检查[：:]|检查方式[：:]/;
 
+/* 旧版生成文案把内部提示写进了行动句。生成侧已不再产出，库里已存的行要在展示层还原。 */
+const INTERNAL_CAVEAT = /这段自述不等于能力已验证。?/g;
+const LEGACY_EXPERIENCE =
+  /^你补充的经历：(.+)[。；;]\s*围绕自己的职责、技术选择与实际结果整理回答[；;]?/;
+const USER_FACING_EXPERIENCE =
+  (detail: string) => `围绕你补充的经历整理回答：${detail}，按自己的职责、技术选择与实际结果讲清，只讲真实做过的事。`;
+
+function toUserFacing(line: string): string {
+  const withoutCaveat = line.replace(INTERNAL_CAVEAT, "").replace(/[；;]\s*$/, "").trim();
+  return withoutCaveat.replace(LEGACY_EXPERIENCE, (_match, detail: string) =>
+    USER_FACING_EXPERIENCE(detail),
+  );
+}
+
 export function practiceLine(item: { title: string; instructions: string }): string {
   const first = item.instructions.split("\n").map((line) => line.trim()).find(Boolean);
   if (!first) return fallbackTitle(item.title);
-  const action = first.replace(/^练习[：:]\s*/, "").split(DETAIL_MARKER)[0]!.trim();
+  const action = toUserFacing(
+    first.replace(/^练习[：:]\s*/, "").split(DETAIL_MARKER)[0]!.trim(),
+  );
   return action || fallbackTitle(item.title);
 }
 

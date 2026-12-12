@@ -19,6 +19,11 @@ from cr_core.research.user_questions import (
     validate_answers,
 )
 
+# 用户补充过经历时，行动文案的统一开头。差距自查以它开头，练习类章节把它放在后面，
+# 避免同一段自述在三个练习类型里都顶着同一个标题。
+EXPERIENCE_ACTION = "围绕你补充的经历整理回答："
+EXPERIENCE_ACTION_CLOSE = "，按自己的职责、技术选择与实际结果讲清，只讲真实做过的事。"
+
 
 @dataclass(frozen=True)
 class PreparationContext:
@@ -148,7 +153,7 @@ def preparation_body(context: PreparationContext, claims, *, answers=None) -> di
             item["answer_status"] = answer.status
             if answer.status == "has_experience":
                 detail = answer.detail.rstrip("。")
-                action = f"你补充的经历：{detail}。围绕自己的职责、技术选择与实际结果整理回答；这段自述不等于能力已验证。"
+                action = f"{EXPERIENCE_ACTION}{detail}{EXPERIENCE_ACTION_CLOSE}"
             elif answer.status == "no_experience":
                 action = "你表示暂无相关经历：先安排学习与最小实践，再用真实练习过程准备回答。"
             elif answer.status == "unsure":
@@ -163,7 +168,7 @@ def preparation_body(context: PreparationContext, claims, *, answers=None) -> di
                 for value in item["actions"]
             ]
             if section["kind"] == "skill_recommendations":
-                item["actions"].insert(0, action)
+                item["actions"].append(action)
             for number, followup in enumerate(followups, 2):
                 if followup.detail:
                     label = "职责与行动" if number == 2 else "实际结果"

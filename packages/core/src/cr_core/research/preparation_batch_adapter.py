@@ -38,7 +38,11 @@ from cr_core.research.preparation_adapter import (
     PreparedPreparationReport,
     decode_preparation_report,
 )
-from cr_core.research.preparation_context import PreparationContext
+from cr_core.research.preparation_context import (
+    EXPERIENCE_ACTION,
+    EXPERIENCE_ACTION_CLOSE,
+    PreparationContext,
+)
 from cr_core.research.preparation_report import PreparationReport
 from cr_core.research.report import ReportDraft
 
@@ -572,13 +576,20 @@ def draft_batched_preparation_report(
                 item["answer_status"] = answer.status
                 if (
                     item["requirement_line"] in prepared.context.self_reports
-                    and not any(action.startswith("你补充的经历：") for action in item["actions"])
-                ):
-                    item["actions"].insert(
-                        0,
-                        f"你补充的经历：{answer.detail.rstrip('。')}。围绕自己的职责、技术选择与实际结果"
-                        "整理回答；这段自述不等于能力已验证。",
+                    and not any(
+                        action.startswith(EXPERIENCE_ACTION) or action.startswith("你补充的经历：")
+                        for action in item["actions"]
                     )
+                ):
+                    supplement = (
+                        f"{EXPERIENCE_ACTION}{answer.detail.rstrip('。')}{EXPERIENCE_ACTION_CLOSE}"
+                    )
+                    # 差距自查讲的就是这段经历本身，放在最前；练习类章节先做自己的动作，
+                    # 否则同一段自述会在三个练习类型里顶着同一个标题。
+                    if section["kind"] == "gap_report":
+                        item["actions"].insert(0, supplement)
+                    else:
+                        item["actions"].append(supplement)
             if prepared.followups_enabled:
                 eligible = (
                     index == 0

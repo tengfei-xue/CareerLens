@@ -20,10 +20,9 @@ import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type Persona
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
 const SEGMENT = "cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
-// 城市按招聘平台常见的分组方式排列，而不是一串无层级的标签。
-const CITY_GROUPS = [
-  { label: "热门", items: ["北京", "上海", "广州", "深圳", "杭州"] },
-  { label: "新一线", items: ["成都", "南京", "武汉", "西安", "苏州", "重庆", "天津", "长沙", "郑州", "合肥", "无锡"] },
+const CITY_OPTIONS = [
+  "北京", "上海", "广州", "深圳", "杭州", "成都", "南京", "武汉", "西安", "苏州",
+  "重庆", "天津", "长沙", "郑州", "合肥", "无锡", "宁波", "厦门", "青岛", "大连",
 ];
 const DIRECTION_OPTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
 const PICK_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
@@ -408,7 +407,7 @@ function RolesWorkspace() {
   const displayedTarget = confirmedTarget || target;
   const jobCity = profile?.basics.job_city?.trim() ?? "";
   const citySelection = splitPreference(jobCity);
-  const cityOptions = [...new Set([...citySelection, ...CITY_GROUPS.flatMap((group) => group.items)])];
+  const cityOptions = [...new Set([...citySelection, ...CITY_OPTIONS])];
   const directionSelection = splitPreference(displayedTarget ?? "");
   const directionOptions = [...new Set([...(jobIntent?.candidates ?? []).map((candidate) => candidate.target), ...directionSelection, ...DIRECTION_OPTIONS])];
 
@@ -467,24 +466,16 @@ function RolesWorkspace() {
         {cityEditing ? (
           <form className={PICK_PANEL} onSubmit={(event) => { event.preventDefault(); void saveJobCity(); }}>
             <div className={PICK_GROUP} role="group" aria-label="选择意向城市">
-              <span className={PICK_GROUP_LABEL}>城市</span>
-              <div className="grid gap-3">
-                <div className={PICK_GROUP_ITEMS}>
-                  <CheckboxRow checked={!cityDraft.length} disabled={citySaving} onChange={(checked) => { if (checked) { setCityDraft([]); setCityError(null); } }} className={PICK_OPTION}>不限城市</CheckboxRow>
-                </div>
-                {CITY_GROUPS.map((group) => <div key={group.label} className="grid grid-cols-[52px_minmax(0,1fr)] items-start gap-x-3">
-                  <span className="pt-2 text-12 text-ink-muted">{group.label}</span>
-                  <div className={PICK_GROUP_ITEMS}>
-                    {group.items.map((option) => <CheckboxRow key={option} checked={cityDraft.includes(option)} disabled={citySaving} onChange={(checked) => { setCityDraft((previous) => togglePick(previous, option, checked)); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
-                  </div>
-                </div>)}
-                {cityOptions.filter((option) => !CITY_GROUPS.some((group) => group.items.includes(option))).map((option) => <CheckboxRow key={option} checked disabled={citySaving} onChange={() => {}} className={PICK_OPTION}>{option}</CheckboxRow>)}
+              <div className={PICK_GROUP_ITEMS}>
+                <CheckboxRow checked={!cityDraft.length} disabled={citySaving} onChange={(checked) => { if (checked) { setCityDraft([]); setCityError(null); } }} className={PICK_OPTION}>不限城市</CheckboxRow>
+                {cityOptions.map((option) => <CheckboxRow key={option} checked={cityDraft.includes(option)} disabled={citySaving} onChange={(checked) => { setCityDraft((previous) => togglePick(previous, option, checked)); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
               </div>
             </div>
             <div className={PICK_ACTIONS}>
-              <Button size="sm" type="submit" disabled={citySaving}>{citySaving ? "保存中…" : "保存"}</Button>
+              <Button size="sm" type="submit" disabled={citySaving}>{citySaving ? "保存中…" : "保存并查找岗位"}</Button>
               <Button size="sm" variant="link" type="button" disabled={citySaving} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); }}>更改求职方向</Button>
               <Button size="sm" variant="quiet" type="button" disabled={citySaving} onClick={() => { setCityEditing(false); setCityError(null); }}>取消</Button>
+              <span className="text-12 text-ink-muted">可多选；不选即不限城市，保存后按这些城市重新查找。</span>
               {cityError ? <span className="text-12 text-danger" role="alert">{cityError}</span> : null}
             </div>
           </form>

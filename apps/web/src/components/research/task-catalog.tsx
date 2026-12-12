@@ -210,12 +210,13 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     }
     return [...map.values()].sort((a, b) => b.count - a.count);
   })();
-  const pendingRoles = roles.filter((role) => !role.archived && !roleSummary.some((entry) => entry.roleId === role.id)).slice(0, 4);
+  const pendingRolesAll = roles.filter((role) => !role.archived && !roleSummary.some((entry) => entry.roleId === role.id));
+  const pendingRoles = pendingRolesAll.slice(0, 4);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
       <PageHeader title={resultsOnly ? "我的报告" : "面试准备"}
         stats={rows.length ? (resultsOnly
-          ? [{ label: "共", value: resultGroups.length, hint: "个岗位" }, { label: "报告", value: rows.length, hint: "份" }]
+          ? [{ label: "报告", value: rows.length, hint: "份" }, { label: "覆盖岗位", value: resultGroups.length, hint: "个" }]
           : [{ label: "记录", value: rows.length, hint: "项" }])
           : undefined}
         actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建面试准备</Link></Button> : undefined} />
@@ -412,11 +413,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         {cursor && loading && rows.length ? <p className="m-0 px-5 py-2 text-12 text-ink-muted" role="status">正在加载更早的记录…</p> : null}
       </Surface>
       {resultsOnly && pendingRoles.length ? (
-        <div className="mt-4 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 px-1">
-          <span className="text-12 text-ink-muted">这些岗位还没有报告</span>
-          <span className="min-w-0 text-12 text-ink-secondary [overflow-wrap:anywhere]">{pendingRoles.map((role) => role.title).join("、")}</span>
-          <Link className="ml-auto text-12 font-(--weight-control) text-action no-underline hover:underline" href="/roles">去目标岗位新建准备</Link>
-        </div>
+        <p className="m-0 mt-4 max-w-[78ch] text-12 leading-[1.6] text-ink-muted">
+          还有 {pendingRolesAll.length} 个目标岗位还没有报告{pendingRolesAll.length > pendingRoles.length ? `，例如 ${pendingRoles.map((role) => role.title).join("、")}` : `：${pendingRoles.map((role) => role.title).join("、")}`}。可在上方「新建面试准备」中选择岗位开始。
+        </p>
       ) : null}
       </div>
       </> : null}

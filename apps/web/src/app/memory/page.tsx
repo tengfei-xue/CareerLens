@@ -352,6 +352,7 @@ export default function MemoryPage() {
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <PageHeader
         title="我的经历"
+        note="保存你的工作、项目与教育经历，新建面试准备时可以带上。"
         stats={[{ label: "已保存", value: loaded ? facts.length : "—", hint: "条" }]}
         actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>}
       />
@@ -370,11 +371,11 @@ export default function MemoryPage() {
           <div className="flex min-w-0 flex-1 flex-col gap-8">
           <section className="flex min-w-0 flex-col gap-6">
           <Surface>
-            <SurfaceHead note="新建面试准备时，按你的选择带入这些内容。" action={
+            <SurfaceHead action={
               <>
               <span className="flex items-center gap-2 text-12 text-ink-muted">
-                新准备自动带上已保存的经历
-                <Switch label="新准备自动带上已保存的经历" checked={reuse?.enabled ?? false}
+                自动带上已保存的经历
+                <Switch label="自动带上已保存的经历" checked={reuse?.enabled ?? false}
                   disabled={busy || !reuse} onChange={changeReuse} />
               </span>
               <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>

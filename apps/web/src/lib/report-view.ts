@@ -257,8 +257,9 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
   const sourceHref = (() => {
     const params = new URLSearchParams();
     if (report.role_id) params.set("roleId", report.role_id);
-    // 只把前几条作为资料库检索的预填关键词，避免链接过长。
-    if (uncovered.length) params.set("gap", uncovered.slice(0, 3).join(" "));
+    // 资料库只用 gap 在岗位方向里挑一个预填主题，塞整句要求会让链接长到不可读。
+    // 取每条要求的第一个小句并截断，保留可检索的关键词即可。
+    if (uncovered.length) params.set("gap", uncovered.slice(0, 2).map(gapKeyword).join(" "));
     const query = params.toString();
     return query ? `/sources?${query}` : "/sources";
   })();
@@ -406,27 +407,32 @@ function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: s
           createElement("summary", null,
             `${outline.source.origin === "profile" ? "个人背景原文" : "你的自述"} · ${outline.source.label}`),
           createElement("blockquote", { className: CITATION_QUOTE }, outline.source.excerpt))
-        : interviewExpressionEmptyState(outline.kind, taskId),
+        : interviewExpressionEmptyState(outline.kind),
       createElement("div", { className: PREPARATION_ITEM_BODY },
         createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, "待练习内容"),
         createElement("ol", { className: PREPARATION_ACTIONS },
           outline.prompts.map((prompt, index) => createElement("li", { key: index }, prompt))))));
 }
 
-function interviewExpressionEmptyState(kind: InterviewExpressionKind, taskId?: string | null) {
+function interviewExpressionEmptyState(kind: InterviewExpressionKind) {
   const message = kind === "self_introduction"
     ? "还没有可用的个人背景原文。完善个人背景后，再回来完善自我介绍。"
     : kind === "project_story"
       ? "还没有可用的项目经历原文。补充个人背景中的项目经历后，再回来完善项目讲述。"
       : [
         "还没有你的补充说明。先按下面的问题练习，",
-        taskId
-          ? createElement("a", { className: "text-action no-underline hover:underline", href: `/research/${taskId}` }, "或回到任务中补充这段经历。")
-          : "或回到任务中补充这段经历。",
+        // 本页下方已有「还有一段经历可以补充」的就地填写入口，
+        // 再挂一个跳回任务页的链接只是多一次跳转，两个入口做的事是同一件。
+        "或在本页下方补充这段经历。",
       ];
   return createElement("div", { className: PREPARATION_METHOD, role: "note" },
     createElement("strong", null, "可以先补齐这段信息"),
     createElement("p", null, message));
+}
+
+function gapKeyword(text: string) {
+  const first = text.split(/[，。；、,.;:：\s]/).find((part) => part.trim().length > 0) ?? text;
+  return first.trim().slice(0, 24);
 }
 
 function interviewExpressionMarkdown(value: InterviewExpressions): string[] {

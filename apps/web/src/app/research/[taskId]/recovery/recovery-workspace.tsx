@@ -100,11 +100,11 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
           : <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button>) : null}
       </div>
       <TaskActivity taskId={taskId} version={status.version} />
-      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&>dl]:mt-3"><summary>技术信息</summary><dl className={META_GRID}>
+      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&>dl]:mt-3"><summary>处理详情</summary><dl className={META_GRID}>
         <div><dt className={META_DT}>任务编号</dt><dd className={META_DD}>{taskId}</dd></div>
-        <div><dt className={META_DT}>当前运行</dt><dd className={META_DD}>{status.current_run_id ?? "未返回"}</dd></div>
-        <div><dt className={META_DT}>任务版本</dt><dd className={META_DD}>{status.version}</dd></div>
-        <div><dt className={META_DT}>错误分类</dt><dd className={META_DD}>{status.error_code ?? "无"}</dd></div>
+        <div><dt className={META_DT}>本次运行</dt><dd className={META_DD}>{status.current_run_id ?? "未返回"}</dd></div>
+        <div><dt className={META_DT}>内容版本</dt><dd className={META_DD}>{status.version}</dd></div>
+        <div><dt className={META_DT}>失败原因</dt><dd className={META_DD}>{status.error_code ?? "无"}</dd></div>
       </dl></details>
     </> : null}
   </div>;

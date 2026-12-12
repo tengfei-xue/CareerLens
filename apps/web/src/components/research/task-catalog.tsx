@@ -415,9 +415,11 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         {cursor && loading && rows.length ? <p className="m-0 px-5 py-2 text-12 text-ink-muted" role="status">正在加载更早的记录…</p> : null}
       </Surface>
       {resultsOnly && pendingRoles.length ? (
-        <p className="m-0 mt-4 max-w-[78ch] text-12 leading-[1.6] text-ink-muted">
-          还有 {pendingRolesAll.length} 个目标岗位还没有报告{pendingRolesAll.length > pendingRoles.length ? `，例如 ${pendingRoles.map((role) => role.title).join("、")}` : `：${pendingRoles.map((role) => role.title).join("、")}`}。可在上方「新建面试准备」中选择岗位开始。
-        </p>
+          /* 页头已有「新建面试准备」这个主入口，这里只说明缺口，
+             不再重复挂一个同目标的跳转，避免同一目的出现两个入口。 */
+          <p className="m-0 mt-4 max-w-[78ch] text-12 leading-[1.6] text-ink-muted">
+            还有 {pendingRolesAll.length} 个目标岗位还没有报告{pendingRolesAll.length > pendingRoles.length ? `，例如 ${pendingRoles.map((role) => role.title).join("、")}` : `：${pendingRoles.map((role) => role.title).join("、")}`}。
+          </p>
       ) : null}
       </div>
       </> : null}

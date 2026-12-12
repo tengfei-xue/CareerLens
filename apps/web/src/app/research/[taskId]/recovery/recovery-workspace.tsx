@@ -63,6 +63,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   const samePlan = plan?.task_id === taskId && plan.run_id === status?.current_run_id;
   const resumeAvailable = samePlan && plan.snapshot.plan.status === "confirmed";
   const fresh = !busy && !statusError;
+  const reportReady = status?.status === "succeeded" || status?.status === "partial";
   const roleId = samePlan ? plan.snapshot.preparation?.role_id : undefined;
   const newHref = roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}&new=1` : "/research/new";
   const recoveryNote = statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。"
@@ -71,8 +72,9 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
 
   return <div className={FLOW}>
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}
-      actions={<><Button variant="secondary" type="button" disabled={busy} onClick={() => void load()}><Icon name="refresh" size={14} />{busy ? "读取中…" : "重新读取状态"}</Button>
-        <Button variant="secondary" asChild><Link href={`/research/${taskId}`}>返回进度</Link></Button></>} />
+      actions={<>{reportReady ? <Button asChild><Link href={`/research/${taskId}/report`}>查看报告</Link></Button> : null}
+        <Button variant="secondary" type="button" disabled={busy} onClick={() => void load()}><Icon name="refresh" size={14} />{busy ? "读取中…" : "重新读取状态"}</Button>
+        {reportReady ? null : <Button variant="secondary" asChild><Link href={`/research/${taskId}`}>返回进度</Link></Button>}</>} />
     {recoveryNote ? <p className="m-0 -mt-2 max-w-[70ch] text-13 leading-relaxed text-ink-secondary">{recoveryNote}</p> : null}
     {statusError ? <ErrorNotice title="状态读取没有完成">{statusError}</ErrorNotice> : null}
     {busy && !status ? <LoadingRegion label="正在读取任务与方案…" /> : null}
@@ -83,7 +85,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
           <TaskNotice status={status} retryHint="inline" />
           <RetryFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
           {unknown && status.status === "retry_wait" ? <div className="rounded-control bg-warning-tint px-4 py-3 text-13 leading-normal text-(--color-notice-warning-ink) [&_p+p]:mt-2 [&_strong]:mb-1 [&_strong]:font-semibold"><strong className="block">先核对本次执行</strong><p>系统会核对能否继续发布报告；外部请求结果尚未确认时，需要先核对请求记录。</p></div> : null}
-          <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />
+          {reportReady ? null : <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />}
           {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
           <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
           <RemoveFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />

@@ -896,15 +896,12 @@ export default function PreparationScheduleWorkspace() {
                   <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
                     <div className="min-w-0 max-w-[60ch]">
                       <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink">还没有练习条目</h2>
-          <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">可以先从已有报告里挑，也可以自己写一条，例如「复盘上次面试的追问」。</p>
+          <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">可以自己写一条，例如「复盘上次面试的追问」；报告里的练习也能直接加入。</p>
                       <p className="m-0 mt-1 text-12 text-ink-muted">{config ? "已设定可投入时间，添加后可以预览排期。" : "还没有设定可投入时间，添加的练习会先进入待安排。"}</p>
                     </div>
                     <div className="flex flex-none flex-wrap items-center gap-2">
                       <Button disabled={!plan || busy} onClick={() => edit()}>
                         添加第一条练习
-                      </Button>
-                      <Button variant="link" asChild>
-              <Link href="/results">从报告加入</Link>
                       </Button>
                     </div>
                   </div>

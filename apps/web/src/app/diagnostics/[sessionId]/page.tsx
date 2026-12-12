@@ -161,7 +161,7 @@ export default function DiagnosticSessionPage() {
       {session.review.requirements.map((req) => { const value = { ...req, ...edits[req.requirement_id] };
         return <article className={ITEM} id={req.requirement_id} key={req.requirement_id}>
           <div className={ITEM_HEAD}>
-            <h3 className="m-0 text-14 font-normal leading-[1.65] text-ink [overflow-wrap:anywhere]">{value.normalized_text}</h3>
+            <span className="m-0 text-14 font-normal leading-[1.65] text-ink [overflow-wrap:anywhere]">{value.normalized_text}</span>
             {req.extraction_status !== "extracted" ? <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : "待分类"} tone="amber" /> : null}
           </div>
           {req.job_evidence.quote.trim() !== value.normalized_text.trim() ? <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote> : null}
@@ -197,7 +197,7 @@ export default function DiagnosticSessionPage() {
           const position = positionView[assessment?.relation ?? ""] ?? positionView[finding?.position ?? ""] ?? { label: positions[finding?.position ?? ""] ?? finding?.position ?? "待确认", tone: "gray" as StatusTone };
           return <article className={ITEM} id={req.requirement_id} key={req.requirement_id}>
             <div className={ITEM_HEAD}>
-              <h3 className="m-0 text-15 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{req.normalized_text}</h3>
+              <span className="m-0 text-15 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{req.normalized_text}</span>
               <StatusLabel label={position.label} tone={position.tone} />
             </div>
             {req.job_evidence.quote.trim() !== req.normalized_text.trim() ? <blockquote className="m-0 mt-3 border-l-2 border-l-line-strong pl-3 text-12 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]" id={req.job_evidence.evidence_id}>{req.job_evidence.quote}</blockquote> : <span className="hidden" id={req.job_evidence.evidence_id} />}
@@ -221,7 +221,7 @@ export default function DiagnosticSessionPage() {
       </Panel>
       <Panel title="后续行动" bodyFull>
         {result.actions.length ? <ol className="m-0 grid list-none gap-0 p-0">{result.actions.map((action, index) => <li className={ITEM} key={action.action_id}>
-          <h3 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{(() => { const title = plainText(action.title); if (!/^澄清.{0,4}的要求范围$/.test(title)) return title; const target = result.review.requirements.find((item) => item.requirement_id === action.target_requirement_ids[0]); return target ? `澄清「${target.normalized_text}」的要求范围` : title; })()}</h3>
+          <span className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{(() => { const title = plainText(action.title); if (!/^澄清.{0,4}的要求范围$/.test(title)) return title; const target = result.review.requirements.find((item) => item.requirement_id === action.target_requirement_ids[0]); return target ? `澄清「${target.normalized_text}」的要求范围` : title; })()}</span>
           <p className={PROSE}>{plainText(action.action)}</p>
           <p className="m-0 max-w-[76ch] text-13 leading-(--line-prose) text-ink-muted">{plainText(action.why_now)}</p>
           <p className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-12 text-ink-muted"><span>关联要求：{action.target_requirement_ids.map((rid, i) => { const target = result.review.requirements.find((item) => item.requirement_id === rid); const label = target ? (target.normalized_text.length > 18 ? target.normalized_text.slice(0, 18) + "…" : target.normalized_text) : rid; return <span key={rid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + rid}>{label}</a></span>; })}</span>{action.basis_evidence_ids.some(eid => facts.get(evidence.get(eid) ?? "")) ? <span>参考经历：{action.basis_evidence_ids.map(eid => ({ eid, fact: facts.get(evidence.get(eid) ?? "") })).filter((item): item is { eid: string; fact: NonNullable<typeof item.fact> } => Boolean(item.fact)).map((item, i) => { const label = item.fact.statement.length > 18 ? item.fact.statement.slice(0, 18) + "…" : item.fact.statement; return <span key={item.eid}>{i > 0 && "、"}<a className="text-action no-underline hover:underline" href={"#" + item.eid}>{label}</a></span>; })}</span> : null}</p>

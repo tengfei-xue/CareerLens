@@ -284,7 +284,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
                   <li className="grid min-w-0 grid-cols-[8px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 py-2" data-state={stage.state} key={stage.key}>
                     <span className={`size-1.5 rounded-full ${done ? "bg-action" : active ? "bg-warning" : blocked ? "bg-danger" : "bg-line-strong"}`} aria-hidden="true" />
                     <div className="min-w-0">
-                      <h3 className="m-0 text-13 leading-[1.5] text-ink">{stage.title}</h3>
+                      <span className="m-0 text-13 leading-[1.5] text-ink">{stage.title}</span>
                       <p className="m-0 mt-0.5 text-11 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">{stage.note}</p>
                     </div>
                     <span className="flex-none text-11 text-ink-muted">{done ? "已完成" : active ? "进行中" : blocked ? "待处理" : "未开始"}</span>

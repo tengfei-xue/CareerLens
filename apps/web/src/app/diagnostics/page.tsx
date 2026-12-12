@@ -87,7 +87,7 @@ export default function DiagnosticsPage() {
           <h2 className="m-0 text-18 leading-[1.3] font-(--weight-section) tracking-[-0.016em] text-ink" id="diagnostics-history-heading">分析记录</h2>
         </div>
         <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li className={ITEM} key={item.session_id}>
-          <h3 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] text-ink [overflow-wrap:anywhere]">{item.title}</h3>
+          <span className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] text-ink [overflow-wrap:anywhere]">{item.title}</span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
             <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />
             <time className="text-12 tabular-nums text-ink-muted" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>

@@ -419,7 +419,7 @@ export default function PreparationScheduleWorkspace() {
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5 gap-y-2 py-2.5 max-lg:grid-cols-1" key={item.id}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="m-0 text-14 font-semibold leading-[1.5] [overflow-wrap:anywhere]">{practiceLine(item)}</h3>
+            <span className="m-0 text-14 font-semibold leading-[1.5] [overflow-wrap:anywhere]">{practiceLine(item)}</span>
             <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
               {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
             </span>
@@ -499,7 +499,7 @@ export default function PreparationScheduleWorkspace() {
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 py-2.5 max-lg:grid-cols-1" key={item.id}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="m-0 text-13 font-(--weight-control) leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</h3>
+            <span className="m-0 text-13 font-(--weight-control) leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</span>
             <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
               {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
             </span>

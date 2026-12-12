@@ -62,7 +62,7 @@ export class MemoryApiError extends Error {
   constructor(status: number) {
     super(status === 409 ? "资料已变化，请刷新后重新操作。" :
       status === 422 ? "请检查经历内容、原文片段和确认选项。" :
-        "经历库暂不可用。你仍可以在准备任务中手动填写经历。");
+        "我的经历暂不可用。你仍可以在准备任务中手动填写经历。");
     this.status = status;
   }
 }

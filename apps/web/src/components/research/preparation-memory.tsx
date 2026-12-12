@@ -34,8 +34,8 @@ export default function PreparationMemory({ value, disabled, onChange }: {
   return <div className="p-3 px-4 rounded-control bg-surface-row">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <div className="min-w-0">
-        <p className="m-0 text-13 font-(--weight-control) text-ink">经历素材</p>
-        <p className="m-0 mt-0.5 text-12 leading-[1.55] text-ink-muted">可选。勾选已保存的经历，本次准备会一并参考。</p>
+        <p className="m-0 text-13 font-(--weight-control) text-ink">我的经历</p>
+        <p className="m-0 mt-0.5 text-12 leading-[1.55] text-ink-muted">可选。最多勾选 5 条已保存的经历，本次准备会一并参考。</p>
       </div>
       <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1">
         {value.length > 0 ? <span className="text-12 text-ink-muted" role="status">已选 {value.length} 条</span> : null}
@@ -47,9 +47,9 @@ export default function PreparationMemory({ value, disabled, onChange }: {
       </div>
     </div>
     <div id="preparation-memory-picker" hidden={!open}>
-      {state === "loading" ? <p className={FIELD_HINT} role="status">正在读取经历素材…</p> : null}
-      {state === "disabled" ? <p className={FIELD_HINT}>自动带入已关闭。<Link className={LINK_ACTION} href="/memory">前往经历素材开启</Link></p> : null}
-      {state === "error" ? <p className={FIELD_HINT} role="alert">暂时无法读取经历素材。 <button type="button" className={LINK_ACTION} onClick={() => void load(page)}>重新读取</button></p> : null}
+      {state === "loading" ? <p className={FIELD_HINT} role="status">正在读取我的经历…</p> : null}
+      {state === "disabled" ? <p className={FIELD_HINT}>自动带入已关闭。<Link className={LINK_ACTION} href="/memory">前往我的经历开启</Link></p> : null}
+      {state === "error" ? <p className={FIELD_HINT} role="alert">暂时无法读取我的经历。 <button type="button" className={LINK_ACTION} onClick={() => void load(page)}>重新读取</button></p> : null}
       {state === "ready" ? <div className="mt-3 pt-3 border-t border-line-quiet">
         {!facts.length ? <p className={FIELD_HINT}>这一页没有经历记录。</p> : null}
         {facts.map((fact) => {

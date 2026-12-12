@@ -5,7 +5,7 @@ export const NAV_GROUPS = [
   { label: "我的背景", items: [
     { href: "/profile", label: "个人背景", icon: "person" },
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
-    { href: "/memory", label: "经历素材", icon: "database" },
+    { href: "/memory", label: "我的经历", icon: "database" },
     { href: "/sources", label: "学习资料", icon: "folder" },
   ] },
   { label: "准备与练习", items: [

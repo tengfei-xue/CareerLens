@@ -63,11 +63,11 @@ export default function NewDiagnosticPage() {
       </Surface>
       <Surface labelledBy="diagnostic-facts-heading" className="flex flex-col">
         <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能"
-          action={<Button variant="secondary" size="sm" type="button" aria-expanded={picking} onClick={() => { setPicking(value => !value); loadSaved(); }}>{picking ? "收起经历库" : "从经历库选择"}</Button>} />
+          action={<Button variant="secondary" size="sm" type="button" aria-expanded={picking} onClick={() => { setPicking(value => !value); loadSaved(); }}>{picking ? "收起我的经历" : "从我的经历选择"}</Button>} />
         {picking ? <div className="rounded-control bg-surface-row px-4 py-3">
-          {savedState === "loading" ? <p className="m-0 text-12 text-ink-muted" role="status">正在读取经历库…</p> : null}
-          {savedState === "error" ? <p className="m-0 text-12 text-ink-muted" role="status">经历库暂时读不到，可以在下方直接填写。</p> : null}
-          {savedState === "ready" && !saved.length ? <p className="m-0 text-12 text-ink-muted">经历库里还没有可用经历。</p> : null}
+          {savedState === "loading" ? <p className="m-0 text-12 text-ink-muted" role="status">正在读取我的经历…</p> : null}
+          {savedState === "error" ? <p className="m-0 text-12 text-ink-muted" role="status">我的经历暂时读不到，可以在下方直接填写。</p> : null}
+          {savedState === "ready" && !saved.length ? <p className="m-0 text-12 text-ink-muted">我的经历里还没有可用经历。</p> : null}
           {savedState === "ready" && saved.length ? <ul className="m-0 flex list-none flex-col p-0">
             {saved.map(fact => {
               const used = added.includes(fact.id);

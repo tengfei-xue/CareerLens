@@ -31,7 +31,7 @@ function requestMessage(error: unknown): string {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，准备草案与选择已保存。请稍后重试生成方案。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。可以前往资料库查看可用于准备的内容，之后返回这份草案继续。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务处理范围无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
-    if (error.code === "MEMORY_REUSE_DISABLED") return "经历库的自动带入已关闭。请清除本次经历选择后重试，或前往经历库重新开启。";
+    if (error.code === "MEMORY_REUSE_DISABLED") return "我的经历自动带入已关闭。请清除本次经历选择后重试，或前往我的经历重新开启。";
     if (error.code === "MEMORY_SELECTION_STALE") return "所选经历已经更新、失效或过期，请重新选择或清除选择后重试。";
     if (error.code === "MEMORY_SELECTION_BUDGET") return "所选经历的内容超出本次输入上限，请减少选择后重试。";
     if (error.status === 404) return "岗位或草案已不可用，请返回目标岗位重新选择。";

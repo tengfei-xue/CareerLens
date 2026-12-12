@@ -118,7 +118,7 @@ export default function DeletionPreview() {
           <div><dt>简历经历与目标岗位</dt><dd>{preview.counts.profile_versions} 个简历经历版本、{preview.counts.role_versions} 个岗位版本，包含历史版本。</dd></div>
           <div><dt>每日练习与收藏</dt><dd>{preview.counts.preparation_drafts} 份准备草稿、{preview.counts.preparation_schedules} 份日程、{preview.counts.saved_resources} 条收藏，包含已移除记录。</dd></div>
           <div><dt>面试准备与报告</dt><dd>{preview.counts.tasks} 个任务、{preview.counts.task_answers} 组补充回答、{preview.counts.runs} 次执行、{preview.counts.reports} 份报告，以及相应进展和恢复记录。</dd></div>
-          <div><dt>偏好与经历库</dt><dd>{preview.counts.preferences} 份偏好设置；{preview.memory_availability === "installed" ? `${preview.counts.memories} 条记忆` : "经历库尚未启用"}。</dd></div>
+          <div><dt>偏好与我的经历</dt><dd>{preview.counts.preferences} 份偏好设置；{preview.memory_availability === "installed" ? `${preview.counts.memories} 条经历` : "我的经历尚未启用"}。</dd></div>
         </dl>
         <h3 className="mt-5 mb-3 text-14 font-(--weight-section)">删除前需要处理</h3>
         {preview.blockers.length ? <><ul className="m-0 pl-5 text-13 leading-(--line-prose) text-ink-secondary">{preview.blockers.map((code) => <li key={code}>{BLOCKER_MESSAGES[code]}</li>)}</ul><p className={PROSE}><Link href="/research/history">查看面试准备 →</Link></p></> : <p className={PROSE}>本次查询未发现进行中的任务、后台处理、待确认用量或待核对文件。实际删除前仍需再次检查。</p>}
@@ -149,7 +149,7 @@ export default function DeletionPreview() {
       </div> : null}
     </div> : null}
     <ConfirmDialog open={confirmed} title="确认删除本工作区个人数据？" confirmLabel="永久删除个人数据" danger busy={deleting} confirmDisabled={!acknowledged} onClose={() => setConfirmed(false)} onConfirm={() => void erase()}>
-      <p>此操作会删除预览中列出的个人背景、岗位、每日练习、收藏、任务、补充回答、报告、记录、偏好和经历库；其他成员数据及共享资料原文件不受影响。</p>
+      <p>此操作会删除预览中列出的个人背景、岗位、每日练习、收藏、任务、补充回答、报告、记录、偏好和我的经历；其他成员数据及共享资料原文件不受影响。</p>
       <p><strong>删除后无法恢复。</strong>操作会再次检查任务、模型请求、用量和关联记录；若状态已变化，将停止删除并说明原因。</p>
       <label className="mt-5 flex cursor-pointer items-start gap-3 text-14 leading-(--line-prose) [&>input]:m-0 [&>input]:mt-1 [&>input]:size-[18px] [&>input]:shrink-0 [&>input]:accent-action"><input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />我已了解删除范围及不可恢复后果</label>
     </ConfirmDialog>

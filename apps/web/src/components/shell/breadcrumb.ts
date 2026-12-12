@@ -7,7 +7,7 @@ const LEAF_CRUMBS: Record<string, string> = {
   "/roles": "目标岗位",
   "/diagnostics": "岗位匹配",
   "/sources": "学习资料",
-  "/memory": "经历素材",
+  "/memory": "我的经历",
   "/preparation": "每日练习",
   "/results": "我的报告",
 } satisfies Record<string, string>;

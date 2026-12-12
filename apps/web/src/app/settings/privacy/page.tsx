@@ -70,7 +70,7 @@ export default function PrivacyPage() {
           action={<Button disabled={exporting} aria-busy={exporting} aria-describedby="export-description" onClick={exportData}>{exporting ? "正在生成…" : exportFailed ? "重试导出" : "开始导出"}</Button>} />
         {exportNotice ? <p className={(exportFailed ? NOTICE_ERROR : CLEAN_RESULT) + " m-0 mt-3"} role={exportFailed ? "alert" : "status"} aria-live={exportFailed ? "assertive" : "polite"}>{exportNotice}</p> : null}
         <div className="mt-3 border-t border-line-quiet pt-3">
-          <p id="export-description" className={PROSE}>包含个人背景、岗位历史、每日练习、收藏、任务、已发布报告、引用、经历库、使用偏好及已有授权和用量记录。</p>
+          <p id="export-description" className={PROSE}>包含个人背景、岗位历史、每日练习、收藏、任务、已发布报告、引用、我的经历、使用偏好及已有授权和用量记录。</p>
           <p className={PROSE + " mt-1"}>不含原始简历文件、共享资料原文件、未发布报告或浏览器记录。</p>
           <p className="m-0 mt-2 text-12"><Link href="/results">逐份导出报告</Link></p>
         </div>

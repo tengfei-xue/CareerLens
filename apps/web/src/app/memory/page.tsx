@@ -38,9 +38,9 @@ function isDisabled(error: unknown): boolean {
 
 function message(error: unknown) {
   if (error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError")) {
-    return "经历库服务暂不可用。你仍可以在个人背景中补充经历。";
+    return "我的经历暂不可用。你仍可以在个人背景中补充经历。";
   }
-  return error instanceof Error ? error.message : "经历库服务暂不可用，请稍后刷新。";
+  return error instanceof Error ? error.message : "我的经历暂不可用，请稍后刷新。";
 }
 
 function shortDate(value: string) {
@@ -351,7 +351,7 @@ export default function MemoryPage() {
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <PageHeader
-        title="经历素材"
+        title="我的经历"
         stats={[{ label: "已保存", value: loaded ? facts.length : "—", hint: "条" }]}
         actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>}
       />

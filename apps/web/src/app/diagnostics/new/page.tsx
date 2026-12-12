@@ -49,7 +49,7 @@ export default function NewDiagnosticPage() {
     {error && <ErrorNotice>{error}</ErrorNotice>}
     <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]" onSubmit={submit}>
       <Surface labelledBy="diagnostic-job-heading" className="flex flex-col">
-        <SurfaceHead id="diagnostic-job-heading" title="目标岗位" />
+        <SurfaceHead id="diagnostic-job-heading" title="岗位信息" />
         <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
           <label className={FIELD}>
             <span className={LABEL}>岗位名称</span>

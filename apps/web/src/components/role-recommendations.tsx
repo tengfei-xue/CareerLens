@@ -302,9 +302,6 @@ export default function RoleRecommendations({
   const nowcoderRecords = matchedRecords;
   const latestRun = nowcoder?.latest_run ?? null;
   const currentRunActive = latestRun !== null && ["queued", "running"].includes(latestRun.status);
-  const nowcoderStatus = nowcoderLoading || currentRunActive ? "查找中" :
-    nowcoder?.status === "available" ? "已连接" :
-    nowcoder?.status === "temporarily_unavailable" ? "暂时不可用" : "等待查找";
   return <div className="min-w-0">
     {nowcoderError ? <ErrorNotice title="牛客岗位状态暂不可用" actions={<Button variant="secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重试</Button>}>{nowcoderError}</ErrorNotice> : null}
     {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<Button variant="secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</Button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
@@ -373,11 +370,7 @@ export default function RoleRecommendations({
     <Surface labelledBy="nowcoder-recommendations-title">
       <SurfaceHead id="nowcoder-recommendations-title" title="牛客公开岗位"
         note={target ? `按“${target}”${city ? ` · ${city}` : " · 不限城市"}查找。` : "确认求职方向后自动查找公开岗位。"}
-        action={<>
-          <span className="flex items-center gap-1.5 text-11 text-ink-muted">
-            <span className={`size-1.5 rounded-full ${nowcoderLoading || currentRunActive ? "animate-pulse bg-action" : nowcoder?.status === "available" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
-            {!ready || !intentReady ? "正在读取求职方向…" : nowcoderStatus}
-          </span>
+        action={
           <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || checkingProgress} onClick={() => {
             if (!currentRunActive) { setNowcoderError(null); setNowcoder((current) => current ? { ...current, latest_run: null } : current); }
             setCheckedAt(null);
@@ -385,7 +378,7 @@ export default function RoleRecommendations({
           }}>
             {checkingProgress ? "正在核对…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "检查进度" : "重新查找"}
           </Button>
-        </>} />
+        } />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
         {records.length ? <>
           <SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
@@ -437,9 +430,6 @@ export default function RoleRecommendations({
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}
         actions={<><Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button><Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button></>}
       >可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
-      {nowcoder?.last_success_at ? <p className="m-0 flex flex-wrap items-baseline gap-x-3 border-t border-line-quiet py-2.5 text-11 text-ink-muted">
-        {currentRunActive ? "以上是上次成功查找的结果" : "上次成功查找"} · 职位状态以牛客原页为准
-      </p> : null}
     </Surface>
     </div> : null}
     {preview ? <SideDrawer

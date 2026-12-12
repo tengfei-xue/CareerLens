@@ -16,6 +16,7 @@ import { ListRow, RowActions } from "../../components/ui/list-row";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
 import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileSnapshot } from "../../lib/profile-api";
+import { joinPreference, splitPreference, togglePreference } from "../../lib/job-preference";
 
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
@@ -35,12 +36,6 @@ const DIRECTION_GROUPS = [
   { label: "技术", items: ["Java 后端工程师", "Python 后端工程师", "前端工程师", "算法工程师", "测试开发工程师", "AI Agent开发"] },
   { label: "数据与产品", items: ["数据分析师", "产品经理"] },
 ];
-function splitPreference(value: string): string[] {
-  return value.split(/[、，,/／;；|｜]/).map((part) => part.trim()).filter(Boolean);
-}
-function togglePick(list: string[], value: string, checked: boolean): string[] {
-  return checked ? [...new Set([...list, value])] : list.filter((item) => item !== value);
-}
 function toDraft(role: RoleRecord): Draft {
   return { id: role.id, revision: role.revision, title: role.title, company: role.company ?? "", location: role.location ?? "", text: role.description, url: role.source_url ?? "", sourceKind: role.source_kind };
 }
@@ -366,7 +361,7 @@ function RolesWorkspace() {
 
   async function saveJobCity() {
     if (citySaving) return;
-    const value = cityDraft.join("、");
+    const value = joinPreference(cityDraft);
     setCitySaving(true);
     setCityError(null);
     try {
@@ -452,13 +447,13 @@ function RolesWorkspace() {
                 .map((group) => <div key={group.label} className={PICK_GROUP}>
                   <span className={PICK_GROUP_LABEL}>{group.label}</span>
                   <div className={PICK_GROUP_ITEMS}>
-                    {group.items.map((option) => <CheckboxRow key={option} checked={directionDraft.includes(option)} disabled={saving} onChange={(checked) => setDirectionDraft((previous) => togglePick(previous, option, checked))} className={PICK_OPTION}>{option}</CheckboxRow>)}
+                    {group.items.map((option) => <CheckboxRow key={option} checked={directionDraft.includes(option)} disabled={saving} onChange={(checked) => setDirectionDraft((previous) => togglePreference(previous, option, checked))} className={PICK_OPTION}>{option}</CheckboxRow>)}
                   </div>
                 </div>)}
             </div>
             <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={!directionDraft.length || saving}>{saving ? "保存中…" : "保存并查找岗位"}</Button>
-              <Button size="sm" variant="link" type="button" disabled={saving} onClick={() => { setCityDraft(citySelection.slice(0, 1)); setCityEditing(true); setDirectionEditing(false); setCityError(null); }}>更改意向城市</Button>
+              <Button size="sm" variant="link" type="button" disabled={saving} onClick={() => { setCityDraft([...citySelection]); setCityEditing(true); setDirectionEditing(false); setCityError(null); }}>更改意向城市</Button>
               <Button size="sm" variant="quiet" type="button" disabled={saving} onClick={() => setDirectionEditing(false)}>取消</Button>
               <span className="text-12 text-ink-muted">可多选；保存后按这些方向重新查找岗位。</span>
             </div>
@@ -468,15 +463,14 @@ function RolesWorkspace() {
           <form className={PICK_PANEL} onSubmit={(event) => { event.preventDefault(); void saveJobCity(); }}>
             <div className={PICK_GROUP} role="group" aria-label="选择意向城市">
               <div className={PICK_GROUP_ITEMS}>
-                <CheckboxRow checked={!cityDraft.length} disabled={citySaving} onChange={(checked) => { if (checked) { setCityDraft([]); setCityError(null); } }} className={PICK_OPTION}>不限城市</CheckboxRow>
-                {cityOptions.map((option) => <CheckboxRow key={option} checked={cityDraft.length === 1 && cityDraft[0] === option} disabled={citySaving} onChange={(checked) => { setCityDraft(checked ? [option] : []); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
+                {cityOptions.map((option) => <CheckboxRow key={option} checked={cityDraft.includes(option)} disabled={citySaving} onChange={(checked) => { setCityDraft((previous) => togglePreference(previous, option, checked)); setCityError(null); }} className={PICK_OPTION}>{option}</CheckboxRow>)}
               </div>
             </div>
             <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={citySaving}>{citySaving ? "保存中…" : "保存并查找岗位"}</Button>
               <Button size="sm" variant="link" type="button" disabled={citySaving} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); }}>更改求职方向</Button>
               <Button size="sm" variant="quiet" type="button" disabled={citySaving} onClick={() => { setCityEditing(false); setCityError(null); }}>取消</Button>
-              <span className="text-12 text-ink-muted">最多选 1 个城市；不选即不限城市，保存后按所选城市重新查找岗位。</span>
+              <span className="text-12 text-ink-muted">可多选，不选即不限城市；保存后按所选城市重新查找岗位。</span>
               {cityError ? <span className="text-12 text-danger" role="alert">{cityError}</span> : null}
             </div>
           </form>

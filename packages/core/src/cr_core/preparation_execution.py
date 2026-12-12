@@ -333,7 +333,7 @@ def convert_preparation_plan(
                 capacity=12 - len(memory) - len(supplements),
             )
             request = ProfileInput(
-                goal=f"围绕{saved['role']['title']}整理本次面试准备内容",
+                goal=f"围绕 {saved['role']['title']} 整理本次面试准备内容",
                 profile=[*supplements, *facts, *memory],
                 job={"title": saved["role"]["title"], "text": saved["role"]["description"]},
                 source_urls=urls,

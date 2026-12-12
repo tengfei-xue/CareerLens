@@ -7,7 +7,7 @@ import { cn } from "../ui/lib/utils";
 const ITEMS = [
   { href: "/settings/preferences", label: "使用偏好" },
   { href: "/settings/privacy", label: "数据与隐私" },
-  { href: "/settings/account", label: "账户与安全" },
+  { href: "/settings/account", label: "账户与身份" },
 ] as const;
 
 export default function SettingsNav() {

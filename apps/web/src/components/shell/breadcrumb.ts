@@ -40,7 +40,7 @@ const SUBPAGE_RULES: SubpageRule[] = [
   { pattern: /^\/sources\/saved(\/|$)/, parent: { href: "/sources", label: LEAF_CRUMBS["/sources"] }, label: "我的收藏" },
   { pattern: /^\/diagnostics\/new(\/|$)/, parent: { href: "/diagnostics", label: LEAF_CRUMBS["/diagnostics"] }, label: "分析新岗位" },
   { pattern: /^\/diagnostics\/[^/]+(\/|$)/, parent: { href: "/diagnostics", label: LEAF_CRUMBS["/diagnostics"] }, label: "分析结果" },
-  { pattern: /^\/settings\/account(\/|$)/, parent: { href: "/settings", label: "设置" }, label: "账户与安全" },
+  { pattern: /^\/settings\/account(\/|$)/, parent: { href: "/settings", label: "设置" }, label: "账户与身份" },
   { pattern: /^\/settings\/privacy(\/|$)/, parent: { href: "/settings", label: "设置" }, label: "数据与隐私" },
   { pattern: /^\/settings\/preferences(\/|$)/, parent: { href: "/settings", label: "设置" }, label: "使用偏好" },
   { pattern: /^\/settings(\/|$)/, parent: ROOT_CRUMB, label: "设置" },

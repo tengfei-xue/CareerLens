@@ -98,7 +98,7 @@ export default function DiagnosticsPage() {
         </div>
         <div className={HEAD} aria-hidden="true"><span>岗位</span><span>状态</span><span>更新时间</span><span>操作</span></div>
         <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li className={ITEM} key={item.session_id}>
-          <h3 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] [overflow-wrap:anywhere] max-md:col-span-full"><Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link></h3>
+          <h3 className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] text-ink [overflow-wrap:anywhere] max-md:col-span-full">{item.title}</h3>
           <span className="max-md:col-span-full"><StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} /></span>
           <time className="text-12 tabular-nums text-ink-muted max-md:col-span-full" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
           <Link className={ITEM_LINK + " justify-start max-md:col-span-full"} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>

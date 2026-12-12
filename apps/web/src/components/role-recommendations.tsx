@@ -464,7 +464,7 @@ export default function RoleRecommendations({
         </p>
       </div> : nowcoder && !nowcoderLoading ? <EmptyState
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}
-        actions={<><Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button><Button variant="link" asChild><Link href="/roles?view=saved">查看我的岗位</Link></Button></>}
+        actions={<Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button>}
       >可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
     </Surface>
     </div> : null}

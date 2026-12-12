@@ -193,11 +193,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     return [...groups.values()];
   })();
   const resultGroups = allResultGroups;
-  const deliverableLabels: Record<PreparationDeliverable, string> = {
-    gap_report: "岗位匹配报告",
-    skill_recommendations: "技能提升建议",
-    interview_checklist: "练习清单",
-  };
   const roleSummary = (() => {
     const map = new Map<string, { roleId: string | null; title: string; count: number; href: string }>();
     for (const group of allResultGroups) {
@@ -320,9 +315,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       </Button>
                   </div>
                 </div>
-                {latest.report_available && latest.deliverables.length ? <p className="m-0 text-12 text-ink-muted">
-                  {group.length > 1 ? "当前报告 · " : ""}{latest.deliverables.includes("gap_report") ? "按岗位要求整理的准备建议" : deliverableLabels[latest.deliverables[0]!]}
-                </p> : null}
               </div>
               {group.length > 1 ? (() => {
                 const groupKey = group.map((row) => row.task_id).join("|");
@@ -335,10 +327,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     const rowHref = row.report_available
                       ? taskLink(`/research/${row.task_id}/report`)
                       : taskLink(`/research/${row.task_id}`);
-                    const versionLabel = row.report_available ? (row === older[older.length - 1] ? "首版" : "旧版") : null;
                     return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                       <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                      <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
                       <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                     </li>;
                   })}

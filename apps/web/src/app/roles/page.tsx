@@ -404,7 +404,8 @@ function RolesWorkspace() {
 
   const target = profile?.basics.target.trim();
   const confirmedTarget = jobIntent?.status === "confirmed" ? jobIntent.target ?? "" : "";
-  const displayedTarget = confirmedTarget || target;
+  // 方向还在“待确认”时，页头只显示待确认，编辑入口收进下方的确认面板，避免同一设置出现两条路径。
+  const displayedTarget = jobIntent?.status === "suggested" ? "" : confirmedTarget || target;
   const jobCity = profile?.basics.job_city?.trim() ?? "";
   const citySelection = splitPreference(jobCity);
   const cityOptions = [...new Set([...citySelection, ...CITY_OPTIONS])];
@@ -441,7 +442,7 @@ function RolesWorkspace() {
               {!profileReady ? "正在读取…" : profileUnavailable ? "不可用" : jobCity || "不限城市"}
             </span>
           </div>
-          {!directionEditing && !cityEditing ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); setCityError(null); }}>更改求职偏好</Button> : null}
+          {!directionEditing && !cityEditing && jobIntent?.status !== "suggested" ? <Button variant="link" size="sm" type="button" disabled={!profileReady || profileUnavailable} onClick={() => { setDirectionDraft(directionSelection); setDirectionEditing(true); setCityEditing(false); setCityError(null); }}>更改求职偏好</Button> : null}
         </div>
         {directionEditing ? (
           <form className={PICK_PANEL} onSubmit={(event) => { event.preventDefault(); void saveDirectionChoice(); }}>
@@ -484,7 +485,7 @@ function RolesWorkspace() {
 
       <div className="flex min-w-0 flex-col gap-4">
         <div className={tabBarGroupClass} role="tablist" aria-label="岗位列表">
-          <button type="button" role="tab" aria-selected={tab === "recommended"} className={tabBarItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>岗位推荐</button>
+          <button type="button" role="tab" aria-selected={tab === "recommended"} className={tabBarItemClass(tab === "recommended", "cursor-pointer")} onClick={() => setTab("recommended")}>找新岗位</button>
           <button type="button" role="tab" aria-selected={tab === "saved"} className={tabBarItemClass(tab === "saved", "cursor-pointer")} onClick={() => setTab("saved")}>我的岗位{roles?.length ? <span className="tabular-nums text-ink-muted">{roles.length}</span> : null}</button>
           {tab === "saved" ? <SegmentedGroup label="归档筛选" className="ml-auto self-center">
             <button type="button" aria-pressed={!archived} disabled={saving} className={segmentedItemClass(!archived, SEGMENT)} onClick={() => { if (archived) { setRoles(null); setArchived(false); } }}>当前关注</button>

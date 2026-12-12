@@ -338,7 +338,7 @@ export default function MemoryPage() {
                   <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</Button>
                   <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
                   {candidate.source === "task_answer" ? (
-                    <Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${candidate.task_id}`} prefetch={false}>查看原任务</Link>
+                    <Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${candidate.task_id}`} prefetch={false}>查看这次准备</Link>
                   ) : null}
                 </div>}
               />
@@ -362,7 +362,9 @@ export default function MemoryPage() {
 
       {disabled ? (
         <Panel>
-          <EmptyState level={2} title="还没有保存的经历" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>} />
+          <EmptyState level={2} title="经历库暂不可用" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>}>
+            当前服务没有提供经历库。你可以在个人背景里维护经历，报告仍会引用那里的内容。
+          </EmptyState>
         </Panel>
       ) : null}
 
@@ -370,16 +372,9 @@ export default function MemoryPage() {
         <>
           <div className="flex min-w-0 flex-1 flex-col gap-8">
           <section className="flex min-w-0 flex-col gap-6">
-          <Surface>
-            <SurfaceHead action={
-              <>
-              <span className="flex items-center gap-2 text-12 text-ink-muted">
-                自动带上已保存的经历
-                <Switch label="自动带上已保存的经历" checked={reuse?.enabled ?? false}
-                  disabled={busy || !reuse} onChange={changeReuse} />
-              </span>
+          <Surface labelledBy="memory-facts-heading">
+            <SurfaceHead id="memory-facts-heading" title="已保存的经历" action={
               <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>
-              </>
             } />
             <div className="pt-1">
               {!loaded && !loadFailed ? <LoadingRegion label="正在读取经历…" /> : null}
@@ -391,7 +386,7 @@ export default function MemoryPage() {
               ) : null}
               {loaded && !facts.length && !busy ? (
                 <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">
-                  <span className="text-ink">还没有保存的经历。</span> 在页面顶部点「添加一条经历」，或先审核下方的建议。
+                  <span className="text-ink">还没有保存的经历。</span> 用页首的「添加一条经历」开始，或先审核下方的建议。
                 </p>
               ) : null}
               <div className="m-0 flex min-w-0 flex-col gap-5 p-0" role="list">
@@ -399,7 +394,7 @@ export default function MemoryPage() {
                   const rows = facts.filter((item) => item.provenance_kind === group.kind);
                   if (!rows.length) return null;
                   return <div key={group.kind} className="min-w-0">
-                    <h2 className="m-0 pb-1 text-12 font-(--weight-control) text-ink-muted">{group.label}</h2>
+                    <h3 className="m-0 pb-1 text-12 font-(--weight-control) text-ink-muted">{group.label}</h3>
                     {rows.map((item) => {
                   const state = factState(item);
                   return (
@@ -414,8 +409,8 @@ export default function MemoryPage() {
                       detail={<>
                         {item.excerpt ? <blockquote className="m-0 border-l-2 border-line-strong pl-3 text-12 leading-[1.6] text-ink-secondary"><p className="m-0 [overflow-wrap:anywhere]">{item.excerpt}</p></blockquote> : null}
                         <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">
-                          {item.last_used_at && item.last_used_task_id
-                            ? <>最近用于<Link className="text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${item.last_used_task_id}`} prefetch={false}>一次面试准备</Link> · {shortDate(item.last_used_at)}</>
+                          {item.last_used_at
+                            ? <>最近用于一次面试准备 · {shortDate(item.last_used_at)}</>
                             : "尚未用于面试准备"}
                           {item.expires_at ? ` · 到期 ${shortDate(item.expires_at)}` : ""}
                         </p>
@@ -453,6 +448,18 @@ export default function MemoryPage() {
                   <Button variant="secondary" size="sm" type="button" disabled={busy || facts.length < 20} onClick={() => void perform(() => load(page + 1))}>下一页</Button>
                 </nav>
               ) : null}
+            </div>
+          </Surface>
+          <Surface labelledBy="memory-reuse-heading">
+            <SurfaceHead id="memory-reuse-heading" title="新建准备时如何带上经历" />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Switch label="自动带上已保存的经历" checked={reuse?.enabled ?? false}
+                disabled={busy || !reuse} onChange={changeReuse} />
+              <span className="min-w-0 text-13 leading-[1.6] text-ink-secondary">
+                {reuse?.enabled
+                  ? "已开启：新建面试准备时会自动带上已保存的经历。"
+                  : "已关闭：新建面试准备时需要手动选择要带上的经历。"}
+              </span>
             </div>
           </Surface>
           {reuseError ? <ErrorNotice actions={

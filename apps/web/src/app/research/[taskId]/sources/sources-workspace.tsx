@@ -132,26 +132,18 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
                   <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>引用 {claim.index}</Link>
                   {claim.line ? <span className="text-12 tabular-nums text-ink-muted">{claim.line}</span> : null}
                 </div>
-                {claim.text.length > 160 ? (
-                  <details className="mt-1.5">
-                    <summary className="cursor-pointer list-none marker:content-none [&::-webkit-details-marker]:hidden">
-                      <span className="line-clamp-2 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</span>
-                      <span className="mt-1 block text-11 text-action">展开引用全文</span>
-                    </summary>
-                    <p className="m-0 mt-2 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
-                  </details>
-                ) : (
-                  <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
-                )}
-                {claim.quote && !claim.sameAsClaim ? (
+                <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
+                {claim.quote && !claim.sameAsClaim ? (claim.quote.length > 240 ? (
                   <details className="mt-2 rounded-control bg-surface-row px-3 py-2">
                     <summary className="cursor-pointer list-none text-12 leading-[1.6] text-ink-secondary marker:content-none [&::-webkit-details-marker]:hidden">
                       <span className="line-clamp-2 [overflow-wrap:anywhere]">{claim.quote}</span>
                       <span className="mt-1 block text-11 text-action">展开原文</span>
                     </summary>
-                    <blockquote className="m-0 mt-2 max-h-[220px] overflow-auto text-12 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{claim.quote}</blockquote>
+                    <blockquote className="m-0 mt-2 max-h-[260px] overflow-auto text-12 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{claim.quote}</blockquote>
                   </details>
-                ) : claim.sameAsClaim ? null : (
+                ) : (
+                  <blockquote className="m-0 mt-2 rounded-control bg-surface-row px-3 py-2 text-12 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{claim.quote}</blockquote>
+                )) : claim.sameAsClaim ? null : (
                   <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-muted">来源未返回原文片段。</p>
                 )}
               </li>

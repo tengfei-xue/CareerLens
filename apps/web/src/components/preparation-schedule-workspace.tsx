@@ -962,71 +962,33 @@ export default function PreparationScheduleWorkspace() {
                             <p className="m-0 text-13 leading-[1.7] text-ink-secondary">{weekOffset < 0 ? `${viewLabelPast}没有安排记录。可以回本周查看。` : `${viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。`}</p>
                           ) : (
                           <>
-                          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
                             <div className="min-w-0">
-                              <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
+                              <p className="m-0 text-15 leading-[1.5] text-ink">
                                 {queueItems.length
-                                  ? <>还有 <strong className="font-(--weight-control) text-ink">{queueItems.length} 项</strong> · {queueMinutes} 分钟没排进本周。</>
-                                  : "本周还没有练习。"}
+                                  ? <>本周还有 <strong className="font-(--weight-control)">{queueItems.length} 项</strong>没排时间</>
+                                  : "本周还没有练习"}
+                              </p>
+                              <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-muted">
+                                {queueItems.length ? `共 ${queueMinutes} 分钟，按可投入时间自动排进本周。` : "完成一次面试准备后，可以把练习排进来。"}
                               </p>
                             </div>
                             {queueItems.length ? (
-                              <div className="flex flex-wrap items-center gap-2">
-                                {config ? (
-                                  <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
-                                    {roleLoading ? "正在核对岗位…" : "自动排进本周"}
-                                  </Button>
-                                ) : (
-                                  <Button size="sm" disabled={busy} onClick={() => { setAvailability(initialAvailability(plan!.today)); setSchedulingMode("settings"); }}>
-                                    设置可投入时间
-                                  </Button>
-                                )}
-                                <Button variant="quiet" size="sm" disabled={busy} onClick={() => scrollToSection("schedule-backlog")}>逐项安排</Button>
-                              </div>
+                              config ? (
+                                <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                                  {roleLoading ? "正在核对岗位…" : "自动排进本周"}
+                                </Button>
+                              ) : (
+                                <Button size="sm" disabled={busy} onClick={() => { setAvailability(initialAvailability(plan!.today)); setSchedulingMode("settings"); }}>
+                                  设置可投入时间
+                                </Button>
+                              )
                             ) : (
                               <Button variant="secondary" size="sm" asChild>
                                 <Link href="/research/history">查看面试准备</Link>
                               </Button>
                             )}
                           </div>
-                          {config ? (
-                            <dl className="m-0 mt-4 grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))_auto] divide-x divide-line-quiet border-y border-line-quiet">
-                              {[
-                                ["每天可投入", `${config.daily_minutes}`, "分钟", null],
-                                ["每周可投入", `${config.weekly_minutes}`, "分钟", null],
-                              ].map(([label, value, unit, note], index) => (
-                                <div key={label} className={index === 0 ? "min-w-0 px-0 py-3" : "min-w-0 px-6 py-3"}>
-                                  <dt className="text-11 tracking-[0.04em] text-ink-muted">{label}</dt>
-                                  <dd className="m-0 mt-1 flex items-baseline gap-1.5">
-                                    <span className="text-20 font-(--weight-section) leading-none tabular-nums text-ink">{value}</span>
-                                    <span className="text-12 text-ink-secondary">{unit}</span>
-                                    {note ? <span className="ml-1 text-12 tabular-nums text-ink-muted">{note}</span> : null}
-                                  </dd>
-                                </div>
-                              ))}
-                              <div className="min-w-0 py-3 pl-6">
-                                <dt className="text-11 tracking-[0.04em] text-ink-muted">练习日</dt>
-                                <dd className="m-0 mt-1 flex items-center gap-1">
-                                  {config.preferred_weekdays.length ? (
-                                    [1, 2, 3, 4, 5, 6, 7].map((day) => (
-                                      <span
-                                        key={day}
-                                        className={
-                                          config.preferred_weekdays.includes(day)
-                                            ? "grid size-5 place-items-center rounded-[3px] bg-ink text-11 text-paper"
-                                            : "grid size-5 place-items-center rounded-[3px] text-11 text-ink-muted"
-                                        }
-                                      >
-                                        {"一二三四五六日"[day - 1]}
-                                      </span>
-                                    ))
-                                  ) : (
-                                    <span className="text-12 text-ink-muted">未设置</span>
-                                  )}
-                                </dd>
-                              </div>
-                            </dl>
-                          ) : null}
                           </>
                           )}
                         </div>

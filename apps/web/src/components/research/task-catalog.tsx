@@ -213,7 +213,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
       <PageHeader title={resultsOnly ? "我的报告" : "面试准备"}
         stats={rows.length ? (resultsOnly
-          ? [{ label: "共", value: rows.length, hint: "份报告" }]
+          ? [{ label: "共", value: resultGroups.length, hint: "个岗位" }, { label: "报告", value: rows.length, hint: "份" }]
           : [{ label: "记录", value: rows.length, hint: "项" }])
           : undefined}
         actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建面试准备</Link></Button> : undefined} />
@@ -316,14 +316,16 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   </div>
                 </div>
                 {latest.report_available && latest.deliverables.length ? <p className="m-0 text-12 text-ink-muted">
-                  {group.length > 1 ? "最新一版 · " : ""}{latest.deliverables.includes("gap_report") ? "按岗位要求整理的准备建议" : deliverableLabels[latest.deliverables[0]!]}
+                  {group.length > 1 ? "当前报告 · " : ""}{latest.deliverables.includes("gap_report") ? "按岗位要求整理的准备建议" : deliverableLabels[latest.deliverables[0]!]}
                 </p> : null}
               </div>
               {group.length > 1 ? (() => {
                 const groupKey = group.map((row) => row.task_id).join("|");
                 // 同一岗位的历次报告直接列出，不再用"查看更早的 N 份"折叠。
                 const older = group.slice(1);
-                return older.length ? <ul className="m-0 list-none px-5 pb-3">
+                return older.length ? <div className="px-5 pb-4">
+                <p className="m-0 mb-1 text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">历史版本</p>
+                <ul className="m-0 list-none p-0">
                   {older.map((row) => {
                     const rowHref = row.report_available
                       ? taskLink(`/research/${row.task_id}/report`)
@@ -335,7 +337,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? `打开${versionLabel}` : "查看"}</Link>
                     </li>;
                   })}
-                </ul> : null;
+                </ul>
+                </div> : null;
               })() : null}
             </li>;
           })}

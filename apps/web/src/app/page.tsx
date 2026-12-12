@@ -169,17 +169,23 @@ export default function OverviewPage() {
   const needsSetup = setup !== null && (!setup.hasProfile || !setup.hasRoles);
   const setupTarget = setup && !setup.hasProfile
     ? {
-        title: "先导入你的简历",
-        note: "系统会从简历里整理你的经历，用来匹配岗位和准备面试。",
+        title: "先让系统认识你",
+        note: "导入简历后，系统会整理经历，用它匹配岗位并安排面试练习。",
         href: "/profile",
         action: "导入简历",
       }
     : {
-        title: "选一个想准备的岗位",
-        note: "选定岗位后，系统会对照岗位要求生成面试准备报告和每日练习。",
+        title: "选一个想拿下的岗位",
+        note: "选定岗位后，系统会对照岗位要求整理准备重点和每日练习。",
         href: "/roles",
         action: "选择目标岗位",
       };
+  const nextAction = (() => {
+    if (todayItems.length) return { href: "/preparation", label: "开始今天的练习", note: `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟` };
+    if (pendingCount) return { href: "/preparation?view=pending", label: "安排练习时间", note: `${pendingCount} 项练习还没有排时间` };
+    if (resultGroups.length) return { href: "/research/new", label: "准备下一个岗位", note: "已有报告可以随时回看" };
+    return { href: "/research/new", label: "开始第一次面试准备", note: "从个人背景和目标岗位开始" };
+  })();
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
@@ -196,18 +202,33 @@ export default function OverviewPage() {
 
       {needsSetup ? (
         <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="setup-title">
-          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-6">
+          <div className="grid gap-5 px-6 py-7">
             <div className="min-w-0 max-w-[52ch]">
-              <h2 id="setup-title" className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">{setupTarget.title}</h2>
-              <p className="mt-1.5 mb-0 text-13 leading-[1.65] text-ink-secondary">{setupTarget.note}</p>
+              <p className="m-0 text-12 font-(--weight-control) tracking-[0.04em] text-ink-muted">下一步</p>
+              <h2 id="setup-title" className="m-0 mt-1.5 text-24 leading-[1.25] font-(--weight-title) tracking-[-0.02em] text-ink">{setupTarget.title}</h2>
+              <p className="mt-2 mb-0 text-14 leading-[1.65] text-ink-secondary">{setupTarget.note}</p>
             </div>
-            <Button asChild><Link href={setupTarget.href}>{setupTarget.action}</Link></Button>
+            <div>
+              <Button size="lg" asChild><Link href={setupTarget.href}>{setupTarget.action}</Link></Button>
+            </div>
           </div>
         </section>
       ) : null}
 
       {overview ? (
         <>
+          {!needsSetup && !waitingGroups.length ? (
+            <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="next-action-title">
+              <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-5">
+                <div className="min-w-0 max-w-[56ch]">
+                  <p className="m-0 text-12 font-(--weight-control) tracking-[0.04em] text-ink-muted">下一步</p>
+                  <h2 id="next-action-title" className="m-0 mt-1 text-19 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">{nextAction.label}</h2>
+                  <p className="mt-1 mb-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{nextAction.note}</p>
+                </div>
+                <Button asChild><Link href={nextAction.href}>{nextAction.label}</Link></Button>
+              </div>
+            </section>
+          ) : null}
           {waitingGroups.length ? (
             <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="waiting-title">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-2">

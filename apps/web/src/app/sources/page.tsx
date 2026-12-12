@@ -108,8 +108,7 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
       <LibraryTabs roleId={roleScope} draftId={draftId} />
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-6">
         <Surface labelledBy="learning-discovery-heading">
-          <SurfaceHead id="learning-discovery-heading" title="按岗位要求找资料"
-            note="预览确认内容合适后收藏，新建面试准备时可以选用。" />
+          <h2 id="learning-discovery-heading" className="sr-only">按岗位要求找资料</h2>
           <LearningDiscovery requestedRole={requestedRole} onRoleChange={setRoleScope} />
         </Surface>
 
@@ -133,9 +132,9 @@ function SourcesWorkspace({ requestedRole, draftId }: { requestedRole: string; d
 
           {rows && rows.length ? (
             <>
-              <div className="pb-1">
+              {rows.length > 3 ? <div className="pb-1">
                 <SearchInput value={query} onChange={setQuery} placeholder="按文件名筛选" label="按文件名筛选来源" fluid />
-              </div>
+              </div> : null}
 
               <ul className="m-0 list-none p-0">
                 {filtered.map((row) => (

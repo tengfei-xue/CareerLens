@@ -305,7 +305,7 @@ export default function LearningDiscovery({ requestedRole, onRoleChange }: {
     </div> : null}
     </div>
     {displayedResults ? <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-4 pb-2.5 max-md:flex-col max-md:items-start max-md:gap-1"><h3 className="m-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{displayedResults.topic} 资料候选</h3><span className="text-12 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{shownAutomatically ? "自动检查 · " : ""}{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      <div className="flex items-baseline justify-between gap-4 pb-2.5 max-md:flex-col max-md:items-start max-md:gap-1"><h3 className="m-0 text-15 font-(--weight-section) [overflow-wrap:anywhere]">{displayedResults.topic} 资料</h3><span className="text-12 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{visibleItems.length} 项 · 更新于 {new Date(displayedResults.checked_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</span></div>
       {context?.role_id === roleId && topic ? <ReviewedSnapshot key={`${context.role_id}:${topic}`} roleId={context.role_id} topic={topic} /> : null}
       {displayedTopicReason?.background_status === "not_mentioned" || displayedResults.incomplete ? <p className={NOTE}>
         {displayedTopicReason?.background_status === "not_mentioned"

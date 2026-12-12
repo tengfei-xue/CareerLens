@@ -900,7 +900,9 @@ export default function PreparationScheduleWorkspace() {
                         <button type="button" aria-label="上一周" disabled={weekOffset <= -8} onClick={() => shiftWeek(-1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-ink-secondary hover:bg-surface-muted disabled:cursor-default disabled:opacity-35">
                           <Icon name="arrowLeft" size={14} />
                         </button>
-                        <span className="min-w-12 text-center text-13 font-(--weight-control) text-ink">{weekOffset < 0 ? viewLabelPast : viewLabel}</span>
+                        <span className="min-w-24 text-center text-13 font-(--weight-control) tabular-nums text-ink">
+                          {viewStart && viewEnd ? `${viewStart.slice(5).replace("-", "/")} – ${viewEnd.slice(5).replace("-", "/")}` : weekOffset < 0 ? viewLabelPast : viewLabel}
+                        </span>
                         <button type="button" aria-label="下一周" disabled={weekOffset >= 8} onClick={() => shiftWeek(1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-ink-secondary hover:bg-surface-muted disabled:cursor-default disabled:opacity-35">
                           <Icon name="chevron" size={14} />
                         </button>
@@ -910,11 +912,6 @@ export default function PreparationScheduleWorkspace() {
                           </button>
                         ) : null}
                       </div>
-                    ) : null}
-                    {queueItems.length ? (
-                      <button type="button" onClick={() => scrollToSection("schedule-backlog")} className="cursor-pointer text-13 text-action hover:underline">
-                        待安排 {queueItems.length} 项 ↓
-                      </button>
                     ) : null}
                   </div>
                   {!isEmptyPlan ? (
@@ -950,8 +947,7 @@ export default function PreparationScheduleWorkspace() {
                         hasWeekEntries ? (
                         <div className="flex min-w-0 flex-col">
                           <div className="flex min-w-0 flex-col">
-                            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                              <h2 className="m-0 text-16 font-(--weight-section) leading-[1.35] text-ink">{weekOffset < 0 ? viewLabelPast : viewLabel}排期{viewStart && viewEnd ? <span className="ml-2 text-12 font-normal tabular-nums text-ink-muted">{viewStart.slice(5).replace("-", "/")} – {viewEnd.slice(5).replace("-", "/")}</span> : null}</h2>
+                            <div className="flex flex-wrap items-baseline justify-end gap-x-4 gap-y-1">
                               <span className="text-12 tabular-nums text-ink-muted">
                                 已排定 <strong className="text-15 font-(--weight-title) text-ink">{plannedMinutes}</strong>
                                 {config && weekOffset === 0 ? ` / ${config.weekly_minutes}` : ""} 分钟

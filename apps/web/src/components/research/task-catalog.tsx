@@ -380,8 +380,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           </div>
           {group.length > 1 ? (() => {
             // 同一岗位的历次准备直接列出，不再用"查看更早的 N 次"折叠。
+            // 没有生成报告的中断记录不属于“旧版”，混排会让人误以为同一份报告换过状态。
+            const older = group.slice(1);
+            const versions = older.filter((row) => row.report_available);
+            const interrupted = older.filter((row) => !row.report_available);
             return <ul className="m-0 list-none px-5 pb-3">
-              {group.slice(1).map((row) => {
+              {versions.map((row) => {
                 const rowHref = row.report_available
                   ? taskLink(`/research/${row.task_id}/report`)
                   : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
@@ -392,6 +396,15 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
                   <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? `打开${versionLabel}` : "查看"}</Link>
+                </li>;
+              })}
+              {interrupted.map((row) => {
+                const rowHref = row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
+                return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
+                  <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
+                  <StatusLabel value={row.status} />
+                  <span className="min-w-0 flex-1 text-12 text-ink-muted">没有生成报告</span>
+                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>查看原因</Link>
                 </li>;
               })}
             </ul>;

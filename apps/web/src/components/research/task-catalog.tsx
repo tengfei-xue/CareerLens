@@ -33,13 +33,6 @@ function GoalLine({ goal, title }: { goal: string; title: string }) {
   return <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{text}</p>;
 }
 
-function shortDate(value: string | null | undefined, timezone: DisplayTimezone): string {
-  if (!value) return "—";
-  const [month, day] = formatPreferenceTime(value, timezone).slice(5, 10).split("/");
-  if (!month || !day) return "—";
-  return `${Number(month)}月${Number(day)}日`;
-}
-
 export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
   const [drafts, setDrafts] = useState<PreparationDraftGroup[]>([]);
   const [loading, setLoading] = useState(true);
@@ -221,7 +214,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       <PageHeader title={resultsOnly ? "我的报告" : "面试准备"}
         stats={rows.length ? (resultsOnly
           ? [{ label: "共", value: rows.length, hint: "份报告" }]
-          : [{ label: "记录", value: rows.length, hint: "项" }, { label: "最近更新", value: shortDate(rows[0]?.completed_at ?? rows[0]?.created_at, timezone) }])
+          : [{ label: "记录", value: rows.length, hint: "项" }])
           : undefined}
         actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建面试准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
@@ -367,7 +360,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
-                  {title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
+                  {latest.task_kind !== "interview_preparation" && title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
                   <StatusLabel value={latest.status} />
                 </div>
                 <GoalLine goal={latest.goal} title={title} />

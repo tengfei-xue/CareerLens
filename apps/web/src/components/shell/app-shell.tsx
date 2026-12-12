@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Icon from "../ui/icon";
 import PrimaryNav from "./primary-nav";
 import AccountMenu from "./account-menu";
@@ -15,7 +15,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
-  const mainRef = useRef<HTMLElement | null>(null);
   // 侧栏已经标出当前位置；只有二级页面才需要返回上级的入口，顶级页面不再重复一行路径。
   const trail = breadcrumb.length > 1 ? breadcrumb.slice(0, -1) : [];
 
@@ -61,7 +60,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu compact />
         </header>
 
-        <main className="flex min-h-screen w-full flex-col bg-canvas outline-none focus:outline-none" id="workspace-content" tabIndex={-1} ref={mainRef}>
+        <main className="flex min-h-screen w-full flex-col bg-canvas outline-none focus:outline-none" id="workspace-content" tabIndex={-1}>
           <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col px-10 pb-16 pt-10 max-xl:max-w-[980px] max-md:px-4 max-md:pb-10 max-md:pt-5">
             {trail.length ? (
               <nav className="mb-3 min-w-0 text-12 text-ink-muted" aria-label="页面路径">

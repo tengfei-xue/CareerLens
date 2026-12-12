@@ -13,7 +13,6 @@ const buttonVariants = cva(
         secondary: "bg-surface-muted text-ink border-transparent hover:bg-line-quiet hover:text-ink",
         quiet: "text-ink-secondary border-transparent px-2 hover:bg-surface-muted hover:text-ink",
         ghost: "text-ink-secondary border-transparent hover:bg-surface-muted hover:text-ink",
-        outline: "bg-surface-muted text-ink-secondary border-transparent hover:bg-line-quiet hover:text-ink",
         destructive: "bg-paper text-danger border-danger hover:bg-danger-tint hover:text-danger",
         "destructive-solid": "bg-danger text-white border-danger hover:bg-danger-hover hover:border-danger-hover",
         link: "text-action border-0 px-0 text-12 font-semibold underline-offset-3 hover:text-action-hover hover:underline disabled:bg-transparent disabled:text-ink-muted",

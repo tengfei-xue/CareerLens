@@ -138,8 +138,6 @@ export default function OverviewPage() {
   const waitingGroups = groupWaiting(dropSupersededWaiting(dedupeWaiting(pendingRows), overview?.results ?? []));
   const resultGroups = groupResults(overview?.results ?? []);
   const blocked = overview?.blocked ?? [];
-  const now = new Date();
-  const dateLabel = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(now);
   const week = schedule ? scheduleWeek(schedule.today) : null;
   const weekDays = (() => {
     if (!schedule || !week) return [];
@@ -197,9 +195,13 @@ export default function OverviewPage() {
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
-      <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-1">
+      <header className="pb-1">
         <h1 className="m-0 text-34 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">{needsSetup ? "开始求职准备" : "今天"}</h1>
-        <p className="m-0 text-13 leading-[1.5] tabular-nums text-ink-muted">{dateLabel}</p>
+        {!needsSetup ? (
+          <p className="m-0 mt-2 max-w-[60ch] text-14 leading-[1.65] text-ink-secondary">
+            系统按你选定的岗位整理准备重点，并把练习拆成今天能完成的事项。
+          </p>
+        ) : null}
       </header>
 
       {error ? <ErrorNotice title="无法读取待办与报告" actions={

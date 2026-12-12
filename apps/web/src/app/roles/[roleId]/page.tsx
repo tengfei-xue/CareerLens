@@ -87,10 +87,11 @@ export default function RolePreparationPage() {
   const focus = (comparison?.requirements ?? []).flatMap((item) => {
     const decision = decisions.get(item.line);
     if (decision?.status === "has_experience") return [];
-    if (decision?.status === "no_experience") return [{ line: item.line, text: item.text, practice: true }];
+    if (decision?.status === "no_experience") return [{ line: item.line, text: item.text, action: "优先练习" }];
     const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name);
-    return unmentioned?.length ? [{ line: item.line, text: unmentioned.join("、"), practice: false }]
-      : item.status === "not_mentioned" ? [{ line: item.line, text: item.text, practice: false }] : [];
+    if (unmentioned?.length) return [{ line: item.line, text: unmentioned.join("、"), action: "核对经历" }];
+    if (item.status === "not_mentioned") return [{ line: item.line, text: item.text, action: "补充经历" }];
+    return [];
   }).slice(0, 3);
 
   const roleSubtitle = role
@@ -207,7 +208,7 @@ export default function RolePreparationPage() {
         </Surface>
         {focus.length ? <Panel title="还需要补充" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
-          <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.practice ? "优先练习" : "核对经历"}「{item.text}」</li>)}</ul>
+          <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.action}「{item.text}」</li>)}</ul>
           </div>
         </Panel> : null}
         </aside>

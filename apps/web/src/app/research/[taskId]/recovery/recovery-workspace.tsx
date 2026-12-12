@@ -21,6 +21,8 @@ const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline";
 const META_DT = "text-12 text-ink-muted whitespace-nowrap";
 const META_DD = "m-0 font-mono text-12 text-ink-secondary [overflow-wrap:anywhere]";
+/* 跨页查看属于内容导航，用文本链接表达；每屏只留一个实心主操作。 */
+const QUIET_LINK = "inline-flex min-h-7 items-center text-12 font-(--weight-control) text-action no-underline hover:underline";
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -74,7 +76,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}
       actions={<>{reportReady ? <Button asChild><Link href={`/research/${taskId}/report`}>查看报告</Link></Button> : null}
         <Button variant="secondary" type="button" disabled={busy} onClick={() => void load()}><Icon name="refresh" size={14} />{busy ? "读取中…" : "重新读取状态"}</Button>
-        {reportReady ? null : <Button variant="secondary" asChild><Link href={`/research/${taskId}`}>返回进度</Link></Button>}</>} />
+        {reportReady ? null : <Link className={QUIET_LINK} href={`/research/${taskId}`}>返回进度</Link>}</>} />
     {recoveryNote ? <p className="m-0 -mt-2 max-w-[70ch] text-13 leading-relaxed text-ink-secondary">{recoveryNote}</p> : null}
     {statusError ? <ErrorNotice title="状态读取没有完成">{statusError}</ErrorNotice> : null}
     {busy && !status ? <LoadingRegion label="正在读取任务与方案…" /> : null}
@@ -93,8 +95,8 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
         </div>
       </Panel>
       <div className="flex flex-wrap items-center gap-3">
-        {status.status === "waiting_user" ? <Button asChild><Link href={`/research/${taskId}/plan`}>查看待处理方案</Link></Button> : null}
-        {samePlan && status.status !== "waiting_user" ? <Button variant="secondary" asChild><Link href={`/research/${taskId}/plan`}>查看方案</Link></Button> : null}
+        {status.status === "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看待处理方案</Link> : null}
+        {samePlan && status.status !== "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看方案</Link> : null}
         {fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status) ? (["failed", "reconciling"].includes(status.status)
           ? <Button variant="secondary" asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>
           : <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button>) : null}

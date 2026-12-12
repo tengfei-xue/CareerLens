@@ -96,7 +96,24 @@
     flex: none;
   }
 
-  :focus-visible {
+}
+
+/* 键盘焦点必须可见。这条规则必须放在 utilities 层：组件用 outline-none 去掉默认轮廓，
+   而层序优先于特异性，base 层里的 :focus-visible 永远压不过 utilities 层的 outline-none，
+   只剩 25% 不透明度的环，白底上几乎看不见。放到同层后才按特异性比较，
+   带元素选择器的规则（0,1,1）才能压过 outline-none（0,1,0）。 */
+@layer utilities {
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  a:focus-visible,
+  summary:focus-visible,
+  [role="button"]:focus-visible,
+  [role="link"]:focus-visible,
+  [role="checkbox"]:focus-visible,
+  [role="tab"]:focus-visible,
+  [tabindex]:focus-visible {
     outline: 2px solid var(--action);
     outline-offset: 2px;
   }

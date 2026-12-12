@@ -225,19 +225,19 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
           <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:bg-surface-muted [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:text-ink open:[&>summary]:bg-paper open:[&>summary]:text-ink">
             <summary>更多筛选{hasAdvancedFilters ? " · 已启用" : ""}</summary>
-            <div className="absolute right-0 top-full z-20 mt-1 grid w-[420px] gap-3 rounded-card border border-line bg-paper p-4 shadow-(--shadow-float) max-md:static max-md:w-full max-md:shadow-none">
+            <div className="absolute right-0 top-full z-20 mt-1 grid w-[360px] gap-4 rounded-card border border-line bg-paper p-4 shadow-(--shadow-float) max-md:static max-md:w-full max-md:shadow-none">
               <label className="grid gap-1 text-12 text-ink-muted">岗位
                 <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={roleId} onChange={(event) => updateFilters({ roleId: event.target.value })}>
                   <option value="">全部岗位</option>
                   {roles.map((role) => <option key={role.id} value={role.id}>{`${role.title}${role.company ? ` · ${role.company}` : ""}${role.archived ? "（已归档）" : ""}`}</option>)}
                 </select>
               </label>
-              <label className="grid gap-1 text-12 text-ink-muted">任务类型
+              {!resultsOnly ? <label className="grid gap-1 text-12 text-ink-muted">任务类型
                 <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={taskKind} onChange={(event) => updateFilters({ taskKind: event.target.value })}>
                   <option value="">全部类型</option><option value="interview_preparation">面试准备</option>
                   <option value="profile_report">简历分析报告</option><option value="source_research">资料整理</option>
                 </select>
-              </label>
+              </label> : null}
               {resultsOnly ? <label className="grid gap-1 text-12 text-ink-muted">报告类型
                 <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={deliverable} onChange={(event) => updateFilters({ deliverable: event.target.value })}>
                   <option value="">全部报告类型</option><option value="gap_report">岗位匹配分析</option>

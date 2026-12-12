@@ -229,7 +229,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
           <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:bg-surface-muted [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:text-ink open:[&>summary]:bg-paper open:[&>summary]:text-ink">
             <summary>更多筛选{hasAdvancedFilters ? " · 已启用" : ""}</summary>
-            <div className="absolute right-0 top-full z-20 mt-1 grid w-[360px] gap-4 rounded-card border border-line bg-paper p-4 shadow-(--shadow-float) max-md:static max-md:w-full max-md:shadow-none">
+            {/* 悬浮时阴影已足够与下方内容分界，不再叠边框；移动端转为流内布局后阴影被去掉，才需要边框。 */}
+            <div className="absolute right-0 top-full z-20 mt-1 grid w-[360px] gap-4 rounded-card bg-paper p-4 shadow-(--shadow-float) max-md:static max-md:w-full max-md:border max-md:border-line max-md:shadow-none">
               <label className="grid gap-1 text-12 text-ink-muted">岗位
                 <select className="h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-12 text-ink" value={roleId} onChange={(event) => updateFilters({ roleId: event.target.value })}>
                   <option value="">全部岗位</option>

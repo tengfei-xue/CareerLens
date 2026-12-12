@@ -584,6 +584,7 @@ export default function PreparationScheduleWorkspace() {
   );
   const invalidAvailability = availabilityProblem(availability);
   const invalidEdit = editing && (!editing.title.trim() || !Number.isInteger(editing.estimated_minutes) || editing.estimated_minutes < 15 || editing.estimated_minutes > 480 || (editing.scheduled_date !== "" && !validDay(editing.scheduled_date))) ? "请填写具体行动、15 至 480 的整数分钟，以及有效日期（可留空）。" : "";
+  const showEditHint = !!editing && !!invalidEdit && (!!editingOriginal || !!editing.title.trim());
   const updateAvailability = (value: Availability) => {
     if (mutationActive.current) return;
     setAvailability(value);
@@ -1474,7 +1475,7 @@ export default function PreparationScheduleWorkspace() {
             <p className="text-12 text-ink-muted">手动修改的安排会保留，自动排程不会覆盖。</p>
           </div>
         ) : null}
-        {invalidEdit ? <p role="alert">{invalidEdit}</p> : null}
+        {showEditHint ? <p role="alert">{invalidEdit}</p> : null}
         {error ? (
           <div>
             <p role="alert">{error}</p>

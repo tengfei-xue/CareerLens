@@ -65,7 +65,7 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
   const saved = Boolean(snapshot.source_version_id);
   return <div className="mt-3 border-t border-line-quiet pt-2.5" aria-busy={saving}>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-12">
-      <span className="text-ink-muted">已核对的参考</span>
+      <span className="text-ink-muted">该方向的固定参考版本</span>
       <a className="text-action [overflow-wrap:anywhere] hover:underline" href={snapshot.url} target="_blank" rel="noopener noreferrer">README.md</a>
       <div className="ms-auto flex flex-none items-center gap-2">
         <Button variant="secondary" size="sm" type="button" disabled={saving || saved} onClick={() => void save()}>

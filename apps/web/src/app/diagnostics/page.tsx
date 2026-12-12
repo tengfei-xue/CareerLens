@@ -69,8 +69,7 @@ export default function DiagnosticsPage() {
           </div>
         </Surface>
         <Surface labelledBy="diagnostics-roles-heading">
-          <SurfaceHead id="diagnostics-roles-heading" title="已保存的岗位"
-            action={roles.length ? <Link className="text-12 text-ink-secondary no-underline hover:text-action" href="/roles?view=saved">管理</Link> : undefined} />
+          <SurfaceHead id="diagnostics-roles-heading" title="已保存的岗位" />
           {roles.length ? <ul className="m-0 list-none p-0">
             {roles.slice(0, 6).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
               <Link className="block min-w-0 py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
@@ -78,9 +77,7 @@ export default function DiagnosticsPage() {
                 <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "已保存岗位"}</span>
               </Link>
             </li>)}
-          </ul> : <div className="py-3">
-            <Button variant="secondary" size="sm" asChild><Link href="/roles">去找岗位</Link></Button>
-          </div>}
+          </ul> : <p className="m-0 py-3 text-13 leading-[1.65] text-ink-secondary">还没有保存岗位。先在目标岗位里选一个，再回来分析。</p>}
         </Surface>
       </div> :
       <div className="flex min-w-0 flex-col gap-6">

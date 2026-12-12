@@ -10,8 +10,6 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "bg-surface-muted text-ink-secondary",
-        outline: "border border-line bg-transparent text-ink-muted",
-        strong: "bg-action-tint text-action",
         green: "bg-success-tint text-success",
         amber: "bg-warning-tint text-warning",
         blue: "bg-info-tint text-info",

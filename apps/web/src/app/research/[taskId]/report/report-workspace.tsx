@@ -13,7 +13,7 @@ import Icon from "../../../../components/ui/icon";
 import PageHeader from "../../../../components/ui/page-header";
 import SideDrawer, { ConfirmDialog } from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
-import { Badge, Button, Card } from "../../../../components/ui/shadcn";
+import { Badge, Button } from "../../../../components/ui/shadcn";
 import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
 import PreviousReportLink from "../../../../components/research/previous-report-link";

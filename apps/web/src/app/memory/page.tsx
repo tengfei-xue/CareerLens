@@ -368,9 +368,9 @@ export default function MemoryPage() {
       {!disabled ? (
         <>
           <div className="flex min-w-0 flex-1 flex-col gap-8">
-          <section className="flex min-w-0 flex-col gap-6" aria-label="我的经历与方向">
-          <Surface labelledBy="memory-facts-heading">
-            <SurfaceHead id="memory-facts-heading" title="我的经历与方向" note="新建面试准备时，按你的选择带入这些内容。" action={
+          <section className="flex min-w-0 flex-col gap-6">
+          <Surface>
+            <SurfaceHead note="新建面试准备时，按你的选择带入这些内容。" action={
               <>
               <span className="flex items-center gap-2 text-12 text-ink-muted">
                 新准备自动带上已保存的经历
@@ -401,7 +401,7 @@ export default function MemoryPage() {
                   const rows = facts.filter((item) => item.provenance_kind === group.kind);
                   if (!rows.length) return null;
                   return <div key={group.kind} className="min-w-0">
-                    <h3 className="m-0 pb-1 text-12 font-(--weight-control) text-ink-muted">{group.label}</h3>
+                    <h2 className="m-0 pb-1 text-12 font-(--weight-control) text-ink-muted">{group.label}</h2>
                     {rows.map((item) => {
                   const state = factState(item);
                   return (

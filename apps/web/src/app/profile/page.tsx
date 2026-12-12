@@ -207,7 +207,7 @@ export default function ProfilePage({ searchParams }: {
             <div className="min-w-0 flex-1">
               <p className="m-0 text-13 font-(--weight-section) text-ink">补齐基本信息与至少一段经历后，岗位推荐和匹配判断才有依据。</p>
             </div>
-            <Button variant="link" asChild><Link href="/roles">前往目标岗位</Link></Button>
+            <Button variant="secondary" size="sm" type="button" disabled={!draft || saving} onClick={() => editEntry(null, "work")}>添加一段经历</Button>
           </div> : null}
           {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取个人背景…" /></Surface> : null}
           {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
@@ -217,7 +217,7 @@ export default function ProfilePage({ searchParams }: {
                 const list = draft?.[group.id] ?? [];
                 return <section key={group.id} className="min-w-0 border-t border-line-quiet pt-4 first:border-t-0 first:pt-0" aria-labelledby={`profile-${group.id}`}>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                    <h3 className="m-0 text-15 font-(--weight-section) text-ink" id={`profile-${group.id}`}>{group.label}<span className="ml-2 text-12 font-normal tabular-nums text-ink-muted">{list.length} 段</span></h3>
+                    <h3 className="m-0 text-15 font-(--weight-section) text-ink" id={`profile-${group.id}`}>{group.label}</h3>
                     <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(null, group.id)} disabled={!draft}><Icon name="plus" size={14} /> 添加{group.label}</Button>
                   </div>
                   {list.length === 0

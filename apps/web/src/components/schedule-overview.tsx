@@ -124,8 +124,6 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
     ? item.scheduled_date === schedule?.today
     : item.scheduled_date && week && item.scheduled_date >= week.start && item.scheduled_date <= week.end)
     .sort((a, b) => a.scheduled_date!.localeCompare(b.scheduled_date!) || a.priority - b.priority);
-  const pending = (schedule?.items ?? []).filter((item) =>
-    (!item.scheduled_date || item.scheduled_date < schedule!.today) && !["completed", "skipped"].includes(item.status)).length;
   const minutes = visible.filter((item) => item.status !== "skipped")
     .reduce((sum, item) => sum + item.estimated_minutes, 0);
   const completed = visible.filter((item) => item.status === "completed").length;
@@ -161,7 +159,6 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       const next = event.key === "Home" ? "today" : event.key === "End" ? "week" : tab === "today" ? "week" : "today";
       setTab(next); event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next === "today" ? 0 : 1]?.focus();
     }}>{[["today", "今天"], ["week", "本周"]].map(([value, label]) => <button key={value} id={`overview-schedule-${value}`} className={segmentedItemClass(tab === value, "cursor-pointer")} role="tab" tabIndex={tab === value ? 0 : -1} aria-selected={tab === value} aria-controls="overview-schedule-actions" onClick={() => setTab(value!)}>{label}</button>)}</div>
-      {pending && !visible.length ? <Link className="inline-flex flex-none items-center gap-1 text-12 text-ink-muted no-underline hover:text-action" href="/preparation?view=pending">{pending} 项待安排<Icon name="chevron" size={11} /></Link> : null}
     </div> : null}
     {error ? <p role="alert" className="m-0 px-5 py-3 text-13">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-13 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
     {notice ? <p className="m-0 px-5 py-2.5 text-12 text-ink-muted" role="status">{notice}</p> : null}
@@ -171,7 +168,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       {visible.length ? <><ul className="m-0 list-none p-0">{visible.slice(0, compact ? 3 : 4).map((item) => <li key={item.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-2 px-5 py-3.5 [&+&]:border-t [&+&]:border-line-quiet">
         <div className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <Link href={`/preparation?view=${tab}`} className="min-w-0 text-14 leading-[1.5] font-(--weight-control) text-ink no-underline hover:text-action [overflow-wrap:anywhere]">{practiceLine(item)}</Link>
+            <span className="min-w-0 text-14 leading-[1.5] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</span>
             {item.status === "completed" ? <span className="flex-none text-11 font-(--weight-control) text-success">{statusLabels[item.status]}</span> : null}
           </div>
           <p className="m-0 mt-0.5 flex flex-wrap items-center gap-x-2 text-12 leading-[1.6] text-ink-muted">
@@ -194,9 +191,8 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           </li>)}
         </ul>
         {pendingItems.length > 4 ? <p className="m-0 border-t border-line-quiet px-5 py-2.5 text-12 text-ink-muted">其余 {pendingItems.length - 4} 项同样待安排。</p> : null}
-      </div> : <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-4 ${compact ? "" : "border-t border-line-quiet"}`}>
+      </div> : <div className={`px-5 py-4 ${compact ? "" : "border-t border-line-quiet"}`}>
         <p className="m-0 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有安排。可从我的报告加入建议，再根据时间安排练习。</p>
-        <div className="flex flex-wrap gap-x-5 gap-y-1"><Link className="text-12 font-(--weight-control) text-ink-secondary underline underline-offset-3 hover:text-action" href={`/preparation?view=${tab}`}>查看与调整安排</Link></div>
       </div>}
       </div> : null}
       {part === "pending" && pendingItems.length ? <><ul className="m-0 grid list-none grid-cols-1 p-0">

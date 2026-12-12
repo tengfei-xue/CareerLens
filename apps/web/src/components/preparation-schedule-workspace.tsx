@@ -896,7 +896,7 @@ export default function PreparationScheduleWorkspace() {
                   ) : null}
                 </div>
               ) : null}
-            {tab === "week" && !hasWeekEntries && weekOffset === 0 && !isEmptyPlan ? null : <Surface id="schedule-actions" className="flex flex-1 flex-col">
+            {!isEmptyPlan ? <Surface id="schedule-actions" className="flex flex-1 flex-col">
               <div role="tabpanel" aria-labelledby={`schedule-tab-${tab}`} className="flex min-w-0 flex-1 flex-col">
                 {isEmptyPlan ? (
                   <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
@@ -966,7 +966,11 @@ export default function PreparationScheduleWorkspace() {
                               ? `${viewLabelPast}没有安排记录。可以回本周查看。`
                               : `${viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。`}
                           </p>
-                        ) : null
+                        ) : (
+                          <p className="m-0 py-4 text-13 leading-[1.7] text-ink-secondary">
+                            本周还没有排定练习。可以从下方待安排里挑一项排进来，或点上方「自动排进本周」。
+                          </p>
+                        )
                         )
                       ) : todayItems.length ? (
                         <div className="flex min-w-0 flex-col py-4">
@@ -989,7 +993,7 @@ export default function PreparationScheduleWorkspace() {
                   </>
                 )}
               </div>
-            </Surface>}
+            </Surface> : null}
             {queueItems.length ? (
               <Surface id="schedule-backlog" className="flex min-w-0 scroll-mt-24 flex-col">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-2">

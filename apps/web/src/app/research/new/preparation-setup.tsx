@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import PreparationSteps from "../../../components/research/preparation-steps";
 import PreparationMemory from "../../../components/research/preparation-memory";
 import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
 import Icon from "../../../components/ui/icon";
@@ -211,7 +210,6 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           {saving ? <><span className="w-3 h-3 rounded-full border-2 border-current border-r-transparent animate-spin" aria-hidden="true" />正在生成方案…</> : receipt ? "继续生成方案" : "生成方案"}
         </Button>
       </div> : null} />
-    <PreparationSteps current={1} />
     {loading ? <LoadingRegion label="正在读取准备重点…" detail="已保存的草案将按原始版本恢复" /> : null}
     {!loading && loadError === "missing_role" ? <div className="flex min-w-0 flex-1 flex-col gap-4">
       <Surface labelledBy="setup-pick-role" className="min-w-0">

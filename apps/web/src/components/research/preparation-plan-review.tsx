@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "./task-history-link";
 import { usePendingPlanNav } from "../shell/pending-plan-nav";
-import PreparationSteps from "./preparation-steps";
 import TaskQuestions from "./task-questions";
 import { answerLabels, type TaskInteraction } from "../../lib/task-interaction";
 import Icon from "../ui/icon";
@@ -196,7 +195,6 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         : confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看进度</Button> : undefined}
     />
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-      <PreparationSteps current={confirmed ? 3 : 2} compact />
       {!confirmed && !error ? <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button> : null}
     </div>
     {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
@@ -297,10 +295,10 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           const answer = answerRound.answers[index];
           return <li key={q.id}><strong>{q.requirement}</strong><p>{answerLabels[answer.status]}{answer.detail ? `：${answer.detail}` : ""}</p></li>;
         })}</ol></details> : null}
-      {answerBatches ? <details className={SOURCE_DETAILS}><summary>查看已补充的经历（{supplementalAnswerCount} 项，{answerBatches.length} 批）</summary>
-        <p>确认本版方案后，下列全部批次回答会随本次请求发送给 {providerName}。</p>
+      {answerBatches ? <details className={SOURCE_DETAILS}><summary>查看已补充的经历（{supplementalAnswerCount} 项，分 {answerBatches.length} 轮）</summary>
+        <p>确认本版方案后，下列全部轮次的回答会随本次请求发送给 {providerName}。</p>
         {answerBatches.map((batch) => <section key={batch.round_id}>
-          <h3>第 {batch.batch_no} 批</h3>
+          <h3>第 {batch.batch_no} 轮</h3>
           <ol>{batch.questions.map((q, index) => {
             const answer = batch.answers[index];
             return <li key={q.id}><strong>{q.requirement}</strong><p>{answerLabels[answer.status]}{answer.detail ? `：${answer.detail}` : ""}</p></li>;

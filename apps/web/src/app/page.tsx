@@ -197,11 +197,6 @@ export default function OverviewPage() {
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
       <header className="pb-1">
         <h1 className="m-0 text-34 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">{needsSetup ? "开始求职准备" : "今天"}</h1>
-        {!needsSetup ? (
-          <p className="m-0 mt-2 max-w-[60ch] text-14 leading-[1.65] text-ink-secondary">
-            系统按你选定的岗位整理准备重点，并把练习拆成今天能完成的事项。
-          </p>
-        ) : null}
       </header>
 
       {error ? <ErrorNotice title="无法读取待办与报告" actions={

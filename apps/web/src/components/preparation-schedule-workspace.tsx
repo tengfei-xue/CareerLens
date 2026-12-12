@@ -37,7 +37,14 @@ const statuses = {
   skipped: "已跳过",
 };
 
-const queueTitle = fallbackTitle;
+// “系统建议”这个标签已经说明来源，待排期条目不再重复写“来自报告”。
+function itemMeta(item: ScheduleItem, withPriority: boolean) {
+  const parts = [`${item.estimated_minutes} 分钟`];
+  if (withPriority) parts.push(item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规");
+  if (item.status !== "suggested") parts.push(item.origin === "report" ? "来自报告" : "自己添加");
+  if (item.user_override && item.origin === "report") parts.push("已手动调整");
+  return parts.join(" · ");
+}
 function laterDateLabel(value: string) {
   const day = new Date(`${value}T00:00:00Z`);
   const weekday = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][day.getUTCDay()] ?? "";
@@ -417,13 +424,10 @@ export default function PreparationScheduleWorkspace() {
               {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
             </span>
           </div>
-          <p className="m-0 mt-0.5 text-12 tabular-nums text-ink-muted">
-            {item.estimated_minutes} 分钟 · {item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规"} · {item.origin === "report" ? "来自报告" : "自己添加"}
-            {item.user_override && item.origin === "report" ? " · 已手动调整" : ""}
-          </p>
+          <p className="m-0 mt-0.5 text-12 tabular-nums text-ink-muted">{itemMeta(item, true)}</p>
           {item.instructions ? (
             <details className="mt-1 text-13 leading-[1.7] text-ink-secondary">
-              <summary className="w-fit cursor-pointer">查看建议行动</summary>
+              <summary className="w-fit cursor-pointer">查看具体做法</summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的行动</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? (
@@ -500,10 +504,10 @@ export default function PreparationScheduleWorkspace() {
               {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
             </span>
           </div>
-          <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟 · {item.origin === "report" ? "来自报告" : "自己添加"}</p>
+          <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{itemMeta(item, false)}</p>
           {item.instructions ? (
             <details className="mt-1 text-12 leading-[1.7] text-ink-secondary">
-              <summary className="w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">查看建议行动</summary>
+              <summary className="w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">查看具体做法</summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的行动</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
@@ -1012,7 +1016,6 @@ export default function PreparationScheduleWorkspace() {
                       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-3">
                         <div className="min-w-0">
                           <p className="m-0 text-14 leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</p>
-                          {item.origin === "report" ? <p className="m-0 mt-0.5 line-clamp-1 text-12 text-ink-muted">{queueTitle(item.title)}</p> : null}
                         </div>
                         <div className="flex flex-none items-center gap-4">
                           <span className="text-13 tabular-nums text-ink-secondary">{item.estimated_minutes} 分钟</span>

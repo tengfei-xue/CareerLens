@@ -366,7 +366,7 @@ export default function MemoryPage() {
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3">
               <h2 id="memory-facts-heading" className="sr-only">已保存的经历</h2>
               <span className="flex items-center gap-2 text-12 text-ink-muted">
-                新准备自动带上
+                新准备自动带入已保存经历
                 <Switch label="新准备自动带上已保存的经历" checked={reuse?.enabled ?? false}
                   disabled={busy || !reuse} onChange={changeReuse} />
               </span>

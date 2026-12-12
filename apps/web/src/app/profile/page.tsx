@@ -254,7 +254,7 @@ export default function ProfilePage({ searchParams }: {
                 ? draft.basics.summary.length > 220
                   ? <details>
                     <summary className="w-fit cursor-pointer list-none text-12 text-action marker:content-none hover:underline [&::-webkit-details-marker]:hidden">
-                      查看职业概况
+                      展开完整内容
                     </summary>
                     <p className="m-0 mt-1.5 whitespace-pre-line">{draft.basics.summary}</p>
                   </details>

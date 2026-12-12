@@ -890,7 +890,7 @@ export default function PreparationScheduleWorkspace() {
                   ) : null}
                 </div>
               ) : null}
-            <Surface id="schedule-actions" className="flex flex-1 flex-col">
+            {tab === "week" && !hasWeekEntries && weekOffset === 0 && !isEmptyPlan ? null : <Surface id="schedule-actions" className="flex flex-1 flex-col">
               <div role="tabpanel" aria-labelledby={`schedule-tab-${tab}`} className="flex min-w-0 flex-1 flex-col">
                 {isEmptyPlan ? (
                   <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
@@ -983,7 +983,7 @@ export default function PreparationScheduleWorkspace() {
                   </>
                 )}
               </div>
-            </Surface>
+            </Surface>}
             {queueItems.length ? (
               <Surface id="schedule-backlog" className="flex min-w-0 scroll-mt-24 flex-col">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-2">

@@ -20,6 +20,11 @@ const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) lead
 const COMMON_DIRECTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
 const DIRECTION_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
 
+// 牛客返回的薪酬带招聘站记号（如「10-25K x14」），原样展示用户读不懂，转成中文表述。
+function formatSalary(value: string) {
+  return value.replace(/x(\d{1,2})\s*薪?$/i, (_match, count: string) => `· ${count} 薪`);
+}
+
 /* 查找进行中时，只报已核对的数量与是否有新增，不把“暂时没有新岗位”说成失败。 */
 function discoverySummary(run: JobDiscoveryRun): string {
   const scanned = `已核对 ${run.scanned_count} 个`;
@@ -436,7 +441,7 @@ export default function RoleRecommendations({
               <a className={JOB_TITLE} href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
               <span className="text-13 text-ink-secondary">{item.company || "公司信息未提供"}</span>
               <span className="text-13 text-ink-muted">{item.city || "城市未注明"}</span>
-              <span className="text-13 tabular-nums text-ink-secondary">{item.salary || "薪酬未公开"}</span>
+              <span className="text-13 tabular-nums text-ink-secondary">{item.salary ? formatSalary(item.salary) : "薪酬未公开"}</span>
             </div>
             <div className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-ink-muted">
               <span>{new Date(item.fetched_at).toLocaleDateString("zh-CN")} 更新</span>

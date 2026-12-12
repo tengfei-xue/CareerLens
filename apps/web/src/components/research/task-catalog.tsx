@@ -11,7 +11,7 @@ import { fetchPreparationDrafts, fetchRoles, latestDraftsByRole, RoleApiError, t
 import {
   parseTaskCatalogFilters, taskCatalogHref, taskHrefWithCatalog, type TaskCatalogFilters,
 } from "../../lib/task-history";
-import PageHeader, { Surface } from "../ui/page-header";
+import PageHeader, { Surface, SurfaceHead } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import WorkspaceEmpty from "../ui/workspace-empty";
 import StatusLabel from "../ui/status";
@@ -62,15 +62,14 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
     return () => { active = false; };
   }, [attempt]);
 
-  return <div className="min-w-0">
+  if (!loading && !error && !drafts.length) return null;
+  return <Surface labelledBy="drafts-heading" className="min-w-0">
+    <SurfaceHead id="drafts-heading" title="还没开始的准备" note="填了一半先保存的准备会放在这里，点“继续准备”接着填。" />
     {loading ? <LoadingRegion label="正在读取已保存的草案…" /> : null}
     {!loading && error ? <ErrorNotice actions={
       <Button variant="secondary" size="sm" type="button"
         onClick={() => setAttempt((value) => value + 1)}>重试读取草案</Button>
     }>{error}</ErrorNotice> : null}
-    {!loading && !error && !drafts.length
-      ? <p className="py-2 m-0 text-12 leading-[1.6] text-ink-muted">暂无已保存的草案。</p>
-      : null}
     {!loading && !error && drafts.length ? <ul className="m-0 list-none p-0">
       {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
@@ -81,7 +80,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
         <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
       </li>)}
     </ul> : null}
-  </div>;
+  </Surface>;
 }
 
 export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boolean }) {
@@ -228,7 +227,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
         <Toolbar className="mb-0 flex-wrap items-center gap-2 max-md:items-stretch">
-          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索面试准备"} placeholder="搜索岗位名称或任务 ID，回车确认" fluid />
+          <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索面试准备"} placeholder="搜索岗位名称" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
           <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:bg-surface-muted [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:text-ink open:[&>summary]:bg-paper open:[&>summary]:text-ink">
@@ -388,7 +387,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
-                  <Link className="min-w-0 flex-1 truncate text-12 text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.role_company ?? kindLabel}</Link>
+                  <span className="min-w-0 flex-1 truncate text-12 text-ink-muted">更早一次</span>
+                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>打开</Link>
                 </li>;
               })}
             </ul>;

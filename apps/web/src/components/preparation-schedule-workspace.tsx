@@ -966,11 +966,15 @@ export default function PreparationScheduleWorkspace() {
                             <div className="min-w-0">
                               <p className="m-0 text-15 leading-[1.5] text-ink">
                                 {queueItems.length
-                                  ? <>本周还有 <strong className="font-(--weight-control)">{queueItems.length} 项</strong>没排时间</>
+                                  ? "本周还没有安排"
                                   : "本周还没有练习"}
                               </p>
                               <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-muted">
-                                {queueItems.length ? `共 ${queueMinutes} 分钟，按可投入时间自动排进本周。` : "完成一次面试准备后，可以把练习排进来。"}
+                                {queueItems.length
+                                  ? config
+                                    ? "可以按可投入时间，把待安排的练习自动排进本周。"
+                                    : "先设定可投入时间，再把待安排的练习排进来。"
+                                  : "完成一次面试准备后，可以把练习排进来。"}
                               </p>
                             </div>
                             {queueItems.length ? (

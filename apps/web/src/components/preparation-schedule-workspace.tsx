@@ -537,45 +537,11 @@ export default function PreparationScheduleWorkspace() {
     );
   }
   const config = plan?.availability;
-  const projectedDays = (() => {
-    if (!config || !week || !queueItems.length) return [];
-    const remaining = [...queueItems];
-    const days: { key: string; label: string; isToday: boolean; items: ScheduleItem[] }[] = [];
-    const start = new Date(plan!.today + "T00:00:00Z");
-    for (let offset = 0; offset < 14; offset += 1) {
-      if (!remaining.length || days.length >= 5) break;
-      const date = new Date(start);
-      date.setUTCDate(start.getUTCDate() + offset);
-      const key = date.toISOString().slice(0, 10);
-      const weekday = date.getUTCDay() === 0 ? 7 : date.getUTCDay();
-      if (!config.preferred_weekdays.includes(weekday)) continue;
-      let capacity = config.daily_minutes;
-      const picked: ScheduleItem[] = [];
-      // A single action longer than the daily budget still has to land on a day;
-      // otherwise the queue can never be projected and the board looks empty.
-      while (remaining.length && (remaining[0]!.estimated_minutes <= capacity || picked.length === 0)) {
-        const next = remaining.shift()!;
-        picked.push(next);
-        capacity -= next.estimated_minutes;
-      }
-      if (picked.length) {
-        days.push({
-          key,
-          label: ["一", "二", "三", "四", "五", "六", "日"][weekday - 1]!,
-          isToday: key === plan!.today,
-          items: picked,
-        });
-      }
-    }
-    return days;
-  })();
   const isEmptyPlan = !!plan && (plan.items ?? []).length === 0;
   const weekAgenda = weekDays
     .map((day) => {
       if (weekOffset !== 0) return { day, entries: day.items, suggested: false };
-      const suggested = day.items.length === 0;
-      const entries = day.items.length ? day.items : (projectedDays.find((entry) => entry.key === day.key)?.items ?? []);
-      return { day, entries, suggested };
+      return { day, entries: day.items, suggested: false };
     })
     .filter(({ entries }) => entries.length > 0);
   const weekBoard = weekDays.map((day) => {
@@ -583,10 +549,6 @@ export default function PreparationScheduleWorkspace() {
     return { day, entries: agenda?.entries ?? [], suggested: agenda?.suggested ?? false };
   });
   const hasWeekEntries = weekBoard.some(({ entries }) => entries.length > 0);
-  const projectedMinutes = projectedDays.reduce(
-    (sum, day) => sum + day.items.reduce((minutes, item) => minutes + item.estimated_minutes, 0),
-    0,
-  );
   const invalidAvailability = availabilityProblem(availability);
   const invalidEdit = editing && (!editing.title.trim() || !Number.isInteger(editing.estimated_minutes) || editing.estimated_minutes < 15 || editing.estimated_minutes > 480 || (editing.scheduled_date !== "" && !validDay(editing.scheduled_date))) ? "请填写具体行动、15 至 480 的整数分钟，以及有效日期（可留空）。" : "";
   const showEditHint = !!editing && !!invalidEdit && (!!editingOriginal || !!editing.title.trim());
@@ -630,11 +592,6 @@ export default function PreparationScheduleWorkspace() {
         className="mb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {config && queueItems.length ? (
-              <Button variant="quiet" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
-                {roleLoading ? "正在核对岗位…" : "自动排进本周"}
-              </Button>
-            ) : null}
             {config ? (
               <Button variant="quiet" size="sm" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
                 可投入时间
@@ -1007,14 +964,18 @@ export default function PreparationScheduleWorkspace() {
                           <>
                           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                             <div className="min-w-0">
-                              <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">
-                                {queueItems.length ? `还有 ${queueItems.length} 项没排进本周` : "本周还没有练习"}
-                              </h2>
+                              <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
+                                {queueItems.length
+                                  ? <>还有 <strong className="font-(--weight-control) text-ink">{queueItems.length} 项</strong> · {queueMinutes} 分钟没排进本周。</>
+                                  : "本周还没有练习。"}
+                              </p>
                             </div>
                             {queueItems.length ? (
                               <div className="flex flex-wrap items-center gap-2">
                                 {config ? (
-                                  <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>一键排进本周</Button>
+                                  <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                                    {roleLoading ? "正在核对岗位…" : "自动排进本周"}
+                                  </Button>
                                 ) : (
                                   <Button size="sm" disabled={busy} onClick={() => { setAvailability(initialAvailability(plan!.today)); setSchedulingMode("settings"); }}>
                                     设置可投入时间
@@ -1029,9 +990,8 @@ export default function PreparationScheduleWorkspace() {
                             )}
                           </div>
                           {config ? (
-                            <dl className="m-0 mt-5 grid min-w-0 grid-cols-[repeat(3,minmax(0,1fr))_auto] divide-x divide-line-quiet border-y border-line-quiet">
+                            <dl className="m-0 mt-4 grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))_auto] divide-x divide-line-quiet border-y border-line-quiet">
                               {[
-                                ["待排", `${queueItems.length}`, "项", `${queueMinutes} 分钟`],
                                 ["每天可投入", `${config.daily_minutes}`, "分钟", null],
                                 ["每周可投入", `${config.weekly_minutes}`, "分钟", null],
                               ].map(([label, value, unit, note], index) => (
@@ -1066,40 +1026,6 @@ export default function PreparationScheduleWorkspace() {
                                 </dd>
                               </div>
                             </dl>
-                          ) : null}
-                          {projectedDays.length ? (
-                            <ol className="m-0 mt-2 list-none border-t border-line-quiet p-0">
-                              {projectedDays.map((day) => {
-                                const dayMinutes = day.items.reduce((sum, item) => sum + item.estimated_minutes, 0);
-                                return (
-                                  <li key={day.key} className="grid min-w-0 grid-cols-[104px_minmax(0,1fr)_64px] items-baseline gap-x-6 border-b border-line-quiet py-3.5">
-                                    <p className="m-0 min-w-0 text-13 text-ink">
-                                      <span className="font-(--weight-control)">周{day.label}</span>
-                                      <span className="ml-2 text-12 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
-                                    </p>
-                                    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-                                      {day.items.reduce<Array<{ label: string; items: typeof day.items }>>((groups, item) => {
-                                        const label = item.title.includes(" · ") ? item.title.split(" · ")[0]! : "行动";
-                                        const current = groups[groups.length - 1];
-                                        if (current && current.label === label) current.items.push(item);
-                                        else groups.push({ label, items: [item] });
-                                        return groups;
-                                      }, []).map((group) => (
-                                        <li key={`${group.label}-${group.items[0]!.id}`} className="grid min-w-0 grid-cols-[64px_minmax(0,1fr)] items-start gap-x-3">
-                                          <span className="truncate pt-px text-right text-11 leading-[1.55] text-ink-muted">{group.label}</span>
-                                          <span className="flex min-w-0 flex-col gap-1">
-                                            {group.items.map((item) => (
-                                              <span key={item.id} className="min-w-0 text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{practiceLine(item)}</span>
-                                            ))}
-                                          </span>
-                                        </li>
-                                      ))}
-                                    </ul>
-                                    <span className="text-right text-12 tabular-nums text-ink-muted">{dayMinutes} 分钟</span>
-                                  </li>
-                                );
-                              })}
-                            </ol>
                           ) : null}
                           </>
                           )}

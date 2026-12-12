@@ -108,6 +108,7 @@ export default function PreparationScheduleWorkspace() {
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
   const [backlogExpanded, setBacklogExpanded] = useState(false);
+  const [laterExpanded, setLaterExpanded] = useState(false);
   const currentRoleContext = roleId && roleContext && roleContextMatches(roleId, roleContext) ? roleContext : null;
   const roleFocus: RoleFocus | null = currentRoleContext
     ? {
@@ -1178,13 +1179,22 @@ export default function PreparationScheduleWorkspace() {
                   </p>
                 </div>
                 <ol className="m-0 mt-3 list-none p-0">
-                  {laterGroups.map(([date, items]) => (
+                  {(laterExpanded ? laterGroups : laterGroups.slice(0, 3)).map(([date, items]) => (
                     <li key={date} className="border-t border-line-quiet py-2.5">
                       <span className="block text-11 tabular-nums text-ink-muted">{laterDateLabel(date)}</span>
                       <div className="mt-1 min-w-0 divide-y divide-line-quiet">{items.map((item) => renderCompactItem(item, plan.revision))}</div>
                     </li>
                   ))}
                 </ol>
+                {laterGroups.length > 3 ? <div className="pt-1">
+                  <button
+                    type="button"
+                    className="cursor-pointer border-0 bg-transparent p-0 text-13 font-(--weight-control) text-action hover:underline"
+                    onClick={() => setLaterExpanded((value) => !value)}
+                  >
+                    {laterExpanded ? "只看最近 3 天" : `展开其余 ${laterGroups.length - 3} 天`}
+                  </button>
+                </div> : null}
               </Surface>
             ) : null}
             </>

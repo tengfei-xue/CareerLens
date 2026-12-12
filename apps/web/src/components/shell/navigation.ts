@@ -5,13 +5,13 @@ export const NAV_GROUPS = [
   { label: "我的背景", items: [
     { href: "/profile", label: "个人背景", icon: "person" },
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
-    { href: "/memory", label: "经历库", icon: "database" },
-    { href: "/sources", label: "资料库", icon: "folder" },
+    { href: "/memory", label: "经历素材", icon: "database" },
+    { href: "/sources", label: "学习资料", icon: "folder" },
   ] },
   { label: "准备与练习", items: [
     { href: "/research/history", label: "面试准备", icon: "briefcase" },
     { href: "/preparation", label: "每日练习", icon: "clock" },
-    { href: "/diagnostics", label: "岗位分析", icon: "search" },
+    { href: "/diagnostics", label: "岗位匹配", icon: "search" },
   ] },
   { label: "报告", items: [
     { href: "/results", label: "我的报告", icon: "file" },

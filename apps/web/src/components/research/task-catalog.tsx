@@ -309,7 +309,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                      <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={href} title={`${title}｜${latest.goal}`}>{title}</Link>
+                      <span className="min-w-0 text-15 font-(--weight-control) text-ink" title={`${title}｜${latest.goal}`}>{title}</span>
                       {latest.task_kind !== "interview_preparation" && title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
                       <StatusLabel value={latest.status} />
                     </div>

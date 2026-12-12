@@ -107,7 +107,6 @@ export default function PreparationScheduleWorkspace() {
   const [finishing, setFinishing] = useState<ScheduleItem | null>(null);
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
-  const [backlogExpanded, setBacklogExpanded] = useState(false);
   const currentRoleContext = roleId && roleContext && roleContextMatches(roleId, roleContext) ? roleContext : null;
   const roleFocus: RoleFocus | null = currentRoleContext
     ? {
@@ -1008,7 +1007,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 </div>
                 <ul className="m-0 list-none p-0">
-                  {(backlogExpanded ? queueItems : queueItems.slice(0, 8)).map((item) => (
+                  {queueItems.map((item) => (
                     <li key={item.id} className="border-b border-line-quiet last:border-b-0">
                       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-3">
                         <div className="min-w-0">
@@ -1023,18 +1022,6 @@ export default function PreparationScheduleWorkspace() {
                     </li>
                   ))}
                 </ul>
-                {queueItems.length > 8 ? (
-                  <div className="pt-3">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="cursor-pointer border-0 bg-transparent p-0 text-13 font-(--weight-control) text-action hover:underline"
-                      onClick={() => setBacklogExpanded((value) => !value)}
-                    >
-                      {backlogExpanded ? "只看前 8 项" : `展开全部 ${queueItems.length} 项练习`}
-                    </button>
-                  </div>
-                ) : null}
               </Surface>
             ) : null}
             {laterItems.length ? (

@@ -6,7 +6,6 @@ import type {
   InterviewExpressionOutline,
   InterviewExpressions,
 } from "./interview-expressions.ts";
-import { learningResourcesHref } from "./learning-resources-path.ts";
 
 type Claim = ResearchReport["body_json"]["claims"][number];
 type Citation = ResearchReport["citations"][number];
@@ -34,10 +33,6 @@ const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y
 const REPORT_ACTIONS = "mt-5 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
 const REPORT_ACTIONS_PRIMARY = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2";
-const REPORT_ACTIONS_MENU = "relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden";
-const REPORT_ACTIONS_MENU_TRIGGER = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
-const REPORT_ACTIONS_MENU_PANEL = "absolute right-0 top-full z-20 mt-1 grid min-w-[200px] gap-0.5 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)";
-const REPORT_ACTIONS_MENU_ITEM = "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row";
 const PANEL_TITLE = "text-15 font-semibold";
 const REPORT_NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary";
 const REPORT_OUTLINE = "sticky top-[calc(var(--topbar-height)+24px)] max-h-[calc(100vh-var(--topbar-height)-48px)] overflow-y-auto rounded-none border-0 bg-transparent p-0";
@@ -83,19 +78,6 @@ function exportMenu(onExport?: (format: "markdown" | "print") => void) {
     createElement("div", { className: "absolute left-0 top-full z-10 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)" },
       createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("markdown") }, "导出 Markdown"),
       createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("print") }, "打印")));
-}
-
-// 返回任务进度与方案在面包屑里已经有了，不再在报告内重复一遍。只有本次没有
-// 任何引用时，"岗位资料"才是读者接下来真正需要的一步。
-function pageActionMenu({ roleId, missingCitations }: { roleId: string | null; missingCitations: boolean }) {
-  const links = [
-    roleId && missingCitations ? { label: "补充岗位资料", href: learningResourcesHref("/sources", roleId) } : null,
-  ].filter((item): item is { label: string; href: string } => Boolean(item));
-  if (!links.length) return null;
-  return createElement("details", { className: REPORT_ACTIONS_MENU },
-    createElement("summary", { className: REPORT_ACTIONS_MENU_TRIGGER }, "更多"),
-    createElement("div", { className: REPORT_ACTIONS_MENU_PANEL },
-      links.map((link) => createElement("a", { key: link.href, className: REPORT_ACTIONS_MENU_ITEM, href: link.href }, link.label))));
 }
 
 // Pure presentational component, written without JSX so the repository's
@@ -145,8 +127,7 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
         preparation ? secondaryActions : null,
         preparationAction ?? null),
       createElement("div", { className: "flex flex-none items-center gap-2" },
-        exportMenu(onExport),
-        pageActionMenu({ roleId: report.role_id ?? null, missingCitations: report.citations.length === 0 }))));
+        exportMenu(onExport))));
 
   // A preparation report already labels every requirement with its background
   // status, so the same lines would otherwise be listed a second time here.

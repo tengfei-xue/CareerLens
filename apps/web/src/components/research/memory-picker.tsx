@@ -84,7 +84,7 @@ export default function MemoryPicker({ onCopy, onBusyChange }: {
                 <span>
                   <span className="block text-ink text-13 leading-[1.55] [overflow-wrap:anywhere]">{fact.statement}</span>
                   <span className="block mt-1 text-ink-muted text-12">
-                    {fact.evidence_status === "self_reported" ? "个人自述" : "证据不足"} · 用户显式确认 · 版本 {fact.revision}
+                    {fact.evidence_status === "self_reported" ? "个人自述" : "证据不足"}
                     {usable ? "" : " · 已失效或过期"}
                   </span>
                 </span>

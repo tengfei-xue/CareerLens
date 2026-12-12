@@ -229,7 +229,7 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
     } catch (cause) {
       if (cause instanceof ResourceApiError && cause.code === "SAVED_RESOURCE_DUPLICATE_URL") markSaved("已在我的收藏中。");
       else if (cause instanceof ResourceApiError) setNotice(resourceErrorMessage(cause));
-      else setNotice("已收藏，但资料快照暂时没有保存成功。可到“我的收藏”里对这条资料点“存为可引用资料”重试。");
+      else setNotice("已收藏，但资料的固定版本暂时没有保存成功。可到“我的收藏”里对这条资料点“存为可引用资料”重试。");
     }
     finally { setSaving(null); }
   }

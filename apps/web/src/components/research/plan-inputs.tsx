@@ -13,7 +13,7 @@ export function SourceField({ id, value, onChange, disabled }: {
     <TextAreaField
       id={id}
       label="来源地址"
-      hint="每行一个，1–3 个。请使用资料库里列出的资料链接：固定版本的 GitHub Markdown（.md）文件。"
+      hint="每行一个，最多 3 个。请从资料库里选链接，目前只支持 GitHub 上固定版本的 Markdown（.md）文件。"
       value={value}
       maxLength={6150}
       disabled={disabled}
@@ -58,7 +58,7 @@ export function BudgetFields({ value, onChange, prefix, disabled }: {
     <div className="grid grid-cols-2 gap-4 [&>*]:min-w-0 max-md:grid-cols-1">
       <TextField
         id={`${prefix}-results`}
-        label="最多结果数（1–10）"
+        label="最多找几条资料（1–10）"
         type="number"
         min={1}
         max={10}
@@ -69,7 +69,7 @@ export function BudgetFields({ value, onChange, prefix, disabled }: {
       />
       <TextField
         id={`${prefix}-timeout`}
-        label="超时秒数（1–1200）"
+        label="单次等待上限（秒，1–1200）"
         type="number"
         min={1}
         max={1200}
@@ -78,7 +78,7 @@ export function BudgetFields({ value, onChange, prefix, disabled }: {
         disabled={disabled}
         onChange={(event) => onChange({ ...value, timeout_seconds: event.target.valueAsNumber })}
       />
-      <p className="m-0 text-ink-muted text-12 leading-[1.55] col-[1/-1] max-md:col-auto">检索固定为 1 轮；超过限制会停止并在报告中说明未覆盖的部分。</p>
+      <p className="m-0 text-ink-muted text-12 leading-[1.55] col-[1/-1] max-md:col-auto">资料只查一轮；超出上限会停止，并在报告里写明没覆盖到的部分。</p>
     </div>
   );
 }

@@ -134,7 +134,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
   return <section className={SECTION} aria-labelledby="questions-heading" aria-busy={busy}>
     <div className={INTRO}>
       <div className="min-w-0"><h2 id="questions-heading" className="mt-0 mb-2 text-18 leading-[1.4]">{followUp ? "再补充一点经历细节" : "补充你的实际经历"}</h2>
-        <p>{followUp ? "系统只追问上一批中你确认有相关经历的项目，最多继续两批。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p>
+        <p>{followUp ? "会继续追问你上一批里确认做过的相关项目，最多再问两轮。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p>
         {interaction ? <span className="mt-2 block text-13 text-ink-muted tabular-nums">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}</div>
       {pending ? <div className="flex shrink-0 flex-wrap items-center gap-2 max-lg:w-full">
         <Button variant="secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</Button>

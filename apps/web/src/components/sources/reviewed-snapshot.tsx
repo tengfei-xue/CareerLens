@@ -58,7 +58,7 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
     }
   }
 
-  if (loadState === "loading") return <p className={NOTE + " mt-3"} role="status">正在读取参考快照…</p>;
+  if (loadState === "loading") return <p className={NOTE + " mt-3"} role="status">正在读取参考版本…</p>;
   if (loadState === "failed") return null;
   if (!snapshot) return null;
 

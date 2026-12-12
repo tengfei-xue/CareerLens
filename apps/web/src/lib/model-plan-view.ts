@@ -10,13 +10,13 @@ export default function ModelPlanView({ plan }: { plan: ModelPlan }) {
   const header = createElement("div", null,
     createElement("div", null,
       createElement("p", null, "持久计划"),
-      createElement("h2", { id: "model-plan-heading" }, "v2 模型计划审阅")),
+      createElement("h2", { id: "model-plan-heading" }, "方案审阅")),
     createElement("span", { className: "text-ink-muted" }, planStatusLabel(plan.plan_status)));
   const summary = createElement("dl", null,
     meta("任务状态", plan.task_status),
     meta("运行状态", plan.run_status),
     meta("版本", `v${plan.revision}`),
-    meta("代次", String(plan.generation)),
+    meta("运行次数", String(plan.generation)),
     meta("计划摘要", plan.digest));
   const requestBlock = createElement("details", { open: true },
     createElement("summary", null, "原始资料与岗位"),
@@ -33,17 +33,17 @@ export default function ModelPlanView({ plan }: { plan: ModelPlan }) {
     createElement("ul", null, request.source_urls.map((url, index) =>
       createElement("li", { key: `source-${index}` }, url))),
     createElement("p", { className: "text-ink-muted" },
-      `原始预算：${request.budget.max_rounds} 轮 / ${request.budget.max_results} 条 / ${request.budget.timeout_seconds} 秒`));
+      `原始预算：检索 ${request.budget.max_rounds} 轮 · 资料 ${request.budget.max_results} 条 · 等待 ${request.budget.timeout_seconds} 秒`));
   const questions = createElement("details", { open: true },
     createElement("summary", null, "研究问题"),
     questionList("研究问题", revision.content.research_questions),
     questionList("待补证据与差距问题", revision.content.gap_questions),
     createElement("p", { className: "text-ink-muted" },
-      `计划预算：${revision.content.budget.max_rounds} 轮 / ${revision.content.budget.max_results} 条 / ${revision.content.budget.timeout_seconds} 秒`));
+      `计划预算：检索 ${revision.content.budget.max_rounds} 轮 · 资料 ${revision.content.budget.max_results} 条 · 等待 ${revision.content.budget.timeout_seconds} 秒`));
   const consentBlock = createElement("details", { open: true },
     createElement("summary", null, "模型处理授权审阅"),
     createElement("p", { className: "text-ink-muted" },
-      "以下为计划中持久化的授权元数据，只用于审阅；本页面不执行确认、费用或派发。"),
+      "以下为这份方案里已保存的授权信息，仅供核对；在本页确认不会生效。"),
     createElement("h3", null, "将发送的数据类别"),
     createElement("ul", null,
       consent.data_categories.map((category) => createElement("li", { key: category }, categoryLabel(category)))),
@@ -87,7 +87,7 @@ export default function ModelPlanView({ plan }: { plan: ModelPlan }) {
   return createElement("section", { "aria-labelledby": "model-plan-heading" },
     header, summary, requestBlock, questions, consentBlock, history,
     createElement("p", { className: "block my-4 py-3 px-4 rounded-control bg-surface-row text-ink-secondary text-13 leading-normal" },
-      "只读审阅：当前工作台不提供创建、修订、确认、拒绝、计费或派发操作。"));
+      "只读查看：当前工作台不能在这里新建、修改、确认或拒绝方案，也不会计费或启动执行。"));
 }
 
 function questionList(title: string, values: readonly string[]) {

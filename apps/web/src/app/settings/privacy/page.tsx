@@ -80,7 +80,7 @@ export default function PrivacyPage() {
         <section className={SECTION}>
           <dl className={DATA_USE}>
             <div><dt>简历经历与目标岗位</dt><dd>你保存的内容会存入服务端，用于岗位对照和准备。更新会保留历史版本。</dd></div>
-            <div><dt>面试准备与报告</dt><dd>任务输入、进展、报告和引用保存在服务端。本次准备会使用创建时的背景与岗位快照。</dd></div>
+            <div><dt>面试准备与报告</dt><dd>任务输入、进展、报告和引用保存在服务端。本次准备会使用创建时填入的背景与岗位内容。</dd></div>
             <div><dt>资料与使用偏好</dt><dd>收藏、笔记和已保存偏好保存在服务端。移除收藏会将其从列表隐藏，原记录仍保留。</dd></div>
           </dl>
         </section>

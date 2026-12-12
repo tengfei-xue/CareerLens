@@ -273,7 +273,7 @@ export default function PrivacyAuthorizationList() {
                   ? item.data_categories.map((category) => CATEGORY_LABELS[category] ?? category).join("、")
                   : "服务端未提供数据类别"}</dd></div>
                 <div><dt>任务编号</dt><dd><Link href={`/research/${encodeURIComponent(item.task_id)}`}><code>{item.task_id}</code></Link></dd></div>
-                <div><dt>运行编号</dt><dd><code>{item.run_id}</code></dd></div>
+                <div><dt>执行编号</dt><dd><code>{item.run_id}</code></dd></div>
               </dl>
             </li>)}
           </ul>

@@ -359,7 +359,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
                 <span>只填写虚构的经历与岗位，不要填写真实简历或密钥。</span>
               </div>
               <Button type="submit" disabled={busy}>
-                {busy ? <><span className={SPINNER} aria-hidden="true" />提交中…</> : identity.current ? "提交资料（相同输入重试原任务）" : "生成并保存待确认计划"}
+                {busy ? <><span className={SPINNER} aria-hidden="true" />提交中…</> : identity.current ? "提交资料（输入未变，沿用原任务）" : "生成并保存待确认计划"}
               </Button>
             </div>
           </fieldset>
@@ -441,7 +441,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
               <QuestionsField
                 id="gap-questions"
                 label="差距问题"
-                hint="这些问题会驱动报告里的“证据不足”与“已确认差距”标记。"
+                hint="报告会据此标出“证据不足”与“已确认差距”。"
                 values={content.gap_questions}
                 onChange={(value) => setContent({ ...content, gap_questions: value })}
                 disabled={busy || !pending || stale}
@@ -450,7 +450,7 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
 
             <Panel
               title="来源与研究限制"
-              caption={`${sourceCount} 个来源，最多 ${content.budget.max_results} 条结果`}
+              caption={`${sourceCount} 个来源，最多找 ${content.budget.max_results} 条资料`}
             >
               <SourceField
                 id="plan-sources"
@@ -567,9 +567,8 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>研究问题</span><strong>{content.research_questions.filter((q) => q.trim()).length} 个</strong></div>
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>差距问题</span><strong>{content.gap_questions.filter((q) => q.trim()).length} 个</strong></div>
             <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>来源</span><strong>{sourceCount} / 3</strong></div>
-            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>结果上限</span><strong>{content.budget.max_results}</strong></div>
-            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>超时</span><strong>{content.budget.timeout_seconds} 秒</strong></div>
-            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>费用</span><strong className="text-ink-muted">未接入估算</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>资料条数</span><strong>{content.budget.max_results}</strong></div>
+            <div className="flex justify-between items-baseline gap-3 py-2 border-b border-line-quiet text-12 text-ink last:border-0 [&_span]:text-ink-muted [&_strong]:text-right [&_strong]:font-semibold [&_strong]:min-w-0 [&_strong]:[overflow-wrap:anywhere] [&_strong]:break-all"><span>等待上限</span><strong>{content.budget.timeout_seconds} 秒</strong></div>
           </Panel>
         </aside>
       </div>

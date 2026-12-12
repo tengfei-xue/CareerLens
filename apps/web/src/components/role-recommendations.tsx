@@ -119,6 +119,7 @@ export default function RoleRecommendations({
   const [nowcoderRefresh, setNowcoderRefresh] = useState(0);
   const [checkingProgress, setCheckingProgress] = useState(false);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [checkNotice, setCheckNotice] = useState<string | null>(null);
   const [pendingSearch, setPendingSearch] = useState<{ target: string; city: string | null } | null>(null);
   const saveBusy = useRef(false);
   const identities = useRef(new Map<string, string>());
@@ -209,7 +210,7 @@ export default function RoleRecommendations({
           setNowcoderLoading(false);
           setCheckingProgress(true);
           setPendingSearch(latest.query === target && latest.city === searchCity ? null : { target, city: searchCity });
-          void poll(latest.id);
+          void poll(latest.id).then(() => { if (active) setCheckNotice("进度已核对，结果已更新。"); });
           return;
         }
         setPendingSearch(null);
@@ -224,9 +225,11 @@ export default function RoleRecommendations({
 
         const started = await createJobDiscovery(target, searchCity);
         setPendingSearch(null);
+        setCheckNotice("已开始查找牛客公开岗位，完成后会自动更新结果。");
         setRun(started);
         setNowcoderLoading(false);
         await poll(started.id);
+        if (active) setCheckNotice("查找已完成，结果已更新。");
       } catch (cause) {
         if (cause instanceof RoleApiError && cause.code === "DISCOVERY_IN_PROGRESS") {
           try {
@@ -386,6 +389,7 @@ export default function RoleRecommendations({
           <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个结果</span>
         </> : null}
       </div>
+      {checkNotice ? <p className="m-0 border-b border-line-quiet py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status">{checkNotice}</p> : null}
       {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
         <span className="font-(--weight-control) text-ink">{pendingSearch ? "上一次查找还在进行" : latestRun.status === "queued" ? "已排队" : "正在查找新岗位"}</span>
         <span>{pendingSearch

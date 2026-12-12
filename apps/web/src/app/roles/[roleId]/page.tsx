@@ -153,6 +153,12 @@ export default function RolePreparationPage() {
             const decision = decisions.get(item.line);
             const decisionStatus = decision?.status;
             const matched = decisionStatus === "has_experience" || (!decisionStatus && item.status === "related_background");
+            const statusLabel = decisionStatus === "has_experience" ? "你确认有相关经历"
+              : decisionStatus === "no_experience" ? "你标记为暂未做过"
+              : decisionStatus === "unsure" ? "你标记为暂不确定"
+              : mentioned.length && unmentioned.length ? "个人背景提及部分要求"
+              : matched ? null
+              : mentioned.length ? "个人背景已提及" : "个人背景暂未提及";
              return <article className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,220px)] items-start gap-6 border-b border-line-quiet py-4 last:border-b-0 max-md:grid-cols-1 max-md:gap-2" key={item.line}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -162,17 +168,10 @@ export default function RolePreparationPage() {
                 {priority ? <div className="mt-1.5 text-12 text-ink-muted">{priority}</div> : null}
               </div>
               <div className="grid min-w-0 gap-1.5 self-start [overflow-wrap:anywhere]">
-                <div className="flex items-center gap-2">
+                {statusLabel ? <div className="flex items-center gap-2">
                   <span className={`size-1.5 flex-none rounded-full ${matched ? "bg-success" : "bg-warning"}`} aria-hidden="true" />
-                  <strong className={`text-13 font-(--weight-control) ${matched ? "text-ink" : "text-ink-secondary"}`}>
-                    {decisionStatus === "has_experience" ? "你确认有相关经历"
-                      : decisionStatus === "no_experience" ? "你标记为暂未做过"
-                      : decisionStatus === "unsure" ? "你标记为暂不确定"
-                      : mentioned.length && unmentioned.length ? "个人背景提及部分要求"
-                      : matched ? "个人背景中找到相关经历"
-                      : mentioned.length ? "个人背景已提及" : "个人背景暂未提及"}
-                  </strong>
-                </div>
+                  <strong className={`text-13 font-(--weight-control) ${matched ? "text-ink" : "text-ink-secondary"}`}>{statusLabel}</strong>
+                </div> : null}
                 <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-12 text-ink-muted">
                   {item.profile_entries.length ? <span className="flex flex-wrap items-baseline gap-x-2">{item.profile_entries.map((entry) => <Link className="text-action underline-offset-3 hover:underline" href={profileHref} key={entry.id}>{entry.title}</Link>)}</span> : null}
                   {!item.profile_entries.length && mentioned.length ? <span className="text-ink-secondary">经历里提到：{mentioned.join("、")}</span> : null}

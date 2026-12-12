@@ -154,7 +154,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
             <div><dt className={META_DT}>任务 ID</dt><dd className={META_DD}>{validId}</dd></div>
             <div><dt className={META_DT}>结构版本</dt><dd className={META_DD}>{report.body_json.schema_version}</dd></div>
             <div><dt className={META_DT}>整理方式</dt><dd className={META_DD}>{report.body_json.adapter}</dd></div>
-            <div><dt className={META_DT}>引用条目数</dt><dd className={META_DD}>{report.body_json.claims.length}</dd></div>
+            <div><dt className={META_DT}>内容条目数</dt><dd className={META_DD}>{report.body_json.claims.length}</dd></div>
             <div><dt className={META_DT}>引用数</dt><dd className={META_DD}>{report.citations.length}</dd></div>
             <div><dt className={META_DT}>发布记录</dt><dd className={META_DD}>{report.publication ? "有" : "无"}</dd></div>
           </dl>

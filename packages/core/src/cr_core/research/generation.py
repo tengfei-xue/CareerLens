@@ -387,7 +387,11 @@ SYSTEM_PROMPT = (
     "and inference need evidence_id values but remain unverified: a citation does not establish "
     "semantic support. Only kind unknown may have no evidence_id, and it must have none. State "
     "missing or conflicting evidence in unknowns; with no evidence return no claims and explain "
-    "uncertainty."
+    "uncertainty. Every claim answers a concrete part of the stated goal: state the conclusion "
+    "the reader can act on, and never reproduce evidence text as a claim, because the excerpt "
+    "is already carried by the citation. Choose extract only when the goal explicitly asks for "
+    "a verbatim excerpt; for a goal that asks for conclusions use synthesis or inference, and "
+    "record the uncovered part in unknowns instead."
 )
 
 

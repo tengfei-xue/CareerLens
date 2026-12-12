@@ -62,7 +62,7 @@ function noticeFor(status: TaskState | null, retryHint: "recovery" | "inline") {
   if (status.status === "paused" || status.status === "cancelled") {
     return createElement("p", { className: NOTICE, role: "status" }, status.status === "paused"
       ? "任务已暂停，准备尚未完成。请核对当前状态后选择继续执行或取消任务。"
-      : "任务已取消，准备尚未完成。已有记录会保留，可在技术信息中查看任务编号。");
+      : "任务已取消，准备尚未完成。已有记录会保留，随时可以按相同岗位重新准备。");
   }
   if (status.status === "reconciling") {
     // UNKNOWN is authoritative: the model result cannot be established, the

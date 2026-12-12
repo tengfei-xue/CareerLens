@@ -11,7 +11,7 @@ import ModelPublicationRecovery from "../../../../components/research/model-reco
 import TaskActivity from "../../../../components/research/task-activity";
 import RetryFailedTask from "../../../../components/research/retry-failed-task";
 import RemoveFailedTask from "../../../../components/research/remove-failed-task";
-import TaskNotice, { hasTaskNotice } from "../../../../lib/task-notice";
+import TaskNotice from "../../../../lib/task-notice";
 import { summarizeStatus } from "../../../../lib/task-summary";
 import { ApiError, fetchResearchPlan, fetchResearchStatus, type ModelPlan, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
@@ -67,8 +67,8 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
   const roleId = samePlan ? plan.snapshot.preparation?.role_id : undefined;
   const newHref = roleId ? `/research/new?roleId=${encodeURIComponent(roleId)}&new=1` : "/research/new";
   const recoveryNote = statusError ? "已保留上次读取的记录；重新读取成功前暂不可操作。"
-    : status?.status === "queued" || status?.status === "running" ? "任务已进入执行流程。返回进度可自动查看更新，也可以在本页重新读取状态。"
-    : hasTaskNotice(status) ? null : summary?.detail ?? "正在核对当前任务与保存的方案。";
+    : status?.status === "queued" || status?.status === "running" ? "任务已进入执行流程，进度会自动更新。"
+    : null;
 
   return <div className={FLOW}>
     <PageHeader title={statusError ? "暂时无法核对任务状态" : summary?.headline ?? "正在读取任务状态…"}

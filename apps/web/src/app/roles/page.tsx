@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import PageHeader, { SectionHead, Surface, SurfaceHead } from "../../components/ui/page-header";
+import PageHeader, { SectionHead, Surface } from "../../components/ui/page-header";
 import SideDrawer from "../../components/ui/overlays";
 import Icon from "../../components/ui/icon";
 import { Button } from "../../components/ui/shadcn";
@@ -509,9 +509,10 @@ function RolesWorkspace() {
           </div>
         ) : (
           <div className="grid min-w-0 items-start gap-y-6">
-          <Surface labelledBy="saved-roles-title" className="flex flex-col">
-            <SurfaceHead id="saved-roles-title" title="岗位列表"
-              action={<SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />} />
+          <Surface aria-label="我的岗位" className="flex flex-col">
+            {roles?.length ? <div className="flex justify-end pb-3">
+              <SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />
+            </div> : null}
             <div className="flex min-w-0 flex-col">
             {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}
             {!loading && !listError && roles?.length === 0 ? <EmptyState title={archived ? "暂无归档岗位" : "还没有添加岗位"} actions={!archived ? <Button variant="secondary" type="button" onClick={() => openDraft()}>添加岗位</Button> : undefined}>{archived ? "归档岗位会保留原文，可随时恢复。" : "粘贴招聘链接，或手动填写岗位信息。"}</EmptyState> : null}

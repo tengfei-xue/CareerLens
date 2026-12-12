@@ -17,11 +17,9 @@ import { LoadingRegion } from "./ui/states";
 import { Button } from "./ui/shadcn";
 import Icon from "./ui/icon";
 import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
-import { fallbackTitle, practiceLine } from "../lib/practice-label";
+import { practiceLine } from "../lib/practice-label";
 
 const statusLabels = { suggested: "建议", accepted: "已安排", completed: "已完成", skipped: "已跳过" };
-
-const queueTitle = fallbackTitle;
 
 function dayLabel(value: string | null): string {
   return value ?? "未安排";

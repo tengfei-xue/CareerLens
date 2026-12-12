@@ -955,43 +955,15 @@ export default function PreparationScheduleWorkspace() {
                         </div>
                         ) : (
                         <div className="flex min-w-0 flex-col pt-4 pb-2">
-                          {weekOffset !== 0 ? (
-                            <p className="m-0 text-13 leading-[1.7] text-ink-secondary">{weekOffset < 0 ? `${viewLabelPast}没有安排记录。可以回本周查看。` : `${viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。`}</p>
-                          ) : (
-                          <>
-                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3">
-                            <div className="min-w-0">
-                              <p className="m-0 text-15 leading-[1.5] text-ink">
-                                {queueItems.length
-                                  ? "本周还没有安排"
-                                  : "本周还没有练习"}
-                              </p>
-                              <p className="m-0 mt-0.5 text-12 leading-[1.6] text-ink-muted">
-                                {queueItems.length
-                                  ? config
-                                    ? "可以按可投入时间，把待安排的练习自动排进本周。"
-                                    : "先设定可投入时间，再把待安排的练习排进来。"
-                                  : "完成一次面试准备后，可以把练习排进来。"}
-                              </p>
-                            </div>
-                            {queueItems.length ? (
-                              config ? (
-                                <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
-                                  {roleLoading ? "正在核对岗位…" : "自动排进本周"}
-                                </Button>
-                              ) : (
-                                <Button size="sm" disabled={busy} onClick={() => { setAvailability(initialAvailability(plan!.today)); setSchedulingMode("settings"); }}>
-                                  设置可投入时间
-                                </Button>
-                              )
-                            ) : (
-                              <Button variant="secondary" size="sm" asChild>
-                                <Link href="/research/history">查看面试准备</Link>
-                              </Button>
-                            )}
-                          </div>
-                          </>
-                          )}
+                          <p className="m-0 text-13 leading-[1.7] text-ink-secondary">
+                            {weekOffset !== 0
+                              ? weekOffset < 0
+                                ? `${viewLabelPast}没有安排记录。可以回本周查看。`
+                                : `${viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。`
+                              : queueItems.length
+                                ? "本周还没有安排，待安排的练习列在下方。"
+                                : "本周还没有练习。完成一次面试准备后，可以把练习排进来。"}
+                          </p>
                         </div>
                         )
                       ) : todayItems.length ? (
@@ -1023,11 +995,22 @@ export default function PreparationScheduleWorkspace() {
                     <h2 className="m-0 text-18 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">待安排</h2>
                     <span className="text-12 tabular-nums text-ink-muted">{queueItems.length} 项 · {queueMinutes} 分钟</span>
                   </div>
-                  {config ? (
-                    <span className="text-12 tabular-nums text-ink-muted">
-                      每天 {config.daily_minutes} 分钟 · 排完约需 {Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1)} 天
-                    </span>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {config ? (
+                      <span className="text-12 tabular-nums text-ink-muted">
+                        每天 {config.daily_minutes} 分钟 · 排完约需 {Math.max(Math.ceil(queueMinutes / Math.max(config.daily_minutes, 1)), 1)} 天
+                      </span>
+                    ) : null}
+                    {config ? (
+                      <Button size="sm" disabled={busy || roleFocusPending} onClick={() => openPreview(config)}>
+                        {roleLoading ? "正在核对岗位…" : "自动排进本周"}
+                      </Button>
+                    ) : (
+                      <Button size="sm" disabled={busy} onClick={() => { setAvailability(initialAvailability(plan!.today)); setSchedulingMode("settings"); }}>
+                        设置可投入时间
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 <ul className="m-0 list-none p-0">
                   {(backlogExpanded ? queueItems : queueItems.slice(0, 8)).map((item) => (

@@ -339,7 +339,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                       <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
                       <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
-                      <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "阅读报告" : "查看"}</Link>
+                      <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? `打开${versionLabel}` : "查看"}</Link>
                     </li>;
                   })}
                 </ul> : null;
@@ -391,7 +391,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "阅读报告" : "查看"}</Link>
+                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? `打开${versionLabel}` : "查看"}</Link>
                 </li>;
               })}
             </ul>;

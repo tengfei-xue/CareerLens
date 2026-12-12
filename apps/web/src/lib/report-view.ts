@@ -326,7 +326,9 @@ function preparationRequirementItem(
       group.actions.map((action, index) => createElement("li", { key: index }, action)))));
   const notesNode = notes.length
     ? createElement("details", { className: "mt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2" },
-      createElement("summary", null, "展开说明"),
+      createElement("summary", null, notes.length === 1
+        ? `展开${preparationOutputLabels[notes[0].kind]}`
+        : "展开对照与提升建议"),
       noteNodes)
     : null;
   return createElement("div", { className: "border-b border-line-quiet py-4 last:border-b-0" },

@@ -12,7 +12,9 @@ from dataclasses import dataclass
 from typing import Annotated, Callable, Literal, Protocol
 from uuid import uuid4
 
+from annotated_types import MinLen
 from pydantic import BaseModel, Field, SecretStr, ValidationError, model_validator
+from pydantic.fields import FieldInfo
 
 from cr_core.research.report import ReportDraft, ReportError, ReportPayload, VerifiedClaim
 from cr_core.sources.retrieval import EvidenceReference
@@ -218,11 +220,11 @@ def _normalize_report_shape(value: object, model: type[BaseModel]) -> object:
     """Project provider JSON onto the declared report shape, values untouched.
 
     Real providers add keys the tool schema never declared (``reasoning``,
-    ``quote``, a wrapper around the payload) or omit an empty list. Those are
-    shape deviations, not content: dropping undeclared keys and defaulting an
-    absent empty ``claims``/``unknowns`` list keeps every declared value and
-    evidence id under the same strict validation. No constraint is relaxed and
-    no content is invented.
+    ``quote``, a wrapper around the payload) or omit a list they left empty.
+    Those are shape deviations, not content: dropping undeclared keys and
+    defaulting an absent list that the contract accepts empty keeps every
+    declared value and evidence id under the same strict validation. No
+    constraint is relaxed and no content is invented.
     """
 
     value = _unwrap_report_container(value, model)
@@ -231,7 +233,7 @@ def _normalize_report_shape(value: object, model: type[BaseModel]) -> object:
     result: dict = {}
     for name, field in model.model_fields.items():
         if name not in value:
-            if name in {"claims", "unknowns"} and _is_list(field.annotation):
+            if _accepts_empty_list(field):
                 result[name] = []
             continue
         item = value[name]
@@ -282,6 +284,20 @@ def _model_of(annotation: object) -> type[BaseModel] | None:
 
 def _is_list(annotation: object) -> bool:
     return getattr(annotation, "__origin__", None) is list
+
+
+def _accepts_empty_list(field: FieldInfo) -> bool:
+    """True when a declared list field may validly arrive empty.
+
+    An omitted list is the same shape deviation as an empty one only when the
+    contract itself allows the empty list. ``actions`` and ``sections`` carry a
+    minimum length, so an omitted value still has to be rejected; ``claims``,
+    ``unknowns`` and ``evidence_ids`` accept an empty list and are defaulted.
+    """
+
+    return _is_list(field.annotation) and not any(
+        isinstance(meta, MinLen) for meta in field.metadata
+    )
 
 
 # Only names this module itself declares may appear in an observation. Every

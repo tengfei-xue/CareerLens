@@ -215,7 +215,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     <Panel title="本次准备">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
         <span className="text-ink-muted">方案</span>
-        <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : `第 ${plan?.snapshot.plan.revision ?? modelPlan?.revision} 版 · ${currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}`}</strong>
+        <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}</strong>
         {plan ? <span className="text-ink-muted">本次准备使用 {plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料</span> : null}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">

@@ -147,7 +147,7 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
                     <div className="flex flex-wrap items-center gap-x-4">
                       {row.link
                         ? <><Button variant="secondary" size="sm" asChild><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
-                          <Button size="sm" type="button" disabled={saving !== null} onClick={async () => {
+                          <Button variant="secondary" size="sm" type="button" disabled={saving !== null} onClick={async () => {
                             setSaving(row.key);
                             try {
                               await saveResource(crypto.randomUUID(), { expected_revision: 0, title: row.file.slice(0,160), url: row.link,

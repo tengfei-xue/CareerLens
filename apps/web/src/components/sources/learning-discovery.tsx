@@ -330,7 +330,9 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
           <p className="m-0 mt-1 line-clamp-2 max-w-[68ch] text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{cleanText(item.description) || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="mt-1 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
         </div><div className={RESOURCE_ACTIONS}>
-          <Button variant={item.saved ? "secondary" : "default"} size="sm" type="button" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
+          {/* 本页主操作只有「查找资料」；逐行「收藏」是行内次要动作，
+              一行一个实心按钮会让整屏出现多个主操作。 */}
+          <Button variant="secondary" size="sm" type="button" disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
             {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "收藏"}</Button>
           <Button variant="quiet" size="sm" type="button" disabled={saving !== null || dismissing !== null}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}

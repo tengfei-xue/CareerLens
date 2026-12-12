@@ -402,10 +402,9 @@ function interviewExpressionItem(outline: InterviewExpressionOutline) {
           ` · ${outline.requirement.text}`)
         : null,
       outline.source
-        ? createElement("div", { className: PREPARATION_METHOD },
-          createElement("p", null,
-            createElement("strong", null, outline.source.origin === "profile" ? "个人背景原文" : "你的自述"),
-            ` · ${outline.source.label}`),
+        ? createElement("details", { className: "mt-2 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2" },
+          createElement("summary", null,
+            `${outline.source.origin === "profile" ? "个人背景原文" : "你的自述"} · ${outline.source.label}`),
           createElement("blockquote", { className: CITATION_QUOTE }, outline.source.excerpt))
         : interviewExpressionEmptyState(outline.kind),
       createElement("div", { className: PREPARATION_ITEM_BODY },

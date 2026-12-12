@@ -55,6 +55,29 @@ export async function parseResume(file: File): Promise<ResumePreview> {
 }
 
 export type ResumeMerge = { content: PersonalProfile; added: number; duplicates: number; error: string | null };
+
+/**
+ * A parsed entry repeats its own organization, title and period as the first
+ * line of its description. Those fields are already shown above it, so the
+ * repeat is noise on screen and, more importantly, it keeps a re-imported
+ * entry from matching the same experience already saved: the saved entry
+ * carries the body only. Strip it here so the display and the duplicate check
+ * share one definition of "the same content".
+ */
+export function stripRedundantDescription(
+  entry: Pick<ProfileEntry, "organization" | "title" | "period" | "description">,
+): string {
+  const parts = [entry.organization, entry.title, entry.period, ...entry.title.split(/\s+/)]
+    .map((part) => part?.trim()).filter(Boolean) as string[];
+  return entry.description.split("\n").filter((line) => {
+    const value = line.trim();
+    if (!value) return false;
+    return !parts.some((part) => value === part || value.startsWith(part + " ") ||
+      value.startsWith(part + "·") || value.includes(part) && parts.length >= 3 &&
+      value.length <= parts.join(" ").length + 12);
+  }).join("\n").trim();
+}
+
 export function prefillBasics(base: PersonalProfile["basics"], parsed: Pick<PersonalProfile["basics"], "city" | "target" | "summary">): PersonalProfile["basics"] {
   return { ...base, city: base.city || parsed.city, target: base.target || parsed.target, summary: base.summary || parsed.summary };
 }
@@ -88,7 +111,8 @@ export function mergeResume(base: PersonalProfile, entries: ResumeEntry[], basic
       const list = content[value.section];
       const all = [...content.work, ...content.projects, ...content.learning];
       if (all.some((entry) => entry.id === value.id ||
-          normalized(entry.title) === normalized(value.title) && normalized(entry.description) === normalized(value.description))) { duplicates++; continue; }
+          normalized(entry.title) === normalized(value.title) &&
+          normalized(stripRedundantDescription(entry)) === normalized(stripRedundantDescription(value)))) { duplicates++; continue; }
       const { id, title, organization, period, description } = value;
       list.push({ id, title: title.trim(), organization: organization.trim(), period: period.trim(), description: description.trim() });
     }

@@ -27,11 +27,15 @@ const CITY_GROUPS = [
 ];
 const DIRECTION_OPTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
 const PICK_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
-const PICK_GROUP = "grid grid-cols-[64px_minmax(0,1fr)] items-start gap-x-4 gap-y-2";
-const PICK_GROUP_LABEL = "pt-2 text-12 text-ink-muted";
+const PICK_GROUP = "grid gap-2";
+const PICK_GROUP_LABEL = "text-12 font-(--weight-control) text-ink-secondary";
 const PICK_GROUP_ITEMS = "flex flex-wrap gap-2";
 const PICK_PANEL = "grid gap-4 rounded-card border border-line-quiet bg-surface-row p-5";
 const PICK_ACTIONS = "flex flex-wrap items-center gap-2 border-t border-line-quiet pt-4";
+const DIRECTION_GROUPS = [
+  { label: "技术", items: ["Java 后端工程师", "Python 后端工程师", "前端工程师", "算法工程师", "测试开发工程师", "AI Agent开发"] },
+  { label: "数据与产品", items: ["数据分析师", "产品经理"] },
+];
 function splitPreference(value: string): string[] {
   return value.split(/[、，,/／;；|｜]/).map((part) => part.trim()).filter(Boolean);
 }
@@ -443,16 +447,20 @@ function RolesWorkspace() {
         </div>
         {directionEditing ? (
           <form className={PICK_PANEL} onSubmit={(event) => { event.preventDefault(); void saveDirectionChoice(); }}>
-            <div className={PICK_GROUP} role="group" aria-label="选择求职方向">
-              <span className={PICK_GROUP_LABEL}>方向</span>
-              <div className={PICK_GROUP_ITEMS}>
-                {directionOptions.map((option) => <CheckboxRow key={option} checked={directionDraft.includes(option)} disabled={saving} onChange={(checked) => setDirectionDraft((previous) => togglePick(previous, option, checked))} className={PICK_OPTION}>{option}</CheckboxRow>)}
-              </div>
+            <div className="grid gap-3" role="group" aria-label="选择求职方向">
+              {[...DIRECTION_GROUPS, { label: "其它", items: directionOptions.filter((option) => !DIRECTION_GROUPS.some((group) => group.items.includes(option))) }]
+                .filter((group) => group.items.length)
+                .map((group) => <div key={group.label} className={PICK_GROUP}>
+                  <span className={PICK_GROUP_LABEL}>{group.label}</span>
+                  <div className={PICK_GROUP_ITEMS}>
+                    {group.items.map((option) => <CheckboxRow key={option} checked={directionDraft.includes(option)} disabled={saving} onChange={(checked) => setDirectionDraft((previous) => togglePick(previous, option, checked))} className={PICK_OPTION}>{option}</CheckboxRow>)}
+                  </div>
+                </div>)}
             </div>
             <div className={PICK_ACTIONS}>
               <Button size="sm" type="submit" disabled={!directionDraft.length || saving}>{saving ? "保存中…" : "保存并查找岗位"}</Button>
               <Button size="sm" variant="quiet" type="button" disabled={saving} onClick={() => setDirectionEditing(false)}>取消</Button>
-              <span className="text-12 text-ink-muted">可多选，保存后会按这些方向重新查找岗位。</span>
+              <span className="text-12 text-ink-muted">可多选；保存后按这些方向重新查找岗位。</span>
             </div>
           </form>
         ) : null}

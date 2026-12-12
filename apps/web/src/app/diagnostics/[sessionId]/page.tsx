@@ -150,14 +150,14 @@ export default function DiagnosticSessionPage() {
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
     <PageHeader
       title={session.snapshot.request.job.title}
-      stats={[{ label: "岗位要求", value: session.review.requirements.length, hint: "项" }]}
+      stats={[{ label: "待确认", value: session.review.requirements.length, hint: "项要求" }]}
       actions={<>
         <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} />
         {stale ? <Button variant="secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</Button> : null}
         {forwardAction}
       </>} />
     {error ? <ErrorNotice title="操作未完成">{error}</ErrorNotice> : null}
-    {!result && <Panel title="岗位要求" caption="可修正或排除不相关的项，确认后生成分析。" bodyFull>
+    {!result && <Panel title="岗位要求" bodyFull>
       {session.review.requirements.map((req) => { const value = { ...req, ...edits[req.requirement_id] };
         return <article className={ITEM} id={req.requirement_id} key={req.requirement_id}>
           <div className={ITEM_HEAD}>
@@ -172,7 +172,7 @@ export default function DiagnosticSessionPage() {
             <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1"><SelectField id={req.requirement_id + "-category"} label="类别" value={value.category} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], category: e.target.value } }))}>{categories.map(x => <option key={x} value={x}>{categoryLabels[x]}</option>)}</SelectField>
               <SelectField id={req.requirement_id + "-priority"} label="优先级" value={value.priority} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], priority: e.target.value } }))}>{priorities.map(x => <option key={x} value={x}>{priorityLabels[x]}</option>)}</SelectField></div>
             <label className={CHECK}><input type="checkbox" checked={value.decision === "excluded"} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], decision: e.target.checked ? "excluded" : "accepted", exclusion_reason: e.target.checked ? "用户审阅后排除该项" : null } }))} />排除该要求</label>
-            {value.extraction_status !== "extracted" && <p className={NOTICE}>此项保留语义不确定性：{req.unknowns.map(unknownText).join("；")}</p>}
+            {value.extraction_status !== "extracted" && <p className={NOTICE}>这条要求的含义尚未完全明确，确认后仍会保留此标记。{req.unknowns.map(unknownText).join("；")}</p>}
           </fieldset>
           </details>
         </article>;
@@ -190,7 +190,7 @@ export default function DiagnosticSessionPage() {
           <div className="mt-2 overflow-hidden rounded-control bg-warning-tint">{result.limitations.map((item, i) => <p className="m-0 px-4 py-2.5 text-13 leading-[1.65] text-(--color-notice-warning-ink)" key={i}>{plainText(item)}</p>)}</div>
         </div> : null}
       </div>
-      <Panel title="逐项核对" caption="按已接受的岗位要求逐项给出判断与依据。" bodyFull>
+      <Panel title="逐项核对" bodyFull>
         {result.review.requirements.filter(r => r.decision === "accepted").map(req => {
           const assessment = result.assessments.find(a => a.requirement_id === req.requirement_id);
           const finding = result.findings.find(f => f.requirement_id === req.requirement_id);
@@ -219,7 +219,7 @@ export default function DiagnosticSessionPage() {
           </article>;
         })}
       </Panel>
-      <Panel title="后续行动" caption="按当前结论给出的下一步，确认后再执行。" bodyFull>
+      <Panel title="后续行动" bodyFull>
         {result.actions.length ? <ol className="m-0 grid list-none gap-0 p-0">{result.actions.map((action, index) => <li className={ITEM} key={action.action_id}>
           <h3 className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{(() => { const title = plainText(action.title); if (!/^澄清.{0,4}的要求范围$/.test(title)) return title; const target = result.review.requirements.find((item) => item.requirement_id === action.target_requirement_ids[0]); return target ? `澄清「${target.normalized_text}」的要求范围` : title; })()}</h3>
           <p className={PROSE}>{plainText(action.action)}</p>

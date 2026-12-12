@@ -232,29 +232,26 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   return <div className="flex flex-1 flex-col gap-4 *:min-w-0">
     <PageHeader title="我的收藏" className="mb-1"
       stats={[{ label: "共", value: page ? page.total : "—", hint: "项" }]}
-      actions={<Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>} />
+      actions={<>
+        <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
+        {page && page.items.length > 1 ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
+          disabled={loading || Boolean(listError) || saving}
+          onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
+          {selectedIds === null ? "批量管理" : "退出批量"}
+        </Button> : null}
+      </>} />
     {draftId ? <Button variant="link" asChild><Link href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link></Button> : null}
     {loading || notice ? <p className="m-0 text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p> : null}
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
     <Surface as="section" labelledBy="saved-resources-heading" className="flex min-w-0 flex-col" aria-busy={loading}>
       <h2 id="saved-resources-heading" className="sr-only">收藏列表</h2>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3">
-        <p className="m-0 text-12 text-ink-muted">{page ? "贴链接、写笔记或上传文件，准备时可直接选用。" : "正在读取…"}</p>
-        <div className="flex flex-none flex-wrap items-center gap-2">
-          {page && page.items.length > 1 ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
-            disabled={loading || Boolean(listError) || saving}
-            onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
-            {selectedIds === null ? "批量管理" : "退出批量"}
-          </Button> : null}
-        </div>
-      </div>
       {selectedIds !== null ? <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-quiet pb-3">
         <span className="text-12 text-ink-muted" aria-live="polite">本页已选 {selectedRows.length} 项</span>
         <Button variant="secondary" size="sm" type="button"
           disabled={!selectedRows.length || loading || Boolean(listError) || saving}
           onClick={() => confirmRemoval(selectedRows)}>移除所选收藏</Button>
       </div> : null}
-      {page && page.total > 1 ? <div className="flex flex-wrap items-center gap-2 border-b border-line-quiet py-3">
+      {page && page.total > 1 ? <div className="flex flex-wrap items-center gap-2 border-t border-b border-line-quiet py-3">
         <SearchInput fluid value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
         <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}
           options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />

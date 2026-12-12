@@ -155,7 +155,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
       <SideDrawer
         open={Boolean(claim)}
         title={claim ? `相关资料 · ${evidence.length} 条` : "相关资料"}
-        caption="查看与这条内容绑定的资料原文与保存版本"
+        caption="查看与这条内容绑定的资料原文"
         onClose={() => setOpenClaim(null)}
         labelledBy="evidence-title"
         footer={<Button variant="secondary" type="button" onClick={() => setOpenClaim(null)}>关闭</Button>}
@@ -173,11 +173,9 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
               {sameAsClaim ? null : <p className="mt-2 mb-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]">{citation.quote}</p>}
               <CitationSourcePreview taskId={validId} chunkId={citation.chunk_id} />
               <dl className="mt-3 grid-cols-1! gap-0 *:grid *:grid-cols-[48px_minmax(0,1fr)] *:items-baseline *:gap-3 *:py-2 *:min-w-0 [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]">
-                {locator.filter((entry) => entry.label !== "源码链接").map((entry) => (
+                {locator.filter((entry) => entry.label !== "源码链接" && entry.label !== "来源" && entry.label !== "版本").map((entry) => (
                   <div key={entry.label}><dt>{entry.label}</dt><dd>{entry.value}</dd></div>
                 ))}
-                <div><dt>来源</dt><dd>{citation.source_id}</dd></div>
-                <div><dt>版本</dt><dd>{citation.source_version_id}</dd></div>
               </dl>
               {(() => {
                 const link = locator.find((entry) => entry.label === "源码链接");

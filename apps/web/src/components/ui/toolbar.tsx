@@ -36,14 +36,16 @@ export function FilterSelect({ label, value, onChange, options }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: Array<{ value: string; label: string }>;
+  options: Array<{ value: string; label: string; group?: string }>;
 }) {
   const id = `filter-${label.replace(/\s+/g, "-")}`;
   return (
     <>
       <label className="sr-only" htmlFor={id}>{label}</label>
       <select id={id} className="h-(--control-h) min-h-(--control-h) w-auto px-2 rounded-control bg-surface-muted text-ink text-12 outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 max-md:text-16" value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {options.map((option) => option.group
+          ? <optgroup key={option.value} label={option.group}><option value={option.value}>{option.label}</option></optgroup>
+          : <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
     </>
   );

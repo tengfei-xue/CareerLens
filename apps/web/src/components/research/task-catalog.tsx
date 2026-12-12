@@ -19,12 +19,13 @@ import { Button } from "../ui/shadcn";
 import { FilterSelect, SearchInput, Toolbar, ToolbarSpacer } from "../ui/toolbar";
 
 const filters = [
-  { value: "", label: "全部状态" }, { value: "queued", label: "排队中" },
-  { value: "running", label: "执行中" }, { value: "waiting_user", label: "等待你确认" },
-  { value: "paused", label: "已暂停" }, { value: "retry_wait", label: "等待恢复" },
-  { value: "reconciling", label: "结果未返回" }, { value: "succeeded", label: "已完成" },
-  { value: "partial", label: "部分完成" }, { value: "failed", label: "失败" },
-  { value: "cancelled", label: "已取消" },
+  { value: "", label: "全部状态" },
+  { value: "queued", label: "排队中", group: "进行中" }, { value: "running", label: "执行中", group: "进行中" },
+  { value: "waiting_user", label: "等待你确认", group: "进行中" },
+  { value: "paused", label: "已暂停", group: "需要处理" }, { value: "retry_wait", label: "等待恢复", group: "需要处理" },
+  { value: "reconciling", label: "结果未返回", group: "需要处理" },
+  { value: "succeeded", label: "已完成", group: "已结束" }, { value: "partial", label: "部分完成", group: "已结束" },
+  { value: "failed", label: "失败", group: "已结束" }, { value: "cancelled", label: "已取消", group: "已结束" },
 ];
 
 function GoalLine({ goal, title }: { goal: string; title: string }) {

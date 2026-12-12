@@ -591,12 +591,13 @@ export default function PreparationScheduleWorkspace() {
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
         title="每日练习"
+        note="把面试准备拆成的练习排进日程，按天完成并记录进展。"
         className="mb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {config ? (
               <Button variant="quiet" size="sm" disabled={busy} onClick={() => { setSchedulingMode("settings"); updateAvailability(config); }}>
-                可投入时间
+                调整可投入时间
               </Button>
             ) : null}
           </div>

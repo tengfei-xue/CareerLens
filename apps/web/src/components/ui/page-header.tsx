@@ -5,9 +5,10 @@ export type PageStat = { label: string; value: ReactNode; hint?: ReactNode };
 
 /* Page head: title, status, one primary action. Supporting copy belongs inside
    the section that needs it, not as a permanent second heading line. */
-export default function PageHeader({ eyebrow, title, actions, stats, className }: {
+export default function PageHeader({ eyebrow, title, note, actions, stats, className }: {
   eyebrow?: ReactNode;
   title: ReactNode;
+  note?: ReactNode;
   actions?: ReactNode;
   stats?: PageStat[];
   className?: string;
@@ -18,6 +19,7 @@ export default function PageHeader({ eyebrow, title, actions, stats, className }
         <div className="min-w-0 flex-1 basis-[min(100%,18rem)]">
           {eyebrow ? <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-11 tabular-nums tracking-[0.02em] text-ink-muted">{eyebrow}</div> : null}
           <h1 className="m-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em] text-ink [overflow-wrap:anywhere]">{title}</h1>
+          {note ? <p className="m-0 mt-2 max-w-[72ch] text-13 leading-[1.65] text-ink-secondary">{note}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2 max-md:w-full max-md:pt-0">{actions}</div> : null}
       </div>

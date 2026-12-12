@@ -10,13 +10,16 @@ import AdminShell from "./admin-shell";
 import { PendingPlanNav } from "./pending-plan-nav";
 import { getBreadcrumb } from "./breadcrumb";
 
+/* 顶级入口已在侧栏常驻，设置页还自带子导航；这两类父级不必再重复一行返回入口。 */
+const NO_TRAIL_PARENTS = new Set(["/", "/settings"]);
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
-  // 侧栏已经标出当前位置；只有二级页面才需要返回上级的入口，顶级页面不再重复一行路径。
-  const trail = breadcrumb.length > 1 ? breadcrumb.slice(0, -1) : [];
+  // 侧栏已经标出当前位置；只有父级不是常驻顶级入口的二级页面，才需要返回上级的入口。
+  const trail = breadcrumb.length > 1 && !NO_TRAIL_PARENTS.has(breadcrumb[0]!.href) ? breadcrumb.slice(0, -1) : [];
 
   useEffect(() => {
     setNavOpen(false);

@@ -420,9 +420,12 @@ export default function PreparationScheduleWorkspace() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="m-0 text-14 font-semibold leading-[1.5] [overflow-wrap:anywhere]">{practiceLine(item)}</span>
-            <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
-              {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
-            </span>
+            {/* “系统建议”在一列里逐行重复时不承载信息，只在状态能区分时显示。 */}
+            {item.status !== "suggested" ? (
+              <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
+                {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
+              </span>
+            ) : null}
           </div>
           <p className="m-0 mt-0.5 text-12 tabular-nums text-ink-muted">{itemMeta(item, true)}</p>
           {item.instructions ? (
@@ -500,9 +503,11 @@ export default function PreparationScheduleWorkspace() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="m-0 text-13 font-(--weight-control) leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</span>
-            <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
-              {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
-            </span>
+            {item.status !== "suggested" ? (
+              <span className={`inline-flex items-center gap-1 rounded-tag px-1.5 py-0.5 text-11 font-semibold leading-snug whitespace-nowrap ${tone}`}>
+                {item.status === "accepted" && !item.scheduled_date ? "待排期" : statuses[item.status]}
+              </span>
+            ) : null}
           </div>
           <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{itemMeta(item, false)}</p>
           {item.instructions ? (

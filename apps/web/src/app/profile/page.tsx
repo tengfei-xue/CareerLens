@@ -75,12 +75,15 @@ export default function ProfilePage({ searchParams }: {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  // “已保存”只在本次确实保存过之后才成立；页面刚打开时只说明内容已载入。
+  const [savedNow, setSavedNow] = useState(false);
   const busy = useRef(false);
   const saveIdentity = useRef<SaveIdentity | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setSavedNow(false);
     try {
       const result = await fetchProfile();
       const content = result.content ?? EMPTY_PROFILE;
@@ -136,6 +139,7 @@ export default function ProfilePage({ searchParams }: {
       const savedContent = result.content ?? content;
       setSnapshot({ revision: result.revision, content: savedContent, updatedAt: result.created_at });
       setDraft(structuredClone(savedContent));
+      setSavedNow(true);
       setNotice("个人背景已保存。");
       try {
         setChanges(await fetchProfileChanges());
@@ -169,7 +173,7 @@ export default function ProfilePage({ searchParams }: {
         }}>{preparationHref ? "返回新建面试准备" : "返回岗位对照"}</Link> : null}
         title="个人背景"
         actions={<>
-          <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "已保存"}</span>
+          {dirty || savedNow ? <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "已保存"}</span> : null}
           <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={dirty ? "请先保存当前修改，再导入简历" : undefined} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </Button>

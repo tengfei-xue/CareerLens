@@ -390,12 +390,9 @@ export default function MemoryPage() {
                 }>暂时无法读取已保存的经历。</ErrorNotice>
               ) : null}
               {loaded && !facts.length && !busy ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
-                    <span className="text-ink">还没有保存的经历。</span> 从上方审核建议，或手动添加一条。
-                  </p>
-                  <Button variant="secondary" size="sm" type="button" onClick={() => { reset(); setEditorOpen(true); }}>手动添加</Button>
-                </div>
+                <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">
+                  <span className="text-ink">还没有保存的经历。</span> 在页面顶部点「添加一条经历」，或先审核下方的建议。
+                </p>
               ) : null}
               <div className="m-0 flex min-w-0 flex-col gap-5 p-0" role="list">
                 {FACT_GROUPS.map((group) => {

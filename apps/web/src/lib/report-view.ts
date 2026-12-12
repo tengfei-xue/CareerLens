@@ -20,7 +20,6 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
 const REPORT_HEADER = "mb-0 min-w-0";
 const REPORT_KICKER = "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
 const REPORT_KICKER_GOAL = "min-w-0 max-w-[46ch] truncate text-ink-secondary";
-const REPORT_KICKER_COUNT = "text-12 tabular-nums text-ink-muted";
 const REPORT_SUMMARY_LINE = "mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-12 text-ink-muted";
 const REPORT_SUMMARY_DOT = "text-line-strong";
 
@@ -116,9 +115,6 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
   const interviewExpressions = report.interview_expressions;
   const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
   const requirementCount = preparation?.sections[0]?.items.length ?? 0;
-  const kickerCount = preparation
-    ? `${requirementCount} 项岗位要求 · ${report.citations.length} 条引用`
-    : `${claims.length} 条内容 · ${report.citations.length} 条引用`;
   const itemLabel = excerptsOnly ? "摘录" : "结论";
   const contentLabel = excerptsOnly ? "资料摘录" : "准备内容";
   const longExcerpt = (claim: Claim) => claim.type === "fact" && claim.review_status === "verified" && claim.text.length > 400;
@@ -126,8 +122,7 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
   const sourceExcerpts = claims.filter(longExcerpt);
   const header = createElement("header", { className: REPORT_HEADER },
     createElement("p", { className: REPORT_KICKER },
-      createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, excerptsOnly && !preparation ? goalSubject(goal) : "面试报告"),
-      createElement("span", { className: REPORT_KICKER_COUNT }, kickerCount)),
+      createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, excerptsOnly && !preparation ? goalSubject(goal) : "面试报告")),
     createElement("div", { className: REPORT_TITLE_ROW },
       createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, excerptsOnly && !preparation ? "资料摘录整理" : goalSubject(goal))),
     preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
@@ -301,8 +296,7 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
     sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
     missingNotice,
     createElement("div", { className: PREPARATION_RESULT_HEADING },
-      createElement("h2", { id: "preparation-heading" }, "岗位要求与准备建议"),
-      createElement("span", null, `${requirements.size} 项`)),
+      createElement("h2", { id: "preparation-heading" }, "岗位要求与准备建议")),
     requirementList);
 
   const methodNote = createElement("details", {

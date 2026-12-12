@@ -177,9 +177,9 @@ export default function OverviewPage() {
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
-      <header className="flex min-w-0 flex-col gap-1.5 pb-1">
-        <p className="m-0 text-13 leading-[1.5] tabular-nums font-(--weight-control) text-ink-muted">{dateLabel}</p>
+      <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-1">
         <h1 className="m-0 text-34 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">{needsSetup ? "开始求职准备" : "今天"}</h1>
+        <p className="m-0 text-13 leading-[1.5] tabular-nums text-ink-muted">{dateLabel}</p>
       </header>
 
       {error ? <ErrorNotice title="无法读取待办与报告" actions={
@@ -249,7 +249,7 @@ export default function OverviewPage() {
           <section className="min-w-0 overflow-hidden rounded-card bg-paper">
             <div className="flex items-baseline justify-between gap-4 px-5 pt-5 pb-2">
               <div className="min-w-0">
-                <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">今天的练习</h2>
+                <h2 className="m-0 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink">练习安排</h2>
                 {schedule && todayItems.length ? <p className="mt-1 mb-0 text-13 tabular-nums text-ink-secondary">今天 {todayItems.length} 项 · {todayMinutes} 分钟</p> : null}
               </div>
             </div>

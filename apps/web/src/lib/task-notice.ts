@@ -15,17 +15,17 @@ export function statusLabel(value: string): string {
 
 // Trusted display constants only. Exact Map lookup also rejects inherited property names.
 const explanations = new Map<string, Explanation>([
-  ["read_failure", ["来源文档无法读取，因此研究报告未生成，也不会显示。", "请核对固定 commit 的 Markdown URL，然后新建任务或重试任务。"]],
-  ["network_timeout", ["连接或读取公开来源超时。", "请保留任务 ID，确认网络与来源可用后再决定是否重试。"]],
-  ["body_timeout", ["公开来源正文未在允许时间内读完。", "请检查来源文件大小与可用性，保留任务 ID 供维护者核查。"]],
+  ["read_failure", ["来源文档无法读取，因此研究报告未生成，也不会显示。", "请核对资料链接是否指向公开可读的 Markdown 文件，然后新建任务或重试任务。"]],
+  ["network_timeout", ["连接或读取公开来源超时。", "请保留这条任务的编号，确认网络与资料可用后再决定是否重试。"]],
+  ["body_timeout", ["公开来源正文未在允许时间内读完。", "请检查资料文件大小与可用性，保留这条任务的编号供维护者核查。"]],
   ["dns_failure", ["无法解析公开来源的网络地址。", "请联系维护者检查网络解析，恢复后再决定是否重试。"]],
   ["tls_failure", ["公开来源的安全连接校验失败。", "请联系维护者检查证书与连接环境，保持安全校验开启。"]],
-  ["source_not_allowed", ["来源地址不在允许范围内。", "请检查是否为工作台支持的仓库、完整固定 commit 和 Markdown HTTPS 地址。"]],
-  ["address_not_allowed", ["来源解析出的地址未通过公网安全检查。", "请保留任务 ID，联系维护者核查来源与解析记录，不要绕过安全限制。"]],
-  ["redirect_denied", ["来源要求跳转，当前读取策略不允许跟随跳转。", "请核对原始地址是否为支持的固定 commit Markdown 直达链接。"]],
-  ["invalid_sources", ["研究来源列表未通过校验。", "请检查 1–3 个互不重复、符合工作台要求的固定 commit Markdown 地址。"]],
+  ["source_not_allowed", ["来源地址不在允许范围内。", "请检查资料链接是否为系统支持的公开仓库 Markdown 地址。"]],
+  ["address_not_allowed", ["来源解析出的地址未通过公网安全检查。", "请保留这条任务的编号，联系维护者核查来源与解析记录，不要绕过安全限制。"]],
+  ["redirect_denied", ["来源要求跳转，当前读取策略不允许跟随跳转。", "请把资料链接换成不跳转的公开 Markdown 直达地址。"]],
+  ["invalid_sources", ["研究来源列表未通过校验。", "请检查资料链接：需要 1–3 个互不重复的公开 Markdown 地址。"]],
   ["sources_required", ["研究任务缺少公开来源。", "请检查资料或研究计划中的公开来源列表。"]],
-  ["object_stage_failed", ["来源对象保存或回读验证失败，可能留有部分对象。", "请保留任务 ID，由维护者核对存储状态与已有对象后再决定后续操作。"]],
+  ["object_stage_failed", ["来源对象保存或回读验证失败，可能留有部分对象。", "请保留这条任务的编号，由维护者核对存储状态与已有对象后再决定后续操作。"]],
   ["database_publication_failed", ["来源发布未能确认完成，数据库提交结果可能未知。", "请先检查当前任务与发布记录，由维护者核对已有数据，避免直接重复写入。"]],
   ["model_unavailable", ["本地检索模型尚未配置，研究无法继续。", "请联系维护者配置并验证本地检索模型后，再决定是否重新研究。"]],
   ["task_timeout", ["研究已达到本次设置的时间预算。", "请检查任务记录与现有结果，缩小研究范围或审阅时间预算后再决定后续操作。"]],
@@ -33,8 +33,8 @@ const explanations = new Map<string, Explanation>([
   ["model_output_rejected", ["模型返回的内容没有通过结构校验，本次未写入报告。", "这通常是模型单次输出不稳定所致。已确认的计划和回答会保留；可在上方“失败与恢复”查看是否符合重新执行条件。"]],
   ["model_result_unknown", ["模型请求已经发出，但没有收到可用结果。", "可以结束这次准备并保留记录与费用凭据，再按相同岗位重新准备；不会重复调用模型。"]],
   ["model_config_mismatch", ["模型配置与已确认的方案不一致，本次请求没有发出。", "请核对当前模型配置后重试；已确认的计划和回答会保留。"]],
-  ["model_binding_mismatch", ["运行与模型授权的绑定关系不一致，本次请求没有发出。", "请保留任务 ID 并重试；如仍失败，请联系维护者核对授权记录。"]],
-  ["model_payload_mismatch", ["模型请求内容与已确认的方案摘要不一致，本次请求没有发出。", "请保留任务 ID 并重试；如仍失败，请联系维护者核对方案版本。"]],
+  ["model_binding_mismatch", ["运行与模型授权的绑定关系不一致，本次请求没有发出。", "请保留这条任务的编号并重试；如仍失败，请联系维护者核对授权记录。"]],
+  ["model_payload_mismatch", ["模型请求内容与已确认的方案摘要不一致，本次请求没有发出。", "请保留这条任务的编号并重试；如仍失败，请联系维护者核对方案版本。"]],
   ["model_input_invalid", ["准备内容未通过模型输入校验，本次请求没有发出。", "请检查岗位、背景和来源信息后重新准备。"]],
   ["model_quote_mismatch", ["模型引用的原文与来源不一致，本次未写入报告。", "请重试；如连续失败，请核对来源文档是否完整可读。"]],
   ["model_claim_invalid", ["模型给出的结论未通过结构校验，本次未写入报告。", "请重试；已确认的计划和回答会保留。"]],
@@ -43,7 +43,7 @@ const explanations = new Map<string, Explanation>([
 ]);
 const unknown: Explanation = [
   "研究遇到暂时无法解释的错误。",
-  "请保留上方任务 ID，联系维护者检查当前任务与运行记录后再决定后续操作。",
+  "请保留这条任务的编号，联系维护者检查当前任务与运行记录后再决定后续操作。",
 ];
 
 const NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_p+p]:mt-2";

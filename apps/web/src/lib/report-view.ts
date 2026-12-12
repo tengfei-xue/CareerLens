@@ -268,7 +268,7 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
       "本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。",
       createElement("span", { className: "mt-2 block" },
         uncovered.length
-          ? `最需要补的方向共 ${uncovered.length} 项，已在下方逐条列出。到资料库按这些方向收藏资料后，用相同岗位重新准备即可。`
+          ? "最需要补的方向已逐条列在下方，到资料库按这些方向收藏资料后，用相同岗位重新准备即可。"
           : "到资料库收藏贴合岗位要求的资料后，用相同岗位重新准备即可。"),
       createElement("a", {
         className: "ml-2 text-12 font-semibold text-action no-underline hover:underline",

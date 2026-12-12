@@ -282,13 +282,13 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <p>{providerName} · {modelConsent.processing.model}</p>
         <p>最多调用模型 {modelConsent.limits.request_limit} 次 · 费用上限 ¥{(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}</p>
         <p>本方案按确认时的岗位要求与个人背景版本生成</p></details> : null}
-      {answerRound ? <details className={SOURCE_DETAILS}><summary>查看已补充的经历（{answerRound.answers.length} 项）</summary>
+      {answerRound ? <details className={SOURCE_DETAILS}><summary>查看已补充的回答（{answerRound.answers.length} 项）</summary>
         <p>确认本版方案后，下列回答会随本次请求发送给 {providerName}。</p>
         <ol>{answerRound.questions.map((q, index) => {
           const answer = answerRound.answers[index];
           return <li key={q.id}><strong>{q.requirement}</strong><p>{answerLabels[answer.status]}{answer.detail ? `：${answer.detail}` : ""}</p></li>;
         })}</ol></details> : null}
-      {answerBatches ? <details className={SOURCE_DETAILS}><summary>查看已补充的经历（{supplementalAnswerCount} 项）</summary>
+      {answerBatches ? <details className={SOURCE_DETAILS}><summary>查看已补充的回答（{supplementalAnswerCount} 项）</summary>
         <p>确认本版方案后，下列回答会随本次请求发送给 {providerName}。</p>
         {answerBatches.map((batch) => <section key={batch.round_id}>
           <h3>第 {batch.batch_no} 批</h3>
@@ -297,14 +297,14 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             return <li key={q.id}><strong>{q.requirement}</strong><p>{answerLabels[answer.status]}{answer.detail ? `：${answer.detail}` : ""}</p></li>;
           })}</ol>
         </section>)}</details> : null}
-      {experienceFollowupCount ? <details className={SOURCE_DETAILS}><summary>查看从报告补充的经历（{experienceFollowupCount} 项）</summary>
+      {experienceFollowupCount ? <details className={SOURCE_DETAILS}><summary>查看从报告补充的回答（{experienceFollowupCount} 项）</summary>
         <p>这些回答来自你在报告页的补充，只用于本版方案；确认后才会随请求发送给 {providerName}。</p>
         <ol>{(draft?.snapshot.followup_answers ?? []).map((entry) => <li key={entry.line}>
           <strong>{focus.find((item) => item.line === entry.line)?.role_requirement ?? `岗位要求第 ${entry.line} 行`}</strong>
           <p>{entry.answer}</p>
         </li>)}</ol>
       </details> : null}
-      <details className={SOURCE_DETAILS}><summary>查看本次使用的资料</summary>
+      <details className={SOURCE_DETAILS}><summary>查看本次参考的资料与背景片段</summary>
         <p>{backgroundTotal > background.length
           ? `已保存的完整个人背景参与岗位对照。本次提问从 ${backgroundTotal} 段内容中，按岗位关键词选取 ${background.length} 段；未选片段仍保留在个人背景。`
           : `本次提问参考 ${background.length} 段已保存的个人背景。`}</p>

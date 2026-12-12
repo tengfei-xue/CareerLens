@@ -13,19 +13,11 @@ import PageHeader, { Surface, SurfaceHead } from "../ui/page-header";
 import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt, type PreparationExecutionPlan } from "../../lib/preparation-setup";
 import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan, rebindModelPlan } from "../../lib/research-api";
 import { preparationPlanErrorMessage } from "../../lib/preparation-plan-error";
+import { backgroundNote, supplementedLines } from "../../lib/preparation-plan-focus";
 import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlanReceipt } from "../../lib/roles-api";
 
 const SOURCE_DETAILS = "mt-0 text-12 text-ink-secondary [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2 [&_ul]:mt-2 [&_ul]:pl-4 [&_ol]:mt-2 [&_ol]:pl-4 [&_li]:mt-1.5 [&_li]:[overflow-wrap:anywhere] [&_p]:mt-1.5 [&_p]:mb-0 [&_p]:leading-[1.6]";
 const REBINDABLE_CODES = new Set(["PLAN_AUTHORIZATION_DENIED", "MODEL_QUOTA_EXCEEDED", "MODEL_CONSENT_INVALID"]);
-// Background entries reuse profile section names as titles; show them as
-// ordinary language instead of leaking the field label.
-function backgroundNote(item: PreparationPlanReceipt["snapshot"]["preparation_focus"][number]): string {
-  if (item.status !== "related_background") return "还没有相关经历记录";
-  const titles = [...new Set(item.related_background
-    .map((entry) => entry.title.trim())
-    .filter((title) => title && title !== "职业概况"))];
-  return titles.length ? `已有经历：${titles.join("、")}` : "已有相关经历";
-}
 
 export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersSaved }: {
   initialPlan: PreparationExecutionPlan; onTrack: (id: string) => void; onAnswersSaved: () => void;
@@ -182,6 +174,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   }
 
   const focus = draft?.snapshot.preparation_focus ?? [];
+  const supplemented = supplementedLines(draft?.snapshot.followup_answers);
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
     <PageHeader
       eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}</span>}
@@ -246,7 +239,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
               <span className={`mt-1 size-1.5 flex-none rounded-full ${item.status === "related_background" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
               <div className="min-w-0">
                 <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}</p>
-                <p className="m-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{backgroundNote(item)}</p>
+                <p className="m-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{backgroundNote(item, supplemented)}</p>
               </div>
             </li>
           ))}

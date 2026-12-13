@@ -156,6 +156,7 @@ _REQUIREMENT_FILLER = frozenset(
 )
 
 _FEATURE_ENTRY = re.compile(r"[A-Za-z][A-Za-z0-9_.\-]{1,40}\s*[（(][^（）()\n]{1,40}[）)]")
+_GLOSS_ROW = re.compile(r"^[-*+]\s+`[^`\n]+`[：:]")
 
 # Nouns that describe the shape of a document or a generic software concept, not
 # the specific capability a requirement asks for. A README index table saying
@@ -217,6 +218,8 @@ def _is_index_or_table_excerpt(text: str) -> bool:
         if line.startswith(("- [", "* [", "+ [")):
             listing += 1
         elif line.startswith("|") and "](" in line:
+            listing += 1
+        elif _GLOSS_ROW.match(line):
             listing += 1
     return listing / len(lines) >= 0.6
 

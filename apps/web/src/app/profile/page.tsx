@@ -207,7 +207,6 @@ export default function ProfilePage({ searchParams }: {
             <div className="min-w-0 flex-1">
               <p className="m-0 text-13 font-(--weight-section) text-ink">补齐基本信息与至少一段经历后，岗位推荐和匹配判断才有依据。</p>
             </div>
-            <Button variant="secondary" size="sm" type="button" disabled={!draft || saving} onClick={() => editEntry(null, "work")}>添加一段经历</Button>
           </div> : null}
           {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取个人背景…" /></Surface> : null}
           {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">

@@ -408,15 +408,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           ? "每完成一项准备，报告、岗位匹配和引用资料都会归档到这里，可随时回看。"
           : "选定目标岗位后，系统按岗位要求整理岗位匹配、资料库与面试练习，确认方案后才开始执行。"}
         action={<Button asChild><Link href="/research/new">开始准备</Link></Button>}
-        preview={resultsOnly ? [
-          { title: "岗位匹配报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
-          { title: "练习清单", detail: "把差距转成可以逐项练习的条目，完成后回到每日练习记录进展。" },
-          { title: "引用资料", detail: "每条结论对应的公开资料与版本，可点开原文核对。" },
-        ] : [
-          { title: "确认方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
-          { title: "岗位匹配与练习", detail: "按岗位要求拆成可逐条练习的条目。" },
-          { title: "报告归档", detail: "报告与引用会归档在报告页，可随时回看。" },
-        ]}
       /> : null}
     </div>
   );

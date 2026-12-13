@@ -198,7 +198,7 @@ export function exportReportMarkdown(report: ResearchReport): string {
   if (excerptsOnly && !preparation) sections.push("本文件仅整理相关资料原文，不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表用户已经掌握。", "");
   if (preparation) {
     if (!preparation.sections[0].items.some((item) => item.citation_ids.length > 0)) {
-      sections.push("本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。可以在资料库收藏更贴合岗位要求的资料，或更换资料后按相同岗位重新准备。", "");
+      sections.push("这次没有资料覆盖岗位要求，所以没有生成引用；这不代表你不会。可以在资料库补充资料后，用相同岗位重新准备。", "");
     }
     sections.push(...preparation.limitations.map((item) => `- ${markdownInline(item)}`), "");
     for (const section of preparation.sections) {
@@ -265,15 +265,11 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
   })();
   const missingNotice = referencedCount === 0
     ? createElement("div", { className: REPORT_NOTICE },
-      "本次资料没有覆盖这些岗位要求，因此没有生成引用；这不代表你不会。",
-      createElement("span", { className: "mt-2 block" },
-        uncovered.length
-          ? "最需要补的方向已逐条列在下方，到资料库按这些方向收藏资料后，用相同岗位重新准备即可。"
-          : "到资料库收藏贴合岗位要求的资料后，用相同岗位重新准备即可。"),
+      "这次没有资料覆盖岗位要求，所以没有生成引用；这不代表你不会。",
       createElement("a", {
-        className: "ml-2 text-12 font-semibold text-action no-underline hover:underline",
+        className: "ml-1.5 text-12 font-semibold text-action no-underline hover:underline",
         href: sourceHref,
-      }, "去资料库补充资料"))
+      }, "补充资料"))
     : null;
   const requirements = new Map<number, { item: PreparationReportItem; groups: Array<{ kind: PreparationReportSection["kind"]; actions: string[] }> }>();
   for (const section of preparation.sections) {

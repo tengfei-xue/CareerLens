@@ -432,6 +432,11 @@ export default function RoleRecommendations({
         </> : null}
       </div>
       {checkNotice ? <p className="m-0 border-b border-line-quiet py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status" aria-live="polite">{checkNotice}</p> : null}
+      {!checkNotice && !currentRunActive && latestRun && (latestRun.status === "succeeded" || latestRun.status === "partial") ? (
+        <p className="m-0 border-b border-line-quiet py-2.5 text-12 text-ink-muted">
+          上次查找 {new Date(latestRun.updated_at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })} · 已核对 {latestRun.scanned_count} 个 · 新增 {latestRun.discovered_count} 个
+        </p>
+      ) : null}
       {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
         <span className="font-(--weight-control) text-ink">{pendingSearch ? "上一次查找还在进行" : latestRun.status === "queued" ? "已排队" : "正在查找新岗位"}</span>
         <span>{pendingSearch

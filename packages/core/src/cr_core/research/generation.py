@@ -51,7 +51,7 @@ class GenerationConfig(Contract):
     model: Literal["deepseek-flash", "glm-5.3-flash"] = MODEL
     max_tokens: int = Field(default=2048, ge=1, le=65536)
     max_request_bytes: int = Field(default=65_536, ge=1024, le=131_072)
-    max_response_bytes: int = Field(default=131_072, ge=1024, le=262_144)
+    max_response_bytes: int = Field(default=262_144, ge=1024, le=262_144)
     max_evidence: int = Field(default=20, ge=0, le=20)
     max_evidence_bytes: int = Field(default=16_000, ge=1, le=16_000)
     max_total_evidence_bytes: int = Field(default=48_000, ge=1, le=64_000)

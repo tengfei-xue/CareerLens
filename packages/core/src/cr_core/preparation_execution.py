@@ -10,7 +10,7 @@ from sqlalchemy import text
 from cr_core.learning_catalog import LEARNING_DOCUMENTS
 from cr_core.learning_discovery import TOPICS
 from cr_core.memory.service import MemoryError, select_fact_copies
-from cr_core.preparation import _profile_entries, compare_role_to_profile
+from cr_core.preparation import _profile_entries, _requirements, compare_role_to_profile
 from cr_core.preparation_model_policy import PREPARATION_ADAPTER_ARTIFACTS
 from cr_core.preparation_plans import (
     PreparationPlanError,
@@ -53,6 +53,9 @@ class PreparationSourceMissing(PreparationPlanError):
 
 def _select_sources(session, identity, role):
     # Role terms admit candidates; unrelated profile interests cannot supply sources.
+    from cr_core.research.model_preparation import text_supports_requirement
+
+    requirements = [item["text"] for item in _requirements(role["description"])]
     terms = [
         term
         for term in tokenize(role["title"] + "\n" + role["description"])
@@ -97,11 +100,12 @@ def _select_sources(session, identity, role):
                OR v.index_config_version LIKE 'markdown-hybrid-v1:%')
           AND char_length(c.text)<=16000
           AND c.tsvector @@ to_tsquery('simple',:query)
-        ORDER BY saved DESC,rank DESC,s.id,v.id,c.ordinal,c.id LIMIT 100
+        ORDER BY saved DESC,rank DESC,s.id,v.id,c.ordinal,c.id LIMIT 400
         """),
         {"w": identity.workspace_id, "actor": identity.actor_id, "query": expression},
     ).mappings()
-    selected = {}
+    documents: dict[tuple[str, UUID], dict] = {}
+    published_urls: set[str] = set()
     for row in rows:
         uri = row["canonical_uri"] or ""
         repository, separator, path = uri.partition("#")
@@ -120,6 +124,7 @@ def _select_sources(session, identity, role):
             source = parse_github_raw_url(url)
         except SourceError:
             continue
+        published_urls.add(url)
         if source.repository_uri + "#" + quote(source.path, safe="/-._~") != uri:
             continue
         if anchors and not any(pattern.search(row["text"]) for pattern in anchors):
@@ -129,18 +134,95 @@ def _select_sources(session, identity, role):
         reviewed_topic_match = any(
             url == document.url and document.topic.lower() in matched_terms for document in reviewed
         )
-        overlap = len(matched_terms)
-        if overlap < 2 and not reviewed_topic_match:
+        if len(matched_terms) < 2 and not reviewed_topic_match:
             continue
-        candidate = (bool(row["saved"]), overlap, float(row["rank"]), url, row["id"])
-        if uri not in selected or candidate[:3] > selected[uri][:3]:
-            selected[uri] = candidate
-    ranked = sorted(selected.values(), key=lambda item: (not item[0], -item[1], -item[2], item[3]))[
-        :3
-    ]
-    if not ranked:
+        key = (uri, row["id"])
+        document = documents.get(key)
+        if document is None:
+            document = {
+                "uri": uri,
+                "url": url,
+                "version": row["id"],
+                "saved": bool(row["saved"]),
+                "rank": float(row["rank"] or 0.0),
+                "overlap": len(matched_terms),
+                "texts": [],
+            }
+            documents[key] = document
+        else:
+            document["saved"] = document["saved"] or bool(row["saved"])
+            document["rank"] = max(document["rank"], float(row["rank"] or 0.0))
+            document["overlap"] = max(document["overlap"], len(matched_terms))
+        document["texts"].append(row["text"])
+    if not documents:
         raise PreparationSourceMissing(reviewed[0].topic if reviewed else None)
-    return [item[3] for item in ranked], [item[4] for item in ranked]
+
+    best_by_uri: dict[str, dict] = {}
+    for document in documents.values():
+        document["covered"] = {
+            index
+            for index, requirement in enumerate(requirements)
+            if any(text_supports_requirement(text, requirement) for text in document["texts"])
+        }
+        current = best_by_uri.get(document["uri"])
+        if current is None or (
+            document["saved"],
+            len(document["covered"]),
+            document["overlap"],
+            document["rank"],
+        ) > (
+            current["saved"],
+            len(current["covered"]),
+            current["overlap"],
+            current["rank"],
+        ):
+            best_by_uri[document["uri"]] = document
+
+    pool = list(best_by_uri.values())
+    covering = [document for document in pool if document["covered"]]
+    if covering:
+        # Prefer the documents that actually support a requirement; stop when the
+        # remaining documents add nothing instead of padding the list to three.
+        ranked: list[dict] = []
+        covered_lines: set[int] = set()
+        remaining = covering
+        while remaining and len(ranked) < 3:
+            best = max(
+                remaining,
+                key=lambda item: (
+                    len(item["covered"] - covered_lines),
+                    item["saved"],
+                    len(item["covered"]),
+                    item["overlap"],
+                    item["rank"],
+                    item["url"],
+                ),
+            )
+            if ranked and not (best["covered"] - covered_lines):
+                break
+            ranked.append(best)
+            covered_lines |= best["covered"]
+            remaining = [item for item in remaining if item is not best]
+    else:
+        # The zero-citation case is exactly where another reviewed document may
+        # answer the requirements. Ask the caller to publish the anchored topic,
+        # then come back with one retry. If it was already published, keep the
+        # lexical fallback so the honest zero-citation report is still produced.
+        pending = [document for document in reviewed if document.url not in published_urls]
+        if requirements and pending:
+            raise PreparationSourceMissing(pending[0].topic)
+        # Nothing covers the requirements yet: keep the previous lexical choice so
+        # the honest zero-citation report can still be produced.
+        ranked = sorted(
+            pool,
+            key=lambda item: (
+                not item["saved"],
+                -item["overlap"],
+                -item["rank"],
+                item["url"],
+            ),
+        )[:3]
+    return [item["url"] for item in ranked], [item["version"] for item in ranked]
 
 
 def _profile_facts(content, role_text="", *, capacity=12):

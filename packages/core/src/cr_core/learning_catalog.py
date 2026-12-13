@@ -30,7 +30,7 @@ LEARNING_DOCUMENTS = (
     LearningDocument(
         "Spring", "spring-projects/spring-petclinic", "500158f732419217507c7656904b8e6aa1bcc0d6"
     ),
-    LearningDocument("Java", "TheAlgorithms/Java", "15a4a9d36387782eb324416984b6e465d1c3f7cc"),
+    LearningDocument("Java", "doocs/advanced-java", "9ea42df9fa11f9db5617e9e0b863316f36939818"),
 )
 
 

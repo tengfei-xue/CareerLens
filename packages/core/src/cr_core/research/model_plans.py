@@ -197,6 +197,55 @@ def _view(row, snapshot: ModelPlanSnapshot) -> dict:
     }
 
 
+def _source_coverage(session, identity, snapshot: ModelPlanSnapshot) -> dict | None:
+    """Report which requirements the bound source versions actually support.
+
+    This runs the same lexical gate that publication applies, before the user
+    confirms. A plan made only from unrelated material can then say so up front
+    instead of producing a zero-citation report afterward.
+    """
+
+    binding = snapshot.preparation
+    if binding is None:
+        return None
+    from cr_core.research.model_preparation import text_supports_requirement
+    from cr_core.research.preparation_context import load_preparation_context
+
+    try:
+        context = load_preparation_context(session, identity, snapshot)
+        texts = (
+            session.execute(
+                text(
+                    """
+                    SELECT text FROM chunks
+                    WHERE workspace_id=:workspace
+                      AND source_version_id = ANY(CAST(:versions AS uuid[]))
+                      AND char_length(text)<=16000
+                    LIMIT 1000
+                    """
+                ),
+                {
+                    "workspace": identity.workspace_id,
+                    "versions": [str(item) for item in binding.source_version_ids],
+                },
+            )
+            .scalars()
+            .all()
+        )
+    except ResearchTaskError:
+        return None
+    uncovered = [
+        focus.line
+        for focus in context.focus
+        if not any(text_supports_requirement(value, focus.role_requirement) for value in texts)
+    ]
+    return {
+        "total": len(context.focus),
+        "covered": len(context.focus) - len(uncovered),
+        "uncovered_lines": uncovered,
+    }
+
+
 def _event(session, identity, task_id, run_id, revision, digest, status) -> None:
     session.execute(
         text("""
@@ -388,6 +437,7 @@ def get_model_plan(engine: Engine, identity: WorkspaceContext, task_id: UUID) ->
             .all()
         )
         result = _view({**row, "task_id": task_id}, snapshot)
+        result["source_coverage"] = _source_coverage(session, identity, snapshot)
         result["history"] = [dict(item) for item in history]
         return result
 

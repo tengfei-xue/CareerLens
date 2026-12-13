@@ -238,7 +238,11 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             <li key={item.line} className="flex min-w-0 items-baseline gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">
               <span className={`mt-1 size-1.5 flex-none rounded-full ${item.status === "related_background" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
               <div className="min-w-0">
-                <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}</p>
+                <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}
+                  {plan.source_coverage?.uncovered_lines.includes(item.line) ? (
+                    <span className="ml-2 whitespace-nowrap text-11 font-(--weight-section) text-danger">资料未覆盖</span>
+                  ) : null}
+                </p>
                 <p className="m-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{backgroundNote(item, supplemented)}</p>
               </div>
             </li>
@@ -252,6 +256,12 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             <p className="m-0 mt-1 max-w-[70ch] text-13 leading-[1.6] text-ink-secondary">
               {unknown ? "确认结果待核实，请先重新读取。" : consent !== consentKey ? "阅读并勾选数据使用说明后，即可确认本版方案。" : "确认后才会将这项任务加入执行队列。"}
             </p>
+            {plan.source_coverage && plan.source_coverage.uncovered_lines.length > 0 ? (
+              <p className="m-0 mt-2 max-w-[70ch] rounded-control bg-danger-tint px-3 py-2 text-13 leading-[1.6] text-danger">
+                本次选定的 {binding.source_version_ids.length} 份资料没有覆盖 {plan.source_coverage.uncovered_lines.length} 项岗位要求（共 {plan.source_coverage.total} 项）。
+                现在开始会得到没有引用的报告；建议先<Link href="/sources">补充更贴合岗位要求的资料</Link>，再回来重新准备。
+              </p>
+            ) : null}
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
               <label className="flex items-start gap-2 text-ink">
                 <input type="checkbox" className="mt-0.5 size-4 flex-none accent-action" checked={consent === consentKey}

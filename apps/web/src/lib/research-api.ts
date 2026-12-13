@@ -402,6 +402,7 @@ export type ModelPlan = {
     answer_round?: Pick<NonNullable<TaskInteraction["interaction"]>, "questions" | "answers">;
     answer_batches?: PreparationAnswerBatch[];
   };
+  source_coverage?: { total: number; covered: number; uncovered_lines: number[] } | null;
   digest: string;
   history: Array<{
     seq: number;
@@ -622,6 +623,18 @@ function modelPlan(value: unknown): ModelPlan {
       created_at: event.created_at,
     };
   });
+  let sourceCoverage: ModelPlan["source_coverage"];
+  if (d.source_coverage !== undefined && d.source_coverage !== null) {
+    const coverage = record(d.source_coverage);
+    if (!Array.isArray(coverage.uncovered_lines)) throw new Error("Invalid source coverage");
+    const uncovered = coverage.uncovered_lines.map((value) => safeInteger(value, 1));
+    const total = safeInteger(coverage.total, 1);
+    const covered = safeInteger(coverage.covered, 0);
+    if (covered + uncovered.length !== total || new Set(uncovered).size !== uncovered.length) {
+      throw new Error("Invalid source coverage");
+    }
+    sourceCoverage = { total, covered, uncovered_lines: uncovered };
+  }
   return {
     task_id: d.task_id,
     run_id: d.run_id,
@@ -632,6 +645,7 @@ function modelPlan(value: unknown): ModelPlan {
     plan_status: planStatus,
     snapshot: { schema_version: "profile-plan-v2", request, plan: parsedPlan, ...(preparation ? { preparation } : {}),
       ...(answer_round ? { answer_round } : {}), ...(answer_batches ? { answer_batches } : {}) },
+    source_coverage: sourceCoverage ?? null,
     digest: sha256(d.digest),
     history,
   };
@@ -680,6 +694,7 @@ export type PlanRevision = {
 export type ProfilePlan = {
   task_id: string; run_id: string; generation: number; task_status: string;
   snapshot: { schema_version: "profile-plan-v1"; request: ProfileInput; plan: PlanRevision; preparation?: PreparationBinding };
+  source_coverage?: { total: number; covered: number; uncovered_lines: number[] } | null;
   digest: string; history?: PlanRevision[];
 };
 export type PreparationBinding = {

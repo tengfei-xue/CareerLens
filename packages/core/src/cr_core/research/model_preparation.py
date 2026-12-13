@@ -254,8 +254,8 @@ def _requirement_terms(text: str) -> set[str]:
     return _relevance_terms(text) - _REQUIREMENT_FILLER - _GENERIC_TERMS
 
 
-def _reference_supports_requirement(ref: EvidenceReference, requirement: str) -> bool:
-    """Keep a citation only when the excerpt shares a real term with the requirement.
+def text_supports_requirement(text: str, requirement: str) -> bool:
+    """Whether a source excerpt shares a real term with the requirement.
 
     The provider selects evidence ids, but relevance is not the provider's to
     assert. An excerpt about an unrelated topic must not be published as support
@@ -267,13 +267,13 @@ def _reference_supports_requirement(ref: EvidenceReference, requirement: str) ->
     requirement_terms = _requirement_terms(requirement)
     if not requirement_terms:
         return False
-    if _is_index_or_table_excerpt(ref.text):
+    if _is_index_or_table_excerpt(text):
         return False
-    if _is_feature_enumeration_excerpt(ref.text):
+    if _is_feature_enumeration_excerpt(text):
         return False
-    if _is_acknowledgement_or_license_excerpt(ref.text):
+    if _is_acknowledgement_or_license_excerpt(text):
         return False
-    shared = (_relevance_terms(ref.text) - _GENERIC_TERMS) & requirement_terms
+    shared = (_relevance_terms(text) - _GENERIC_TERMS) & requirement_terms
     if not shared:
         return False
     if shared - _TOPIC_TERMS:
@@ -283,6 +283,10 @@ def _reference_supports_requirement(ref: EvidenceReference, requirement: str) ->
     # requirement asks for something more (index tuning, message idempotency),
     # a document that merely mentions the name is not support.
     return not (requirement_terms - _TOPIC_TERMS)
+
+
+def _reference_supports_requirement(ref: EvidenceReference, requirement: str) -> bool:
+    return text_supports_requirement(ref.text, requirement)
 
 
 def _shared_term_count(ref: EvidenceReference, requirement: str) -> int:

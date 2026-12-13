@@ -25,6 +25,13 @@ function formatSalary(value: string) {
   return value.replace(/x(\d{1,2})\s*薪?$/i, (_match, count: string) => `· ${count} 薪`);
 }
 
+// 招聘站会把全国可选地点拼成一行；全部铺开会挤掉岗位名和公司。
+function formatLocations(value: string) {
+  const parts = value.split(/[\/、,，]/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length <= 3) return parts.join(" · ");
+  return `${parts.slice(0, 3).join(" · ")} 等 ${parts.length} 地`;
+}
+
 /* 查找进行中时，只报已核对的数量与是否有新增，不把“暂时没有新岗位”说成失败。 */
 function discoverySummary(run: JobDiscoveryRun): string {
   const scanned = `已核对 ${run.scanned_count} 个`;
@@ -336,7 +343,7 @@ export default function RoleRecommendations({
     if (record?.archived) return <p className="m-0 text-13 text-action max-md:min-h-(--touch-min)" role="status">此岗位已归档，可在“我的岗位 → 已归档”恢复。</p>;
     return record ? <div className="flex flex-none items-center gap-x-4 text-13">
       <Button size="sm" variant="quiet" asChild><Link href={"/roles/" + record.id}>查看匹配</Link></Button>
-      <Button size="sm" variant="secondary" asChild><Link href={"/research/new?roleId=" + record.id}>新建面试准备</Link></Button>
+      <Button size="sm" variant="secondary" asChild><Link href={"/research/new?roleId=" + record.id}>开始准备</Link></Button>
     </div> : <div className="flex flex-none items-center gap-x-4 text-13">
       {canPreview ? <Button size="sm" variant="quiet" type="button" onClick={() => setPreview(item)}>查看匹配</Button> : null}
       <Button size="sm" variant="secondary" type="button" disabled={saving !== null} onClick={() => void save(item)}>{saving === item.source_url ? "正在保存…" : "加入我的岗位"}</Button>
@@ -345,8 +352,8 @@ export default function RoleRecommendations({
 
   const needle = query.trim().toLocaleLowerCase();
   const records = nowcoder?.records ?? [];
-  const locations = [...new Set(records.flatMap((item) => item.city ? [item.city] : []))].sort();
-  const matchedRecords = records.filter((item) => (!location || item.city === location) &&
+  const locations = [...new Set(records.flatMap((item) => (item.city ?? "").split(/[\/、,，]/).map((value) => value.trim()).filter(Boolean)))].sort();
+  const matchedRecords = records.filter((item) => (!location || (item.city ?? "").split(/[\/、,，]/).map((value) => value.trim()).includes(location)) &&
     (!needle || `${item.title} ${item.company ?? ""} ${item.career ?? ""}`.toLocaleLowerCase().includes(needle)));
   const nowcoderRecords = matchedRecords;
   const latestRun = nowcoder?.latest_run ?? null;
@@ -417,11 +424,11 @@ export default function RoleRecommendations({
     </Surface> : null}
     {intent?.status === "confirmed" && target ? <div className="grid min-w-0">
     <Surface labelledBy="nowcoder-recommendations-title">
-      <SurfaceHead id="nowcoder-recommendations-title" title="牛客公开岗位"
+      <SurfaceHead id="nowcoder-recommendations-title" title="推荐岗位"
         note={target ? undefined : "确认求职方向后自动查找公开岗位。"}
         action={
           <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || checkingOnce} onClick={() => void refreshDiscovery()}>
-            {checkingOnce ? "正在核对…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "刷新进度" : "查找岗位"}
+            {checkingOnce ? "正在核对…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "刷新进度" : "刷新推荐"}
           </Button>
         } />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
@@ -434,7 +441,9 @@ export default function RoleRecommendations({
       {checkNotice ? <p className="m-0 border-b border-line-quiet py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status" aria-live="polite">{checkNotice}</p> : null}
       {!checkNotice && !currentRunActive && latestRun && (latestRun.status === "succeeded" || latestRun.status === "partial") ? (
         <p className="m-0 border-b border-line-quiet py-2.5 text-12 text-ink-muted">
-          上次查找 {new Date(latestRun.updated_at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })} · 已核对 {latestRun.scanned_count} 个 · 新增 {latestRun.discovered_count} 个
+          {latestRun.discovered_count > 0
+            ? `刚刚更新 · 新增 ${latestRun.discovered_count} 个岗位`
+            : "刚刚更新 · 暂时没有新岗位"}
         </p>
       ) : null}
       {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
@@ -452,11 +461,11 @@ export default function RoleRecommendations({
           <div className="grid min-w-0 gap-1.5">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               <a className={JOB_TITLE} href={item.source_url} target="_blank" rel="noreferrer">{item.title}</a>
-              <span className="text-13 text-ink-secondary">{item.company || "公司信息未提供"}</span>
-              <span className="text-13 text-ink-muted">{item.city || "城市未注明"}</span>
-              <span className="text-13 tabular-nums text-ink-secondary">{item.salary ? formatSalary(item.salary) : "薪酬未公开"}</span>
+              <span className="text-14 font-(--weight-control) text-ink-secondary">{item.company || "公司信息未提供"}</span>
             </div>
             <div className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-12 text-ink-muted">
+              <span>{formatLocations(item.city || "城市未注明")}</span>
+              <span className="tabular-nums text-ink-secondary">{item.salary ? formatSalary(item.salary) : "薪酬未公开"}</span>
               <span>{new Date(item.fetched_at).toLocaleDateString("zh-CN")} 更新</span>
               <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
             </div>
@@ -471,12 +480,12 @@ export default function RoleRecommendations({
         <p className="m-0 text-13 text-ink">正在读取牛客岗位状态</p>
         <p className="m-0 text-12 leading-[1.6] text-ink-secondary">如果有正在进行的查找，会在这里显示进度和已找到的岗位。</p>
       </div> : currentRunActive ? <div className="grid gap-1.5 py-4" role="status">
-        <p className="m-0 text-13 text-ink">正在牛客公开页逐条核对岗位</p>
+        <p className="m-0 text-13 text-ink">正在核对公开岗位</p>
         <p className="m-0 text-12 leading-[1.6] text-ink-secondary">
           {latestRun.status === "queued" ? "任务已排队，轮到后开始查找。" : discoverySummary(latestRun)}
         </p>
       </div> : nowcoder && !nowcoderLoading ? <EmptyState
-        title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的牛客岗位" : "当前方向还没有匹配岗位"}
+        title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的岗位" : "当前方向还没有匹配岗位"}
         actions={<Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button>}
       >可以粘贴招聘链接，或手动填写岗位信息。</EmptyState> : null}
     </Surface>

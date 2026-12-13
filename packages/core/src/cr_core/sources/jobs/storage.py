@@ -17,6 +17,7 @@ from cr_core.tenancy import WorkspaceContext, personal_data_operation, workspace
 
 _LEASE_SECONDS = 1500
 _DISPATCH_LEASE_SECONDS = 30
+_RECENT_JOB_HOURS = 6
 _ERROR_CODES = frozenset(
     {
         "source_unavailable",
@@ -369,6 +370,27 @@ def claim_discovery_run(
             .first()
         )
         return dict(row) if row is not None else None
+
+
+@personal_data_operation()
+def recent_nowcoder_job_ids(engine: Engine, identity: WorkspaceContext) -> set[int]:
+    """Ids already stored recently enough that a repeat scan can reuse them."""
+
+    with workspace_session(engine, identity, read_only=True) as session:
+        rows = session.execute(
+            text("""
+            SELECT platform_job_id FROM job_postings
+            WHERE workspace_id=:workspace AND owner_id=:owner AND platform='nowcoder'
+              AND fetched_at>transaction_timestamp()-make_interval(hours=>:hours)
+              AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "owner": identity.actor_id,
+                "hours": _RECENT_JOB_HOURS,
+            },
+        ).scalars()
+        return {int(job_id) for job_id in rows}
 
 
 @personal_data_operation()

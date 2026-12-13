@@ -11,6 +11,7 @@ from cr_core.sources.jobs.storage import (
     claim_discovery_run,
     complete_discovery_run,
     fail_discovery_run,
+    recent_nowcoder_job_ids,
     update_discovery_progress,
 )
 from cr_core.tenancy import WorkspaceContext, personal_data_operation, require_application_role
@@ -162,12 +163,14 @@ def discover_jobs(self, payload: dict) -> dict:
         if run["platform"] != "nowcoder":
             raise PlatformUnavailable("platform_retired")
         adapter = NowcoderJobAdapter()
+        known_job_ids = recent_nowcoder_job_ids(engine(), identity)
         batch = asyncio.run(
             adapter.discover(
                 run["query"],
                 run["city"],
                 run["result_limit"],
                 progress=report_progress,
+                skip_job_ids=known_job_ids,
             )
         )
         result = complete_discovery_run(engine(), identity, run_id, lease_owner, batch)

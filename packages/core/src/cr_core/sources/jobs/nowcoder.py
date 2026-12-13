@@ -28,10 +28,10 @@ DETAIL_URL = "https://www.nowcoder.com/jobs/detail/{job_id}"
 MAX_SITEMAP_PAGES = 5
 MAX_LISTINGS = 5000
 MAX_RESULTS = 100
-MAX_DETAIL_REQUESTS = 160
-MAX_DISCOVERY_SECONDS = 800
+MAX_DETAIL_REQUESTS = 320
+MAX_DISCOVERY_SECONDS = 1400
 REQUEST_TIMEOUT_SECONDS = 30
-DETAIL_INTERVAL_SECONDS = 5
+DETAIL_INTERVAL_SECONDS = 3
 _STATE_RE = re.compile(r"window\.__INITIAL_STATE__\s*=\s*")
 _DETAIL_PATH_RE = re.compile(r"/jobs/detail/([1-9][0-9]{0,11})\Z")
 _SITEMAP_PATH_RE = re.compile(r"/nowpick/sitemap[0-9]{1,4}\.xml\Z")
@@ -60,7 +60,9 @@ def _direction_patterns(query: str) -> list[list[re.Pattern[str]]]:
                     continue
                 pieces = [
                     piece
-                    for piece in re.split(r"工程师|开发岗|岗位|方向|管培生|实习生|专家|架构师", part)
+                    for piece in re.split(
+                        r"工程师|开发岗|岗位|方向|管培生|实习生|专家|架构师", part
+                    )
                     if len(piece) >= 2
                 ]
                 terms.extend(pieces)
@@ -86,18 +88,18 @@ def matches_job_search(
     """Apply the same direction and city rules to stored and freshly fetched jobs."""
 
     identity = f"{title}\n{career or ''}".casefold()
-    if not any(any(term.search(identity) for term in direction) for direction in _direction_patterns(query)):
+    if not any(
+        any(term.search(identity) for term in direction) for direction in _direction_patterns(query)
+    ):
         return False
-    city_keys = {
-        part.strip().casefold()
-        for part in _CITY_SPLIT_RE.split(city_filter)
-        if part.strip()
-    } if isinstance(city_filter, str) else set()
+    city_keys = (
+        {part.strip().casefold() for part in _CITY_SPLIT_RE.split(city_filter) if part.strip()}
+        if isinstance(city_filter, str)
+        else set()
+    )
     if not city_keys:
         return True
-    return bool(city_keys.intersection(
-        value.strip().casefold() for value in city.split("/")
-    ))
+    return bool(city_keys.intersection(value.strip().casefold() for value in city.split("/")))
 
 
 class _TextParser(HTMLParser):
@@ -432,6 +434,7 @@ class NowcoderJobAdapter:
         limit: int,
         *,
         progress: Callable[[int, int], None] | None = None,
+        skip_job_ids: set[int] | None = None,
     ) -> DiscoveryBatch:
         if (
             not isinstance(query, str)
@@ -443,6 +446,8 @@ class NowcoderJobAdapter:
         ):
             raise ValueError("invalid discovery query")
         job_ids = await self._job_ids()
+        if skip_job_ids:
+            job_ids = [job_id for job_id in job_ids if job_id not in skip_job_ids]
         records: list[JobRecord] = []
         scanned = 0
         skipped = 0

@@ -210,10 +210,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const pendingRoles = pendingRolesAll.slice(0, 4);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-      <PageHeader title={resultsOnly ? "我的报告" : "面试准备"}
-        stats={rows.length ? (resultsOnly
-          ? [{ label: "报告", value: rows.length, hint: "份" }, { label: "覆盖岗位", value: resultGroups.length, hint: "个" }]
-          : [{ label: "记录", value: rows.length, hint: "项" }])
+      <PageHeader title={resultsOnly ? "报告" : "准备记录"}
+        stats={rows.length && !resultsOnly
+          ? [{ label: "记录", value: rows.length, hint: "项" }]
           : undefined}
         actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建面试准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
@@ -411,7 +410,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         ] : [
           { title: "确认方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
           { title: "岗位匹配与练习", detail: "按岗位要求拆成可逐条练习的条目。" },
-          { title: "报告归档", detail: "报告与引用进入我的报告，可随时回看。" },
+          { title: "报告归档", detail: "报告与引用会归档在报告页，可随时回看。" },
         ]}
       /> : null}
     </div>

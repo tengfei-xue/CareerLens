@@ -107,6 +107,7 @@ export default function PreparationScheduleWorkspace() {
   const [local, setLocal] = useState<LocalItem[]>([]);
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [schedulingMode, setSchedulingMode] = useState<"preview" | "settings">("settings");
+  const [emptySetupOpen, setEmptySetupOpen] = useState(false);
   const [emptyAvailability, setEmptyAvailability] = useState<Availability | null>(null);
   const [preview, setPreview] = useState<SchedulePreview | null>(null);
   const [editing, setEditing] = useState<Draft | null>(null);
@@ -593,7 +594,7 @@ export default function PreparationScheduleWorkspace() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
-        title="每日练习"
+        title="练习计划"
         className="mb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -653,8 +654,24 @@ export default function PreparationScheduleWorkspace() {
           {!config && isEmptyPlan && !preview ? (
             <div className="grid min-w-0 gap-5">
               <Surface className="flex min-w-0 flex-col">
+                <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+                  <div className="min-w-0 max-w-[56ch]">
+                    <h2 className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">还没有练习</h2>
+                    <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">先从报告里挑一条建议，或自己写一条。没有设定时间也能先加进来。</p>
+                  </div>
+                  <div className="flex flex-none flex-wrap items-center gap-2">
+                    <Button asChild><Link href="/results">从报告加入</Link></Button>
+                    <Button variant="secondary" disabled={busy} onClick={() => edit()}>手动添加一项</Button>
+                    <Button variant="quiet" size="sm" type="button" aria-expanded={emptySetupOpen} onClick={() => setEmptySetupOpen((value) => !value)}>
+                      {emptySetupOpen ? "收起时间设置" : "设置练习节奏"}
+                    </Button>
+                  </div>
+                </div>
+              </Surface>
+              {emptySetupOpen ? <>
+              <Surface className="flex min-w-0 flex-col">
                 <SurfaceHead
-                  title="先定一个准备节奏"
+                  title="设置练习节奏"
                   note="选好起止日期与练习日，下方会即时算出总量；确认预览后才会写入日程。"
                   action={
                     <Button variant="secondary" disabled={busy || !!emptyProblem} onClick={() => void requestPreview(emptyForm)}>
@@ -786,6 +803,7 @@ export default function PreparationScheduleWorkspace() {
                   <p className="m-0 pb-4 text-12 leading-[1.6] text-ink-muted">填好开始与目标日期后，这里会按周列出练习量。</p>
                 )}
               </Surface>
+              </> : null}
             </div>
           ) : preview ? (
             <Surface>

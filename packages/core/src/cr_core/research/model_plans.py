@@ -246,6 +246,12 @@ def _source_coverage(session, identity, snapshot: ModelPlanSnapshot) -> dict | N
     }
 
 
+def _view_with_coverage(session, identity, row, snapshot: ModelPlanSnapshot) -> dict:
+    view = _view(row, snapshot)
+    view["source_coverage"] = _source_coverage(session, identity, snapshot)
+    return view
+
+
 def _event(session, identity, task_id, run_id, revision, digest, status) -> None:
     session.execute(
         text("""
@@ -312,7 +318,7 @@ def _create_model_plan_in_session(
         snapshot = ModelPlanSnapshot.model_validate(existing["input_snapshot"])
         if snapshot.preparation != preparation:
             _fail("task_id_conflict")
-        return _view({**existing, "task_id": task_id}, snapshot)
+        return _view_with_coverage(session, identity, {**existing, "task_id": task_id}, snapshot)
     account = _account(session, identity, account_id)
     content = generate_plan(request)
     snapshot = _snapshot(request, content, 1, account, config, quota, preparation)
@@ -355,7 +361,9 @@ def _create_model_plan_in_session(
     from cr_core.research.user_interaction import seed_model_preparation_questions
 
     seed_model_preparation_questions(session, identity, task_id, run_id, snapshot)
-    return _view(
+    return _view_with_coverage(
+        session,
+        identity,
         {
             "task_id": task_id,
             "run_id": run_id,
@@ -414,7 +422,7 @@ def create_model_plan(
             snapshot = ModelPlanSnapshot.model_validate(row["input_snapshot"])
             if snapshot.request != request or snapshot.preparation != preparation:
                 _fail("task_id_conflict")
-            return _view({**row, "task_id": task_id}, snapshot)
+            return _view_with_coverage(session, identity, {**row, "task_id": task_id}, snapshot)
 
 
 def get_model_plan(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
@@ -436,8 +444,7 @@ def get_model_plan(engine: Engine, identity: WorkspaceContext, task_id: UUID) ->
             .mappings()
             .all()
         )
-        result = _view({**row, "task_id": task_id}, snapshot)
-        result["source_coverage"] = _source_coverage(session, identity, snapshot)
+        result = _view_with_coverage(session, identity, {**row, "task_id": task_id}, snapshot)
         result["history"] = [dict(item) for item in history]
         return result
 
@@ -478,7 +485,7 @@ def revise_model_plan(
             current.plan.content == content
             and current.plan.model_consent == candidate.plan.model_consent
         ):
-            return _view({**row, "task_id": task_id}, current)
+            return _view_with_coverage(session, identity, {**row, "task_id": task_id}, current)
         if revision >= 20:
             _fail("plan_revision_limit")
         revised = _snapshot(
@@ -515,7 +522,9 @@ def revise_model_plan(
             digest,
             "pending_confirmation",
         )
-        return _view(
+        return _view_with_coverage(
+            session,
+            identity,
             {
                 **row,
                 "task_id": task_id,

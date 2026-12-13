@@ -333,6 +333,13 @@ _INDEX_TABLE_ROW = re.compile(r"^\|.*\]\(")
 _INDEX_HEADING = re.compile(r"^#{1,6}\s")
 _INDEX_BADGE = re.compile(r"^\[!\[")
 _INDEX_GLOSS_ROW = re.compile(r"^[-*+]\s+`[^`\n]+`[：:]")
+_BOILERPLATE_MARKERS = (
+    "ALL-CONTRIBUTORS-LIST",
+    "## 贡献者",
+    "## 公众号",
+    "### License",
+    "Copyright (c)",
+)
 DIRECTORY_CLAIM_NOTE = "资料目录或链接清单不构成可引用的结论，相关条目已跳过。"
 
 
@@ -348,6 +355,8 @@ def is_directory_excerpt(text: str) -> bool:
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if len(lines) < 2:
         return False
+    if any(marker in text for marker in _BOILERPLATE_MARKERS):
+        return True
     links = _MARKDOWN_LINK.findall(text)
     listing = sum(
         1

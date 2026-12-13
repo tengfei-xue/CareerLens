@@ -211,7 +211,14 @@ def _is_index_or_table_excerpt(text: str) -> bool:
 def _is_acknowledgement_or_license_excerpt(text: str) -> bool:
     """README sponsorship and license blocks explain no capability."""
 
-    markers = ("### 特别感谢", "### License", "Copyright (c)")
+    markers = (
+        "### 特别感谢",
+        "### License",
+        "Copyright (c)",
+        "ALL-CONTRIBUTORS-LIST",
+        "## 贡献者",
+        "## 公众号",
+    )
     return any(marker in text for marker in markers)
 
 

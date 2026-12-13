@@ -12,6 +12,7 @@ from cr_core.preparation import compare_profile_requirements, recommendation_rea
 from cr_core.profile import get_profile
 from cr_core.role_discovery import save_discovered_role
 from cr_core.sources.jobs.model import DiscoveryBatch
+from cr_core.sources.jobs.nowcoder import matches_job_search
 from cr_core.tenancy import WorkspaceContext, personal_data_operation, workspace_session
 
 _LEASE_SECONDS = 1500
@@ -591,13 +592,10 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             usable_row = next(
                 (run for run in runs if run["status"] in {"succeeded", "partial"}), None
             )
-        usable_started = (
-            (usable_row["started_at"] or usable_row["created_at"])
-            if usable_row is not None
-            else None
-        )
-        # Membership in the current result uses persistence time on PostgreSQL.
-        # The source fetch timestamp still identifies the version used when saving.
+        # Keep every still-active posting that matches the latest usable search.
+        # A follow-up scan usually revisits only part of the sitemap; filtering
+        # by that scan's timestamp hid jobs found by earlier scans even though
+        # they were still open and matched the same direction and city.
         postings = (
             session.execute(
                 text("""
@@ -605,19 +603,27 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
                 source_url,fetched_at,deliver_end,status,created_at,updated_at
             FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner AND platform='nowcoder'
               AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
-              AND GREATEST(created_at, updated_at)
-                  >= COALESCE(:usable_started, '-infinity'::timestamptz)
-            ORDER BY fetched_at DESC,platform_job_id LIMIT 100
+            ORDER BY fetched_at DESC,platform_job_id
             """),
-                {
-                    "workspace": identity.workspace_id,
-                    "owner": identity.actor_id,
-                    "usable_started": usable_started,
-                },
+                {"workspace": identity.workspace_id, "owner": identity.actor_id},
             )
             .mappings()
             .all()
         )
+        if usable_row is not None:
+            postings = [
+                posting
+                for posting in postings
+                if matches_job_search(
+                    posting["title"],
+                    posting["career"],
+                    posting["city"],
+                    usable_row["query"],
+                    usable_row["city"],
+                )
+            ][:100]
+        else:
+            postings = []
     newest = _run_view(runs[0]) if runs else None
     last_success_run = _run_view(usable_row) if usable_row is not None else None
     # Keep the timestamp on the same run that produced the visible records;

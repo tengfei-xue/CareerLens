@@ -35,6 +35,7 @@ DETAIL_INTERVAL_SECONDS = 5
 _STATE_RE = re.compile(r"window\.__INITIAL_STATE__\s*=\s*")
 _DETAIL_PATH_RE = re.compile(r"/jobs/detail/([1-9][0-9]{0,11})\Z")
 _SITEMAP_PATH_RE = re.compile(r"/nowpick/sitemap[0-9]{1,4}\.xml\Z")
+_CITY_SPLIT_RE = re.compile(r"[、，,/／;；|｜]")
 
 Fetcher = Callable[[str], Awaitable[str]]
 
@@ -43,6 +44,60 @@ class PlatformUnavailable(RuntimeError):
     def __init__(self, reason: str = "platform_unavailable"):
         self.reason = reason
         super().__init__(reason)
+
+
+def _direction_patterns(query: str) -> list[list[re.Pattern[str]]]:
+    directions = []
+    for direction in re.split(r"[/／、;；|｜]", query.casefold()):
+        terms = []
+        for token in direction.split():
+            # CJK job titles run words together ("Java后端工程师"); split latin
+            # skills from CJK phrases and drop generic role suffixes so
+            # "后端开发工程师" still matches the direction term "后端".
+            for part in re.findall(r"[a-z0-9+#.]+|\S+", token):
+                if part.isascii():
+                    terms.append(part)
+                    continue
+                pieces = [
+                    piece
+                    for piece in re.split(r"工程师|开发岗|岗位|方向|管培生|实习生|专家|架构师", part)
+                    if len(piece) >= 2
+                ]
+                terms.extend(pieces)
+        if terms:
+            directions.append(
+                [
+                    re.compile(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])")
+                    if term.isascii() and term.isalnum()
+                    else re.compile(re.escape(term))
+                    for term in terms
+                ]
+            )
+    return directions
+
+
+def matches_job_search(
+    title: str,
+    career: str | None,
+    city: str,
+    query: str,
+    city_filter: str | None,
+) -> bool:
+    """Apply the same direction and city rules to stored and freshly fetched jobs."""
+
+    identity = f"{title}\n{career or ''}".casefold()
+    if not any(any(term.search(identity) for term in direction) for direction in _direction_patterns(query)):
+        return False
+    city_keys = {
+        part.strip().casefold()
+        for part in _CITY_SPLIT_RE.split(city_filter)
+        if part.strip()
+    } if isinstance(city_filter, str) else set()
+    if not city_keys:
+        return True
+    return bool(city_keys.intersection(
+        value.strip().casefold() for value in city.split("/")
+    ))
 
 
 class _TextParser(HTMLParser):
@@ -387,41 +442,6 @@ class NowcoderJobAdapter:
             or (city is not None and (not isinstance(city, str) or len(city) > 120))
         ):
             raise ValueError("invalid discovery query")
-        directions = []
-        for direction in re.split(r"[/／、;；|｜]", query.casefold()):
-            terms = []
-            for token in direction.split():
-                # CJK job titles run words together ("Java后端工程师"); split latin
-                # skills from CJK phrases and drop generic role suffixes so
-                # "后端开发工程师" still matches the direction term "后端".
-                for part in re.findall(r"[a-z0-9+#.]+|\S+", token):
-                    if part.isascii():
-                        terms.append(part)
-                        continue
-                    pieces = [
-                        piece
-                        for piece in re.split(r"工程师|开发岗|岗位|方向|管培生|实习生|专家|架构师", part)
-                        if len(piece) >= 2
-                    ]
-                    terms.extend(pieces)
-            if terms:
-                directions.append(
-                    [
-                        re.compile(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])")
-                        if term.isascii() and term.isalnum()
-                        else re.compile(re.escape(term))
-                        for term in terms
-                    ]
-                )
-        city_keys = (
-            {
-                part.strip().casefold()
-                for part in re.split(r"[、，,/／;；|｜]", city)
-                if part.strip()
-            }
-            if isinstance(city, str)
-            else set()
-        )
         job_ids = await self._job_ids()
         records: list[JobRecord] = []
         scanned = 0
@@ -462,14 +482,7 @@ class NowcoderJobAdapter:
                 continue
             # 岗位名称与职类决定是否相关；JD 正文几乎都会提到 Java 等通用技能，
             # 不能作为"算法工程师""AI 应用开发"进入 Java 后端结果集的理由。
-            identity = f"{record.title}\n{record.career or ''}".casefold()
-            if not any(any(term.search(identity) for term in direction) for direction in directions):
-                if progress is not None:
-                    progress(scanned, skipped)
-                continue
-            if city_keys and not city_keys.intersection(
-                value.strip().casefold() for value in record.city.split("/")
-            ):
+            if not matches_job_search(record.title, record.career, record.city, query, city):
                 if progress is not None:
                     progress(scanned, skipped)
                 continue

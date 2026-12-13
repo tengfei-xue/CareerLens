@@ -17,6 +17,7 @@ import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
 import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileSnapshot } from "../../lib/profile-api";
 import { joinPreference, splitPreference, togglePreference } from "../../lib/job-preference";
+import { retryAfterSessionRace } from "../../lib/session-retry";
 
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
@@ -112,8 +113,8 @@ function RolesWorkspace() {
       let intentFailed = false;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const [profileResult, intentResult] = await Promise.allSettled([
-          fetchProfile(),
-          fetchJobIntent(),
+          retryAfterSessionRace(fetchProfile),
+          retryAfterSessionRace(fetchJobIntent),
         ]);
         if (profileResult.status === "fulfilled") profileSnapshot = profileResult.value;
         else {
@@ -149,7 +150,7 @@ function RolesWorkspace() {
     let active = true;
     setLoading(true);
     setListError(null);
-    void fetchRoles(archived).then((saved) => { if (active) setRoles(saved); }).catch(() => {
+    void retryAfterSessionRace(() => fetchRoles(archived)).then((saved) => { if (active) setRoles(saved); }).catch(() => {
       if (active) setListError("暂时无法读取岗位。已显示的内容保留上次读取结果，请重试。");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

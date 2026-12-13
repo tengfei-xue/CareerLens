@@ -9,6 +9,7 @@ import ScheduleOverview from "../components/schedule-overview";
 import { fetchSchedule, scheduleWeek, scheduleWeekItems, type Schedule } from "../lib/preparation-schedule-api";
 import { fetchProfile } from "../lib/profile-api";
 import { fetchRoles } from "../lib/roles-api";
+import { retryAfterSessionRace } from "../lib/session-retry";
 import { Button } from "../components/ui/shadcn";
 const quietLink = "inline-flex min-h-7 items-center text-12 text-ink-muted no-underline hover:text-action";
 
@@ -103,7 +104,7 @@ export default function OverviewPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchTaskOverview(controller.signal)
+    retryAfterSessionRace(() => fetchTaskOverview(controller.signal))
       .then((value) => { if (!controller.signal.aborted) setOverview(value); })
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
@@ -113,7 +114,7 @@ export default function OverviewPage() {
   // 只取一次，避免三块各自加载、各自报错、各自刷新。
   useEffect(() => {
     let active = true;
-    fetchSchedule()
+    retryAfterSessionRace(fetchSchedule)
       .then((value) => { if (active) { setSchedule(value); setScheduleFailed(false); } })
       .catch(() => { if (active) setScheduleFailed(true); });
     return () => { active = false; };
@@ -121,7 +122,10 @@ export default function OverviewPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([fetchProfile(), fetchRoles()]).then(([profile, roles]) => {
+    Promise.allSettled([
+      retryAfterSessionRace(fetchProfile),
+      retryAfterSessionRace(() => fetchRoles()),
+    ]).then(([profile, roles]) => {
       if (!active) return;
       if (profile.status === "rejected" && roles.status === "rejected") return;
       const content = profile.status === "fulfilled" ? profile.value.content : null;

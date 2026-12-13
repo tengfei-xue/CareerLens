@@ -326,7 +326,7 @@ export async function fetchCitationSource(
 export type ModelPlanLookupStatus = "pending_confirmation" | "confirmed" | "rejected";
 type ModelRoute =
   | { provider: "deepseek"; model: "deepseek-flash"; endpoint_id: "deepseek-beta-chat-completions" }
-  | { provider: "siliconflow"; model: "deepseek-ai/DeepSeek-V4.1-Flash"; endpoint_id: "siliconflow-chat-completions" };
+  | { provider: "zhipu"; model: "glm-5.3-flash"; endpoint_id: "zhipu-paas-chat-completions" };
 
 export type ModelPlanConsent = {
   consent_version: "model-consent-v1";
@@ -480,7 +480,7 @@ function modelPlan(value: unknown): ModelPlan {
   let route: ModelRoute;
   if (provider === "deepseek" && model === "deepseek-flash" && endpoint_id === "deepseek-beta-chat-completions") {
     route = { provider, model, endpoint_id };
-  } else if (provider === "siliconflow" && model === "deepseek-ai/DeepSeek-V4.1-Flash" && endpoint_id === "siliconflow-chat-completions") {
+  } else if (provider === "zhipu" && model === "glm-5.3-flash" && endpoint_id === "zhipu-paas-chat-completions") {
     route = { provider, model, endpoint_id };
   } else {
     throw new Error("Invalid response");
@@ -502,7 +502,7 @@ function modelPlan(value: unknown): ModelPlan {
   const parsedLimits = {
     request_limit: safeInteger(limits.request_limit, 1, 1),
     input_ceiling: safeInteger(limits.input_ceiling, 1),
-    output_ceiling: safeInteger(limits.output_ceiling, 1, 8192),
+    output_ceiling: safeInteger(limits.output_ceiling, 1, 65536),
     payload_bytes: safeInteger(limits.payload_bytes, 1024, 131072),
     response_bytes: safeInteger(limits.response_bytes, 1024, 262144),
     network_deadline_seconds: safeInteger(limits.network_deadline_seconds, 1, 600),
@@ -516,7 +516,7 @@ function modelPlan(value: unknown): ModelPlan {
     fixed_micro: safeInteger(pricing.fixed_micro, 0),
     rounding_rule: "ceil_total_v1" as const,
     upper_bound_evidence_sha256: sha256(pricing.upper_bound_evidence_sha256),
-    billing_output_ceiling: safeInteger(pricing.billing_output_ceiling, 1, 8192),
+    billing_output_ceiling: safeInteger(pricing.billing_output_ceiling, 1, 65536),
   };
   const parsedQuota = {
     request_limit: safeInteger(quota.request_limit, 1, 1),

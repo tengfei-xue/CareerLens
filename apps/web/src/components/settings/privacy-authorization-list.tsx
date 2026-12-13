@@ -27,7 +27,7 @@ const STATUS_VIEW: Record<ModelAuthorizationStatus, { label: string; tone: Statu
 
 const PROVIDER_LABELS: Record<string, string> = {
   deepseek: "DeepSeek",
-  siliconflow: "硅基流动",
+  zhipu: "智谱",
 };
 
 const PURPOSE_LABELS: Record<string, string> = {

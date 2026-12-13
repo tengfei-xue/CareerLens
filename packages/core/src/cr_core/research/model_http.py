@@ -10,13 +10,19 @@ import httpx
 
 from cr_core.research.generation import (
     DEEPSEEK_ENDPOINT,
-    SILICONFLOW_MODEL,
+    ZHIPU_MODEL,
     GenerationConfig,
     GenerationError,
 )
 
-SILICONFLOW_ENDPOINT = "https://api.siliconflow.cn/v1/chat/completions"
+ZHIPU_ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
 logger = logging.getLogger(__name__)
+
+
+def _route(model: str) -> tuple[str, str]:
+    if model == ZHIPU_MODEL:
+        return "zhipu", ZHIPU_ENDPOINT
+    return "deepseek", DEEPSEEK_ENDPOINT
 
 
 class DeepSeekHTTPTransport:
@@ -58,7 +64,7 @@ class DeepSeekHTTPTransport:
             pool=min(config.connect_timeout, config.total_timeout),
         )
         stage = "before_headers"
-        provider = "siliconflow" if config.model == SILICONFLOW_MODEL else "deepseek"
+        provider, endpoint = _route(config.model)
         failure: GenerationError | asyncio.CancelledError
         try:
             async with asyncio.timeout(config.total_timeout):
@@ -72,7 +78,7 @@ class DeepSeekHTTPTransport:
                 ) as client:
                     async with client.stream(
                         "POST",
-                        SILICONFLOW_ENDPOINT if provider == "siliconflow" else DEEPSEEK_ENDPOINT,
+                        endpoint,
                         content=payload,
                         headers={
                             "Authorization": "Bearer " + key,

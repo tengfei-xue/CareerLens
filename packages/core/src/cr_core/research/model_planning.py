@@ -28,12 +28,12 @@ UuidText = Annotated[
     ),
 ]
 CATEGORIES = ["profile_facts", "job_description", "research_questions", "sealed_source_evidence"]
-ModelProvider = Literal["deepseek", "siliconflow"]
-ModelName = Literal["deepseek-flash", "deepseek-ai/DeepSeek-V4.1-Flash"]
-ModelEndpoint = Literal["deepseek-beta-chat-completions", "siliconflow-chat-completions"]
+ModelProvider = Literal["deepseek", "zhipu"]
+ModelName = Literal["deepseek-flash", "glm-5.3-flash"]
+ModelEndpoint = Literal["deepseek-beta-chat-completions", "zhipu-paas-chat-completions"]
 _MODEL_ROUTES = {
     ("deepseek", "deepseek-flash"): ("deepseek-beta-chat-completions", "disabled"),
-    ("siliconflow", "deepseek-ai/DeepSeek-V4.1-Flash"): ("siliconflow-chat-completions", "medium"),
+    ("zhipu", "glm-5.3-flash"): ("zhipu-paas-chat-completions", "medium"),
 }
 PayloadVersion = Literal[
     "profile-report-payload-v2",
@@ -106,7 +106,7 @@ class ModelProcessing(PlanningModel):
             or (self.provider, self.model) not in _MODEL_ROUTES
             or self.endpoint_id != _MODEL_ROUTES[self.provider, self.model][0]
             or (
-                self.provider == "siliconflow"
+                self.provider == "zhipu"
                 and self.payload_version == "profile-report-payload-v2"
             )
         ):
@@ -117,7 +117,7 @@ class ModelProcessing(PlanningModel):
 class ModelLimits(PlanningModel):
     request_limit: One
     input_ceiling: Positive
-    output_ceiling: Annotated[int, Field(ge=1, le=8192)]
+    output_ceiling: Annotated[int, Field(ge=1, le=65536)]
     payload_bytes: Annotated[int, Field(ge=1024, le=131072)]
     response_bytes: Annotated[int, Field(ge=1024, le=262144)]
     network_deadline_seconds: Annotated[int, Field(ge=1, le=600)]
@@ -132,7 +132,7 @@ class ModelPrice(PlanningModel):
     fixed_micro: UInt
     rounding_rule: Literal["ceil_total_v1"]
     upper_bound_evidence_sha256: Sha
-    billing_output_ceiling: Annotated[int, Field(ge=1, le=8192)]
+    billing_output_ceiling: Annotated[int, Field(ge=1, le=65536)]
 
     def ledger_price(self, limits: ModelLimits) -> dict[str, object]:
         """Rebuild the complete original price, preserving its supplier output ceiling."""
@@ -179,7 +179,7 @@ class ConsentConfig(PlanningModel):
     prompt_version: Sha
     schema_sha256: Sha
     thinking: Literal["disabled", "medium"]
-    max_tokens: Annotated[int, Field(ge=1, le=8192)]
+    max_tokens: Annotated[int, Field(ge=1, le=65536)]
     max_request_bytes: Annotated[int, Field(ge=1024, le=131072)]
     max_response_bytes: Annotated[int, Field(ge=1024, le=262144)]
     total_timeout_ms: Annotated[int, Field(ge=1000, le=600000, multiple_of=1000)]
@@ -191,7 +191,7 @@ class ConsentConfig(PlanningModel):
     allow_network: Annotated[bool, BeforeValidator(_explicit_network_consent)]
     max_requests: One
     max_input_bytes: Annotated[int, Field(ge=1, le=131072)]
-    max_output_tokens: Annotated[int, Field(ge=1, le=8192)]
+    max_output_tokens: Annotated[int, Field(ge=1, le=65536)]
     payload_version: PayloadVersion
     payload_builder_sha256: Sha
     consent_version: Literal["model-consent-v1"]
@@ -204,7 +204,7 @@ class ConsentConfig(PlanningModel):
             or (self.provider, self.model) not in _MODEL_ROUTES
             or self.thinking != _MODEL_ROUTES[self.provider, self.model][1]
             or (
-                self.provider == "siliconflow"
+                self.provider == "zhipu"
                 and self.payload_version == "profile-report-payload-v2"
             )
             or self.data_categories != CATEGORIES

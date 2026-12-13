@@ -90,7 +90,7 @@ def load_preparation_model_policy(
             if len(content) > _MAX_SINGLE_POLICY_BYTES:
                 raise ValueError("policy_too_large")
             policy = loaded
-        if policy.config.provider != "siliconflow":
+        if policy.config.provider != "zhipu":
             raise ValueError("policy_provider_retired")
         artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)
         if artifact_hashes is None:

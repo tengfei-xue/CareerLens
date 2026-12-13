@@ -115,9 +115,9 @@ def _snapshot(lease: RunLease) -> ModelPlanSnapshot:
 
 def _model_api_key(provider: str) -> SecretStr | None:
     # Historical bindings remain readable, but cannot authorize a new request.
-    if provider != "siliconflow":
+    if provider != "zhipu":
         return None
-    value = os.environ.get("SILICONFLOW_API_KEY")
+    value = os.environ.get("ZHIPU_API_KEY")
     if not value:
         return None
     return SecretStr(value)

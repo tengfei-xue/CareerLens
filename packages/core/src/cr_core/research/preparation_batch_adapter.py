@@ -17,13 +17,9 @@ from cr_core.research import (
 from cr_core.research.answer_batches import PreparationAnswerBatch
 from cr_core.research.experience_followups import FOLLOWUP_PREFIX, followup_prompt
 from cr_core.research.generation import (
-    SILICONFLOW_MODEL,
-    TOOL_NAME,
     GenerationConfig,
     GenerationError,
     PreparedReport,
-    _json,
-    _strict_json,
     report_tool_schema,
 )
 from cr_core.research.ledger_json import canonical_bytes, canonical_sha256
@@ -71,170 +67,16 @@ SYSTEM_PROMPT = LEGACY_SYSTEM_PROMPT + (
 def _batch_envelope(
     document: dict, config: GenerationConfig, *, prompt: str = SYSTEM_PROMPT
 ) -> bytes:
-    if config.model != SILICONFLOW_MODEL:
-        return _envelope(document, config, system_prompt=prompt, report_type=ModelPreparationReport)
-    options = config.tool_options()
-    options.pop("tool_choice")
-    prompt = prompt.replace(
-        "Return one submit_research_report data tool only.", "Return one JSON object only.", 1
-    )
-    prompt += (
-        " Every extract, synthesis, or inference claim needs a nonempty citations array."
-        " An unknown claim must use citations: []. Prefer recording missing information"
-        " in unknowns. Omit a grounded claim when no evidence supports it."
-    )
-    schema = report_tool_schema(report_type=ModelPreparationReport)
-    claims = schema["properties"]["claims"]
-    claim = claims["items"]
-    properties = claim["properties"]
-    citations = properties["citations"]
-    claims["items"] = {
-        "oneOf": [
-            {
-                **claim,
-                "properties": {
-                    **properties,
-                    "kind": {"enum": ["extract", "synthesis", "inference"]},
-                    "citations": {**citations, "minItems": 1},
-                },
-            },
-            {
-                **claim,
-                "properties": {
-                    **properties,
-                    "kind": {"const": "unknown"},
-                    "citations": {**citations, "maxItems": 0},
-                },
-            },
-        ]
-    }
-    schema_text = _json(schema).decode()
-    # The schema reaches the provider as text, where the required list is easy
-    # to skip: models sometimes emit a partial object that drops top-level keys.
-    # Name the mandatory keys explicitly, derived from the schema so the
-    # instruction cannot drift from the contract.
-    required_keys = ", ".join(schema.get("required", []))
-    section_required = ", ".join(schema["properties"]["sections"]["items"]["required"])
-    item_required = ", ".join(
-        schema["properties"]["sections"]["items"]["properties"]["items"]["items"]["required"]
-    )
-    instruction = (
-        f"{prompt} The JSON object must contain exactly these top-level keys: {required_keys}."
-        " Omitting any of them, or adding any other key, is invalid."
-        f" Every sections[] object must contain exactly: {section_required}."
-        f" Every sections[].items[] object must contain exactly: {item_required}."
-        " Always include evidence_ids, using an empty array when no evidence applies."
-        f" The JSON object must match this schema exactly: {schema_text}"
-    )
-    return _json(
-        {
-            "model": config.model,
-            "messages": [
-                {
-                    "role": "system",
-                    "content": instruction,
-                },
-                {"role": "user", "content": _json(document).decode()},
-            ],
-            **options,
-            "response_format": {"type": "json_object"},
-            "stream": False,
-            "max_tokens": config.max_tokens,
-        }
-    )
+    return _envelope(document, config, system_prompt=prompt, report_type=ModelPreparationReport)
 
 
 def decode_batched_preparation_report(
     response: bytes, config: GenerationConfig
 ) -> ModelPreparationReport:
     try:
-        if config.model == SILICONFLOW_MODEL:
-            response = _adapt_json_content(response, config)
         return decode_preparation_report(response, config)
     finally:
         response = None
-
-
-def _adapt_json_content(response: bytes, config: GenerationConfig) -> bytes:
-    if not isinstance(response, bytes) or len(response) > config.max_response_bytes:
-        response = None
-        raise GenerationError("model_response_too_large", outcome="rejected")
-    stage = "response_json"
-    try:
-        body = _strict_json(response)
-        stage = "response_envelope"
-        if not isinstance(body, dict) or body.get("model") != config.model:
-            raise ValueError()
-        choices = body["choices"]
-        stage = "choice_cardinality"
-        if not isinstance(choices, list) or len(choices) != 1:
-            raise ValueError()
-        choice = choices[0]
-        stage = "finish_reason"
-        if choice["finish_reason"] != "stop":
-            raise ValueError()
-        stage = "message_refusal"
-        message = choice["message"]
-        if message.get("refusal"):
-            raise ValueError()
-        stage = "assistant_role"
-        if message.get("role") != "assistant":
-            raise ValueError()
-        stage = "tool_call"
-        if message.get("tool_calls") not in (None, []) or message.get("function_call") is not None:
-            raise ValueError()
-        stage = "message_content"
-        content = message.get("content")
-        if not isinstance(content, str):
-            raise ValueError()
-        content = _strip_json_wrapping(content)
-        # Reuse the same strict JSON and report validator. The ledger still sees
-        # the untouched provider response, including its usage and response hash.
-        return _json(
-            {
-                "model": config.model,
-                "choices": [
-                    {
-                        "finish_reason": "tool_calls",
-                        "message": {
-                            "role": "assistant",
-                            "tool_calls": [
-                                {
-                                    "type": "function",
-                                    "function": {"name": TOOL_NAME, "arguments": content},
-                                }
-                            ],
-                        },
-                    }
-                ],
-            }
-        )
-    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
-        response = body = choices = choice = message = content = None
-    raise GenerationError("model_output_rejected", outcome="rejected", safe_failure_stage=stage)
-
-
-def _strip_json_wrapping(content: str) -> str:
-    """Remove a code fence or surrounding prose, never repair the JSON itself.
-
-    Some providers wrap the requested object in ```json fences or add a short
-    sentence around it. Slicing to the outermost braces keeps the payload
-    byte-identical otherwise, and the strict parser still rejects malformed
-    content.
-    """
-
-    text = content.strip()
-    if text.startswith("```"):
-        first_newline = text.find("\n")
-        if first_newline != -1:
-            text = text[first_newline + 1 :]
-        if text.rstrip().endswith("```"):
-            text = text.rstrip()[:-3]
-        text = text.strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start != -1 and end > start:
-        text = text[start : end + 1]
-    return text
 
 
 LEGACY_ARTIFACT_HASHES = (

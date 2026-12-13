@@ -224,6 +224,13 @@ def _is_index_or_table_excerpt(text: str) -> bool:
     return listing / len(lines) >= 0.6
 
 
+def _is_acknowledgement_or_license_excerpt(text: str) -> bool:
+    """README sponsorship and license blocks explain no capability."""
+
+    markers = ("### 特别感谢", "### License", "Copyright (c)")
+    return any(marker in text for marker in markers)
+
+
 def _is_feature_enumeration_excerpt(text: str) -> bool:
     """A README feature roster names integrations; it explains no capability.
 
@@ -263,6 +270,8 @@ def _reference_supports_requirement(ref: EvidenceReference, requirement: str) ->
     if _is_index_or_table_excerpt(ref.text):
         return False
     if _is_feature_enumeration_excerpt(ref.text):
+        return False
+    if _is_acknowledgement_or_license_excerpt(ref.text):
         return False
     shared = (_relevance_terms(ref.text) - _GENERIC_TERMS) & requirement_terms
     if not shared:

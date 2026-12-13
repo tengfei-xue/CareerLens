@@ -22,7 +22,7 @@ from cr_core.sources.snapshot import Contract
 
 DEEPSEEK_ENDPOINT = "https://api.deepseek.com/beta/chat/completions"
 MODEL = "deepseek-flash"
-SILICONFLOW_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash"
+ZHIPU_MODEL = "glm-5.3-flash"
 TOOL_NAME = "submit_research_report"
 ADAPTER = "deepseek-strict-report-v1"
 
@@ -48,8 +48,8 @@ class GenerationConfig(Contract):
     # Only the real HTTP transport uses these. Construction never reads a key.
     allow_network: bool = False
     api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
-    model: Literal["deepseek-flash", "deepseek-ai/DeepSeek-V4.1-Flash"] = MODEL
-    max_tokens: int = Field(default=2048, ge=1, le=8192)
+    model: Literal["deepseek-flash", "glm-5.3-flash"] = MODEL
+    max_tokens: int = Field(default=2048, ge=1, le=65536)
     max_request_bytes: int = Field(default=65_536, ge=1024, le=131_072)
     max_response_bytes: int = Field(default=131_072, ge=1024, le=262_144)
     max_evidence: int = Field(default=20, ge=0, le=20)
@@ -62,8 +62,11 @@ class GenerationConfig(Contract):
     total_timeout: float = Field(default=30.0, gt=0, le=600)
 
     def tool_options(self) -> dict:
-        if self.model == SILICONFLOW_MODEL:
-            return {"tool_choice": "auto", "enable_thinking": True, "reasoning_effort": "medium"}
+        if self.model == ZHIPU_MODEL:
+            return {
+                "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
+                "thinking": {"type": "enabled"},
+            }
         return {
             "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
             "thinking": {"type": "disabled"},
@@ -75,7 +78,7 @@ class GenerationBudget(Contract):
 
     max_requests: int = Field(ge=0, le=1)
     max_input_bytes: int = Field(ge=0, le=131_072)
-    max_output_tokens: int = Field(ge=0, le=8192)
+    max_output_tokens: int = Field(ge=0, le=65536)
 
 
 class ModelCitation(Contract):
@@ -511,7 +514,12 @@ def decode_report(
             raise ValueError()
         # Parse before Pydantic to reject duplicate keys and NaN rather than normalize.
         failure_stage = "tool_arguments_json"
-        parsed_arguments = _strict_json(arguments)
+        try:
+            parsed_arguments = _strict_json(arguments)
+        except ValueError as json_error:
+            safe_failure_value = _json_failure_fingerprint(arguments, json_error)
+            raise
+        parsed_arguments = _normalize_evidence_keys(parsed_arguments)
         parsed_arguments = _normalize_evidence_keys(parsed_arguments)
         if shape_tolerance:
             parsed_arguments = _normalize_report_shape(parsed_arguments, report_type)
@@ -548,6 +556,14 @@ def decode_report(
             safe_failure_stage=failure_stage,
             safe_failure_value=safe_failure_value,
         ) from None
+
+
+def _json_failure_fingerprint(document: str, error: ValueError) -> str:
+    kind = "duplicate_key" if str(error) == "duplicate key" else "invalid_json"
+    position = getattr(error, "pos", None)
+    suffix = "eof" if position is not None and position >= len(document) else "body"
+    length_bucket = "small" if len(document) < 1024 else "medium"
+    return f"{kind}:{suffix}:{length_bucket}"
 
 
 def _restore(

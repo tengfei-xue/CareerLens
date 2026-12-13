@@ -45,7 +45,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const pending = plan.snapshot.plan.status === "pending_confirmation";
   usePendingPlanNav(plan.task_id, pending);
   const adapterVersion = modelConsent?.processing.adapter_version;
-  const providerName = modelConsent?.processing.provider === "siliconflow" ? "硅基流动" : "DeepSeek";
+  const providerName = modelConsent?.processing.provider === "zhipu" ? "智谱" : "DeepSeek";
   const checkQuestions = pending && ((adapterVersion === "deepseek-strict-preparation-report-v4" && !answerRound) ||
     (adapterVersion === "deepseek-strict-preparation-report-v5" && !answerBatches));
   const needsQuestions = checkQuestions && interaction?.available !== false;

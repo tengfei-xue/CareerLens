@@ -263,23 +263,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         </Toolbar>
       </form>
       {error ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</Button>}>{error}</ErrorNotice> : null}
-      {!loading && !error && !rows.length && !hasFilters ? <WorkspaceEmpty
-        title={resultsOnly ? "还没有报告" : "开始第一项准备"}
-        description={resultsOnly
-          ? "每完成一项准备，报告、岗位匹配和引用资料都会归档到这里，可随时回看。"
-          : "选定目标岗位后，系统按岗位要求整理岗位匹配、资料库与面试练习，确认方案后才开始执行。"}
-        action={<Button asChild><Link href="/research/new">新建面试准备</Link></Button>}
-        secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
-        preview={resultsOnly ? [
-          { title: "岗位匹配报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
-          { title: "练习清单", detail: "把差距转成可以逐项练习的条目，完成后回到每日练习记录进展。" },
-          { title: "引用资料", detail: "每条结论对应的公开资料与版本，可点开原文核对。" },
-        ] : [
-          { title: "确认方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
-          { title: "岗位匹配与练习", detail: "按岗位要求拆成可逐条练习的条目。" },
-          { title: "报告归档", detail: "报告与引用进入我的报告，可随时回看。" },
-        ]}
-      /> : null}
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
@@ -414,6 +397,23 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       </div>
       </> : null}
       </div> : null}
+      {!loading && !error && !rows.length && !hasFilters ? <WorkspaceEmpty
+        title={resultsOnly ? "还没有报告" : "开始第一项准备"}
+        description={resultsOnly
+          ? "每完成一项准备，报告、岗位匹配和引用资料都会归档到这里，可随时回看。"
+          : "选定目标岗位后，系统按岗位要求整理岗位匹配、资料库与面试练习，确认方案后才开始执行。"}
+        action={<Button asChild><Link href="/research/new">新建面试准备</Link></Button>}
+        secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
+        preview={resultsOnly ? [
+          { title: "岗位匹配报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
+          { title: "练习清单", detail: "把差距转成可以逐项练习的条目，完成后回到每日练习记录进展。" },
+          { title: "引用资料", detail: "每条结论对应的公开资料与版本，可点开原文核对。" },
+        ] : [
+          { title: "确认方案", detail: "确认产出、时间上限与资料范围后才开始执行。" },
+          { title: "岗位匹配与练习", detail: "按岗位要求拆成可逐条练习的条目。" },
+          { title: "报告归档", detail: "报告与引用进入我的报告，可随时回看。" },
+        ]}
+      /> : null}
     </div>
   );
 }

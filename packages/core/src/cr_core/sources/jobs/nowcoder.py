@@ -28,10 +28,12 @@ DETAIL_URL = "https://www.nowcoder.com/jobs/detail/{job_id}"
 MAX_SITEMAP_PAGES = 5
 MAX_LISTINGS = 5000
 MAX_RESULTS = 100
-MAX_DETAIL_REQUESTS = 320
-MAX_DISCOVERY_SECONDS = 1400
-REQUEST_TIMEOUT_SECONDS = 30
-DETAIL_INTERVAL_SECONDS = 3
+MAX_DETAIL_REQUESTS = 600
+MAX_DISCOVERY_SECONDS = 1100
+REQUEST_TIMEOUT_SECONDS = 15
+DETAIL_INTERVAL_SECONDS = 1.0
+DETAIL_RETRY_BACKOFF_SECONDS = 1.5
+DETAIL_CONCURRENCY = 3
 _STATE_RE = re.compile(r"window\.__INITIAL_STATE__\s*=\s*")
 _DETAIL_PATH_RE = re.compile(r"/jobs/detail/([1-9][0-9]{0,11})\Z")
 _SITEMAP_PATH_RE = re.compile(r"/nowpick/sitemap[0-9]{1,4}\.xml\Z")
@@ -385,8 +387,13 @@ def _fetch_public_document(url: str) -> str:
 
 
 class NowcoderJobAdapter:
-    def __init__(self, fetcher: Fetcher | None = None):
+    def __init__(self, fetcher: Fetcher | None = None, *, concurrency: int | None = None):
         self._fetcher = fetcher
+        if concurrency is not None and (
+            type(concurrency) is not int or not 1 <= concurrency <= 8
+        ):
+            raise ValueError("invalid discovery concurrency")
+        self._concurrency = concurrency
 
     async def _fetch(self, url: str) -> str:
         if self._fetcher is not None:
@@ -401,7 +408,7 @@ class NowcoderJobAdapter:
                 if attempt:
                     raise PlatformUnavailable() from None
                 if detail:
-                    await asyncio.sleep(DETAIL_INTERVAL_SECONDS)
+                    await asyncio.sleep(DETAIL_RETRY_BACKOFF_SECONDS)
         raise PlatformUnavailable()
 
     async def _job_ids(self) -> list[int]:
@@ -452,46 +459,75 @@ class NowcoderJobAdapter:
         scanned = 0
         skipped = 0
         started_at = time.monotonic()
-        partial = False
-        last_detail_request = 0.0
+        stop = asyncio.Event()
+        queue: asyncio.Queue[int] = asyncio.Queue()
         for job_id in job_ids:
-            if len(records) >= limit:
-                break
-            if (
-                scanned >= MAX_DETAIL_REQUESTS
-                or time.monotonic() - started_at >= MAX_DISCOVERY_SECONDS
-            ):
-                partial = True
-                break
-            if last_detail_request:
-                elapsed = time.monotonic() - last_detail_request
-                if elapsed < DETAIL_INTERVAL_SECONDS:
-                    await asyncio.sleep(DETAIL_INTERVAL_SECONDS - elapsed)
-            url = DETAIL_URL.format(job_id=job_id)
-            try:
-                html = await self._fetch_with_retry(url, detail=True)
-            except PlatformUnavailable:
-                last_detail_request = time.monotonic()
-                scanned += 1
-                skipped += 1
-                if progress is not None:
-                    progress(scanned, skipped)
-                continue
-            last_detail_request = time.monotonic()
-            scanned += 1
-            record = parse_nowcoder_detail(html, job_id)
-            if record is None or record.status is JobStatus.EXPIRED:
-                skipped += 1
-                if progress is not None:
-                    progress(scanned, skipped)
-                continue
-            # 岗位名称与职类决定是否相关；JD 正文几乎都会提到 Java 等通用技能，
-            # 不能作为"算法工程师""AI 应用开发"进入 Java 后端结果集的理由。
-            if not matches_job_search(record.title, record.career, record.city, query, city):
-                if progress is not None:
-                    progress(scanned, skipped)
-                continue
-            records.append(record)
-            if progress is not None:
-                progress(scanned, skipped)
-        return DiscoveryBatch(tuple(records), scanned, skipped, partial)
+            queue.put_nowait(job_id)
+        concurrency = self._concurrency or (
+            DETAIL_CONCURRENCY if self._fetcher is None else 1
+        )
+        pace_lock = asyncio.Lock()
+        count_lock = asyncio.Lock()
+        next_request_at = 0.0
+
+        async def pace() -> None:
+            nonlocal next_request_at
+            async with pace_lock:
+                now = time.monotonic()
+                wait = max(0.0, next_request_at - now)
+                next_request_at = max(now, next_request_at) + DETAIL_INTERVAL_SECONDS
+            if wait:
+                await asyncio.sleep(wait)
+
+        async def worker() -> None:
+            nonlocal scanned, skipped
+            while not stop.is_set():
+                if (
+                    len(records) >= limit
+                    or scanned >= MAX_DETAIL_REQUESTS
+                    or time.monotonic() - started_at >= MAX_DISCOVERY_SECONDS
+                ):
+                    stop.set()
+                    return
+                try:
+                    job_id = queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    return
+                await pace()
+                if stop.is_set():
+                    return
+                url = DETAIL_URL.format(job_id=job_id)
+                try:
+                    html = await self._fetch_with_retry(url, detail=True)
+                except PlatformUnavailable:
+                    async with count_lock:
+                        scanned += 1
+                        skipped += 1
+                        if progress is not None:
+                            progress(scanned, skipped)
+                    continue
+                record = parse_nowcoder_detail(html, job_id)
+                async with count_lock:
+                    scanned += 1
+                    if (
+                        record is None
+                        or record.status is JobStatus.EXPIRED
+                        or not matches_job_search(
+                            record.title, record.career, record.city, query, city
+                        )
+                    ):
+                        skipped += 1
+                    elif len(records) < limit:
+                        # 岗位名称与职类决定是否相关；JD 正文几乎都会提到 Java 等通用技能，
+                        # 不能作为"算法工程师""AI 应用开发"进入 Java 后端结果集的理由。
+                        records.append(record)
+                    if progress is not None:
+                        progress(scanned, skipped)
+
+        await asyncio.gather(*(worker() for _ in range(concurrency)))
+        return DiscoveryBatch(
+            tuple(records),
+            scanned,
+            skipped,
+            stop.is_set() and scanned < len(job_ids) and len(records) < limit,
+        )

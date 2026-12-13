@@ -56,18 +56,22 @@ def _direction_patterns(query: str) -> list[list[re.Pattern[str]]]:
             # CJK job titles run words together ("Java后端工程师"); split latin
             # skills from CJK phrases and drop generic role suffixes so
             # "后端开发工程师" still matches the direction term "后端".
-            for part in re.findall(r"[a-z0-9+#.]+|\S+", token):
+            for part in re.findall(r"[a-z0-9+#.]+|[\u4e00-\u9fff]+|\S", token):
                 if part.isascii():
                     terms.append(part)
                     continue
                 pieces = [
                     piece
                     for piece in re.split(
-                        r"工程师|开发岗|岗位|方向|管培生|实习生|专家|架构师", part
+                        r"开发岗|工程师|岗位|方向|管培生|实习生|专家|架构师|开发", part
                     )
                     if len(piece) >= 2
                 ]
                 terms.extend(pieces)
+        # "AI" is too broad to stand alone once the direction carries a more
+        # specific term: "AI Agent开发" must not match every AI-adjacent role.
+        if len(terms) > 1:
+            terms = [term for term in terms if term != "ai"]
         if terms:
             directions.append(
                 [

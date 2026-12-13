@@ -46,7 +46,8 @@ const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} whitespace-pre-wrap text-12 text-ink-se
 const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2";
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
-const REPORT_SECTION = "min-w-0 grid gap-6 rounded-card bg-paper p-6";
+const REPORT_PAGE = "grid min-w-0 gap-5";
+const REPORT_SECTION = "min-w-0 rounded-card bg-paper p-6";
 const REPORT_READING = "grid min-w-0 items-start gap-x-12 gap-y-7";
 const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;
 const REPORT_MAIN = "min-w-0";
@@ -167,15 +168,24 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
         createElement("li", { key: claim.id }, claimArticle(claim, claims.indexOf(claim), report.citations, onOpenEvidence, excerptsOnly)))))
     : null;
 
-  return createElement("section", { className: REPORT_SECTION, "aria-labelledby": "report-heading" },
-    header,
-    preparation ? preparationSections(report, onOpenEvidence) : null,
-    interviewExpressions ? interviewExpressionSection(interviewExpressions, taskId) : null,
+  const headerCard = createElement("section", { className: REPORT_SECTION, "aria-labelledby": "report-heading" }, header);
+  const preparationCard = preparation
+    ? createElement("section", { className: REPORT_SECTION, "aria-label": "岗位要求与准备建议" }, preparationSections(report, onOpenEvidence))
+    : null;
+  const expressionCard = interviewExpressions
+    ? createElement("section", { className: REPORT_SECTION }, interviewExpressionSection(interviewExpressions, taskId))
+    : null;
+  const contentCard = createElement("section", {
+    className: REPORT_SECTION,
+    ...(conclusions.length || !preparation ? { "aria-labelledby": "report-content-heading" } : { "aria-label": "引用与原文摘录" }),
+  },
     createElement("div", { className: outline ? REPORT_READING_WITH_OUTLINE : REPORT_READING, id: "report-content" },
       outline ? createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline) : null,
       createElement("div", { className: REPORT_MAIN },
-        conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE }, contentLabel) : null,
+        conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE, id: "report-content-heading" }, contentLabel) : null,
         empty, body, unresolved, excerpts)));
+  const hasContent = conclusions.length > 0 || sourceExcerpts.length > 0 || Boolean(unresolved) || Boolean(empty);
+  return createElement("div", { className: REPORT_PAGE }, headerCard, preparationCard, expressionCard, hasContent ? contentCard : null);
 }
 
 /* Publication provenance is audit data, not report content. It is rendered by the
@@ -378,13 +388,13 @@ function interviewExpressionSection(value: InterviewExpressions, taskId?: string
       createElement("h2", { id: "interview-expressions-heading" }, "面试表达"),
       createElement("span", { className: "sr-only" }, `围绕 ${value.role_title}`))),
   createElement("ol", { className: EXPRESSION_LIST },
-    value.outlines.map((outline) => createElement("li", { key: outline.kind },
-      interviewExpressionItem(outline, taskId)))));
+    value.outlines.map((outline, index) => createElement("li", { key: outline.kind },
+      interviewExpressionItem(outline, taskId, index)))));
 }
 
-function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: string | null) {
+function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: string | null, index = 0) {
   const label = interviewExpressionLabels[outline.kind];
-  return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90`, open: true },
+  return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90`, open: index === 0 },
     createElement("summary", { className: "grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_20px] items-baseline gap-x-4 marker:content-none [&::-webkit-details-marker]:hidden" },
       createElement("span", { className: "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" },
         createElement("h3", { className: "m-0 text-14 font-(--weight-section) text-ink" }, label),

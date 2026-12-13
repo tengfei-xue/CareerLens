@@ -214,6 +214,7 @@ from cr_api.diagnostic_routes import (
     create_diagnostic_router,
     diagnostic_error_status,
 )
+from cr_api.model_provisioning import ensure_local_model_authorization
 from cr_api.oidc import OIDCProvider
 
 logger = logging.getLogger("cr.api")
@@ -491,10 +492,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         async def resolve_identity(subject):
             if candidates:
-                return await run_in_threadpool(
+                identity = await run_in_threadpool(
                     resolve_workspace_identity, engine, subject, candidates
                 )
-            return await run_in_threadpool(provision_workspace_identity, engine, subject)
+            else:
+                identity = await run_in_threadpool(provision_workspace_identity, engine, subject)
+            if identity is not None:
+                await run_in_threadpool(ensure_local_model_authorization, settings, identity)
+            return identity
 
         app.include_router(
             auth_router(

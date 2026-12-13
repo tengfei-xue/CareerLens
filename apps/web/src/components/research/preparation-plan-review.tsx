@@ -175,10 +175,11 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
 
   const focus = draft?.snapshot.preparation_focus ?? [];
   const supplemented = supplementedLines(draft?.snapshot.followup_answers);
+  const coverage = plan.source_coverage;
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
     <PageHeader
       eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}</span>}
-      title={needsQuestions ? "补充经历" : pending ? "确认方案" : confirmed ? "方案" : "已取消的方案"}
+      title={needsQuestions ? "补充经历" : pending ? "确认准备方案" : confirmed ? "准备方案" : "已取消的准备"}
       stats={[
         { label: "状态", value: pending ? "待确认" : confirmed ? "已确认" : "已取消" },
         { label: "岗位要求", value: focus.length, hint: "项" },
@@ -232,14 +233,16 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     </div> : null}
     {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次方案">
       <Surface className="flex flex-1 flex-col">
-        <SurfaceHead title="要准备的内容" />
+        <SurfaceHead title="要准备的内容" note={coverage && coverage.uncovered_lines.length >= coverage.total && coverage.total > 0
+          ? "本次选的资料没有覆盖这些岗位要求，报告里不会生成引用。"
+          : undefined} />
         <ul className="m-0 mt-1 list-none p-0">
           {focus.map((item) => (
             <li key={item.line} className="flex min-w-0 items-baseline gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">
               <span className={`mt-1 size-1.5 flex-none rounded-full ${item.status === "related_background" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
               <div className="min-w-0">
                 <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}
-                  {plan.source_coverage?.uncovered_lines.includes(item.line) ? (
+                  {coverage && coverage.uncovered_lines.length < coverage.total && coverage.uncovered_lines.includes(item.line) ? (
                     <span className="ml-2 whitespace-nowrap text-11 font-(--weight-section) text-danger">资料未覆盖</span>
                   ) : null}
                 </p>

@@ -58,7 +58,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
 
   if (!loading && !error && !drafts.length) return null;
   return <Surface labelledBy="drafts-heading" className="min-w-0">
-    <SurfaceHead id="drafts-heading" title="还没开始的准备" note="填了一半先保存的准备会放在这里，点“继续准备”接着填。" />
+    <SurfaceHead id="drafts-heading" title="还没开始的准备" />
     {loading ? <LoadingRegion label="正在读取已保存的草案…" /> : null}
     {!loading && error ? <ErrorNotice actions={
       <Button variant="secondary" size="sm" type="button"

@@ -12,7 +12,7 @@ import { PendingPlanNav } from "./pending-plan-nav";
 import { getBreadcrumb } from "./breadcrumb";
 
 /* 顶级入口已在侧栏常驻，设置页还自带子导航；这两类父级不必再重复一行返回入口。 */
-const NO_TRAIL_PARENTS = new Set(["/", "/settings"]);
+const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
@@ -40,7 +40,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <Link className="mb-4 flex min-h-10 flex-none items-center gap-2.5 px-2 no-underline max-md:justify-start max-md:px-1" href="/">
           <span className="grid size-8 flex-none place-items-center rounded-[9px] bg-action text-[12px] font-semibold tracking-tight text-white">CR</span>
           <span className="block whitespace-nowrap text-14 font-(--weight-section) leading-[1.2] text-ink">
-            个人工作区
+            求职助手
           </span>
         </Link>
         <PrimaryNav pathname={pathname} pendingPlanPath={pendingPlanPath} onNavigate={() => setNavOpen(false)} />

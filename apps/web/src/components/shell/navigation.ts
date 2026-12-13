@@ -1,16 +1,16 @@
 export type NavItem = { href: string; label: string; icon: string };
-export const NEW_PREPARATION: NavItem = { href: "/research/new", label: "新建准备", icon: "plus" };
+export const NEW_PREPARATION: NavItem = { href: "/research/new", label: "开始准备", icon: "plus" };
 export const WORKSPACE: NavItem = { href: "/", label: "首页", icon: "overview" };
 export const NAV_GROUPS = [
-  { label: "求职资料", items: [
-    { href: "/profile", label: "个人背景", icon: "person" },
+  { label: "我的求职", items: [
+    { href: "/profile", label: "我的背景", icon: "person" },
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
-    { href: "/sources", label: "资料库", icon: "folder" },
+    { href: "/sources", label: "我的资料", icon: "folder" },
   ] },
-  { label: "准备与报告", items: [
-    { href: "/research/history", label: "准备记录", icon: "briefcase" },
-    { href: "/results", label: "报告", icon: "file" },
-    { href: "/preparation", label: "练习计划", icon: "clock" },
+  { label: "准备进度", items: [
+    { href: "/research/history", label: "准备工作", icon: "briefcase" },
+    { href: "/results", label: "我的报告", icon: "file" },
+    { href: "/preparation", label: "每日安排", icon: "clock" },
   ] },
 ];
 export const SETTINGS: NavItem = { href: "/settings", label: "设置", icon: "gear" };

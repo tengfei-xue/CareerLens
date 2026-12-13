@@ -26,7 +26,8 @@ type PreviewState = { item: LearningResource } & (
 
 const NOTE = "m-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const LINK_ACTION = "inline-flex min-h-(--touch-min) items-center";
-const RESOURCE_ITEM = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-8 gap-y-2 border-b border-line-quiet py-3.5 last:border-b-0 max-md:grid-cols-1";
+const RESOURCE_ITEM = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 rounded-control bg-surface-row px-4 py-3.5 transition-colors hover:bg-surface-soft max-md:grid-cols-[28px_minmax(0,1fr)]";
+const RESOURCE_INDEX = "pt-0.5 text-11 tabular-nums text-ink-muted";
 const RESOURCE_BODY = "min-w-0 flex-1";
 const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
 const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 max-md:justify-start";
@@ -328,12 +329,16 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
         {displayedResults.items.length
           ? lastDismissed ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "可以更换准备方向或重新查找资料。"
           : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
-      </EmptyState> : <ul className="m-0 list-none p-0">
-        {visibleItems.map((item) => <li key={item.url} className={RESOURCE_ITEM}><div className={RESOURCE_BODY}>
+      </EmptyState> : <ul className="m-0 grid list-none gap-2 p-0">
+        {visibleItems.map((item, index) => <li key={item.url} className={RESOURCE_ITEM}>
+          <span className={RESOURCE_INDEX} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+          <div className={RESOURCE_BODY}>
           <button type="button" className={RESOURCE_TITLE + " cursor-pointer border-0 bg-transparent p-0 text-left"} onClick={() => void showPreview(item)}>{cleanText(item.title)}</button>
           <p className="m-0 mt-1 line-clamp-2 max-w-[68ch] text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{cleanText(item.description) || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="mt-1 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
-        </div><div className={RESOURCE_ACTIONS}>
+        </div><div className={RESOURCE_ACTIONS + " max-md:col-start-2"}>
+          <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, "text-ink-secondary hover:text-action hover:underline")}
+            onClick={() => void showPreview(item)}>预览</Button>
           {/* 本页主操作只有「查找资料」；逐行「收藏」是行内次要动作，
               一行一个实心按钮会让整屏出现多个主操作。 */}
           <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, item.saved ? "text-ink-muted" : "text-action hover:text-action-hover hover:underline")}

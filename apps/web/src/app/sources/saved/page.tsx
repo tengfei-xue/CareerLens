@@ -242,7 +242,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
 
   return <div className="flex flex-1 flex-col gap-4 *:min-w-0">
     <PageHeader title="我的收藏" className="mb-1"
-      actions={<>
+      actions={page && !page.items.length && !loading ? undefined : <>
         <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
         {page && page.items.length > 1 ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
           disabled={loading || Boolean(listError) || saving}
@@ -288,6 +288,11 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         </EmptyState></div> : <div className="mx-auto w-full max-w-[52ch] py-10">
           <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">还没有收藏的资料</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
+            <Button variant="secondary" type="button" onClick={() => open(undefined, false)}>写一条笔记</Button>
+            <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
+          </div>
         </div>) : null}
         {page && page.total > 0 ? <div className="flex flex-wrap items-center gap-3 pt-4">
           <span className="mr-auto text-12 tabular-nums text-ink-muted">

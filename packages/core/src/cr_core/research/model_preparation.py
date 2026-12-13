@@ -6,6 +6,7 @@ newly confirmed model configuration before sending it to a provider.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Callable
 
 from pydantic import Field, model_validator
@@ -154,6 +155,8 @@ _REQUIREMENT_FILLER = frozenset(
     }
 )
 
+_FEATURE_ENTRY = re.compile(r"[A-Za-z][A-Za-z0-9_.\-]{1,40}\s*[（(][^（）()\n]{1,40}[）)]")
+
 # Nouns that describe the shape of a document or a generic software concept, not
 # the specific capability a requirement asks for. A README index table saying
 # "API 接口" or "消息发送" must not become support for "接口性能监控" or
@@ -218,6 +221,25 @@ def _is_index_or_table_excerpt(text: str) -> bool:
     return listing / len(lines) >= 0.6
 
 
+def _is_feature_enumeration_excerpt(text: str) -> bool:
+    """A README feature roster names integrations; it explains no capability.
+
+    Prose such as ``actuator(监控)、Kafka(消息队列)`` lists what a sample app
+    bundles. Each entry is a name plus a parenthesised gloss, so the roster
+    shares vocabulary with a capability requirement without answering it.
+    Only entries enumerated side by side on one line count, so a code sample
+    with one call per line is not mistaken for a roster.
+    """
+
+    for line in text.splitlines():
+        entries = list(_FEATURE_ENTRY.finditer(line))
+        if len(entries) >= 6:
+            covered = sum(entry.end() - entry.start() for entry in entries)
+            if covered * 2 >= len(line):
+                return True
+    return False
+
+
 def _requirement_terms(text: str) -> set[str]:
     return _relevance_terms(text) - _REQUIREMENT_FILLER - _GENERIC_TERMS
 
@@ -236,6 +258,8 @@ def _reference_supports_requirement(ref: EvidenceReference, requirement: str) ->
     if not requirement_terms:
         return False
     if _is_index_or_table_excerpt(ref.text):
+        return False
+    if _is_feature_enumeration_excerpt(ref.text):
         return False
     shared = (_relevance_terms(ref.text) - _GENERIC_TERMS) & requirement_terms
     if not shared:

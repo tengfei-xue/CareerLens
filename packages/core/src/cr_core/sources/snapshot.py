@@ -31,6 +31,7 @@ class AcquisitionConfig(Contract):
         "github-raw-markdown-v2",
         "github-raw-markdown-v3",
         "github-contents-readme-v1",
+        "github-contents-file-v1",
     ] = "github-raw-markdown-v2"
     connect_timeout: float = Field(default=5.0, gt=0, le=30)
     read_timeout: float = Field(default=5.0, gt=0, le=30)

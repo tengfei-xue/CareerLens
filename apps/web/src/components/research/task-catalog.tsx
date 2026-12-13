@@ -411,7 +411,6 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           ? "每完成一项准备，报告、岗位匹配和引用资料都会归档到这里，可随时回看。"
           : "选定目标岗位后，系统按岗位要求整理岗位匹配、资料库与面试练习，确认方案后才开始执行。"}
         action={<Button asChild><Link href="/research/new">新建面试准备</Link></Button>}
-        secondary={<Button variant="link" asChild><Link href="/roles">先选目标岗位</Link></Button>}
         preview={resultsOnly ? [
           { title: "岗位匹配报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
           { title: "练习清单", detail: "把差距转成可以逐项练习的条目，完成后回到每日练习记录进展。" },

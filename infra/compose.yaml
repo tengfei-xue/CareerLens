@@ -90,7 +90,7 @@ services:
 
   worker:
     <<: *python
-    command: ["celery", "-A", "cr_worker.app:app", "worker", "--loglevel=WARNING", "--concurrency=1", "--hostname=cr-worker@%h", "--without-gossip", "--without-mingle"]
+    command: ["celery", "-A", "cr_worker.app:app", "worker", "--loglevel=WARNING", "--concurrency=2", "--hostname=cr-worker@%h", "--without-gossip", "--without-mingle"]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}

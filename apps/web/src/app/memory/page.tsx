@@ -38,9 +38,9 @@ function isDisabled(error: unknown): boolean {
 
 function message(error: unknown) {
   if (error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError")) {
-    return "我的经历暂不可用。你仍可以在个人背景中补充经历。";
+    return "经历与建议暂不可用。你仍可以在个人背景中补充经历。";
   }
-  return error instanceof Error ? error.message : "我的经历暂不可用，请稍后刷新。";
+  return error instanceof Error ? error.message : "经历与建议暂不可用，请稍后刷新。";
 }
 
 function shortDate(value: string) {
@@ -191,7 +191,7 @@ export default function MemoryPage() {
       setSuggestionRefresh((value) => value + 1);
       reset();
       setEditorOpen(false);
-      setNotice("已保存。需要时可在准备任务中选用这条经历。");
+      setNotice("已保存。需要时可在面试准备中选用这条经历。");
     });
   }
 
@@ -351,8 +351,7 @@ export default function MemoryPage() {
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <PageHeader
-        title="我的经历"
-        stats={[{ label: "已保存", value: loaded ? facts.length : "—", hint: "条" }]}
+        title="经历与建议"
         actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>}
       />
 
@@ -361,8 +360,8 @@ export default function MemoryPage() {
 
       {disabled ? (
         <Panel>
-          <EmptyState level={2} title="经历库暂不可用" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>}>
-            当前服务没有提供经历库。你可以在个人背景里维护经历，报告仍会引用那里的内容。
+          <EmptyState level={2} title="经历与建议暂不可用" actions={<Button asChild><Link href="/profile">去个人背景补充</Link></Button>}>
+            当前服务没有提供经历与建议。你可以在个人背景里维护经历，报告仍会引用那里的内容。
           </EmptyState>
         </Panel>
       ) : null}
@@ -370,6 +369,7 @@ export default function MemoryPage() {
       {!disabled ? (
         <>
           <div className="flex min-w-0 flex-1 flex-col gap-8">
+          {suggestionsPanel}
           <section className="flex min-w-0 flex-col gap-6">
           <Surface labelledBy="memory-facts-heading">
             <SurfaceHead id="memory-facts-heading" title="已保存的经历" action={
@@ -385,7 +385,7 @@ export default function MemoryPage() {
               ) : null}
               {loaded && !facts.length && !busy ? (
                 <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">
-                  <span className="text-ink">还没有保存的经历。</span> 用页首的「添加一条经历」开始，或先审核下方的建议。
+                  <span className="text-ink">还没有保存的经历。</span> 用页首的「添加一条经历」开始，或先审核上面的建议。
                 </p>
               ) : null}
               <div className="m-0 flex min-w-0 flex-col gap-5 p-0" role="list">
@@ -450,7 +450,7 @@ export default function MemoryPage() {
             </div>
           </Surface>
           <Surface labelledBy="memory-reuse-heading">
-            <SurfaceHead id="memory-reuse-heading" title="新建准备时如何带上经历" />
+            <SurfaceHead id="memory-reuse-heading" title="准备时自动带入" />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Switch label="自动带上已保存的经历" checked={reuse?.enabled ?? false}
                 disabled={busy || !reuse} onChange={changeReuse} />
@@ -465,7 +465,6 @@ export default function MemoryPage() {
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void perform(loadReuse)} type="button">重新读取设置</Button>
           }>{reuseError}</ErrorNotice> : null}
           </section>
-          {suggestionsPanel}
           </div>
         </>
       ) : null}

@@ -126,7 +126,8 @@ export default function OverviewPage() {
       if (profile.status === "rejected" && roles.status === "rejected") return;
       const content = profile.status === "fulfilled" ? profile.value.content : null;
       setSetup({
-        hasProfile: Boolean(content && (content.basics.summary.trim() || content.work.length || content.projects.length || content.learning.length)),
+        hasProfile: Boolean(content && (content.basics.summary.trim() || content.basics.target.trim() ||
+          content.work.length || content.projects.length || content.learning.length)),
         hasRoles: roles.status === "fulfilled" ? roles.value.length > 0 : true,
       });
     });
@@ -168,7 +169,7 @@ export default function OverviewPage() {
     : 0;
   const todayItems = schedule ? schedule.items.filter((item) => item.scheduled_date === schedule.today && item.status !== "skipped") : [];
   const todayMinutes = todayItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
-  const needsSetup = setup !== null && (!setup.hasProfile || !setup.hasRoles);
+  const needsSetup = setup !== null && (!setup.hasProfile || (!setup.hasRoles && !overview?.results.length));
   const firstWaiting = waitingGroups[0]?.[0];
   const latestResult = resultGroups[0]?.rows[0];
   const focus: {
@@ -181,67 +182,66 @@ export default function OverviewPage() {
     if (needsSetup) {
       if (setup && !setup.hasProfile) {
         return {
-          eyebrow: "开始使用",
-          title: "先导入你的简历",
-          note: "导入后，系统会整理你的经历，用来匹配岗位并生成面试准备内容。",
-          action: { href: "/profile", label: "导入简历" },
+          eyebrow: "下一步",
+          title: "先补全个人背景",
+          note: "导入简历或手动写一段经历，系统才能判断岗位要求与你的匹配度。",
+          action: { href: "/profile", label: "完善个人背景" },
         };
       }
       return {
-        eyebrow: "开始使用",
-        title: "选择一个目标岗位",
-        note: "选定岗位后，系统会对照岗位要求，生成面试报告和练习安排。",
-        action: { href: "/roles", label: "选择岗位" },
+        eyebrow: "下一步",
+        title: "添加一个目标岗位",
+        note: "从牛客公开岗位里挑一个，或粘贴招聘链接。",
+        action: { href: "/roles", label: "去找岗位" },
       };
     }
     if (firstWaiting) {
       return {
-        eyebrow: waitingGroups.length > 1 ? `有 ${waitingGroups.length} 项需要你处理` : "需要你处理",
+        eyebrow: waitingGroups.length > 1 ? `${waitingGroups.length} 项待处理` : "下一步",
         title: goalSubject(firstWaiting.goal),
-        note: `${pendingLabel(firstWaiting)} · ${waitingActionLabel(firstWaiting)} · ${when(firstWaiting.updated_at)}`,
+        note: `${pendingLabel(firstWaiting)} · ${when(firstWaiting.updated_at)}`,
         action: primaryAction(firstWaiting),
-        secondary: { href: "/research/history", label: "查看全部" },
+        secondary: waitingGroups.length > 1 ? { href: "/research/history", label: "查看全部" } : undefined,
       };
     }
     if (todayItems.length) {
       return {
-        eyebrow: "今天",
-        title: `今天有 ${todayItems.length} 项练习`,
+        eyebrow: "下一步",
+        title: `今天有 ${todayItems.length} 项安排`,
         note: `共 ${todayMinutes} 分钟，完成后逐项记录进展。`,
-        action: { href: "/preparation?view=today", label: "打开今天的练习" },
+        action: { href: "/preparation?view=today", label: "开始今天的安排" },
       };
     }
     if (pendingCount) {
       return {
-        eyebrow: "练习计划",
-        title: `有 ${pendingCount} 项练习还没排时间`,
-        note: "先定一个准备节奏，系统会把练习排进日历。",
-        action: { href: "/preparation?view=pending", label: "安排练习时间" },
+        eyebrow: "下一步",
+        title: `还有 ${pendingCount} 项没排进日程`,
+        note: "在每日安排里给它们挑一个时间。",
+        action: { href: "/preparation?view=pending", label: "安排时间" },
       };
     }
     if (latestResult) {
       return {
-        eyebrow: "最近报告",
-        title: goalSubject(latestResult.goal),
-        note: `生成于 ${when(latestResult.updated_at)}`,
-        action: { href: `/research/${latestResult.task_id}/report`, label: "查看报告" },
-        secondary: { href: "/research/new", label: "再做一次面试准备" },
+        eyebrow: "下一步",
+        title: "开始下一轮面试准备",
+        note: `上次报告：${goalSubject(latestResult.goal)} · ${when(latestResult.updated_at).slice(0, 10)}`,
+        action: { href: "/research/new", label: "开始准备" },
+        secondary: { href: `/research/${latestResult.task_id}/report`, label: "查看上次报告" },
       };
     }
     return {
-      eyebrow: "开始使用",
-      title: "为你的目标岗位准备一次",
-      note: "系统会对照岗位要求，整理面试重点和可引用的资料。",
-      action: { href: "/research/new", label: "新建面试准备" },
+      eyebrow: "下一步",
+      title: "开始第一次面试准备",
+      note: "选定岗位后，系统会对照要求整理面试重点、练习安排和可引用资料。",
+      action: { href: "/research/new", label: "开始准备" },
     };
   })();
   const todayLabel = schedule?.today ? dayText(schedule.today) : null;
-  const focusIsLatestReport = !needsSetup && !firstWaiting && !todayItems.length && !pendingCount && Boolean(latestResult);
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[980px] flex-1 flex-col gap-7 pb-20">
       <header className="flex min-w-0 items-baseline justify-between gap-6 pt-2">
-        <h1 className="m-0 text-28 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">{needsSetup ? "开始使用" : "今天"}</h1>
+        <h1 className="m-0 text-28 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">求职准备</h1>
         {todayLabel ? <span className="text-12 tabular-nums text-ink-muted">{todayLabel}</span> : null}
       </header>
 
@@ -249,17 +249,17 @@ export default function OverviewPage() {
         <Button variant="secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</Button>
       }>请稍后重试。</ErrorNotice> : null}
       {scheduleFailed && !schedule ? <p className="m-0 text-12 text-ink-muted" role="alert">
-        练习安排暂时没有读到。<Link className="text-action" href="/preparation">去练习计划查看</Link>
+        练习安排暂时没有读到。<Link className="text-action" href="/preparation">去每日安排查看</Link>
       </p> : null}
       {!overview && !error ? <LoadingRegion label="正在读取…" /> : null}
 
       {overview && !error ? (
         <section aria-labelledby="focus-title" className="min-w-0 rounded-card bg-paper px-6 py-7 md:px-8">
-          <p className="m-0 text-12 font-(--weight-control) text-ink-muted">{focus.eyebrow}</p>
-          <h2 id="focus-title" className="m-0 mt-2 text-24 leading-[1.25] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{focus.title}</h2>
+          <p className="m-0 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted">{focus.eyebrow}</p>
+          <h2 id="focus-title" className="m-0 mt-1.5 text-24 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{focus.title}</h2>
           <p className="m-0 mt-2 max-w-[60ch] text-14 leading-[1.65] text-ink-secondary">{focus.note}</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Button size="lg" asChild><Link href={focus.action.href}>{focus.action.label}</Link></Button>
+            <Button asChild><Link href={focus.action.href}>{focus.action.label}</Link></Button>
             {focus.secondary ? <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={focus.secondary.href}>{focus.secondary.label}</Link> : null}
           </div>
           {waitingGroups.length > 1 ? (
@@ -313,7 +313,7 @@ export default function OverviewPage() {
         </section>
       ) : null}
 
-      {resultGroups.length && !focusIsLatestReport ? (
+      {resultGroups.length ? (
         <section aria-labelledby="recent-reports-title" className="min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
             <h2 id="recent-reports-title" className="m-0 text-16 font-(--weight-section) text-ink">最近报告</h2>

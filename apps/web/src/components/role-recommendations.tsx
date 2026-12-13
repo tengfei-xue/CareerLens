@@ -352,12 +352,21 @@ export default function RoleRecommendations({
 
   const needle = query.trim().toLocaleLowerCase();
   const records = nowcoder?.records ?? [];
-  const locations = [...new Set(records.flatMap((item) => (item.city ?? "").split(/[\/、,，]/).map((value) => value.trim()).filter(Boolean)))].sort();
-  const matchedRecords = records.filter((item) => (!location || (item.city ?? "").split(/[\/、,，]/).map((value) => value.trim()).includes(location)) &&
+  const wantedCities = city.split(/[\/、,，]/).map((value) => value.trim()).filter(Boolean);
+  const scopedRecords = wantedCities.length
+    ? records.filter((item) => {
+      const itemCities = (item.city ?? "").split(/[\/、,，]/).map((value) => value.trim()).filter(Boolean);
+      return !itemCities.length || itemCities.some((value) => wantedCities.includes(value));
+    })
+    : records;
+  const locations = [...new Set(scopedRecords.flatMap((item) => (item.city ?? "").split(/[\/、,，]/).map((value) => value.trim()).filter(Boolean)))].sort();
+  const matchedRecords = scopedRecords.filter((item) => (!location || (item.city ?? "").split(/[\/、,，]/).map((value) => value.trim()).includes(location)) &&
     (!needle || `${item.title} ${item.company ?? ""} ${item.career ?? ""}`.toLocaleLowerCase().includes(needle)));
   const nowcoderRecords = matchedRecords;
   const latestRun = nowcoder?.latest_run ?? null;
   const currentRunActive = latestRun !== null && ["queued", "running"].includes(latestRun.status);
+  const staleRun = Boolean(nowcoder && nowcoder.last_success_run &&
+    (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)));
   return <div className="min-w-0">
     {nowcoderError ? <ErrorNotice title="牛客岗位状态暂不可用" actions={<Button variant="secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重试</Button>}>{nowcoderError}</ErrorNotice> : null}
     {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<Button variant="secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</Button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
@@ -451,11 +460,11 @@ export default function RoleRecommendations({
         <span>{pendingSearch
           ? `正在跑的是“${latestRun.query}”${latestRun.city ? ` · ${latestRun.city}` : " · 不限城市"}，已核对 ${latestRun.scanned_count} 个。同一时间只能跑一次查找，结束后会自动按“${pendingSearch.target}”${pendingSearch.city ? ` · ${pendingSearch.city}` : " · 不限城市"}重新查找。`
           : latestRun.status === "queued"
-            ? "轮到后会自动开始，下面先显示上次成功查找的结果。"
+            ? (scopedRecords.length ? "轮到后会自动开始，下面先显示上次成功查找的结果。" : "轮到后会自动开始，完成后会显示当前城市的岗位。")
             : discoverySummary(latestRun)}</span>
         {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">最近核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> : null}
       </p> : null}
-      {!currentRunActive && nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前方向还没有成功查找记录，以下是上次结果。</p> : null}
+      {!currentRunActive && staleRun ? <p className={NOTE}>{scopedRecords.length ? "当前方向还没有成功查找记录，以下是上次结果。" : "上次结果没有覆盖你选择的城市，查找完成后会自动更新。"}</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
         <li className={JOB_ROW + " first:border-t-0"} key={`${item.platform}:${item.platform_job_id}`}>
           <div className="grid min-w-0 gap-1.5">

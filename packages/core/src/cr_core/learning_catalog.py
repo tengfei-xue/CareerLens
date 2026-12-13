@@ -8,10 +8,11 @@ class LearningDocument:
     topic: str
     repository: str
     commit: str
+    file: str = "README.md"
 
     @property
     def path(self) -> str:
-        return f"/{self.repository}/{self.commit}/README.md"
+        return f"/{self.repository}/{self.commit}/{self.file}"
 
     @property
     def url(self) -> str:
@@ -19,7 +20,7 @@ class LearningDocument:
 
     @property
     def contents_target(self) -> str:
-        return f"/repos/{self.repository}/contents/README.md?ref={self.commit}"
+        return f"/repos/{self.repository}/contents/{self.file}?ref={self.commit}"
 
 
 LEARNING_DOCUMENTS = (
@@ -28,9 +29,17 @@ LEARNING_DOCUMENTS = (
     ),
     LearningDocument("React", "react/react", "89d7b2b4afda0e557dca094fa571779259e853db"),
     LearningDocument(
-        "Spring", "spring-projects/spring-petclinic", "500158f732419217507c7656904b8e6aa1bcc0d6"
+        "Spring",
+        "spring-projects/spring-petclinic",
+        "500158f732419217507c7656904b8e6aa1bcc0d6",
+        "README.md",
     ),
-    LearningDocument("Java", "doocs/advanced-java", "9ea42df9fa11f9db5617e9e0b863316f36939818"),
+    LearningDocument(
+        "Java",
+        "doocs/advanced-java",
+        "9ea42df9fa11f9db5617e9e0b863316f36939818",
+        "docs/high-concurrency/how-to-limit-current.md",
+    ),
 )
 
 

@@ -107,13 +107,19 @@ def normalize_public_markdown_urls(urls: list[str] | tuple[str, ...]) -> tuple[s
         if not isinstance(url, str) or len(url) > 2048:
             raise SourceError("source_not_allowed")
         source = parse_github_raw_url(url)
-        # Sealed plans cite the root README only; nested paths need their own review.
-        if source.path != "README.md" and source.repository_uri not in {
-            "https://github.com/langchain-ai/langgraph",
-            "https://github.com/fastapi/fastapi",
-        }:
-            raise SourceError("source_not_allowed")
         repository = source.repository_uri.removeprefix("https://github.com/")
+        pinned_path = f"/{repository}/{source.commit_sha}/{source.path}"
+        # Sealed plans cite the root README unless the exact file was reviewed.
+        if (
+            source.path != "README.md"
+            and source.repository_uri
+            not in {
+                "https://github.com/langchain-ai/langgraph",
+                "https://github.com/fastapi/fastapi",
+            }
+            and pinned_path not in _PINNED_DOCUMENTS
+        ):
+            raise SourceError("source_not_allowed")
         normalized.append(
             f"https://{HOST}/{repository}/{source.commit_sha}/{quote(source.path, safe='/-._~')}"
         )

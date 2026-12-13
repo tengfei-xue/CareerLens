@@ -77,6 +77,7 @@ def _select_sources(session, identity, role):
         for document in LEARNING_DOCUMENTS
         if any(pattern.fullmatch(document.topic) for pattern in anchors)
     ]
+    reviewed_urls = {document.url for document in reviewed}
     expression = " | ".join("'" + term + "'" for term in terms)
     rows = session.execute(
         text("""
@@ -127,14 +128,18 @@ def _select_sources(session, identity, role):
         published_urls.add(url)
         if source.repository_uri + "#" + quote(source.path, safe="/-._~") != uri:
             continue
-        if anchors and not any(pattern.search(row["text"]) for pattern in anchors):
+        if (
+            anchors
+            and url not in reviewed_urls
+            and not any(pattern.search(row["text"]) for pattern in anchors)
+        ):
             continue
         matched_terms = set(terms).intersection(tokenize(row["text"]))
         # A reviewed document can serve a role whose only shared word is its technology.
         reviewed_topic_match = any(
             url == document.url and document.topic.lower() in matched_terms for document in reviewed
         )
-        if len(matched_terms) < 2 and not reviewed_topic_match:
+        if len(matched_terms) < 2 and not reviewed_topic_match and url not in reviewed_urls:
             continue
         key = (uri, row["id"])
         document = documents.get(key)

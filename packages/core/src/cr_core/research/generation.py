@@ -327,6 +327,52 @@ _SAFE_TYPE = re.compile(r"[^a-z_]")
 _EVIDENCE_KEY_TEXT = re.compile(r"[eE]?0*([0-9]{1,2})")
 _EVIDENCE_KEY_FIELDS = frozenset({"evidence_id", "evidence_ids"})
 _EVIDENCE_KEY_WRAPPERS = (("[", "]"), ("(", ")"), ("{", "}"), ("<", ">"))
+_MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\([^)]*\)")
+_INDEX_LIST_ROW = re.compile(r"^[-*+]\s+(?:\[[^\]]*\]\([^)]*\)|`.+?`[：:])")
+_INDEX_TABLE_ROW = re.compile(r"^\|.*\]\(")
+_INDEX_HEADING = re.compile(r"^#{1,6}\s")
+_INDEX_BADGE = re.compile(r"^\[!\[")
+_INDEX_GLOSS_ROW = re.compile(r"^[-*+]\s+`[^`\n]+`[：:]")
+DIRECTORY_CLAIM_NOTE = "资料目录或链接清单不构成可引用的结论，相关条目已跳过。"
+
+
+def is_directory_excerpt(text: str) -> bool:
+    """Detect a table-of-contents or link index, not explanatory prose.
+
+    A README directory lists entry titles and URLs; publishing those rows as
+    verified claims repeats a navigation page instead of answering the goal.
+    Prose that merely contains a few links, and data tables without links,
+    stay eligible.
+    """
+
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) < 2:
+        return False
+    links = _MARKDOWN_LINK.findall(text)
+    listing = sum(
+        1
+        for line in lines
+        if _INDEX_LIST_ROW.match(line)
+        or _INDEX_TABLE_ROW.match(line)
+        or _INDEX_BADGE.match(line)
+    )
+    gloss = sum(1 for line in lines if _INDEX_GLOSS_ROW.match(line))
+    if len(links) < 3 and gloss < 3:
+        return False
+    if listing / len(lines) >= 0.5:
+        return True
+    if len(links) < 8:
+        return False
+    structured = sum(
+        1
+        for line in lines
+        if _INDEX_LIST_ROW.match(line)
+        or _INDEX_TABLE_ROW.match(line)
+        or _INDEX_HEADING.match(line)
+        or _INDEX_BADGE.match(line)
+    )
+    link_chars = sum(len(match.group(0)) for match in _MARKDOWN_LINK.finditer(text))
+    return structured / len(lines) >= 0.5 and link_chars * 2 >= len(text)
 
 
 def _schema_location(loc: tuple[object, ...]) -> str:
@@ -588,6 +634,7 @@ def report_draft(
 ) -> ReportDraft:
     allowed = {f"e{i}": ref for i, ref in enumerate(prepared.references, 1)}
     claims = []
+    directory_claims = 0
     for item in result.claims:
         citations = []
         seen = set()
@@ -639,6 +686,9 @@ def report_draft(
         else:
             claim_type = "inference" if item.kind == "inference" else "fact"
             review = "unverified"
+        if citations and all(is_directory_excerpt(ref.text) for ref in citations):
+            directory_claims += 1
+            continue
         claims.append(VerifiedClaim(uuid4(), item.text, claim_type, review, tuple(citations)))
     if not allowed and result.claims:
         raise GenerationError("model_claim_invalid", outcome="rejected")
@@ -647,6 +697,9 @@ def report_draft(
         c.evidence_id for item in result.claims for c in item.citations
     ):
         _restore(allowed[evidence_id], restore_quote, outcome="rejected")
+    unknowns = list(result.unknowns)
+    if directory_claims and DIRECTORY_CLAIM_NOTE not in unknowns:
+        unknowns.append(DIRECTORY_CLAIM_NOTE)
     body = {
         "schema_version": "research-report-v1",
         "adapter": ADAPTER,
@@ -661,7 +714,7 @@ def report_draft(
             }
             for c in claims
         ],
-        "unknowns": result.unknowns,
+        "unknowns": unknowns,
     }
     try:
         body = ReportPayload.model_validate_json(_json(body)).model_dump(mode="json")

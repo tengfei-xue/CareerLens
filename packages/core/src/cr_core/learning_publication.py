@@ -40,12 +40,14 @@ def reviewed_snapshot_status(engine, identity, topic):
             """),
             {
                 "workspace": identity.workspace_id,
-                "uri": f"https://github.com/{document.repository}#README.md",
+                "uri": f"https://github.com/{document.repository}#{document.file}",
                 "commit": document.commit,
             },
         )
     return {
-        "url": f"https://github.com/{document.repository}/blob/{document.commit}/README.md",
+        "url": (
+            f"https://github.com/{document.repository}/blob/{document.commit}/{document.file}"
+        ),
         "source_version_id": version,
     }
 
@@ -68,7 +70,7 @@ def acquire_reviewed_document(document: LearningDocument) -> Snapshot:
         if (
             not isinstance(data, dict)
             or data.get("type") != "file"
-            or data.get("path") != "README.md"
+            or data.get("path") != document.file
             or data.get("encoding") != "base64"
             or type(data.get("size")) is not int
             or not 0 < data["size"] <= config.max_bytes
@@ -94,7 +96,7 @@ def acquire_reviewed_document(document: LearningDocument) -> Snapshot:
             fetched_at=datetime.now(UTC),
             content_sha256=sha256(raw),
             byte_count=len(raw),
-            acquisition=config.model_copy(update={"version": "github-contents-readme-v1"}),
+            acquisition=config.model_copy(update={"version": "github-contents-file-v1"}),
         ),
     )
     snapshot.verify()

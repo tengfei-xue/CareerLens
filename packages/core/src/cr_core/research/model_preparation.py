@@ -16,6 +16,7 @@ from cr_core.research.generation import (
     GenerationError,
     ModelReport,
     PreparedReport,
+    is_directory_excerpt,
     report_draft,
 )
 from cr_core.research.preparation_context import PreparationContext
@@ -156,8 +157,6 @@ _REQUIREMENT_FILLER = frozenset(
 )
 
 _FEATURE_ENTRY = re.compile(r"[A-Za-z][A-Za-z0-9_.\-]{1,40}\s*[（(][^（）()\n]{1,40}[）)]")
-_GLOSS_ROW = re.compile(r"^[-*+]\s+`[^`\n]+`[：:]")
-
 # Nouns that describe the shape of a document or a generic software concept, not
 # the specific capability a requirement asks for. A README index table saying
 # "API 接口" or "消息发送" must not become support for "接口性能监控" or
@@ -204,24 +203,9 @@ _GENERIC_TERMS = frozenset(
 
 
 def _is_index_or_table_excerpt(text: str) -> bool:
-    """A directory/index listing links to entries; it explains no capability.
+    """A directory/index listing links to entries; it explains no capability."""
 
-    Only link rows count, so a real data table (metrics, comparisons) is not
-    rejected just for being a table.
-    """
-
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
-    if len(lines) < 2:
-        return False
-    listing = 0
-    for line in lines:
-        if line.startswith(("- [", "* [", "+ [")):
-            listing += 1
-        elif line.startswith("|") and "](" in line:
-            listing += 1
-        elif _GLOSS_ROW.match(line):
-            listing += 1
-    return listing / len(lines) >= 0.6
+    return is_directory_excerpt(text)
 
 
 def _is_acknowledgement_or_license_excerpt(text: str) -> bool:

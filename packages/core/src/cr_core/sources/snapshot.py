@@ -85,14 +85,22 @@ class Snapshot(Contract):
         ):
             raise SourceError("unsupported_acquisition_config")
         expected_url = meta.request_url
-        if meta.acquisition.version == "github-contents-readme-v1":
-            if meta.source.path != "README.md":
+        if meta.acquisition.version in {
+            "github-contents-readme-v1",
+            "github-contents-file-v1",
+        }:
+            if (
+                meta.acquisition.version == "github-contents-readme-v1"
+                and meta.source.path != "README.md"
+            ):
                 raise SourceError("snapshot_identity_mismatch")
             repository = meta.source.repository_uri.removeprefix("https://github.com/")
             expected_url = (
                 "https://api.github.com/repos/"
                 + repository
-                + "/contents/README.md?ref="
+                + "/contents/"
+                + meta.source.path
+                + "?ref="
                 + meta.source.commit_sha
             )
         if parse_github_raw_url(meta.request_url) != meta.source or meta.final_url != expected_url:

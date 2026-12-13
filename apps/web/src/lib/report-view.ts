@@ -309,7 +309,7 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
   },
     createElement("div", { className: PREPARATION_RESULT_HEADING },
       createElement("h2", { id: "preparation-heading" }, "岗位要求与准备建议")),
-    sectionSourceLine(report, preparation.sections[0], onOpenEvidence),
+    sectionSourceLine(report, preparation.sections[0]),
     missingNotice,
     requirementList);
 
@@ -367,7 +367,7 @@ function preparationRequirementItem(
 /* One requirement block often shares a single source across every line. Listing
    its excerpts once above the list keeps the section readable instead of
    repeating the same links under each requirement. */
-function sectionSourceLine(report: ResearchReport, section: PreparationReportSection, onOpenEvidence?: (claimId: string) => void) {
+function sectionSourceLine(report: ResearchReport, section: PreparationReportSection) {
   const lines = new Set(section.items.flatMap((item) => item.citation_ids));
   if (!lines.size) return null;
   const seen = new Set<string>();
@@ -380,9 +380,7 @@ function sectionSourceLine(report: ResearchReport, section: PreparationReportSec
   const referenced = section.items.some((item) => item.material_status === "model_referenced");
   return createElement("div", { className: `${PREPARATION_MATERIALS} mb-3` },
     createElement("span", { key: "label" }, referenced ? "本页参考资料" : "关键词相关资料"),
-    ...claims.map((claim) => onOpenEvidence
-      ? createElement("button", { key: claim.id, className: LINK_ACTION, type: "button", onClick: () => onOpenEvidence(claim.id) }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)
-      : createElement("a", { key: claim.id, className: LINK_ACTION, href: `#claim-${report.body_json.claims.indexOf(claim) + 1}` }, `查看摘录 ${report.body_json.claims.indexOf(claim) + 1}`)));
+    createElement("a", { key: "refs", className: LINK_ACTION, href: "#report-evidence" }, `${claims.length} 条引用`));
 }
 
 function interviewExpressionSection(value: InterviewExpressions, taskId?: string | null) {

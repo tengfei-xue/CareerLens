@@ -1,6 +1,6 @@
 import { normalizeTaskId } from "./task-session";
 
-export type LearningSearchParams = { roleId?: string | string[]; draftId?: string | string[]; gap?: string | string[] };
+export type LearningSearchParams = { roleId?: string | string[]; draftId?: string | string[]; gap?: string | string[]; add?: string | string[] };
 
 export function learningSelection({ roleId, draftId, gap }: LearningSearchParams) {
   return {

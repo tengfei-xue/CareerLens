@@ -7,7 +7,7 @@ import Icon from "../../components/ui/icon";
 import { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../lib/learning-resources-path";
 import LearningDiscovery from "../../components/sources/learning-discovery";
 import { SearchInput } from "../../components/ui/toolbar";
-import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import { ErrorNotice } from "../../components/ui/states";
 import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
 import { fetchResearchReport } from "../../lib/research-api";
 import { evidenceForClaim } from "../../lib/report-view";
@@ -99,34 +99,34 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
 
   const filtered = (rows ?? []).filter((row) =>
     !query.trim() || row.file.toLowerCase().includes(query.trim().toLowerCase()));
+  const savedHref = learningResourcesHref("/sources/saved", roleScope, draftId);
+  const addHref = `${savedHref}${savedHref.includes("?") ? "&" : "?"}add=1`;
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
-      <PageHeader title="学习资料"
-        actions={<Button variant="secondary" asChild><Link href={learningResourcesHref("/sources/saved", roleScope, draftId)}>我的收藏</Link></Button>} />
-      <div className="mt-1 flex min-w-0 flex-1 flex-col gap-6">
+      <PageHeader title="资料库"
+        actions={<>
+          <Button variant="secondary" asChild><Link href={savedHref}>我的收藏</Link></Button>
+          <Button asChild><Link href={addHref}>添加资料</Link></Button>
+        </>} />
+      <div className="mt-1 flex min-w-0 flex-1 flex-col gap-5">
         <Surface labelledBy="learning-discovery-heading">
-          <h2 id="learning-discovery-heading" className="sr-only">按岗位要求找资料</h2>
+          <SurfaceHead id="learning-discovery-heading" title="按岗位要求找资料" />
           <LearningDiscovery requestedRole={requestedRole} requestedGap={gap} onRoleChange={setRoleScope} />
         </Surface>
 
-        <Surface labelledBy="report-sources-heading">
+        {rows === null ? <p className="m-0 text-13 text-ink-muted" role="status">正在汇总报告引用…</p> : null}
+        {rows === null ? null : error || rows.length ? <Surface labelledBy="report-sources-heading">
           <SurfaceHead id="report-sources-heading" title="报告里引用过的资料"
-            note={rows === null ? "正在汇总本次工作区的报告引用。" : `${rows.length} 个来源`} />
+            note={`${rows.length} 个来源`} />
           <div className="min-w-0">
           <div className="m-0 flex flex-wrap items-center gap-2 text-12 text-ink-muted">
             <p className="m-0" role="status" aria-live="polite">{notice}</p>
             {notice.includes("已加入我的收藏") ? <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/sources/saved">查看我的收藏</Link> : null}
-            <Button variant="quiet" size="sm" type="button" disabled={rows === null}
-              onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
+            <Button variant="quiet" size="sm" type="button" onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
           </div>
 
-          {rows === null ? <LoadingRegion label="正在读取报告引用…" /> : null}
           {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取报告引用"}>{error}</ErrorNotice> : null}
-
-          {rows && !rows.length && !error ? (
-            <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">报告里引用过的资料会汇总到这里。</p>
-          ) : null}
 
           {rows && rows.length ? (
             <>
@@ -168,7 +168,7 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
           ) : null}
 
           </div>
-        </Surface>
+        </Surface> : null}
       </div>
 
     </div>

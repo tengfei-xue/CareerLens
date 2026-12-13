@@ -23,7 +23,9 @@ const TAG_FILTER_INPUT = "h-(--control-h) w-full min-w-0 rounded-control bg-surf
 const CONFLICT_LATEST_FIELD = "m-2 my-2 grid grid-cols-[100px_minmax(0,1fr)] gap-3 text-13 leading-normal [overflow-wrap:anywhere]";
 
 export default function SavedResourcesPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
-  const { roleId, draftId } = learningSelection(use(searchParams));
+  const params = use(searchParams);
+  const { roleId, draftId } = learningSelection(params);
+  const addRequested = params.add === "1";
   const [page, setPage] = useState<ResourcePage | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | undefined>();
@@ -55,6 +57,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const [publishing, setPublishing] = useState<string | null>(null);
   const busy = useRef(false);
   const original = useRef("");
+  const addOpened = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -87,6 +90,14 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     setError(null); setConflict(false); setLatestVersion(null); setConflictLoading(false);
     setConflictLoadError(null); setResourceRemoved(false); setFile(null); setFilePreview(null); setFileError(null); setDraft(next);
   }
+  useEffect(() => {
+    if (!addRequested || addOpened.current) return;
+    addOpened.current = true;
+    open(undefined, true);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("add");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }, [addRequested]);
   function change(values: Partial<Draft>) { setDraft((current) => current ? { ...current, ...values } : current); }
 
   async function readConflictVersion(id: string) {
@@ -277,9 +288,6 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         </EmptyState></div> : <div className="mx-auto w-full max-w-[52ch] py-10">
           <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">还没有收藏的资料</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
-          </div>
         </div>) : null}
         {page && page.total > 0 ? <div className="flex flex-wrap items-center gap-3 pt-4">
           <span className="mr-auto text-12 tabular-nums text-ink-muted">

@@ -22,6 +22,7 @@ from cr_core.research.tasks import (
 )
 from cr_core.sources.jobs.storage import dispatch_one_discovery
 from cr_core.tenancy import WorkspaceContext
+from sqlalchemy import text
 
 from cr_worker.queues import JOB_DISCOVERY_QUEUE
 
@@ -31,6 +32,9 @@ ERROR_RETRY_SECONDS = 5
 RECOVERY_SCAN_INTERVAL_SECONDS = 15
 RECOVERY_SCAN_LIMIT = 20
 RECOVERY_ENABLED_ENV = "CR_RESEARCH_DELIVERY_RECOVERY_ENABLED"
+DYNAMIC_TARGETS_ENV = "CR_DISPATCHER_DYNAMIC_TARGETS"
+TARGET_REFRESH_SECONDS = 15
+TARGET_LIMIT = 200
 
 
 def recovery_enabled() -> bool:
@@ -67,6 +71,23 @@ def dispatcher_identities() -> tuple[WorkspaceContext, ...]:
     return tuple(targets)
 
 
+def dynamic_targets_enabled() -> bool:
+    value = os.getenv(DYNAMIC_TARGETS_ENV, "true").strip().lower()
+    if value not in {"true", "false"}:
+        raise RuntimeError(f"{DYNAMIC_TARGETS_ENV} must be true or false")
+    return value == "true"
+
+
+def discover_targets(engine, limit: int = TARGET_LIMIT) -> tuple[WorkspaceContext, ...]:
+    """Read the security-definer listing of workspaces with pending work."""
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text("SELECT workspace_id,actor_id FROM public.cr_dispatch_targets(:limit)"),
+            {"limit": limit},
+        ).all()
+    return tuple(WorkspaceContext(workspace, actor) for workspace, actor in rows)
+
+
 def run_dispatch_loop(
     engine,
     identities,
@@ -78,6 +99,8 @@ def run_dispatch_loop(
     send_learning=None,
     poll_interval=1,
     enable_recovery=False,
+    target_refresh_seconds=TARGET_REFRESH_SECONDS,
+    refresh_targets=None,
 ):
     if isinstance(identities, WorkspaceContext):
         identities = (identities,)
@@ -86,14 +109,29 @@ def run_dispatch_loop(
     next_recovery_scan = {identity: 0.0 for identity in identities}
     next_reconciling_scan = {identity: 0.0 for identity in identities}
     next_learning_scan = dict.fromkeys(identities, 0.0)
+    next_target_scan = 0.0
     target_index = 0
     while not stop_event.is_set():
         dispatched = False
         failed = False
+        now = time.monotonic()
+        if refresh_targets is not None and now >= next_target_scan:
+            next_target_scan = now + target_refresh_seconds
+            try:
+                discovered = refresh_targets()
+            except Exception:
+                logger.exception("dispatch_target_discovery_failed")
+            else:
+                merged = tuple(dict.fromkeys((*identities, *discovered)))
+                if merged != identities:
+                    identities = merged
+                    for item in identities:
+                        next_recovery_scan.setdefault(item, 0.0)
+                        next_reconciling_scan.setdefault(item, 0.0)
+                        next_learning_scan.setdefault(item, 0.0)
         identity = identities[target_index]
         target_index = (target_index + 1) % len(identities)
         try:
-            now = time.monotonic()
             if enable_recovery and now >= next_recovery_scan[identity]:
                 next_recovery_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
                 schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
@@ -195,6 +233,7 @@ def main() -> None:
         )
 
     owner = f"{socket.gethostname()}:{uuid4()}"
+    refresh_targets = (lambda: discover_targets(engine)) if dynamic_targets_enabled() else None
     try:
         run_dispatch_loop(
             engine,
@@ -206,6 +245,7 @@ def main() -> None:
             send_discovery=send_discovery,
             send_learning=send_learning,
             enable_recovery=recovery_enabled(),
+            refresh_targets=refresh_targets,
         )
     finally:
         engine.dispose()

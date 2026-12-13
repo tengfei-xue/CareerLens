@@ -372,12 +372,21 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 </li>;
               })}
               {interrupted.map((row) => {
-                const rowHref = row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
+                const rowHref = row.status === "failed"
+                  ? taskLink(`/research/${row.task_id}/recovery`)
+                  : row.status === "waiting_user"
+                    ? taskLink(`/research/${row.task_id}/plan`)
+                    : taskLink(`/research/${row.task_id}`);
+                const rowAction = row.status === "failed"
+                  ? "查看中断原因"
+                  : row.status === "waiting_user"
+                    ? "继续确认"
+                    : "查看详情";
                 return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
-                  <span className="min-w-0 flex-1 text-12 text-ink-muted">没有生成报告</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>查看中断原因</Link>
+                  <span className="min-w-0 flex-1 text-12 text-ink-muted">{row.status === "waiting_user" ? "等你确认后才会继续" : "没有生成报告"}</span>
+                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{rowAction}</Link>
                 </li>;
               })}
             </ul>;

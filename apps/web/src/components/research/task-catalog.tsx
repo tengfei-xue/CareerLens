@@ -210,10 +210,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const pendingRoles = pendingRolesAll.slice(0, 4);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-      <PageHeader title={resultsOnly ? "我的报告" : "准备工作"}
-        stats={rows.length && !resultsOnly
-          ? [{ label: "记录", value: rows.length, hint: "项" }]
-          : undefined}
+      <PageHeader title={resultsOnly ? "我的报告" : "准备记录"}
         actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">开始准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
@@ -265,7 +262,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
-        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "准备工作"}</h2>
+        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "准备记录"}</h2>
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取面试准备…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有报告" : "开始第一项准备"}
           actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备工作" : "开始准备"}</Link></Button>}>

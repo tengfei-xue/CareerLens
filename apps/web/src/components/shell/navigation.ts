@@ -8,7 +8,7 @@ export const NAV_GROUPS = [
     { href: "/sources", label: "我的资料", icon: "folder" },
   ] },
   { label: "准备进度", items: [
-    { href: "/research/history", label: "准备工作", icon: "briefcase" },
+    { href: "/research/history", label: "准备记录", icon: "briefcase" },
     { href: "/results", label: "我的报告", icon: "file" },
     { href: "/preparation", label: "每日安排", icon: "clock" },
   ] },

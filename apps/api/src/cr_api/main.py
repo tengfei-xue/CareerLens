@@ -2214,7 +2214,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "model_quota": policy.quota,
         }
 
-        async def convert():
+        async def convert(*, allow_fallback: bool = False):
             return await run_in_threadpool(
                 convert_preparation_plan,
                 engine,
@@ -2222,20 +2222,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 plan_id,
                 payload.digest,
                 memory_enabled=memory_engine is not None,
+                allow_source_fallback=allow_fallback,
                 **options,
             )
 
-        try:
-            return await convert()
-        except PreparationSourceMissing as missing:
-            if missing.topic is None or preparation_source_slots.locked():
-                raise
-            topic = missing.topic
-        try:
-            await publish_preparation_source(identity, topic)
-        except LearningDiscoveryError:
-            raise PreparationPlanError("no_relevant_published_source") from None
-        return await convert()
+        attempted: set[str] = set()
+        while True:
+            try:
+                return await convert()
+            except PreparationSourceMissing as missing:
+                if missing.topic is None or preparation_source_slots.locked():
+                    raise
+                topic = missing.topic
+            if topic in attempted or len(attempted) >= 4:
+                # Every candidate this role names was tried more than once.
+                # Keep the honest zero-citation report instead of looping.
+                return await convert(allow_fallback=True)
+            attempted.add(topic)
+            try:
+                await publish_preparation_source(identity, topic)
+            except LearningDiscoveryError:
+                raise PreparationPlanError("no_relevant_published_source") from None
 
     async def publish_preparation_source(identity: WorkspaceContext, topic: str):
         if preparation_source_slots.locked():

@@ -219,7 +219,12 @@ def _evidence_key(item: object) -> object:
     return item
 
 
-def _normalize_report_shape(value: object, model: type[BaseModel]) -> object:
+def _normalize_report_shape(
+    value: object,
+    model: type[BaseModel],
+    *,
+    section_kinds: tuple[str, ...] | None = None,
+) -> object:
     """Project provider JSON onto the declared report shape, values untouched.
 
     Real providers add keys the tool schema never declared (``reasoning``,
@@ -244,10 +249,21 @@ def _normalize_report_shape(value: object, model: type[BaseModel]) -> object:
         if model_of is not None and isinstance(item, dict):
             result[name] = _normalize_report_shape(item, model_of)
         elif model_of is not None and isinstance(item, list):
-            result[name] = [
+            normalized = [
                 _normalize_report_shape(entry, model_of) if isinstance(entry, dict) else entry
                 for entry in item
             ]
+            if name == "sections" and section_kinds and len(normalized) == len(section_kinds):
+                # Some providers omit the declared discriminator while keeping
+                # the requested section order. Restore the server-known kind by
+                # position; every other field still passes strict validation.
+                normalized = [
+                    {**entry, "kind": section_kinds[index]}
+                    if isinstance(entry, dict) and "kind" not in entry
+                    else entry
+                    for index, entry in enumerate(normalized)
+                ]
+            result[name] = normalized
         else:
             result[name] = item
     return result
@@ -523,6 +539,7 @@ def decode_report(
     *,
     report_type: type[ModelReport] = ModelReport,
     shape_tolerance: bool = False,
+    section_kinds: tuple[str, ...] | None = None,
 ) -> ModelReport:
     if not isinstance(response, bytes) or len(response) > config.max_response_bytes:
         response = None
@@ -577,7 +594,9 @@ def decode_report(
         parsed_arguments = _normalize_evidence_keys(parsed_arguments)
         parsed_arguments = _normalize_evidence_keys(parsed_arguments)
         if shape_tolerance:
-            parsed_arguments = _normalize_report_shape(parsed_arguments, report_type)
+            parsed_arguments = _normalize_report_shape(
+                parsed_arguments, report_type, section_kinds=section_kinds
+            )
         failure_stage = "report_schema"
         schema_failure = None
         try:

@@ -51,7 +51,7 @@ class PreparationSourceMissing(PreparationPlanError):
         self.topic = topic
 
 
-def _select_sources(session, identity, role):
+def _select_sources(session, identity, role, *, allow_fallback=False):
     # Role terms admit candidates; unrelated profile interests cannot supply sources.
     from cr_core.research.model_preparation import text_supports_requirement
 
@@ -72,10 +72,17 @@ def _select_sources(session, identity, role):
     anchors = [p for p in topic_patterns if p.search(role["title"])] or [
         p for p in topic_patterns if p.search(role["description"])
     ]
+    # A reviewed document may answer a requirement without appearing in the
+    # title. Keep every topic named anywhere in the role as a replacement
+    # candidate, ordered by where it was named.
+    candidate_patterns = [
+        *[p for p in topic_patterns if p.search(role["title"])],
+        *[p for p in topic_patterns if not p.search(role["title"]) and p.search(role["description"])],
+    ]
     reviewed = [
         document
         for document in LEARNING_DOCUMENTS
-        if any(pattern.fullmatch(document.topic) for pattern in anchors)
+        if any(pattern.fullmatch(document.topic) for pattern in candidate_patterns)
     ]
     reviewed_urls = {document.url for document in reviewed}
     expression = " | ".join("'" + term + "'" for term in terms)
@@ -214,7 +221,7 @@ def _select_sources(session, identity, role):
         # then come back with one retry. If it was already published, keep the
         # lexical fallback so the honest zero-citation report is still produced.
         pending = [document for document in reviewed if document.url not in published_urls]
-        if requirements and pending:
+        if requirements and pending and not allow_fallback:
             raise PreparationSourceMissing(pending[0].topic)
         # Nothing covers the requirements yet: keep the previous lexical choice so
         # the honest zero-citation report can still be produced.
@@ -278,6 +285,7 @@ def convert_preparation_plan(
     model_config: ConsentConfig | None = None,
     model_quota: ModelQuota | None = None,
     memory_enabled: bool = True,
+    allow_source_fallback: bool = False,
 ):
     model_requested = any(
         value is not None for value in (model_account_id, model_config, model_quota)
@@ -399,7 +407,9 @@ def convert_preparation_plan(
                 for reference, copy in zip(references, memory, strict=True)
             ] != saved["memory_selection"]:
                 raise MemoryError("memory_selection_stale")
-        urls, versions = _select_sources(session, identity, saved["role"])
+        urls, versions = _select_sources(
+            session, identity, saved["role"], allow_fallback=allow_source_fallback
+        )
         supplements = [
             {
                 "statement": f"岗位要求第 {answer['line']} 项的经历补充：{answer['answer']}",

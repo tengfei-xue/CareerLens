@@ -518,14 +518,22 @@ async def execute_v2_once(
         remaining = permit.network_deadline.timestamp() - time.time()
         async with asyncio.timeout(max(0.0, remaining)):
             body = await transport.send(prepared.payload, generation_config)
+        context = getattr(prepared_report, "context", None)
+        section_kinds = tuple(context.binding.deliverables) if context is not None else None
         if type(prepared_report) is PreparedBatchedPreparationReport:
-            result = decode_batched_preparation_report(body, generation_config)
+            result = decode_batched_preparation_report(
+                body, generation_config, section_kinds=section_kinds
+            )
             draft = draft_batched_preparation_report(prepared_report, result, restore_quote)
         elif type(prepared_report) is PreparedAnsweredReport:
-            result = decode_preparation_report(body, generation_config)
+            result = decode_preparation_report(
+                body, generation_config, section_kinds=section_kinds
+            )
             draft = draft_answered_report(prepared_report, result, restore_quote)
         elif type(prepared_report) is PreparedPreparationReport:
-            result = decode_preparation_report(body, generation_config)
+            result = decode_preparation_report(
+                body, generation_config, section_kinds=section_kinds
+            )
             draft = draft_preparation_report(prepared_report, result, restore_quote)
         elif type(prepared_report) is PreparedProfileReport:
             result = decode_profile_report(body, generation_config)

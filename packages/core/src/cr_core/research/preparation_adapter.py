@@ -103,10 +103,19 @@ def prepare_preparation_report(
     )
 
 
-def decode_preparation_report(response: bytes, config: GenerationConfig) -> ModelPreparationReport:
+def decode_preparation_report(
+    response: bytes,
+    config: GenerationConfig,
+    *,
+    section_kinds: tuple[str, ...] | None = None,
+) -> ModelPreparationReport:
     try:
         return decode_report(
-            response, config, report_type=ModelPreparationReport, shape_tolerance=True
+            response,
+            config,
+            report_type=ModelPreparationReport,
+            shape_tolerance=True,
+            section_kinds=section_kinds,
         )
     except Exception:
         response = None

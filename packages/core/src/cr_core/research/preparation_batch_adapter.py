@@ -71,10 +71,13 @@ def _batch_envelope(
 
 
 def decode_batched_preparation_report(
-    response: bytes, config: GenerationConfig
+    response: bytes,
+    config: GenerationConfig,
+    *,
+    section_kinds: tuple[str, ...] | None = None,
 ) -> ModelPreparationReport:
     try:
-        return decode_preparation_report(response, config)
+        return decode_preparation_report(response, config, section_kinds=section_kinds)
     finally:
         response = None
 

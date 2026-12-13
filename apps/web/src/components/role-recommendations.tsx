@@ -289,12 +289,14 @@ export default function RoleRecommendations({
     const running = latestRun !== null && ["queued", "running"].includes(latestRun.status);
     if (!running || !latestRun.id) {
       setNowcoderError(null);
+      setCheckNotice("正在重新查找牛客公开岗位…");
       setNowcoder((current) => current ? { ...current, latest_run: null } : current);
       setCheckedAt(null);
       setNowcoderRefresh((value) => value + 1);
       return;
     }
     setCheckingOnce(true);
+    setCheckNotice("正在核对查找进度…");
     try {
       const run = await fetchJobDiscoveryRun(latestRun.id);
       setNowcoder((current) => current ? { ...current, latest_run: run } : current);
@@ -303,6 +305,8 @@ export default function RoleRecommendations({
         const latest = await fetchJobDiscovery();
         setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
         setCheckNotice("查找已结束，结果已更新。");
+      } else {
+        setCheckNotice(`进度已更新：已核对 ${run.scanned_count} 个，新增 ${run.discovered_count} 个。`);
       }
     } catch {
       setCheckNotice("暂时无法核对进度，请稍后再试。");
@@ -417,7 +421,7 @@ export default function RoleRecommendations({
         note={target ? undefined : "确认求职方向后自动查找公开岗位。"}
         action={
           <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || checkingOnce} onClick={() => void refreshDiscovery()}>
-            {checkingOnce ? "正在核对…" : nowcoderLoading ? "正在查找…" : "查找岗位"}
+            {checkingOnce ? "正在核对…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "刷新进度" : "查找岗位"}
           </Button>
         } />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
@@ -427,7 +431,7 @@ export default function RoleRecommendations({
           <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个结果</span>
         </> : null}
       </div>
-      {checkNotice && !currentRunActive ? <p className="m-0 border-b border-line-quiet py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status">{checkNotice}</p> : null}
+      {checkNotice ? <p className="m-0 border-b border-line-quiet py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status" aria-live="polite">{checkNotice}</p> : null}
       {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
         <span className="font-(--weight-control) text-ink">{pendingSearch ? "上一次查找还在进行" : latestRun.status === "queued" ? "已排队" : "正在查找新岗位"}</span>
         <span>{pendingSearch

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Icon from "../components/ui/icon";
 import { ErrorNotice, LoadingRegion } from "../components/ui/states";
 import { dropSupersededWaiting, fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
 import { goalSubject } from "../lib/goal-label";
@@ -11,7 +10,6 @@ import { fetchSchedule, scheduleWeek, scheduleWeekItems, type Schedule } from ".
 import { fetchProfile } from "../lib/profile-api";
 import { fetchRoles } from "../lib/roles-api";
 import { Button } from "../components/ui/shadcn";
-import { StatusChip } from "../components/ui/card";
 const quietLink = "inline-flex min-h-7 items-center text-12 text-ink-muted no-underline hover:text-action";
 
 function primaryAction(row: OverviewTask): { href: string; label: string } {
@@ -33,6 +31,12 @@ function when(value: string): string {
   if (Number.isNaN(date.getTime())) return "未记录";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function dayText(value: string): string {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getMonth() + 1}月${date.getDate()}日 周${"日一二三四五六"[date.getDay()]}`;
 }
 
 function pendingLabel(row: OverviewTask): string {
@@ -165,184 +169,187 @@ export default function OverviewPage() {
   const todayItems = schedule ? schedule.items.filter((item) => item.scheduled_date === schedule.today && item.status !== "skipped") : [];
   const todayMinutes = todayItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
   const needsSetup = setup !== null && (!setup.hasProfile || !setup.hasRoles);
-  const setupTarget = setup && !setup.hasProfile
-    ? {
-        title: "先让系统认识你",
-        note: "导入简历后，系统会整理经历，用它匹配岗位并安排面试练习。",
-        href: "/profile",
-        action: "导入简历",
+  const firstWaiting = waitingGroups[0]?.[0];
+  const latestResult = resultGroups[0]?.rows[0];
+  const focus: {
+    eyebrow: string;
+    title: string;
+    note: string;
+    action: { href: string; label: string };
+    secondary?: { href: string; label: string };
+  } = (() => {
+    if (needsSetup) {
+      if (setup && !setup.hasProfile) {
+        return {
+          eyebrow: "开始使用",
+          title: "先导入你的简历",
+          note: "导入后，系统会整理你的经历，用来匹配岗位并生成面试准备内容。",
+          action: { href: "/profile", label: "导入简历" },
+        };
       }
-    : {
-        title: "选一个想拿下的岗位",
-        note: "选定岗位后，系统会对照岗位要求整理准备重点和每日练习。",
-        href: "/roles",
-        action: "选择目标岗位",
+      return {
+        eyebrow: "开始使用",
+        title: "选择一个目标岗位",
+        note: "选定岗位后，系统会对照岗位要求，生成面试报告和练习安排。",
+        action: { href: "/roles", label: "选择岗位" },
       };
-  const practiceAction = todayItems.length
-    ? { href: "/preparation", label: "开始今天的练习" }
-    : pendingCount
-      ? { href: "/preparation?view=pending", label: "安排练习时间" }
-      : weekCount
-        ? { href: "/preparation?view=week", label: "查看本周" }
-        : { href: "/research/new", label: "开始第一次面试准备" };
-  const practiceNote = todayItems.length
-    ? `今天 ${todayItems.length} 项 · ${todayMinutes} 分钟`
-    : pendingCount
-      ? `${pendingCount} 项练习还没有排时间`
-      : weekCount
-        ? `本周 ${weekCount} 项 · ${weekMinutes} 分钟`
-        : "完成一次面试准备后，练习会排到这里";
+    }
+    if (firstWaiting) {
+      return {
+        eyebrow: waitingGroups.length > 1 ? `有 ${waitingGroups.length} 项需要你处理` : "需要你处理",
+        title: goalSubject(firstWaiting.goal),
+        note: `${pendingLabel(firstWaiting)} · ${waitingActionLabel(firstWaiting)} · ${when(firstWaiting.updated_at)}`,
+        action: primaryAction(firstWaiting),
+        secondary: { href: "/research/history", label: "查看全部" },
+      };
+    }
+    if (todayItems.length) {
+      return {
+        eyebrow: "今天",
+        title: `今天有 ${todayItems.length} 项练习`,
+        note: `共 ${todayMinutes} 分钟，完成后逐项记录进展。`,
+        action: { href: "/preparation?view=today", label: "打开今天的练习" },
+      };
+    }
+    if (pendingCount) {
+      return {
+        eyebrow: "练习计划",
+        title: `有 ${pendingCount} 项练习还没排时间`,
+        note: "先定一个准备节奏，系统会把练习排进日历。",
+        action: { href: "/preparation?view=pending", label: "安排练习时间" },
+      };
+    }
+    if (latestResult) {
+      return {
+        eyebrow: "最近报告",
+        title: goalSubject(latestResult.goal),
+        note: `生成于 ${when(latestResult.updated_at)}`,
+        action: { href: `/research/${latestResult.task_id}/report`, label: "查看报告" },
+        secondary: { href: "/research/new", label: "再做一次面试准备" },
+      };
+    }
+    return {
+      eyebrow: "开始使用",
+      title: "为你的目标岗位准备一次",
+      note: "系统会对照岗位要求，整理面试重点和可引用的资料。",
+      action: { href: "/research/new", label: "新建面试准备" },
+    };
+  })();
+  const todayLabel = schedule?.today ? dayText(schedule.today) : null;
+  const focusIsLatestReport = !needsSetup && !firstWaiting && !todayItems.length && !pendingCount && Boolean(latestResult);
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1080px] flex-1 flex-col gap-6 pb-16">
-      <header className="pb-1">
-        <h1 className="m-0 text-34 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">{needsSetup ? "开始求职准备" : "今天"}</h1>
-        {!needsSetup ? <p className="m-0 mt-2 max-w-[72ch] text-14 leading-[1.65] text-ink-secondary">
-          对照你选定的岗位整理面试准备：这里显示今天要练的内容、需要你处理的事项和最近生成的报告。
-        </p> : null}
+    <div className="mx-auto flex w-full min-w-0 max-w-[980px] flex-1 flex-col gap-7 pb-20">
+      <header className="flex min-w-0 items-baseline justify-between gap-6 pt-2">
+        <h1 className="m-0 text-28 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">{needsSetup ? "开始使用" : "今天"}</h1>
+        {todayLabel ? <span className="text-12 tabular-nums text-ink-muted">{todayLabel}</span> : null}
       </header>
 
       {error ? <ErrorNotice title="无法读取待办与报告" actions={
         <Button variant="secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</Button>
       }>请稍后重试。</ErrorNotice> : null}
-
+      {scheduleFailed && !schedule ? <p className="m-0 text-12 text-ink-muted" role="alert">
+        练习安排暂时没有读到。<Link className="text-action" href="/preparation">去练习计划查看</Link>
+      </p> : null}
       {!overview && !error ? <LoadingRegion label="正在读取…" /> : null}
 
-      {needsSetup ? (
-        <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="setup-title">
-          <div className="grid gap-5 px-6 py-7">
-            <div className="min-w-0 max-w-[52ch]">
-              <p className="m-0 text-12 font-(--weight-control) tracking-[0.04em] text-ink-muted">下一步</p>
-              <h2 id="setup-title" className="m-0 mt-1.5 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">{setupTarget.title}</h2>
-              <p className="mt-2 mb-0 text-14 leading-[1.65] text-ink-secondary">{setupTarget.note}</p>
+      {overview && !error ? (
+        <section aria-labelledby="focus-title" className="min-w-0 rounded-card bg-paper px-6 py-7 md:px-8">
+          <p className="m-0 text-12 font-(--weight-control) text-ink-muted">{focus.eyebrow}</p>
+          <h2 id="focus-title" className="m-0 mt-2 text-24 leading-[1.25] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{focus.title}</h2>
+          <p className="m-0 mt-2 max-w-[60ch] text-14 leading-[1.65] text-ink-secondary">{focus.note}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Button size="lg" asChild><Link href={focus.action.href}>{focus.action.label}</Link></Button>
+            {focus.secondary ? <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={focus.secondary.href}>{focus.secondary.label}</Link> : null}
+          </div>
+          {waitingGroups.length > 1 ? (
+            <ul className="m-0 mt-6 list-none border-t border-line-quiet p-0">
+              {waitingGroups.slice(1, 4).map((group) => {
+                const row = group[0]!;
+                const action = primaryAction(row);
+                return (
+                  <li key={row.task_id} className="flex min-w-0 items-center gap-4 border-b border-line-quiet py-3 last:border-b-0">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-13 font-(--weight-control) text-ink">{goalSubject(row.goal)}</span>
+                      <span className="mt-0.5 block text-11 text-ink-muted">{pendingLabel(row)} · {waitingActionLabel(row)}</span>
+                    </span>
+                    <Link className="flex-none text-12 text-action no-underline hover:underline" href={action.href}>{action.label}</Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {!needsSetup && week && weekCount ? (
+            <div className="mt-6 border-t border-line-quiet pt-3">
+              <div className="flex items-baseline justify-between gap-4 pb-2">
+                <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">本周</span>
+                <span className="text-11 tabular-nums text-ink-muted">{weekCount} 项 · {weekMinutes} 分钟</span>
+              </div>
+              <ol className="m-0 flex list-none gap-1 p-0">
+                {weekDays.map((day) => (
+                  <li key={day.key} className="min-w-0 flex-1">
+                    <Link href={`/preparation?view=week&date=${day.key}`} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}，点击查看当天安排`}
+                      className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[8px] text-11 no-underline transition-colors hover:bg-surface-muted ${day.isToday ? "bg-action-tint text-action-text" : day.count ? "bg-surface-soft text-ink-secondary" : "text-ink-muted"}`}>
+                      <span>{day.isToday ? "今天" : `周${day.label}`}</span>
+                      <span className={`tabular-nums ${day.count ? "font-(--weight-control) text-ink" : ""}`}>{day.count ? `${day.count} 项` : "—"}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
             </div>
-            <div>
-              <Button size="lg" asChild><Link href={setupTarget.href}>{setupTarget.action}</Link></Button>
-            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {todayItems.length > 0 && schedule ? (
+        <section aria-labelledby="today-practice-title" className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
+            <h2 id="today-practice-title" className="m-0 text-16 font-(--weight-section) text-ink">今天的练习</h2>
+            <Link className={quietLink} href="/preparation?view=today">全部练习</Link>
+          </div>
+          <div className="rounded-card bg-paper pt-1 pb-2">
+            <ScheduleOverview part="items" compact schedule={schedule} onSchedule={setSchedule} />
           </div>
         </section>
       ) : null}
 
-      {overview ? (
-        <>
-          {waitingGroups.length ? (
-            <section className="min-w-0 overflow-hidden rounded-card bg-paper" aria-labelledby="waiting-title">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-4 pb-2">
-                <h2 id="waiting-title" className="m-0 flex items-baseline gap-2 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">
-                  现在需要你处理
-                  <span className="text-12 font-normal tabular-nums text-ink-muted">{waitingGroups.length} 项</span>
-                </h2>
-                <Link className={quietLink} href="/research/history">查看全部</Link>
-              </div>
-              <ul className="m-0 list-none p-0">
-                {waitingGroups.slice(0, 3).map((group) => {
-                  const row = group[0]!;
-                  const action = primaryAction(row);
-                  return (
-                    <li key={row.task_id} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line-quiet px-5 py-3.5 last:border-b-0 max-md:grid-cols-[auto_minmax(0,1fr)]">
-                      <StatusChip tone="warning">{pendingLabel(row)}</StatusChip>
-                      <span className="min-w-0">
-                        <span className="block min-w-0 text-14 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(row.goal)}</span>
-                        <span className="mt-0.5 block text-12 text-ink-muted">{waitingActionLabel(row)} · {when(row.updated_at)}</span>
-                      </span>
-                      <Button size="sm" asChild className="flex-none max-md:col-start-2 max-md:justify-self-start">
-                        <Link href={action.href}>{action.label}</Link>
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
-
-          <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
-          <div className="flex min-w-0 flex-col gap-5">
-          <section className="min-w-0 overflow-hidden rounded-card bg-paper">
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 pb-2">
-              <div className="min-w-0">
-                <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">练习安排</h2>
-                <p className="mt-1 mb-0 text-13 leading-[1.6] tabular-nums text-ink-secondary">{practiceNote}</p>
-              </div>
-              <Button asChild className="flex-none"><Link href={practiceAction.href}>{practiceAction.label}</Link></Button>
-            </div>
-            {scheduleFailed && !schedule ? <p role="alert" className="m-0 px-5 pb-4 text-13 text-ink-secondary">每日练习暂时没有读到。<Link className="text-action" href="/preparation">在每日练习里重试</Link></p> : null}
-            {!schedule && !scheduleFailed ? <div className="px-5 pb-4"><LoadingRegion label="正在读取每日练习…" /></div> : null}
-            {schedule ? <div className="min-w-0 pt-0.5">
-              <ScheduleOverview part="items" compact schedule={schedule} onSchedule={setSchedule} />
-              {week && weekCount ? (
-                <div className="px-5 pt-4 pb-3">
-                  <div className="flex items-baseline justify-between gap-4 pb-1.5">
-                    <span className="text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">本周安排</span>
-                    <span className="text-12 tabular-nums text-ink-muted">{weekCount} 项 · {weekMinutes} 分钟</span>
-                  </div>
-                  <ol className="m-0 flex min-w-0 list-none items-stretch gap-1 p-0">
-                    {weekDays.map((day) => (
-                      <li key={day.key} className="flex min-w-0 flex-1">
-                        <Link href={`/preparation?view=week&date=${day.key}`} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}，点击查看当天安排`}
-                          className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[8px] py-1.5 text-11 no-underline transition-colors hover:bg-surface-muted ${day.isToday ? "bg-action-tint text-action-text" : day.count ? "bg-surface-soft text-ink-secondary" : "text-ink-muted"}`}>
-                          <span>{day.isToday ? "今天" : `周${day.label}`}</span>
-                          <span className={`tabular-nums ${day.count ? "font-(--weight-control) text-ink" : ""}`}>{day.count ? `${day.count} 项` : "—"}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ) : null}
-            </div> : null}
-          </section>
-
+      {resultGroups.length && !focusIsLatestReport ? (
+        <section aria-labelledby="recent-reports-title" className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
+            <h2 id="recent-reports-title" className="m-0 text-16 font-(--weight-section) text-ink">最近报告</h2>
+            <Link className={quietLink} href="/results">全部报告</Link>
           </div>
+          <ul className="m-0 list-none p-0">
+            {resultGroups.slice(0, 3).map((group) => {
+              const latest = group.rows[0]!;
+              return (
+                <li key={group.goal}>
+                  <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet py-3 no-underline hover:text-action" href={`/research/${latest.task_id}/report`}>
+                    <span className="min-w-0 truncate text-13 text-ink">{goalSubject(group.goal)}</span>
+                    <span className="flex-none text-11 tabular-nums text-ink-muted">{when(latest.updated_at).slice(0, 10)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
-          <aside className="flex min-w-0 flex-col gap-6">
-            <section className="min-w-0 rounded-card bg-paper p-4" aria-labelledby="recent-reports-title">
-              <div className="flex items-baseline justify-between gap-4 pb-1.5">
-                <h2 id="recent-reports-title" className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">最近生成的报告</h2>
-                <Link className={quietLink} href="/results">全部报告</Link>
-              </div>
-              {resultGroups.length ? (
-                <ul className="m-0 list-none p-0">
-                  {resultGroups.slice(0, 3).map((group) => {
-                    const latest = group.rows[0]!;
-                    return (
-                      <li key={group.goal} className="border-b border-line-quiet last:border-b-0">
-                        <Link className="-mx-2 flex min-w-0 items-start gap-x-3 rounded-[6px] px-2 py-3 no-underline hover:bg-surface-row hover:text-action" href={`/research/${latest.task_id}/report`}>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-13 leading-[1.45] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{goalSubject(group.goal)}</span>
-                            <span className="mt-1 flex items-baseline gap-x-2 text-11 tabular-nums text-ink-muted">
-                              <span>{when(latest.updated_at)}</span>
-                            </span>
-                          </span>
-                          <Icon name="chevron" size={12} className="mt-1 flex-none text-ink-muted" />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : <p className="m-0 py-4 text-12 text-ink-muted">完成一次准备后，报告会出现在这里。</p>}
-            </section>
-
-            {blocked.length ? (
-              <details className="min-w-0 rounded-card bg-paper p-4">
-                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
-                  <span className="text-13 font-(--weight-section) text-ink">没有完成的准备</span>
-                  <span className="text-12 tabular-nums text-ink-muted">{blocked.length} 项</span>
-                </summary>
-                <ul className="m-0 list-none border-t border-line-quiet p-0">
-                  {blocked.map((row) => (
-                    <li key={row.task_id} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-quiet py-2.5 last:border-b-0">
-                      <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
-                      <span className="flex-none text-12 text-ink-muted">{row.status === "retry_wait" ? "等待恢复" : "没有生成报告"}</span>
-                      <Button variant="quiet" size="sm" asChild className="flex-none">
-                        <Link href={`/research/${row.task_id}/recovery`}>查看中断原因</Link>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-          </aside>
-          </div>
-        </>
+      {blocked.length ? (
+        <details className="min-w-0">
+          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 text-12 text-ink-muted marker:content-none [&::-webkit-details-marker]:hidden">
+            <span>没有生成报告的记录</span>
+            <span className="tabular-nums">{blocked.length} 项</span>
+          </summary>
+          <ul className="m-0 list-none p-0">
+            {blocked.slice(0, 3).map((row) => (
+              <li key={row.task_id} className="flex min-w-0 items-center gap-4 border-b border-line-quiet py-2.5">
+                <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
+                <Link className="flex-none text-12 text-ink-muted no-underline hover:text-action" href={`/research/${row.task_id}/recovery`}>查看原因</Link>
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
     </div>
   );

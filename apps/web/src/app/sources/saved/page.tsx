@@ -243,7 +243,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
 
   return <div className="flex flex-1 flex-col gap-4 *:min-w-0">
     <PageHeader title="我的资料" className="mb-1"
-      actions={page && !page.items.length && !loading ? undefined : <>
+      actions={<>
         <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden">
           <summary className="inline-flex h-(--control-h) items-center rounded-control bg-action px-4 text-13 font-(--weight-control) text-white hover:bg-action-hover">添加资料</summary>
           <div className="absolute right-0 top-full z-20 mt-1 grid min-w-36 gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)">

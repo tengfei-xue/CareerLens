@@ -29,12 +29,6 @@ LEARNING_DOCUMENTS = (
     ),
     LearningDocument("React", "react/react", "89d7b2b4afda0e557dca094fa571779259e853db"),
     LearningDocument(
-        "Spring",
-        "spring-projects/spring-petclinic",
-        "500158f732419217507c7656904b8e6aa1bcc0d6",
-        "README.md",
-    ),
-    LearningDocument(
         "Java",
         "doocs/advanced-java",
         "9ea42df9fa11f9db5617e9e0b863316f36939818",

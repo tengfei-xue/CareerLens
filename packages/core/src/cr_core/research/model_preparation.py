@@ -258,6 +258,10 @@ def text_supports_requirement(text: str, requirement: str) -> bool:
     requirement_terms = _requirement_terms(requirement)
     if not requirement_terms:
         return False
+    if not (requirement_terms - _TOPIC_TERMS) and _is_sample_app_excerpt(text):
+        # A technology-name-only requirement needs reference material about the
+        # technology. A sample/demo application README merely names it.
+        return False
     if _is_index_or_table_excerpt(text):
         return False
     if _is_feature_enumeration_excerpt(text):
@@ -274,6 +278,21 @@ def text_supports_requirement(text: str, requirement: str) -> bool:
     # requirement asks for something more (index tuning, message idempotency),
     # a document that merely mentions the name is not support.
     return not (requirement_terms - _TOPIC_TERMS)
+
+
+_SAMPLE_APP_MARKERS = (
+    "sample application",
+    "sample app",
+    "demo application",
+    "demo app",
+    "reference application",
+    "petclinic",
+)
+
+
+def _is_sample_app_excerpt(text: str) -> bool:
+    lowered = text.casefold()
+    return any(marker in lowered for marker in _SAMPLE_APP_MARKERS)
 
 
 def _reference_supports_requirement(ref: EvidenceReference, requirement: str) -> bool:

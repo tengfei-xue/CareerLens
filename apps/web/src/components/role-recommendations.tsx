@@ -455,7 +455,7 @@ export default function RoleRecommendations({
             : discoverySummary(latestRun)}</span>
         {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">最近核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> : null}
       </p> : null}
-      {nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前岗位方向还没有成功查找记录。列表仅展示上次查找的结果。</p> : null}
+      {!currentRunActive && nowcoder && nowcoder.last_success_run && (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)) ? <p className={NOTE}>当前方向还没有成功查找记录，以下是上次结果。</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
         <li className={JOB_ROW + " first:border-t-0"} key={`${item.platform}:${item.platform_job_id}`}>
           <div className="grid min-w-0 gap-1.5">

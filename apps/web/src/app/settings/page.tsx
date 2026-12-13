@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Button } from "../../components/ui/shadcn/button";
 import { Surface, SurfaceHead } from "../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import AccountSettings from "./account/page";
+import PrivacySettings from "./privacy/page";
 import {
   DEFAULT_LEARNING_UPDATES, DEFAULT_PREFERENCES, DEFAULT_REMINDERS, fetchPreferences, formatPreferenceTime,
   PreferencesApiError, savePreferences, TIMEZONES, type DisplayTimezone, type LearningUpdatePreferences,
@@ -106,7 +108,7 @@ export default function SettingsPage() {
       {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
       {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
       {saved ? (
-        <form className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0" id="preferences-form" onSubmit={(event) => void submit(event)} aria-busy={saving}>
+        <form className="flex w-full min-w-0 flex-1 scroll-mt-24 flex-col gap-5 *:min-w-0" id="preferences" onSubmit={(event) => void submit(event)} aria-busy={saving}>
           <div className="flex min-w-0 flex-col gap-5">
           <Surface labelledBy="defaults-heading">
             <SurfaceHead id="defaults-heading"
@@ -151,6 +153,8 @@ export default function SettingsPage() {
           </div>
         </form>
       ) : null}
+      <section id="privacy" className="min-w-0 scroll-mt-24"><PrivacySettings /></section>
+      <section id="account" className="min-w-0 scroll-mt-24"><AccountSettings /></section>
     </div>
   );
 }

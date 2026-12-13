@@ -24,6 +24,7 @@ export default function RolePreparationPage() {
   const roleId = params.roleId;
   const profileHref = "/profile?" + new URLSearchParams({ comparisonRole: roleId });
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
+  const [archivedRoles, setArchivedRoles] = useState<RoleRecord[]>([]);
   const [context, setContext] = useState<RolePreparationContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [rolesError, setRolesError] = useState(false);
@@ -36,9 +37,10 @@ export default function RolePreparationPage() {
     setLoading(true);
     setError(null);
     setContext(null);
-    const [rolesResult, contextResult] = await Promise.allSettled([
+    const [rolesResult, contextResult, archivedResult] = await Promise.allSettled([
       fetchRoles(),
       fetchRolePreparationContext(requestedRoleId),
+      fetchRoles(true),
     ]);
     if (generation !== requestGeneration.current) return;
     if (rolesResult.status === "fulfilled") {
@@ -66,6 +68,7 @@ export default function RolePreparationPage() {
         setError("service");
       }
     }
+    setArchivedRoles(archivedResult.status === "fulfilled" ? archivedResult.value : []);
     if (generation === requestGeneration.current) setLoading(false);
   }, [roleId]);
   useEffect(() => {
@@ -76,6 +79,7 @@ export default function RolePreparationPage() {
   const currentContext = contextMatches ? context : null;
   const role = currentContext?.role ?? null;
   const comparison = currentContext?.comparison ?? null;
+  const archivedRole = archivedRoles.find((item) => item.id === roleId && item.archived) ?? null;
   const drawerOpen = Boolean(role && sourceDrawer?.roleId === role.id);
   const decisions = new Map(currentContext?.decisions?.map((item) => [item.requirement_line, item]));
   const refreshDecisions = async () => {
@@ -131,8 +135,11 @@ export default function RolePreparationPage() {
     {!loading && error === "profile" ? <EmptyState level={2} title="先完善个人背景" actions={<Button asChild><Link href={profileHref}>前往个人背景</Link></Button>}>
       保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
     </EmptyState> : null}
-    {!loading && error === "role" ? <ErrorNotice title="岗位暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>
-      该岗位可能已归档或已删除，请从目标岗位列表重新选择。
+    {!loading && error === "role" && archivedRole ? <EmptyState level={2} title="这个岗位已归档" actions={<Button variant="secondary" asChild><Link href="/roles">回到我的岗位</Link></Button>}>
+      归档会保留岗位原文和已有报告。需要继续准备时，在“我的岗位 → 已归档”中恢复。
+    </EmptyState> : null}
+    {!loading && error === "role" && !archivedRole ? <ErrorNotice title="岗位暂不可用" actions={<Button variant="secondary" asChild><Link href="/roles">返回目标岗位</Link></Button>}>
+      该岗位可能已删除或不属于当前账户，请从目标岗位列表重新选择。
     </ErrorNotice> : null}
     {!loading && error === "service" ? <ErrorNotice title="暂时无法读取岗位信息" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重试</Button>}>
       岗位或个人背景服务暂时无法连接。现有资料没有被更改。

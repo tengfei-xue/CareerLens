@@ -199,7 +199,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
 
   return <div className={FLOW}>
     <PageHeader
-      title="新建面试准备"
+      title="开始准备"
       actions={!loading && loadError === "missing_role" && soleRole ? <Button asChild>
         <Link href={`/research/new?roleId=${encodeURIComponent(soleRole.id)}`}>用「{soleRole.title}」开始设置</Link>
       </Button> : !loading && !loadError && role ? <div className="flex flex-wrap items-center gap-2">

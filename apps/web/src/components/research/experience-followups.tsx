@@ -64,12 +64,12 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
     } finally { sending.current = false; setBusy(false); }
   }
 
-  return <details id="experience-followups-section" className="mt-6 min-w-0 rounded-card bg-paper [scroll-margin-top:20px]">
-    <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-6 py-4 marker:content-none [&::-webkit-details-marker]:hidden">
-      <span className="text-14 font-(--weight-control) text-ink">补一段经历，生成新版报告</span>
-      <span className="text-12 text-ink-muted">可选 · 回答后先审阅新版草案</span>
+  return <details id="experience-followups-section" className="mt-3 min-w-0 [scroll-margin-top:20px]">
+    <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3 text-13 marker:content-none [&::-webkit-details-marker]:hidden">
+      <span className="font-(--weight-control) text-ink-secondary">补一段经历，生成新版报告</span>
+      <span className="text-12 text-ink-muted">可选</span>
     </summary>
-    <form className="border-t border-line-quiet px-6 py-5" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <form className="mb-2 rounded-card bg-paper px-6 py-5" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset className="m-0 grid min-w-0 gap-5 border-0 p-0" disabled={busy}>
         {questions.map(({ line, prompt }) => <label key={line} className="grid min-w-0 gap-2">
           <span className="text-13 leading-[1.6] text-ink">{prompt}</span>

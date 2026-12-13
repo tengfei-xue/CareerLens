@@ -295,7 +295,7 @@ export default function MemoryPage() {
     </div>
   );
 
-  const suggestionsPanel = (
+  const suggestionsPanel = suggestions && !suggestions.suggestions.length && !suggestionError ? null : (
     <Surface labelledBy="memory-suggestions-heading">
       {suggestions && !suggestions.suggestions.length && !suggestionError ? (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -351,7 +351,8 @@ export default function MemoryPage() {
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
       <PageHeader
-        title="经历与建议"
+        title="我的经历"
+        note="这里保存准备时反复使用的经历；完整履历仍在个人背景里维护。"
         actions={<Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>}
       />
 
@@ -372,7 +373,7 @@ export default function MemoryPage() {
           {suggestionsPanel}
           <section className="flex min-w-0 flex-col gap-6">
           <Surface labelledBy="memory-facts-heading">
-            <SurfaceHead id="memory-facts-heading" title="已保存的经历" action={
+            <SurfaceHead id="memory-facts-heading" title="已保存" action={
               <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => void perform(() => load(page))}>刷新</Button>
             } />
             <div className="pt-1">
@@ -385,7 +386,7 @@ export default function MemoryPage() {
               ) : null}
               {loaded && !facts.length && !busy ? (
                 <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">
-                  <span className="text-ink">还没有保存的经历。</span> 用页首的「添加一条经历」开始，或先审核上面的建议。
+                  <span className="text-ink">还没有保存的经历。</span> 用页首的「添加一条经历」开始。
                 </p>
               ) : null}
               <div className="m-0 flex min-w-0 flex-col gap-5 p-0" role="list">

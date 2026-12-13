@@ -210,11 +210,11 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const pendingRoles = pendingRolesAll.slice(0, 4);
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
-      <PageHeader title={resultsOnly ? "报告" : "准备记录"}
+      <PageHeader title={resultsOnly ? "我的报告" : "准备工作"}
         stats={rows.length && !resultsOnly
           ? [{ label: "记录", value: rows.length, hint: "项" }]
           : undefined}
-        actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">新建面试准备</Link></Button> : undefined} />
+        actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">开始准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
         <Toolbar className="mb-0 flex-wrap items-center gap-2 max-md:items-stretch">
@@ -265,10 +265,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">
-        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "准备记录"}</h2>
+        <h2 id="catalog-list-heading" className="sr-only">{resultsOnly ? "报告列表" : "准备工作"}</h2>
         {loading && !rows.length ? <LoadingRegion label={resultsOnly ? "正在读取报告…" : "正在读取面试准备…"} /> : null}
         {!loading && !error && !rows.length ? <EmptyState title={hasFilters ? "没有符合条件的记录" : resultsOnly ? "还没有报告" : "开始第一项准备"}
-          actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看面试准备" : "新建面试准备"}</Link></Button>}>
+          actions={<Button variant="secondary" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备工作" : "开始准备"}</Link></Button>}>
           {hasFilters ? "试试其他筛选条件，或清除筛选。" : resultsOnly ? "完成一次准备后，报告会归档在这里；部分报告会标注覆盖范围。" : "根据个人背景和目标岗位，为面试安排一项具体工作。"}
         </EmptyState> : null}
         {rows.length && resultsOnly ? <ul className="m-0 flex list-none flex-col p-0">
@@ -410,7 +410,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         description={resultsOnly
           ? "每完成一项准备，报告、岗位匹配和引用资料都会归档到这里，可随时回看。"
           : "选定目标岗位后，系统按岗位要求整理岗位匹配、资料库与面试练习，确认方案后才开始执行。"}
-        action={<Button asChild><Link href="/research/new">新建面试准备</Link></Button>}
+        action={<Button asChild><Link href="/research/new">开始准备</Link></Button>}
         preview={resultsOnly ? [
           { title: "岗位匹配报告", detail: "按岗位要求逐条对照你的经历，标出已有依据与仍需补齐的部分。" },
           { title: "练习清单", detail: "把差距转成可以逐项练习的条目，完成后回到每日练习记录进展。" },

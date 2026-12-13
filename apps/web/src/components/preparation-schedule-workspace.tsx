@@ -408,6 +408,8 @@ export default function PreparationScheduleWorkspace() {
     (item) => (item.status === "accepted" || item.status === "suggested") && (!item.scheduled_date || item.scheduled_date < plan!.today),
   );
   const queueMinutes = queueItems.reduce((sum, item) => sum + item.estimated_minutes, 0);
+  const queuePreview = queueItems.slice(0, 5);
+  const queueRest = queueItems.slice(5);
   function renderScheduleItem(item: ScheduleItem, revision: number) {
     const tone =
       item.status === "completed"
@@ -594,7 +596,7 @@ export default function PreparationScheduleWorkspace() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
-        title="练习计划"
+        title="每日安排"
         className="mb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -656,19 +658,22 @@ export default function PreparationScheduleWorkspace() {
               <Surface className="flex min-w-0 flex-col">
                 <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
                   <div className="min-w-0 max-w-[56ch]">
-                    <h2 className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">还没有练习</h2>
-                    <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">先从报告里挑一条建议，或自己写一条。没有设定时间也能先加进来。</p>
+                    <h2 className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">还没有安排</h2>
+                    <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">从报告里挑一条建议，或自己写一条。没有设定时间也能先加进来。</p>
                   </div>
                   <div className="flex flex-none flex-wrap items-center gap-2">
-                    <Button asChild><Link href="/results">从报告加入</Link></Button>
-                    <Button variant="secondary" disabled={busy} onClick={() => edit()}>手动添加一项</Button>
-                    <Button variant="quiet" size="sm" type="button" aria-expanded={emptySetupOpen} onClick={() => setEmptySetupOpen((value) => !value)}>
-                      {emptySetupOpen ? "收起时间设置" : "设置练习节奏"}
-                    </Button>
+                    <Button asChild><Link href="/results">从报告挑一项</Link></Button>
+                    <Button variant="secondary" disabled={busy} onClick={() => edit()}>自己添加一项</Button>
                   </div>
                 </div>
+                <p className="m-0 mt-4 text-12 text-ink-muted">
+                  想先排时间？
+                  <button type="button" className="ml-1 cursor-pointer border-0 bg-none p-0 text-12 font-(--weight-control) text-action hover:underline" onClick={() => { setAvailability(initialAvailability(plan?.today ?? new Date().toISOString().slice(0, 10))); setSchedulingMode("settings"); }}>
+                    设置每天可投入的时间
+                  </button>
+                </p>
               </Surface>
-              {emptySetupOpen ? <>
+              {false ? <>
               <Surface className="flex min-w-0 flex-col">
                 <SurfaceHead
                   title="设置练习节奏"
@@ -1036,7 +1041,7 @@ export default function PreparationScheduleWorkspace() {
                   </div>
                 </div>
                 <ul className="m-0 list-none p-0">
-                  {queueItems.map((item) => (
+                  {queuePreview.map((item) => (
                     <li key={item.id} className="border-b border-line-quiet last:border-b-0">
                       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-3">
                         <div className="min-w-0">
@@ -1050,6 +1055,25 @@ export default function PreparationScheduleWorkspace() {
                     </li>
                   ))}
                 </ul>
+                {queueRest.length ? <details className="group border-t border-line-quiet pt-2">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-2 text-12 text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+                    <span>还有 {queueRest.length} 项待安排</span>
+                    <span className="text-action">展开</span>
+                  </summary>
+                  <ul className="m-0 list-none p-0">
+                    {queueRest.map((item) => (
+                      <li key={item.id} className="border-b border-line-quiet py-2.5 last:border-b-0">
+                        <div className="flex min-w-0 items-center justify-between gap-4">
+                          <p className="m-0 min-w-0 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</p>
+                          <div className="flex flex-none items-center gap-3">
+                            <span className="text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
+                            <Button variant="quiet" size="sm" disabled={busy} onClick={() => edit(item)}>安排</Button>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </details> : null}
               </Surface>
             ) : null}
             {laterItems.length ? (

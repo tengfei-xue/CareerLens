@@ -12,6 +12,24 @@ class OIDCError(ValueError):
     """A provider or identity response could not be trusted."""
 
 
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def trusted_url(value: str, *, allow_insecure_loopback: bool):
+    """Parse a URL, allowing plain HTTP only for explicit local loopback use."""
+
+    url = urlsplit(value)
+    secure = url.scheme == "https" and bool(url.hostname)
+    loopback = (
+        allow_insecure_loopback
+        and url.scheme == "http"
+        and (url.hostname or "").lower() in _LOOPBACK_HOSTS
+    )
+    if url.username is not None or url.fragment or not (secure or loopback):
+        raise ValueError("OIDC requires trusted HTTPS URLs")
+    return url
+
+
 @dataclass(frozen=True)
 class OIDCProvider:
     issuer: str
@@ -20,22 +38,22 @@ class OIDCProvider:
     token_endpoint: str
     jwks_uri: str
     redirect_uri: str
+    allow_insecure_loopback: bool = False
 
     def __post_init__(self):
         for value in (self.issuer, self.token_endpoint, self.jwks_uri):
-            url = urlsplit(value)
-            if (
-                url.scheme != "https"
-                or not url.hostname
-                or url.username is not None
-                or url.fragment
-            ):
-                raise ValueError("OIDC requires trusted HTTPS URLs")
+            trusted_url(value, allow_insecure_loopback=self.allow_insecure_loopback)
         callback = urlsplit(self.redirect_uri)
+        secure = callback.scheme == "https" or (
+            self.allow_insecure_loopback
+            and callback.scheme == "http"
+            and (callback.hostname or "").lower() in _LOOPBACK_HOSTS
+        )
         if (
-            not callback.hostname
+            not secure
+            or not callback.hostname
             or callback.username is not None
-            or self.redirect_uri != f"https://{callback.netloc}/auth/callback"
+            or self.redirect_uri != f"{callback.scheme}://{callback.netloc}/auth/callback"
         ):
             raise ValueError("OIDC requires a trusted HTTPS /auth/callback URI")
         if not self.client_id or not self.client_secret:

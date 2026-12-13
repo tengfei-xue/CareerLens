@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     oidc_token_endpoint: str = ""
     oidc_jwks_uri: str = ""
     oidc_redirect_uri: str = ""
+    oidc_allow_insecure_loopback: bool = False
     web_origin: str = ""
     oidc_memberships: list[tuple[UUID, UUID]] = Field(default_factory=list, max_length=32)
     local_research_api_enabled: bool = False

@@ -442,6 +442,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     if settings.environment == "production" and not settings.oidc_issuer:
         raise RuntimeError("Production API requires OIDC authentication, which is not configured")
+    if settings.environment == "production" and settings.oidc_allow_insecure_loopback:
+        raise ValueError("OIDC loopback HTTP is only available outside production")
     oidc_enabled = bool(settings.oidc_issuer)
     if oidc_enabled and settings.local_research_api_enabled:
         raise ValueError("OIDC requires provisioned identities and disables local identity")
@@ -473,6 +475,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings.oidc_token_endpoint,
             settings.oidc_jwks_uri,
             settings.oidc_redirect_uri,
+            settings.oidc_allow_insecure_loopback,
         )
         candidates = tuple(WorkspaceContext(*pair) for pair in settings.oidc_memberships)
         if len(set(candidates)) != len(candidates):
@@ -501,6 +504,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 sessions,
                 oidc_client,
                 resolve_identity,
+                allow_insecure_loopback=settings.oidc_allow_insecure_loopback,
             )
         )
 

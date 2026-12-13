@@ -3,7 +3,7 @@
 import base64
 from collections.abc import Awaitable, Callable
 from hashlib import sha256
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 import httpx
 from cr_core.tenancy import WorkspaceContext
@@ -18,7 +18,7 @@ from cr_api.auth_sessions import (
     AuthSessions,
     LoginRateLimitExceeded,
 )
-from cr_api.oidc import OIDCError, OIDCProvider, OIDCSubject, exchange_code
+from cr_api.oidc import OIDCError, OIDCProvider, OIDCSubject, exchange_code, trusted_url
 
 SESSION_COOKIE = "__Host-cr-session"
 LOGIN_COOKIE = "__Host-cr-login"
@@ -33,19 +33,16 @@ def auth_router(
     sessions: AuthSessions,
     client: httpx.AsyncClient,
     resolve_identity: Callable[[OIDCSubject], Awaitable[WorkspaceContext | None]],
+    *,
+    allow_insecure_loopback: bool = False,
 ) -> APIRouter:
-    web = urlsplit(web_origin)
-    endpoint = urlsplit(authorization_endpoint)
+    web = trusted_url(web_origin, allow_insecure_loopback=allow_insecure_loopback)
+    endpoint = trusted_url(
+        authorization_endpoint, allow_insecure_loopback=allow_insecure_loopback
+    )
     if (
-        web.scheme != "https"
-        or not web.hostname
-        or web.username is not None
-        or web_origin != f"https://{web.netloc}"
-        or endpoint.scheme != "https"
-        or not endpoint.hostname
-        or endpoint.username is not None
+        web_origin != f"{web.scheme}://{web.netloc}"
         or endpoint.query
-        or endpoint.fragment
     ):
         raise ValueError("Invalid OIDC browser configuration")
 

@@ -14,6 +14,7 @@ import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource,
   previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
   uploadSavedResourceFile, type ResourcePage, type ResourceSort, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
 import { publishSavedResource } from "../../../lib/learning-resources-api";
+import SourcesTabs from "../../../components/sources/sources-tabs";
 
 type Draft = { id: string; revision: number; title: string; url: string; category: string; note: string;
   tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;
@@ -241,15 +242,23 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const categories = page?.categories ?? [];
 
   return <div className="flex flex-1 flex-col gap-4 *:min-w-0">
-    <PageHeader title="我的收藏" className="mb-1"
+    <PageHeader title="我的资料" className="mb-1"
       actions={page && !page.items.length && !loading ? undefined : <>
-        <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
+        <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden">
+          <summary className="inline-flex h-(--control-h) items-center rounded-control bg-action px-4 text-13 font-(--weight-control) text-white hover:bg-action-hover">添加资料</summary>
+          <div className="absolute right-0 top-full z-20 mt-1 grid min-w-36 gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)">
+            <button type="button" className="rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); open(undefined, true); }}>添加链接</button>
+            <button type="button" className="rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); open(undefined, false); }}>写一条笔记</button>
+            <button type="button" className="rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row" onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); open(undefined, false, true); }}>上传文件</button>
+          </div>
+        </details>
         {page && page.items.length > 1 ? <Button variant="quiet" size="sm" type="button" aria-pressed={selectedIds !== null}
           disabled={loading || Boolean(listError) || saving}
           onClick={() => setSelectedIds((current) => current === null ? [] : null)}>
           {selectedIds === null ? "批量管理" : "退出批量"}
         </Button> : null}
       </>} />
+    <SourcesTabs active="saved" roleId={roleId} draftId={draftId} />
     {draftId ? <Button variant="link" asChild><Link href={"/research/new?" + new URLSearchParams({ draftId })}>返回准备草案</Link></Button> : null}
     {loading || notice ? <p className="m-0 text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status" aria-live="polite">{loading ? "正在更新收藏…" : notice}</p> : null}
     {listError ? <ErrorNotice title="收藏暂时无法更新" actions={<Button variant="secondary" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button>}>{listError}</ErrorNotice> : null}
@@ -287,12 +296,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           试试其他关键词、标签或分类。
         </EmptyState></div> : <div className="mx-auto w-full max-w-[52ch] py-10">
           <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">还没有收藏的资料</h2>
-          <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">贴一个招聘或技术文档链接，或把面试复盘写成笔记。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
-            <Button variant="secondary" type="button" onClick={() => open(undefined, false)}>写一条笔记</Button>
-            <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
-          </div>
+          <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">点右上角「添加资料」，可以保存链接、笔记或文件。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
         </div>) : null}
         {page && page.total > 0 ? <div className="flex flex-wrap items-center gap-3 pt-4">
           <span className="mr-auto text-12 tabular-nums text-ink-muted">

@@ -14,6 +14,7 @@ import { evidenceForClaim } from "../../lib/report-view";
 import { fetchTaskCatalog } from "../../lib/task-catalog";
 import { settleInBatches } from "../../lib/settle-in-batches";
 import { Button } from "../../components/ui/shadcn";
+import SourcesTabs from "../../components/sources/sources-tabs";
 
 type SourceRow = {
   key: string;
@@ -104,11 +105,9 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
-      <PageHeader title="资料库"
-        actions={<>
-          <Button variant="secondary" asChild><Link href={savedHref}>我的收藏</Link></Button>
-          <Button asChild><Link href={addHref}>添加资料</Link></Button>
-        </>} />
+      <PageHeader title="我的资料"
+        actions={<Button asChild><Link href={addHref}>添加资料</Link></Button>} />
+      <SourcesTabs active="discover" roleId={roleScope} draftId={draftId} />
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-5">
         <Surface labelledBy="learning-discovery-heading">
           <SurfaceHead id="learning-discovery-heading" title="按岗位要求找资料" />

@@ -92,7 +92,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   if (!validId) {
     return (
       <div className={FLOW}>
-        <PageHeader title="报告" />
+        <PageHeader title="面试报告" />
         <ErrorNotice title="这个链接打不开">{error}</ErrorNotice>
         <Button variant="secondary" asChild><Link href="/research/history">回到面试准备</Link></Button>
       </div>

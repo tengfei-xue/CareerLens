@@ -47,7 +47,7 @@ const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 const REPORT_PAGE = "grid min-w-0 gap-5";
-const REPORT_SECTION = "min-w-0 rounded-card bg-paper p-6";
+const REPORT_SECTION = "min-w-0 rounded-card bg-paper px-6 py-7 md:px-10 md:py-9";
 const REPORT_READING = "grid min-w-0 items-start gap-x-12 gap-y-7";
 const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;
 const REPORT_MAIN = "min-w-0";
@@ -102,8 +102,7 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
   const conclusions = claims.filter((claim) => !longExcerpt(claim));
   const sourceExcerpts = claims.filter(longExcerpt);
   const header = createElement("header", { className: REPORT_HEADER },
-    createElement("p", { className: REPORT_KICKER },
-      createElement("span", { className: REPORT_KICKER_GOAL, title: goal }, excerptsOnly && !preparation ? goalSubject(goal) : "面试报告")),
+    createElement("p", { className: "sr-only" }, excerptsOnly && !preparation ? "资料摘录整理" : "面试报告", ` · 本次准备目标：${goal}`),
     createElement("div", { className: REPORT_TITLE_ROW },
       createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, excerptsOnly && !preparation ? "资料摘录整理" : goalSubject(goal))),
     preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
@@ -168,24 +167,34 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
         createElement("li", { key: claim.id }, claimArticle(claim, claims.indexOf(claim), report.citations, onOpenEvidence, excerptsOnly)))))
     : null;
 
-  const headerCard = createElement("section", { className: REPORT_SECTION, "aria-labelledby": "report-heading" }, header);
-  const preparationCard = preparation
-    ? createElement("section", { className: REPORT_SECTION, "aria-label": "岗位要求与准备建议" }, preparationSections(report, onOpenEvidence))
+  const hasContent = conclusions.length > 0 || sourceExcerpts.length > 0 || Boolean(unresolved) || Boolean(empty);
+  const navigation = createElement("nav", { className: "mt-7 flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 border-t border-line-quiet pt-3 text-13", "aria-label": "报告内容" },
+    preparation ? createElement("a", { className: "text-ink-secondary no-underline hover:text-action", href: "#report-requirements" }, "岗位要求") : null,
+    interviewExpressions ? createElement("a", { className: "text-ink-secondary no-underline hover:text-action", href: "#report-expressions" }, "面试表达") : null,
+    hasContent ? createElement("a", { className: "text-ink-secondary no-underline hover:text-action", href: "#report-evidence" }, "资料与引用") : null);
+  const preparationBlock = preparation
+    ? createElement("section", { className: "mt-10 min-w-0 scroll-mt-6", id: "report-requirements", "aria-label": "岗位要求与准备建议" }, preparationSections(report, onOpenEvidence))
     : null;
-  const expressionCard = interviewExpressions
-    ? createElement("section", { className: REPORT_SECTION }, interviewExpressionSection(interviewExpressions, taskId))
+  const expressionBlock = interviewExpressions
+    ? createElement("section", { className: "mt-10 min-w-0 scroll-mt-6", id: "report-expressions" }, interviewExpressionSection(interviewExpressions, taskId))
     : null;
-  const contentCard = createElement("section", {
-    className: REPORT_SECTION,
+  const contentBlock = createElement("section", {
+    className: "mt-10 min-w-0 scroll-mt-6",
+    id: "report-evidence",
     ...(conclusions.length || !preparation ? { "aria-labelledby": "report-content-heading" } : { "aria-label": "引用与原文摘录" }),
   },
     createElement("div", { className: outline ? REPORT_READING_WITH_OUTLINE : REPORT_READING, id: "report-content" },
       outline ? createElement("aside", { className: "min-w-0 max-lg:order-2" }, outline) : null,
       createElement("div", { className: REPORT_MAIN },
-        conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE, id: "report-content-heading" }, contentLabel) : null,
+        conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE, id: "report-content-heading" }, "资料与引用") : null,
         empty, body, unresolved, excerpts)));
-  const hasContent = conclusions.length > 0 || sourceExcerpts.length > 0 || Boolean(unresolved) || Boolean(empty);
-  return createElement("div", { className: REPORT_PAGE }, headerCard, preparationCard, expressionCard, hasContent ? contentCard : null);
+  return createElement("div", { className: REPORT_PAGE },
+    createElement("div", { className: REPORT_SECTION, role: "article", "aria-labelledby": "report-heading" },
+      header,
+      navigation,
+      preparationBlock,
+      expressionBlock,
+      hasContent ? contentBlock : null));
 }
 
 /* Publication provenance is audit data, not report content. It is rendered by the
@@ -275,11 +284,11 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
   })();
   const missingNotice = referencedCount === 0
     ? createElement("div", { className: REPORT_NOTICE },
-      "这次没有资料覆盖岗位要求，所以没有生成引用；这不代表你不会。",
+      "这次没有资料覆盖岗位要求，所以没有生成引用；这不代表你不会。重新准备时，系统会先自动查找并换上更匹配的资料。",
       createElement("a", {
         className: "ml-1.5 text-12 font-semibold text-action no-underline hover:underline",
-        href: sourceHref,
-      }, "补充资料"))
+        href: report.role_id ? `/research/new?roleId=${encodeURIComponent(report.role_id)}` : sourceHref,
+      }, "用匹配资料重新准备"))
     : null;
   const requirements = new Map<number, { item: PreparationReportItem; groups: Array<{ kind: PreparationReportSection["kind"]; actions: string[] }> }>();
   for (const section of preparation.sections) {
@@ -336,12 +345,12 @@ function preparationRequirementItem(
     createElement("p", { className: PREPARATION_GROUP_LABEL }, preparationOutputLabels[group.kind]),
     createElement("ol", { className: PREPARATION_ACTIONS },
       group.actions.map((action, index) => createElement("li", { key: index }, action)))));
-  const notesNode = notes.length
-    ? createElement("details", { className: "mt-3 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2" },
-      createElement("summary", null, notes.length === 1
-        ? `展开${preparationOutputLabels[notes[0].kind]}`
-        : "展开对照与提升建议"),
-      noteNodes)
+  const actionCount = checklist.length + notes.reduce((sum, group) => sum + group.actions.length, 0);
+  const contentNode = actionCount
+    ? createElement("details", { className: "mt-2 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2" },
+      createElement("summary", null, `展开准备清单与建议 · ${actionCount} 项`),
+      checklistNode,
+      ...noteNodes)
     : null;
   return createElement("div", { className: "border-b border-line-quiet py-4 last:border-b-0" },
     createElement("div", { className: PREPARATION_REQUIREMENT },
@@ -352,8 +361,7 @@ function preparationRequirementItem(
       backgroundText
         ? createElement("p", { className: "mt-1.5 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]" }, backgroundText)
         : null,
-      checklistNode,
-      notesNode));
+      contentNode));
 }
 
 /* One requirement block often shares a single source across every line. Listing

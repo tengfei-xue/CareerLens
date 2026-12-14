@@ -27,7 +27,6 @@ export default function TaskControls({ status, onRefresh, resumeAvailable = fals
     submitting.current = true;
     setBusy(true);
     const selected = choice;
-    close();
     let message: string;
     try {
       if (selected.action === "resume") await resumeResearchTask(status.id, selected.version);
@@ -44,6 +43,7 @@ export default function TaskControls({ status, onRefresh, resumeAvailable = fals
           : "操作结果暂未确认。请读取最新状态，避免重复提交。";
     }
     if (!mounted.current) return;
+    close();
     setAttempt({ version: selected.version, message });
     setBusy(false);
     submitting.current = false;

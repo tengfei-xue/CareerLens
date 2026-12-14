@@ -4,7 +4,7 @@
 services:
   worker:
     environment:
-      CR_EMBEDDING_PROVIDER: ${CR_EMBEDDING_PROVIDER:?set CR_EMBEDDING_PROVIDER (jina, siliconflow or local)}
+      CR_EMBEDDING_PROVIDER: ${CR_EMBEDDING_PROVIDER:?set CR_EMBEDDING_PROVIDER (jina or local)}
       CR_EMBEDDING_API_KEY: ${CR_EMBEDDING_API_KEY:-}
       JINA_API_KEY: ${JINA_API_KEY:-}
       CR_EMBEDDING_MODEL: ${CR_EMBEDDING_MODEL:-}

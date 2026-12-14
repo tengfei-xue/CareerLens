@@ -7,13 +7,31 @@ self-contained and must run before any application build that expects revision 0
 import json
 
 from alembic import op
-from cr_core.sources.embedding import model_config_id, siliconflow_config
+from cr_core.sources.embedding import model_config_id
 from sqlalchemy import text
 
 revision = "0071_siliconflow_embeddings"
 down_revision = "0070_pinned_java_learning_source"
 branch_labels = None
 depends_on = None
+
+# Frozen historical identity: runtime presets may change without altering this revision.
+SILICONFLOW_CONFIG = {
+    "name": "Qwen/Qwen3-Embedding-8B",
+    "provider": "siliconflow",
+    "endpoint": "https://api.siliconflow.cn/v1/embeddings",
+    "dimension": 4096,
+    "max_tokens": 2048,
+    "batch_size": 16,
+    "input_max_chars": 32_000,
+    "adapter_version": "siliconflow-openai-embeddings-v1",
+    "normalization": "provider-l2",
+    "truncation": "reject",
+    "windows": "contiguous-codepoint-bisection-v1",
+    "max_windows": 100_000,
+    "pooling": "char-weighted-window-l2-v1",
+    "prefix": "none",
+}
 
 
 def upgrade():
@@ -35,7 +53,7 @@ def upgrade():
             "(dimension=4096 AND config_json->>'dimension'='4096'))"
         )
     )
-    config = siliconflow_config()
+    config = SILICONFLOW_CONFIG
     connection.execute(
         text(
             "INSERT INTO embedding_models(workspace_id,id,dimension,config_json) "

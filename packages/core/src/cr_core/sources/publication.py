@@ -25,7 +25,12 @@ from sqlalchemy.orm import Session
 
 from cr_core.database import BASELINE_REVISION
 from cr_core.models import Chunk, Source, SourceVersion
-from cr_core.sources.embedding import EmbeddingBackend, embed_bundle, model_config_id
+from cr_core.sources.embedding import (
+    EmbeddingBackend,
+    embed_bundle,
+    model_config_id,
+    validate_dimension,
+)
 from cr_core.sources.keywords import KEYWORD_VERSION, RETRIEVAL_CONFIG, index_text
 from cr_core.sources.markdown import ChunkBundle, MarkdownChunk, load_bundle, verify_bundle
 from cr_core.sources.snapshot import Snapshot, SnapshotMetadata, SourceError, sha256
@@ -523,8 +528,11 @@ def publish_snapshot(
     tokenized = {chunk.ordinal: index_text(chunk.text) for chunk in _stored_chunks(bundle)}
     uri = _canonical_uri(snapshot)
     embedding_config = embedding.config if embedding is not None else None
-    if embedding_config is not None and embedding_config.get("dimension") != 4096:
-        raise PublicationError("embedding_configuration_mismatch")
+    if embedding_config is not None:
+        try:
+            validate_dimension(embedding_config.get("dimension"))
+        except SourceError:
+            raise PublicationError("embedding_configuration_mismatch") from None
     config_id = _config_id(
         snapshot,
         bundle,

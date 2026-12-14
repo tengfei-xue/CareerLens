@@ -989,8 +989,7 @@ class EmbeddingModel(Base):
     __table_args__ = (
         CheckConstraint("id ~ '^embedding-v1:[0-9a-f]{64}$'", name="ck_embedding_model_id"),
         CheckConstraint(
-            "(dimension=384 AND config_json->>'dimension'='384') OR "
-            "(dimension=4096 AND config_json->>'dimension'='4096')",
+            "dimension BETWEEN 1 AND 16000 AND config_json->>'dimension'=dimension::text",
             name="ck_embedding_model_dimension",
         ),
         CheckConstraint("jsonb_typeof(config_json)='object'", name="ck_embedding_model_config"),
@@ -1003,7 +1002,8 @@ class ChunkEmbedding(Base):
     chunk_id: Mapped[UUID] = mapped_column(primary_key=True)
     model_id: Mapped[str] = mapped_column(Text, primary_key=True)
     source_version_id: Mapped[UUID]
-    vector: Mapped[list[float]] = mapped_column(VECTOR(4096))
+    # Dimension-agnostic; a trigger binds each row to its model's registered dimension.
+    vector: Mapped[list[float]] = mapped_column(VECTOR())
     windows_json: Mapped[list] = mapped_column(JSONB)
     __table_args__ = (
         ForeignKeyConstraint(

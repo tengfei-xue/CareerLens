@@ -1,14 +1,15 @@
 """Embedding backends with lossless bounded input windows.
 
-The local ONNX backend remains offline and hash-pinned. The SiliconFlow backend
-uses an explicit remote API; callers choose one through a single factory.
+The local ONNX backend remains offline and hash-pinned. Remote providers share one
+OpenAI-compatible client whose provider, model, dimension, endpoint and credentials
+come from configuration; callers choose a backend through a single factory.
 """
 
 import json
 import math
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib.metadata import version
 from pathlib import Path
 from typing import Protocol
@@ -23,15 +24,57 @@ from cr_core.sources.snapshot import Snapshot, SourceError, sha256
 
 DIMENSION = 384
 MAX_TOKENS = 128
+# pgvector's hard limit for the `vector` type; the schema itself is dimension-agnostic.
+MAX_DIMENSION = 16_000
+REMOTE_TIMEOUT_SECONDS = 60.0
 
-SILICONFLOW_ENDPOINT = "https://api.siliconflow.cn/v1/embeddings"
-SILICONFLOW_MODEL = "Qwen/Qwen3-Embedding-8B"
-SILICONFLOW_DIMENSION = 4096
-SILICONFLOW_MAX_TOKENS = 2048
-SILICONFLOW_BATCH_SIZE = 16
-SILICONFLOW_TIMEOUT_SECONDS = 60.0
-SILICONFLOW_MAX_ATTEMPTS = 3
-SILICONFLOW_RETRY_DELAYS = (1.0, 2.0)
+
+@dataclass(frozen=True)
+class RemoteEmbeddingPreset:
+    """Provider defaults. Only `passage_params`/`query_params` change model identity."""
+
+    endpoint: str
+    model: str
+    dimension: int
+    max_tokens: int
+    batch_size: int
+    adapter_version: str
+    key_env: str
+    wire_params: dict = field(default_factory=dict)
+    passage_params: dict = field(default_factory=dict)
+    query_params: dict = field(default_factory=dict)
+    send_dimensions: bool = False
+    max_attempts: int = 3
+    retry_delays: tuple[float, ...] = (1.0, 2.0)
+
+
+REMOTE_PRESETS: dict[str, RemoteEmbeddingPreset] = {
+    "siliconflow": RemoteEmbeddingPreset(
+        endpoint="https://api.siliconflow.cn/v1/embeddings",
+        model="Qwen/Qwen3-Embedding-8B",
+        dimension=4096,
+        max_tokens=2048,
+        batch_size=16,
+        adapter_version="siliconflow-openai-embeddings-v1",
+        key_env="SILICONFLOW_API_KEY",
+        wire_params={"encoding_format": "float"},
+    ),
+    "jina": RemoteEmbeddingPreset(
+        endpoint="https://api.jina.ai/v1/embeddings",
+        model="jina-embeddings-v5-text-small",
+        dimension=1024,
+        max_tokens=8192,
+        batch_size=8,
+        adapter_version="jina-embeddings-v1",
+        key_env="JINA_API_KEY",
+        wire_params={"embedding_type": "float"},
+        passage_params={"task": "retrieval.passage", "normalized": True, "truncate": False},
+        query_params={"task": "retrieval.query", "normalized": True, "truncate": False},
+        send_dimensions=True,
+        max_attempts=4,
+        retry_delays=(2.0, 10.0, 30.0),
+    ),
+}
 
 
 def model_config() -> dict:
@@ -56,6 +99,12 @@ def validate_vector(value, dimension: int = DIMENSION) -> tuple[float, ...]:
         return tuple(float(x) for x in vector / norm)
     except (TypeError, ValueError, OverflowError):
         raise SourceError("invalid_embedding_vector") from None
+
+
+def validate_dimension(value) -> int:
+    if type(value) is not int or not 1 <= value <= MAX_DIMENSION:
+        raise SourceError("embedding_dimension_invalid")
+    return value
 
 
 class EmbeddingBackend(Protocol):
@@ -138,66 +187,97 @@ class LocalEmbedding:
             raise SourceError("embedding_inference_failed") from None
 
 
-def siliconflow_config() -> dict:
-    return {
-        "name": SILICONFLOW_MODEL,
-        "provider": "siliconflow",
-        "endpoint": SILICONFLOW_ENDPOINT,
-        "dimension": SILICONFLOW_DIMENSION,
-        "max_tokens": SILICONFLOW_MAX_TOKENS,
-        "batch_size": SILICONFLOW_BATCH_SIZE,
-        "input_max_chars": 32_000,
-        "adapter_version": "siliconflow-openai-embeddings-v1",
-        "normalization": "provider-l2",
-        "truncation": "reject",
-        "windows": "contiguous-codepoint-bisection-v1",
-        "max_windows": 100_000,
-        "pooling": "char-weighted-window-l2-v1",
-        "prefix": "none",
-    }
-
-
-class SiliconFlowEmbedding:
+class RemoteEmbedding:
     """Bounded OpenAI-compatible embedding client; the key stays in memory only."""
-
-    dimension = SILICONFLOW_DIMENSION
-    max_tokens = SILICONFLOW_MAX_TOKENS
 
     def __init__(
         self,
+        provider: str,
         api_key: str | None = None,
         *,
-        endpoint: str = SILICONFLOW_ENDPOINT,
-        timeout: float = SILICONFLOW_TIMEOUT_SECONDS,
-        max_attempts: int = SILICONFLOW_MAX_ATTEMPTS,
-        retry_delays: tuple[float, ...] = SILICONFLOW_RETRY_DELAYS,
+        model: str | None = None,
+        dimension: int | None = None,
+        endpoint: str | None = None,
+        proxy: str | None = None,
+        timeout: float = REMOTE_TIMEOUT_SECONDS,
+        max_attempts: int | None = None,
+        retry_delays: tuple[float, ...] | None = None,
         sleep=time.sleep,
     ):
-        key = os.environ.get("SILICONFLOW_API_KEY") if api_key is None else api_key
+        preset = REMOTE_PRESETS.get(provider)
+        if preset is None:
+            raise SourceError("embedding_provider_invalid")
+        key = (
+            api_key
+            if api_key is not None
+            else os.environ.get("CR_EMBEDDING_API_KEY") or os.environ.get(preset.key_env)
+        )
         if not key or not key.isascii() or not key.isprintable() or len(key) > 4096:
             raise SourceError("embedding_credentials_missing")
+        endpoint = endpoint or preset.endpoint
         if not endpoint.startswith("https://") or "\n" in endpoint or "\r" in endpoint:
             raise SourceError("embedding_endpoint_invalid")
+        model = model or preset.model
+        if not model.isascii() or not model.isprintable() or len(model) > 200:
+            raise SourceError("embedding_model_invalid")
+        if proxy is not None and (
+            not proxy.startswith(("http://", "https://")) or "\n" in proxy or "\r" in proxy
+        ):
+            raise SourceError("embedding_proxy_invalid")
+        max_attempts = preset.max_attempts if max_attempts is None else max_attempts
+        retry_delays = preset.retry_delays if retry_delays is None else retry_delays
         if type(max_attempts) is not int or not 1 <= max_attempts <= 5:
             raise SourceError("embedding_retry_config_invalid")
-        if not retry_delays or len(retry_delays) < max_attempts - 1:
+        if len(retry_delays) < max_attempts - 1:
             raise SourceError("embedding_retry_config_invalid")
+        self.provider = provider
+        self.model = model
+        self.dimension = validate_dimension(preset.dimension if dimension is None else dimension)
+        self.max_tokens = preset.max_tokens
+        self.batch_size = preset.batch_size
+        self._preset = preset
         self._api_key = key
         self._endpoint = endpoint
+        self._proxy = proxy
         self._timeout = timeout
         self._max_attempts = max_attempts
         self._retry_delays = retry_delays
         self._sleep = sleep
-        self._tls = None
+
+    def _request_params(self, purpose: str) -> dict:
+        preset = self._preset
+        params = dict(preset.query_params if purpose == "query" else preset.passage_params)
+        if preset.send_dimensions:
+            params["dimensions"] = self.dimension
+        return params
 
     @property
     def config(self) -> dict:
-        return {**siliconflow_config(), "endpoint": self._endpoint}
+        config = {
+            "name": self.model,
+            "provider": self.provider,
+            "endpoint": self._endpoint,
+            "dimension": self.dimension,
+            "max_tokens": self.max_tokens,
+            "batch_size": self.batch_size,
+            "input_max_chars": 32_000,
+            "adapter_version": self._preset.adapter_version,
+            "normalization": "provider-l2",
+            "truncation": "reject",
+            "windows": "contiguous-codepoint-bisection-v1",
+            "max_windows": 100_000,
+            "pooling": "char-weighted-window-l2-v1",
+            "prefix": "none",
+        }
+        passage, query = self._request_params("passage"), self._request_params("query")
+        if passage or query:
+            config.update(passage_params=passage, query_params=query)
+        return config
 
     def token_count(self, text: str) -> int:
         """Conservative upper estimate; remote APIs do not return token counts."""
         if not isinstance(text, str):
-            return SILICONFLOW_MAX_TOKENS + 1
+            return self.max_tokens + 1
         wide = sum(
             1
             for char in text
@@ -205,13 +285,14 @@ class SiliconFlowEmbedding:
         )
         return math.ceil(wide + (len(text) - wide) * 0.25)
 
-    def _post(self, inputs: list[str]) -> list[list[float]]:
-        if not 1 <= len(inputs) <= SILICONFLOW_BATCH_SIZE:
+    def _post(self, inputs: list[str], purpose: str = "passage") -> list[list[float]]:
+        if not 1 <= len(inputs) <= self.batch_size:
             raise SourceError("embedding_batch_invalid")
         payload = {
-            "model": SILICONFLOW_MODEL,
+            "model": self.model,
             "input": inputs,
-            "encoding_format": "float",
+            **self._preset.wire_params,
+            **self._request_params(purpose),
         }
         headers = {
             "Authorization": "Bearer " + self._api_key,
@@ -229,6 +310,7 @@ class SiliconFlowEmbedding:
                     timeout=self._timeout,
                     follow_redirects=False,
                     trust_env=False,
+                    proxy=self._proxy,
                 )
             except (httpx.TimeoutException, httpx.HTTPError, OSError):
                 last_error = SourceError("embedding_api_unavailable")
@@ -280,7 +362,10 @@ class SiliconFlowEmbedding:
     def embed(self, text: str) -> tuple[float, ...]:
         return self.embed_many([text])[0]
 
-    def embed_many(self, texts: list[str]) -> list[tuple[float, ...]]:
+    def embed_query(self, text: str) -> tuple[float, ...]:
+        return self.embed_many([text], purpose="query")[0]
+
+    def embed_many(self, texts: list[str], purpose: str = "passage") -> list[tuple[float, ...]]:
         if not isinstance(texts, list) or not texts:
             raise SourceError("embedding_input_too_long_or_empty")
         for text in texts:
@@ -289,9 +374,9 @@ class SiliconFlowEmbedding:
             if self.token_count(text) > self.max_tokens:
                 raise SourceError("embedding_input_too_long_or_empty")
         vectors = []
-        for start in range(0, len(texts), SILICONFLOW_BATCH_SIZE):
-            batch = texts[start : start + SILICONFLOW_BATCH_SIZE]
-            vectors.extend(self._post(batch))
+        for start in range(0, len(texts), self.batch_size):
+            batch = texts[start : start + self.batch_size]
+            vectors.extend(self._post(batch, purpose))
         return [tuple(vector) for vector in vectors]
 
 
@@ -385,7 +470,28 @@ def embed_query(query: str, backend: EmbeddingBackend) -> tuple[float, ...]:
         raise SourceError("invalid_embedding_query")
     if backend.token_count(query) > getattr(backend, "max_tokens", MAX_TOKENS):
         raise SourceError("embedding_query_too_long")
-    return validate_vector(backend.embed(query), getattr(backend, "dimension", DIMENSION))
+    # Providers with asymmetric retrieval tasks embed queries differently from passages.
+    embed = getattr(backend, "embed_query", None) or backend.embed
+    return validate_vector(embed(query), getattr(backend, "dimension", DIMENSION))
+
+
+def _optional_env(name: str) -> str | None:
+    value = os.environ.get(name, "").strip()
+    return value or None
+
+
+def remote_embedding_from_env(provider: str) -> RemoteEmbedding:
+    """Remote backend for `provider`; CR_EMBEDDING_* variables override its preset."""
+    dimension = _optional_env("CR_EMBEDDING_DIMENSION")
+    if dimension is not None and not dimension.isdigit():
+        raise SourceError("embedding_dimension_invalid")
+    return RemoteEmbedding(
+        provider,
+        model=_optional_env("CR_EMBEDDING_MODEL"),
+        dimension=int(dimension) if dimension is not None else None,
+        endpoint=_optional_env("CR_EMBEDDING_ENDPOINT"),
+        proxy=_optional_env("CR_EMBEDDING_PROXY"),
+    )
 
 
 def create_embedding_backend(
@@ -393,12 +499,14 @@ def create_embedding_backend(
 ) -> EmbeddingBackend:
     """Single provider selection used by research and both operator CLIs."""
     selected = (provider or os.environ.get("CR_EMBEDDING_PROVIDER") or "auto").strip().lower()
-    if selected not in {"auto", "siliconflow", "local"}:
+    if selected not in {"auto", "local", *REMOTE_PRESETS}:
         raise SourceError("embedding_provider_invalid")
-    if selected in {"auto", "siliconflow"} and os.environ.get("SILICONFLOW_API_KEY"):
-        return SiliconFlowEmbedding()
-    if selected == "siliconflow":
-        raise SourceError("embedding_credentials_missing")
+    if selected in REMOTE_PRESETS:
+        return remote_embedding_from_env(selected)
+    if selected == "auto":
+        for name, preset in REMOTE_PRESETS.items():
+            if os.environ.get(preset.key_env):
+                return remote_embedding_from_env(name)
     local_dir = model_dir or (
         Path(os.environ["CR_RESEARCH_MODEL_DIR"])
         if os.environ.get("CR_RESEARCH_MODEL_DIR")

@@ -243,6 +243,48 @@ export async function fetchTaskActivity(taskId: string, before?: number) {
   return parseTaskActivity(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/activity?limit=30${query}`), taskId, before);
 }
 
+export type CitationSourceGroup = {
+  file: string;
+  source_id: string;
+  source_version_id: string;
+  locator_json: Record<string, unknown>;
+  citation_count: number;
+  tasks: Array<{ task_id: string; goal: string }>;
+};
+
+export type CitationSourceSummary = {
+  items: CitationSourceGroup[];
+  reports_scanned: number;
+  reports_unreadable: number;
+  truncated: boolean;
+};
+
+export function parseCitationSources(value: unknown): CitationSourceSummary {
+  const data = record(value);
+  if (!Array.isArray(data.items) || typeof data.truncated !== "boolean") throw new Error("Invalid response");
+  const items = data.items.map((raw): CitationSourceGroup => {
+    const item = record(raw);
+    if (!string(item.file) || !item.file || !string(item.source_id) || !string(item.source_version_id) ||
+        !Array.isArray(item.tasks)) throw new Error("Invalid response");
+    const tasks = item.tasks.map((rawTask) => {
+      const task = record(rawTask);
+      if (!string(task.task_id) || !string(task.goal)) throw new Error("Invalid response");
+      return { task_id: task.task_id, goal: task.goal };
+    });
+    return { file: item.file, source_id: item.source_id, source_version_id: item.source_version_id,
+      locator_json: record(item.locator_json), citation_count: safeInteger(item.citation_count, 1), tasks };
+  });
+  return { items, reports_scanned: safeInteger(data.reports_scanned, 0),
+    reports_unreadable: safeInteger(data.reports_unreadable, 0), truncated: data.truncated };
+}
+
+export async function fetchCitationSources(roleId: string, signal?: AbortSignal): Promise<CitationSourceSummary> {
+  const query = roleId ? `?role_id=${encodeURIComponent(roleId)}` : "";
+  const timeout = AbortSignal.timeout(REPORT_TIMEOUT_MS);
+  return parseCitationSources(await request(`/v1/research-results/citation-sources${query}`,
+    { signal: signal ? AbortSignal.any([signal, timeout]) : timeout }));
+}
+
 export async function fetchResearchReport(taskId: string, signal?: AbortSignal): Promise<ResearchReport> {
   const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/report`,
     signal ? { signal: AbortSignal.any([signal, AbortSignal.timeout(REPORT_TIMEOUT_MS)]) } : undefined));

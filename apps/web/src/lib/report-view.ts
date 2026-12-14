@@ -679,7 +679,7 @@ function reviewLabel(value: string) {
   return value === "verified" ? "已核验" : value === "unverified" ? "未核验" : "未知";
 }
 
-function locatorEntries(value: Record<string, unknown>): LocatorEntry[] {
+export function locatorEntries(value: Record<string, unknown>): LocatorEntry[] {
   const entries: LocatorEntry[] = [];
   const source = isRecord(value.source) ? value.source : null;
   const path = nonEmptyString(source?.path);

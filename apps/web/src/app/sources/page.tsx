@@ -9,10 +9,8 @@ import LearningDiscovery from "../../components/sources/learning-discovery";
 import { SearchInput } from "../../components/ui/toolbar";
 import { ErrorNotice } from "../../components/ui/states";
 import { resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
-import { fetchResearchReport } from "../../lib/research-api";
-import { evidenceForClaim } from "../../lib/report-view";
-import { fetchTaskCatalog } from "../../lib/task-catalog";
-import { settleInBatches } from "../../lib/settle-in-batches";
+import { fetchCitationSources } from "../../lib/research-api";
+import { locatorEntries } from "../../lib/report-view";
 import { Button } from "../../components/ui/shadcn";
 import SourcesTabs from "../../components/sources/sources-tabs";
 
@@ -23,13 +21,9 @@ type SourceRow = {
   link: string | null;
   chunks: number;
   tasks: Array<{ taskId: string; goal: string }>;
-  claimIndexes: number[];
   sourceId: string;
   versionId: string;
 };
-
-const REPORT_CONCURRENCY = 6;
-const REPORT_SCAN_LIMIT = 12;
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
   const selection = learningSelection(use(searchParams));
@@ -39,7 +33,7 @@ export default function SourcesLibraryPage({ searchParams }: { searchParams: Pro
 function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: string; draftId: string; gap: string }) {
   const [roleScope, setRoleScope] = useState(requestedRole);
   const [rows, setRows] = useState<SourceRow[] | null>(null);
-  const [truncated, setTruncated] = useState(false);
+  const [truncatedAt, setTruncatedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
@@ -51,46 +45,28 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
     const controller = new AbortController();
     const { signal } = controller;
     setRows(null);
-    setTruncated(false);
+    setTruncatedAt(null);
     setError(null);
     async function load() {
-      const catalog = await fetchTaskCatalog({ resultsOnly: true, roleId: roleScope, signal });
+      const summary = await fetchCitationSources(roleScope, signal);
       if (signal.aborted) return;
-      const reportable = catalog.items.filter((item) => item.report_available);
-      const entries = reportable.slice(0, REPORT_SCAN_LIMIT);
-      setTruncated(catalog.next_cursor !== null || reportable.length > entries.length);
-      if (!entries.length) {
-        setRows([]);
-        return;
-      }
-      const results = await settleInBatches(entries, REPORT_CONCURRENCY,
-        (entry) => fetchResearchReport(entry.task_id, signal));
-      if (signal.aborted) return;
-      const groups = new Map<string, SourceRow>();
-      let reports = 0;
-      results.forEach((result, index) => {
-        if (result.status !== "fulfilled") return;
-        reports += 1;
-        const report = result.value;
-        const entry = entries[index]!;
-        report.body_json.claims.forEach((claim, claimIndex) => {
-          for (const { citation, locator } of evidenceForClaim(report, claim.id)) {
-            const file = locator.find((item) => item.label === "文件")?.value ?? citation.source_id;
-            const commit = locator.find((item) => item.label === "提交")?.value ?? null;
-            const link = locator.find((item) => item.label === "源码链接")?.href ?? null;
-            const key = `${file}|${citation.source_version_id}`;
-            const group = groups.get(key) ?? { key, file, commit, link, chunks: 0, tasks: [], claimIndexes: [], sourceId: citation.source_id, versionId: citation.source_version_id };
-            group.chunks += 1;
-            if (!group.tasks.some((task) => task.taskId === entry.task_id)) {
-              group.tasks.push({ taskId: entry.task_id, goal: entry.goal });
-            }
-            if (!group.claimIndexes.includes(claimIndex + 1)) group.claimIndexes.push(claimIndex + 1);
-            groups.set(key, group);
-          }
-        });
-      });
-      setError(reports === 0 ? "暂时无法读取这些报告的引用，可刷新重试。" : reports < entries.length ? "部分报告暂不可读，已显示成功读取的引用。" : null);
-      setRows([...groups.values()].sort((a, b) => b.chunks - a.chunks));
+      const { reports_scanned: scanned, reports_unreadable: unreadable } = summary;
+      setTruncatedAt(summary.truncated ? scanned + unreadable : null);
+      setError(unreadable === 0 ? null : scanned === 0
+        ? "暂时无法读取这些报告的引用，可刷新重试。" : "部分报告暂不可读，已显示成功读取的引用。");
+      setRows(summary.items.map((item) => {
+        const locator = locatorEntries(item.locator_json);
+        return {
+          key: `${item.file}|${item.source_version_id}`,
+          file: item.file,
+          commit: locator.find((entry) => entry.label === "提交")?.value ?? null,
+          link: locator.find((entry) => entry.label === "源码链接")?.href ?? null,
+          chunks: item.citation_count,
+          tasks: item.tasks.map((task) => ({ taskId: task.task_id, goal: task.goal })),
+          sourceId: item.source_id,
+          versionId: item.source_version_id,
+        };
+      }));
     }
     void load().catch(() => {
       if (signal.aborted) return;
@@ -119,7 +95,7 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
         {rows === null ? <p className="m-0 text-13 text-ink-muted" role="status">正在汇总报告引用…</p> : null}
         {rows === null ? null : error || rows.length ? <Surface labelledBy="report-sources-heading">
           <SurfaceHead id="report-sources-heading" title="报告里引用过的资料"
-            note={truncated ? `${rows.length} 个来源 · 仅汇总最近 ${REPORT_SCAN_LIMIT} 份报告` : `${rows.length} 个来源`} />
+            note={truncatedAt !== null ? `${rows.length} 个来源 · 仅汇总最近 ${truncatedAt} 份报告` : `${rows.length} 个来源`} />
           <div className="min-w-0">
           <div className="m-0 flex flex-wrap items-center gap-2 text-12 text-ink-muted">
             <p className="m-0" role="status" aria-live="polite">{notice}</p>

@@ -1,0 +1,13 @@
+# Embedding backend for the research worker. Provider, model and dimension are
+# configuration only: the database accepts any registered dimension (migration 0092).
+# Changing them registers a new embedding model; re-publish sources to index them.
+services:
+  worker:
+    environment:
+      CR_EMBEDDING_PROVIDER: ${CR_EMBEDDING_PROVIDER:?set CR_EMBEDDING_PROVIDER (jina, siliconflow or local)}
+      CR_EMBEDDING_API_KEY: ${CR_EMBEDDING_API_KEY:-}
+      JINA_API_KEY: ${JINA_API_KEY:-}
+      CR_EMBEDDING_MODEL: ${CR_EMBEDDING_MODEL:-}
+      CR_EMBEDDING_DIMENSION: ${CR_EMBEDDING_DIMENSION:-}
+      CR_EMBEDDING_ENDPOINT: ${CR_EMBEDDING_ENDPOINT:-}
+      CR_EMBEDDING_PROXY: ${CR_EMBEDDING_PROXY:-}

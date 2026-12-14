@@ -1,7 +1,7 @@
 """Embedding backends with lossless bounded input windows.
 
-The local ONNX backend remains offline and hash-pinned. Remote providers share one
-OpenAI-compatible client whose provider, model, dimension, endpoint and credentials
+The local ONNX backend remains offline and hash-pinned. The remote provider (Jina) uses
+one OpenAI-compatible client whose model, dimension, endpoint, proxy and credentials
 come from configuration; callers choose a backend through a single factory.
 """
 
@@ -27,6 +27,8 @@ MAX_TOKENS = 128
 # pgvector's hard limit for the `vector` type; the schema itself is dimension-agnostic.
 MAX_DIMENSION = 16_000
 REMOTE_TIMEOUT_SECONDS = 60.0
+DEFAULT_PROVIDER = "jina"
+LOCAL_PROVIDER = "local"
 
 
 @dataclass(frozen=True)
@@ -49,16 +51,6 @@ class RemoteEmbeddingPreset:
 
 
 REMOTE_PRESETS: dict[str, RemoteEmbeddingPreset] = {
-    "siliconflow": RemoteEmbeddingPreset(
-        endpoint="https://api.siliconflow.cn/v1/embeddings",
-        model="Qwen/Qwen3-Embedding-8B",
-        dimension=4096,
-        max_tokens=2048,
-        batch_size=16,
-        adapter_version="siliconflow-openai-embeddings-v1",
-        key_env="SILICONFLOW_API_KEY",
-        wire_params={"encoding_format": "float"},
-    ),
     "jina": RemoteEmbeddingPreset(
         endpoint="https://api.jina.ai/v1/embeddings",
         model="jina-embeddings-v5-text-small",
@@ -497,23 +489,28 @@ def remote_embedding_from_env(provider: str) -> RemoteEmbedding:
 def create_embedding_backend(
     provider: str | None = None, model_dir: Path | None = None
 ) -> EmbeddingBackend:
-    """Single provider selection used by research and both operator CLIs."""
-    selected = (provider or os.environ.get("CR_EMBEDDING_PROVIDER") or "auto").strip().lower()
-    if selected not in {"auto", "local", *REMOTE_PRESETS}:
+    """Single provider selection used by research and both operator CLIs.
+
+    An explicit provider is used as-is. Without one, an explicit `model_dir` means the
+    local model; otherwise the default remote provider is used when its key is set,
+    then `CR_RESEARCH_MODEL_DIR`, and finally `model_unavailable`.
+    """
+    configured = (provider or _optional_env("CR_EMBEDDING_PROVIDER") or "").strip().lower()
+    if configured and configured != LOCAL_PROVIDER and configured not in REMOTE_PRESETS:
         raise SourceError("embedding_provider_invalid")
-    if selected in REMOTE_PRESETS:
-        return remote_embedding_from_env(selected)
-    if selected == "auto":
-        for name, preset in REMOTE_PRESETS.items():
-            if os.environ.get(preset.key_env):
-                return remote_embedding_from_env(name)
+    if configured in REMOTE_PRESETS:
+        return remote_embedding_from_env(configured)
+    if not configured and model_dir is None:
+        preset = REMOTE_PRESETS[DEFAULT_PROVIDER]
+        if _optional_env("CR_EMBEDDING_API_KEY") or _optional_env(preset.key_env):
+            return remote_embedding_from_env(DEFAULT_PROVIDER)
     local_dir = model_dir or (
         Path(os.environ["CR_RESEARCH_MODEL_DIR"])
         if os.environ.get("CR_RESEARCH_MODEL_DIR")
         else None
     )
-    if selected in {"auto", "local"} and local_dir is not None:
+    if local_dir is not None:
         return LocalEmbedding(local_dir)
-    if selected == "local":
+    if configured == LOCAL_PROVIDER:
         raise SourceError("embedding_model_missing")
     raise SourceError("model_unavailable")

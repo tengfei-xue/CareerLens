@@ -17,7 +17,7 @@ from cr_core.research.planning import PlanContent, PlanningModel, PreparationBin
 MAX_INT = 2**63 - 1
 UInt = Annotated[int, Field(ge=0, le=MAX_INT)]
 Positive = Annotated[int, Field(ge=1, le=MAX_INT)]
-One = Annotated[int, Field(ge=1, le=1)]
+RequestLimit = Annotated[int, Field(ge=1, le=MAX_INT)]
 Sha = Annotated[str, Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")]
 UuidText = Annotated[
     str,
@@ -105,17 +105,14 @@ class ModelProcessing(PlanningModel):
             not _adapter_pair(self.payload_version, self.adapter_version)
             or (self.provider, self.model) not in _MODEL_ROUTES
             or self.endpoint_id != _MODEL_ROUTES[self.provider, self.model][0]
-            or (
-                self.provider == "zhipu"
-                and self.payload_version == "profile-report-payload-v2"
-            )
+            or (self.provider == "zhipu" and self.payload_version == "profile-report-payload-v2")
         ):
             raise ValueError("model_config_invalid")
         return self
 
 
 class ModelLimits(PlanningModel):
-    request_limit: One
+    request_limit: RequestLimit
     input_ceiling: Positive
     output_ceiling: Annotated[int, Field(ge=1, le=65536)]
     payload_bytes: Annotated[int, Field(ge=1024, le=131072)]
@@ -154,7 +151,7 @@ class ModelAuthorization(PlanningModel):
 
 
 class ModelQuota(PlanningModel):
-    request_limit: One
+    request_limit: RequestLimit
     input_token_limit: Positive
     output_token_limit: Positive
     cost_limit_micro: Positive
@@ -189,7 +186,7 @@ class ConsentConfig(PlanningModel):
     max_evidence_bytes: Annotated[int, Field(ge=1, le=16000)]
     max_total_evidence_bytes: Annotated[int, Field(ge=1, le=64000)]
     allow_network: Annotated[bool, BeforeValidator(_explicit_network_consent)]
-    max_requests: One
+    max_requests: RequestLimit
     max_input_bytes: Annotated[int, Field(ge=1, le=131072)]
     max_output_tokens: Annotated[int, Field(ge=1, le=65536)]
     payload_version: PayloadVersion
@@ -203,10 +200,7 @@ class ConsentConfig(PlanningModel):
             not _adapter_pair(self.payload_version, self.adapter_version)
             or (self.provider, self.model) not in _MODEL_ROUTES
             or self.thinking != _MODEL_ROUTES[self.provider, self.model][1]
-            or (
-                self.provider == "zhipu"
-                and self.payload_version == "profile-report-payload-v2"
-            )
+            or (self.provider == "zhipu" and self.payload_version == "profile-report-payload-v2")
             or self.data_categories != CATEGORIES
             or self.max_output_tokens != self.max_tokens
             or self.max_input_bytes != self.max_request_bytes
@@ -257,6 +251,7 @@ class ModelConsent(PlanningModel):
             or datetime.fromisoformat(self.valid_from) >= datetime.fromisoformat(self.expires_at)
             or canonical_sha256(self.pricing.ledger_price(self.limits))
             != self.pricing.pricing_sha256
+            or self.limits.request_limit > self.quota.request_limit
             or self.quota.input_token_limit < self.limits.input_ceiling
             or self.quota.output_token_limit < self.limits.output_ceiling
             or self.limits.output_ceiling > self.pricing.billing_output_ceiling
@@ -473,7 +468,7 @@ def assemble_consent(
                 "report_schema": config.report_schema,
             },
             "limits": {
-                "request_limit": 1,
+                "request_limit": quota.request_limit,
                 "input_ceiling": price["input_ceiling"],
                 "output_ceiling": config.max_tokens,
                 "payload_bytes": config.max_request_bytes,

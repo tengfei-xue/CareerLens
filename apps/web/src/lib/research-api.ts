@@ -501,7 +501,7 @@ function modelPlan(value: unknown): ModelPlan {
     throw new Error("Invalid response");
   }
   const parsedLimits = {
-    request_limit: safeInteger(limits.request_limit, 1, 1),
+    request_limit: safeInteger(limits.request_limit, 1),
     input_ceiling: safeInteger(limits.input_ceiling, 1),
     output_ceiling: safeInteger(limits.output_ceiling, 1, 65536),
     payload_bytes: safeInteger(limits.payload_bytes, 1024, 131072),
@@ -520,7 +520,7 @@ function modelPlan(value: unknown): ModelPlan {
     billing_output_ceiling: safeInteger(pricing.billing_output_ceiling, 1, 65536),
   };
   const parsedQuota = {
-    request_limit: safeInteger(quota.request_limit, 1, 1),
+    request_limit: safeInteger(quota.request_limit, 1),
     input_token_limit: safeInteger(quota.input_token_limit, 1),
     output_token_limit: safeInteger(quota.output_token_limit, 1),
     cost_limit_micro: safeInteger(quota.cost_limit_micro, 1),

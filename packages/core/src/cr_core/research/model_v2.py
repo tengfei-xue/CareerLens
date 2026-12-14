@@ -387,7 +387,7 @@ def prepare_profile_report(
         raise GenerationError("model_input_invalid", outcome="not_sent") from None
     if len(payload) > config.max_request_bytes:
         raise GenerationError("model_input_too_large", outcome="not_sent")
-    if budget.max_requests != 1 or len(payload) > budget.max_input_bytes:
+    if budget.max_requests < 1 or len(payload) > budget.max_input_bytes:
         raise GenerationError("model_budget_exceeded", outcome="not_sent")
     if config.max_tokens > budget.max_output_tokens:
         raise GenerationError("model_budget_exceeded", outcome="not_sent")

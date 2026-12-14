@@ -76,7 +76,7 @@ class GenerationConfig(Contract):
 class GenerationBudget(Contract):
     """Per-call limits, NOT a persistent token, monetary or recovery ledger."""
 
-    max_requests: int = Field(ge=0, le=1)
+    max_requests: int = Field(ge=0, le=2**63 - 1)
     max_input_bytes: int = Field(ge=0, le=131_072)
     max_output_tokens: int = Field(ge=0, le=65536)
 
@@ -525,7 +525,7 @@ def prepare_report(
     if len(payload) > config.max_request_bytes:
         raise GenerationError("model_input_too_large", outcome="not_sent")
     if (
-        budget.max_requests != 1
+        budget.max_requests < 1
         or len(payload) > budget.max_input_bytes
         or config.max_tokens > budget.max_output_tokens
     ):

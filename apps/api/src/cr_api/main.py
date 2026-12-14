@@ -112,6 +112,7 @@ from cr_core.requirement_decisions import (
 )
 from cr_core.research.activity import MAX_SEQUENCE, list_task_activity
 from cr_core.research.catalog import list_task_catalog, task_overview
+from cr_core.research.citation_summary import MAX_SUMMARY_REPORTS, summarize_report_citations
 from cr_core.research.model_plans import ModelPlanError, decide_model_plan, get_model_plan
 from cr_core.research.model_resume import get_model_publish_recovery, resume_model_publish
 from cr_core.research.plan_reader import get_research_plan
@@ -2622,6 +2623,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             date_to,
             timezone,
             results_only=True,
+        )
+
+    @app.get("/v1/research-results/citation-sources")
+    async def research_citation_sources(
+        request: Request,
+        role_id: UUID | None = None,
+        report_limit: Annotated[int, Query(ge=1, le=MAX_SUMMARY_REPORTS)] = MAX_SUMMARY_REPORTS,
+    ):
+        require_local_host(request)
+        return await run_in_threadpool(
+            summarize_report_citations,
+            engine,
+            controlled_identity(request),
+            role_id=role_id,
+            report_limit=report_limit,
         )
 
     @app.get("/v1/research-tasks/overview")

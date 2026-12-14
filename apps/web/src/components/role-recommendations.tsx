@@ -9,7 +9,7 @@ import { Callout } from "./ui/states";
 import { Button } from "./ui/shadcn";
 import { FilterSelect, SearchInput } from "./ui/toolbar";
 import SideDrawer from "./ui/overlays";
-import { discoveryPollDeadline } from "../lib/job-discovery-poll";
+import { pollDiscoveryRun, type DiscoveryPollOutcome } from "../lib/job-discovery-poll";
 import { createJobDiscovery, fetchJobDiscovery, fetchJobDiscoveryRun, fetchNowcoderComparison, fetchRoles, RoleApiError, saveNowcoderRole, type JobDiscoveryPlatform, type JobDiscoveryRun, type JobIntentSuggestion, type JobPostingRecommendation, type NowcoderComparison, type RoleRecord } from "../lib/roles-api";
 
 const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 self-start pt-0.5 text-13 max-md:justify-start max-md:pt-0";
@@ -19,6 +19,7 @@ const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start g
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 const COMMON_DIRECTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
 const DIRECTION_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+const POLL_TIMEOUT_NOTICE = "查找仍在进行，页面已停止自动等待。可稍后核对进度或刷新查看结果。";
 
 // 牛客返回的薪酬带招聘站记号（如「10-25K x14」），原样展示用户读不懂，转成中文表述。
 function formatSalary(value: string) {
@@ -177,43 +178,26 @@ export default function RoleRecommendations({
     const setRun = (run: JobDiscoveryRun) => {
       if (active) setNowcoder((current) => current ? { ...current, latest_run: run } : current);
     };
-    async function poll(runId: string) {
-      const startedAt = Date.now();
-      const first = await fetchJobDiscoveryRun(runId);
-      setRun(first);
-      if (active) setCheckedAt(new Date());
-      if (!["queued", "running"].includes(first.status)) {
-        const latest = await fetchJobDiscovery();
-        if (active) {
-          setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
-          setPendingSearch((pending) => {
-            if (pending) setNowcoderRefresh((value) => value + 1);
-            return pending;
-          });
-        }
-        return;
-      }
-      const deadline = discoveryPollDeadline(first.started_at, startedAt);
-      while (active && Date.now() < deadline) {
-        const delay = Date.now() - startedAt < 90_000 ? 3000 : 10000;
-        await new Promise((resolve) => window.setTimeout(resolve, delay));
-        if (!active) return;
-        const run = await fetchJobDiscoveryRun(runId);
-        setRun(run);
-        if (active) setCheckedAt(new Date());
-        if (!["queued", "running"].includes(run.status)) {
-          const latest = await fetchJobDiscovery();
-          if (active) {
-            setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
-            setPendingSearch((pending) => {
-              if (pending) setNowcoderRefresh((value) => value + 1);
-              return pending;
-            });
-          }
-          return;
-        }
-      }
+    async function poll(runId: string): Promise<DiscoveryPollOutcome> {
+      const outcome = await pollDiscoveryRun({
+        fetchRun: () => fetchJobDiscoveryRun(runId),
+        onRun: (run) => { setRun(run); if (active) setCheckedAt(new Date()); },
+        isActive: () => active,
+      });
+      if (outcome !== "finished") return outcome;
+      const latest = await fetchJobDiscovery();
+      if (!active) return "cancelled";
+      setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
+      setPendingSearch((pending) => {
+        if (pending) setNowcoderRefresh((value) => value + 1);
+        return pending;
+      });
+      return "finished";
     }
+    const settle = (outcome: DiscoveryPollOutcome, finishedNotice: string) => {
+      if (!active || outcome === "cancelled") return;
+      setCheckNotice(outcome === "finished" ? finishedNotice : POLL_TIMEOUT_NOTICE);
+    };
     async function load() {
       setNowcoderLoading(true);
       setNowcoderError(null);
@@ -230,7 +214,11 @@ export default function RoleRecommendations({
           // minutes, so it must not hold the loading state that disables the button.
           setNowcoderLoading(false);
           setPendingSearch(latest.query === target && latest.city === searchCity ? null : { target, city: searchCity });
-          void poll(latest.id).then(() => { if (active) setCheckNotice("进度已核对，结果已更新。"); });
+          void poll(latest.id)
+            .then((outcome) => settle(outcome, "进度已核对，结果已更新。"))
+            .catch(() => {
+              if (active) setNowcoderError("暂时无法核对牛客查找进度。已保存的岗位仍可使用，你也可以稍后重试。");
+            });
           return;
         }
         setPendingSearch(null);
@@ -248,8 +236,7 @@ export default function RoleRecommendations({
         setCheckNotice("已开始查找牛客公开岗位，完成后会自动更新结果。");
         setRun(started);
         setNowcoderLoading(false);
-        await poll(started.id);
-        if (active) setCheckNotice("查找已完成，结果已更新。");
+        settle(await poll(started.id), "查找已完成，结果已更新。");
       } catch (cause) {
         if (cause instanceof RoleApiError && cause.code === "DISCOVERY_IN_PROGRESS") {
           try {
@@ -260,7 +247,7 @@ export default function RoleRecommendations({
             if (active && platform?.latest_run && ["queued", "running"].includes(platform.latest_run.status)) {
               setNowcoderLoading(false);
               setPendingSearch(platform.latest_run.query === target && platform.latest_run.city === searchCity ? null : { target, city: searchCity });
-              await poll(platform.latest_run.id);
+              settle(await poll(platform.latest_run.id), "查找已完成，结果已更新。");
             }
             return;
           } catch { /* Show the regular status error if the active run cannot be read. */ }

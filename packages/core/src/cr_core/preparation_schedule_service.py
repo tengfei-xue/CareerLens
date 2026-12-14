@@ -151,11 +151,17 @@ def _collapse_duplicate_focus_items(items: list[StoredItem]) -> tuple[list[Store
     collapsed: list[StoredItem] = []
     dropped = 0
     for index, item in enumerate(items):
-        duplicates = groups.get(
-            (item.focus.role_id, item.focus.requirement_sha256, item.title.split(" · ")[0])
-        ) if item.focus is not None and item.status != "removed" else None
+        duplicates = (
+            groups.get(
+                (item.focus.role_id, item.focus.requirement_sha256, item.title.split(" · ")[0])
+            )
+            if item.focus is not None and item.status != "removed"
+            else None
+        )
         if duplicates and len(duplicates) > 1 and not _user_touched(item):
-            keeper = min(duplicates, key=lambda position: (not _user_touched(items[position]), position))
+            keeper = min(
+                duplicates, key=lambda position: (not _user_touched(items[position]), position)
+            )
             if keeper != index:
                 collapsed.append(item.model_copy(update={"status": "removed"}))
                 dropped += 1

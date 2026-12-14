@@ -377,9 +377,7 @@ def is_directory_excerpt(text: str) -> bool:
     listing = sum(
         1
         for line in lines
-        if _INDEX_LIST_ROW.match(line)
-        or _INDEX_TABLE_ROW.match(line)
-        or _INDEX_BADGE.match(line)
+        if _INDEX_LIST_ROW.match(line) or _INDEX_TABLE_ROW.match(line) or _INDEX_BADGE.match(line)
     )
     gloss = sum(1 for line in lines if _INDEX_GLOSS_ROW.match(line))
     if len(links) < 3 and gloss < 3:

@@ -44,8 +44,7 @@ def _model_unknown_denied(exc: DBAPIError) -> bool:
     """
     original = exc.orig
     return getattr(original, "sqlstate", None) == "42501" and (
-        getattr(getattr(original, "diag", None), "message_primary", None)
-        == "model unknown denied"
+        getattr(getattr(original, "diag", None), "message_primary", None) == "model unknown denied"
     )
 
 
@@ -903,9 +902,7 @@ def close_unrecoverable_task(
     untouched because the real cost is unknown.
     """
     with workspace_session(engine, identity) as session:
-        task = _guard_profile_owner(
-            session, identity, task_id, expected_version=expected_version
-        )
+        task = _guard_profile_owner(session, identity, task_id, expected_version=expected_version)
         if task is None or task.status != "reconciling":
             raise ResearchTaskError("task_not_closable")
         run = session.execute(
@@ -973,9 +970,7 @@ def remove_failed_task(
     deleted, so audit and cost records survive the removal.
     """
     with workspace_session(engine, identity) as session:
-        task = _guard_profile_owner(
-            session, identity, task_id, expected_version=expected_version
-        )
+        task = _guard_profile_owner(session, identity, task_id, expected_version=expected_version)
         if task is None or task.status not in {"failed", "cancelled"}:
             raise ResearchTaskError("task_not_removable")
         removed = session.execute(
@@ -2297,9 +2292,7 @@ def mark_run_finished(
                 "status": status,
                 "error": error_code,
                 "failure_detail": (
-                    json.dumps(failure_detail, separators=(",", ":"))
-                    if failure_detail
-                    else None
+                    json.dumps(failure_detail, separators=(",", ":")) if failure_detail else None
                 ),
             },
         )

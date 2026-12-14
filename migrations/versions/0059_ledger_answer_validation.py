@@ -24,7 +24,9 @@ def upgrade():
     resume = connection.scalar(
         text("SELECT pg_get_functiondef('public.cr_model_resume_ready()'::regprocedure)")
     )
-    manifest = re.search(r"RETURN (\(SELECT md5\(.*\) manifest\)) = '([0-9a-f]{32})';", resume, re.S)
+    manifest = re.search(
+        r"RETURN (\(SELECT md5\(.*\) manifest\)) = '([0-9a-f]{32})';", resume, re.S
+    )
     if manifest is None:
         raise RuntimeError("Unexpected readiness manifest")
     digest = connection.exec_driver_sql(

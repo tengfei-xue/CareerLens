@@ -393,9 +393,7 @@ def _fetch_public_document(url: str) -> str:
 class NowcoderJobAdapter:
     def __init__(self, fetcher: Fetcher | None = None, *, concurrency: int | None = None):
         self._fetcher = fetcher
-        if concurrency is not None and (
-            type(concurrency) is not int or not 1 <= concurrency <= 8
-        ):
+        if concurrency is not None and (type(concurrency) is not int or not 1 <= concurrency <= 8):
             raise ValueError("invalid discovery concurrency")
         self._concurrency = concurrency
 
@@ -467,9 +465,7 @@ class NowcoderJobAdapter:
         queue: asyncio.Queue[int] = asyncio.Queue()
         for job_id in job_ids:
             queue.put_nowait(job_id)
-        concurrency = self._concurrency or (
-            DETAIL_CONCURRENCY if self._fetcher is None else 1
-        )
+        concurrency = self._concurrency or (DETAIL_CONCURRENCY if self._fetcher is None else 1)
         pace_lock = asyncio.Lock()
         count_lock = asyncio.Lock()
         next_request_at = 0.0

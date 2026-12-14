@@ -52,8 +52,7 @@ def upgrade():
         "ON public.research_outbox_events TO cr_dispatch_reader"
     )
     op.execute(
-        "GRANT SELECT (workspace_id,id,owner_id) "
-        "ON public.research_tasks TO cr_dispatch_reader"
+        "GRANT SELECT (workspace_id,id,owner_id) ON public.research_tasks TO cr_dispatch_reader"
     )
     op.execute(
         "GRANT SELECT (workspace_id,task_id,status,lease_until) "

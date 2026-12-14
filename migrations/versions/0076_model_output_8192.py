@@ -47,9 +47,7 @@ def upgrade():
             "WHERE conrelid='public.tool_attempts'::regclass AND conname='ck_model_attempt'"
         )
     )
-    if attempt is None or not (
-        OLD_ATTEMPT in attempt or OLD_ATTEMPT_ALT in attempt
-    ):
+    if attempt is None or not (OLD_ATTEMPT in attempt or OLD_ATTEMPT_ALT in attempt):
         raise RuntimeError("Unexpected ck_model_attempt definition")
     connection.exec_driver_sql(
         "ALTER TABLE public.tool_attempts DROP CONSTRAINT ck_model_attempt",

@@ -25,9 +25,7 @@ _CEILINGS = {
         "public.cr_model_uint(limits->'output_ceiling',1,8192)",
         "public.cr_model_uint(pricing->'billing_output_ceiling',1,8192)",
     ),
-    "public.cr_model_price_valid(jsonb)": (
-        "public.cr_model_uint(value->'output_ceiling',1,8192)",
-    ),
+    "public.cr_model_price_valid(jsonb)": ("public.cr_model_uint(value->'output_ceiling',1,8192)",),
 }
 
 

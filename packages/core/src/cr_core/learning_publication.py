@@ -45,9 +45,7 @@ def reviewed_snapshot_status(engine, identity, topic):
             },
         )
     return {
-        "url": (
-            f"https://github.com/{document.repository}/blob/{document.commit}/{document.file}"
-        ),
+        "url": (f"https://github.com/{document.repository}/blob/{document.commit}/{document.file}"),
         "source_version_id": version,
     }
 

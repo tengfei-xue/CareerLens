@@ -72,7 +72,9 @@ _LEGACY_ACTION_SUFFIXES = {
         "新增一条与该 Requirement 直接相关、可回读的 Personal Fact 或澄清记录。",
     ),
 }
-_LEGACY_COLLECT_COMPLETION = "新增一条与该 Requirement 直接相关、可回读的 Personal Fact 或澄清记录。"
+_LEGACY_COLLECT_COMPLETION = (
+    "新增一条与该 Requirement 直接相关、可回读的 Personal Fact 或澄清记录。"
+)
 _LEGACY_ACTION_WHY_NOW = {
     "clarify_requirement": "JD 要求语义不明确，暂不能判断支持程度。",
     "practice_targeted_skill": "现有材料只有学习或接触记录，无法证明直接实践。",
@@ -285,24 +287,16 @@ def refresh_legacy_wording(report: DiagnosticReport) -> DiagnosticReport:
         mapped = _LEGACY_REVIEW_COPY.get(req.exclusion_reason)
         if req.decision == "excluded" and mapped is not None:
             updates["exclusion_reason"] = mapped
-        requirements[req.requirement_id] = (
-            req.model_copy(update=updates) if updates else req
-        )
+        requirements[req.requirement_id] = req.model_copy(update=updates) if updates else req
     review_updates = {}
     mapped = _LEGACY_REVIEW_COPY.get(report.review.coverage_note)
     if mapped is not None:
         review_updates["coverage_note"] = mapped
-    if any(
-        requirements[r.requirement_id] is not r for r in report.review.requirements
-    ):
+    if any(requirements[r.requirement_id] is not r for r in report.review.requirements):
         review_updates["requirements"] = tuple(
             requirements[r.requirement_id] for r in report.review.requirements
         )
-    review = (
-        report.review.model_copy(update=review_updates)
-        if review_updates
-        else report.review
-    )
+    review = report.review.model_copy(update=review_updates) if review_updates else report.review
 
     assessments = []
     explanation_by_relation = {}
@@ -314,19 +308,20 @@ def refresh_legacy_wording(report: DiagnosticReport) -> DiagnosticReport:
                 requirements[assessment.requirement_id], report.snapshot.request.facts
             )
             explanation_by_relation[assessment.relation] = expected.explanation
-            if assessment.model_copy(update={"explanation": expected.explanation, "unknowns": expected.unknowns}) == expected:
+            if (
+                assessment.model_copy(
+                    update={"explanation": expected.explanation, "unknowns": expected.unknowns}
+                )
+                == expected
+            ):
                 updates = {"explanation": expected.explanation, "unknowns": expected.unknowns}
-        elif assessment.unknowns and all(
-            item in _LEGACY_UNKNOWNS for item in assessment.unknowns
-        ):
+        elif assessment.unknowns and all(item in _LEGACY_UNKNOWNS for item in assessment.unknowns):
             expected = _assessment_for(
                 requirements[assessment.requirement_id], report.snapshot.request.facts
             )
             if assessment.model_copy(update={"unknowns": expected.unknowns}) == expected:
                 updates = {"unknowns": expected.unknowns}
-        assessments.append(
-            assessment.model_copy(update=updates) if updates else assessment
-        )
+        assessments.append(assessment.model_copy(update=updates) if updates else assessment)
     by_requirement = {a.requirement_id: a for a in assessments}
 
     actions = []
@@ -352,17 +347,10 @@ def refresh_legacy_wording(report: DiagnosticReport) -> DiagnosticReport:
         if action.why_now == _LEGACY_ACTION_WHY_NOW.get(action.action_type):
             updates["why_now"] = expected.why_now
         legacy_relation = next(
-            (
-                relation
-                for old, relation in _LEGACY_EXPLANATIONS.items()
-                if action.why_now == old
-            ),
+            (relation for old, relation in _LEGACY_EXPLANATIONS.items() if action.why_now == old),
             None,
         )
-        if (
-            legacy_relation == assessment.relation
-            and legacy_relation in explanation_by_relation
-        ):
+        if legacy_relation == assessment.relation and legacy_relation in explanation_by_relation:
             updates["why_now"] = expected.why_now
         if (
             action.action_type == "practice_targeted_skill"

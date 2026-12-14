@@ -395,9 +395,7 @@ def draft_batched_preparation_report(
     base = PreparedReport(prepared.document["goal"], prepared.references, prepared.payload)
     answers = {
         **prepared.context.self_reports,
-        **answer_batches.answers_for_focus_batches(
-            prepared.context.focus, prepared.answer_batches
-        ),
+        **answer_batches.answers_for_focus_batches(prepared.context.focus, prepared.answer_batches),
     }
     positions = {focus.line: index for index, focus in enumerate(prepared.context.focus)}
     # Restore the reviewed order before the shared validator checks exact coverage.
@@ -426,12 +424,9 @@ def draft_batched_preparation_report(
             answer = answers.get(item["requirement_line"])
             if answer is not None:
                 item["answer_status"] = answer.status
-                if (
-                    item["requirement_line"] in prepared.context.self_reports
-                    and not any(
-                        action.startswith(EXPERIENCE_ACTION) or action.startswith("你补充的经历：")
-                        for action in item["actions"]
-                    )
+                if item["requirement_line"] in prepared.context.self_reports and not any(
+                    action.startswith(EXPERIENCE_ACTION) or action.startswith("你补充的经历：")
+                    for action in item["actions"]
                 ):
                     supplement = (
                         f"{EXPERIENCE_ACTION}{answer.detail.rstrip('。')}{EXPERIENCE_ACTION_CLOSE}"

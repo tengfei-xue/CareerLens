@@ -37,13 +37,8 @@ def auth_router(
     allow_insecure_loopback: bool = False,
 ) -> APIRouter:
     web = trusted_url(web_origin, allow_insecure_loopback=allow_insecure_loopback)
-    endpoint = trusted_url(
-        authorization_endpoint, allow_insecure_loopback=allow_insecure_loopback
-    )
-    if (
-        web_origin != f"{web.scheme}://{web.netloc}"
-        or endpoint.query
-    ):
+    endpoint = trusted_url(authorization_endpoint, allow_insecure_loopback=allow_insecure_loopback)
+    if web_origin != f"{web.scheme}://{web.netloc}" or endpoint.query:
         raise ValueError("Invalid OIDC browser configuration")
 
     router = APIRouter(prefix="/auth")

@@ -478,8 +478,15 @@ def revise_model_plan(
             _fail("plan_version_conflict")
         account = _account(session, identity, account_id)
         candidate = _snapshot(
-            current.request, content, revision, account, config, quota, current.preparation,
-            current.answer_round, current.answer_batches,
+            current.request,
+            content,
+            revision,
+            account,
+            config,
+            quota,
+            current.preparation,
+            current.answer_round,
+            current.answer_batches,
         )
         if (
             current.plan.content == content
@@ -489,8 +496,15 @@ def revise_model_plan(
         if revision >= 20:
             _fail("plan_revision_limit")
         revised = _snapshot(
-            current.request, content, revision + 1, account, config, quota, current.preparation,
-            current.answer_round, current.answer_batches,
+            current.request,
+            content,
+            revision + 1,
+            account,
+            config,
+            quota,
+            current.preparation,
+            current.answer_round,
+            current.answer_batches,
         )
         digest = model_plan_digest(revised)
         session.execute(

@@ -24,9 +24,10 @@ def upgrade():
     current = connection.scalar(text("SELECT version_num FROM alembic_version"))
     if current not in {down_revision, revision}:
         raise RuntimeError("Model task retry requires the 0079 revision")
-    if current == down_revision and connection.scalar(
-        text("SELECT public.cr_model_consent_ready()")
-    ) is not True:
+    if (
+        current == down_revision
+        and connection.scalar(text("SELECT public.cr_model_consent_ready()")) is not True
+    ):
         raise RuntimeError("Model task retry requires the intact previous contract")
     connection.exec_driver_sql(
         Path(__file__).with_suffix(".sql").read_text(encoding="utf-8"),

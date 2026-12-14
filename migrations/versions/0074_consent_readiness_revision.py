@@ -22,9 +22,7 @@ def upgrade():
     )
     if consent.count(OLD) != 1 or NEW in consent:
         raise RuntimeError("Unexpected consent readiness revision marker")
-    connection.exec_driver_sql(
-        consent.replace(OLD, NEW), execution_options={"no_parameters": True}
-    )
+    connection.exec_driver_sql(consent.replace(OLD, NEW), execution_options={"no_parameters": True})
 
 
 def downgrade():

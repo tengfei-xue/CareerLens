@@ -72,9 +72,7 @@ def upgrade():
     ):
         raise RuntimeError("Zhipu provider requires the intact previous contract")
 
-    binding_anchor = (
-        "value->>'endpoint'='siliconflow-chat-completions'))"
-    )
+    binding_anchor = "value->>'endpoint'='siliconflow-chat-completions'))"
     _rebuild(
         connection,
         "public.cr_model_binding_valid(jsonb)",
@@ -141,13 +139,9 @@ def upgrade():
             "tool_operations",
             "ck_model_operation_identity",
             "(((provider)::text = 'siliconflow'::text) AND "
-            "((model)::text = 'deepseek-ai/DeepSeek-V4.1-Flash'::text) AND "
-            + _ADAPTER_ARRAY
-            + ")",
+            "((model)::text = 'deepseek-ai/DeepSeek-V4.1-Flash'::text) AND " + _ADAPTER_ARRAY + ")",
             " OR (((provider)::text = 'zhipu'::text) AND "
-            "((model)::text = 'glm-5.3-flash'::text) AND "
-            + _ADAPTER_ARRAY
-            + ")",
+            "((model)::text = 'glm-5.3-flash'::text) AND " + _ADAPTER_ARRAY + ")",
         ),
     ):
         definition = connection.scalar(

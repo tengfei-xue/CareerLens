@@ -70,8 +70,7 @@ def _repair_accounts(connection) -> int:
         try:
             connection.execute(
                 text(
-                    "SELECT set_config('cr.workspace_id',:w,true),"
-                    "set_config('cr.actor_id',:a,true)"
+                    "SELECT set_config('cr.workspace_id',:w,true),set_config('cr.actor_id',:a,true)"
                 ),
                 {"w": str(workspace_id), "a": str(actor_id)},
             )
@@ -96,9 +95,7 @@ def upgrade():
         raise RuntimeError("Unknown-outcome repair requires the intact previous contract")
 
     unknown = _function(connection, "public.cr_model_unknown_operation(uuid,text,integer,text)")
-    unknown = _replace_once(
-        unknown, ACCOUNT_BLOCK, "", "unknown operation account block"
-    )
+    unknown = _replace_once(unknown, ACCOUNT_BLOCK, "", "unknown operation account block")
     connection.exec_driver_sql(unknown, execution_options={"no_parameters": True})
 
     guard = _function(connection, "public.cr_model_history_guard()")

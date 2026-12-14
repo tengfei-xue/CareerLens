@@ -251,8 +251,7 @@ def reconcile_expired_started_operation(
             return None
         session.execute(
             text(
-                "SELECT cr_model_unknown_operation(:operation,:owner,:fence,"
-                "'model_result_unknown')"
+                "SELECT cr_model_unknown_operation(:operation,:owner,:fence,'model_result_unknown')"
             ),
             {
                 "operation": operation_id,
@@ -526,14 +525,10 @@ async def execute_v2_once(
             )
             draft = draft_batched_preparation_report(prepared_report, result, restore_quote)
         elif type(prepared_report) is PreparedAnsweredReport:
-            result = decode_preparation_report(
-                body, generation_config, section_kinds=section_kinds
-            )
+            result = decode_preparation_report(body, generation_config, section_kinds=section_kinds)
             draft = draft_answered_report(prepared_report, result, restore_quote)
         elif type(prepared_report) is PreparedPreparationReport:
-            result = decode_preparation_report(
-                body, generation_config, section_kinds=section_kinds
-            )
+            result = decode_preparation_report(body, generation_config, section_kinds=section_kinds)
             draft = draft_preparation_report(prepared_report, result, restore_quote)
         elif type(prepared_report) is PreparedProfileReport:
             result = decode_profile_report(body, generation_config)

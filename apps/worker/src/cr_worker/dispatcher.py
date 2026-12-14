@@ -140,9 +140,7 @@ def run_dispatch_loop(
                 # Older builds could fail a task before its STARTED operation was
                 # classified, leaving a hold no worker can settle. Converge those
                 # rows to UNKNOWN with the same restricted writer.
-                classify_abandoned_started_operations(
-                    engine, identity, limit=RECOVERY_SCAN_LIMIT
-                )
+                classify_abandoned_started_operations(engine, identity, limit=RECOVERY_SCAN_LIMIT)
                 # A reconciling run whose model result is UNKNOWN and which has
                 # no publication can never produce a report. Sweep it here so a
                 # failed model call ends the task instead of blocking the task
@@ -158,9 +156,7 @@ def run_dispatch_loop(
                         identity.workspace_id,
                         closed,
                     )
-                retired = close_orphaned_initial_outbox(
-                    engine, identity, limit=RECOVERY_SCAN_LIMIT
-                )
+                retired = close_orphaned_initial_outbox(engine, identity, limit=RECOVERY_SCAN_LIMIT)
                 if retired:
                     logger.info(
                         "orphaned_initial_outbox_retired workspace=%s count=%s",

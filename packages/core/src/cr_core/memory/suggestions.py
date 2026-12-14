@@ -39,11 +39,15 @@ def _without_repeated_title(title, description):
     normalized_title = re.sub(r"\s+", " ", title).strip()
     if not normalized_title or not normalized_first.startswith(normalized_title):
         return description
-    remainder = normalized_first[len(normalized_title):].strip(" -–—|｜·:：")
+    remainder = normalized_first[len(normalized_title) :].strip(" -–—|｜·:：")
     if not remainder:
         return rest.strip()
-    if re.fullmatch(r"(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?\s*(?:至|到|[-–—~～])\s*"
-                    r"(?:(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?|至今|现在|present|now)", remainder, re.I):
+    if re.fullmatch(
+        r"(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?\s*(?:至|到|[-–—~～])\s*"
+        r"(?:(?:19|20)\d{2}[./年-]\d{1,2}(?:月)?|至今|现在|present|now)",
+        remainder,
+        re.I,
+    ):
         return rest.strip()
     return "\n".join(part for part in (remainder, rest) if part).strip()
 
@@ -105,7 +109,8 @@ def _statements(content):
                 continue
             raw_title = _nonblank(entry.get("title"))
             organization, title = (
-                _split_legacy_education(entry) if key == "learning"
+                _split_legacy_education(entry)
+                if key == "learning"
                 else (_nonblank(entry.get("organization")), raw_title)
             )
             description = _nonblank(entry.get("description"))
@@ -116,10 +121,16 @@ def _statements(content):
                     )
                 else:
                     description = _without_repeated_title(raw_title, description)
-                heading = f"{title}（{organization}）" if key == "learning" and organization else title
-                yield source, (
-                    f"{label}：{heading}。{description}" if description
-                    else f"{label}：{heading}"
+                heading = (
+                    f"{title}（{organization}）" if key == "learning" and organization else title
+                )
+                yield (
+                    source,
+                    (
+                        f"{label}：{heading}。{description}"
+                        if description
+                        else f"{label}：{heading}"
+                    ),
                 )
 
 

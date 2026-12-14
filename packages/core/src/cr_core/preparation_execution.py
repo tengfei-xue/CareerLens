@@ -77,7 +77,11 @@ def _select_sources(session, identity, role, *, allow_fallback=False):
     # candidate, ordered by where it was named.
     candidate_patterns = [
         *[p for p in topic_patterns if p.search(role["title"])],
-        *[p for p in topic_patterns if not p.search(role["title"]) and p.search(role["description"])],
+        *[
+            p
+            for p in topic_patterns
+            if not p.search(role["title"]) and p.search(role["description"])
+        ],
     ]
     reviewed = [
         document

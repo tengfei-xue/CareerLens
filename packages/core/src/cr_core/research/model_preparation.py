@@ -125,9 +125,7 @@ _TECHNOLOGY_NAMES = (
     "Elasticsearch",
     "MongoDB",
 )
-_TOPIC_TERMS = frozenset(
-    term for name in (*TOPICS, *_TECHNOLOGY_NAMES) for term in tokenize(name)
-)
+_TOPIC_TERMS = frozenset(term for name in (*TOPICS, *_TECHNOLOGY_NAMES) for term in tokenize(name))
 
 # Requirement wording that states how well a skill is known, not what the skill is.
 # Keeping them out of the term set lets a requirement such as "熟悉 Redis" be

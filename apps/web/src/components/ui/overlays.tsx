@@ -38,7 +38,7 @@ export default function SideDrawer({
           )}
         />
         <DialogPrimitive.Content
-          aria-labelledby={labelledBy}
+          {...(labelledBy ? { "aria-labelledby": labelledBy } : {})}
           className={cn(
             "fixed inset-y-0 right-0 z-31 flex w-full flex-col bg-paper shadow-drawer outline-none",
             wide ? "max-w-[900px]" : "max-w-[520px]",
@@ -54,7 +54,7 @@ export default function SideDrawer({
         >
           <SheetHeader className="flex-row items-start justify-between gap-4 border-b border-line-quiet pr-4 pb-4">
             <div className="min-w-0">
-              <SheetTitle id={labelledBy} className="text-16 leading-tight">
+              <SheetTitle {...(labelledBy ? { id: labelledBy } : {})} className="text-16 leading-tight">
                 {title}
               </SheetTitle>
               {caption ? (

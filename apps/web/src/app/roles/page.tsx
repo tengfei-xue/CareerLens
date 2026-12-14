@@ -257,6 +257,8 @@ function RolesWorkspace() {
         JOB_DETAILS_NOT_FOUND: "未找到完整职位信息，页面可能需要登录或无法公开读取。",
         MULTIPLE_JOBS_FOUND: "此页面包含多个岗位，请复制单个职位的详情链接。",
         JOB_DETAILS_TOO_LONG: "职位内容超出导入上限，请手动整理岗位要求。",
+        ROLE_PARSE_RATE_LIMITED: "读取岗位链接过于频繁，请稍后再试。",
+        ROLE_PARSE_RATE_LIMIT_UNAVAILABLE: "岗位链接读取服务暂时不可用。",
       };
       const reason = cause instanceof RoleApiError && cause.code ? reasons[cause.code] : null;
       setError((reason ?? "暂时无法读取该招聘页面。") + "链接和已有内容已保留，你可以手动填写继续。");

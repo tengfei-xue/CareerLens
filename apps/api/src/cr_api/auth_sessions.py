@@ -11,6 +11,8 @@ from uuid import UUID
 from cr_core.tenancy import WorkspaceContext
 from redis.asyncio import Redis
 
+from cr_api.rate_limit import RateLimitExceeded, enforce_sliding_window, hashed_key
+
 LOGIN_TTL_SECONDS = 600
 SESSION_TTL_SECONDS = 28800
 LOGIN_RATE_LIMIT = 20
@@ -21,23 +23,6 @@ local value = redis.call('GET', KEYS[1])
 if value then redis.call('DEL', KEYS[1]) end
 return value
 """
-_LOGIN_RATE_LIMIT = """
-local now_parts = redis.call('TIME')
-local now_ms = (tonumber(now_parts[1]) * 1000) + math.floor(tonumber(now_parts[2]) / 1000)
-local window_ms = tonumber(ARGV[1])
-local limit = tonumber(ARGV[2])
-redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now_ms - window_ms)
-local count = redis.call('ZCARD', KEYS[1])
-if count >= limit then
-  local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
-  local retry_ms = tonumber(oldest[2]) + window_ms - now_ms
-  if retry_ms < 1 then retry_ms = 1 end
-  return {0, retry_ms}
-end
-redis.call('ZADD', KEYS[1], now_ms, ARGV[3])
-redis.call('PEXPIRE', KEYS[1], window_ms)
-return {1, 0}
-"""
 
 
 def _key(kind: str, token: str) -> str:
@@ -45,8 +30,7 @@ def _key(kind: str, token: str) -> str:
 
 
 def _login_rate_key(client_host: str) -> str:
-    digest = sha256(client_host.encode()).hexdigest()
-    return f"cr:auth:login-rate:{digest}"
+    return hashed_key("cr:auth:login-rate", client_host)
 
 
 @dataclass(frozen=True)
@@ -56,10 +40,8 @@ class LoginAttempt:
     nonce: str = field(repr=False)
 
 
-class LoginRateLimitExceeded(Exception):
-    def __init__(self, retry_after: int):
-        super().__init__("Login rate limit exceeded")
-        self.retry_after = retry_after
+class LoginRateLimitExceeded(RateLimitExceeded):
+    """Login attempts from one client exceeded the sliding window."""
 
 
 class AuthSessions:
@@ -67,18 +49,15 @@ class AuthSessions:
         self.redis = redis
 
     async def begin_login(self, client_host: str) -> LoginAttempt:
-        result = await self.redis.eval(
-            _LOGIN_RATE_LIMIT,
-            1,
-            _login_rate_key(client_host),
-            LOGIN_RATE_WINDOW_SECONDS * 1000,
-            LOGIN_RATE_LIMIT,
-            token_urlsafe(16),
-        )
-        allowed, retry_after_ms = result
-        if int(allowed) != 1:
-            retry_after = max(1, (int(retry_after_ms) + 999) // 1000)
-            raise LoginRateLimitExceeded(retry_after)
+        try:
+            await enforce_sliding_window(
+                self.redis,
+                _login_rate_key(client_host),
+                LOGIN_RATE_LIMIT,
+                LOGIN_RATE_WINDOW_SECONDS,
+            )
+        except RateLimitExceeded as exceeded:
+            raise LoginRateLimitExceeded(exceeded.retry_after) from None
 
         attempt = LoginAttempt(token_urlsafe(32), token_urlsafe(32), token_urlsafe(32))
         stored = await self.redis.set(

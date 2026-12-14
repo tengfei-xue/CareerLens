@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     research_workspace_id: str | None = None
     research_actor_id: str | None = None
     preparation_model_policy_file: str | None = None
+    role_parse_rate_limit: int = Field(default=10, ge=1, le=1000)
+    role_parse_rate_window_seconds: int = Field(default=60, ge=1, le=3600)
 
 
 @lru_cache

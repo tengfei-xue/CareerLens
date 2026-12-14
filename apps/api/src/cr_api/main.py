@@ -216,6 +216,7 @@ from cr_api.diagnostic_routes import (
 )
 from cr_api.model_provisioning import ensure_local_model_authorization
 from cr_api.oidc import OIDCProvider
+from cr_api.rate_limit import RateLimitExceeded, enforce_sliding_window, hashed_key
 
 logger = logging.getLogger("cr.api")
 
@@ -454,14 +455,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.memory_api_enabled
         else None
     )
+    app_redis = AsyncRedis.from_url(
+        settings.redis_url.get_secret_value(),
+        socket_connect_timeout=2,
+        socket_timeout=2,
+        retry=Retry(NoBackoff(), 0),
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         try:
             yield
         finally:
+            await app_redis.aclose()
             if oidc_enabled:
-                await auth_redis.aclose()
                 await oidc_client.aclose()
             engine.dispose()
             if memory_engine is not None:
@@ -481,13 +488,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         candidates = tuple(WorkspaceContext(*pair) for pair in settings.oidc_memberships)
         if len(set(candidates)) != len(candidates):
             raise ValueError("OIDC memberships must be unique")
-        auth_redis = AsyncRedis.from_url(
-            settings.redis_url.get_secret_value(),
-            socket_connect_timeout=2,
-            socket_timeout=2,
-            retry=Retry(NoBackoff(), 0),
-        )
-        sessions = AuthSessions(auth_redis)
+        sessions = AuthSessions(app_redis)
         oidc_client = httpx.AsyncClient(trust_env=False)
 
         async def resolve_identity(subject):
@@ -2117,7 +2118,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        controlled_identity(request)
+        identity = controlled_identity(request)
+        try:
+            await enforce_sliding_window(
+                app_redis,
+                hashed_key("cr:roles:parse-rate", f"{identity.workspace_id}:{identity.actor_id}"),
+                settings.role_parse_rate_limit,
+                settings.role_parse_rate_window_seconds,
+            )
+        except RateLimitExceeded as exceeded:
+            response = error(request, 429, "ROLE_PARSE_RATE_LIMITED", "Retry job parsing later")
+            response.headers["Retry-After"] = str(exceeded.retry_after)
+            return response
+        except RedisError:
+            return error(
+                request, 503, "ROLE_PARSE_RATE_LIMIT_UNAVAILABLE", "Job parsing is unavailable"
+            )
         return await run_in_threadpool(parse_role_url, payload.url)
 
     @app.get("/v1/roles/{role_id}")

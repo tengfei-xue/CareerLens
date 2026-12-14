@@ -2117,6 +2117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
+        controlled_identity(request)
         return await run_in_threadpool(parse_role_url, payload.url)
 
     @app.get("/v1/roles/{role_id}")

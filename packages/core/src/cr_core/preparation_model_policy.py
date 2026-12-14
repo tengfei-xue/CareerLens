@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 from cr_core.config import Settings
 from cr_core.research.model_planning import ConsentConfig, ModelQuota
 from cr_core.research.model_plans import ModelPlanError
+from cr_core.research.model_providers import active_route
 from cr_core.research.preparation_adapter import ADAPTER_VERSION, preparation_artifact_hashes
 from cr_core.research.preparation_answer_adapter import ADAPTER_VERSION as ANSWER_ADAPTER_VERSION
 from cr_core.research.preparation_answer_adapter import answer_artifact_hashes
@@ -90,7 +91,8 @@ def load_preparation_model_policy(
             if len(content) > _MAX_SINGLE_POLICY_BYTES:
                 raise ValueError("policy_too_large")
             policy = loaded
-        if policy.config.provider != "zhipu":
+        active = active_route(settings.chat_model_provider)
+        if (policy.config.provider, policy.config.model) != (active.provider, active.model):
             raise ValueError("policy_provider_retired")
         artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)
         if artifact_hashes is None:

@@ -12,6 +12,7 @@ from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 from cr_core.research.answer_batches import PreparationAnswerBatch, validate_answer_batches
 from cr_core.research.answer_round import PreparationAnswerRound
 from cr_core.research.ledger_json import canonical_bytes, canonical_sha256
+from cr_core.research.model_providers import ENDPOINT_IDS, MODELS, PROVIDERS, route_for
 from cr_core.research.planning import PlanContent, PlanningModel, PreparationBinding, ProfileInput
 
 MAX_INT = 2**63 - 1
@@ -28,13 +29,18 @@ UuidText = Annotated[
     ),
 ]
 CATEGORIES = ["profile_facts", "job_description", "research_questions", "sealed_source_evidence"]
-ModelProvider = Literal["deepseek", "zhipu"]
-ModelName = Literal["deepseek-flash", "glm-5.3-flash"]
-ModelEndpoint = Literal["deepseek-beta-chat-completions", "zhipu-paas-chat-completions"]
-_MODEL_ROUTES = {
-    ("deepseek", "deepseek-flash"): ("deepseek-beta-chat-completions", "disabled"),
-    ("zhipu", "glm-5.3-flash"): ("zhipu-paas-chat-completions", "medium"),
-}
+ModelProvider = Literal[PROVIDERS]  # type: ignore[valid-type]
+ModelName = Literal[MODELS]  # type: ignore[valid-type]
+ModelEndpoint = Literal[ENDPOINT_IDS]  # type: ignore[valid-type]
+
+
+def _route_invalid(provider: str, model: str, payload_version: str) -> bool:
+    route = route_for(provider, model)
+    return route is None or (
+        route.preparation_only and payload_version == "profile-report-payload-v2"
+    )
+
+
 PayloadVersion = Literal[
     "profile-report-payload-v2",
     "preparation-report-payload-v3",
@@ -103,9 +109,8 @@ class ModelProcessing(PlanningModel):
     def check_adapter_pair(self):
         if (
             not _adapter_pair(self.payload_version, self.adapter_version)
-            or (self.provider, self.model) not in _MODEL_ROUTES
-            or self.endpoint_id != _MODEL_ROUTES[self.provider, self.model][0]
-            or (self.provider == "zhipu" and self.payload_version == "profile-report-payload-v2")
+            or _route_invalid(self.provider, self.model, self.payload_version)
+            or self.endpoint_id != route_for(self.provider, self.model).endpoint_id
         ):
             raise ValueError("model_config_invalid")
         return self
@@ -198,9 +203,8 @@ class ConsentConfig(PlanningModel):
     def check_limits(self):
         if (
             not _adapter_pair(self.payload_version, self.adapter_version)
-            or (self.provider, self.model) not in _MODEL_ROUTES
-            or self.thinking != _MODEL_ROUTES[self.provider, self.model][1]
-            or (self.provider == "zhipu" and self.payload_version == "profile-report-payload-v2")
+            or _route_invalid(self.provider, self.model, self.payload_version)
+            or self.thinking != route_for(self.provider, self.model).thinking
             or self.data_categories != CATEGORIES
             or self.max_output_tokens != self.max_tokens
             or self.max_input_bytes != self.max_request_bytes
@@ -212,7 +216,7 @@ class ConsentConfig(PlanningModel):
 
     @property
     def endpoint_id(self) -> str:
-        return _MODEL_ROUTES[self.provider, self.model][0]
+        return route_for(self.provider, self.model).endpoint_id
 
 
 def reserved_cost(input_tokens: int, output_tokens: int, price: ModelPrice) -> int:
@@ -394,7 +398,7 @@ class _AuthorizationIdentity(PlanningModel):
 
     @model_validator(mode="after")
     def check_window(self):
-        if (self.provider, self.model) not in _MODEL_ROUTES:
+        if route_for(self.provider, self.model) is None:
             raise ValueError("model_authorization_invalid")
         if self.valid_from >= self.expires_at:
             raise ValueError("model_time_invalid")

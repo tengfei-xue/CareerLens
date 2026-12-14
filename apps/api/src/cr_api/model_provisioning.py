@@ -20,6 +20,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from cr_core.config import Settings
+from cr_core.research.model_providers import active_route
 from cr_core.tenancy import WorkspaceContext
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
@@ -27,8 +28,6 @@ from sqlalchemy.engine import make_url
 LOGGER = logging.getLogger(__name__)
 
 SCHEMA_VERSION = "preparation-model-registry-v1"
-_PROVIDER = "zhipu"
-_MODEL = "glm-5.3-flash"
 _LOCK = threading.Lock()
 
 
@@ -56,7 +55,7 @@ def _has_binding(registry: dict[str, Any], identity: WorkspaceContext) -> bool:
     )
 
 
-def _template_entries(registry: dict[str, Any]) -> list[dict[str, Any]]:
+def _template_entries(registry: dict[str, Any], provider: str, model: str) -> list[dict[str, Any]]:
     entries = []
     for entry in registry.get("entries", []):
         if not isinstance(entry, dict):
@@ -66,16 +65,16 @@ def _template_entries(registry: dict[str, Any]) -> list[dict[str, Any]]:
         if (
             isinstance(policy, dict)
             and isinstance(config, dict)
-            and config.get("provider") == _PROVIDER
-            and config.get("model") == _MODEL
+            and config.get("provider") == provider
+            and config.get("model") == model
             and policy.get("account_id")
         ):
             entries.append(entry)
     return entries
 
 
-def _template_entry(registry: dict[str, Any]) -> dict[str, Any] | None:
-    entries = _template_entries(registry)
+def _template_entry(registry: dict[str, Any], provider: str, model: str) -> dict[str, Any] | None:
+    entries = _template_entries(registry, provider, model)
     return entries[0] if entries else None
 
 
@@ -165,11 +164,16 @@ def ensure_local_model_authorization(settings: Settings, identity: WorkspaceCont
     if not settings.preparation_model_policy_file:
         return
     path = Path(settings.preparation_model_policy_file)
+    try:
+        route = active_route(settings.chat_model_provider)
+    except ValueError:
+        LOGGER.warning("local model authorization skipped: chat model provider invalid")
+        return
     with _LOCK:
         registry = _read_registry(path)
         if registry is None or _has_binding(registry, identity):
             return
-        templates = _template_entries(registry)
+        templates = _template_entries(registry, route.provider, route.model)
         if not templates:
             return
         account_id = None

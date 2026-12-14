@@ -1,4 +1,4 @@
-"""Single explicit DeepSeek HTTP request; imports never access keys or network."""
+"""Single explicit chat-model HTTP request; imports never access keys or network."""
 
 from __future__ import annotations
 
@@ -8,21 +8,17 @@ import ssl
 
 import httpx
 
-from cr_core.research.generation import (
-    DEEPSEEK_ENDPOINT,
-    ZHIPU_MODEL,
-    GenerationConfig,
-    GenerationError,
-)
+from cr_core.research.generation import GenerationConfig, GenerationError
+from cr_core.research.model_providers import route_for_model
 
-ZHIPU_ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
 logger = logging.getLogger(__name__)
 
 
 def _route(model: str) -> tuple[str, str]:
-    if model == ZHIPU_MODEL:
-        return "zhipu", ZHIPU_ENDPOINT
-    return "deepseek", DEEPSEEK_ENDPOINT
+    route = route_for_model(model)
+    if route is None:
+        raise GenerationError("model_config_invalid", outcome="not_sent")
+    return route.provider, route.url
 
 
 class DeepSeekHTTPTransport:

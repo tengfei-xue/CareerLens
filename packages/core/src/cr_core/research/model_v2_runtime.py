@@ -29,6 +29,7 @@ from cr_core.research.ledger_coordinator import (
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_inspection import existing_unknown_operation
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, model_plan_digest
+from cr_core.research.model_providers import route_for_provider
 from cr_core.research.model_v2 import (
     ADAPTER_VERSION as PROFILE_ADAPTER,
 )
@@ -115,9 +116,10 @@ def _snapshot(lease: RunLease) -> ModelPlanSnapshot:
 
 def _model_api_key(provider: str) -> SecretStr | None:
     # Historical bindings remain readable, but cannot authorize a new request.
-    if provider != "zhipu":
+    route = route_for_provider(provider)
+    if route is None or route.key_env is None:
         return None
-    value = os.environ.get("ZHIPU_API_KEY")
+    value = os.environ.get(route.key_env)
     if not value:
         return None
     return SecretStr(value)

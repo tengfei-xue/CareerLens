@@ -16,13 +16,12 @@ from annotated_types import MinLen
 from pydantic import BaseModel, Field, SecretStr, ValidationError, model_validator
 from pydantic.fields import FieldInfo
 
+from cr_core.research.model_providers import MODELS, route_for_model
 from cr_core.research.report import ReportDraft, ReportError, ReportPayload, VerifiedClaim
 from cr_core.sources.retrieval import EvidenceReference
 from cr_core.sources.snapshot import Contract
 
-DEEPSEEK_ENDPOINT = "https://api.deepseek.com/beta/chat/completions"
 MODEL = "deepseek-flash"
-ZHIPU_MODEL = "glm-5.3-flash"
 TOOL_NAME = "submit_research_report"
 ADAPTER = "deepseek-strict-report-v1"
 
@@ -48,7 +47,7 @@ class GenerationConfig(Contract):
     # Only the real HTTP transport uses these. Construction never reads a key.
     allow_network: bool = False
     api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
-    model: Literal["deepseek-flash", "glm-5.3-flash"] = MODEL
+    model: Literal[MODELS] = MODEL  # type: ignore[valid-type]
     max_tokens: int = Field(default=2048, ge=1, le=65536)
     max_request_bytes: int = Field(default=65_536, ge=1024, le=131_072)
     max_response_bytes: int = Field(default=262_144, ge=1024, le=262_144)
@@ -62,14 +61,12 @@ class GenerationConfig(Contract):
     total_timeout: float = Field(default=30.0, gt=0, le=600)
 
     def tool_options(self) -> dict:
-        if self.model == ZHIPU_MODEL:
-            return {
-                "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
-                "thinking": {"type": "enabled"},
-            }
+        route = route_for_model(self.model)
+        if route is None:
+            raise GenerationError("model_config_invalid", outcome="not_sent")
         return {
             "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
-            "thinking": {"type": "disabled"},
+            "thinking": route.wire_thinking,
         }
 
 

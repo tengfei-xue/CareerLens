@@ -23,7 +23,7 @@ from cr_core.requirement_decisions import decision_overlay
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, ModelQuota
 from cr_core.research.model_plans import _create_model_plan_in_session
 from cr_core.research.model_plans import _row as model_plan_row
-from cr_core.research.model_plans import _view as model_plan_view
+from cr_core.research.model_plans import _view_with_coverage as model_plan_view
 from cr_core.research.planning import (
     PlanBudget,
     PlanRevision,
@@ -347,8 +347,10 @@ def convert_preparation_plan(
                 or snapshot.preparation.draft_digest != digest
             ):
                 raise PreparationPlanError("preparation_plan_conflict")
-            view = model_plan_view if is_model else plan_view
-            return view({**current, "task_id": task_id}, snapshot)
+            replayed = {**current, "task_id": task_id}
+            if is_model:
+                return model_plan_view(session, identity, replayed, snapshot)
+            return plan_view(replayed, snapshot)
 
         params = {"w": identity.workspace_id, "a": identity.actor_id, "role": row["role_id"]}
         role = (

@@ -12,6 +12,7 @@ import {
   type ModelAuthorization,
   type ModelAuthorizationStatus,
 } from "../../lib/model-authorizations-api";
+import { providerLabel } from "../../lib/model-providers";
 import { ConfirmDialog } from "../ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import StatusLabel, { type StatusTone } from "../ui/status";
@@ -23,11 +24,6 @@ const STATUS_VIEW: Record<ModelAuthorizationStatus, { label: string; tone: Statu
   processed: { label: "已处理", tone: "blue", note: "服务端记录显示相关模型处理已完成。" },
   possibly_sent: { label: "可能已发送", tone: "amber", note: "请求可能已发送，服务端结果尚未确认。" },
   withdrawn: { label: "已撤回", tone: "gray", note: "授权已撤回，尚未开始的待处理模型请求已停止。" },
-};
-
-const PROVIDER_LABELS: Record<string, string> = {
-  deepseek: "DeepSeek",
-  zhipu: "智谱",
 };
 
 const PURPOSE_LABELS: Record<string, string> = {
@@ -239,7 +235,7 @@ export default function PrivacyAuthorizationList() {
       {groups.map((group) => <li className="border-t border-line-quiet py-5 first:border-t-0 first:pt-1" key={group.key}>
         <div className="flex items-start justify-between gap-4 max-[720px]:flex-col max-[720px]:items-stretch">
           <div className="min-w-0">
-            <h3 className="m-0 [overflow-wrap:anywhere] text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">{PROVIDER_LABELS[group.provider] ?? group.provider} · {group.model}</h3>
+            <h3 className="m-0 [overflow-wrap:anywhere] text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">{providerLabel(group.provider)} · {group.model}</h3>
             <p className="mt-1 mb-0 text-13 leading-(--line-prose) text-ink-secondary">{PURPOSE_LABELS[group.purpose] ?? group.purpose}</p>
           </div>
           <div className="flex flex-none items-center gap-3">

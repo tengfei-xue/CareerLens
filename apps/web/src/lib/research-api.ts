@@ -5,6 +5,7 @@ import { parseTaskActivity } from "./task-activity.ts";
 import { parsePreparationReport, type PreparationReport } from "./preparation-report.ts";
 import { parseModelRecovery, parseRecoveryAttempt, parseRecoveryReceipt, type ModelRecoveryAttempt } from "./model-recovery.ts";
 import { parseInterviewExpressions, type InterviewExpressions } from "./interview-expressions.ts";
+import { modelRoute, type ModelRoute } from "./model-providers.ts";
 
 
 export class ApiError extends Error {
@@ -366,9 +367,6 @@ export async function fetchCitationSource(
 }
 
 export type ModelPlanLookupStatus = "pending_confirmation" | "confirmed" | "rejected";
-type ModelRoute =
-  | { provider: "deepseek"; model: "deepseek-flash"; endpoint_id: "deepseek-beta-chat-completions" }
-  | { provider: "zhipu"; model: "glm-5.3-flash"; endpoint_id: "zhipu-paas-chat-completions" };
 
 export type ModelPlanConsent = {
   consent_version: "model-consent-v1";
@@ -519,15 +517,8 @@ function modelPlan(value: unknown): ModelPlan {
   }
   const revision = safeInteger(d.revision, 1, 20);
   const planStatus = modelPlanStatus(d.plan_status);
-  const { provider, model, endpoint_id } = processing;
-  let route: ModelRoute;
-  if (provider === "deepseek" && model === "deepseek-flash" && endpoint_id === "deepseek-beta-chat-completions") {
-    route = { provider, model, endpoint_id };
-  } else if (provider === "zhipu" && model === "glm-5.3-flash" && endpoint_id === "zhipu-paas-chat-completions") {
-    route = { provider, model, endpoint_id };
-  } else {
-    throw new Error("Invalid response");
-  }
+  const route = modelRoute(processing.provider, processing.model, processing.endpoint_id);
+  if (!route) throw new Error("Invalid response");
   if (certificateString(consent.consent_version) !== "model-consent-v1" ||
       certificateString(consent.purpose) !== "bounded_job_report" ||
       !Array.isArray(consent.data_categories) || consent.data_categories.length !== MODEL_PLAN_CATEGORIES.length ||

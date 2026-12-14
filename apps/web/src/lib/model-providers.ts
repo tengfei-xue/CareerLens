@@ -1,0 +1,24 @@
+// Mirrors CHAT_MODEL_ROUTES in packages/core/src/cr_core/research/model_providers.py.
+// Adding a provider means one entry here plus the backend registry entry and its migration.
+export const MODEL_ROUTES = [
+  { provider: "deepseek", model: "deepseek-flash", endpoint_id: "deepseek-beta-chat-completions", label: "DeepSeek" },
+  { provider: "zhipu", model: "glm-5.3-flash", endpoint_id: "zhipu-paas-chat-completions", label: "智谱" },
+  { provider: "qiniu", model: "deepseek/deepseek-v4.1-flash-1017", endpoint_id: "qiniu-openai-chat-completions", label: "七牛云" },
+] as const;
+
+type RegisteredRoute = (typeof MODEL_ROUTES)[number];
+
+export type ModelRoute = {
+  [Provider in RegisteredRoute["provider"]]: Pick<Extract<RegisteredRoute, { provider: Provider }>, "provider" | "model" | "endpoint_id">;
+}[RegisteredRoute["provider"]];
+
+export function modelRoute(provider: unknown, model: unknown, endpointId: unknown): ModelRoute | null {
+  const route = MODEL_ROUTES.find(
+    (candidate) => candidate.provider === provider && candidate.model === model && candidate.endpoint_id === endpointId,
+  );
+  return route ? { provider: route.provider, model: route.model, endpoint_id: route.endpoint_id } as ModelRoute : null;
+}
+
+export function providerLabel(provider: string): string {
+  return MODEL_ROUTES.find((route) => route.provider === provider)?.label ?? provider;
+}

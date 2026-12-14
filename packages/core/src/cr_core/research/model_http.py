@@ -120,7 +120,7 @@ class DeepSeekHTTPTransport:
                         return bytes(data)
         except GenerationError as exc:
             failure = GenerationError(exc.code, outcome=exc.outcome)
-        except TimeoutError as exc:
+        except TimeoutError:
             # `asyncio.timeout` converts its own expiry into TimeoutError. It
             # must be classified as a deadline, not as an external cancel:
             # the old order swallowed it as CancelledError and logged a

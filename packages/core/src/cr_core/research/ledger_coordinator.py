@@ -525,7 +525,7 @@ async def execute_once(
                 response=body,
             )
             return draft
-    except TimeoutError as exc:
+    except TimeoutError:
         # The outer absolute deadline fired. It must not be reported as an
         # unexplained unknown result: the request was cut by our own budget.
         try:

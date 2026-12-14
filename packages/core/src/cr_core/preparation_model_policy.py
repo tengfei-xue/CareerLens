@@ -60,6 +60,8 @@ class PreparationModelRegistry(BaseModel):
 _POLICY_FILE = TypeAdapter(PreparationModelPolicy | PreparationModelRegistry)
 _MAX_SINGLE_POLICY_BYTES = 65536
 _MAX_REGISTRY_BYTES = 1024 * 1024
+# Mirrors cr_model_config_v3_valid: a consented preparation plan admits exactly one request.
+PREPARATION_MAX_REQUESTS = 1
 
 
 def load_preparation_model_policy(
@@ -94,6 +96,8 @@ def load_preparation_model_policy(
         active = active_route(settings.chat_model_provider)
         if (policy.config.provider, policy.config.model) != (active.provider, active.model):
             raise ValueError("policy_provider_retired")
+        if policy.config.max_requests != PREPARATION_MAX_REQUESTS:
+            raise ValueError("policy_requests_invalid")
         artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)
         if artifact_hashes is None:
             raise ValueError("policy_artifacts_changed")

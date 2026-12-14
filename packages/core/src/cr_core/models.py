@@ -1056,6 +1056,7 @@ class ResearchTask(Base):
             name="fk_research_tasks_current_run",
             deferrable=True,
             initially="DEFERRED",
+            use_alter=True,
         ),
         CheckConstraint("task_type='source_research'", name="ck_research_tasks_type"),
         CheckConstraint(

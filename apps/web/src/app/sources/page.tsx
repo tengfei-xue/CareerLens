@@ -29,6 +29,7 @@ type SourceRow = {
 };
 
 const REPORT_CONCURRENCY = 6;
+const REPORT_SCAN_LIMIT = 12;
 
 export default function SourcesLibraryPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {
   const selection = learningSelection(use(searchParams));
@@ -38,7 +39,7 @@ export default function SourcesLibraryPage({ searchParams }: { searchParams: Pro
 function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: string; draftId: string; gap: string }) {
   const [roleScope, setRoleScope] = useState(requestedRole);
   const [rows, setRows] = useState<SourceRow[] | null>(null);
-  const [scanned, setScanned] = useState(0);
+  const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
@@ -50,13 +51,14 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
     const controller = new AbortController();
     const { signal } = controller;
     setRows(null);
-    setScanned(0);
+    setTruncated(false);
     setError(null);
     async function load() {
       const catalog = await fetchTaskCatalog({ resultsOnly: true, roleId: roleScope, signal });
       if (signal.aborted) return;
-      const entries = catalog.items.filter((item) => item.report_available).slice(0, 12);
-      setScanned(entries.length);
+      const reportable = catalog.items.filter((item) => item.report_available);
+      const entries = reportable.slice(0, REPORT_SCAN_LIMIT);
+      setTruncated(catalog.next_cursor !== null || reportable.length > entries.length);
       if (!entries.length) {
         setRows([]);
         return;
@@ -117,7 +119,7 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
         {rows === null ? <p className="m-0 text-13 text-ink-muted" role="status">正在汇总报告引用…</p> : null}
         {rows === null ? null : error || rows.length ? <Surface labelledBy="report-sources-heading">
           <SurfaceHead id="report-sources-heading" title="报告里引用过的资料"
-            note={`${rows.length} 个来源`} />
+            note={truncated ? `${rows.length} 个来源 · 仅汇总最近 ${REPORT_SCAN_LIMIT} 份报告` : `${rows.length} 个来源`} />
           <div className="min-w-0">
           <div className="m-0 flex flex-wrap items-center gap-2 text-12 text-ink-muted">
             <p className="m-0" role="status" aria-live="polite">{notice}</p>

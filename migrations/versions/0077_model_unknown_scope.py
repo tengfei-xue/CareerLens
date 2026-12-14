@@ -103,6 +103,11 @@ def upgrade():
     connection.exec_driver_sql(guard, execution_options={"no_parameters": True})
 
     _repair_accounts(connection)
+    # The repair UPDATE queues the deferred `*_consistent` constraint triggers.
+    # Run them now so the repair is validated here and no pending trigger event
+    # blocks a later ALTER TABLE in the same upgrade transaction (e.g. 0087).
+    connection.exec_driver_sql("SET CONSTRAINTS ALL IMMEDIATE")
+    connection.exec_driver_sql("SET CONSTRAINTS ALL DEFERRED")
 
     resume = _function(connection, "public.cr_model_resume_ready()")
     match = re.search(

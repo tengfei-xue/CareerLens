@@ -1,10 +1,14 @@
+# Chat model overlay. The provider is chosen by CR_CHAT_MODEL_PROVIDER, which must
+# name a route in cr_core.research.model_providers.CHAT_MODEL_ROUTES; each route's
+# key_env is passed to the worker only.
 services:
   api:
     environment:
+      CR_CHAT_MODEL_PROVIDER: ${CR_CHAT_MODEL_PROVIDER:-qiniu}
       CR_PREPARATION_MODEL_POLICY_FILE: /run/secrets/cr-preparation-model-policy.json
     volumes:
       - type: bind
-        source: ${CR_PREPARATION_MODEL_POLICY_HOST_PATH:?set the protected SiliconFlow policy path}
+        source: ${CR_PREPARATION_MODEL_POLICY_HOST_PATH:?set the protected chat model policy path}
         target: /run/secrets/cr-preparation-model-policy.json
         read_only: true
         bind:
@@ -12,4 +16,6 @@ services:
 
   worker:
     environment:
-      SILICONFLOW_API_KEY: ${SILICONFLOW_API_KEY:?set SILICONFLOW_API_KEY for the worker}
+      CR_CHAT_MODEL_PROVIDER: ${CR_CHAT_MODEL_PROVIDER:-qiniu}
+      QINIU_API_KEY: ${QINIU_API_KEY:-}
+      ZHIPU_API_KEY: ${ZHIPU_API_KEY:-}

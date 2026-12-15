@@ -107,7 +107,7 @@ export default function ModelPublicationRecovery({ taskId, version, runId, unava
   // for publication recovery (for example, a failed run offering a retry).
   // Rendering them would contradict the action shown elsewhere on the page.
   if (state && ["unsupported", "result_unknown", "not_stopped"].includes(state.reason) &&
-      !pending && !error && !storageError) return null;
+      !pending && !error && !storageError && !message) return null;
   return <section className="my-4" aria-label="报告发布恢复">
     <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">报告发布</h3>
     <p className="mt-2">{loading && !state ? "正在核对已保存的分析结果…" : state ? explanations[state.reason] : "恢复条件尚未读取。"}</p>

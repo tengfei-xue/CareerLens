@@ -27,6 +27,7 @@ export default function SideDrawer({
   labelledBy?: string;
   wide?: boolean;
 }) {
+  const openerRef = useRef<HTMLElement | null>(null);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogPrimitive.Portal>
@@ -48,8 +49,16 @@ export default function SideDrawer({
           onOpenAutoFocus={(event) => {
             // Match the previous hand-rolled layer: focus the first tabbable element inside the drawer.
             event.preventDefault();
+            openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             const root = event.currentTarget as HTMLElement | null;
             root?.querySelector<HTMLElement>("button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")?.focus();
+          }}
+          onCloseAutoFocus={(event) => {
+            // Without a Dialog.Trigger, Radix otherwise drops focus to the body.
+            event.preventDefault();
+            const opener = openerRef.current;
+            openerRef.current = null;
+            if (opener?.isConnected) opener.focus();
           }}
         >
           <SheetHeader className="flex-row items-start justify-between gap-4 border-b border-line-quiet pr-4 pb-4">
@@ -105,6 +114,7 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   return (
     <Dialog
       open={open}
@@ -119,7 +129,14 @@ export function ConfirmDialog({
           // The previous hand-rolled layer focused the first tabbable control.
           // Keep cancel as the safe default so confirm is never auto-focused.
           event.preventDefault();
+          openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           cancelRef.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const opener = openerRef.current;
+          openerRef.current = null;
+          if (opener?.isConnected) opener.focus();
         }}
       >
         <div className="min-w-0">

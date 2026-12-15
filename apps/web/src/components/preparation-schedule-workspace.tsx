@@ -12,7 +12,7 @@ import { WeekdayPicker } from "./ui/weekday-picker";
 import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
 import { TIMEZONES } from "../lib/preferences-api";
-import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
+import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleEditChanges, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
 import { editableTitle, fallbackTitle, practiceInstructions, practiceLine } from "../lib/practice-label";
 
@@ -266,7 +266,7 @@ export default function PreparationScheduleWorkspace() {
         scheduled_date: editing.scheduled_date || null,
       }
     : null;
-  const editChanges = editValues && editingOriginal ? Object.fromEntries((Object.keys(editValues) as (keyof typeof editValues)[]).filter((key) => editValues[key] !== editingOriginal[key]).map((key) => [key, editValues[key]])) : null;
+  const editChanges = editValues && editingOriginal ? scheduleEditChanges(editingOriginal, editValues) : null;
   async function saveEdit() {
     if (!editing || !editValues || !plan || invalidEdit) return;
     if (editingOriginal && (!editChanges || !Object.keys(editChanges).length)) return;

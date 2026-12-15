@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
+import { editableTitle } from "./practice-label.ts";
 import { TIMEZONES, type DisplayTimezone } from "./preferences-api.ts";
 
 export type Availability = { timezone: DisplayTimezone; start_date: string; target_date: string; daily_minutes: number; weekly_minutes: number; preferred_weekdays: number[] };
@@ -7,6 +8,16 @@ export type ScheduleItem = { id: string; title: string; instructions: string; es
 export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; capacity?: { limit: number; used: number; removed: number } };
 export type RoleFocus = { role_id: string; role_revision: number; role_sha256: string; profile_revision: number; profile_sha256: string };
 export type SchedulePreview = { revision: number; today: string; availability: Availability; items: ScheduleItem[]; preview_digest: string; changes: { item_id: string; previous_date: string | null; proposed_date: string | null }[]; unscheduled: { item_id: string; reason: string }[]; conflicts: { day: string; reason: string }[]; focused_item_ids?: string[]; role_focus?: RoleFocus };
+export type ScheduleEdit = { title: string; estimated_minutes: number; priority: number; scheduled_date: string | null };
+export function scheduleEditChanges(item: ScheduleItem, draft: ScheduleEdit): Partial<ScheduleEdit> | null {
+  const initial: ScheduleEdit = { title: editableTitle(item), estimated_minutes: item.estimated_minutes, priority: item.priority, scheduled_date: item.scheduled_date };
+  const changes = Object.fromEntries(
+    (Object.keys(initial) as (keyof ScheduleEdit)[])
+      .filter((key) => draft[key] !== initial[key])
+      .map((key) => [key, draft[key]]),
+  ) as Partial<ScheduleEdit>;
+  return Object.keys(changes).length ? changes : null;
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA256 = /^[a-f0-9]{64}$/;
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);

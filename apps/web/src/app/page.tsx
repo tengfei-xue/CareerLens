@@ -6,12 +6,13 @@ import { ErrorNotice, LoadingRegion } from "../components/ui/states";
 import { dropSupersededWaiting, fetchTaskOverview, type OverviewTask } from "../lib/task-catalog";
 import { goalSubject } from "../lib/goal-label";
 import ScheduleOverview from "../components/schedule-overview";
+import Icon from "../components/ui/icon";
 import { fetchSchedule, scheduleWeek, scheduleWeekItems, type Schedule } from "../lib/preparation-schedule-api";
 import { fetchProfile } from "../lib/profile-api";
 import { fetchRoles } from "../lib/roles-api";
 import { retryAfterSessionRace } from "../lib/session-retry";
 import { Button } from "../components/ui/shadcn";
-const quietLink = "inline-flex min-h-7 items-center text-12 text-ink-muted no-underline hover:text-action";
+const quietLink = "inline-flex min-h-7 items-center text-14 text-action-text no-underline hover:text-action-hover hover:underline";
 
 function primaryAction(row: OverviewTask): { href: string; label: string } {
   const href = `/research/${row.task_id}`;
@@ -241,13 +242,45 @@ export default function OverviewPage() {
     };
   })();
   const todayLabel = schedule?.today ? dayText(schedule.today) : null;
+  /* The product's four steps, shown as one strip. A first-time visitor has no
+     way to learn what this app does from a single "next step" card; the strip
+     names the steps, marks which ones already have content, and links each one
+     to the page that owns it. */
+  const steps = [
+    { href: "/profile", label: "我的背景", detail: setup?.hasProfile ? "已填写" : "待填写", done: Boolean(setup?.hasProfile) },
+    { href: "/roles", label: "目标岗位", detail: setup?.hasRoles ? "已添加" : "待添加", done: Boolean(setup?.hasRoles) },
+    { href: "/research/new", label: "开始准备", detail: overview?.results.length ? "已完成过" : "待开始", done: Boolean(overview?.results.length) },
+    { href: "/results", label: "查看报告", detail: resultGroups.length ? `${resultGroups.length} 份` : "暂无", done: Boolean(resultGroups.length) },
+  ];
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[980px] flex-1 flex-col gap-7 pb-20">
-      <header className="flex min-w-0 items-baseline justify-between gap-6 pt-2">
+    <div className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-8 pb-20">
+      <header className="flex min-w-0 flex-col gap-1 pt-2">
         <h1 className="m-0 text-28 leading-[1.1] font-(--weight-title) tracking-[-0.03em] text-ink">求职准备</h1>
-        {todayLabel ? <span className="text-12 tabular-nums text-ink-muted">{todayLabel}</span> : null}
+        <p className="m-0 text-15 leading-[1.6] text-ink-secondary">补齐背景、选定岗位，系统对照岗位要求整理面试重点和可引用的资料。</p>
       </header>
+
+      {setup ? (
+        <nav aria-label="准备流程" className="min-w-0 rounded-card bg-paper px-2 py-1">
+          {/* Steps sit at their natural width with a chevron between them; an
+              equal-width grid stretched four short labels across the whole
+              page and left them looking like four unrelated links. */}
+          <ol className="m-0 flex list-none flex-wrap items-center gap-x-1 gap-y-1 p-0">
+            {steps.map((step, index) => (
+              <li key={step.href} className="flex min-w-0 items-center gap-x-1">
+                <Link href={step.href} className="flex min-w-0 items-center gap-3 rounded-control px-4 py-3.5 no-underline transition-colors hover:bg-surface-row">
+                  <span aria-hidden="true" className={`grid size-6 flex-none place-items-center rounded-full text-12 font-(--weight-section) tabular-nums ${step.done ? "bg-action text-white" : "bg-surface-muted text-ink-muted"}`}>{index + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-15 font-(--weight-control) text-ink">{step.label}</span>
+                    <span className={`block truncate text-13 ${step.done ? "text-ink-muted" : "text-action-text"}`}>{step.detail}</span>
+                  </span>
+                </Link>
+                {index < steps.length - 1 ? <Icon name="chevron" size={14} className="flex-none text-line-strong" /> : null}
+              </li>
+            ))}
+          </ol>
+        </nav>
+      ) : null}
 
       {error ? <ErrorNotice title="无法读取待办与报告" actions={
         <Button variant="secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</Button>
@@ -258,13 +291,13 @@ export default function OverviewPage() {
       {!overview && !error ? <LoadingRegion label="正在读取…" /> : null}
 
       {overview && !error ? (
-        <section aria-labelledby="focus-title" className="min-w-0 rounded-card bg-paper px-6 py-7 md:px-8">
-          <p className="m-0 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted">{focus.eyebrow}</p>
-          <h2 id="focus-title" className="m-0 mt-1.5 text-24 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{focus.title}</h2>
-          <p className="m-0 mt-2 max-w-[60ch] text-14 leading-[1.65] text-ink-secondary">{focus.note}</p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <section aria-labelledby="focus-title" className="min-w-0 rounded-card bg-paper px-6 py-6 md:px-8 md:py-7">
+          <p className="m-0 text-13 font-(--weight-control) text-ink-muted">{focus.eyebrow}</p>
+          <h2 id="focus-title" className="m-0 mt-1.5 text-22 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{focus.title}</h2>
+          <p className="m-0 mt-2 max-w-[60ch] text-15 leading-[1.65] text-ink-secondary">{focus.note}</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Button asChild><Link href={focus.action.href}>{focus.action.label}</Link></Button>
-            {focus.secondary ? <Link className="text-13 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={focus.secondary.href}>{focus.secondary.label}</Link> : null}
+            {focus.secondary ? <Link className="text-15 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={focus.secondary.href}>{focus.secondary.label}</Link> : null}
           </div>
           {waitingGroups.length > 1 ? (
             <ul className="m-0 mt-6 list-none border-t border-line-quiet p-0">
@@ -307,8 +340,8 @@ export default function OverviewPage() {
 
       {todayItems.length > 0 && schedule ? (
         <section aria-labelledby="today-practice-title" className="min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
-            <h2 id="today-practice-title" className="m-0 text-16 font-(--weight-section) text-ink">今天的练习</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2.5">
+            <h2 id="today-practice-title" className="m-0 text-20 font-(--weight-section) text-ink">今天的练习</h2>
             <Link className={quietLink} href="/preparation?view=today">全部练习</Link>
           </div>
           <div className="rounded-card bg-paper pt-1 pb-2">
@@ -319,18 +352,18 @@ export default function OverviewPage() {
 
       {resultGroups.length ? (
         <section aria-labelledby="recent-reports-title" className="min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
-            <h2 id="recent-reports-title" className="m-0 text-16 font-(--weight-section) text-ink">最近报告</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2.5">
+            <h2 id="recent-reports-title" className="m-0 text-20 font-(--weight-section) text-ink">最近报告</h2>
             <Link className={quietLink} href="/results">全部报告</Link>
           </div>
-          <ul className="m-0 list-none p-0">
+          <ul className="m-0 list-none rounded-card bg-paper px-6 py-1">
             {resultGroups.slice(0, 3).map((group) => {
               const latest = group.rows[0]!;
               return (
                 <li key={group.goal}>
-                  <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet py-3 no-underline hover:text-action" href={`/research/${latest.task_id}/report`}>
-                    <span className="min-w-0 truncate text-13 text-ink">{goalSubject(group.goal)}</span>
-                    <span className="flex-none text-11 tabular-nums text-ink-muted">{when(latest.updated_at).slice(0, 10)}</span>
+                  <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet py-3.5 no-underline transition-colors last:border-b-0 hover:text-action-text" href={`/research/${latest.task_id}/report`}>
+                    <span className="min-w-0 truncate text-15 text-ink">{goalSubject(group.goal)}</span>
+                    <span className="flex-none text-13 tabular-nums text-ink-muted">{when(latest.updated_at).slice(0, 10)}</span>
                   </Link>
                 </li>
               );

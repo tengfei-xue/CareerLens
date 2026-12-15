@@ -146,6 +146,19 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M9.3 12.2 11.3 14l3.6-3.9" />
     </>
   ),
+  layers: (
+    <>
+      <path d="M12 4.6 20 8.4 12 12.2 4 8.4z" />
+      <path d="M4 12.6 12 16.4 20 12.6" />
+      <path d="M4 16.4 12 20.2 20 16.4" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.4" />
+      <circle cx="12" cy="12" r="3.6" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

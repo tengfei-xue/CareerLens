@@ -5,21 +5,28 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Button } from "../../components/ui/shadcn/button";
 import { Surface, SurfaceHead } from "../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
-import AccountSettings from "./account/page";
-import PrivacySettings from "./privacy/page";
 import {
   DEFAULT_LEARNING_UPDATES, DEFAULT_PREFERENCES, DEFAULT_REMINDERS, fetchPreferences, formatPreferenceTime,
   PreferencesApiError, savePreferences, TIMEZONES, type DisplayTimezone, type LearningUpdatePreferences,
   type Preferences, type PreferenceValues, type TaskReminderPreferences,
 } from "../../lib/preferences-api";
 
-const FIELD = "m-0 grid min-w-0 items-start justify-start grid-cols-[140px_minmax(0,1fr)] gap-x-8 gap-y-4 [&>*]:min-w-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0";
-const FIELD_LABEL = "block min-w-0 pt-1 text-13 font-(--weight-control) leading-(--line-body) text-ink-secondary";
-const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-(--control-h-lg) [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
-const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-8 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-14 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[16px] [&_input]:m-0 [&_input]:accent-action";
+/* One settings row: label on the left, control on the right, separated by a
+   hairline. Rows inside one surface read as a list of settings, the way a
+   system settings pane does, instead of a two-column form with loose fields. */
+const FIELD = "m-0 grid min-w-0 grid-cols-[200px_minmax(0,1fr)] items-center gap-x-8 [&>*]:min-w-0 [&>*+*]:border-t [&>*+*]:border-line-quiet max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0 [&>*]:py-3.5 max-[720px]:[&>*]:py-3";
+const FIELD_LABEL = "block min-w-0 text-15 leading-(--line-body) text-ink";
+/* Choices are selectable chips, not bare browser controls: the whole chip is
+   the hit area, and the chosen one carries the accent so the current setting
+   can be read at a glance. */
+const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-9 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:rounded-control [&_label]:border [&_label]:border-line-strong [&_label]:bg-paper [&_label]:px-3.5 [&_label]:text-15 [&_label]:transition-colors [&_label]:hover:border-action/50 [&_label]:has-checked:border-action [&_label]:has-checked:bg-action-tint [&_label]:has-checked:font-(--weight-control) [&_label]:has-checked:text-action-text max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:sr-only";
+const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-10 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2.5 [&_label]:text-15 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
 const SELECT = "h-(--control-h) w-full max-w-[400px] rounded-control border border-line-strong bg-paper px-3 text-14 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25 disabled:bg-surface-row disabled:text-ink-muted max-[720px]:h-(--touch-min)";
 
-export default function SettingsPage({ sections = "all" }: { sections?: "all" | "preferences" }) {
+/* /settings is the preferences page itself. Privacy and account are separate
+   routes, so opening settings shows one focused page instead of all three
+   stacked together. */
+export default function SettingsPage() {
   const [saved, setSaved] = useState<Preferences | null>(null);
   const [draft, setDraft] = useState<PreferenceValues>(DEFAULT_PREFERENCES);
   const [draftReminders, setDraftReminders] = useState<TaskReminderPreferences>(DEFAULT_REMINDERS);
@@ -108,7 +115,7 @@ export default function SettingsPage({ sections = "all" }: { sections?: "all" | 
       {loading ? <LoadingRegion label="正在读取使用偏好…" /> : null}
       {error ? <ErrorNotice title={conflict ? "设置已更新" : "请求未完成"} actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={reload}>重新读取</Button>}>{error}</ErrorNotice> : null}
       {saved ? (
-        <form className="flex w-full min-w-0 flex-1 scroll-mt-24 flex-col gap-5 *:min-w-0" id="preferences" onSubmit={(event) => void submit(event)} aria-busy={saving}>
+        <form className="flex w-full min-w-0 flex-1 scroll-mt-24 flex-col gap-6 *:min-w-0" id="preferences" onSubmit={(event) => void submit(event)} aria-busy={saving}>
           <div className="flex min-w-0 flex-col gap-5">
           <Surface labelledBy="defaults-heading">
             <SurfaceHead id="defaults-heading"
@@ -153,10 +160,6 @@ export default function SettingsPage({ sections = "all" }: { sections?: "all" | 
           </div>
         </form>
       ) : null}
-      {sections === "all" ? <>
-        <section id="privacy" className="min-w-0 scroll-mt-24"><PrivacySettings /></section>
-        <section id="account" className="min-w-0 scroll-mt-24"><AccountSettings /></section>
-      </> : null}
     </div>
   );
 }

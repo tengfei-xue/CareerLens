@@ -10,7 +10,7 @@ import { endAccountSession } from "../../../lib/account-session";
 import { fetchOperationsAccess, OperationsApiError } from "../../../lib/operations-api";
 
 const SECTION = "py-0";
-const DATA_USE = "m-0 grid [&>div]:grid [&>div]:grid-cols-[minmax(0,160px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-1 [&>div]:border-b [&>div]:border-line-quiet [&>div]:py-2.5 [&>div]:last:border-b-0 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] [&_dt]:text-13 [&_dt]:font-(--weight-control) [&_dt]:text-ink-muted [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-[1.6] [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
+const DATA_USE = "m-0 grid [&>div]:grid [&>div]:grid-cols-[minmax(0,160px)_minmax(0,1fr)] [&>div]:items-baseline [&>div]:gap-x-8 [&>div]:gap-y-1 [&>div]:border-b [&>div]:border-line-quiet [&>div]:py-3.5 [&>div]:last:border-b-0 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] [&_dt]:text-15 [&_dt]:text-ink [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-14 [&_dd]:leading-[1.6] [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 
 type AccountState = "loading" | "oidc" | "controlled_local" | "signed_out" | "unassigned" | "unavailable";
 

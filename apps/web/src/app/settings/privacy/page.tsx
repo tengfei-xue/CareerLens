@@ -15,12 +15,12 @@ import PrivacyAuthorizationList from "../../../components/settings/privacy-autho
 const oidc = API_CREDENTIALS === "include";
 
 const SECTION = "py-0";
-const DATA_USE = "m-0 grid gap-4 [&>div]:grid [&>div]:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>div]:gap-x-6 [&>div]:gap-y-2 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-14 [&_dt]:font-(--weight-control) [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
+const DATA_USE = "m-0 grid [&>div]:grid [&>div]:grid-cols-[minmax(0,200px)_minmax(0,1fr)] [&>div]:items-baseline [&>div]:gap-x-8 [&>div]:gap-y-1 [&>div]:border-b [&>div]:border-line-quiet [&>div]:py-3.5 [&>div]:last:border-b-0 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-15 [&_dt]:text-ink [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-14 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 const CLEAN_RESULT = "text-13 leading-(--line-prose) text-success [overflow-wrap:anywhere] [&_strong]:mb-1 [&_strong]:block [&_strong]:font-(--weight-section) [&_code]:text-12 [&_code]:[overflow-wrap:anywhere] [&_p]:mt-1 [&_p:first-child]:mt-0";
-const LOCAL_ROW = "flex flex-wrap items-center justify-between gap-3 border-b border-line-quiet py-3 text-13 max-[720px]:gap-2 [&>span]:tabular-nums";
-const PROSE = "m-0 max-w-[62ch] text-13 leading-(--line-prose) text-ink-secondary";
-const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
-const NOTICE_ERROR = "block my-4 py-3 px-4 rounded-control bg-danger-tint text-(--color-notice-danger-ink) text-13 leading-normal";
+const LOCAL_ROW = "flex flex-wrap items-center justify-between gap-3 border-b border-line-quiet py-3.5 text-15 max-[720px]:gap-2 [&>span]:text-14 [&>span]:text-ink-secondary [&>span]:tabular-nums";
+const PROSE = "m-0 max-w-[62ch] text-14 leading-(--line-prose) text-ink-secondary";
+const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action-text text-13 font-medium cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
+const NOTICE_ERROR = "block my-4 py-3.5 px-4 rounded-control bg-danger-tint text-(--color-notice-danger-ink) text-14 leading-normal";
 
 export default function PrivacyPage() {
   const [data, setData] = useState<ReturnType<typeof inspectLocalData> | null>(null);

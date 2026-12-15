@@ -5,23 +5,23 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent bg-transparent text-ink font-medium text-13 leading-none transition-colors duration-(--motion-fast) outline-none select-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-surface-muted disabled:text-ink-muted disabled:border-line-quiet disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent bg-transparent text-ink font-medium text-14 leading-none transition-colors duration-(--motion-fast) outline-none select-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-surface-muted disabled:text-ink-muted disabled:border-line-quiet disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: "bg-action text-white border-action hover:bg-action-hover hover:border-action-hover",
-        secondary: "bg-surface-muted text-ink border-transparent hover:bg-line-quiet hover:text-ink",
+        secondary: "bg-paper text-action-text border-line-strong hover:bg-action-tint hover:border-action/40 hover:text-action-text",
         quiet: "text-ink-secondary border-transparent px-2 hover:bg-surface-muted hover:text-ink",
         ghost: "text-ink-secondary border-transparent hover:bg-surface-muted hover:text-ink",
-        destructive: "bg-paper text-danger border-danger hover:bg-danger-tint hover:text-danger",
+        destructive: "bg-paper text-danger border-danger/50 hover:bg-danger-tint hover:text-danger hover:border-danger",
         "destructive-solid": "bg-danger text-white border-danger hover:bg-danger-hover hover:border-danger-hover",
-        link: "text-action border-0 px-0 text-12 font-semibold underline-offset-3 hover:text-action-hover hover:underline disabled:bg-transparent disabled:text-ink-muted",
+        link: "text-action-text border-0 px-0 text-13 font-medium underline-offset-3 hover:text-action-hover hover:underline disabled:bg-transparent disabled:text-ink-muted",
         icon: "bg-surface-muted text-ink-secondary border-transparent px-0 hover:bg-line-quiet hover:text-ink",
       },
       size: {
         default: "h-(--control-h) px-4",
-        sm: "h-(--control-h-sm) px-2 text-12",
-        lg: "h-(--control-h-lg) px-5 text-14",
+        sm: "h-(--control-h-sm) px-2.5 text-13",
+        lg: "h-(--control-h-lg) px-6 text-15",
         icon: "size-(--control-h)",
       },
     },

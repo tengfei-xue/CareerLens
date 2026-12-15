@@ -1,82 +1,92 @@
 /* Design tokens — single source of truth for the CR web visual system.
-   One definition per token; every other layer consumes these names only. */
+   One definition per token; every other layer consumes these names only.
+
+   Direction: Apple human-interface language. Neutral grouped canvas, white
+   inset-grouped rows, hairline separators, one accent. Surfaces separate by
+   tone, never by a resting shadow; only floating layers cast one. */
 @theme {
-  /* Color — brand & surfaces */
-  --color-action: #0f6b4f;
-  --color-action-text: #0b5340;
-  --color-action-hover: #0b5a42;
-  --color-action-active: #094a37;
-  --color-action-tint: #eaf3ef;
-  --color-action-tint-strong: #d7e9e1;
-  --color-cobalt: #2f5f9e;
-  --color-cobalt-tint: #e9eef6;
-  --color-canvas: #f2f2f7;
+  /* Color — accent. One hue carries every primary action, link and selection. */
+  --color-action: #0071e3;
+  --color-action-hover: #0062c4;
+  --color-action-active: #00519f;
+  --color-action-text: #0066cc;
+  --color-action-tint: #eaf2fd;
+  --color-action-tint-strong: #d6e6fb;
+  --color-cobalt: #3b6ea8;
+  --color-cobalt-tint: #ecf1f8;
+  --color-canvas: #f5f5f7;
   --color-paper: #ffffff;
   --color-surface-muted: #ececf0;
-  --color-surface-soft: #fafafa;
-  --color-surface-row: #f7f7fa;
+  --color-surface-soft: #f5f5f7;
+  --color-surface-row: #f7f7f9;
   --color-surface-page: var(--color-canvas);
   --color-surface-panel: var(--color-paper);
   --color-surface-emphasis: var(--color-action-tint);
-  --color-surface-topbar: rgb(255 255 255 / 96%);
-  --color-ink: #16161a;
-  --color-ink-secondary: #43434a;
-  --color-ink-muted: #66666e;
-  /* Boundary hierarchy: grouped content reads as white on the grey canvas with
-     no edge of its own; interactive controls carry a visible edge; in-card
-     separators are inset hairlines so rows group instead of fragmenting. */
-  --color-line: #d6d6db;
-  --color-line-quiet: #e5e5ea;
+  --color-surface-topbar: rgb(255 255 255 / 82%);
+  /* Color — ink. Three levels, all at or above 4.5:1 on paper. */
+  --color-ink: #1d1d1f;
+  --color-ink-secondary: #515154;
+  --color-ink-muted: #6e6e73;
+
+  /* Color — boundaries. A hairline groups rows inside one surface; a line
+     closes a surface; a strong line is the edge of an interactive control. */
+  --color-line: #d2d2d7;
+  --color-line-quiet: #e8e8ed;
   --color-line-strong: #c7c7cc;
-  --color-hairline: #d6d6db;
+  --color-hairline: var(--color-line-quiet);
 
-  /* Color — semantic states */
-  --color-success: #1a6b47;
-  --color-success-tint: #e9f4ee;
-  --color-warning: #9a5a12;
-  --color-warning-tint: #f8efdf;
-  --color-danger: #a83a32;
-  --color-danger-tint: #f6e9e7;
-  --color-danger-hover: #8d322d;
-  --color-info: #2f5f9e;
-  --color-info-tint: #e9eef6;
-  --color-notice-danger-ink: #7d2e29;
-  --color-notice-cobalt-ink: #35475c;
-  --color-notice-warning-ink: #674719;
-  --color-overlay-soft: rgb(22 34 29 / 28%);
-  --color-overlay-strong: rgb(22 34 29 / 38%);
-  --color-neutral: #5f6b65;
-  --color-neutral-tint: #edf0ef;
+  /* Color — semantic states. Same shape as the accent: ink on its own tint. */
+  --color-success: #16773f;
+  --color-success-tint: #e9f6ee;
+  --color-warning: #b25000;
+  --color-warning-tint: #fff3e2;
+  --color-danger: #d70015;
+  --color-danger-tint: #fdeceb;
+  --color-danger-hover: #b30012;
+  --color-info: #0066cc;
+  --color-info-tint: #eaf2fd;
+  --color-neutral: #6e6e73;
+  --color-neutral-tint: #f0f0f2;
+  --color-notice-danger-ink: #a3000f;
+  --color-notice-cobalt-ink: #2f557f;
+  --color-notice-warning-ink: #8a3d00;
+  --color-overlay-soft: rgb(0 0 0 / 28%);
+  --color-overlay-strong: rgb(0 0 0 / 40%);
 
-  /* Color — sidebar: a white rail against the grey canvas, so navigation and
-     content read as two distinct regions without a heavy divider. */
-  --color-sidebar: #ffffff;
-  --color-sidebar-ink: #16161a;
-  --color-sidebar-muted: #66666e;
-  --color-sidebar-active: #e8e8ed;
-  --color-sidebar-hover: #f2f2f7;
+  /* Color — sidebar. A tinted rail against the canvas so navigation and
+     content read as two regions without a heavy divider. */
+  --color-sidebar: #fbfbfd;
+  --color-sidebar-ink: #1d1d1f;
+  --color-sidebar-muted: #6e6e73;
+  --color-sidebar-active: #e6e6ea;
+  --color-sidebar-hover: #f0f0f2;
   --color-sidebar-line: var(--color-line-quiet);
 
-  /* Accent pill */
-  --color-mint: #e8f2ed;
-  --color-mint-ink: #0f6b4f;
+  /* Accent pill — kept as a name so older call sites stay valid. */
+  --color-mint: var(--color-action-tint);
+  --color-mint-ink: var(--color-action-text);
 
   /* Typography — local system stack, no external font request. */
-  --font-ui: system-ui, -apple-system, "Segoe UI", "PingFang SC",
+  --font-ui: system-ui, -apple-system, "SF Pro Text", "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
 
-  /* Working sizes. The ladder has to jump, not creep: a 1px difference between
-     a row title and its meta reads as one flat wall of text. Each step below is
-     separated by at least 1.5px and the heading steps jump 4px or more. */
+  /* Working ladder. Body sizes are unchanged from the previous system so no
+     existing page loses legibility; the heading end is regrouped so a page
+     title, a section head and a surface head are three clearly different
+     sizes instead of five near-identical ones.
+       12 caption · 13 meta · 14 secondary · 15 body · 16 row title
+       17 surface head · 20 section head · 28 page title */
   --text-11: 0.75rem;
   --text-12: 0.8125rem;
   --text-13: 0.875rem;
   --text-14: 0.9375rem;
   --text-15: 1rem;
   --text-16: 1.0625rem;
-  --text-18: 1.1875rem;
-  --text-20: 1.3125rem;
+  --text-17: 1.125rem;
+  --text-18: 1.25rem;
+  --text-20: 1.375rem;
+  --text-22: 1.5rem;
   --text-24: 1.625rem;
   --text-26: 1.75rem;
   --text-28: 1.875rem;
@@ -105,45 +115,45 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  --space-page: var(--space-12);
+  --space-page: var(--space-10);
   --space-card: var(--space-4);
   --space-card-pad: var(--space-5);
 
   /* Frame */
-  --rail-width: 236px;
-  --rail-width-wide: 236px;
+  --rail-width: 248px;
+  --rail-width-wide: 248px;
   --rail-width-compact: 76px;
   --topbar-height: 52px;
-  --content-max: 1040px;
+  --content-max: 1080px;
   --admin-content-max: 1440px;
   --measure-page: var(--content-max);
   --measure-admin-page: var(--admin-content-max);
-  --content-pad: 44px;
+  --content-pad: 48px;
   --measure-form: 720px;
   --measure-prose: 72ch;
   --rail-context: 320px;
 
-  /* Shape — exactly four semantic radii plus tag. */
+  /* Shape — four semantic radii. */
   --radius-marker: 2px;
-  --radius-control: 10px;
-  --radius-card: 14px;
+  --radius-control: 8px;
+  --radius-card: 12px;
   --radius-pill: 999px;
   --radius-tag: 6px;
 
   /* Shadow — resting groups separate by tone alone; only floating layers
      (menus, drawers, dialogs) cast a shadow. */
   --shadow-card: none;
-  --shadow-raised: 0 1px 2px rgb(16 16 24 / 5%);
-  --shadow-float: 0 12px 34px rgba(18, 20, 26, 0.12);
-  --shadow-drawer: -12px 0 30px rgb(16 20 24 / 10%);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 5%);
+  --shadow-float: 0 16px 40px rgb(0 0 0 / 14%), 0 1px 2px rgb(0 0 0 / 8%);
+  --shadow-drawer: -16px 0 40px rgb(0 0 0 / 12%);
 
   /* Control heights — sm / md / lg; phone touch targets reach 44px. */
-  --control-h-sm: 32px;
-  --control-h: 38px;
+  --control-h-sm: 30px;
+  --control-h: 36px;
   --control-h-lg: 42px;
   --touch-min: 44px;
 
-  --focus-ring-color: #0f6b4f;
+  --focus-ring-color: #0071e3;
 
   /* Motion */
   --motion-fast: 120ms;

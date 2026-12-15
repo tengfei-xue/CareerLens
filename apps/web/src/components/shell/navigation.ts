@@ -1,6 +1,8 @@
 export type NavItem = { href: string; label: string; icon: string };
 export const NEW_PREPARATION: NavItem = { href: "/research/new", label: "开始准备", icon: "plus" };
 export const WORKSPACE: NavItem = { href: "/", label: "首页", icon: "overview" };
+/* Group labels are visible: a rail of eight unlabelled links reads as one flat
+   list, and the user has to guess which ones belong together. */
 export const NAV_GROUPS = [
   { label: "我的求职", items: [
     { href: "/profile", label: "我的背景", icon: "person" },

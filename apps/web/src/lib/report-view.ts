@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from "react";
+import { createElement, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { ResearchReport } from "./research-api.ts";
 import { preparationOutputLabels, type PreparationReport, type PreparationReportItem } from "./preparation-report.ts";
 import type {
@@ -30,7 +30,7 @@ function goalSubject(goal: string): string {
 const REPORT_TITLE = "mt-2.5 min-w-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em] [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2.5 max-w-[62ch] min-w-0 text-14 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
-const REPORT_ACTIONS = "mt-5 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3";
+const REPORT_ACTIONS = "mt-5 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 max-sm:flex-col max-sm:items-start";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
 const REPORT_ACTIONS_PRIMARY = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2";
 const PANEL_TITLE = "text-15 font-semibold";
@@ -74,11 +74,15 @@ const CITATION_QUOTE = "mt-2 min-w-0 text-12 leading-[1.65] whitespace-pre-wrap 
 
 function exportMenu(onExport?: (format: "markdown" | "print") => void) {
   if (!onExport) return null;
+  const choose = (format: "markdown" | "print") => (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.closest("details")?.removeAttribute("open");
+    onExport(format);
+  };
   return createElement("details", { className: "relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden" },
     createElement("summary", { className: REPORT_EXPORT }, "导出"),
-    createElement("div", { className: "absolute left-0 top-full z-10 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float)" },
-      createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("markdown") }, "导出 Markdown"),
-      createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: () => onExport("print") }, "打印")));
+    createElement("div", { className: "absolute left-0 top-full z-10 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float) sm:left-auto sm:right-0" },
+      createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: choose("markdown") }, "导出 Markdown"),
+      createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: choose("print") }, "打印")));
 }
 
 // Pure presentational component, written without JSX so the repository's

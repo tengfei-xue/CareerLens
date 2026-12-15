@@ -140,7 +140,7 @@ export function ConfirmDialog({
         }}
       >
         <div className="min-w-0">
-          <DialogTitle id="dialog-title">{title}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="sr-only">{title}</DialogDescription>
         </div>
         <div className="min-w-0 text-14 leading-normal text-ink-secondary [&_p]:m-0">{children}</div>

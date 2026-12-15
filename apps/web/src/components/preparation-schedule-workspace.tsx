@@ -656,12 +656,12 @@ export default function PreparationScheduleWorkspace() {
           {!config && isEmptyPlan && !preview ? (
             <div className="grid min-w-0 gap-5">
               <Surface className="flex min-w-0 flex-col">
-                <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-x-8">
                   <div className="min-w-0 max-w-[56ch]">
                     <h2 className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">还没有安排</h2>
                     <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">从报告里挑一条建议，或自己写一条。没有设定时间也能先加进来。</p>
                   </div>
-                  <div className="flex flex-none flex-wrap items-center gap-2">
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-none">
                     <Button asChild><Link href="/results">从报告挑一项</Link></Button>
                     <Button variant="secondary" disabled={busy} onClick={() => edit()}>自己添加一项</Button>
                   </div>
@@ -921,13 +921,13 @@ export default function PreparationScheduleWorkspace() {
             {!isEmptyPlan ? <Surface id="schedule-actions" className="flex flex-1 flex-col">
               <div role="tabpanel" aria-labelledby={`schedule-tab-${tab}`} className="flex min-w-0 flex-1 flex-col">
                 {isEmptyPlan ? (
-                  <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 py-6">
+                  <div className="flex flex-col gap-4 py-6 sm:flex-row sm:items-start sm:justify-between sm:gap-x-8">
                     <div className="min-w-0 max-w-[60ch]">
                       <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">还没有练习条目</h2>
           <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink-secondary">可以自己写一条，例如「复盘上次面试的追问」；报告里的练习也能直接加入。</p>
                       <p className="m-0 mt-1 text-12 text-ink-muted">{config ? "已设定可投入时间，添加后可以预览排期。" : "还没有设定可投入时间，添加的练习会先进入待安排。"}</p>
                     </div>
-                    <div className="flex flex-none flex-wrap items-center gap-2">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-none">
                       <Button disabled={!plan || busy} onClick={() => edit()}>
                         添加第一条练习
                       </Button>

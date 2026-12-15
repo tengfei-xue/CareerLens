@@ -254,7 +254,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         </ul>
       </Surface>
       {pending ? <Surface className="border-action/30 bg-action-tint/40">
-        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-x-8">
           <div className="min-w-0 flex-1">
             <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">确认后开始执行</h2>
             <p className="m-0 mt-1 max-w-[70ch] text-13 leading-[1.6] text-ink-secondary">
@@ -275,7 +275,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
               <button className="cursor-pointer text-12 font-semibold text-action hover:underline" type="button" onClick={() => setDisclosure(true)}>数据使用说明</button>
             </div>
           </div>
-          <div className="flex flex-none flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-none">
             <Button variant="secondary" asChild><Link href={editHref}>返回修改</Link></Button>
             <Button type="button" disabled={consent !== consentKey || busy || unknown} onClick={() => void confirm()}>
               {busy ? "正在确认…" : "确认并开始任务"}

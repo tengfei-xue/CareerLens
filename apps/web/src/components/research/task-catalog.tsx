@@ -211,7 +211,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0">
       <PageHeader title={resultsOnly ? "我的报告" : "准备记录"}
-        actions={rows.length || hasFilters || loading || error ? <Button asChild><Link href="/research/new">开始准备</Link></Button> : undefined} />
+        note={resultsOnly
+          ? "每完成一项准备，报告、岗位匹配和引用资料都会归档在这里，可以随时回看。"
+          : "每一次准备的状态都在这里：等待确认、执行中、已完成或中断，可以随时回来继续。"} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
         <Toolbar className="mb-0 flex-wrap items-center gap-2 max-md:items-stretch">

@@ -430,6 +430,7 @@ function RolesWorkspace() {
     <div className="flex min-w-0 flex-1 flex-col gap-5">
       <PageHeader
         title="目标岗位"
+        note="选定一个岗位后，系统会逐条对照你的经历，整理出准备重点和还需要补充的内容。"
         className="mb-1"
         actions={<>
           <Button type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>

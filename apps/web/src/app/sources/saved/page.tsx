@@ -243,6 +243,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
 
   return <div className="flex flex-1 flex-col gap-4 *:min-w-0">
     <PageHeader title="我的资料" className="mb-1"
+      note="你保存的链接、笔记和文件。准备时可以直接选用，报告里会保留出处。"
       actions={<>
         <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden">
           <summary className="inline-flex h-(--control-h) items-center rounded-control bg-action px-4 text-13 font-(--weight-control) text-white hover:bg-action-hover">添加资料</summary>

@@ -92,15 +92,18 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
           <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
           <RemoveFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
           {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成报告。重新准备会新建一条记录，不会改写这次的内容。</p> : null}
+          {/* 这组操作属于"本次准备"本身；放在面板外会变成一行没有归属的控件。 */}
+          {status.status === "waiting_user" || (samePlan && status.status !== "waiting_user") || (fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status)) ? (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line-quiet pt-4">
+              {status.status === "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看待处理方案</Link> : null}
+              {samePlan && status.status !== "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看方案</Link> : null}
+              {fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status) ? (["failed", "reconciling"].includes(status.status)
+                ? <Button variant="secondary" asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>
+                : <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button>) : null}
+            </div>
+          ) : null}
         </div>
       </Panel>
-      <div className="flex flex-wrap items-center gap-3">
-        {status.status === "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看待处理方案</Link> : null}
-        {samePlan && status.status !== "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看方案</Link> : null}
-        {fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status) ? (["failed", "reconciling"].includes(status.status)
-          ? <Button variant="secondary" asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>
-          : <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button>) : null}
-      </div>
       <TaskActivity taskId={taskId} version={status.version} />
       <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&>dl]:mt-3"><summary>处理详情</summary><dl className={META_GRID}>
         <div><dt className={META_DT}>任务编号</dt><dd className={META_DD}>{taskId}</dd></div>

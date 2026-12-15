@@ -52,6 +52,7 @@ export default function DiagnosticsPage() {
   const history = [...items].sort((a, b) => Number(a.state === "executed") - Number(b.state === "executed"));
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="岗位匹配"
+      note="逐条审阅一个岗位的要求，确认后再分析它与你的经历差在哪里。"
       stats={data ? [
         { label: "记录", value: items.length, hint: "条" },
         ...(pending ? [{ label: "待处理", value: pending, hint: "条" }] : []),

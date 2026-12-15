@@ -597,6 +597,7 @@ export default function PreparationScheduleWorkspace() {
     <div className="flex min-w-0 flex-1 flex-col gap-5 max-md:gap-4">
       <PageHeader
         title="每日安排"
+        note="把报告里的建议拆成每天能完成的练习；完成或跳过后会记录下来，供下次安排参考。"
         className="mb-0"
         actions={
           <div className="flex flex-wrap items-center gap-2">

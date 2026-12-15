@@ -84,6 +84,7 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
       <PageHeader title="我的资料"
+        note="准备时引用的资料都在这里：按岗位要求查找公开资料，或保存自己的链接、笔记和文件。"
         actions={<Button asChild><Link href={addHref}>添加资料</Link></Button>} />
       <SourcesTabs active="discover" roleId={roleScope} draftId={draftId} />
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-5">

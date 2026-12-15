@@ -146,7 +146,7 @@ export default function RolePreparationPage() {
     </ErrorNotice> : null}
     {!loading && role && comparison && currentContext ? <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
-       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,300px)] gap-6 max-lg:grid-cols-1">
+       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,264px)] gap-6 max-lg:grid-cols-1">
          <Panel className="flex flex-1 flex-col" title="岗位要求与你的经历"
           headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
             <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
@@ -167,7 +167,8 @@ export default function RolePreparationPage() {
               : mentioned.length && unmentioned.length ? "个人背景提及部分要求"
               : matched ? null
               : mentioned.length ? "个人背景已提及" : "个人背景暂未提及";
-             return <article className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,220px)] items-start gap-6 border-b border-line-quiet py-4 last:border-b-0 max-md:grid-cols-1 max-md:gap-2" key={item.line}>
+             return <article className="border-b border-line-quiet py-4 last:border-b-0" key={item.line}>
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,236px)] items-start gap-x-8 gap-y-2 max-md:grid-cols-1">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <span className="text-12 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
@@ -185,14 +186,15 @@ export default function RolePreparationPage() {
                   {!item.profile_entries.length && mentioned.length ? <span className="text-ink-secondary">经历里提到：{mentioned.join("、")}</span> : null}
                   {unmentioned.length ? <span>还没提到：{unmentioned.join("、")}</span> : null}
                 </p>
-                {decision && (decision.status || !matched) ? <RequirementDecisionEditor
-                  key={role.id + ":" + decision.requirement_sha256}
-                  context={currentContext}
-                  decision={decision}
-                  onRefresh={refreshDecisions}
-                  onReload={() => void load()}
-                /> : null}
               </div>
+              </div>
+              {decision && (decision.status || !matched) ? <RequirementDecisionEditor
+                key={role.id + ":" + decision.requirement_sha256}
+                context={currentContext}
+                decision={decision}
+                onRefresh={refreshDecisions}
+                onReload={() => void load()}
+              /> : null}
             </article>;
           })}
         </section> : <EmptyState title="岗位描述中暂未识别到逐项要求">
@@ -276,7 +278,7 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
     }
   }
 
-  return <div className="min-w-0 text-13">
+  return <div className="mt-2 min-w-0 max-w-[42rem] text-13">
     {decision.status ? <div className="rounded-control bg-surface-row px-3 py-2 [overflow-wrap:anywhere]">
       <strong>{DECISION_LABELS[decision.status]}</strong>
       {decision.detail ? <p className="mt-1 mb-2 whitespace-pre-wrap">{decision.detail}</p> : null}

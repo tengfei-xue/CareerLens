@@ -16,10 +16,7 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   project_story: "项目讲述",
   behavioral_answer: "行为面试回答",
 };
-const REPORT_HEADER = "mb-0 min-w-0";
-const REPORT_KICKER = "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted";
-const REPORT_KICKER_GOAL = "min-w-0 max-w-[46ch] truncate text-ink-secondary";
-const REPORT_SUMMARY_LINE = "mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-12 text-ink-muted";
+const REPORT_SUMMARY_LINE = "mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-13 text-ink-muted";
 const REPORT_SUMMARY_DOT = "text-line-strong";
 
 // 概览接口的目标是固定句式，页面上只留岗位名，避免同一句话铺两遍。
@@ -27,15 +24,14 @@ function goalSubject(goal: string): string {
   const match = goal.trim().match(/^围绕(.+?)整理本次面试准备内容$/);
   return match ? match[1]!.trim() : goal.trim();
 }
-const REPORT_TITLE = "mt-2.5 min-w-0 text-30 leading-[1.12] font-(--weight-title) tracking-[-0.03em] [overflow-wrap:anywhere]";
-const REPORT_SUMMARY = "mt-2.5 max-w-[62ch] min-w-0 text-14 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]";
+const REPORT_TITLE = "mt-2 min-w-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em] [overflow-wrap:anywhere]";
+const REPORT_SUMMARY = "mt-2.5 max-w-[62ch] min-w-0 text-15 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
-const REPORT_ACTIONS = "mt-5 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 max-sm:flex-col max-sm:items-start";
+const REPORT_ACTIONS = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
-const REPORT_ACTIONS_PRIMARY = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2";
 const PANEL_TITLE = "text-15 font-semibold";
 const REPORT_NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary";
-const REPORT_OUTLINE = "sticky top-[calc(var(--topbar-height)+24px)] max-h-[calc(100vh-var(--topbar-height)-48px)] overflow-y-auto rounded-none border-0 bg-transparent p-0";
+const REPORT_OUTLINE = "sticky top-[72px] max-h-[calc(100vh-108px)] overflow-y-auto rounded-none border-0 bg-transparent p-0";
 const REPORT_OUTLINE_LIST = "mt-3 flex list-none flex-col gap-1.5 border-l border-line pl-0 text-12 leading-[1.5] text-ink-secondary [&_li]:min-w-0 [&_li]:border-l-2 [&_li]:border-l-transparent [&_li]:pl-3 [&_li]:[overflow-wrap:anywhere] [&_a]:text-ink-secondary [&_a]:no-underline hover:[&_a]:text-action";
 const CLAIMS_LIST = "m-0 flex list-none flex-col gap-5 p-0";
 const CLAIM = "min-w-0 max-w-[72ch] rounded-none border-0 bg-transparent p-0 [scroll-margin-top:calc(var(--topbar-height)+16px)]";
@@ -46,8 +42,15 @@ const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} whitespace-pre-wrap text-12 text-ink-se
 const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2";
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
-const REPORT_PAGE = "grid min-w-0 gap-5";
-const REPORT_SECTION = "min-w-0 rounded-card bg-paper px-6 py-7 md:px-10 md:py-9";
+/* The report is a reading page, so it is built from separate white regions on
+   the grey canvas instead of one very long card: a page head, a sticky
+   section strip, one region per section and a page-level footnote. */
+const REPORT_PAGE = "grid min-w-0 gap-6";
+const REPORT_HEAD = "min-w-0";
+const REPORT_BLOCK = "min-w-0 rounded-card bg-paper px-6 py-6 md:px-8 md:py-7";
+const REPORT_NAV = "sticky top-0 z-10 -mx-2 flex min-w-0 flex-wrap items-stretch gap-x-6 border-b border-line bg-canvas px-2";
+const REPORT_NAV_ITEM = "inline-flex shrink-0 items-center border-b-2 border-transparent py-2.5 text-14 whitespace-nowrap text-ink-secondary no-underline transition-colors hover:border-line-strong hover:text-ink";
+const REPORT_FOOTNOTE = "min-w-0 px-1";
 const REPORT_READING = "grid min-w-0 items-start gap-x-12 gap-y-7";
 const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;
 const REPORT_MAIN = "min-w-0";
@@ -105,33 +108,32 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
   const longExcerpt = (claim: Claim) => claim.type === "fact" && claim.review_status === "verified" && claim.text.length > 400;
   const conclusions = claims.filter((claim) => !longExcerpt(claim));
   const sourceExcerpts = claims.filter(longExcerpt);
-  const header = createElement("header", { className: REPORT_HEADER },
-    createElement("p", { className: "sr-only" }, excerptsOnly && !preparation ? "资料摘录整理" : "面试报告", ` · 本次准备目标：${goal}`),
-    createElement("div", { className: REPORT_TITLE_ROW },
-      createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, excerptsOnly && !preparation ? "资料摘录整理" : goalSubject(goal))),
-    preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
-      ? `本次整理了 ${claims.length} 条相关资料原文，不是岗位能力诊断，不代表你已经掌握。`
-      : `${claims.length} 条准备内容，可逐条核对引用出处。`),
-    (() => {
-      const parts: ReactNode[] = [];
-      if (preparation) {
-        const withSources = preparation.sections[0].items.filter((item) => item.citation_ids.length > 0).length;
-        parts.push(`共 ${requirementCount} 项岗位要求`);
-        if (withSources) parts.push(`${withSources} 项有参考资料`);
-        parts.push(`${report.citations.length} 条引用`);
-      } else {
-        parts.push(`${claims.length} 条内容`, `${report.citations.length} 条引用`);
-      }
-      return createElement("p", { className: REPORT_SUMMARY_LINE }, parts.flatMap((part, index) => index === 0
-        ? [part]
-        : [createElement("span", { key: `dot-${index}`, className: REPORT_SUMMARY_DOT, "aria-hidden": "true" }, "·"), part]));
-    })(),
+  const header = createElement("header", { className: "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-x-10 gap-y-5 max-lg:grid-cols-1" },
+    createElement("div", { className: "min-w-0" },
+      createElement("p", { className: "sr-only" }, excerptsOnly && !preparation ? "资料摘录整理" : "面试报告", ` · 本次准备目标：${goal}`),
+      createElement("div", { className: REPORT_TITLE_ROW },
+        createElement("h1", { className: REPORT_TITLE, id: "report-heading" }, excerptsOnly && !preparation ? "资料摘录整理" : goalSubject(goal))),
+      preparation || claims.length === 0 ? null : createElement("p", { className: REPORT_SUMMARY }, excerptsOnly
+        ? `本次整理了 ${claims.length} 条相关资料原文，不是岗位能力诊断，不代表你已经掌握。`
+        : `${claims.length} 条准备内容，可逐条核对引用出处。`),
+      (() => {
+        const parts: ReactNode[] = [];
+        if (preparation) {
+          const withSources = preparation.sections[0].items.filter((item) => item.citation_ids.length > 0).length;
+          parts.push(`共 ${requirementCount} 项岗位要求`);
+          if (withSources) parts.push(`${withSources} 项有参考资料`);
+          parts.push(`${report.citations.length} 条引用`);
+        } else {
+          parts.push(`${claims.length} 条内容`, `${report.citations.length} 条引用`);
+        }
+        return createElement("p", { className: REPORT_SUMMARY_LINE }, parts.flatMap((part, index) => index === 0
+          ? [part]
+          : [createElement("span", { key: `dot-${index}`, className: REPORT_SUMMARY_DOT, "aria-hidden": "true" }, "·"), part]));
+      })()),
     createElement("div", { className: REPORT_ACTIONS },
-      createElement("div", { className: REPORT_ACTIONS_PRIMARY },
-        preparation ? secondaryActions : null,
-        preparationAction ?? null),
-      createElement("div", { className: "flex flex-none items-center gap-2" },
-        exportMenu(onExport))));
+      preparation ? secondaryActions : null,
+      preparationAction ?? null,
+      exportMenu(onExport)));
 
   // A preparation report already labels every requirement with its background
   // status, so the same lines would otherwise be listed a second time here.
@@ -172,18 +174,19 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
     : null;
 
   const hasContent = conclusions.length > 0 || sourceExcerpts.length > 0 || Boolean(unresolved) || Boolean(empty);
-  const navigation = createElement("nav", { className: "mt-7 flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 border-t border-line-quiet pt-3 text-13", "aria-label": "报告内容" },
-    preparation ? createElement("a", { className: "text-ink-secondary no-underline hover:text-action", href: "#report-requirements" }, "岗位要求") : null,
-    interviewExpressions ? createElement("a", { className: "text-ink-secondary no-underline hover:text-action", href: "#report-expressions" }, "面试表达") : null,
-    hasContent ? createElement("a", { className: "text-ink-secondary no-underline hover:text-action", href: "#report-evidence" }, "资料与引用") : null);
-  const preparationBlock = preparation
-    ? createElement("section", { className: "mt-10 min-w-0 scroll-mt-6", id: "report-requirements", "aria-label": "岗位要求与准备建议" }, preparationSections(report, onOpenEvidence))
+  const navigation = createElement("nav", { className: REPORT_NAV, "aria-label": "报告内容" },
+    preparation ? createElement("a", { className: REPORT_NAV_ITEM, href: "#report-requirements" }, "岗位要求") : null,
+    interviewExpressions ? createElement("a", { className: REPORT_NAV_ITEM, href: "#report-expressions" }, "面试表达") : null,
+    hasContent ? createElement("a", { className: REPORT_NAV_ITEM, href: "#report-evidence" }, "资料与引用") : null);
+  const preparationParts = preparation ? preparationSections(report, onOpenEvidence) : null;
+  const preparationBlock = preparationParts
+    ? createElement("section", { className: `${REPORT_BLOCK} [scroll-margin-top:72px]`, id: "report-requirements", "aria-label": "岗位要求与准备建议" }, preparationParts.requirementSection)
     : null;
   const expressionBlock = interviewExpressions
-    ? createElement("section", { className: "mt-10 min-w-0 scroll-mt-6", id: "report-expressions" }, interviewExpressionSection(interviewExpressions, taskId))
+    ? createElement("section", { className: `${REPORT_BLOCK} [scroll-margin-top:72px]`, id: "report-expressions" }, interviewExpressionSection(interviewExpressions, taskId))
     : null;
   const contentBlock = createElement("section", {
-    className: "mt-10 min-w-0 scroll-mt-6",
+    className: `${REPORT_BLOCK} [scroll-margin-top:72px]`,
     id: "report-evidence",
     ...(conclusions.length || !preparation ? { "aria-labelledby": "report-content-heading" } : { "aria-label": "引用与原文摘录" }),
   },
@@ -193,12 +196,12 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
         conclusions.length || !preparation ? createElement("h2", { className: REPORT_SECTION_TITLE, id: "report-content-heading" }, "资料与引用") : null,
         empty, body, unresolved, excerpts)));
   return createElement("div", { className: REPORT_PAGE },
-    createElement("div", { className: REPORT_SECTION, role: "article", "aria-labelledby": "report-heading" },
-      header,
-      navigation,
-      preparationBlock,
-      expressionBlock,
-      hasContent ? contentBlock : null));
+    createElement("div", { className: REPORT_HEAD, role: "article", "aria-labelledby": "report-heading" }, header),
+    navigation,
+    preparationBlock,
+    expressionBlock,
+    hasContent ? contentBlock : null,
+    preparationParts ? preparationParts.methodNote : null);
 }
 
 /* Publication provenance is audit data, not report content. It is rendered by the
@@ -317,13 +320,14 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
     missingNotice,
     requirementList);
 
-  const methodNote = createElement("details", {
-    className: `${PREPARATION_METHOD} [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>ul]:m-0 [&>ul]:list-disc [&>ul]:pl-4 [&>ul]:leading-[1.6]`,
-  },
-    createElement("summary", null, "本次内容的生成方式与限制"),
-    createElement("ul", null, preparation.limitations.map((item, index) => createElement("li", { key: index }, item))));
+  /* This is a disclosure about how the whole report was produced, not part of
+     the requirement list, so the report renders it as a page-level footnote. */
+  const methodNote = createElement("details", { className: REPORT_FOOTNOTE },
+    createElement("summary", { className: "w-fit cursor-pointer text-13 text-ink-muted hover:text-ink open:mb-3" }, "本次内容的生成方式与限制"),
+    createElement("ul", { className: "m-0 max-w-[76ch] list-disc pl-5 text-13 leading-[1.7] text-ink-secondary" },
+      preparation.limitations.map((item, index) => createElement("li", { key: index }, item))));
 
-  return createElement("div", { className: PREPARATION_RESULTS }, requirementSection, methodNote);
+  return { requirementSection, methodNote };
 }
 
 function preparationRequirementItem(

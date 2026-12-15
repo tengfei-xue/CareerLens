@@ -280,8 +280,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               : taskLink(`/research/${latest.task_id}`);
             return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
               <div className="grid min-w-0 content-start gap-3 px-5 py-4">
-                <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
-                  <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-col gap-y-2 md:flex-row md:content-start md:items-start md:justify-between md:gap-x-6">
+                  {/* 窄屏时信息与操作上下排：并排会把岗位名挤成一字一行。 */}
+                  <div className="min-w-0 md:flex-1">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                       <span className="min-w-0 text-15 font-(--weight-control) text-ink" title={`${title}｜${latest.goal}`}>{title}</span>
                       {latest.task_kind !== "interview_preparation" && title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
@@ -289,7 +290,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     </div>
                     <GoalLine goal={latest.goal} title={title} />
                   </div>
-                  <div className="flex flex-none items-center gap-4">
+                  <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1.5">
                     <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.completed_at, timezone)}</time>
                       <Button variant="secondary" size="sm" asChild>
                         <Link href={href}>{latest.report_available ? "查看报告" : latest.status === "waiting_user" ? "继续确认" : latest.status === "queued" || latest.status === "running" ? "查看进度" : "查看详情"}</Link>
@@ -308,8 +309,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                     const rowHref = row.report_available
                       ? taskLink(`/research/${row.task_id}/report`)
                       : taskLink(`/research/${row.task_id}`);
-                    return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
-                      <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.completed_at, timezone)}</time>
+                    return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+                      <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.completed_at, timezone)}</time>
                       <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                     </li>;
                   })}
@@ -335,8 +336,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             : latest.status === "failed" ? "查看中断原因" : "查看详情";
           return <li key={group.map((row) => row.task_id).join("|")} className="group flex flex-col border-b border-line-quiet last:border-b-0 hover:bg-surface-row">
           <div className="grid min-w-0 content-start gap-3 px-5 py-4">
-            <div className="flex min-w-0 flex-wrap content-start items-start justify-between gap-x-6 gap-y-2">
-              <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-col gap-y-2 md:flex-row md:content-start md:items-start md:justify-between md:gap-x-6">
+              <div className="min-w-0 md:flex-1">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
                   {latest.task_kind !== "interview_preparation" && title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
@@ -344,7 +345,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 </div>
                 <GoalLine goal={latest.goal} title={title} />
               </div>
-              <div className="flex flex-none items-center gap-4">
+              <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1.5">
                 <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.created_at, timezone)}</time>
                 <Button variant="secondary" size="sm" asChild><Link href={actionHref}>{actionLabel}</Link></Button>
               </div>
@@ -363,10 +364,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
                 // 旧版只靠时间和按钮区分，读者看不出这是同一岗位的早期版本。
                 const versionLabel = row.report_available ? (row === group[group.length - 1] ? "首版" : "旧版") : null;
-                return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
-                  <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
+                return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+                  <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
-                  <span className="min-w-0 flex-1 text-12 text-ink-muted">{versionLabel}</span>
+                  <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{versionLabel}</span>
                   <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                 </li>;
               })}
@@ -381,10 +382,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   : row.status === "waiting_user"
                     ? "继续确认"
                     : "查看详情";
-                return <li key={row.task_id} className="flex items-center gap-4 py-1.5">
-                  <time className="w-36 flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(row.created_at, timezone)}</time>
+                return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+                  <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
-                  <span className="min-w-0 flex-1 text-12 text-ink-muted">{row.status === "waiting_user" ? "等你确认后才会继续" : "没有生成报告"}</span>
+                  <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{row.status === "waiting_user" ? "等你确认后才会继续" : "没有生成报告"}</span>
                   <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{rowAction}</Link>
                 </li>;
               })}

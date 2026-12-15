@@ -177,6 +177,10 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
   const focus = draft?.snapshot.preparation_focus ?? [];
   const supplemented = supplementedLines(draft?.snapshot.followup_answers);
   const coverage = plan.source_coverage;
+  /* 重新读取属于页面的次要操作，放进页头操作区，避免单独占一行。 */
+  const reloadAction = !confirmed && !error && !needsQuestions
+    ? <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button>
+    : null;
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0">
     <PageHeader
       eyebrow={<span className="tabular-nums">{plan.snapshot.request.job.title}{draft?.snapshot.role.company ? ` · ${draft.snapshot.role.company}` : ""}</span>}
@@ -186,12 +190,9 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         { label: "岗位要求", value: focus.length, hint: "项" },
         { label: "本次时长上限", value: binding.time_budget_seconds / 60, hint: "分钟" },
       ]}
-      actions={pending ? <Button variant="secondary" asChild><Link href={editHref}>修改设置</Link></Button>
-        : confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看进度</Button> : undefined}
+      actions={pending ? <>{reloadAction}<Button variant="secondary" asChild><Link href={editHref}>修改设置</Link></Button></>
+        : confirmed ? <Button onClick={() => onTrack(plan.task_id)}>查看进度</Button> : reloadAction}
     />
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-      {!confirmed && !error ? <Button variant="quiet" onClick={() => void reload()} disabled={busy || loading}><Icon name="refresh" size={14} />重新读取</Button> : null}
-    </div>
     {loading ? <LoadingRegion label="正在核对岗位与准备设置…" /> : null}
     {error ? <ErrorNotice title={unknown ? "请先核对当前状态" : rebindable ? "这版方案需要重新授权" : "方案读取未完成"}
       actions={<>
@@ -208,10 +209,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
       <TaskQuestions key={`${plan.run_id}:${plan.digest}`} taskId={plan.task_id}
         runId={plan.run_id} review onLoaded={setInteraction} onContinued={onAnswersSaved} />
       <aside className="flex min-w-0 flex-col gap-4 rounded-card bg-paper p-5" aria-label="本版方案范围">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">本版方案范围</h2>
-          <span className="text-11 text-ink-muted tabular-nums">本次时长上限 {binding.time_budget_seconds / 60} 分钟</span>
-        </div>
+        <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">本版方案范围</h2>
         <ul className="m-0 list-none p-0">
           {selectedNames.map((name) => <li key={name} className="border-b border-line-quiet py-2 text-13 leading-[1.5] text-ink last:border-b-0">{name}</li>)}
         </ul>

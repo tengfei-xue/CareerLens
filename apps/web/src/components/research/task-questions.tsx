@@ -174,7 +174,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
         {invalidDraft ? <p className="m-0 text-12 text-ink-muted">选择“有相关经历”的题目需要写下实际经历；也可以直接改为“暂无相关经历”或“暂时跳过”。</p> : null}
       </div>
     </form> : null}
-    <button type="button" className="inline-block mt-4 min-h-(--touch-min) border-0 bg-none px-0 py-1 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" disabled={busy} onClick={() => {
+    <button type="button" className="mt-4 min-h-(--touch-min) self-start border-0 bg-none px-0 py-1 text-left text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" disabled={busy} onClick={() => {
       if (!dirty || window.confirm("重新查询会替换当前未保存的回答，是否继续？")) void load();
     }}>重新读取问题</button>
   </section>;

@@ -26,7 +26,9 @@ type PreviewState = { item: LearningResource } & (
 
 const NOTE = "m-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const LINK_ACTION = "inline-flex min-h-(--touch-min) items-center";
-const RESOURCE_ITEM = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 rounded-control bg-surface-row px-4 py-3.5 transition-colors hover:bg-surface-soft max-md:grid-cols-[28px_minmax(0,1fr)]";
+/* 结果是同一个列表里的行，不是八块各自独立的卡片：行与行之间只靠一条细线
+   分隔，整组靠外层白底的色差与灰底画布区分。 */
+const RESOURCE_ITEM = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-b border-line-quiet py-4 last:border-b-0 max-md:grid-cols-[28px_minmax(0,1fr)]";
 const RESOURCE_INDEX = "pt-0.5 text-11 tabular-nums text-ink-muted";
 const RESOURCE_BODY = "min-w-0 flex-1";
 const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
@@ -329,7 +331,7 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
         {displayedResults.items.length
           ? lastDismissed ? "你可以撤销最近一次隐藏，或重新查找其他资料。" : "可以更换准备方向或重新查找资料。"
           : "试试其他准备方向，或在我的收藏中添加你找到的链接。"}
-      </EmptyState> : <ul className="m-0 grid list-none gap-2 p-0">
+      </EmptyState> : <ul className="m-0 grid list-none grid-cols-1 p-0">
         {visibleItems.map((item, index) => <li key={item.url} className={RESOURCE_ITEM}>
           <span className={RESOURCE_INDEX} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
           <div className={RESOURCE_BODY}>

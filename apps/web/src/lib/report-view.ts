@@ -67,6 +67,10 @@ const PREPARATION_REQUIREMENT = "flex min-w-0 items-baseline gap-3 max-md:flex-w
 const PREPARATION_LINE = "text-12 text-ink-secondary tabular-nums";
 const PREPARATION_BACKGROUND = "shrink-0 text-11 text-ink-muted max-md:ml-8";
 const PREPARATION_ITEM_BODY = "min-w-0";
+/* 准备清单和建议就是这份报告的正文：默认展开，用户不必逐条点开才知道报告写了什么。
+   仍保留折叠能力，但摘要行只说明这里有什么，不要求用户先点击。 */
+const PREPARATION_DISCLOSURE = "mt-2 min-w-0 [&>summary]:flex [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:text-ink-muted [&>summary]:marker:content-none hover:[&>summary]:text-ink open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
+const PREPARATION_DISCLOSURE_CHEVRON = "prep-chevron flex-none text-14 leading-none transition-transform";
 const PREPARATION_BACKGROUND_TEXT = "mt-1.5 mb-3 text-12 leading-[1.6] text-ink-muted";
 const PREPARATION_GROUP = "mt-4 first:mt-0";
 const PREPARATION_GROUP_LABEL = "m-0 mb-1.5 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted";
@@ -151,8 +155,8 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
           : [createElement("span", { key: `dot-${index}`, className: REPORT_SUMMARY_DOT, "aria-hidden": "true" }, "·"), part]));
       })()),
     createElement("div", { className: REPORT_ACTIONS },
+      preparation ? preparationAction ?? null : null,
       preparation ? secondaryActions : null,
-      preparationAction ?? null,
       exportMenu(onExport)));
 
   // A preparation report already labels every requirement with its background
@@ -375,8 +379,10 @@ function preparationRequirementItem(
       group.actions.map((action, index) => createElement("li", { key: index }, action)))));
   const actionCount = checklist.length + notes.reduce((sum, group) => sum + group.actions.length, 0);
   const contentNode = actionCount
-    ? createElement("details", { className: "mt-2 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2" },
-      createElement("summary", null, `展开准备清单与建议 · ${actionCount} 项`),
+    ? createElement("details", { className: `${PREPARATION_DISCLOSURE} [&[open]_.prep-chevron]:rotate-90`, open: true },
+      createElement("summary", null,
+        createElement("span", null, `准备清单与建议 · ${actionCount} 项`),
+        createElement("span", { className: PREPARATION_DISCLOSURE_CHEVRON, "aria-hidden": true }, "›")),
       checklistNode,
       ...noteNodes)
     : null;

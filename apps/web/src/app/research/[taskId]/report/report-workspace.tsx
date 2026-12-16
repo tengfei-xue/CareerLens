@@ -135,10 +135,8 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         taskId={validId}
         onOpenEvidence={setOpenClaim}
         onExport={setExportFormat}
-        secondaryActions={<div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-          <ReportPlanAction key={validId} taskId={validId} />
-          <PreviousReportLink taskId={validId} report={report} />
-        </div>}
+        preparationAction={<ReportPlanAction key={validId} taskId={validId} />}
+        secondaryActions={<PreviousReportLink taskId={validId} report={report} />}
       /> : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}
 

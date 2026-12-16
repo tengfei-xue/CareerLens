@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { fetchMemory, fetchMemoryReuse, type MemoryFact, type MemoryReference } from "../../lib/memory-api";
+import { fetchMemory, fetchMemoryReuse, saveMemoryReuse, type MemoryFact, type MemoryReference } from "../../lib/memory-api";
 
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
 const FIELD_HINT = "m-0 text-ink-muted text-12 leading-[1.55]";
@@ -14,12 +13,14 @@ export default function PreparationMemory({ value, disabled, onChange }: {
   onChange: (next: MemoryReference[]) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<"idle" | "loading" | "disabled" | "ready" | "error">("idle");
+  const [state, setState] = useState<"idle" | "loading" | "disabled" | "enabling" | "ready" | "error">("idle");
+  const [enableError, setEnableError] = useState(false);
   const [facts, setFacts] = useState<MemoryFact[]>([]);
   const [page, setPage] = useState(0);
 
   async function load(next: number) {
     setState("loading");
+    setEnableError(false);
     try {
       if (!(await fetchMemoryReuse()).enabled) { setState("disabled"); return; }
       const result = await fetchMemory(next);
@@ -28,6 +29,22 @@ export default function PreparationMemory({ value, disabled, onChange }: {
       setState("ready");
     } catch {
       setState("error");
+    }
+  }
+
+  /* 自动带入默认关闭。原来这里只给一个跳去「我的经历」的链接，用户要离开
+     当前页、打开开关、再回来重新填一遍才能选经历；开关就放在这个面板里，
+     打开后直接读出经历列表。 */
+  async function enable() {
+    setState("enabling");
+    setEnableError(false);
+    try {
+      const reuse = await fetchMemoryReuse();
+      if (!(await saveMemoryReuse(true, reuse.revision)).enabled) { setState("disabled"); return; }
+      await load(0);
+    } catch {
+      setState("disabled");
+      setEnableError(true);
     }
   }
 
@@ -48,7 +65,12 @@ export default function PreparationMemory({ value, disabled, onChange }: {
     </div>
     <div id="preparation-memory-picker" hidden={!open}>
       {state === "loading" ? <p className={FIELD_HINT} role="status">正在读取我的经历…</p> : null}
-      {state === "disabled" ? <p className={FIELD_HINT}>自动带入已关闭。<Link className={LINK_ACTION} href="/memory">前往我的经历开启</Link></p> : null}
+      {state === "enabling" ? <p className={FIELD_HINT} role="status">正在开启自动带入…</p> : null}
+      {state === "disabled" ? <div className="mt-2">
+        <p className={FIELD_HINT}>自动带入已关闭，开启后才能在这里选择要带上的经历。</p>
+        <button type="button" className={LINK_ACTION} disabled={disabled} onClick={() => void enable()}>开启并显示经历</button>
+        {enableError ? <p className={FIELD_HINT} role="alert">暂时无法开启，请重试。</p> : null}
+      </div> : null}
       {state === "error" ? <p className={FIELD_HINT} role="alert">暂时无法读取我的经历。 <button type="button" className={LINK_ACTION} onClick={() => void load(page)}>重新读取</button></p> : null}
       {state === "ready" ? <div className="mt-3 pt-3 border-t border-line-quiet">
         {!facts.length ? <p className={FIELD_HINT}>这一页没有经历记录。</p> : null}

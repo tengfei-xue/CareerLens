@@ -621,9 +621,13 @@ export default function PreparationScheduleWorkspace() {
         <ErrorNotice
           title={refreshRequired ? "计划需要重新读取" : "计划暂未更新"}
           actions={
-            <Button variant="secondary" size="sm" onClick={() => void reloadAll()} disabled={busy}>
-              {reloadLabel}
-            </Button>
+            <>
+              <Button variant="secondary" size="sm" onClick={() => void reloadAll()} disabled={busy}>
+                {reloadLabel}
+              </Button>
+              {/* 读取失败时页面只剩重试；报告页不依赖这份安排，可以先去那里看建议。 */}
+              <Button variant="link" size="sm" asChild><Link href="/results">查看我的报告</Link></Button>
+            </>
           }
         >
           {error}

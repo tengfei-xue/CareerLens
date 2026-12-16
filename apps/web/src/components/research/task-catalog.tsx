@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchResultCatalog, fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
+import { catalogLoadFailure } from "../../lib/catalog-load-error";
 import { remainingGoal } from "../../lib/goal-label";
 import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "../../lib/preferences-api";
 import { fetchPreparationDrafts, fetchRoles, latestDraftsByRole, RoleApiError, type PreparationDeliverable,
@@ -150,7 +151,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
         setCursor(page.next_cursor && page.next_cursor !== next ? page.next_cursor : null);
       }
     } catch {
-      if (current === generation.current && !abort.signal.aborted) setError("暂时无法读取记录，请检查连接后重试。");
+      if (current === generation.current && !abort.signal.aborted) setError(catalogLoadFailure(resultsOnly).detail);
     } finally {
       if (current === generation.current) setLoading(false);
     }
@@ -263,7 +264,11 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <Button variant="ghost" size="sm" type="button" disabled={loading} onClick={() => void load()}>刷新</Button>
         </Toolbar>
       </form>
-      {error ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</Button>}>{error}</ErrorNotice> : null}
+      {error ? <ErrorNotice title={catalogLoadFailure(resultsOnly).title} actions={<>
+        <Button variant="secondary" type="button" onClick={() => void load(cursor && rows.length ? cursor : undefined)}>重试读取</Button>
+        {/* 读取失败不该堵死这条路：新建准备不依赖这份列表。 */}
+        <Button variant="link" asChild><Link href={resultsOnly ? "/research/history" : "/research/new"}>{resultsOnly ? "查看准备记录" : "开始准备"}</Link></Button>
+      </>}>{error}</ErrorNotice> : null}
       {rows.length || hasFilters || loading ? <>
       <div className="min-w-0">
       <Surface labelledBy="catalog-list-heading" className="flex flex-col">

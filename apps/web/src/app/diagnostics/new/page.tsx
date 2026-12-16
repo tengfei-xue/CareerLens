@@ -1,94 +1,169 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "../../../components/ui/shadcn/button";
 import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
+import { SelectField } from "../../../components/ui/form";
 import { ErrorNotice } from "../../../components/ui/states";
 import { createDiagnostic, type DiagnosticInput } from "../../../lib/diagnostic-api";
-import { fetchMemory, type MemoryFact } from "../../../lib/memory-api";
+import { DIAGNOSTIC_FACT_LIMIT, DIAGNOSTIC_JOB_TEXT_LIMIT, diagnosticDraftFromRole, diagnosticFacts } from "../../../lib/diagnostic-prefill";
+import { fetchMemory, fetchMemorySuggestions, type MemoryFact, type MemorySuggestion } from "../../../lib/memory-api";
+import { fetchRoles, type RoleRecord } from "../../../lib/roles-api";
 
 const FIELD = "m-0 grid content-start gap-1.5 text-13 text-ink";
 const LABEL = "font-(--weight-control) text-ink";
 const HINT = "text-12 leading-[1.5] text-ink-muted";
 const INPUT = "h-(--control-h) w-full rounded-control border border-line-strong bg-paper px-3 text-14 text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/35";
 const TEXTAREA = "min-h-[120px] w-full resize-y rounded-control border border-line-strong bg-paper px-3 py-2.5 text-14 leading-[1.65] text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/35";
+const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 border-b border-line-quiet px-0 py-3 last:border-b-0 has-checked:text-ink hover:bg-surface-row";
+const CHOICE_INPUT = "mt-0.5 size-4 flex-none accent-action";
+
+type LoadState = "loading" | "ready" | "roles_failed" | "memory_failed";
 
 export default function NewDiagnosticPage() {
   const router = useRouter();
-  const [title, setTitle] = useState(""); const [jd, setJd] = useState(""); const [facts, setFacts] = useState([""]);
-  const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const requestedRoleId = useSearchParams().get("roleId");
+  const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [saved, setSaved] = useState<MemoryFact[]>([]);
-  const [savedState, setSavedState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [profileFacts, setProfileFacts] = useState<MemorySuggestion[]>([]);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [roleId, setRoleId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [jd, setJd] = useState("");
+  const [roleFilled, setRoleFilled] = useState(false);
+  const [facts, setFacts] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
-  const [added, setAdded] = useState<string[]>([]);
-  function loadSaved() {
-    if (savedState !== "idle") return;
-    setSavedState("loading");
-    fetchMemory(0).then(result => {
-      setSaved(result.facts.filter(fact => fact.status === "active" && fact.provenance_kind !== "profile_target" && (!fact.expires_at || Date.parse(fact.expires_at) > Date.now())));
-      setSavedState("ready");
-    }).catch(() => setSavedState("error"));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+
+  /* 岗位原文和个人经历系统都已经有，进来先自动填好，用户只需要确认。
+     手动改动过的字段不会被后续重新读取覆盖。 */
+  useEffect(() => {
+    let active = true;
+    setLoadState("loading");
+    Promise.allSettled([fetchRoles(), fetchMemory(0), fetchMemorySuggestions()]).then(([rolesResult, memoryResult, profileResult]) => {
+      if (!active) return;
+      const roleRows = rolesResult.status === "fulfilled" ? rolesResult.value.filter((item) => !item.archived) : [];
+      setRoles(roleRows);
+      const savedFacts = memoryResult.status === "fulfilled" ? memoryResult.value.facts : [];
+      const suggestions = profileResult.status === "fulfilled" ? profileResult.value.suggestions : [];
+      setSaved(savedFacts);
+      setProfileFacts(suggestions);
+      if (rolesResult.status === "rejected") { setLoadState("roles_failed"); return; }
+      setLoadState(memoryResult.status === "rejected" && profileResult.status === "rejected" ? "memory_failed" : "ready");
+      const wanted = roleRows.find((item) => item.id === requestedRoleId) ?? roleRows[0];
+      if (wanted) {
+        const draft = diagnosticDraftFromRole(wanted);
+        setRoleId(wanted.id); setTitle(draft.title); setJd(draft.description); setRoleFilled(true);
+      }
+      const reusable = diagnosticFacts({ saved: savedFacts, profile: suggestions });
+      if (reusable.length) setFacts(reusable);
+    });
+    return () => { active = false; };
+  }, [requestedRoleId]);
+
+  function chooseRole(nextId: string) {
+    const role = roles.find((item) => item.id === nextId);
+    if (!role) return;
+    const draft = diagnosticDraftFromRole(role);
+    setRoleId(role.id); setTitle(draft.title); setJd(draft.description); setRoleFilled(true); setError("");
   }
-  function addSaved(fact: MemoryFact) {
-    if (added.includes(fact.id) || facts.filter(item => item.trim()).length >= 12) return;
-    setFacts(items => [...items.filter(item => item.trim()), fact.statement]);
-    setAdded(ids => [...ids, fact.id]);
+
+  function toggleFact(statement: string) {
+    const trimmed = statement.trim();
+    setFacts((items) => {
+      if (items.some((item) => item.trim() === trimmed)) return items.filter((item) => item.trim() !== trimmed);
+      if (items.filter((item) => item.trim()).length >= DIAGNOSTIC_FACT_LIMIT) return items;
+      return [...items.filter((item) => item.trim()), trimmed];
+    });
+    setError("");
   }
-  const ready = !busy && !!title.trim() && !!jd.trim() && facts.every(f => f.trim());
+
+  const filled = facts.filter((item) => item.trim());
+  const ready = !busy && loadState !== "loading" && Boolean(title.trim()) && Boolean(jd.trim()) && filled.length > 0 &&
+    filled.every((item) => item.trim().length <= 500);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy || !ready) return; setBusy(true); setError("");
-    const input: DiagnosticInput = { job: { job_id: crypto.randomUUID(), title: title.trim(), text: jd.trim(), origin: "user_pasted_text" },
-      facts: facts.map((statement, index) => ({ fact_id: "fact-" + (index + 1), statement: statement.trim(), evidence_status: "self_reported", excerpt: null, origin: "user_entered" })) };
+    event.preventDefault();
+    if (lock.current || !ready) return;
+    lock.current = true; setBusy(true); setError("");
+    const input: DiagnosticInput = {
+      job: { job_id: crypto.randomUUID(), title: title.trim(), text: jd.trim(), origin: "user_pasted_text" },
+      facts: filled.map((statement, index) => ({ fact_id: "fact-" + (index + 1), statement: statement.trim(),
+        evidence_status: "self_reported" as const, excerpt: null, origin: "user_entered" as const })),
+    };
     try { const created = await createDiagnostic(input); router.push("/diagnostics/" + created.session_id); }
-    catch { setError("岗位分析服务暂时不可用或输入无效。请检查材料后重试。"); setBusy(false); }
+    catch { setError("岗位分析服务暂时不可用或输入无效。你填写的内容已保留，请检查后重试。"); lock.current = false; setBusy(false); }
   }
+
   const submitButton = <Button type="submit" form="diagnostic-new-form" disabled={!ready}>{busy ? "正在抽取要求…" : "提交并抽取要求"}</Button>;
+  const extraFacts = [
+    ...saved.filter((fact) => fact.status === "active" && !filled.includes(fact.statement.trim())).map((fact) => fact.statement),
+    ...profileFacts.filter((item) => item.source !== "profile_target" && item.source !== "task_answer" && !filled.includes(item.statement.trim())).map((item) => item.statement),
+  ];
+
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
-    <PageHeader title="分析一个目标岗位" actions={submitButton} />
-    {error && <ErrorNotice>{error}</ErrorNotice>}
+    <PageHeader title="分析一个目标岗位"
+      note="系统会自动带入已保存的岗位原文和个人经历，你确认无误即可提交；也可以直接改成这次要分析的内容。"
+      actions={submitButton} />
+    {error ? <ErrorNotice>{error}</ErrorNotice> : null}
+    {loadState === "roles_failed" ? <ErrorNotice title="已保存的岗位暂时读不到" actions={<Button variant="secondary" onClick={() => router.refresh()}>重新读取</Button>}>可以直接填写下面的岗位信息，提交不受影响。</ErrorNotice> : null}
+    {loadState === "memory_failed" ? <p className="m-0 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">已保存的经历暂时读不到，请在下面填写这次要对照的经历。</p> : null}
     <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]" onSubmit={submit}>
       <Surface labelledBy="diagnostic-job-heading" className="flex flex-col">
-        <SurfaceHead id="diagnostic-job-heading" title="岗位信息" />
-        <div className="flex min-w-0 flex-1 flex-col gap-4 py-4">
+        <SurfaceHead id="diagnostic-job-heading" title="岗位信息"
+          note={roleFilled ? "已从目标岗位带入，可以直接修改。" : "填写这次要分析的岗位原文。"} />
+        {roles.length > 1 ? <div className="pb-4">
+          <SelectField label="换一个已保存的岗位" value={roleId ?? ""} onChange={(event) => chooseRole(event.target.value)}>
+            {roles.map((role) => <option key={role.id} value={role.id}>{role.title}{role.company ? ` · ${role.company}` : ""}</option>)}
+          </SelectField>
+        </div> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           <label className={FIELD}>
             <span className={LABEL}>岗位名称</span>
-            <input className={INPUT} id="diagnostic-title" maxLength={120} value={title} required placeholder="例如：Java 后端工程师 · 某公司" onChange={e => setTitle(e.target.value)} />
+            <input className={INPUT} id="diagnostic-title" maxLength={120} value={title} required placeholder="例如：Java 后端工程师 · 某公司"
+              onChange={(event) => { setTitle(event.target.value); setRoleFilled(false); }} />
           </label>
           <label className={FIELD}>
             <span className={LABEL}>岗位描述</span>
-            <textarea className={`${TEXTAREA} min-h-[300px] flex-1`} id="diagnostic-jd" maxLength={12000} value={jd} required placeholder="粘贴完整的招聘要求原文" onChange={e => setJd(e.target.value)} />
+            <textarea className={`${TEXTAREA} min-h-[300px] flex-1`} id="diagnostic-jd" maxLength={DIAGNOSTIC_JOB_TEXT_LIMIT} value={jd} required placeholder="粘贴完整的招聘要求原文"
+              onChange={(event) => { setJd(event.target.value); setRoleFilled(false); }} />
           </label>
         </div>
       </Surface>
       <Surface labelledBy="diagnostic-facts-heading" className="flex flex-col">
         <SurfaceHead id="diagnostic-facts-heading" title="个人经历与技能"
-          action={<Button variant="secondary" size="sm" type="button" aria-expanded={picking} onClick={() => { setPicking(value => !value); loadSaved(); }}>{picking ? "收起我的经历" : "从我的经历选择"}</Button>} />
-        {picking ? <div className="rounded-control bg-surface-row px-4 py-3">
-          {savedState === "loading" ? <p className="m-0 text-12 text-ink-muted" role="status">正在读取我的经历…</p> : null}
-          {savedState === "error" ? <p className="m-0 text-12 text-ink-muted" role="status">我的经历暂时读不到，可以在下方直接填写。</p> : null}
-          {savedState === "ready" && !saved.length ? <p className="m-0 text-12 text-ink-muted">我的经历里还没有可用经历。</p> : null}
-          {savedState === "ready" && saved.length ? <ul className="m-0 flex list-none flex-col p-0">
-            {saved.map(fact => {
-              const used = added.includes(fact.id);
-              return <li className="flex items-start justify-between gap-3 border-b border-line-quiet py-2 first:pt-0 last:border-b-0 last:pb-0" key={fact.id}>
-                <span className="min-w-0 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{fact.statement}</span>
-                <Button variant="quiet" size="sm" type="button" className="shrink-0" disabled={used} onClick={() => addSaved(fact)}>{used ? "已添加" : "添加"}</Button>
-              </li>;
-            })}
-          </ul> : null}
+          note={filled.length ? `已带入 ${filled.length} 条经历，提交时一起用于对照。` : "填写这次要对照的经历，一条写一件事。"}
+          action={extraFacts.length ? <Button variant="secondary" size="sm" type="button" aria-expanded={picking}
+            onClick={() => setPicking((value) => !value)}>{picking ? "收起我的经历" : "从我的经历补充"}</Button> : undefined} />
+        {picking ? <div className="mb-4 rounded-control bg-surface-row px-4 py-3">
+          <ul className="m-0 flex list-none flex-col p-0">
+            {extraFacts.map((statement) => <li key={statement} className="border-b border-line-quiet py-2 first:pt-0 last:border-b-0 last:pb-0">
+              <label className={CHOICE}>
+                <input className={CHOICE_INPUT} type="checkbox" checked={false} onChange={() => toggleFact(statement)} />
+                <span className="min-w-0 text-12 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{statement}</span>
+              </label>
+            </li>)}
+          </ul>
         </div> : null}
-        <div className="flex min-w-0 flex-col gap-4 py-4">
-          {facts.map((fact, i) => <div className="flex min-w-0 flex-col gap-2" key={i}>
+        <div className="flex min-w-0 flex-col gap-4">
+          {facts.map((fact, index) => <div className="flex min-w-0 flex-col gap-2" key={index}>
             <label className="m-0 flex min-w-0 flex-col gap-1.5 text-13 text-ink">
-              <span className={LABEL}>经历 {i + 1}</span>
-              <textarea className={`${TEXTAREA} min-h-[92px]`} id={"diagnostic-fact-" + i} maxLength={500} value={fact} required placeholder="例如：在订单服务中负责…，把 P99 从 800ms 降到 220ms。" onChange={e => setFacts(items => items.map((v, n) => n === i ? e.target.value : v))} />
+              <span className={LABEL}>经历 {index + 1}</span>
+              <textarea className={`${TEXTAREA} min-h-[92px]`} id={"diagnostic-fact-" + index} maxLength={500} value={fact} required
+                placeholder="例如：在订单服务中负责…，把 P99 从 800ms 降到 220ms。"
+                onChange={(event) => setFacts((items) => items.map((value, position) => position === index ? event.target.value : value))} />
             </label>
-            {facts.length > 1 ? <div><Button variant="quiet" size="sm" type="button" aria-label={"移除第 " + (i + 1) + " 条个人事实"} onClick={() => setFacts(items => items.filter((_, n) => n !== i))}>移除这条</Button></div> : null}
+            <div><Button variant="link" size="sm" type="button" aria-label={"移除第 " + (index + 1) + " 条个人经历"} onClick={() => setFacts((items) => items.filter((_, position) => position !== index))}>移除这条</Button></div>
           </div>)}
-          {facts.length < 12 ? <div className="shrink-0 pt-1"><Button variant="secondary" type="button" onClick={() => setFacts(items => [...items, ""])}>再添加一条经历</Button></div> : null}
+          {!filled.length && loadState === "loading" ? <p className={HINT} role="status">正在读取已保存的经历…</p> : null}
+          {filled.length < DIAGNOSTIC_FACT_LIMIT ? <div className="shrink-0"><Button variant="secondary" type="button" onClick={() => setFacts((items) => [...items, ""])}>再添加一条经历</Button></div> : null}
         </div>
       </Surface>
     </form>
+    {loadState === "ready" && !roles.length ? <p className="m-0 mt-4 text-12 text-ink-muted">还没有保存过岗位。<Link className="text-action no-underline hover:underline" href="/roles">去目标岗位添加</Link>，之后分析时就不用再粘贴原文。</p> : null}
   </div>;
 }

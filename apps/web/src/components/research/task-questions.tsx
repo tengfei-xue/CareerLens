@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchTaskInteraction, saveTaskAnswerDraft, submitTaskAnswers } from "../../lib/research-api";
 import { answerCommand, answerLabels, type TaskAnswer, type TaskInteraction, type SubmitAnswers } from "../../lib/task-interaction";
+import { answerGap, answerGapMessage } from "../../lib/answer-gap";
 import { Button, Textarea } from "../ui/shadcn";
 
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
@@ -59,24 +60,23 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
   }, [dirty, attempt]);
   const interaction = view?.interaction;
   const pending = interaction && !interaction.submitted_at;
-  const incomplete = interaction?.questions.some(q => {
-    const a = answers.find(a => a.question_id === q.id);
-    return !a || (a.status === "has_experience" && !a.detail.trim());
-  }) ?? true;
+  const gap = interaction ? answerGap(interaction.questions, answers) : null;
   const invalidDraft = answers.some(a => a.status === "has_experience" && !a.detail.trim());
   const missingDetail = (id: string) => {
     const a = answers.find(a => a.question_id === id);
     return a?.status === "has_experience" && !a.detail.trim();
   };
+  /* 提交被拦下时，未作答的题目要自己在页面上标出来，不能只靠顶部一句提示。 */
+  const unanswered = (id: string) => showErrors && !answers.some(a => a.question_id === id);
   function requestSubmit() {
-    if (incomplete) {
+    if (gap === null || gap.kind !== "none") {
       setShowErrors(true);
-      setError("还有题目缺少经历描述。请为选择“有相关经历”的题目写下实际做过什么，或改为“暂无相关经历”。");
-      const first = interaction?.questions.find(q => {
-        const a = answers.find(a => a.question_id === q.id);
-        return !a || (a.status === "has_experience" && !a.detail.trim());
-      });
-      if (first) document.getElementById(`answer-detail-${first.id}`)?.focus();
+      setError(gap === null ? "补充问题还没有读取完成，请稍候再提交。" : answerGapMessage(gap));
+      if (gap !== null) {
+        const detail = document.getElementById(`answer-detail-${gap.question.id}`);
+        if (detail) detail.focus();
+        else document.querySelector<HTMLInputElement>(`input[name="answer-${gap.question.id}"]`)?.focus();
+      }
       return;
     }
     void save(true);
@@ -163,6 +163,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
         const answer = answers.find(a => a.question_id === q.id);
         return <li key={q.id}><fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy || Boolean(attempt)}>
           <legend className="text-14 font-semibold leading-[1.6] [overflow-wrap:anywhere]"><span className="mr-3 text-13 text-action tabular-nums">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
+          {unanswered(q.id) ? <p className="m-0 mt-2 text-12 text-(--color-notice-danger-ink)">这一题还没有选择。</p> : null}
           {/* 同批问题的追问措辞完全相同，逐题重复只会让页面变成四段一样的话；
               统一写在每批开头一次，题目本身保持干净。 */}
           {index === 0 ? <p className="my-3 max-w-[76ch] text-14 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{promptLine(q)}</p> : null}

@@ -109,7 +109,10 @@ function exportMenu(onExport?: (format: "markdown" | "print") => void) {
   };
   return createElement("details", { className: "relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden" },
     createElement("summary", { className: REPORT_EXPORT }, "导出"),
-    createElement("div", { className: "absolute left-0 top-full z-10 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float) sm:left-auto sm:right-0" },
+    /* 这份菜单挂在页头里，而页头下面紧跟着一条吸顶的目录条。两者同为 z-10 时，
+       DOM 靠后的目录条会盖住菜单，鼠标点不到「导出 Markdown」和「打印」。
+       浮层必须高于页内吸顶条，所以单独抬到 z-20（仍在抽屉 z-30 之下）。 */
+    createElement("div", { className: "absolute left-0 top-full z-20 mt-1 grid min-w-[168px] gap-1 rounded-card border border-line bg-paper p-1 shadow-(--shadow-float) sm:left-auto sm:right-0" },
       createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: choose("markdown") }, "导出 Markdown"),
       createElement("button", { className: "rounded-control px-3 py-2 text-left text-13 text-ink hover:bg-surface-row", type: "button", onClick: choose("print") }, "打印")));
 }

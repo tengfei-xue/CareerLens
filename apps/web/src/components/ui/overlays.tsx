@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./shadcn/dialog";
+import { Dialog, DialogContent, DialogTitle } from "./shadcn/dialog";
 import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./shadcn/sheet";
 import { Button } from "./shadcn/button";
 import { cn } from "./lib/utils";
@@ -115,6 +115,7 @@ export function ConfirmDialog({
 }) {
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const bodyId = useId();
   return (
     <Dialog
       open={open}
@@ -122,6 +123,9 @@ export function ConfirmDialog({
     >
       <DialogContent
         showCloseButton={false}
+        /* 说明正文才是这段确认的理由。以前用一条隐藏的描述重复了一遍标题，
+           读屏会把标题念两遍，而真正的说明反而读不到。 */
+        aria-describedby={bodyId}
         className="max-h-[calc(100vh-4rem)] gap-2 overflow-y-auto"
         onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
         onInteractOutside={(event) => { if (busy) event.preventDefault(); }}
@@ -141,9 +145,8 @@ export function ConfirmDialog({
       >
         <div className="min-w-0">
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="sr-only">{title}</DialogDescription>
         </div>
-        <div className="min-w-0 text-14 leading-normal text-ink-secondary [&_p]:m-0">{children}</div>
+        <div className="min-w-0 text-14 leading-normal text-ink-secondary [&_p]:m-0" id={bodyId}>{children}</div>
         <div className="mt-3 flex justify-end gap-2">
           <Button ref={cancelRef} variant="secondary" type="button" onClick={onClose} disabled={busy}>
             {cancelLabel}

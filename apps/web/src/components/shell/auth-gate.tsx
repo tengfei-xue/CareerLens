@@ -37,7 +37,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   return <main className="grid min-h-screen place-items-center bg-canvas px-6 py-16">
     <div className="w-full max-w-[520px]">
       <div className="flex items-center gap-2.5">
-        <span className="grid size-8 place-items-center rounded-[9px] bg-action text-12 font-semibold tracking-tight text-white" aria-hidden="true">CR</span>
+        <span className="grid size-8 place-items-center rounded-[9px] bg-action text-12 font-semibold tracking-tight text-white" aria-hidden="true">CL</span>
         <span className="text-14 font-(--weight-section) text-ink">个人工作区</span>
       </div>
       {state === "checking" ? <p className="mt-8 text-14 text-ink-secondary" role="status">正在确认登录状态…</p> : null}

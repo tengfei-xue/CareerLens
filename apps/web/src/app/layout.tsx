@@ -3,8 +3,8 @@ import AppShell from "../components/shell/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CR · Personal Agent",
-  description: "CR 面试全流程个人工作区",
+  title: "CareerLens",
+  description: "CareerLens 面试全流程个人工作区",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

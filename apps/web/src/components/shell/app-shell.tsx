@@ -38,9 +38,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="relative z-20 bg-sidebar max-md:contents">
       <aside className="sticky top-0 flex h-screen w-full flex-col overflow-hidden bg-sidebar px-4 pb-4 pt-5 text-sidebar-ink max-md:fixed max-md:inset-x-0 max-md:top-(--topbar-height) max-md:z-30 max-md:h-auto max-md:max-h-[calc(100vh-var(--topbar-height))] max-md:hidden max-md:data-[open=true]:flex max-md:items-start max-md:border-b max-md:border-sidebar-line max-md:px-4 max-md:pb-5 max-md:pt-3 max-md:shadow-(--shadow-float)" id="workspace-rail" data-open={navOpen ? "true" : "false"} aria-label="工作区侧栏">
         <Link className="mb-5 flex min-h-10 flex-none items-center gap-2.5 px-1 no-underline max-md:justify-start" href="/">
-          <span className="grid size-8 flex-none place-items-center rounded-control bg-action text-[12px] font-semibold tracking-tight text-white">CR</span>
+          <span className="grid size-8 flex-none place-items-center rounded-control bg-action text-[12px] font-semibold tracking-tight text-white">CL</span>
           <span className="flex min-w-0 flex-col leading-[1.2]">
-            <span className="block whitespace-nowrap text-15 font-(--weight-section) text-ink">求职助手</span>
+            <span className="block whitespace-nowrap text-15 font-(--weight-section) text-ink">CareerLens</span>
             <span className="block whitespace-nowrap text-11 text-sidebar-muted">面试准备</span>
           </span>
         </Link>

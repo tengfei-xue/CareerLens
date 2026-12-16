@@ -233,7 +233,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次方案">
       <Surface className="flex flex-1 flex-col">
         <SurfaceHead title="要准备的内容" note={coverage && coverage.uncovered_lines.length >= coverage.total && coverage.total > 0
-          ? "本次选的资料没有覆盖这些岗位要求，报告里不会生成引用。"
+          ? "本次选的资料没有覆盖任何一项岗位要求，报告里不会有引用。"
           : undefined} />
         <ul className="m-0 mt-1 list-none p-0">
           {focus.map((item) => (
@@ -261,16 +261,29 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             {plan.source_coverage && plan.source_coverage.uncovered_lines.length > 0 ? (
               <p className="m-0 mt-2 max-w-[70ch] rounded-control bg-danger-tint px-3 py-2 text-13 leading-[1.6] text-danger">
                 本次选定的 {binding.source_version_ids.length} 份资料没有覆盖 {plan.source_coverage.uncovered_lines.length} 项岗位要求（共 {plan.source_coverage.total} 项）。
-                现在开始会得到没有引用的报告；建议先<Link href="/sources">补充更贴合岗位要求的资料</Link>，再回来重新准备。
+                {plan.source_coverage.covered > 0
+                  ? "这些要求在报告里不会有引用出处；先补资料能让这几项也带上出处。"
+                  : "现在开始会得到一份完全没有引用的报告，结论无从核对。"}
               </p>
             ) : null}
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
+            {plan.source_coverage && plan.source_coverage.uncovered_lines.length > 0 ? (
+              <p className="m-0 mt-2 max-w-[70ch] text-13 leading-[1.6] text-ink-secondary">
+                <Link className="font-(--weight-control) text-action no-underline hover:underline" href="/sources">补充更贴合岗位要求的资料 →</Link>
+                <span className="ml-2">补完回来重新准备；确实不需要出处，也可以直接确认。</span>
+              </p>
+            ) : null}
+            {/* 置灰的按钮必须说明原因：这一屏唯一的实心按钮在勾选前不可点，
+                不解释的话用户只会看到「确认并开始任务」按不动。 */}
+            <div className="mt-3 flex flex-col gap-2 text-12">
               <label className="flex items-start gap-2 text-ink">
                 <input type="checkbox" className="mt-0.5 size-4 flex-none accent-action" checked={consent === consentKey}
                   onChange={(event) => setConsent(event.target.checked ? consentKey : null)} disabled={busy || unknown} />
                 <span>我已阅读并同意本次任务的数据使用说明</span>
               </label>
-              <button className="cursor-pointer text-12 font-semibold text-action hover:underline" type="button" onClick={() => setDisclosure(true)}>数据使用说明</button>
+              <p className="m-0 pl-6 leading-[1.6] text-ink-muted">
+                <button className="cursor-pointer text-12 font-semibold text-action hover:underline" type="button" onClick={() => setDisclosure(true)}>查看数据使用说明</button>
+                <span className="ml-2">勾选上一项后，「确认并开始任务」才可点击。</span>
+              </p>
             </div>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-none">

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../ui/icon";
 import PrimaryNav from "./primary-nav";
 import AccountMenu from "./account-menu";
@@ -27,6 +27,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const trail = breadcrumb.length > 1 && !NO_TRAIL_PARENTS.has(breadcrumb[0]!.href) ? breadcrumb.slice(0, -1) : [];
   const parentHref = trail.length ? trail[trail.length - 1]!.href : null;
   const [returnQuery, setReturnQuery] = useState("");
+  const restored = useRef(false);
+  /* 离开列表页前记下位置：只挂在点击事件上，不在每次滚动时写存储。 */
+  useEffect(() => {
+    const remember = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      try { window.sessionStorage.setItem(`careerlens:list-query:${pathname}:scroll`, String(Math.round(window.scrollY))); }
+      catch { /* 存储不可用时返回入口只能回到列表顶部 */ }
+    };
+    document.addEventListener("click", remember, true);
+    return () => document.removeEventListener("click", remember, true);
+  }, [pathname]);
   useEffect(() => {
     const search = window.location.search;
     const key = (href: string) => `careerlens:list-query:${href}`;
@@ -39,6 +51,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       setReturnQuery("");
     }
   }, [pathname, parentHref]);
+  /* 浏览器后退自己会恢复滚动位置；只有点「返回」链接进来时，
+     才由我们把用户放回离开时的位置。 */
+  useEffect(() => {
+    if (!parentHref || restored.current) return;
+    restored.current = true;
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type === "back_forward") return;
+    try {
+      const saved = window.sessionStorage.getItem(`careerlens:list-query:${parentHref}:scroll`);
+      if (!saved) return;
+      const top = Number(saved);
+      if (!Number.isFinite(top) || top <= 0) return;
+      // 列表是异步读取的，等内容出来再滚，否则滚到的是一个空页面。
+      const timer = window.setInterval(() => {
+        if (document.querySelector("main ul li")) { window.scrollTo(0, top); window.clearInterval(timer); }
+      }, 150);
+      window.setTimeout(() => window.clearInterval(timer), 8000);
+    } catch { /* 存储不可用时不恢复滚动 */ }
+  }, [parentHref]);
   const returnHref = parentHref && returnQuery ? parentHref + returnQuery : parentHref ?? "/";
 
   useEffect(() => {

@@ -51,7 +51,9 @@ export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDe
           {row.category ? <span>{row.category}</span> : null}
           {origin ? <span>{origin}</span> : null}
           {row.tags.length ? <span>{row.tags.join(" · ")}</span> : null}
-          {row.source_version_id ? <span className="text-action-text">报告可引用</span> : null}
+          {/* 这是状态说明而不是入口。蓝色在本产品里只表示"可以点"，之前用 text-action-text
+              让它看上去像链接，实际点不动。改用与左侧类型标签相同的描边标签样式。 */}
+          {row.source_version_id ? <span className="rounded-[3px] border border-line px-1.5 py-px text-11 text-ink-secondary">报告可引用</span> : null}
         </p>
         {row.note ? <p className="m-0 line-clamp-2 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{row.note}</p> : null}
       </div>

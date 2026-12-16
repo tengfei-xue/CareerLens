@@ -909,13 +909,13 @@ export default function PreparationScheduleWorkspace() {
                     </div>
                     {tab === "week" ? (
                       <div className="flex items-center gap-0.5">
-                        <button type="button" aria-label="上一周" disabled={weekOffset <= -8} onClick={() => shiftWeek(-1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-ink-secondary hover:bg-surface-muted disabled:cursor-default disabled:opacity-35">
+                        <button type="button" aria-label="上一周" disabled={weekOffset <= -8} onClick={() => shiftWeek(-1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-action-text hover:bg-action-tint hover:text-action-hover disabled:cursor-default disabled:opacity-35">
                           <Icon name="arrowLeft" size={14} />
                         </button>
                         <span className="min-w-24 text-center text-13 font-(--weight-control) tabular-nums text-ink">
                           {viewStart && viewEnd ? `${viewStart.slice(5).replace("-", "/")} – ${viewEnd.slice(5).replace("-", "/")}` : weekOffset < 0 ? viewLabelPast : viewLabel}
                         </span>
-                        <button type="button" aria-label="下一周" disabled={weekOffset >= 8} onClick={() => shiftWeek(1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-ink-secondary hover:bg-surface-muted disabled:cursor-default disabled:opacity-35">
+                        <button type="button" aria-label="下一周" disabled={weekOffset >= 8} onClick={() => shiftWeek(1)} className="grid size-7 cursor-pointer place-items-center rounded-control text-action-text hover:bg-action-tint hover:text-action-hover disabled:cursor-default disabled:opacity-35">
                           <Icon name="chevron" size={14} />
                         </button>
                         {weekOffset !== 0 ? (
@@ -1075,7 +1075,7 @@ export default function PreparationScheduleWorkspace() {
                   ))}
                 </ul>
                 {queueRest.length ? <details className="group border-t border-line-quiet pt-2">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-2 text-12 text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-2 text-12 font-(--weight-control) text-action-text hover:text-action-hover [&::-webkit-details-marker]:hidden">
                     <span>还有 {queueRest.length} 项待安排</span>
                     <span className="text-action">展开</span>
                   </summary>

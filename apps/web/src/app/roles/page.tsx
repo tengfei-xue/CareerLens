@@ -588,7 +588,7 @@ function RolesWorkspace() {
                   <span>{role.company || "公司未填写"}</span>
                   {role.location ? <span className="before:mr-2 before:text-line-strong before:content-['·']">{role.location}</span> : null}
                 </>}
-                detail={<span className="text-12 text-ink-muted">{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"} · 更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}{role.source_url ? <a className="ml-2 text-ink-secondary underline-offset-3 hover:text-action" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}</span>}
+                detail={<span className="text-12 text-ink-muted">{role.discovery_provider ? roleDiscoverySourceName(role.discovery_provider) : role.source_kind === "platform" ? "平台岗位" : "用户添加"} · 更新于 {new Date(role.created_at).toLocaleDateString("zh-CN")}{role.source_url ? <a className="ml-2 font-(--weight-control) text-action-text underline-offset-3 hover:text-action-hover hover:underline" href={role.source_url} target="_blank" rel="noreferrer">招聘原页 ↗</a> : null}</span>}
                 actions={<RowActions>
                   {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
                   <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>

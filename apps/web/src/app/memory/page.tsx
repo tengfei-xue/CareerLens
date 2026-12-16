@@ -343,7 +343,7 @@ export default function MemoryPage() {
                   <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</Button>
                   <Button variant="link" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
                   {candidate.source === "task_answer" ? (
-                    <Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${candidate.task_id}`} prefetch={false}>查看这次准备</Link>
+                    <Link className="text-12 font-(--weight-control) text-action-text underline-offset-3 hover:text-action-hover hover:underline" href={`/research/${candidate.task_id}`} prefetch={false}>查看这次准备</Link>
                   ) : null}
                 </div>}
               />

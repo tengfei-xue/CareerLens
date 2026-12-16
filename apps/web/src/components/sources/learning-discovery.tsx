@@ -349,7 +349,7 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
           <p className="m-0 mt-1 line-clamp-2 max-w-[68ch] text-13 leading-[1.55] text-ink-secondary [overflow-wrap:anywhere]">{cleanText(item.description) || "该仓库暂无简介，可打开原站了解内容。"}</p>
           <span className="mt-1 block text-11 tabular-nums text-ink-muted [overflow-wrap:anywhere]">{item.language ?? "未标注语言"} · 更新 {item.updated_at.slice(0,10)}</span>
         </div><div className={RESOURCE_ACTIONS + " max-md:col-start-2"}>
-          <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, "text-ink-secondary hover:text-action hover:underline")}
+          <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, "text-action-text hover:text-action-hover hover:underline")}
             onClick={() => void showPreview(item)}>预览</Button>
           {/* 这一行唯一的决定是「收藏」，给它一个带边框的次级按钮；
               已收藏后退化为灰字，行内不再有可点的按钮。 */}

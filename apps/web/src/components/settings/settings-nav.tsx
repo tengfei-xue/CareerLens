@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { cn } from "../ui/lib/utils";
+import { tabBarGroupClass, tabBarItemClass } from "../ui/segmented";
 
 export const SETTINGS_SECTIONS = [
   { id: "preferences", label: "使用偏好" },
@@ -21,19 +21,14 @@ export default function SettingsNav() {
   const destination = (id: string) => "/settings/" + id;
 
   return (
-    <nav className="flex min-w-0 flex-wrap items-stretch gap-x-1 gap-y-0" aria-label="设置分类">
+    /* 与目标岗位、我的资料使用同一种页签：同一个功能不换第三套外观。 */
+    <nav className={tabBarGroupClass} aria-label="设置分类">
       {SETTINGS_SECTIONS.map((item) => (
         <Link
           key={item.id}
           href={destination(item.id)}
           aria-current={active(item.id) ? "page" : undefined}
-          className={cn(
-            "flex min-h-9 items-center rounded-control px-3 text-14 no-underline transition-colors",
-            "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
-            active(item.id)
-              ? "bg-surface-muted font-(--weight-section) text-ink"
-              : "text-ink-secondary hover:bg-sidebar-hover hover:text-ink",
-          )}
+          className={tabBarItemClass(active(item.id))}
         >
           {item.label}
         </Link>

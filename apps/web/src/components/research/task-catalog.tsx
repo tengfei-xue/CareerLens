@@ -72,7 +72,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
           {draft.count > 1 ? <span className="flex-none text-12 tabular-nums text-ink-muted">{draft.count} 份草稿</span> : null}
         </div>
         <time className="flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</time>
-        <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
+        <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
       </li>)}
     </ul> : null}
   </Surface>;
@@ -319,7 +319,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       : taskLink(`/research/${row.task_id}`);
                     return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
                       <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.completed_at, timezone)}</time>
-                      <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
+                      {/* 历史版本是次要入口，弱在字号上，但仍是链接：颜色必须带强调色，
+                          否则和左侧的时间戳看不出区别。 */}
+                      <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                     </li>;
                   })}
                 </ul>
@@ -405,7 +407,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{versionLabel}</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
+                  <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                 </li>;
               })}
               {ended.map((row) => {
@@ -414,7 +416,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{action.note}</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={action.href}>{action.label}</Link>
+                  <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={action.href}>{action.label}</Link>
                 </li>;
               })}
             </ul>;

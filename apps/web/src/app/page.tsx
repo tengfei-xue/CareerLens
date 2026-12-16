@@ -385,7 +385,7 @@ export default function OverviewPage() {
 
       {blocked.length ? (
         <details className="min-w-0">
-          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 text-12 text-ink-muted marker:content-none [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 text-12 font-(--weight-control) text-action-text marker:content-none hover:text-action-hover [&::-webkit-details-marker]:hidden">
             <span>没有生成报告的记录</span>
             <span className="tabular-nums">{blocked.length} 项</span>
           </summary>
@@ -393,7 +393,7 @@ export default function OverviewPage() {
             {blocked.slice(0, 3).map((row) => (
               <li key={row.task_id} className="flex min-w-0 items-center gap-4 border-b border-line-quiet py-2.5">
                 <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
-                <Link className="flex-none text-12 text-ink-muted no-underline hover:text-action" href={`/research/${row.task_id}/recovery`}>查看原因</Link>
+                <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={`/research/${row.task_id}/recovery`}>查看原因</Link>
               </li>
             ))}
           </ul>

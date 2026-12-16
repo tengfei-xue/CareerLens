@@ -123,7 +123,9 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4">
                       {row.link
-                        ? <><Button variant="secondary" size="sm" asChild><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
+                        ? <>{/* 这一行的决定是「收藏」；「打开」只是看一眼原文，降为文字链，
+                              免得一行里出现两个同重量的按钮。 */}
+                          <Button variant="link" size="sm" asChild><a href={row.link} target="_blank" rel="noopener noreferrer">打开<Icon name="external" size={12} /></a></Button>
                           <Button variant="secondary" size="sm" type="button" disabled={saving !== null} onClick={async () => {
                             setSaving(row.key);
                             try {
@@ -135,7 +137,7 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
                           }}>{saving === row.key ? "正在收藏…" : "收藏"}</Button></>
                         : <span className="text-12 text-ink-muted">无链接</span>}
                       {row.tasks.length ? [...new Map(row.tasks.map((task) => [task.goal, task])).values()].slice(0, 1).map((task) => (
-                        <Link className="min-w-0 text-12 text-ink-muted no-underline hover:text-action [overflow-wrap:anywhere]" key={task.taskId} href={`/research/${task.taskId}/sources`}>
+                        <Link className="min-w-0 text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline [overflow-wrap:anywhere]" key={task.taskId} href={`/research/${task.taskId}/sources`}>
                           {task.goal.length > 16 ? task.goal.slice(0, 16) + "…" : task.goal}
                         </Link>
                       )) : null}

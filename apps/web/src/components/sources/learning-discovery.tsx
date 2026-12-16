@@ -269,12 +269,14 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
   return <section className="grid min-w-0 gap-4" aria-label="为目标岗位查找资料">
     <div className="grid min-w-0 content-start gap-3">
     {roles === null && !error ? <LoadingRegion label="正在读取目标岗位…" rows={2} /> : null}
-    {roles?.length === 0 ? <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-      <div className="min-w-0 max-w-[60ch]">
-        <p className="m-0 text-14 font-(--weight-section) text-ink">先添加一个目标岗位</p>
-        <p className="m-0 mt-1 text-13 leading-[1.65] text-ink-secondary">保存岗位和个人背景后，系统会从岗位要求里提取准备方向，再按方向检索公开仓库。</p>
+    {roles?.length === 0 ? <div className="grid min-w-0 gap-3 py-1">
+      <p className="m-0 max-w-[62ch] text-13 leading-[1.65] text-ink-secondary">
+        按岗位要求找资料需要先有一个目标岗位：系统从岗位要求里提取准备方向，再按方向检索公开仓库。
+      </p>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
+        <Button variant="secondary" asChild><Link href="/sources/saved?add=1">先保存自己的资料</Link></Button>
       </div>
-      <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
     </div> : null}
     {roles && roles.length > 0 ? <div className="grid items-end gap-3 [grid-template-columns:minmax(0,1.4fr)_minmax(0,1fr)_auto]">
       <SelectField label="目标岗位" value={roleId} onChange={(event) => { closePreview(); setRoleId(event.target.value); onRoleChange(event.target.value); }}>
@@ -292,9 +294,14 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
       <Button type="button" onClick={() => void search()} disabled={!topic || loading || !context?.topics.length}>
         {loading && context ? "正在查找…" : "查找资料"}</Button>
     </div> : null}
-    {error ? <ErrorNotice title="资料暂不可读" actions={<Button variant="secondary" type="button" className={LINK_ACTION}
-      onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
-      {currentContext && topic ? "重新查找" : "重新读取"}</Button>}>{error}</ErrorNotice> : null}
+    {error ? <ErrorNotice title="资料暂不可读" actions={<>
+      <Button variant="secondary" type="button" className={LINK_ACTION}
+        onClick={() => currentContext && topic ? void search() : setRefresh((value) => value + 1)}>
+        {currentContext && topic ? "重新查找" : "重新读取"}
+      </Button>
+      {/* 读取失败不该把人困在这一页：自己保存的资料不依赖岗位，照常可用。 */}
+      <Button variant="link" type="button" className={LINK_ACTION} asChild><Link href="/sources/saved?add=1">先保存自己的资料</Link></Button>
+    </>}>{error}</ErrorNotice> : null}
     {(() => {
       const notes: string[] = [];
       if (automaticError) notes.push(`${automaticError}可点击「重试自动检查」。`);

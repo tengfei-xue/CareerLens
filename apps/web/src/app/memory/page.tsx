@@ -295,6 +295,7 @@ export default function MemoryPage() {
     </div>
   );
 
+  const hasSuggestions = Boolean(suggestions?.suggestions.length);
   const suggestionsPanel = suggestions && !suggestions.suggestions.length && !suggestionError ? null : (
     <Surface labelledBy="memory-suggestions-heading">
       {suggestions && !suggestions.suggestions.length && !suggestionError ? (
@@ -393,11 +394,17 @@ export default function MemoryPage() {
                   <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
                     <span className="text-ink">还没有保存的经历。</span> 这里保存准备时反复用到的经历，一条写一件事；完整履历仍在「我的背景」里维护。
                   </p>
-                  <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
-                    {suggestions && suggestions.suggestions.length
-                      ? "上方待审核建议里的每一条，确认后都会出现在这里。"
-                      : "可以从上方的待审核建议里确认保存，也可以直接添加一条。"}
-                  </p>
+                  {hasSuggestions ? (
+                    <p className="m-0 text-13 leading-[1.6] text-ink-secondary">上方待审核建议里的每一条，确认后都会出现在这里。</p>
+                  ) : (
+                    /* 没有待审核建议时，页面也不会有「待审核建议」这个区块：
+                       这时不能把用户指向一个不存在的区域，而要给出真正能走的下一步。 */
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>
+                      <Button variant="secondary" asChild><Link href="/profile">从个人背景整理</Link></Button>
+                      <span className="text-13 leading-[1.6] text-ink-secondary">个人背景写好后，系统会把里面的要点整理成建议送到这里。</span>
+                    </div>
+                  )}
                 </div>
               ) : null}
               <div className="m-0 flex min-w-0 flex-col gap-5 p-0" role="list">

@@ -400,7 +400,9 @@ export default function MemoryPage() {
                     /* 没有待审核建议时，页面也不会有「待审核建议」这个区块：
                        这时不能把用户指向一个不存在的区域，而要给出真正能走的下一步。 */
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <Button type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>
+                      {/* 页头已经有同一个「添加一条经历」主按钮，做的是同一件事（打开同一个抽屉）。
+                          同一页出现两个同名实心按钮，用户分不清两者区别。空状态里降为次级样式。 */}
+                      <Button variant="secondary" type="button" onClick={() => { reset(); setEditorOpen(true); }}>添加一条经历</Button>
                       <Button variant="secondary" asChild><Link href="/profile">从个人背景整理</Link></Button>
                       <span className="text-13 leading-[1.6] text-ink-secondary">个人背景写好后，系统会把里面的要点整理成建议送到这里。</span>
                     </div>

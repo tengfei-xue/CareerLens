@@ -252,6 +252,9 @@ export default function OverviewPage() {
     { href: "/research/new", label: "开始准备", detail: overview?.results.length ? "已完成过" : "待开始", done: Boolean(overview?.results.length) },
     { href: "/results", label: "查看报告", detail: resultGroups.length ? `${resultGroups.length} 份` : "暂无", done: Boolean(resultGroups.length) },
   ];
+  /* 第一个还没完成的步骤才是"下一步"。之前四步全部同色，用户看不出自己
+     站在流程的哪一步，也看不出哪些已经做完了。 */
+  const nextStepIndex = steps.findIndex((step) => !step.done);
 
   return (
     <div className="mx-auto flex w-full min-w-0 flex-1 flex-col gap-8 pb-20">
@@ -269,10 +272,18 @@ export default function OverviewPage() {
             {steps.map((step, index) => (
               <li key={step.href} className="flex min-w-0 items-center gap-x-1">
                 <Link href={step.href} className="flex min-w-0 items-center gap-3 rounded-control px-4 py-3.5 no-underline transition-colors hover:bg-surface-row">
-                  <span aria-hidden="true" className={`grid size-6 flex-none place-items-center rounded-full text-12 font-(--weight-section) tabular-nums ${step.done ? "bg-action text-white" : "bg-surface-muted text-ink-muted"}`}>{index + 1}</span>
+                  {/* 三种状态靠形状区分，不只靠颜色：已完成打勾，当前步骤实心编号，
+                      之后未开始的步骤空心描边。 */}
+                  <span aria-hidden="true" className={`grid size-6 flex-none place-items-center rounded-full text-12 font-(--weight-section) tabular-nums ${step.done
+                    ? "bg-action-tint text-action-text"
+                    : index === nextStepIndex
+                      ? "bg-action text-white"
+                      : "border border-line-strong bg-paper text-ink-muted"}`}>
+                    {step.done ? <Icon name="check" size={13} /> : index + 1}
+                  </span>
                   <span className="min-w-0">
                     <span className="block truncate text-15 font-(--weight-control) text-ink">{step.label}</span>
-                    <span className={`block truncate text-13 ${step.done ? "text-ink-muted" : "text-action-text"}`}>{step.detail}</span>
+                    <span className={`block truncate text-13 ${step.done ? "text-ink-muted" : index === nextStepIndex ? "font-(--weight-control) text-action-text" : "text-ink-muted"}`}>{step.detail}</span>
                   </span>
                 </Link>
                 {index < steps.length - 1 ? <Icon name="chevron" size={14} className="flex-none text-line-strong" /> : null}

@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
+import { readFetch } from "./read-retry.ts";
 const STATUSES = new Set(["queued", "running", "waiting_user", "paused", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled"]);
 type IdentityMode = "controlled_local" | "oidc";
 export type OperationsAccess = { allowed: boolean; scope: "current_workspace"; identity_mode: IdentityMode };
@@ -28,9 +29,8 @@ function date(value: unknown): value is string {
   return typeof value === "string" && /(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
 }
 async function read(path: string, signal?: AbortSignal): Promise<unknown> {
-  const timeout = AbortSignal.timeout(20000);
-  const response = await fetch(API_ORIGIN + path, { cache: "no-store", credentials: API_CREDENTIALS,
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  const response = await readFetch(API_ORIGIN + path, { cache: "no-store", credentials: API_CREDENTIALS },
+    { timeoutMs: 20000, ...(signal ? { signal } : {}) });
   if (!response.ok) throw new OperationsApiError(response.status);
   return response.json();
 }

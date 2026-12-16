@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
+import { readFetch } from "./read-retry.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const sourceKinds = ["jd", "personal_file", "web", "paper", "repository"] as const;
@@ -71,10 +72,9 @@ export async function fetchSources(filters: SourceFilters = {}): Promise<SourceP
   if (filters.accessScope) params.set("access_scope", filters.accessScope);
   if (filters.status) params.set("status", filters.status);
   if (filters.sort) params.set("sort", filters.sort);
-  const response = await fetch(`${API_ORIGIN}/v1/sources?${params}`, {
+  const response = await readFetch(`${API_ORIGIN}/v1/sources?${params}`, {
     cache: "no-store", credentials: API_CREDENTIALS,
-    signal: filters.signal ? AbortSignal.any([filters.signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
-  });
+  }, filters.signal ? { signal: filters.signal } : {});
   if (!response.ok) throw new Error("暂时无法读取资料");
   const data = object(await response.json());
   if (!Array.isArray(data.items) || !Array.isArray(data.kinds) ||

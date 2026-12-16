@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
+import { readFetch } from "./read-retry.ts";
 
 export type ProfileEntry = {
   id: string;
@@ -140,10 +141,9 @@ function profile(value: unknown): PersonalProfile {
 }
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`${API_ORIGIN}${path}`, {
+  const response = await readFetch(`${API_ORIGIN}${path}`, {
     cache: "no-store",
     credentials: API_CREDENTIALS,
-    signal: AbortSignal.timeout(8000),
     ...init,
   });
   if (!response.ok) throw new ProfileApiError(response.status);

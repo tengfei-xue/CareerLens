@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
+import { readFetch } from "./read-retry.ts";
 
 export class DiagnosticApiError extends Error {
   readonly status: number;
@@ -65,7 +66,7 @@ function parseResult(value: unknown): DiagnosticResult {
   return d as DiagnosticResult;
 }
 async function request(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(API_ORIGIN + path, {
+  const response = await readFetch(API_ORIGIN + path, {
     ...init,
     cache: "no-store",
     credentials: API_CREDENTIALS,

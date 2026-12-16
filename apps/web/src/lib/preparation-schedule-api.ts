@@ -1,6 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import { editableTitle } from "./practice-label.ts";
 import { TIMEZONES, type DisplayTimezone } from "./preferences-api.ts";
+import { readFetch } from "./read-retry.ts";
 
 export type Availability = { timezone: DisplayTimezone; start_date: string; target_date: string; daily_minutes: number; weekly_minutes: number; preferred_weekdays: number[] };
 export type FocusReference = { role_id: string; requirement_sha256: string };
@@ -69,7 +70,7 @@ export class ScheduleApiError extends Error {
   }
 }
 async function request(path = "", method = "GET", body?: unknown): Promise<unknown> {
-  const response = await fetch(ORIGIN + "/v1/preparation-schedule" + path, { method, cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(10000), ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
+  const response = await readFetch(ORIGIN + "/v1/preparation-schedule" + path, { method, cache: "no-store", credentials: API_CREDENTIALS, ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) }, { timeoutMs: 10000 });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);
     const code = record(body) && record(body.error) && typeof body.error.code === "string" ? body.error.code : undefined;

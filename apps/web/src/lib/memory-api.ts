@@ -1,5 +1,6 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import type { ProfileFact } from "./research-api.ts";
+import { readFetch } from "./read-retry.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROVENANCE_KINDS = [
@@ -109,8 +110,8 @@ function fact(value: unknown): MemoryFact {
     last_used_at: lastUsedAt, last_used_task_id: lastUsedTaskId };
 }
 async function send(path: string, body?: unknown, resource = "/facts", method = "POST"): Promise<Response> {
-  const response = await fetch(ORIGIN + "/v1/memory" + resource + path, {
-    cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000),
+  const response = await readFetch(ORIGIN + "/v1/memory" + resource + path, {
+    cache: "no-store", credentials: API_CREDENTIALS,
     ...(body === undefined ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   if (!response.ok) throw new MemoryApiError(response.status);

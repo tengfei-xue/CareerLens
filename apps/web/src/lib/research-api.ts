@@ -6,6 +6,7 @@ import { parsePreparationReport, type PreparationReport } from "./preparation-re
 import { parseModelRecovery, parseRecoveryAttempt, parseRecoveryReceipt, type ModelRecoveryAttempt } from "./model-recovery.ts";
 import { parseInterviewExpressions, type InterviewExpressions } from "./interview-expressions.ts";
 import { modelRoute, type ModelRoute } from "./model-providers.ts";
+import { readFetch } from "./read-retry.ts";
 
 
 export class ApiError extends Error {
@@ -78,11 +79,14 @@ export type ResearchReport = {
 };
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`${API_ORIGIN}${path}`, {
-    signal: AbortSignal.timeout(init?.method === "POST" ? 6000 : 8000),
+  const { signal: callerSignal, ...rest } = init ?? {};
+  const response = await readFetch(`${API_ORIGIN}${path}`, {
     credentials: API_CREDENTIALS,
-    ...init,
+    ...rest,
     cache: "no-store",
+    ...(callerSignal ? { signal: callerSignal } : {}),
+  }, {
+    timeoutMs: rest.method === "POST" ? 6000 : 8000,
   });
   if (!response.ok) {
     let code: string | null = null;

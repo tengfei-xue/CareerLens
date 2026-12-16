@@ -1,6 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import type { MemoryReference } from "./memory-api.ts";
 import type { ProfileFact } from "./research-api.ts";
+import { readFetch } from "./read-retry.ts";
 
 type RoleDiscoveryProvenance = {
   discovery_provider: string;
@@ -150,10 +151,9 @@ function role(value: unknown): RoleRecord {
 }
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`${API_ORIGIN}${path}`, {
+  const response = await readFetch(`${API_ORIGIN}${path}`, {
     cache: "no-store",
     credentials: API_CREDENTIALS,
-    signal: AbortSignal.timeout(8000),
     ...init,
   });
   if (!response.ok) {

@@ -1,6 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import { ApiError } from "./research-api.ts";
 import type { PreparationDeliverable } from "./roles-api.ts";
+import { readFetch } from "./read-retry.ts";
 
 export type CatalogItem = {
   task_id: string; goal: string; status: string; current_run_id: string | null;
@@ -35,10 +36,9 @@ function isOverviewTask(value: unknown): value is OverviewTask {
 }
 
 export async function fetchTaskOverview(signal: AbortSignal): Promise<TaskOverview> {
-  const response = await fetch(`${API_ORIGIN}/v1/research-tasks/overview`, {
+  const response = await readFetch(`${API_ORIGIN}/v1/research-tasks/overview`, {
     cache: "no-store", credentials: API_CREDENTIALS,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-  });
+  }, { signal });
   if (!response.ok) throw new ApiError(response.status);
   const data = await response.json();
   if (!data || (data.current !== null && !isOverviewTask(data.current)) ||
@@ -71,9 +71,9 @@ export async function fetchTaskCatalog({ resultsOnly = false, limit = 20, cursor
   if (dateFrom) params.set("date_from", dateFrom);
   if (dateTo) params.set("date_to", dateTo);
   params.set("timezone", timezone);
-  const response = await fetch(`${API_ORIGIN}/v1/${resultsOnly ? "research-results" : "research-tasks"}?${params}`, {
-    cache: "no-store", credentials: API_CREDENTIALS, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
-  });
+  const response = await readFetch(`${API_ORIGIN}/v1/${resultsOnly ? "research-results" : "research-tasks"}?${params}`, {
+    cache: "no-store", credentials: API_CREDENTIALS,
+  }, signal ? { signal } : {});
   if (!response.ok) throw new ApiError(response.status);
   const data: unknown = await response.json();
   if (!data || typeof data !== "object" || !("items" in data) || !("next_cursor" in data) ||

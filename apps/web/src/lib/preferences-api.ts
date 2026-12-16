@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
+import { readFetch } from "./read-retry.ts";
 export const TIMEZONES = [
   { value: "Asia/Shanghai", label: "中国标准时间 · 上海" },
   { value: "Asia/Hong_Kong", label: "香港时间" },
@@ -64,7 +65,7 @@ function parse(value: unknown): Preferences {
   };
 }
 async function request(init?: RequestInit): Promise<Preferences> {
-  const response = await fetch(ORIGIN + "/v1/preferences", { cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000), ...init });
+  const response = await readFetch(ORIGIN + "/v1/preferences", { cache: "no-store", credentials: API_CREDENTIALS, ...init });
   if (!response.ok) throw new PreferencesApiError(response.status);
   return parse(await response.json());
 }
@@ -106,8 +107,8 @@ function parseTaskReminders(value: unknown): TaskReminder[] {
   });
 }
 export async function fetchTaskReminders(): Promise<TaskReminder[]> {
-  const response = await fetch(ORIGIN + "/v1/task-reminders", {
-    cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000),
+  const response = await readFetch(ORIGIN + "/v1/task-reminders", {
+    cache: "no-store", credentials: API_CREDENTIALS,
   });
   if (!response.ok) throw new TaskRemindersApiError(response.status);
   return parseTaskReminders(await response.json());

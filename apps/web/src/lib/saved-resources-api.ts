@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
+import { readFetch } from "./read-retry.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type SavedResource = {
@@ -71,7 +72,7 @@ function resource(value: unknown): SavedResource {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(ORIGIN + path, { cache: "no-store", credentials: API_CREDENTIALS, signal: AbortSignal.timeout(8000), ...init });
+  const response = await readFetch(ORIGIN + path, { cache: "no-store", credentials: API_CREDENTIALS, ...init });
   if (!response.ok) {
     let code: string | null = null;
     try {

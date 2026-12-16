@@ -71,7 +71,11 @@ const PREPARATION_BACKGROUND_TEXT = "mt-1.5 mb-3 text-12 leading-[1.6] text-ink-
 const PREPARATION_GROUP = "mt-4 first:mt-0";
 const PREPARATION_GROUP_LABEL = "m-0 mb-1.5 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted";
 const PREPARATION_ACTIONS = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:mt-1";
-const PREPARATION_CHECK = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:mt-1 [&_li]:grid [&_li]:grid-cols-[14px_minmax(0,1fr)] [&_li]:gap-x-2.5";
+/* 准备清单是阅读内容，不是待办控件：这里用编号而不是方框。
+   此前每项前面画一个 12px 的描边方块，看上去像可以勾选的复选框，
+   实际点不动（aria-hidden 的纯装饰），用户会以为页面坏了。 */
+const PREPARATION_CHECK = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:mt-1 [&_li]:grid [&_li]:grid-cols-[18px_minmax(0,1fr)] [&_li]:gap-x-2.5";
+const PREPARATION_CHECK_NUMBER = "text-12 leading-[1.7] tabular-nums text-ink-muted";
 const PREPARATION_MATERIALS = "mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12 text-ink-secondary";
 const CITATION_QUOTE = "mt-2 min-w-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]";
 
@@ -346,7 +350,7 @@ function preparationRequirementItem(
       createElement("p", { className: PREPARATION_GROUP_LABEL }, "准备清单"),
       createElement("ol", { className: PREPARATION_CHECK },
         checklist.map((action, index) => createElement("li", { key: index },
-          createElement("span", { className: "mt-[5px] block h-3 w-3 rounded-[2px] border border-line-strong", "aria-hidden": true }),
+          createElement("span", { className: PREPARATION_CHECK_NUMBER, "aria-hidden": true }, `${index + 1}.`),
           createElement("span", null, action)))))
     : null;
   const noteNodes = notes.map((group) => createElement("div", { key: group.kind, className: PREPARATION_GROUP },

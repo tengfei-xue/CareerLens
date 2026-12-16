@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Checkbox as ShadcnCheckbox, Input, Label, Switch as ShadcnSwitch, Textarea } from "./shadcn";
 import { cn } from "./lib/utils";
 
@@ -60,6 +60,19 @@ export function TextAreaField({ label, hint, error, id, className, ...rest }: {
       />
     </FieldShell>
   );
+}
+
+/* 预填的长文本不能被框的高度裁掉：用户要能一眼看完系统带进来的内容再决定改不改。
+   高度随内容撑开，同时保留右下角的手动拉伸。 */
+export function AutoGrowTextarea({ value, className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.style.minHeight = "auto";
+    element.style.minHeight = `${element.scrollHeight + 2}px`;
+  }, [value]);
+  return <textarea ref={ref} value={value} className={className} {...rest} />;
 }
 
 export function SelectField({ label, hint, error, id, children, className, ...rest }: {

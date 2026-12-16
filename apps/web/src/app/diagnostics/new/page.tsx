@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation";
 import { Button } from "../../../components/ui/shadcn/button";
 import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
-import { SelectField } from "../../../components/ui/form";
+import { AutoGrowTextarea, SelectField } from "../../../components/ui/form";
 import { ErrorNotice } from "../../../components/ui/states";
 import { createDiagnostic, type DiagnosticInput } from "../../../lib/diagnostic-api";
 import { DIAGNOSTIC_FACT_LIMIT, DIAGNOSTIC_JOB_TEXT_LIMIT, diagnosticDraftFromRole, diagnosticFacts } from "../../../lib/diagnostic-prefill";
@@ -147,7 +147,7 @@ export default function NewDiagnosticPage() {
           </label>
           <label className={FIELD}>
             <span className={LABEL}>岗位描述</span>
-            <textarea className={`${TEXTAREA} min-h-[300px] flex-1`} id="diagnostic-jd" maxLength={DIAGNOSTIC_JOB_TEXT_LIMIT} value={jd} required placeholder="粘贴完整的招聘要求原文"
+            <AutoGrowTextarea className={`${TEXTAREA} min-h-[300px] flex-1`} id="diagnostic-jd" maxLength={DIAGNOSTIC_JOB_TEXT_LIMIT} value={jd} required placeholder="粘贴完整的招聘要求原文"
               onChange={(event) => { setJd(event.target.value); setRoleFilled(false); }} />
           </label>
         </div>
@@ -171,7 +171,7 @@ export default function NewDiagnosticPage() {
           {facts.map((fact, index) => <div className="flex min-w-0 flex-col gap-2" key={index}>
             <label className="m-0 flex min-w-0 flex-col gap-1.5 text-13 text-ink">
               <span className={LABEL}>经历 {index + 1}</span>
-              <textarea className={`${TEXTAREA} min-h-[92px]`} id={"diagnostic-fact-" + index} maxLength={500} value={fact} required
+              <AutoGrowTextarea className={`${TEXTAREA} min-h-[92px]`} id={"diagnostic-fact-" + index} maxLength={500} value={fact} required
                 placeholder="例如：在订单服务中负责…，把 P99 从 800ms 降到 220ms。"
                 onChange={(event) => setFacts((items) => items.map((value, position) => position === index ? event.target.value : value))} />
             </label>

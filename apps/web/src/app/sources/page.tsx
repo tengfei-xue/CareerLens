@@ -85,7 +85,9 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
       <PageHeader title="我的资料"
         note="准备时引用的资料都在这里：按岗位要求查找公开资料，或保存自己的链接、笔记和文件。"
-        actions={<Button asChild><Link href={addHref}>添加资料</Link></Button>} />
+        /* 本页唯一的主操作是「查找资料」；添加自己的资料属于另一个页签的入口，
+           用次级样式承接，避免同一屏出现两个实心主按钮。 */
+        actions={<Button variant="secondary" asChild><Link href={addHref}>添加资料</Link></Button>} />
       <SourcesTabs active="discover" roleId={roleScope} draftId={draftId} />
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-5">
         <Surface labelledBy="learning-discovery-heading">

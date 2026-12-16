@@ -7,6 +7,7 @@ import { SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "./shadcn
 import { Button } from "./shadcn/button";
 import { cn } from "./lib/utils";
 import Icon from "./icon";
+import { chooseFocusReturnTarget, rememberFocusOpener, type FocusReturnTarget } from "../../lib/focus-return";
 
 export default function SideDrawer({
   open,
@@ -115,6 +116,7 @@ export function ConfirmDialog({
 }) {
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const focusReturnRef = useRef<FocusReturnTarget | null>(null);
   const bodyId = useId();
   return (
     <Dialog
@@ -133,6 +135,7 @@ export function ConfirmDialog({
           // The previous hand-rolled layer focused the first tabbable control.
           // Keep cancel as the safe default so confirm is never auto-focused.
           event.preventDefault();
+          rememberFocusOpener(focusReturnRef, document.activeElement);
           openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           cancelRef.current?.focus();
         }}
@@ -140,7 +143,17 @@ export function ConfirmDialog({
           event.preventDefault();
           const opener = openerRef.current;
           openerRef.current = null;
-          if (opener?.isConnected) opener.focus();
+          /* 触发控件可能在浮层打开时被隐藏（点完「导出」后菜单收起）。
+             这时把焦点还给同一折叠菜单的标题，而不是丢回页面顶部。 */
+          const fallback = opener?.closest("details")?.querySelector("summary") ?? null;
+          const target = chooseFocusReturnTarget(
+            focusReturnRef,
+            document.activeElement,
+            document.body,
+            (element) => element.isConnected && (element as HTMLElement).getClientRects().length > 0,
+            fallback,
+          );
+          target?.focus();
         }}
       >
         <div className="min-w-0">

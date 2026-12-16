@@ -41,7 +41,7 @@ export default function TaskActivity({ taskId, version }: { taskId: string; vers
     {error ? <p className="block my-4 rounded-control bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">活动记录暂时无法读取。{page ? "下面保留上次读取的记录。" : "请刷新重试；任务状态读取保持独立。"}</p> : null}
     {!page && busy ? <p className="m-0 py-5 text-13 text-ink-secondary" role="status">正在读取活动记录…</p> : null}
     {page ? <details className="mt-1">
-      <summary className="w-fit cursor-pointer text-13 font-(--weight-control) text-ink hover:text-action">查看执行记录</summary>
+      <summary className="w-fit cursor-pointer text-13 font-(--weight-control) text-action-text hover:text-action-hover hover:underline">查看执行记录</summary>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor={`activity-filter-${taskId}`}>活动类型</label>
         <select id={`activity-filter-${taskId}`} className={filterClass} value={filter} onChange={(event) => setFilter(event.target.value as ActivityFilter)}>

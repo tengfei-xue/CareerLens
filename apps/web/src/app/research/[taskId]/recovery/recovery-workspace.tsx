@@ -105,7 +105,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
         </div>
       </Panel>
       <TaskActivity taskId={taskId} version={status.version} />
-      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&>dl]:mt-3"><summary>处理详情</summary><dl className={META_GRID}>
+      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text hover:[&>summary]:text-action-hover [&>dl]:mt-3"><summary>处理详情</summary><dl className={META_GRID}>
         <div><dt className={META_DT}>任务编号</dt><dd className={META_DD}>{taskId}</dd></div>
         <div><dt className={META_DT}>失败原因</dt><dd className={META_DD}>{failureLabel(status.error_code)}</dd></div>
       </dl></details>

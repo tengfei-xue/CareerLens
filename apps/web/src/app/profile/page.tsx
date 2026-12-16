@@ -267,7 +267,9 @@ export default function ProfilePage({ searchParams }: {
                           <p className="mt-0.5 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p>
                         </div>
                         <div className="flex flex-none items-center gap-1">
-                          <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(item, group.id)}>编辑</Button>
+                          {/* 灰色无边框的文字和旁边的说明文字长得一样，看不出能点。
+                              可点元素统一用蓝色文字，层级靠字号和边框区分。 */}
+                          <Button variant="link" size="sm" type="button" onClick={() => editEntry(item, group.id)}>编辑</Button>
                           <Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item, group.id)}>删除</Button>
                         </div>
                       </div>

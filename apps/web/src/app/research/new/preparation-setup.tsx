@@ -223,10 +223,12 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         {roleChoices === null ? <div className="py-4"><LoadingRegion label="正在读取目标岗位…" /></div> : null}
         {activeRoles.length ? <ul className="m-0 grid list-none p-0">
           {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="border-b border-line-quiet last:border-b-0">
-            <Link className="group flex min-w-0 items-baseline gap-x-3 py-3.5 no-underline hover:bg-surface-row" href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>
+            <Link className="group flex min-w-0 items-center gap-x-3 py-3.5 no-underline hover:bg-surface-row" href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>
               <strong className="min-w-0 truncate text-15 font-(--weight-control) text-ink group-hover:text-action">{item.title}</strong>
               <span className="min-w-0 shrink-0 text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
-              <span aria-hidden="true" className="ms-auto flex-none text-12 text-ink-muted group-hover:text-action">选择 →</span>
+              {/* 整行可点时，行尾这句是给用户看的操作提示，不能是全行最弱的一处文字：
+                  灰字会让「这一行可以选」看不出来。 */}
+              <span aria-hidden="true" className="ms-auto flex-none text-13 font-(--weight-control) text-action-text group-hover:text-action-hover">选择 →</span>
             </Link>
           </li>)}
         </ul> : null}

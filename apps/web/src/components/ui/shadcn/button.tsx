@@ -11,8 +11,12 @@ const buttonVariants = cva(
       variant: {
         default: "bg-action text-white border-action hover:bg-action-hover hover:border-action-hover",
         secondary: "bg-paper text-action-text border-line-strong hover:bg-action-tint hover:border-action/40 hover:text-action-text",
-        quiet: "text-ink-secondary border-transparent px-2 hover:bg-surface-muted hover:text-ink",
-        ghost: "text-ink-secondary border-transparent hover:bg-surface-muted hover:text-ink",
+        /* quiet / ghost are text-weight actions, but they are still actions: they
+           carry the accent so a clickable word never looks like the grey
+           explanatory text beside it. Weight is expressed by border and size
+           (default / secondary / quiet), never by dropping the accent. */
+        quiet: "text-action-text border-transparent px-2 hover:bg-action-tint hover:text-action-hover",
+        ghost: "text-action-text border-transparent hover:bg-action-tint hover:text-action-hover",
         destructive: "bg-paper text-danger border-danger/50 hover:bg-danger-tint hover:text-danger hover:border-danger",
         "destructive-solid": "bg-danger text-white border-danger hover:bg-danger-hover hover:border-danger-hover",
         link: "text-action-text border-0 px-0 text-13 font-medium underline-offset-3 hover:text-action-hover hover:underline disabled:bg-transparent disabled:text-ink-muted",

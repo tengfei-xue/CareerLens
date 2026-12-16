@@ -394,7 +394,7 @@ function preparationRequirementItem(
   return createElement("div", { className: "border-b border-line-quiet py-4 last:border-b-0" },
     createElement("div", { className: PREPARATION_REQUIREMENT },
       createElement("span", { className: PREPARATION_LINE }, String(item.requirement_line).padStart(2, "0")),
-      createElement("h3", { className: "m-0 min-w-0 text-15 font-(--weight-section) leading-[1.45] text-ink [overflow-wrap:anywhere]" }, item.requirement),
+      createElement("h3", { className: "m-0 min-w-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink [overflow-wrap:anywhere]" }, item.requirement),
       createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" || item.answer_status === "has_experience" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
     createElement("div", { className: PREPARATION_ITEM_BODY },
       backgroundText
@@ -442,7 +442,7 @@ function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: s
   return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90`, open: index === 0 },
     createElement("summary", { className: "grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_20px] items-baseline gap-x-4 marker:content-none [&::-webkit-details-marker]:hidden" },
       createElement("span", { className: "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" },
-        createElement("h3", { className: "m-0 text-14 font-(--weight-section) text-ink" }, label),
+        createElement("h3", { className: "m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink" }, label),
         createElement("span", { className: PREPARATION_BACKGROUND },
           outline.kind === "behavioral_answer" ? "对应岗位要求" : "个人表达"),
         createElement("span", { className: "text-11 text-ink-muted" }, `${outline.prompts.length} 条练习提示`)),

@@ -4,13 +4,26 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchTaskInteraction, saveTaskAnswerDraft, submitTaskAnswers } from "../../lib/research-api";
 import { answerCommand, answerLabels, type TaskAnswer, type TaskInteraction, type SubmitAnswers } from "../../lib/task-interaction";
-import { Button } from "../ui/shadcn";
+import { Button, Textarea } from "../ui/shadcn";
 
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
 const SECTION = "flex min-w-0 flex-1 flex-col gap-4";
 const INTRO = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-3 max-lg:grid-cols-1 [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
 const LIST = "m-0 flex min-w-0 flex-1 flex-col list-none p-0 [&>li]:border-t [&>li]:border-line-quiet [&>li]:py-5 [&>li]:first:border-t-0 [&>li]:first:pt-1";
 const FOOTER = "grid min-w-0 gap-2";
+/* 每个选项都是一个看得见的控件：白底、描边、圆角，选中时整块变色并加粗。
+   此前它们是 13px 的原生单选圈配纯文字，和正文没有任何区别，用户看不出可以点。 */
+const CHOICES = "mt-4 mb-0 grid grid-cols-4 gap-2 max-w-[760px] max-md:grid-cols-2";
+const CHOICE = "flex min-h-(--control-h-lg) cursor-pointer items-center justify-center rounded-control border border-line-strong bg-paper px-3 py-2 text-center text-14 text-ink-secondary transition-colors duration-(--motion-fast) hover:border-action hover:text-ink has-checked:border-action has-checked:bg-action-tint has-checked:font-(--weight-control) has-checked:text-action-text has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-(--focus-ring-color)/25 has-disabled:cursor-not-allowed has-disabled:opacity-60";
+const CHOICE_INPUT = "sr-only";
+/* 填写框必须是看得见的输入框：此前是裸 textarea，没有边框也没有底色。 */
+const DETAIL = "mt-4 grid max-w-[800px] gap-2 text-14 font-medium text-ink";
+
+/* 去掉服务端追问里与题目标题重复的前缀；同批措辞一致时只保留第一题的说明。 */
+function promptLine(question: { requirement: string; prompt: string }): string {
+  const prefix = `关于「${question.requirement}」，`;
+  return question.prompt.startsWith(prefix) ? question.prompt.slice(prefix.length) : question.prompt;
+}
 
 export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
   taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void; review?: boolean;
@@ -150,14 +163,16 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
         const answer = answers.find(a => a.question_id === q.id);
         return <li key={q.id}><fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy || Boolean(attempt)}>
           <legend className="text-14 font-semibold leading-[1.6] [overflow-wrap:anywhere]"><span className="mr-3 text-13 text-action tabular-nums">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
-          <p className="my-3 max-w-[76ch] text-14 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{q.prompt.startsWith(`关于「${q.requirement}」，`) ? q.prompt.slice(`关于「${q.requirement}」，`.length) : q.prompt}</p>
-          <div className="mt-4 mb-0 flex flex-wrap gap-y-2 gap-x-5 max-md:grid max-md:grid-cols-2 max-md:gap-1 max-md:gap-x-3">{Object.entries(answerLabels).map(([value, label]) => <label key={value} className="inline-flex min-h-(--touch-min) items-center gap-2 text-14 cursor-pointer">
-            <input type="radio" name={`answer-${q.id}`} value={value} checked={answer?.status === value}
-              onChange={() => change(q.id, { status: value as TaskAnswer["status"] })} />{label}
+          {/* 同批问题的追问措辞完全相同，逐题重复只会让页面变成四段一样的话；
+              统一写在每批开头一次，题目本身保持干净。 */}
+          {index === 0 ? <p className="my-3 max-w-[76ch] text-14 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{promptLine(q)}</p> : null}
+          <div className={CHOICES} role="radiogroup" aria-label={`${q.requirement} 的实际情况`}>{Object.entries(answerLabels).map(([value, label]) => <label key={value} className={CHOICE}>
+            <input className={CHOICE_INPUT} type="radio" name={`answer-${q.id}`} value={value} checked={answer?.status === value}
+              onChange={() => change(q.id, { status: value as TaskAnswer["status"] })} /><span>{label}</span>
           </label>)}</div>
-          {answer && answer.status !== "skipped" ? <label className="grid max-w-[800px] gap-2 text-14 font-medium">
-            {answer.status === "has_experience" ? "你实际做过什么？" : "补充说明（可选）"}
-            <textarea id={`answer-detail-${q.id}`} rows={4} maxLength={4000} value={answer.detail}
+          {answer && answer.status !== "skipped" ? <div className={DETAIL}>
+            <label className="text-14 font-(--weight-control) text-ink" htmlFor={`answer-detail-${q.id}`}>{answer.status === "has_experience" ? "你实际做过什么？" : "补充说明（可选）"}</label>
+            <Textarea id={`answer-detail-${q.id}`} rows={4} maxLength={4000} value={answer.detail}
               aria-invalid={showErrors && missingDetail(q.id)} aria-describedby={`answer-hint-${q.id}`}
               placeholder="可以描述项目背景、你负责的部分和实际结果，无需组织成完整面试回答。"
               onChange={event => change(q.id, { detail: event.target.value })} />
@@ -167,7 +182,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
               </span>
               <span className="text-ink-muted tabular-nums">{answer.detail.length} / 4000</span>
             </span>
-          </label> : null}
+          </div> : null}
         </fieldset></li>;
       })}</ol>
       <div className={FOOTER}><p className="m-0 text-13 leading-[1.6] text-ink-secondary">补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>

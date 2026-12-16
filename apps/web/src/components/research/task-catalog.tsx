@@ -12,6 +12,7 @@ import { fetchPreparationDrafts, fetchRoles, latestDraftsByRole, RoleApiError, t
 import {
   parseTaskCatalogFilters, taskCatalogHref, taskHrefWithCatalog, type TaskCatalogFilters,
 } from "../../lib/task-history";
+import { rememberListQuery } from "../../lib/list-return";
 import PageHeader, { Surface, SurfaceHead } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import WorkspaceEmpty from "../ui/workspace-empty";
@@ -164,7 +165,12 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   }, [cursor, loading, error, load]);
   function updateFilters(changes: Partial<TaskCatalogFilters>) {
     const current = parseTaskCatalogFilters(new URLSearchParams(window.location.search), resultsOnly);
-    window.history.replaceState(null, "", taskCatalogHref(resultsOnly, { ...current, ...changes }));
+    const href = taskCatalogHref(resultsOnly, { ...current, ...changes });
+    window.history.replaceState(null, "", href);
+    /* 改地址栏不会触发外壳重新读取，而外壳要把这份查询串记给返回入口用，
+       所以由本页自己同步一次；清空筛选时必须清掉，否则之后从详情点侧栏
+       回来，筛选会自己复活。 */
+    rememberListQuery(href);
   }
   function search(event: FormEvent) {
     event.preventDefault();
@@ -177,9 +183,11 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
   const hasAdvancedFilters = Boolean(roleId || taskKind || deliverable || dateFrom || dateTo);
   function clearFilters() {
     setQuery("");
-    window.history.replaceState(null, "", taskCatalogHref(resultsOnly, {
+    const href = taskCatalogHref(resultsOnly, {
       query: "", status: "", roleId: "", taskKind: "", deliverable: "", dateFrom: "", dateTo: "",
-    }));
+    });
+    window.history.replaceState(null, "", href);
+    rememberListQuery(href);
   }
   function taskLink(path: string) {
     return taskHrefWithCatalog(path, catalogFilters, resultsOnly);

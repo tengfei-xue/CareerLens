@@ -10,6 +10,7 @@ import AuthGate, { GateErrorPanel, SignedOutPanel, useWorkspaceGate } from "./au
 import AdminShell from "./admin-shell";
 import { PendingPlanNav } from "./pending-plan-nav";
 import { getBreadcrumb } from "./breadcrumb";
+import { isListQueryOwned, listQueryKey, shouldForgetListQuery } from "../../lib/list-return";
 
 /* 顶级入口已在侧栏常驻，设置页还自带子导航；这两类父级不必再重复一行返回入口。 */
 const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
@@ -41,11 +42,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
   useEffect(() => {
     const search = window.location.search;
-    const key = (href: string) => `careerlens:list-query:${href}`;
+    const key = listQueryKey;
     try {
       // 只有列表页自己的查询串才算数；详情页可能带 ?from=… 之类的参数，
       // 记下来会让返回入口带上一个用户没选过的筛选。
+      // 记下当前页的查询串；列表页自己改地址栏时由页面自己同步（见 rememberListQuery）。
       if (search && parentHref !== pathname) window.sessionStorage.setItem(key(pathname), search);
+      else if (shouldForgetListQuery(pathname, search, parentHref, isListQueryOwned(pathname))) {
+        window.sessionStorage.removeItem(key(pathname));
+      }
       setReturnQuery(parentHref ? window.sessionStorage.getItem(key(parentHref)) ?? "" : "");
     } catch {
       setReturnQuery("");

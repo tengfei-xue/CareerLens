@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import Icon from "../ui/icon";
 import { cn } from "../ui/lib/utils";
+import { listQueryKey, navHrefWithListQuery } from "../../lib/list-return";
 import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, WORKSPACE, type NavItem } from "./navigation";
 
 export { currentNavItem, PRIMARY_NAV } from "./navigation";
@@ -18,9 +20,22 @@ const GROUP_LABEL = "px-2.5 pb-1 text-11 font-(--weight-control) tracking-[0.04e
 
 export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { pathname: string; pendingPlanPath?: string | null; onNavigate?: () => void }) {
   const active = currentNavItem(pathname, pendingPlanPath)?.href;
+  /* 从筛选后的列表点进详情，再点侧栏回到列表，筛选不能丢。
+     列表页自己把查询串记在 sessionStorage 里，这里读出来拼到链接上。 */
+  const [remembered, setRemembered] = useState<Record<string, string>>({});
+  useEffect(() => {
+    try {
+      const next: Record<string, string> = {};
+      for (const href of ["/research/history", "/results", "/roles"]) {
+        const value = window.sessionStorage.getItem(listQueryKey(href));
+        if (value) next[href] = value;
+      }
+      setRemembered(next);
+    } catch { /* 存储不可用时侧栏回到默认列表 */ }
+  }, [pathname]);
   function itemLink(item: NavItem, className?: string, base = NAV_LINK) {
     return (
-      <Link key={item.href} className={cn(base, className)} href={item.href} aria-label={item.label}
+      <Link key={item.href} className={cn(base, className)} href={navHrefWithListQuery(item.href, remembered[item.href])} aria-label={item.label}
         title={item.label} aria-current={active === item.href ? "page" : undefined} onClick={onNavigate}>
         <Icon name={item.icon} />
         <span className="whitespace-nowrap">{item.label}</span>

@@ -19,6 +19,7 @@ import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, save
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileSnapshot } from "../../lib/profile-api";
 import { joinPreference, splitPreference, togglePreference } from "../../lib/job-preference";
 import { retryAfterSessionRace } from "../../lib/session-retry";
+import { rememberListQuery } from "../../lib/list-return";
 
 type Draft = { id: string; revision: number; title: string; company: string; location: string; text: string; url: string; sourceKind: RoleRecord["source_kind"]; legacyId?: string };
 type Tab = "recommended" | "saved";
@@ -95,9 +96,7 @@ function RolesWorkspace() {
     window.history.replaceState(null, "", search ? "/roles?" + search : "/roles");
     /* 地址栏替换不会触发外层路由的重新读取，所以由本页自己把当前查询串
        记给返回入口用；记不上只影响返回时的筛选恢复，不影响筛选本身。 */
-    try {
-      window.sessionStorage.setItem("careerlens:list-query:/roles", search ? "?" + search : "");
-    } catch { /* 存储不可用时返回入口退回到默认列表。 */ }
+    rememberListQuery(search ? "/roles?" + search : "/roles");
   }
   const [draft, setDraft] = useState<Draft | null>(null);
   const [manual, setManual] = useState(false);

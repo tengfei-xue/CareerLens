@@ -213,7 +213,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
       <PageHeader title={resultsOnly ? "我的报告" : "准备记录"}
         note={resultsOnly
           ? "每完成一项准备，报告、岗位匹配和引用资料都会归档在这里，可以随时回看。"
-          : "每一次准备的状态都在这里：等待确认、执行中、已完成或中断，可以随时回来继续。"} />
+          : "每一次准备的状态都在这里：等待确认、执行中、已完成或中断，可以随时回来继续。"}
+        /* 有记录时页面本身也要有明确的下一步：新建一项准备是这个页面的创建动作。
+           列表行里的按钮都是查看类次级操作，不与它竞争。 */
+        actions={!resultsOnly && rows.length ? <Button asChild><Link href="/research/new">开始准备</Link></Button> : undefined} />
       {rows.length || hasFilters || loading || error ? <div className="flex min-w-0 flex-1 flex-col gap-5">
       <form className="min-w-0" onSubmit={search}>
         <Toolbar className="mb-0 flex-wrap items-center gap-2 max-md:items-stretch">
@@ -385,7 +388,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
-                  <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{row.status === "waiting_user" ? "等你确认后才会继续" : "没有生成报告"}</span>
+                  <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{row.status === "waiting_user" ? "等你确认后才会继续" : row.status === "cancelled" ? "已取消，没有生成报告" : "中断，没有生成报告"}</span>
                   <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{rowAction}</Link>
                 </li>;
               })}

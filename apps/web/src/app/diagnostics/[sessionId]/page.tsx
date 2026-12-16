@@ -100,7 +100,8 @@ const UNKNOWN = "m-0 border-l-2 border-l-ink-muted pl-3 text-13 leading-(--line-
 const EVIDENCE_LIST = "m-0 mt-2 list-disc pl-5 text-13 leading-(--line-prose) text-ink-secondary [overflow-wrap:anywhere]";
 const EDIT = "m-0 grid min-w-0 gap-3 border-0 p-0 pt-3";
 const CHECK = "flex w-fit cursor-pointer items-center gap-2 text-13 [&>input]:m-0 [&>input]:size-[18px] [&>input]:accent-action";
-const DISCLOSURE = "[&>summary]:w-fit [&>summary]:text-ink-muted [&>summary]:text-12 [&>summary]:cursor-pointer [&>summary:hover]:text-ink open:[&>summary]:mb-3 max-md:[&>summary]:min-h-(--touch-min) max-md:[&>summary]:inline-flex max-md:[&>summary]:items-center";
+/* 折叠开关是可点控件，用强调色；旁边的说明文字才用灰色。 */
+const DISCLOSURE = "[&>summary]:w-fit [&>summary]:text-action-text [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:cursor-pointer [&>summary:hover]:text-action-hover open:[&>summary]:mb-3 max-md:[&>summary]:min-h-(--touch-min) max-md:[&>summary]:inline-flex max-md:[&>summary]:items-center";
 const NOTICE = "block my-4 py-3 px-4 rounded-control bg-surface-row text-ink-secondary text-13 leading-normal";
 const PLAN_TEXT = "m-0 p-3 max-h-[320px] overflow-auto border border-line-quiet rounded-control bg-surface-row text-ink-secondary font-ui text-12 leading-[1.65] whitespace-pre-wrap";
 

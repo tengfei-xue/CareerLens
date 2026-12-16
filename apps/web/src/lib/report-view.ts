@@ -69,7 +69,9 @@ const PREPARATION_BACKGROUND = "shrink-0 text-11 text-ink-muted max-md:ml-8";
 const PREPARATION_ITEM_BODY = "min-w-0";
 /* 准备清单和建议就是这份报告的正文：默认展开，用户不必逐条点开才知道报告写了什么。
    仍保留折叠能力，但摘要行只说明这里有什么，不要求用户先点击。 */
-const PREPARATION_DISCLOSURE = "mt-2 min-w-0 [&>summary]:flex [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:text-ink-muted [&>summary]:marker:content-none hover:[&>summary]:text-ink open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
+/* A disclosure is a control, so its summary carries the accent rather than the
+   muted ink used for the explanatory text beside it. */
+const PREPARATION_DISCLOSURE = "mt-2 min-w-0 [&>summary]:flex [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
 const PREPARATION_DISCLOSURE_CHEVRON = "prep-chevron flex-none text-14 leading-none transition-transform";
 const PREPARATION_BACKGROUND_TEXT = "mt-1.5 mb-3 text-12 leading-[1.6] text-ink-muted";
 const PREPARATION_GROUP = "mt-4 first:mt-0";

@@ -21,7 +21,7 @@ const TEXTAREA = "min-h-[120px] w-full resize-y rounded-control border border-li
 const CHOICE = "flex min-w-0 cursor-pointer items-start gap-3 border-b border-line-quiet px-0 py-3 last:border-b-0 has-checked:text-ink hover:bg-surface-row";
 const CHOICE_INPUT = "mt-0.5 size-4 flex-none accent-action";
 
-type LoadState = "loading" | "ready" | "roles_failed" | "memory_failed";
+type LoadState = "loading" | "ready" | "roles_failed" | "memory_failed" | "empty";
 
 export default function NewDiagnosticPage() {
   const router = useRouter();
@@ -51,6 +51,8 @@ export default function NewDiagnosticPage() {
     setSaved(savedFacts);
     setProfileFacts(suggestions);
     if (rolesResult.status === "rejected") { setLoadState("roles_failed"); return; }
+    // 两样都没有：这不是读取失败，而是还没有可带入的内容，页面要说清下一步。
+    if (!roleRows.length && !savedFacts.length && !suggestions.length) { setLoadState("empty"); return; }
     setLoadState(memoryResult.status === "rejected" && profileResult.status === "rejected" ? "memory_failed" : "ready");
     // 岗位 id 直接从地址栏读：渲染期不使用 useSearchParams，
     // 页面因此不需要 Suspense 边界，也不会在开发态被反复重载打断预填请求。
@@ -116,9 +118,16 @@ export default function NewDiagnosticPage() {
 
   return <div className="flex min-w-0 flex-1 flex-col *:min-w-0">
     <PageHeader title="分析一个目标岗位"
-      note="系统会自动带入已保存的岗位原文和个人经历，你确认无误即可提交；也可以直接改成这次要分析的内容。"
+      note={loadState === "empty"
+        ? "还没有保存过岗位和经历。先添加一个目标岗位，之后每次分析都会自动带入原文，不用再粘贴。"
+        : "系统会自动带入已保存的岗位原文和个人经历，你确认无误即可提交；也可以直接改成这次要分析的内容。"}
       actions={submitButton} />
     {error ? <ErrorNotice>{error}</ErrorNotice> : null}
+    {loadState === "empty" ? <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card bg-paper px-6 py-5">
+      <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
+      <Button variant="secondary" asChild><Link href="/profile">填写个人背景</Link></Button>
+      <span className="text-13 leading-[1.6] text-ink-secondary">也可以直接在下面填写这次要分析的内容。</span>
+    </div> : null}
     {loadState === "roles_failed" ? <ErrorNotice title="已保存的岗位暂时读不到" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重新读取</Button>}>可以直接填写下面的岗位信息，提交不受影响。</ErrorNotice> : null}
     {loadState === "memory_failed" ? <ErrorNotice title="已保存的经历暂时读不到" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重新读取</Button>}>可以先重新读取；仍然读不到时，在下面填写这次要对照的经历。</ErrorNotice> : null}
     <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]" onSubmit={submit}>

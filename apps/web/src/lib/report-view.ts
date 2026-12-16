@@ -76,6 +76,22 @@ const PREPARATION_ACTIONS = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:m
    实际点不动（aria-hidden 的纯装饰），用户会以为页面坏了。 */
 const PREPARATION_CHECK = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:mt-1 [&_li]:grid [&_li]:grid-cols-[18px_minmax(0,1fr)] [&_li]:gap-x-2.5";
 const PREPARATION_CHECK_NUMBER = "text-12 leading-[1.7] tabular-nums text-ink-muted";
+const PREPARATION_CHECK_BODY = "min-w-0 [&_p+p]:mt-1 [&_strong]:font-(--weight-control) [&_strong]:text-ink";
+
+/* 模型输出的清单条目会把"自问：…完成检查：…"写进同一句话，用户得自己从一段文字里
+   拆出两件事。这里只在展示层按前缀拆成两行，数据与接口都不变；没有这两个前缀的
+   条目原样输出。 */
+function checklistBody(action: string) {
+  const parts = action.split(/(?=自问：|完成检查：)/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length < 2 || !parts.some((part) => part.startsWith("自问："))) return action;
+  return createElement("div", { className: PREPARATION_CHECK_BODY },
+    parts.map((part, index) => {
+      const label = part.startsWith("自问：") ? "自问：" : part.startsWith("完成检查：") ? "完成检查：" : null;
+      return createElement("p", { key: index, className: "m-0" },
+        label ? createElement("strong", null, label) : null,
+        label ? part.slice(label.length) : part);
+    }));
+}
 const PREPARATION_MATERIALS = "mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-12 text-ink-secondary";
 const CITATION_QUOTE = "mt-2 min-w-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]";
 
@@ -351,7 +367,7 @@ function preparationRequirementItem(
       createElement("ol", { className: PREPARATION_CHECK },
         checklist.map((action, index) => createElement("li", { key: index },
           createElement("span", { className: PREPARATION_CHECK_NUMBER, "aria-hidden": true }, `${index + 1}.`),
-          createElement("span", null, action)))))
+          createElement("span", null, checklistBody(action))))))
     : null;
   const noteNodes = notes.map((group) => createElement("div", { key: group.kind, className: PREPARATION_GROUP },
     createElement("p", { className: PREPARATION_GROUP_LABEL }, preparationOutputLabels[group.kind]),

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Icon from "../ui/icon";
 import PrimaryNav from "./primary-nav";
 import AccountMenu from "./account-menu";
-import AuthGate from "./auth-gate";
+import AuthGate, { GateErrorPanel, SignedOutPanel, useWorkspaceGate } from "./auth-gate";
 import AdminShell from "./admin-shell";
 import { PendingPlanNav } from "./pending-plan-nav";
 import { getBreadcrumb } from "./breadcrumb";
@@ -16,6 +16,7 @@ const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
+  const [gate, recheckGate] = useWorkspaceGate();
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
@@ -47,7 +48,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return <AuthGate><AdminShell>{children}</AdminShell></AuthGate>;
 
   return (
-    <AuthGate>
     <div className="min-h-screen md:grid md:grid-cols-[var(--rail-width)_minmax(0,1fr)] md:gap-0">
       <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action transition-[top] duration-120 focus:top-3" href="#workspace-content">
         跳到主要内容
@@ -94,11 +94,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               </nav>
             ) : null}
-            <PendingPlanNav.Provider value={setPendingPlanPath}>{children}</PendingPlanNav.Provider>
+            {/* 登录确认期间外壳照常渲染，只把内容区换成状态说明；不能让整页变成空白。 */}
+            <PendingPlanNav.Provider value={setPendingPlanPath}>
+              {gate === "signed_in" ? children
+                : gate === "checking" ? <p className="m-0 py-10 text-14 text-ink-secondary" role="status">正在确认登录状态…</p>
+                : gate === "signed_out" ? <SignedOutPanel />
+                : <GateErrorPanel onRetry={recheckGate} />}
+            </PendingPlanNav.Provider>
           </div>
         </main>
       </div>
     </div>
-    </AuthGate>
   );
 }

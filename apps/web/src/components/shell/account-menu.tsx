@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_CREDENTIALS, API_ORIGIN } from "../../lib/api-credentials";
 import { endAccountSession } from "../../lib/account-session";
-import { fetchOperationsAccess, OperationsApiError } from "../../lib/operations-api";
+import { OperationsApiError } from "../../lib/operations-api";
+import { confirmWorkspaceAccess, resetWorkspaceAccess } from "../../lib/workspace-access";
 import Icon from "../ui/icon";
 import { Button } from "../ui/shadcn";
 
@@ -14,15 +15,11 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   const logoutActive = useRef(false);
-  const active = useRef<AbortController | null>(null);
   const check = useCallback(() => {
-    active.current?.abort();
-    const controller = new AbortController(); active.current = controller;
     setState("checking");
-    void fetchOperationsAccess(controller.signal).then((access) => {
-      if (!controller.signal.aborted) setState(access.allowed ? "allowed" : "denied");
+    void confirmWorkspaceAccess().then((access) => {
+      setState(access.allowed ? "allowed" : "denied");
     }).catch((error: unknown) => {
-      if (controller.signal.aborted) return;
       if (oidc && error instanceof OperationsApiError && error.status === 401) setState("signed_out");
       else if (oidc && error instanceof OperationsApiError && error.status === 403) setState("unassigned");
       else setState("error");
@@ -30,7 +27,6 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
   }, []);
   useEffect(() => {
     if (oidc) check();
-    return () => active.current?.abort();
   }, [check]);
   async function logout() {
     if (logoutActive.current) return;
@@ -38,20 +34,22 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
     setSigningOut(true); setLogoutError(false);
     try {
       await endAccountSession();
+      resetWorkspaceAccess();
       window.location.replace("/");
     } catch {
       setLogoutError(true); setSigningOut(false); logoutActive.current = false;
     }
   }
   if (state === "signed_out") return (
-    <Button asChild>
+    /* 内容区已经有一个实心的登录主按钮；侧栏这个是同一个动作的入口，
+       不能再占一个主按钮层级，否则页面上同时出现两个“最重要的事”。 */
+    <Button asChild variant="link" className="w-full justify-start px-2 text-13">
       <a href={API_ORIGIN + "/auth/login"}>登录</a>
     </Button>
   );
   const canLogout = oidc && (state === "allowed" || state === "denied" || state === "unassigned");
   return <details className="group relative w-full" onToggle={(event) => {
     if (event.currentTarget.open && !logoutActive.current) check();
-    else if (!oidc) active.current?.abort();
   }}>
     <summary aria-label="账户菜单" className={compact
       ? "flex min-h-(--control-h) w-full cursor-pointer list-none items-center gap-2 rounded-control px-2 py-1 text-sidebar-ink hover:bg-sidebar-hover outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 [&::-webkit-details-marker]:hidden"

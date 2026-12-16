@@ -7,7 +7,8 @@ import SettingsSection from "../../../components/settings/settings-section";
 import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import { API_CREDENTIALS, API_ORIGIN } from "../../../lib/api-credentials";
 import { endAccountSession } from "../../../lib/account-session";
-import { fetchOperationsAccess, OperationsApiError } from "../../../lib/operations-api";
+import { OperationsApiError } from "../../../lib/operations-api";
+import { confirmWorkspaceAccess, resetWorkspaceAccess } from "../../../lib/workspace-access";
 
 const SECTION = "py-0";
 const DATA_USE = "m-0 grid [&>div]:grid [&>div]:grid-cols-[minmax(0,160px)_minmax(0,1fr)] [&>div]:items-baseline [&>div]:gap-x-8 [&>div]:gap-y-1 [&>div]:border-b [&>div]:border-line-quiet [&>div]:py-3.5 [&>div]:last:border-b-0 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] [&_dt]:text-15 [&_dt]:text-ink [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-14 [&_dd]:leading-[1.6] [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
@@ -22,12 +23,12 @@ export default function AccountSecurityPage() {
   const logoutActive = useRef(false);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     setState("loading");
-    void fetchOperationsAccess(controller.signal).then(({ identity_mode: mode }) => {
-      if (!controller.signal.aborted) setState(mode);
+    void confirmWorkspaceAccess().then(({ identity_mode: mode }) => {
+      if (active) setState(mode);
     }).catch((error: unknown) => {
-      if (controller.signal.aborted) return;
+      if (!active) return;
       if (API_CREDENTIALS === "include" && error instanceof OperationsApiError && error.status === 401) {
         setState("signed_out");
       } else if (API_CREDENTIALS === "include" && error instanceof OperationsApiError && error.status === 403) {
@@ -36,7 +37,7 @@ export default function AccountSecurityPage() {
         setState("unavailable");
       }
     });
-    return () => controller.abort();
+    return () => { active = false; };
   }, [attempt]);
 
   async function logout() {
@@ -46,6 +47,7 @@ export default function AccountSecurityPage() {
     setLogoutFailed(false);
     try {
       await endAccountSession();
+      resetWorkspaceAccess();
       window.location.replace("/");
     } catch {
       setLogoutFailed(true);

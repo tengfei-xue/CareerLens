@@ -5,6 +5,7 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import WorkspaceEmpty from "../../components/ui/workspace-empty";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "../../components/ui/shadcn";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
@@ -204,11 +205,18 @@ export default function ProfilePage({ searchParams }: {
 
       <fieldset className="m-0 grid min-w-0 items-start gap-x-12 gap-y-8 border-0 p-0 pt-6 lg:grid-cols-[minmax(0,1fr)_300px]" disabled={saving}>
       <div className="flex min-w-0 flex-col gap-6">
-          {draft && !hasProfileContent(draft) ? <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-warning/35 bg-warning-tint/40 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="m-0 text-13 font-(--weight-section) text-ink">补齐基本信息与至少一段经历后，岗位推荐和匹配判断才有依据。</p>
-            </div>
-          </div> : null}
+          {/* 空态给一条明确的下一步：先写求职方向，再补一段经历。
+              原来的橙色提示条只陈述缺什么，没有说该点哪里。 */}
+          {draft && !hasProfileContent(draft) ? <WorkspaceEmpty
+            title="先写明求职方向，再补一段经历"
+            description="系统靠这两项判断你想做什么岗位、你的经历能对上哪些岗位要求。写完这一页，岗位推荐和岗位匹配才有依据。"
+            action={<Button type="button" onClick={() => setEditor({ section: "basics" })}>填写基本信息</Button>}
+            secondary={<Button variant="secondary" type="button" onClick={() => setImporting(true)}>导入简历自动填写</Button>}
+            preview={[
+              { title: "求职方向", detail: "想做的岗位方向，例如「前端工程师」。" },
+              { title: "一段经历", detail: "工作或项目经历均可，写清做了什么、解决了什么问题。" },
+            ]}
+          /> : null}
           {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取个人背景…" /></Surface> : null}
           {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
             <h2 id="profile-experiences" className="sr-only">工作、项目与教育经历</h2>

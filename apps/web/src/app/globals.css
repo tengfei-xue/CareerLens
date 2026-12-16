@@ -100,6 +100,26 @@
 
 }
 
+/* 岗位对比总览：列宽固定，勾选岗位时数字列不随岗位名长短来回抖动。
+   第一列吃掉剩余宽度，其余四列按内容定宽，操作列右对齐。 */
+.compare-overview {
+  table-layout: fixed;
+}
+
+.compare-overview th[scope="col"],
+.compare-overview td {
+  white-space: nowrap;
+}
+
+.compare-overview th[scope="row"] {
+  white-space: normal;
+}
+
+.compare-overview th[scope="row"] a {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 /* 键盘焦点必须可见。这条规则必须放在 utilities 层：组件用 outline-none 去掉默认轮廓，
    而层序优先于特异性，base 层里的 :focus-visible 永远压不过 utilities 层的 outline-none，
    只剩 25% 不透明度的环，白底上几乎看不见。放到同层后才按特异性比较，

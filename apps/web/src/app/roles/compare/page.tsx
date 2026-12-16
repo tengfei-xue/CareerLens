@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
-import { EmptyState, ErrorNotice, InfoLine, LoadingRegion, PartialNotice } from "../../../components/ui/states";
+import { EmptyState, ErrorNotice, InfoLine, LoadingRegion } from "../../../components/ui/states";
 import { Button } from "../../../components/ui/shadcn";
 import { CheckboxRow } from "../../../components/ui/form";
+import { SearchInput } from "../../../components/ui/toolbar";
+import { SegmentedGroup, segmentedItemClass } from "../../../components/ui/segmented";
 import { cn } from "../../../components/ui/lib/utils";
 import {
   RoleApiError,
@@ -19,19 +21,27 @@ import { retryAfterSessionRace } from "../../../lib/session-retry";
 
 const MIN_COMPARE = 2;
 const MAX_COMPARE = 3;
-const PICKER_SCROLL_AFTER = 8;
+/* 岗位多到一行放不下时才出现搜索，避免小工作区多一个用不上的输入框。 */
+const SEARCH_AFTER = 8;
 
-/* “profile” 是整页前提：没有个人背景就无法对照任何岗位。
-   “role” 只影响单个岗位，其余岗位照常显示。 */
 type Failure = "profile" | "role" | "service";
+type DetailFilter = "all" | "missing";
+
+const ROLE_CHIP = "rounded-control border border-line-strong bg-paper px-3 py-2 transition-colors hover:border-action/40 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+
+function roleMeta(role: RoleRecord | undefined): string {
+  if (!role) return "已不在当前岗位列表中";
+  return [role.company || "公司未填写", role.location].filter(Boolean).join(" · ");
+}
 
 function roleLabel(role: RoleRecord): string {
   return role.company ? role.title + " · " + role.company : role.title;
 }
 
-function roleMeta(role: RoleRecord | undefined): string {
-  if (!role) return "已不在当前岗位列表中";
-  return [role.company || "公司未填写", role.location].filter(Boolean).join(" · ");
+function coverage(comparison: RoleProfileComparison): number | null {
+  const total = comparison.requirements.length;
+  if (!total) return null;
+  return Math.round((comparison.requirements.filter((item) => item.status === "related_background").length / total) * 100);
 }
 
 function requirementDetails(item: RoleRequirement): string[] {
@@ -45,6 +55,15 @@ function requirementDetails(item: RoleRequirement): string[] {
   return details;
 }
 
+function profileHref(roleId: string): string {
+  return "/profile?" + new URLSearchParams({ comparisonRole: roleId });
+}
+
+function failureText(failure: Failure): string {
+  if (failure === "role") return "岗位已归档或不可用";
+  return "对照数据没有取回";
+}
+
 export default function RolesComparePage() {
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   const [rolesFailed, setRolesFailed] = useState(false);
@@ -52,6 +71,8 @@ export default function RolesComparePage() {
   const [comparisons, setComparisons] = useState<Record<string, RoleProfileComparison>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});
   const [failures, setFailures] = useState<Record<string, Failure>>({});
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<DetailFilter>("all");
   const inFlight = useRef(new Set<string>());
   const rolesGeneration = useRef(0);
 
@@ -105,12 +126,22 @@ export default function RolesComparePage() {
   }, [selected, comparisons, failures, loadComparison]);
 
   const roleById = useMemo(() => new Map((roles ?? []).map((role) => [role.id, role])), [roles]);
+  const visibleRoles = useMemo(() => {
+    const list = roles ?? [];
+    const needle = query.trim().toLocaleLowerCase();
+    if (!needle) return list;
+    return list.filter((role) => role.title.toLocaleLowerCase().includes(needle) || (role.company ?? "").toLocaleLowerCase().includes(needle));
+  }, [roles, query]);
+
   const enoughRoles = (roles?.length ?? 0) >= MIN_COMPARE;
+  // 选了岗位就显示结果区：只剩 1 个时保留已选行并提示再选 1 个，
+  // 否则用户取消一个岗位后整块消失，看不出刚才选过什么。
+  const hasSelection = enoughRoles && selected.length > 0;
+  const comparing = selected.length >= MIN_COMPARE;
   const profileMissing = selected.some((id) => failures[id] === "profile");
-  const failedIds = selected.filter((id) => failures[id]);
-  const columnIds = selected.filter((id) => comparisons[id] || loading[id]);
   const atLimit = selected.length >= MAX_COMPARE;
-  const comparing = enoughRoles && selected.length >= MIN_COMPARE;
+  const readyIds = selected.filter((id) => comparisons[id]);
+  const missingTotal = readyIds.reduce((total, id) => total + comparisons[id]!.requirements.filter((item) => item.status === "not_mentioned").length, 0);
 
   function toggle(id: string, checked: boolean) {
     setSelected((current) => {
@@ -129,14 +160,11 @@ export default function RolesComparePage() {
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-5">
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
       <PageHeader
         title="岗位对比"
         note="选 2 到 3 个目标岗位，用同一份个人背景逐条对照，看清每个岗位已有多少经历对应、还缺哪些内容。"
-        stats={roles ? [
-          { label: "可对比岗位", value: roles.length, hint: "个" },
-          { label: "已选", value: selected.length, hint: "/ " + MAX_COMPARE },
-        ] : undefined}
+        stats={roles ? [{ label: "可对比岗位", value: roles.length, hint: "个" }] : undefined}
       />
 
       {rolesFailed ? <ErrorNotice title="岗位列表没有取回" actions={<Button variant="secondary" type="button" onClick={() => void loadRoles()}>重新读取</Button>}>
@@ -153,14 +181,16 @@ export default function RolesComparePage() {
         <SurfaceHead
           id="compare-picker-title"
           title="选择对比岗位"
-          note="勾选要并排对照的岗位，最多 3 个；取消勾选即可移出对比。"
+          note="点击岗位即可加入或移出对比，最多 3 个。"
+          action={selected.length === 0
+            ? <Button variant="secondary" size="sm" type="button" onClick={() => setSelected(roles.slice(0, MIN_COMPARE).map((role) => role.id))}>对比最近添加的 2 个岗位</Button>
+            : undefined}
         />
-        <div
-          className={cn("flex min-w-0 flex-col", roles.length > PICKER_SCROLL_AFTER && "max-h-[420px] overflow-y-auto")}
-          role="group"
-          aria-label="选择对比岗位"
-        >
-          {roles.map((role) => {
+        {roles.length > SEARCH_AFTER ? <div className="pb-3">
+          <SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />
+        </div> : null}
+        <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label="选择对比岗位">
+          {visibleRoles.map((role) => {
             const checked = selected.includes(role.id);
             return <CheckboxRow
               key={role.id}
@@ -168,11 +198,7 @@ export default function RolesComparePage() {
               disabled={!checked && atLimit}
               onChange={(next) => toggle(role.id, next)}
               label={roleLabel(role)}
-              className={cn(
-                "w-full items-start gap-3 border-b border-line-quiet py-3 last:border-b-0",
-                checked && "bg-surface-row",
-                !checked && atLimit && "cursor-not-allowed opacity-60",
-              )}
+              className={cn(ROLE_CHIP, !checked && atLimit && "cursor-not-allowed opacity-60")}
             >
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{role.title}</span>
@@ -181,98 +207,137 @@ export default function RolesComparePage() {
             </CheckboxRow>;
           })}
         </div>
-        {atLimit && roles.length > MAX_COMPARE ? <p className="m-0 mt-3 text-12 text-ink-muted">已选满 3 个岗位。取消其中一个后可以换成别的岗位。</p> : null}
+        {visibleRoles.length === 0 ? <p className="m-0 pt-3 text-13 text-ink-muted" role="status">没有匹配的岗位。</p> : null}
+        <p className="m-0 mt-3 text-12 text-ink-muted" role="status">
+          {selected.length === 0 ? "还没有选择岗位，至少选 2 个。"
+            : selected.length === 1 ? "已选 1 个，再选 1 个就能开始对比。"
+            : atLimit ? "已选满 3 个岗位；移出一个后可以换成别的岗位。"
+            : `已选 ${selected.length} 个，还可以再加 ${MAX_COMPARE - selected.length} 个。`}
+        </p>
       </Surface> : null}
 
-      {roles && enoughRoles ? <section aria-label="岗位对照结果" className="flex min-w-0 flex-col gap-4">
-        {selected.length === 0 ? <EmptyState level={2} title="还没有选择岗位"
-          actions={<Button type="button" onClick={() => setSelected(roles.slice(0, MIN_COMPARE).map((role) => role.id))}>对比最近添加的 2 个岗位</Button>}>
-          勾选上方 2 到 3 个岗位，这里会并排显示每个岗位的要求与你个人背景的对照。
-        </EmptyState> : null}
+      {hasSelection && profileMissing ? <EmptyState level={2} title="先完善个人背景"
+        actions={<Button asChild><Link href="/profile">前往个人背景</Link></Button>}>
+        保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
+      </EmptyState> : null}
 
-        {selected.length === 1 ? <EmptyState level={2} title="再选 1 个岗位">
-          对比至少需要 2 个岗位，最多 3 个。
-        </EmptyState> : null}
+      {hasSelection && !profileMissing ? <section aria-label="岗位对比总览" className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">对比总览</h2>
+          {!comparing ? <p className="m-0 text-13 text-ink-secondary" role="status">再选 1 个岗位即可开始并排对比。</p> : null}
+        </div>
+        <Surface flush className="compare-overview-surface overflow-x-auto">
+          <table className="compare-overview w-full min-w-[44rem] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-line-quiet">
+                <th scope="col" className="w-[34%] py-3 pl-6 pr-4 text-12 font-normal text-ink-muted">岗位</th>
+                <th scope="col" className="w-[11%] px-4 py-3 text-12 font-normal text-ink-muted">岗位要求</th>
+                <th scope="col" className="w-[12%] px-4 py-3 text-12 font-normal text-ink-muted">经历有对应</th>
+                <th scope="col" className="w-[14%] px-4 py-3 text-12 font-normal text-ink-muted">背景暂未提及</th>
+                <th scope="col" className="w-[17%] px-4 py-3 text-12 font-normal text-ink-muted">覆盖情况</th>
+                <th scope="col" className="w-[12%] py-3 pl-4 pr-6 text-right text-12 font-normal text-ink-muted">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {selected.map((id) => {
+                const role = roleById.get(id);
+                const comparison = comparisons[id];
+                const failure = failures[id];
+                const percent = comparison ? coverage(comparison) : null;
+                const missing = comparison ? comparison.requirements.filter((item) => item.status === "not_mentioned").length : 0;
+                const matched = comparison ? comparison.requirements.length - missing : 0;
+                return <tr className="border-b border-line-quiet last:border-b-0" key={id}>
+                  <th scope="row" className="max-w-[18rem] py-3.5 pl-6 pr-4 align-top font-normal">
+                    <Link className="text-15 leading-[1.4] font-(--weight-control) text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(id)}>{role?.title ?? "已不在列表中的岗位"}</Link>
+                    <span className="mt-0.5 block text-12 text-ink-muted">{roleMeta(role)}</span>
+                  </th>
+                  {comparison ? <>
+                    <td className="px-4 py-3.5 align-top text-15 tabular-nums text-ink">{comparison.requirements.length}</td>
+                    <td className="px-4 py-3.5 align-top text-15 tabular-nums text-ink">{matched}</td>
+                    <td className="px-4 py-3.5 align-top text-15 tabular-nums text-ink">{missing}</td>
+                    <td className="px-4 py-3.5 align-top">
+                      {percent === null ? <span className="text-13 text-ink-muted">没有可对照的要求</span> : <span className="flex min-w-[9rem] items-center gap-2.5">
+                        <span className="h-1.5 w-full overflow-hidden rounded-pill bg-surface-muted" aria-hidden="true">
+                          <span className="block h-full rounded-pill bg-action" style={{ width: percent + "%" }} />
+                        </span>
+                        <span className="w-9 flex-none text-13 tabular-nums text-ink-secondary">{percent}%</span>
+                      </span>}
+                    </td>
+                    <td className="py-3.5 pl-4 pr-6 text-right align-top">
+                      <Button size="sm" variant="secondary" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(id)}>开始准备</Link></Button>
+                    </td>
+                  </> : <td colSpan={5} className="py-3.5 pl-4 pr-6 align-top">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                      <span className="text-13 text-ink-secondary" role={failure ? "alert" : "status"}>
+                        {failure ? failureText(failure) : "正在对照这个岗位…"}
+                      </span>
+                      {failure ? <Button size="sm" variant="secondary" type="button" onClick={() => void loadComparison(id)}>重新读取</Button> : null}
+                    </div>
+                  </td>}
+                </tr>;
+              })}
+            </tbody>
+          </table>
+        </Surface>
+      </section> : null}
 
-        {comparing && profileMissing ? <EmptyState level={2} title="先完善个人背景"
-          actions={<Button asChild><Link href="/profile">前往个人背景</Link></Button>}>
-          保存工作、项目或教育经历后，系统才能逐项对照岗位要求。
-        </EmptyState> : null}
-
-        {comparing && !profileMissing && columnIds.length ? <div className={cn(
+      {hasSelection && !profileMissing && readyIds.length ? <section aria-label="岗位要求明细" className="flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">要求明细</h2>
+            <p className="m-0 mt-1.5 text-15 leading-[1.6] text-ink-secondary">逐条看每个岗位的要求，以及你的背景里有没有对应内容。</p>
+          </div>
+          <SegmentedGroup label="明细筛选">
+            <button type="button" aria-pressed={filter === "all"} className={segmentedItemClass(filter === "all", "cursor-pointer")} onClick={() => setFilter("all")}>全部</button>
+            <button type="button" aria-pressed={filter === "missing"} className={segmentedItemClass(filter === "missing", "cursor-pointer")} onClick={() => setFilter("missing")}>只看背景暂未提及{missingTotal ? <span className="tabular-nums text-ink-muted">{missingTotal}</span> : null}</button>
+          </SegmentedGroup>
+        </div>
+        <div className={cn(
           "grid min-w-0 items-start gap-5 grid-cols-1",
-          selected.length >= 3 ? "lg:grid-cols-3" : "lg:grid-cols-2",
+          readyIds.length >= 3 ? "lg:grid-cols-3" : "lg:grid-cols-2",
         )}>
-          {columnIds.map((id) => {
+          {readyIds.map((id) => {
             const role = roleById.get(id);
-            const comparison = comparisons[id];
+            const comparison = comparisons[id]!;
+            const requirements = filter === "missing"
+              ? comparison.requirements.filter((item) => item.status === "not_mentioned")
+              : comparison.requirements;
             return <Surface key={id} labelledBy={"compare-role-" + id} className="compare-role-column flex min-w-0 flex-col">
               <SurfaceHead
                 id={"compare-role-" + id}
-                title={<Link className="text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(id)}>{role?.title ?? "已不在列表中的岗位"}</Link>}
+                title={role?.title ?? "已不在列表中的岗位"}
                 note={roleMeta(role)}
+                action={<span className="text-12 tabular-nums text-ink-muted">{requirements.length} 项</span>}
               />
-              {!comparison ? <LoadingRegion label="正在对照这个岗位…" rows={4} /> : <ComparisonColumn comparison={comparison} />}
-              <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-quiet pt-4">
-                <Button size="sm" variant="secondary" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(id)}>开始准备</Link></Button>
-                <Button size="sm" variant="link" asChild><Link href={"/roles/" + encodeURIComponent(id)}>查看岗位详情</Link></Button>
-              </div>
+              {requirements.length ? <ol className="m-0 grid min-w-0 list-none p-0">
+                {requirements.map((item) => {
+                  const matched = item.status === "related_background";
+                  const details = requirementDetails(item);
+                  return <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 border-b border-line-quiet py-3 last:border-b-0" key={item.line}>
+                    <span className="text-12 leading-[1.55] tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
+                    <div className="min-w-0">
+                      <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.text}</p>
+                      <p className="m-0 mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 leading-[1.5]">
+                        <span className="inline-flex flex-none items-center gap-1.5 text-ink-secondary">
+                          <span className={cn("size-1.5 flex-none rounded-full", matched ? "bg-success" : "bg-ink-muted")} aria-hidden="true" />
+                          {matched ? "经历有对应" : "背景暂未提及"}
+                        </span>
+                        {details.map((detail) => <span className="text-ink-muted" key={detail}>{detail}</span>)}
+                        {!matched ? <Link className="flex-none text-action underline-offset-3 hover:underline" href={profileHref(id)}>补充背景</Link> : null}
+                      </p>
+                    </div>
+                  </li>;
+                })}
+              </ol> : <p className="m-0 py-3 text-13 text-ink-muted">
+                {filter === "missing" ? "这个岗位没有背景暂未提及的要求。" : "岗位描述中暂未识别到逐项要求。"}
+              </p>}
             </Surface>;
           })}
-        </div> : null}
-
-        {comparing && !profileMissing && failedIds.length ? <div className="flex min-w-0 flex-col items-start gap-2">
-          <PartialNotice>
-            {failedIds.map((id) => {
-              const role = roleById.get(id);
-              const reason = failures[id] === "role" ? "已归档或不可用" : "对照数据没有取回";
-              return (role?.title ?? "已不在列表中的岗位") + "：" + reason;
-            }).join("；")}。
-          </PartialNotice>
-          <Button variant="secondary" size="sm" type="button" onClick={() => { for (const id of failedIds) void loadComparison(id); }}>重新读取</Button>
-        </div> : null}
-
-        {comparing && !profileMissing && columnIds.length ? <InfoLine>
-          “个人背景暂未提及”只表示你的背景里没有写到这一项，不代表你不具备；补充个人背景后这里会更新。
-        </InfoLine> : null}
+        </div>
+        <InfoLine>
+          “背景暂未提及”只表示你的背景里没有写到这一项，不代表你不具备；补充个人背景后这里会更新。
+        </InfoLine>
       </section> : null}
     </div>
   );
-}
-
-function ComparisonColumn({ comparison }: { comparison: RoleProfileComparison }) {
-  const requirements = comparison.requirements;
-  const covered = requirements.filter((item) => item.status === "related_background").length;
-  const stats = [
-    { label: "岗位要求", value: requirements.length },
-    { label: "经历有对应", value: covered },
-    { label: "背景暂未提及", value: requirements.length - covered },
-  ];
-  return <>
-    <dl className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-line-quiet pb-4">
-      {stats.map((stat) => <div className="flex min-w-0 items-baseline gap-1.5" key={stat.label}>
-        <dt className="text-12 leading-[1.5] text-ink-muted">{stat.label}</dt>
-        <dd className="m-0 text-16 leading-[1.4] font-(--weight-section) tabular-nums text-ink">{stat.value}</dd>
-      </div>)}
-    </dl>
-    {requirements.length ? <ol className="m-0 grid min-w-0 list-none p-0">
-      {requirements.map((item) => {
-        const matched = item.status === "related_background";
-        const details = requirementDetails(item);
-        return <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 border-b border-line-quiet py-3 last:border-b-0" key={item.line}>
-          <span className="text-12 leading-[1.55] tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
-          <div className="min-w-0">
-            <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.text}</p>
-            <p className="m-0 mt-1.5 flex items-center gap-2">
-              <span className={cn("size-1.5 flex-none rounded-full", matched ? "bg-success" : "bg-ink-muted")} aria-hidden="true" />
-              <span className="text-12 text-ink-secondary">{matched ? "经历有对应" : "个人背景暂未提及"}</span>
-            </p>
-            {details.length ? <p className="m-0 mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-12 leading-[1.5] text-ink-muted">
-              {details.map((detail) => <span key={detail}>{detail}</span>)}
-            </p> : null}
-          </div>
-        </li>;
-      })}
-    </ol> : <p className="m-0 py-3 text-13 text-ink-muted">岗位描述中暂未识别到逐项要求。</p>}
-  </>;
 }

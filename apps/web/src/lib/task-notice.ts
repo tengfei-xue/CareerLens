@@ -13,6 +13,49 @@ export function statusLabel(value: string): string {
   return labels.get(value) ?? "状态不可识别";
 }
 
+/* 恢复页「处理详情」原本直接把 status.error_code 印给用户（如
+   model_key_required）。正文已经解释过原因，原始错误码对用户没有意义，
+   只会让人以为自己看不懂。这里只给出可读的名字，未知的一律不展示。 */
+export function failureLabel(code: string | null): string {
+  if (!code) return "无";
+  const labels = new Map([
+    ["read_failure", "来源文档读取失败"],
+    ["network_timeout", "网络超时"],
+    ["body_timeout", "读取正文超时"],
+    ["dns_failure", "域名解析失败"],
+    ["tls_failure", "安全连接校验失败"],
+    ["source_not_allowed", "来源不在允许范围"],
+    ["address_not_allowed", "来源地址未通过安全检查"],
+    ["redirect_denied", "来源发生跳转"],
+    ["invalid_sources", "来源列表未通过校验"],
+    ["sources_required", "缺少来源"],
+    ["object_stage_failed", "来源保存未完成"],
+    ["database_publication_failed", "发布结果未确认"],
+    ["model_unavailable", "检索模型未配置"],
+    ["task_timeout", "超出时间预算"],
+    ["worker_lost", "执行进程中断"],
+    ["model_key_required", "未配置模型密钥"],
+    ["model_key_invalid", "模型密钥未通过校验"],
+    ["model_network_disabled", "未开启联网授权"],
+    ["model_config_invalid", "模型配置已不在支持范围"],
+    ["model_config_mismatch", "模型配置与方案不一致"],
+    ["model_result_unknown", "模型结果未返回"],
+    ["model_output_rejected", "模型输出未通过校验"],
+    ["model_http_error", "模型服务返回异常"],
+    ["model_connect_timeout", "连接模型服务超时"],
+    ["model_input_too_large", "请求内容超出上限"],
+    ["model_budget_exceeded", "超出已确认的额度"],
+    ["model_evidence_missing", "没有可引用的资料"],
+    ["model_response_too_large", "模型返回内容超出上限"],
+    ["model_result_invalid", "模型结果未通过校验"],
+    ["model_call_consumed", "本次授权已用完"],
+    ["model_permit_consumed", "发送许可已用完"],
+    ["model_permit_expired", "发送许可已过期"],
+    ["model_plan_required", "缺少已确认的方案"],
+  ]);
+  return labels.get(code) ?? "未归类的中断原因";
+}
+
 // Trusted display constants only. Exact Map lookup also rejects inherited property names.
 const explanations = new Map<string, Explanation>([
   ["read_failure", ["来源文档无法读取，因此研究报告未生成，也不会显示。", "请核对资料链接是否指向公开可读的 Markdown 文件，然后新建任务或重试任务。"]],

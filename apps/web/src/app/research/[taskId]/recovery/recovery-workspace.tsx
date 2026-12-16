@@ -11,7 +11,7 @@ import ModelPublicationRecovery from "../../../../components/research/model-reco
 import TaskActivity from "../../../../components/research/task-activity";
 import RetryFailedTask from "../../../../components/research/retry-failed-task";
 import RemoveFailedTask from "../../../../components/research/remove-failed-task";
-import TaskNotice from "../../../../lib/task-notice";
+import TaskNotice, { failureLabel } from "../../../../lib/task-notice";
 import { summarizeStatus } from "../../../../lib/task-summary";
 import { ApiError, fetchResearchPlan, fetchResearchStatus, type ModelPlan, type ProfilePlan, type ResearchStatus } from "../../../../lib/research-api";
 import { normalizeTaskId } from "../../../../lib/task-session";
@@ -107,7 +107,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
       <TaskActivity taskId={taskId} version={status.version} />
       <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-section) [&>summary]:text-ink-muted hover:[&>summary]:text-ink [&>dl]:mt-3"><summary>处理详情</summary><dl className={META_GRID}>
         <div><dt className={META_DT}>任务编号</dt><dd className={META_DD}>{taskId}</dd></div>
-        <div><dt className={META_DT}>失败原因</dt><dd className={META_DD}>{status.error_code ?? "无"}</dd></div>
+        <div><dt className={META_DT}>失败原因</dt><dd className={META_DD}>{failureLabel(status.error_code)}</dd></div>
       </dl></details>
     </> : null}
   </div>;

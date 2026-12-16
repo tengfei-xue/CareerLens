@@ -365,7 +365,36 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             const older = group.slice(1);
             const versions = older.filter((row) => row.report_available);
             const interrupted = older.filter((row) => !row.report_available);
+            // 「等待你确认」是这一组里唯一还需要用户决定的事：它排在旧版之后、
+            // 操作只是一行灰字，用户会直接漏掉。把它提到组内最前并给出按钮。
+            const needsDecision = interrupted.filter((row) => row.status === "waiting_user");
+            const ended = interrupted.filter((row) => row.status !== "waiting_user");
+            const actionFor = (row: CatalogItem) => {
+              const href = row.status === "failed"
+                ? taskLink(`/research/${row.task_id}/recovery`)
+                : row.status === "waiting_user"
+                  ? taskLink(`/research/${row.task_id}/plan`)
+                  : taskLink(`/research/${row.task_id}`);
+              const label = row.status === "failed"
+                ? "查看中断原因"
+                : row.status === "waiting_user"
+                  ? "继续确认"
+                  : "查看详情";
+              const note = row.status === "waiting_user" ? "等你确认后才会继续"
+                : row.status === "cancelled" ? "已取消，没有生成报告"
+                : "中断，没有生成报告";
+              return { href, label, note };
+            };
             return <ul className="m-0 list-none px-5 pb-3">
+              {needsDecision.map((row) => {
+                const action = actionFor(row);
+                return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+                  <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
+                  <StatusLabel value={row.status} />
+                  <span className="min-w-0 flex-1 text-12 text-ink-secondary max-md:hidden">{action.note}</span>
+                  <Button variant="secondary" size="sm" className="flex-none" asChild><Link href={action.href}>{action.label}</Link></Button>
+                </li>;
+              })}
               {versions.map((row) => {
                 const rowHref = row.report_available
                   ? taskLink(`/research/${row.task_id}/report`)
@@ -379,22 +408,13 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                 </li>;
               })}
-              {interrupted.map((row) => {
-                const rowHref = row.status === "failed"
-                  ? taskLink(`/research/${row.task_id}/recovery`)
-                  : row.status === "waiting_user"
-                    ? taskLink(`/research/${row.task_id}/plan`)
-                    : taskLink(`/research/${row.task_id}`);
-                const rowAction = row.status === "failed"
-                  ? "查看中断原因"
-                  : row.status === "waiting_user"
-                    ? "继续确认"
-                    : "查看详情";
+              {ended.map((row) => {
+                const action = actionFor(row);
                 return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
-                  <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{row.status === "waiting_user" ? "等你确认后才会继续" : row.status === "cancelled" ? "已取消，没有生成报告" : "中断，没有生成报告"}</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={rowHref}>{rowAction}</Link>
+                  <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{action.note}</span>
+                  <Link className="flex-none text-12 font-(--weight-control) text-ink-secondary no-underline hover:text-action" href={action.href}>{action.label}</Link>
                 </li>;
               })}
             </ul>;

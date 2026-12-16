@@ -96,14 +96,14 @@ function SourcesWorkspace({ requestedRole, draftId, gap }: { requestedRole: stri
         </Surface>
 
         {rows === null ? <p className="m-0 text-13 text-ink-muted" role="status">正在汇总报告引用…</p> : null}
-        {rows === null ? null : error || rows.length ? <Surface labelledBy="report-sources-heading">
+          {rows === null ? null : error || rows.length ? <Surface labelledBy="report-sources-heading" className="flex flex-col">
           <SurfaceHead id="report-sources-heading" title="报告里引用过的资料"
-            note={truncatedAt !== null ? `${rows.length} 个来源 · 仅汇总最近 ${truncatedAt} 份报告` : `${rows.length} 个来源`} />
+            note={truncatedAt !== null ? `${rows.length} 个来源 · 仅汇总最近 ${truncatedAt} 份报告` : `${rows.length} 个来源`}
+            action={<Button variant="quiet" size="sm" type="button" onClick={() => setRefresh((value) => value + 1)}>刷新</Button>} />
           <div className="min-w-0">
-          <div className="m-0 flex flex-wrap items-center gap-2 text-12 text-ink-muted">
+          <div className="m-0 flex min-h-8 flex-wrap items-center gap-2 text-12 text-ink-muted">
             <p className="m-0" role="status" aria-live="polite">{notice}</p>
             {notice.includes("已加入我的收藏") ? <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/sources/saved">查看我的收藏</Link> : null}
-            <Button variant="quiet" size="sm" type="button" onClick={() => setRefresh((value) => value + 1)}>刷新</Button>
           </div>
 
           {error ? <ErrorNotice title={rows?.length ? "部分资料暂不可读" : "暂时无法读取报告引用"}>{error}</ErrorNotice> : null}

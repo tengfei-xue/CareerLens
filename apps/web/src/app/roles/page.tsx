@@ -592,7 +592,9 @@ function RolesWorkspace() {
                 actions={<RowActions>
                   {!role.archived ? <Button variant="link" type="button" disabled={saving} onClick={() => { openDraft(toDraft(role)); setManual(true); }}>编辑</Button> : null}
                   <Button variant="link" type="button" disabled={saving || loading} onClick={() => void toggleArchive(role)}>{role.archived ? "恢复" : "归档"}</Button>
-                  {!role.archived ? <Button asChild variant="ghost" size="sm"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
+                  {/* 「开始准备」是这一行唯一的决定，必须比两侧的文字动作更重：
+                      用无底色的 ghost 会让它看起来比「编辑」还弱。 */}
+                  {!role.archived ? <Button asChild variant="secondary" size="sm"><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : <span className="text-12 text-ink-muted">已归档</span>}
                 </RowActions>}
               />
             ))}</div> : null}

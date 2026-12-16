@@ -32,7 +32,10 @@ const RESOURCE_ITEM = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-
 const RESOURCE_INDEX = "pt-0.5 text-11 tabular-nums text-ink-muted";
 const RESOURCE_BODY = "min-w-0 flex-1";
 const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
-const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 max-md:justify-start";
+/* 行内三个动作分成两组：决定这一行去留的「收藏」，和只是查看/排除的两个
+   文字动作。三个同色裸文字排在一起时，用户分不出哪个才是这一行的主操作，
+   也看不出「忽略」是把这行移走。 */
+const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 max-md:justify-start";
 /* 行内动作是列表里的次要操作，标题本身已是可点元素。
    用无底色文字动作承载，避免每行两个带底色的按钮把列表撑成按钮墙。 */
 const RESOURCE_ROW_ACTION = "inline-flex min-h-7 items-center gap-1 border-0 bg-transparent px-0 text-12 font-(--weight-control) no-underline";
@@ -348,11 +351,14 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
         </div><div className={RESOURCE_ACTIONS + " max-md:col-start-2"}>
           <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, "text-ink-secondary hover:text-action hover:underline")}
             onClick={() => void showPreview(item)}>预览</Button>
-          {/* 本页主操作只有「查找资料」；逐行「收藏」是行内次要动作，
-              一行一个实心按钮会让整屏出现多个主操作。 */}
-          <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, item.saved ? "text-ink-muted" : "text-action hover:text-action-hover hover:underline")}
-            disabled={saving !== null || dismissing !== null || item.saved} onClick={() => void save(item)}>
-            {item.saved ? "已收藏" : saving === item.url ? "正在收藏…" : "收藏"}</Button>
+          {/* 这一行唯一的决定是「收藏」，给它一个带边框的次级按钮；
+              已收藏后退化为灰字，行内不再有可点的按钮。 */}
+          {item.saved
+            ? <span className={cn(RESOURCE_ROW_ACTION, "text-ink-muted")} aria-label="已收藏">已收藏</span>
+            : <Button variant="secondary" size="sm" type="button" className="text-12"
+                disabled={saving !== null || dismissing !== null} onClick={() => void save(item)}>
+                {saving === item.url ? "正在收藏…" : "收藏"}
+              </Button>}
           <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, "text-ink-muted hover:text-ink hover:underline")}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
             disabled={saving !== null || dismissing !== null}

@@ -10,7 +10,6 @@ import { fetchDiagnosticSessions, type DiagnosticList } from "../../lib/diagnost
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 
 const ITEM = "grid min-w-0 gap-1.5 border-b border-line-quiet py-3.5 last:border-b-0 hover:bg-surface-row";
-const ITEM_LINK = "inline-flex items-center min-h-7 text-13 font-(--weight-control) text-action hover:text-action-hover";
 
 const labels = {
   draft: { label: "待审阅", tone: "amber" },
@@ -89,10 +88,14 @@ export default function DiagnosticsPage() {
         </div>
         <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li className={ITEM} key={item.session_id}>
           <span className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] text-ink [overflow-wrap:anywhere]">{item.title}</span>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
             <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />
             <time className="text-12 tabular-nums text-ink-muted" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
-            <Link className={ITEM_LINK} href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
+            {/* 行内唯一入口用带边框的次级按钮：裸链接在其他列表页是次要动作，
+                用在这里会让「继续审阅」看起来比它旁边的状态标签还轻。 */}
+            <Button variant="secondary" size="sm" asChild>
+              <Link href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
+            </Button>
           </div>
         </li>)}</ul>
         {data && (offset > 0 || data.has_more) ? <div className="flex flex-wrap items-center gap-2 pt-2.5">

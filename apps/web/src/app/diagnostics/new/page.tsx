@@ -9,6 +9,7 @@ import { SelectField } from "../../../components/ui/form";
 import { ErrorNotice } from "../../../components/ui/states";
 import { createDiagnostic, type DiagnosticInput } from "../../../lib/diagnostic-api";
 import { DIAGNOSTIC_FACT_LIMIT, DIAGNOSTIC_JOB_TEXT_LIMIT, diagnosticDraftFromRole, diagnosticFacts } from "../../../lib/diagnostic-prefill";
+import { diagnosticJobId } from "../../../lib/diagnostic-advance";
 import { fetchMemory, fetchMemorySuggestions, type MemoryFact, type MemorySuggestion } from "../../../lib/memory-api";
 import { fetchRoles, type RoleRecord } from "../../../lib/roles-api";
 
@@ -91,11 +92,19 @@ export default function NewDiagnosticPage() {
     if (lock.current || !ready) return;
     lock.current = true; setBusy(true); setError("");
     const input: DiagnosticInput = {
-      job: { job_id: crypto.randomUUID(), title: title.trim(), text: jd.trim(), origin: "user_pasted_text" },
+      job: { job_id: diagnosticJobId(roleFilled ? roleId : null), title: title.trim(), text: jd.trim(), origin: "user_pasted_text" },
       facts: filled.map((statement, index) => ({ fact_id: "fact-" + (index + 1), statement: statement.trim(),
         evidence_status: "self_reported" as const, excerpt: null, origin: "user_entered" as const })),
     };
-    try { const created = await createDiagnostic(input); router.push("/diagnostics/" + created.session_id); }
+    try {
+      const created = await createDiagnostic(input);
+      // 记下这次分析来自哪个已保存岗位，结果页去准备时直接带上。
+      try {
+        if (roleFilled && roleId) window.sessionStorage.setItem("careerlens:diagnostic-role:" + created.session_id, roleId);
+        else window.sessionStorage.removeItem("careerlens:diagnostic-role:" + created.session_id);
+      } catch { /* 存储不可用时结果页退回岗位选择，不影响分析本身。 */ }
+      router.push("/diagnostics/" + created.session_id);
+    }
     catch { setError("岗位分析服务暂时不可用或输入无效。你填写的内容已保留，请检查后重试。"); lock.current = false; setBusy(false); }
   }
 

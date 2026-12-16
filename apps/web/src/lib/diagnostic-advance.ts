@@ -15,6 +15,16 @@ export function remainingTransitions(state: DiagnosticState): DiagnosticTransiti
   return [];
 }
 
+/** 已保存的岗位用它的 id：同一个岗位再次分析会更新同一条记录，而不是堆一堆重复记录。 */
+export function diagnosticJobId(roleId: string | null): string {
+  return roleId ?? crypto.randomUUID();
+}
+
+/** 分析结果页去准备时带上发起分析的岗位，用户不必再选一次。 */
+export function preparationHref(roleId: string | null): string {
+  return roleId ? "/research/new?roleId=" + encodeURIComponent(roleId) : "/research/new";
+}
+
 export type RequirementEdits = Record<string, Partial<Requirement>>;
 
 /** 把用户在页面上的审阅修改整理成后端接受的变更体。 */

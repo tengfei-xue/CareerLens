@@ -10,7 +10,7 @@ import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import StatusLabel, { type StatusTone } from "../../../components/ui/status";
 import { DiagnosticApiError, fetchDiagnostic, fetchDiagnosticResult, reviseDiagnostic, transitionDiagnostic,
   type DiagnosticResult, type DiagnosticSession, type Requirement } from "../../../lib/diagnostic-api";
-import { remainingTransitions, reviewChanges } from "../../../lib/diagnostic-advance";
+import { preparationHref, remainingTransitions, reviewChanges } from "../../../lib/diagnostic-advance";
 
 const positions: Record<string, string> = {
   relevant_practice_claim: "相关实践自述", related_practice_claim: "相关经验自述", learning_only: "仅有学习或接触记录",
@@ -110,6 +110,11 @@ export default function DiagnosticSessionPage() {
   const [edits, setEdits] = useState<Record<string, Partial<Requirement>>>({}); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const [stale, setStale] = useState(false);
   const [progress, setProgress] = useState("");
+  // 发起这次分析的已保存岗位；老记录没有这个来源，去准备时回到岗位选择。
+  const [diagnosticRoleId, setDiagnosticRoleId] = useState<string | null>(null);
+  useEffect(() => {
+    try { setDiagnosticRoleId(window.sessionStorage.getItem("careerlens:diagnostic-role:" + id)); } catch { setDiagnosticRoleId(null); }
+  }, [id]);
   const reload = useCallback(async () => {
     const current = await fetchDiagnostic(id); setSession(current); setEdits({}); setStale(false);
     if (current.state === "executed") setResult(await fetchDiagnosticResult(id)); else setResult(null);
@@ -157,7 +162,8 @@ export default function DiagnosticSessionPage() {
   /* 拿到分析结果后，页面此前没有任何下一步。现在给出这条路：按这份差距去准备，
      或者先把缺失的经历补上。 */
   const resultActions = result ? <>
-    <Button asChild><Link href="/research/new">按这份分析开始准备</Link></Button>
+    {/* 这次分析是从哪个已保存岗位发起的，去准备时直接带上，用户不必再选一次岗位。 */}
+    <Button asChild><Link href={preparationHref(diagnosticRoleId)}>按这份分析开始准备</Link></Button>
     <Button variant="secondary" asChild><Link href="/memory">补充我的经历</Link></Button>
   </> : null;
   const facts = new Map((result?.snapshot.request.facts ?? []).map(f => [f.fact_id, f]));

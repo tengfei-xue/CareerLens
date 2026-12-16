@@ -200,6 +200,11 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   return <div className={FLOW}>
     <PageHeader
       title="开始准备"
+      /* 页面标题原本只有四个字，用户进来不知道这一页要做什么、为什么要选岗位。
+         一句话说明这一步的产出，下面的岗位列表才有意义。 */
+      note={!loading && loadError === "missing_role"
+        ? "选定一个目标岗位后，系统会逐条对照你的经历，整理出这次要准备的内容和还需要补充的经历。"
+        : "确认准备内容和时长后，系统会生成一版方案给你审阅；确认无误才开始执行。"}
       actions={!loading && loadError === "missing_role" && soleRole ? <Button asChild>
         <Link href={`/research/new?roleId=${encodeURIComponent(soleRole.id)}`}>用「{soleRole.title}」开始设置</Link>
       </Button> : !loading && !loadError && role ? <div className="flex flex-wrap items-center gap-2">

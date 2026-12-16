@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
 import Icon from "../../components/ui/icon";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import WorkspaceEmpty from "../../components/ui/workspace-empty";
+import { useConfirm } from "../../components/ui/use-confirm";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "../../components/ui/shadcn";
 import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
@@ -74,6 +76,7 @@ export default function ProfilePage({ searchParams }: {
     ...(draftId ? { draftId } : {}),
   }) : null;
   const returnHref = preparationHref ?? (comparisonRole ? "/roles/" + comparisonRole : null);
+  const router = useRouter();
 
   const [snapshot, setSnapshot] = useState<{ revision: number; content: PersonalProfile; updatedAt?: string } | null>(null);
   const [changes, setChanges] = useState<ProfileChange[]>([]);
@@ -87,6 +90,7 @@ export default function ProfilePage({ searchParams }: {
   const [importing, setImporting] = useState(false);
   // “已保存”只在本次确实保存过之后才成立；页面刚打开时只说明内容已载入。
   const [savedNow, setSavedNow] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const busy = useRef(false);
   const saveIdentity = useRef<SaveIdentity | null>(null);
 
@@ -134,8 +138,15 @@ export default function ProfilePage({ searchParams }: {
     setEditor(null);
   }
 
-  function removeEntry(entry: ProfileEntry, target: Section = section) {
-    if (!draft || !window.confirm(`删除「${entry.title || "这条经历"}」？`)) return;
+  async function removeEntry(entry: ProfileEntry, target: Section = section) {
+    if (!draft) return;
+    const confirmed = await confirm({
+      title: `删除「${entry.title || "这条经历"}」？`,
+      description: "删除后要点击「保存个人背景」才会真正生效。",
+      confirmLabel: "删除",
+      danger: true,
+    });
+    if (!confirmed) return;
     setDraft({ ...draft, [target]: draft[target].filter((item) => item.id !== entry.id) });
     setNotice("经历已从待保存内容中移除。");
   }
@@ -185,7 +196,17 @@ export default function ProfilePage({ searchParams }: {
     <div className="flex max-w-[1240px] flex-1 flex-col">
       <PageHeader
         eyebrow={returnHref ? <Link href={returnHref} onNavigate={(event) => {
-          if (dirty && !window.confirm("个人背景有未保存的修改。仍要返回吗？")) event.preventDefault();
+          if (!dirty) return;
+          /* 导航必须当场拦下，再问用户；先放行再弹窗会让未保存的修改直接丢失。 */
+          event.preventDefault();
+          void (async () => {
+            if (await confirm({
+              title: "放弃未保存的个人背景修改？",
+              description: "当前修改还没有保存，返回后会丢失。",
+              confirmLabel: "放弃修改并返回",
+              danger: true,
+            })) router.push(returnHref);
+          })();
         }}>{preparationHref ? "返回开始准备" : "返回岗位对照"}</Link> : null}
         title="我的背景"
         note="系统对照岗位要求时引用的经历都在这里；先补齐基本信息，再补充工作、项目或教育经历。"
@@ -200,7 +221,14 @@ export default function ProfilePage({ searchParams }: {
         </>}
       />
 
-      {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => { if (!dirty || window.confirm("重新载入会放弃当前未保存的修改，继续吗？")) void load(); }}>重新载入</Button>}>{error}</ErrorNotice> : null}
+      {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => void (async () => {
+        if (dirty && !(await confirm({
+          title: "重新载入个人背景？",
+          description: "当前未保存的修改会被放弃。",
+          confirmLabel: "放弃修改并重新载入",
+        }))) return;
+        void load();
+      })()}>重新载入</Button>}>{error}</ErrorNotice> : null}
       {notice ? <p className="m-0 my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
 
       <fieldset className="m-0 grid min-w-0 items-start gap-x-12 gap-y-8 border-0 p-0 pt-6 lg:grid-cols-[minmax(0,1fr)_300px]" disabled={saving}>
@@ -296,6 +324,7 @@ export default function ProfilePage({ searchParams }: {
         setSnapshot({ revision: current.revision, content, updatedAt: current.created_at });
         setDraft(structuredClone(content));
       }} /> : null}
+      {confirmDialog}
     </div>
   );
 }

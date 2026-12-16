@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchTaskInteraction, saveTaskAnswerDraft, submitTaskAnswers } from "../../lib/research-api";
 import { answerCommand, answerLabels, type TaskAnswer, type TaskInteraction, type SubmitAnswers } from "../../lib/task-interaction";
 import { answerGap, answerGapMessage } from "../../lib/answer-gap";
+import { useConfirm } from "../ui/use-confirm";
 import { Button, Textarea } from "../ui/shadcn";
 
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
@@ -36,6 +37,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
   const [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false);
   const [attempt, setAttempt] = useState<SubmitAnswers | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [showErrors, setShowErrors] = useState(false);
   const lock = useRef(false);
   const active = useRef(true);
@@ -191,7 +193,15 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       </div>
     </form> : null}
     <button type="button" className="mt-4 min-h-(--touch-min) self-start border-0 bg-none px-0 py-1 text-left text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" disabled={busy} onClick={() => {
-      if (!dirty || window.confirm("重新查询会替换当前未保存的回答，是否继续？")) void load();
+      void (async () => {
+        if (dirty && !(await confirm({
+          title: "重新读取补充问题？",
+          description: "当前未保存的回答会被服务端内容替换。",
+          confirmLabel: "放弃回答并重新读取",
+        }))) return;
+        void load();
+      })();
     }}>重新读取问题</button>
+    {confirmDialog}
   </section>;
 }

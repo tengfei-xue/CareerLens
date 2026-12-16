@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHeader, { SectionHead, Surface } from "../../components/ui/page-header";
 import SideDrawer from "../../components/ui/overlays";
+import { useConfirm } from "../../components/ui/use-confirm";
 import Icon from "../../components/ui/icon";
 import { Button } from "../../components/ui/shadcn";
 import { SearchInput } from "../../components/ui/toolbar";
@@ -174,12 +175,20 @@ function RolesWorkspace() {
     return () => { active = false; };
   }, [archived, refresh]);
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const closeDraft = useCallback(() => {
     if (busy.current) return;
-    if (draft && JSON.stringify(draft) !== initialDraft.current && !window.confirm("当前岗位修改尚未保存，确定放弃吗？")) return;
-    setDraft(null);
-    setParseNotice(null);
-  }, [draft]);
+    void (async () => {
+      if (draft && JSON.stringify(draft) !== initialDraft.current && !(await confirm({
+        title: "放弃未保存的岗位修改？",
+        description: "当前填写的岗位信息还没有保存，关闭后会丢失。",
+        confirmLabel: "放弃修改",
+        danger: true,
+      }))) return;
+      setDraft(null);
+      setParseNotice(null);
+    })();
+  }, [draft, confirm]);
 
   const visible = useMemo(() => {
     const list = roles ?? [];
@@ -246,7 +255,11 @@ function RolesWorkspace() {
       return;
     }
     if ((draft.title || draft.company || draft.location || draft.text) &&
-        !window.confirm("重新解析会替换当前岗位信息，是否继续？")) return;
+        !(await confirm({
+          title: "重新解析这个链接？",
+          description: "已填写的岗位名称、公司、地点和岗位要求会被解析结果替换。",
+          confirmLabel: "重新解析",
+        }))) return;
     busy.current = true;
     setParsing(true);
     focusPreview.current = true;
@@ -299,7 +312,12 @@ function RolesWorkspace() {
   }
 
   async function reloadDraft() {
-    if (!draft || busy.current || !window.confirm("读取最新版本将替换当前编辑内容，确定继续吗？")) return;
+    if (!draft || busy.current) return;
+    if (!(await confirm({
+      title: "读取最新版本？",
+      description: "当前编辑的内容会被最新版本替换。",
+      confirmLabel: "读取最新版本",
+    }))) return;
     busy.current = true;
     setSaving(true);
     try {
@@ -312,7 +330,10 @@ function RolesWorkspace() {
   }
 
   async function toggleArchive(role: RoleRecord) {
-    if (busy.current || !window.confirm(role.archived ? `恢复「${role.title}」到我的岗位？` : `归档「${role.title}」？岗位原文与已有任务记录会保留。`)) return;
+    if (busy.current) return;
+    if (!(await confirm(role.archived
+      ? { title: `恢复「${role.title}」？`, description: "恢复后会回到我的岗位列表。", confirmLabel: "恢复" }
+      : { title: `归档「${role.title}」？`, description: "岗位原文与已有任务记录会保留，随时可以在已归档列表中恢复。", confirmLabel: "归档" }))) return;
     busy.current = true;
     setSaving(true);
     setNotice(null);
@@ -582,7 +603,14 @@ function RolesWorkspace() {
                 <div className="flex min-w-0 flex-col gap-1"><strong className="truncate text-14 font-(--weight-section) text-ink max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{item.title}</strong><span className="text-12 text-ink-muted">{item.company} · 仅保存在此浏览器</span></div>
                 <div className="flex items-center justify-end gap-3 max-md:w-full max-md:flex-wrap max-md:justify-start">
                   <Button variant="secondary" size="sm" type="button" disabled={saving} onClick={() => { openDraft({ id: crypto.randomUUID(), revision: 0, legacyId: item.id, title: item.title, company: item.company ?? "", location: "", text: item.text, url: item.sourceUrl ?? "", sourceKind: item.sourceUrl ? "user_url" : "manual" }); setManual(true); }}>查看并导入</Button>
-                  <Button variant="link" type="button" disabled={saving} onClick={() => { if (window.confirm(`删除此浏览器中的「${item.title}」草稿？`)) setLegacy(deleteRole(item.id)); }}>删除草稿</Button>
+                  <Button variant="link" type="button" disabled={saving} onClick={() => void (async () => {
+                    if (await confirm({
+                      title: `删除「${item.title}」草稿？`,
+                      description: "这份草稿只保存在此浏览器，删除后无法恢复。",
+                      confirmLabel: "删除草稿",
+                      danger: true,
+                    })) setLegacy(deleteRole(item.id));
+                  })()}>删除草稿</Button>
                 </div>
               </article>)}
             </section> : null}
@@ -611,6 +639,7 @@ function RolesWorkspace() {
           </fieldset>
         </div> : null}
       </SideDrawer>
+      {confirmDialog}
     </div>
   );
 }

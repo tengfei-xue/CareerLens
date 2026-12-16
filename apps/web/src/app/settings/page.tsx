@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/shadcn/button";
 import { Surface, SurfaceHead } from "../../components/ui/page-header";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
+import { useConfirm } from "../../components/ui/use-confirm";
 import {
   DEFAULT_LEARNING_UPDATES, DEFAULT_PREFERENCES, DEFAULT_REMINDERS, fetchPreferences, formatPreferenceTime,
   PreferencesApiError, savePreferences, TIMEZONES, type DisplayTimezone, type LearningUpdatePreferences,
@@ -37,6 +39,8 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const router = useRouter();
   const dirty = Boolean(saved && (
     saved.time_budget_seconds !== draft.time_budget_seconds ||
     saved.timezone !== draft.timezone ||
@@ -68,11 +72,23 @@ export default function SettingsPage() {
       if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.getAttribute("target") === "_blank") return;
       const url = new URL(link.getAttribute("href")!, window.location.href);
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      if (saving || !window.confirm("使用偏好尚未保存，确定放弃修改并离开吗？")) { event.preventDefault(); event.stopPropagation(); }
+      /* 导航必须当场拦下，再问用户；先放行再弹窗会让未保存的修改直接丢失。 */
+      event.preventDefault();
+      event.stopPropagation();
+      const href = url.pathname + url.search + url.hash;
+      void (async () => {
+        if (saving) return;
+        if (await confirm({
+          title: "放弃未保存的使用偏好？",
+          description: "当前修改还没有保存，离开后会丢失。",
+          confirmLabel: "放弃修改并离开",
+          danger: true,
+        })) router.push(href);
+      })();
     };
     window.addEventListener("beforeunload", unload); document.addEventListener("click", navigate, true);
     return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", navigate, true); };
-  }, [dirty, saving]);
+  }, [dirty, saving, confirm, router]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -100,9 +116,20 @@ export default function SettingsPage() {
   function changeLearningNotify(notifyNew: boolean) {
     setDraftLearningUpdates((value) => ({ ...value, notify_new: notifyNew })); setNotice("");
   }
-  function reload() { if (!dirty || window.confirm("重新读取将放弃当前未保存的修改，是否继续？")) void load(); }
-  function resetDefaults() {
-    if (!window.confirm("将表单恢复为10分钟、中国标准时间、全部任务提醒和自动资料检查关闭，点击保存后生效。是否继续？")) return;
+  async function reload() {
+    if (dirty && !(await confirm({
+      title: "重新读取使用偏好？",
+      description: "当前未保存的修改会被放弃。",
+      confirmLabel: "放弃修改并重新读取",
+    }))) return;
+    void load();
+  }
+  async function resetDefaults() {
+    if (!(await confirm({
+      title: "恢复默认选项？",
+      description: "会改成 10 分钟、中国标准时间，并关闭全部任务提醒和自动资料检查。点击「保存修改」后才会生效。",
+      confirmLabel: "恢复默认",
+    }))) return;
     setDraft(DEFAULT_PREFERENCES);
     setDraftReminders(DEFAULT_REMINDERS);
     setDraftLearningUpdates(DEFAULT_LEARNING_UPDATES);
@@ -160,6 +187,7 @@ export default function SettingsPage() {
           </div>
         </form>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }

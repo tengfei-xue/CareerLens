@@ -1006,7 +1006,10 @@ export default function PreparationScheduleWorkspace() {
                           </p>
                         ) : (
                           <p className="m-0 py-4 text-13 leading-[1.7] text-ink-secondary">
-                            本周还没有排定练习。可以从下方待安排里挑一项排进来，或点上方「自动排进本周」。
+                            {/* 按钮随有没有设定时间而变，文案不能写死成其中一个。 */}
+                            {config
+                              ? "本周还没有排定练习。可以从下方待安排里挑一项排进来，或点上方「自动排进本周」。"
+                              : "本周还没有排定练习。可以从下方待安排里挑一项排进来，或先在下方「设置可投入时间」，再自动排进本周。"}
                           </p>
                         )
                         )

@@ -313,7 +313,9 @@ export default function MemoryPage() {
           </Button>
         </div>
       ) : <div className="pt-1" id="memory-suggestion-results">
-        <SurfaceHead id="memory-suggestions-heading" title="待审核建议" action={
+        <SurfaceHead id="memory-suggestions-heading" title="待审核建议"
+          note="系统从你的个人背景和任务回答里整理出的要点。确认并保存后才会成为「已保存」的经历，准备时可以选用。"
+          action={
           <Button variant="secondary" size="sm" type="button" disabled={busy}
             aria-expanded={includeTaskAnswers} aria-controls="memory-suggestion-results" onClick={() => {
               setSuggestions(null);
@@ -335,8 +337,10 @@ export default function MemoryPage() {
                 title={candidate.statement}
                 meta={<span>{SUGGESTION_SOURCE[candidate.source]}</span>}
                 detail={<div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {/* 每条建议两个按钮会变成一列按钮墙：确认是行内唯一决定，
+                      跳过降为文字动作。 */}
                   <Button variant="secondary" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "accept")}>确认并保存</Button>
-                  <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
+                  <Button variant="link" size="sm" type="button" disabled={busy} onClick={() => review(candidate, "dismiss")}>暂不采纳</Button>
                   {candidate.source === "task_answer" ? (
                     <Link className="text-12 text-ink-secondary underline-offset-3 hover:text-action" href={`/research/${candidate.task_id}`} prefetch={false}>查看这次准备</Link>
                   ) : null}
@@ -385,9 +389,16 @@ export default function MemoryPage() {
                 }>暂时无法读取已保存的经历。</ErrorNotice>
               ) : null}
               {loaded && !facts.length && !busy ? (
-                <p className="m-0 py-3 text-13 leading-[1.6] text-ink-secondary">
-                  <span className="text-ink">还没有保存的经历。</span> 用页首的「添加一条经历」开始。
-                </p>
+                <div className="grid gap-3 py-3">
+                  <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
+                    <span className="text-ink">还没有保存的经历。</span> 这里保存准备时反复用到的经历，一条写一件事；完整履历仍在「我的背景」里维护。
+                  </p>
+                  <p className="m-0 text-13 leading-[1.6] text-ink-secondary">
+                    {suggestions && suggestions.suggestions.length
+                      ? "上方待审核建议里的每一条，确认后都会出现在这里。"
+                      : "可以从上方的待审核建议里确认保存，也可以直接添加一条。"}
+                  </p>
+                </div>
               ) : null}
               <div className="m-0 flex min-w-0 flex-col gap-5 p-0" role="list">
                 {FACT_GROUPS.map((group) => {

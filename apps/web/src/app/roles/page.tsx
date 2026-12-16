@@ -434,6 +434,7 @@ function RolesWorkspace() {
         className="mb-1"
         actions={<>
           <Button type="button" disabled={saving} onClick={() => openDraft()}><Icon name="plus" size={16} />添加岗位</Button>
+          <Button variant="secondary" asChild><Link href="/roles/compare">对比岗位</Link></Button>
         </>}
       />
       {notice ? <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 leading-normal text-ink-secondary" role="status">{notice}{savedRoleId ? <Link className="font-(--weight-control) text-action no-underline hover:underline" href={`/roles/${encodeURIComponent(savedRoleId)}`}>对照岗位要求</Link> : null}</p> : null}

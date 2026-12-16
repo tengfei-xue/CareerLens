@@ -14,6 +14,7 @@ import { readPreparation, type PreparationItem as LocalItem } from "../lib/prepa
 import { TIMEZONES } from "../lib/preferences-api";
 import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleEditChanges, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
+import { fetchTaskCatalog } from "../lib/task-catalog";
 import { editableTitle, fallbackTitle, practiceInstructions, practiceLine } from "../lib/practice-label";
 
 type Draft = {
@@ -115,6 +116,8 @@ export default function PreparationScheduleWorkspace() {
   const [finishing, setFinishing] = useState<ScheduleItem | null>(null);
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState<ScheduleItem | null>(null);
+  // 「从报告挑一项」只有在确实有报告时才是出路；否则它只会把用户送到一个空页面。
+  const [hasReports, setHasReports] = useState(false);
   const currentRoleContext = roleId && roleContext && roleContextMatches(roleId, roleContext) ? roleContext : null;
   const roleFocus: RoleFocus | null = currentRoleContext
     ? {
@@ -174,7 +177,12 @@ export default function PreparationScheduleWorkspace() {
   useEffect(() => {
     setLocal(readPreparation());
     void reloadAll();
+    let active = true;
+    void fetchTaskCatalog({ resultsOnly: true, limit: 1 })
+      .then((page) => { if (active) setHasReports(page.items.some((item) => item.report_available)); })
+      .catch(() => { if (active) setHasReports(true); });
     return () => {
+      active = false;
       requestVersion.current += 1;
       roleRequestVersion.current += 1;
     };
@@ -660,11 +668,14 @@ export default function PreparationScheduleWorkspace() {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-x-8">
                   <div className="min-w-0 max-w-[56ch]">
                     <h2 className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">还没有安排</h2>
-                    <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">从报告里挑一条建议，或自己写一条。没有设定时间也能先加进来。</p>
+                    <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">每日安排是给报告里的练习建议排日子用的。先完成一次准备、拿到报告，这里才会有建议可挑。</p>
+                    <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-secondary">等不及也可以现在自己写一条练习；没有设定时间也能先加进来。</p>
                   </div>
                   <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-none">
-                    <Button asChild><Link href="/results">从报告挑一项</Link></Button>
-                    <Button variant="secondary" disabled={busy} onClick={() => edit()}>自己添加一项</Button>
+                    {/* 还没有任何报告时，「从报告挑一项」通向一个空页面；
+                        这种情况只留一个真实可用的主操作。 */}
+                    {hasReports ? <Button asChild><Link href="/results">从报告挑一项</Link></Button> : null}
+                    <Button variant={hasReports ? "secondary" : "default"} disabled={busy} onClick={() => edit()}>自己添加一项</Button>
                   </div>
                 </div>
                 <p className="m-0 mt-4 text-12 text-ink-muted">

@@ -401,10 +401,11 @@ export default function RoleRecommendations({
         <div className="max-w-[560px]">
           <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]" id="job-intent-insufficient-title">还不能可靠判断求职方向</h2>
           <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">依据不足时系统不会猜测方向，也不会提前发起岗位推荐。先补齐下面两项，再回到这里确认。</p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Button asChild><Link href="/profile">完善个人背景</Link></Button>
-            <Button variant="link" type="button" onClick={onAdd}>先手动添加一个岗位</Button>
-          </div>
+          {/* 这一步的出口是另一页；本页唯一的主操作仍是页首的「添加岗位」，
+              所以这里用文字链接，不和主操作抢实心按钮。 */}
+          <p className="m-0 mt-2 text-13 leading-[1.7]">
+            <Link className="font-(--weight-control) text-action no-underline hover:underline" href="/profile">前往个人背景填写这两项 →</Link>
+          </p>
         </div>
         <div className="grid gap-px border-t border-line-quiet bg-line-quiet pt-px md:grid-cols-2">
           <div className="bg-paper pt-4 md:pr-8">

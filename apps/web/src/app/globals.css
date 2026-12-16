@@ -55,6 +55,22 @@
     line-height: var(--line-heading);
   }
 
+  /* 段落最后一行只剩一两个字（"历。"、"件。"）在页头上很扎眼；
+     让浏览器自己把末行拉回一行长度以内，标题则保证不出现孤字。 */
+  p,
+  li,
+  dd,
+  figcaption {
+    text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
   ul,
   ol {
     padding-left: var(--space-5);

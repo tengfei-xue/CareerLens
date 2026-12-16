@@ -295,9 +295,16 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
         {page && !page.items.length && !loading && !listError ? (query || category !== undefined || kind || tag ? <div className="flex flex-1 items-center"><EmptyState title="没有找到匹配的资料"
           actions={<Button variant="secondary" type="button" onClick={() => { setQuery(""); setCategory(undefined); setKind(""); setTag(""); setOffset(0); }}>清除筛选</Button>}>
           试试其他关键词、标签或分类。
-        </EmptyState></div> : <div className="mx-auto w-full max-w-[52ch] py-10">
+        </EmptyState></div> : <div className="mx-auto w-full max-w-[56ch] py-10">
           <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">还没有收藏的资料</h2>
-          <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">点右上角「添加资料」，可以保存链接、笔记或文件。下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
+          <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">保存链接、笔记或文件，下次准备这个岗位时可以直接选用，报告里会保留出处。</p>
+          {/* 页头的「添加资料」收在菜单里；空态直接把三种入口摆出来，
+              用户不必先发现那个菜单。 */}
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <Button type="button" onClick={() => open(undefined, true)}>添加链接</Button>
+            <Button variant="secondary" type="button" onClick={() => open(undefined, false)}>写一条笔记</Button>
+            <Button variant="secondary" type="button" onClick={() => open(undefined, false, true)}>上传文件</Button>
+          </div>
         </div>) : null}
         {page && page.total > 0 ? <div className="flex flex-wrap items-center gap-3 pt-4">
           <span className="mr-auto text-12 tabular-nums text-ink-muted">

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Button } from "../../../components/ui/shadcn/button";
@@ -9,6 +10,7 @@ import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import StatusLabel, { type StatusTone } from "../../../components/ui/status";
 import { DiagnosticApiError, fetchDiagnostic, fetchDiagnosticResult, reviseDiagnostic, transitionDiagnostic,
   type DiagnosticResult, type DiagnosticSession, type Requirement } from "../../../lib/diagnostic-api";
+import { remainingTransitions, reviewChanges } from "../../../lib/diagnostic-advance";
 
 const positions: Record<string, string> = {
   relevant_practice_claim: "相关实践自述", related_practice_claim: "相关经验自述", learning_only: "仅有学习或接触记录",
@@ -52,6 +54,11 @@ const stateLabels = {
   reviewed: { label: "已整理，待你确认", tone: "amber" },
   confirmed: { label: "已确认，可以开始", tone: "blue" },
   executed: { label: "分析完成", tone: "green" },
+} as const;
+const progressLabel = {
+  reviewed: "正在提交审阅…",
+  confirmed: "正在确认要求…",
+  execute: "正在分析差距…",
 } as const;
 const priorityLabels: Record<string, string> = {
   required: "必需",
@@ -102,39 +109,39 @@ export default function DiagnosticSessionPage() {
   const [session, setSession] = useState<DiagnosticSession | null>(null); const [result, setResult] = useState<DiagnosticResult | null>(null);
   const [edits, setEdits] = useState<Record<string, Partial<Requirement>>>({}); const [busy, setBusy] = useState(false);
   const [error, setError] = useState(""); const [stale, setStale] = useState(false);
+  const [progress, setProgress] = useState("");
   const reload = useCallback(async () => {
     const current = await fetchDiagnostic(id); setSession(current); setEdits({}); setStale(false);
     if (current.state === "executed") setResult(await fetchDiagnosticResult(id)); else setResult(null);
   }, [id]);
   useEffect(() => { void reload().catch(() => setError("这条分析记录没有打开，可能已被删除。")); }, [reload]);
   async function perform(action: () => Promise<DiagnosticSession>) {
-    if (!session || busy) return; setBusy(true); setError("");
+    if (!session || busy) return; setBusy(true); setError(""); setProgress("");
     try { setSession(await action()); setEdits({}); setStale(false); }
     catch (reason) { setError(reason instanceof DiagnosticApiError && reason.status === 409 ? "审阅版本已变化，已停止当前操作。请重新加载后检查最新要求。" : "操作未完成，请检查岗位分析服务后重试。"); if (reason instanceof DiagnosticApiError && reason.status === 409) setStale(true); }
     finally { setBusy(false); }
   }
   async function saveEdits() {
     if (!session) return;
-    const changes: Record<string, object> = {};
-    for (const [key, patch] of Object.entries(edits)) {
-      const clean: Record<string, unknown> = {};
-      if (patch.normalized_text !== undefined) clean.normalized_text = patch.normalized_text;
-      if (patch.category !== undefined) clean.category = patch.category;
-      if (patch.priority !== undefined) clean.priority = patch.priority;
-      if (patch.decision !== undefined) {
-        clean.decision = patch.decision;
-        if (patch.decision === "excluded") clean.exclusion_reason = patch.exclusion_reason || "用户审阅后排除该项";
-        else clean.exclusion_reason = null;
-      }
-      changes[key] = clean;
-    }
-    await perform(() => reviseDiagnostic(id, session.review_digest, changes));
+    await perform(() => reviseDiagnostic(id, session.review_digest, reviewChanges(edits)));
   }
-  async function transition(action: "reviewed" | "confirmed" | "execute") {
+  /* 审阅、确认、执行之间页面内容完全一样，用户不该为同一份内容点三次。
+     一次点击把剩下的状态迁移按顺序做完，中间任何一步失败都停在失败的那一步，
+     已完成的迁移保留在后端，用户点「继续分析」即可从断点接着走。 */
+  async function advance() {
     if (!session) return;
+    const pending = remainingTransitions(session.state);
+    if (!pending.length) return;
     await perform(async () => {
-      const updated = await transitionDiagnostic(id, action, session.review_digest);
-      if (action === "execute") setResult(await fetchDiagnosticResult(id));
+      let digest = session.review_digest;
+      let updated = session;
+      for (const action of pending) {
+        setProgress(progressLabel[action]);
+        updated = await transitionDiagnostic(id, action, digest);
+        digest = updated.review_digest;
+      }
+      setProgress("");
+      setResult(await fetchDiagnosticResult(id));
       return updated;
     });
   }
@@ -142,19 +149,31 @@ export default function DiagnosticSessionPage() {
     {error ? <ErrorNotice title="这条记录打不开" actions={<Button variant="secondary" type="button" onClick={() => { setError(""); void reload().catch(() => setError("这条分析记录没有打开，可能已被删除。")); }}>重新读取</Button>}>{error}</ErrorNotice> : <LoadingRegion label="正在读取分析记录…" />}</div>;
   const editable = session.state === "draft";
   const dirty = Object.keys(edits).length > 0;
-  const forwardAction = !result && editable && session.state === "draft" ? <Button type="button" disabled={busy || stale || dirty || session.review.requirements.length === 0} onClick={() => void transition("reviewed")}>完成审阅</Button>
-    : !result && session.state === "reviewed" ? <Button type="button" disabled={busy || stale} onClick={() => void transition("confirmed")}>确认岗位要求</Button>
-    : !result && session.state === "confirmed" ? <Button type="button" disabled={busy || stale} onClick={() => void transition("execute")}>开始分析</Button> : null;
+  const forwardAction = !result && session.state !== "executed" && session.review.requirements.length > 0
+    ? <Button type="button" disabled={busy || stale || dirty} onClick={() => void advance()}>
+        {busy ? (progress || "正在分析…") : session.state === "draft" ? "确认要求并开始分析" : "继续分析"}
+      </Button>
+    : null;
+  /* 拿到分析结果后，页面此前没有任何下一步。现在给出这条路：按这份差距去准备，
+     或者先把缺失的经历补上。 */
+  const resultActions = result ? <>
+    <Button asChild><Link href="/research/new">按这份分析开始准备</Link></Button>
+    <Button variant="secondary" asChild><Link href="/memory">补充我的经历</Link></Button>
+  </> : null;
   const facts = new Map((result?.snapshot.request.facts ?? []).map(f => [f.fact_id, f]));
   const evidence = new Map((result?.personal_evidence ?? []).map(e => [e.evidence_id, e.fact_id]));
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
     <PageHeader
       title={session.snapshot.request.job.title}
-      stats={[{ label: "待确认", value: session.review.requirements.length, hint: "项要求" }]}
+      stats={result
+        ? [{ label: "已评估", value: result.coverage.assessed, hint: `/ ${result.coverage.accepted} 项要求` }]
+        : [{ label: "待确认", value: session.review.requirements.length, hint: "项要求" }]}
       actions={<>
-        <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} />
+        <StatusLabel label={busy && progress ? progress : stateLabels[session.state].label}
+          tone={busy && progress ? "blue" : stateLabels[session.state].tone} />
         {stale ? <Button variant="secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</Button> : null}
         {forwardAction}
+        {resultActions}
       </>} />
     {error ? <ErrorNotice title="操作未完成">{error}</ErrorNotice> : null}
     {!result && <Panel title="岗位要求" bodyFull>

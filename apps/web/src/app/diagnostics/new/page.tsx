@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "../../../components/ui/shadcn/button";
 import PageHeader, { Surface, SurfaceHead } from "../../../components/ui/page-header";
 import { SelectField } from "../../../components/ui/form";
@@ -24,7 +24,6 @@ type LoadState = "loading" | "ready" | "roles_failed" | "memory_failed";
 
 export default function NewDiagnosticPage() {
   const router = useRouter();
-  const requestedRoleId = useSearchParams().get("roleId");
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [saved, setSaved] = useState<MemoryFact[]>([]);
   const [profileFacts, setProfileFacts] = useState<MemorySuggestion[]>([]);
@@ -40,30 +39,31 @@ export default function NewDiagnosticPage() {
   const lock = useRef(false);
 
   /* 岗位原文和个人经历系统都已经有，进来先自动填好，用户只需要确认。
-     手动改动过的字段不会被后续重新读取覆盖。 */
-  useEffect(() => {
-    let active = true;
+     读取失败时可以重新读取，不需要用户把已经保存过的经历再写一遍。 */
+  const load = useCallback(async () => {
     setLoadState("loading");
-    Promise.allSettled([fetchRoles(), fetchMemory(0), fetchMemorySuggestions()]).then(([rolesResult, memoryResult, profileResult]) => {
-      if (!active) return;
-      const roleRows = rolesResult.status === "fulfilled" ? rolesResult.value.filter((item) => !item.archived) : [];
-      setRoles(roleRows);
-      const savedFacts = memoryResult.status === "fulfilled" ? memoryResult.value.facts : [];
-      const suggestions = profileResult.status === "fulfilled" ? profileResult.value.suggestions : [];
-      setSaved(savedFacts);
-      setProfileFacts(suggestions);
-      if (rolesResult.status === "rejected") { setLoadState("roles_failed"); return; }
-      setLoadState(memoryResult.status === "rejected" && profileResult.status === "rejected" ? "memory_failed" : "ready");
-      const wanted = roleRows.find((item) => item.id === requestedRoleId) ?? roleRows[0];
-      if (wanted) {
-        const draft = diagnosticDraftFromRole(wanted);
-        setRoleId(wanted.id); setTitle(draft.title); setJd(draft.description); setRoleFilled(true);
-      }
-      const reusable = diagnosticFacts({ saved: savedFacts, profile: suggestions });
-      if (reusable.length) setFacts(reusable);
-    });
-    return () => { active = false; };
-  }, [requestedRoleId]);
+    const [rolesResult, memoryResult, profileResult] = await Promise.allSettled([fetchRoles(), fetchMemory(0), fetchMemorySuggestions()]);
+    const roleRows = rolesResult.status === "fulfilled" ? rolesResult.value.filter((item) => !item.archived) : [];
+    setRoles(roleRows);
+    const savedFacts = memoryResult.status === "fulfilled" ? memoryResult.value.facts : [];
+    const suggestions = profileResult.status === "fulfilled" ? profileResult.value.suggestions : [];
+    setSaved(savedFacts);
+    setProfileFacts(suggestions);
+    if (rolesResult.status === "rejected") { setLoadState("roles_failed"); return; }
+    setLoadState(memoryResult.status === "rejected" && profileResult.status === "rejected" ? "memory_failed" : "ready");
+    // 岗位 id 直接从地址栏读：渲染期不使用 useSearchParams，
+    // 页面因此不需要 Suspense 边界，也不会在开发态被反复重载打断预填请求。
+    const requestedRoleId = new URLSearchParams(window.location.search).get("roleId");
+    const wanted = roleRows.find((item) => item.id === requestedRoleId) ?? roleRows[0];
+    if (wanted) {
+      const draft = diagnosticDraftFromRole(wanted);
+      setRoleId(wanted.id); setTitle(draft.title); setJd(draft.description); setRoleFilled(true);
+    }
+    const reusable = diagnosticFacts({ saved: savedFacts, profile: suggestions });
+    if (reusable.length) setFacts(reusable);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
 
   function chooseRole(nextId: string) {
     const role = roles.find((item) => item.id === nextId);
@@ -110,8 +110,8 @@ export default function NewDiagnosticPage() {
       note="系统会自动带入已保存的岗位原文和个人经历，你确认无误即可提交；也可以直接改成这次要分析的内容。"
       actions={submitButton} />
     {error ? <ErrorNotice>{error}</ErrorNotice> : null}
-    {loadState === "roles_failed" ? <ErrorNotice title="已保存的岗位暂时读不到" actions={<Button variant="secondary" onClick={() => router.refresh()}>重新读取</Button>}>可以直接填写下面的岗位信息，提交不受影响。</ErrorNotice> : null}
-    {loadState === "memory_failed" ? <p className="m-0 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">已保存的经历暂时读不到，请在下面填写这次要对照的经历。</p> : null}
+    {loadState === "roles_failed" ? <ErrorNotice title="已保存的岗位暂时读不到" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重新读取</Button>}>可以直接填写下面的岗位信息，提交不受影响。</ErrorNotice> : null}
+    {loadState === "memory_failed" ? <ErrorNotice title="已保存的经历暂时读不到" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重新读取</Button>}>可以先重新读取；仍然读不到时，在下面填写这次要对照的经历。</ErrorNotice> : null}
     <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]" onSubmit={submit}>
       <Surface labelledBy="diagnostic-job-heading" className="flex flex-col">
         <SurfaceHead id="diagnostic-job-heading" title="岗位信息"

@@ -304,7 +304,9 @@ export default function OverviewPage() {
       {overview && !error ? (
         <section aria-labelledby="focus-title" className="min-w-0 rounded-card bg-paper px-6 py-6 md:px-8 md:py-7">
           <p className="m-0 text-13 font-(--weight-control) text-ink-muted">{focus.eyebrow}</p>
-          <h2 id="focus-title" className="m-0 mt-1.5 text-22 leading-[1.3] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]">{focus.title}</h2>
+          {/* 与下方「今天的练习」「最近报告」同为这一页的区块标题，字号统一；
+              之前比它们大一档，看起来像另一层内容。 */}
+          <h2 id="focus-title" className="m-0 mt-1.5 text-20 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink [overflow-wrap:anywhere]">{focus.title}</h2>
           <p className="m-0 mt-2 max-w-[60ch] text-15 leading-[1.65] text-ink-secondary">{focus.note}</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Button asChild><Link href={focus.action.href}>{focus.action.label}</Link></Button>

@@ -19,8 +19,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
   const [pendingPlanPath, setPendingPlanPath] = useState<string | null>(null);
+  /* 列表页把自己的筛选状态写在地址栏里；返回入口必须带上它，
+     否则用户点进详情再回来，看到的是一份被清空筛选的列表。
+     用 sessionStorage 记下每个列表页最近一次的查询串，返回时拼回去。 */
   // 侧栏已经标出当前位置；只有父级不是常驻顶级入口的二级页面，才需要返回上级的入口。
   const trail = breadcrumb.length > 1 && !NO_TRAIL_PARENTS.has(breadcrumb[0]!.href) ? breadcrumb.slice(0, -1) : [];
+  const parentHref = trail.length ? trail[trail.length - 1]!.href : null;
+  const [returnQuery, setReturnQuery] = useState("");
+  useEffect(() => {
+    const search = window.location.search;
+    const key = (href: string) => `careerlens:list-query:${href}`;
+    try {
+      // 只有列表页自己的查询串才算数；详情页可能带 ?from=… 之类的参数，
+      // 记下来会让返回入口带上一个用户没选过的筛选。
+      if (search && parentHref !== pathname) window.sessionStorage.setItem(key(pathname), search);
+      setReturnQuery(parentHref ? window.sessionStorage.getItem(key(parentHref)) ?? "" : "");
+    } catch {
+      setReturnQuery("");
+    }
+  }, [pathname, parentHref]);
+  const returnHref = parentHref && returnQuery ? parentHref + returnQuery : parentHref ?? "/";
 
   useEffect(() => {
     setNavOpen(false);
@@ -70,7 +88,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="mx-auto flex w-full max-w-(--content-max) flex-1 flex-col px-(--content-pad) pb-16 pt-10 max-md:px-5 max-md:pb-10 max-md:pt-5">
             {trail.length ? (
               <nav className="mb-4 min-w-0 text-13 text-ink-muted" aria-label="页面路径">
-                <Link className="inline-flex min-w-0 items-center gap-1.5 text-13 text-ink-muted no-underline transition-colors hover:text-action" href={trail[trail.length - 1]!.href}>
+                <Link className="inline-flex min-w-0 items-center gap-1.5 text-13 text-ink-muted no-underline transition-colors hover:text-action" href={returnHref}>
                   <span aria-hidden="true">←</span>
                   <span className="overflow-hidden text-ellipsis whitespace-nowrap">{trail[trail.length - 1]!.label}</span>
                 </Link>

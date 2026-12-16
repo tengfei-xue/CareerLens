@@ -80,6 +80,24 @@ function RolesWorkspace() {
   const [jobIntentError, setJobIntentError] = useState(false);
   const [jobIntentRefresh, setJobIntentRefresh] = useState(0);
   const [query, setQuery] = useState("");
+  /* 搜索词写进地址栏：用户点进某个岗位看完再返回，列表要回到原来的筛选结果，
+     而不是回到一份空白列表。 */
+  useEffect(() => {
+    const saved = new URLSearchParams(window.location.search).get("q");
+    if (saved) setQuery(saved);
+  }, []);
+  function rememberQuery(value: string) {
+    setQuery(value);
+    const params = new URLSearchParams(window.location.search);
+    if (value.trim()) params.set("q", value.trim()); else params.delete("q");
+    const search = params.toString();
+    window.history.replaceState(null, "", search ? "/roles?" + search : "/roles");
+    /* 地址栏替换不会触发外层路由的重新读取，所以由本页自己把当前查询串
+       记给返回入口用；记不上只影响返回时的筛选恢复，不影响筛选本身。 */
+    try {
+      window.sessionStorage.setItem("careerlens:list-query:/roles", search ? "?" + search : "");
+    } catch { /* 存储不可用时返回入口退回到默认列表。 */ }
+  }
   const [draft, setDraft] = useState<Draft | null>(null);
   const [manual, setManual] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -534,7 +552,7 @@ function RolesWorkspace() {
           <div className="grid min-w-0 items-start gap-y-6">
           <Surface aria-label="我的岗位" className="flex flex-col">
             {roles?.length ? <div className="flex justify-end pb-3">
-              <SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />
+              <SearchInput fluid value={query} onChange={rememberQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />
             </div> : null}
             <div className="flex min-w-0 flex-col">
             {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}

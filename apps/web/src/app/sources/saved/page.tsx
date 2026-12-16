@@ -10,6 +10,7 @@ import { FilterSelect, SearchInput } from "../../../components/ui/toolbar";
 import { learningResourcesHref, learningSelection, type LearningSearchParams } from "../../../lib/learning-resources-path";
 import SavedList from "../../../components/sources/saved-list";
 import { Button } from "../../../components/ui/shadcn";
+import { useConfirm } from "../../../components/ui/use-confirm";
 import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource, fetchSavedResources,
   previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
   uploadSavedResourceFile, type ResourcePage, type ResourceSort, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
@@ -59,6 +60,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
   const busy = useRef(false);
   const original = useRef("");
   const addOpened = useRef(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   useEffect(() => {
     let active = true;
@@ -74,12 +76,17 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     return () => { active = false; window.clearTimeout(timer); };
   }, [query, category, kind, tag, sort, offset, refresh]);
 
-  const closeDraft = useCallback(() => {
+  const closeDraft = useCallback(async () => {
     if (busy.current) return;
-    if (draft && (JSON.stringify(draft) !== original.current || file !== null) && !window.confirm("资料或附件尚未保存，确定放弃修改吗？")) return;
+    if (draft && (JSON.stringify(draft) !== original.current || file !== null) && !(await confirm({
+      title: "放弃这份资料的修改？",
+      description: "资料或附件尚未保存，放弃后这些修改会丢失。",
+      confirmLabel: "放弃修改",
+      danger: true,
+    }))) return;
     setDraft(null);
     setFile(null); setFilePreview(null); setFileError(null);
-  }, [draft, file]);
+  }, [draft, file, confirm]);
 
   function open(row?: SavedResource, isLink = true, isFile = false) {
     const next: Draft = row ? { id: row.id, revision: row.revision, title: row.title, url: row.url ?? "",
@@ -118,8 +125,14 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       fileName: row.file_name, fileAvailable: row.file_available, sourceId: row.source_id, sourceVersionId: row.source_version_id };
   }
 
-  function loadLatestVersion() {
-    if (!latestVersion || !draft || !window.confirm("载入最新版本会替换当前未保存的输入，确定继续吗？")) return;
+  async function loadLatestVersion() {
+    if (!latestVersion || !draft) return;
+    if (!(await confirm({
+      title: "载入最新已保存的版本？",
+      description: "当前未保存的输入会被替换。",
+      confirmLabel: "载入最新版本",
+      danger: true,
+    }))) return;
     const next = draftFromResource(latestVersion);
     original.current = JSON.stringify(next);
     setDraft(next); setFile(null); setFilePreview(null); setFileError(null);
@@ -319,7 +332,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     </Surface>
     <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传资料" : draft?.isLink ? "添加链接" : "写笔记"}
       caption="仅你可见 · 保存后可继续调整分类和备注" onClose={closeDraft}
-      footer={<><Button variant="secondary" type="button" disabled={saving} onClick={closeDraft}>取消</Button>
+      footer={<><Button variant="secondary" type="button" disabled={saving} onClick={() => void closeDraft()}>取消</Button>
         <Button type="submit" form="saved-resource-form"
           disabled={saving || conflict || filePreviewing || Boolean(draft?.isFile &&
             (draft.revision === 0 || file !== null) && (!file || !filePreview))}>
@@ -342,7 +355,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
               <p className={CONFLICT_LATEST_FIELD}><span>标签</span>{latestVersion.tags.join("、") || "无"}</p>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="secondary" type="button" disabled={saving} onClick={loadLatestVersion}>载入最新内容</Button>
+              <Button variant="secondary" type="button" disabled={saving} onClick={() => void loadLatestVersion()}>载入最新内容</Button>
               <Button type="button" disabled={saving} onClick={keepDraftOnLatestVersion}>保留我的草稿并继续编辑</Button>
             </div>
             <p className="text-12 text-ink-muted">选择保留草稿不会自动保存；下一次保存仍会检查最新版本。</p>
@@ -397,5 +410,6 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
       <p>{deletingFile?.file_name}</p><p>只会删除文件内容，收藏条目、标题、备注和历史引用会保留。</p>
       {deleteFileError ? <ErrorNotice title="附件尚未删除">{deleteFileError}</ErrorNotice> : null}
     </ConfirmDialog>
+    {confirmDialog}
   </div>;
 }

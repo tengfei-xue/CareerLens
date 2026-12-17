@@ -308,7 +308,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   </div>
                   <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1.5">
                     <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.completed_at, timezone)}</time>
-                      <Button variant="secondary" size="sm" asChild>
+                      {/* 只有「继续确认」是用户现在要去做的事，其余都是回看；
+                          同一样式会让两者看起来一样重要。 */}
+                      <Button variant={latest.status === "waiting_user" ? "default" : "secondary"} size="sm" asChild>
                         <Link href={href}>{latest.report_available ? "查看报告" : latest.status === "waiting_user" ? "继续确认" : latest.status === "queued" || latest.status === "running" ? "查看进度" : "查看详情"}</Link>
                       </Button>
                   </div>
@@ -365,7 +367,8 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </div>
               <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1.5">
                 <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.created_at, timezone)}</time>
-                <Button variant="secondary" size="sm" asChild><Link href={actionHref}>{actionLabel}</Link></Button>
+                {/* 同上：「继续确认」是这页唯一待办，其余是回看。 */}
+                <Button variant={latest.status === "waiting_user" ? "default" : "secondary"} size="sm" asChild><Link href={actionHref}>{actionLabel}</Link></Button>
               </div>
             </div>
           </div>
@@ -405,7 +408,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-secondary max-md:hidden">{action.note}</span>
-                  <Button variant="secondary" size="sm" className="flex-none" asChild><Link href={action.href}>{action.label}</Link></Button>
+                  {/* 这一行是整页唯一还需要用户去做的事，而父行的「查看报告」只是回看历史。
+                      两者原先都是白底描边、13px、同色，扫一眼分不出先后；主操作给实心蓝。 */}
+                  <Button size="sm" className="flex-none" asChild><Link href={action.href}>{action.label}</Link></Button>
                 </li>;
               })}
               {versions.map((row) => {

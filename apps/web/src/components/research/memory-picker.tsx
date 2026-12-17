@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { fetchMemory, selectMemory, type MemoryFact } from "../../lib/memory-api";
+import { memoryPagination } from "../../lib/memory-pagination";
 import { readableError } from "../../lib/readable-error";
 import type { ProfileFact } from "../../lib/research-api";
 import Icon from "../ui/icon";
@@ -105,10 +106,11 @@ export default function MemoryPicker({ onCopy, onBusyChange }: {
               复制所选事实到本次输入
             </Button>
             <span className="text-12 text-ink-muted">已选 {selected.length} / 5</span>
-            <span className="inline-flex gap-2">
-              <button className={LINK_ACTION} type="button" disabled={page === 0 || busy} onClick={() => void load(page - 1)}>上一页</button>
-              <button className={LINK_ACTION} type="button" disabled={facts.length < 20 || busy} onClick={() => void load(page + 1)}>下一页</button>
-            </span>
+            {memoryPagination(page, facts.length).hidden ? null : <span className="inline-flex items-center gap-2">
+              <span className="text-12 text-ink-muted">第 {page + 1} 页</span>
+              {memoryPagination(page, facts.length).hasPrev ? <button className={LINK_ACTION} type="button" disabled={busy} onClick={() => void load(page - 1)}>上一页</button> : null}
+              {memoryPagination(page, facts.length).hasNext ? <button className={LINK_ACTION} type="button" disabled={busy} onClick={() => void load(page + 1)}>下一页</button> : null}
+            </span>}
           </div>
         </div>
       ) : null}

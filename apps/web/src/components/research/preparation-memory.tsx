@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { fetchMemory, fetchMemoryReuse, saveMemoryReuse, type MemoryFact, type MemoryReference } from "../../lib/memory-api";
+import { memoryPagination } from "../../lib/memory-pagination";
 
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
 const FIELD_HINT = "m-0 text-ink-muted text-12 leading-[1.55]";
@@ -49,12 +50,9 @@ export default function PreparationMemory({ value, disabled, onChange }: {
   }
 
   return <div className="p-3 px-4 rounded-control bg-surface-row">
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-      <div className="min-w-0">
-        <p className="m-0 text-13 font-(--weight-control) text-ink">我的经历</p>
-        <p className="m-0 mt-0.5 text-12 leading-[1.55] text-ink-muted">可选。最多勾选 5 条已保存的经历，本次准备会一并参考。</p>
-      </div>
-      <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1">
+    <div className="flex min-w-0 items-start justify-between gap-x-4 gap-y-1">
+      <p className="m-0 min-w-0 text-13 font-(--weight-control) leading-[1.6] text-ink">我的经历</p>
+      <div className="flex flex-none flex-wrap items-center justify-end gap-x-4 gap-y-1">
         {value.length > 0 ? <span className="text-12 text-ink-muted" role="status">已选 {value.length} 条</span> : null}
         {value.length > 0 ? <button type="button" className={LINK_ACTION} disabled={disabled} onClick={() => onChange([])}>清除</button> : null}
         <button type="button" className={LINK_ACTION} aria-expanded={open} aria-controls="preparation-memory-picker"
@@ -63,6 +61,7 @@ export default function PreparationMemory({ value, disabled, onChange }: {
         </button>
       </div>
     </div>
+    <p className="m-0 mt-1 text-12 leading-[1.55] text-ink-muted">可选。最多勾选 5 条已保存的经历，本次准备会一并参考。</p>
     <div id="preparation-memory-picker" hidden={!open}>
       {state === "loading" ? <p className={FIELD_HINT} role="status">正在读取我的经历…</p> : null}
       {state === "enabling" ? <p className={FIELD_HINT} role="status">正在开启自动带入…</p> : null}
@@ -88,13 +87,13 @@ export default function PreparationMemory({ value, disabled, onChange }: {
               {!available ? <span className="block mt-1 text-ink-muted text-12">已失效或过期</span> : null}</span>
           </label>;
         })}
-        <div className="flex items-center gap-3 flex-wrap mt-3 pt-3 border-t border-line-quiet">
-          <span className="text-12 text-ink-muted">已选 {value.length} / 5</span>
+        {memoryPagination(page, facts.length).hidden ? null : <div className="flex items-center gap-3 flex-wrap mt-3 pt-3 border-t border-line-quiet">
+          <span className="text-12 text-ink-muted">第 {page + 1} 页</span>
           <span className="inline-flex gap-2">
-            <button className={LINK_ACTION} type="button" disabled={page === 0 || disabled} onClick={() => void load(page - 1)}>上一页</button>
-            <button className={LINK_ACTION} type="button" disabled={facts.length < 20 || disabled} onClick={() => void load(page + 1)}>下一页</button>
+            {memoryPagination(page, facts.length).hasPrev ? <button className={LINK_ACTION} type="button" disabled={disabled} onClick={() => void load(page - 1)}>上一页</button> : null}
+            {memoryPagination(page, facts.length).hasNext ? <button className={LINK_ACTION} type="button" disabled={disabled} onClick={() => void load(page + 1)}>下一页</button> : null}
           </span>
-        </div>
+        </div>}
       </div> : null}
     </div>
   </div>;

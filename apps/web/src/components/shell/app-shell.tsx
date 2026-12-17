@@ -81,6 +81,36 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     setNavOpen(false);
   }, [pathname]);
 
+  /* 弹出式菜单（管理、更多、添加资料、导出）原先只能再点一次标题才收起：
+     按 Esc 没反应，点菜单外面也没反应，菜单会一直盖在页面上。
+     只处理弹出层：子元素是绝对定位的 details 才是菜单，行内展开（查看具体做法、
+     历史版本）保持浏览器默认行为，不受影响。 */
+  useEffect(() => {
+    const popupOf = (details: Element) =>
+      [...details.children].find((child) => child instanceof HTMLElement && getComputedStyle(child).position === "absolute");
+    const openMenus = () => [...document.querySelectorAll("details[open]")].filter((details) => popupOf(details));
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      for (const details of openMenus()) {
+        details.removeAttribute("open");
+        details.querySelector("summary")?.focus();
+      }
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target instanceof Node ? event.target : null;
+      for (const details of openMenus()) {
+        if (target && details.contains(target)) continue;
+        details.removeAttribute("open");
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, []);
+
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return <AuthGate><AdminShell>{children}</AdminShell></AuthGate>;
 
   return (

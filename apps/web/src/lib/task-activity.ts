@@ -45,6 +45,12 @@ export function matchesActivityFilter(event: TaskActivityEvent, filter: Activity
   return filter === "all" || ACTIVITY_FILTER_EVENTS[filter].has(event.event_type);
 }
 
+/* 折叠控件展开后文案必须跟着变：否则用户点完看到的还是点之前那行字，
+   无从判断自己到底点开了没有。 */
+export function activityToggleLabel(open: boolean): string {
+  return open ? "收起执行记录" : "查看执行记录";
+}
+
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid task activity");
   return value as Record<string, unknown>;

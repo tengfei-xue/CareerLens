@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchTaskActivity } from "../../lib/research-api";
-import { ACTIVITY_LABELS, matchesActivityFilter, type ActivityFilter, type TaskActivityPage } from "../../lib/task-activity";
+import { ACTIVITY_LABELS, activityToggleLabel, matchesActivityFilter, type ActivityFilter, type TaskActivityPage } from "../../lib/task-activity";
 import { Button } from "../ui/shadcn";
 import { Panel } from "../ui/page-header";
 import { FilterSelect } from "../ui/toolbar";
@@ -43,10 +43,9 @@ export default function TaskActivity({ taskId, version }: { taskId: string; vers
     {error ? <p className="block my-4 rounded-control bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">活动记录暂时无法读取。{page ? "下面保留上次读取的记录。" : "请刷新重试；任务状态读取保持独立。"}</p> : null}
     {!page && busy ? <p className="m-0 py-5 text-13 text-ink-secondary" role="status">正在读取活动记录…</p> : null}
     {page ? <details className="mt-1 [&[open]_.activity-chevron]:rotate-90" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      {/* 展开后文字必须跟着变：否则用户点完看不出自己已经点开过，
-          只剩一条和点之前一模一样的蓝字。箭头与全站其它折叠控件保持一致。 */}
+      {/* 箭头与全站其它折叠控件保持一致。 */}
       <summary className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-13 font-(--weight-control) text-action-text hover:text-action-hover hover:underline">
-        <span>{expanded ? "收起执行记录" : "查看执行记录"}</span>
+        <span>{activityToggleLabel(expanded)}</span>
         <span className="activity-chevron flex-none text-12 leading-none transition-transform" aria-hidden="true">›</span>
       </summary>
       <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -71,28 +71,34 @@
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
 
-  /* Working ladder. Body sizes are unchanged from the previous system so no
-     existing page loses legibility; the heading end is regrouped so a page
-     title, a section head and a surface head are three clearly different
-     sizes instead of five near-identical ones.
-       12 caption · 13 meta · 14 secondary · 15 body · 16 row title
-       17 surface head · 20 section head · 28 page title */
-  --text-11: 0.75rem;
+  /* Five rendered sizes, no more. The previous ladder declared sixteen and
+     pages used thirteen of them, so caption, meta, body and row title sat one
+     pixel apart and a page had no readable hierarchy. Several class names now
+     resolve to the same size on purpose: the name stays valid so no call site
+     breaks, but a page can no longer express a difference that is not there.
+     Weight and tone carry the rest of the hierarchy.
+
+       13  caption / meta   text-11 · text-12 · text-13
+       16  body             text-14 · text-15
+       18  row title, surface head   text-16 · text-17 · text-18
+       22  section head     text-20 · text-22 · text-24
+       30  page title       text-26 · text-28 · text-30 · text-32 · text-34 */
+  --text-11: 0.8125rem;
   --text-12: 0.8125rem;
-  --text-13: 0.875rem;
-  --text-14: 0.9375rem;
+  --text-13: 0.8125rem;
+  --text-14: 1rem;
   --text-15: 1rem;
-  --text-16: 1.0625rem;
+  --text-16: 1.125rem;
   --text-17: 1.125rem;
-  --text-18: 1.25rem;
+  --text-18: 1.125rem;
   --text-20: 1.375rem;
-  --text-22: 1.5rem;
-  --text-24: 1.625rem;
-  --text-26: 1.75rem;
+  --text-22: 1.375rem;
+  --text-24: 1.375rem;
+  --text-26: 1.875rem;
   --text-28: 1.875rem;
-  --text-30: 2rem;
-  --text-32: 2.125rem;
-  --text-34: 2.25rem;
+  --text-30: 1.875rem;
+  --text-32: 1.875rem;
+  --text-34: 1.875rem;
 
   --weight-body: 400;
   --weight-control: 500;

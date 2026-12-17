@@ -97,7 +97,13 @@ export default function RolesComparePage() {
       const list = await retryAfterSessionRace(() => fetchRoles());
       if (generation !== rolesGeneration.current) return;
       setRoles(list);
-      setSelected((current) => current.filter((id) => list.some((role) => role.id === id)));
+      /* 来到这一页的人就是要对比：岗位够两个时直接选上最近添加的两个，
+         不要求用户先点两次才出结果。用户仍然可以移出或换成别的岗位。 */
+      setSelected((current) => {
+        const kept = current.filter((id) => list.some((role) => role.id === id));
+        if (kept.length || list.length < MIN_COMPARE) return kept;
+        return list.slice(0, MIN_COMPARE).map((role) => role.id);
+      });
     } catch {
       if (generation === rolesGeneration.current) setRolesFailed(true);
     }

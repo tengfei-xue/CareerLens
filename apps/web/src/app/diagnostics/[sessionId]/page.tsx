@@ -92,6 +92,12 @@ function plainText(text: string) {
     .replace(/([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])[ \t]+([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])/g, "$1$2")
     .trim();
 }
+/* 岗位原文常带「1. 」「2、」这类列表编号，而审阅后的要求不带。
+   只按逐字比较时两者永远不相等，于是同一句话会在标题下再排一遍。 */
+function sameRequirement(quote: string, normalized: string) {
+  const strip = (value: string) => value.replace(/^\s*\d+\s*[.、)）]\s*/, "").replace(/\s+/g, "");
+  return strip(quote) === strip(normalized);
+}
 const ITEM = "min-w-0 border-t border-line-quiet py-4 first:border-t-0 first:pt-4";
 const ITEM_HEAD = "flex flex-wrap items-start justify-between gap-x-4 gap-y-2";
 const QUOTE = "my-3 border-l-2 border-l-line-strong pl-4 text-13 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]";
@@ -190,7 +196,7 @@ export default function DiagnosticSessionPage() {
             <span className="m-0 text-14 font-normal leading-[1.65] text-ink [overflow-wrap:anywhere]">{value.normalized_text}</span>
             {req.extraction_status !== "extracted" ? <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : "待分类"} tone="amber" /> : null}
           </div>
-          {req.job_evidence.quote.trim() !== value.normalized_text.trim() ? <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote> : null}
+          {sameRequirement(req.job_evidence.quote, value.normalized_text) ? null : <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote>}
           <details className={"mt-3 " + DISCLOSURE}>
             <summary>修改此项</summary>
           <fieldset disabled={!editable || busy || stale} className={EDIT}>
@@ -210,7 +216,8 @@ export default function DiagnosticSessionPage() {
       <div className="min-w-0">
         <StatusLabel label={result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全完成分析"} tone={result.outcome === "complete" ? "green" : result.outcome === "partial" ? "amber" : "red"} />
         <p className="m-0 mt-2 max-w-[70ch] text-17 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{plainText(result.headline)}</p>
-        <p className="m-0 mt-1.5 text-12 leading-[1.6] text-ink-muted">已评估 {result.coverage.assessed} / {result.coverage.accepted} 项已接受要求</p>
+        {/* 页头 stats 已给出同一组「已评估 8 / 8 项要求」，这里再写一遍只是把
+            结论下方的数字重复成第二行；结论由上面的粗体句承担，这行去掉。 */}
         {result.limitations.length ? <div className="mt-4">
           <p className="m-0 text-12 font-(--weight-control) text-ink">限制与不确定</p>
           <div className="mt-2 overflow-hidden rounded-control bg-warning-tint">{result.limitations.map((item, i) => <p className="m-0 px-4 py-2.5 text-13 leading-[1.65] text-(--color-notice-warning-ink)" key={i}>{plainText(item)}</p>)}</div>
@@ -226,7 +233,7 @@ export default function DiagnosticSessionPage() {
               <span className="m-0 text-15 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{req.normalized_text}</span>
               <StatusLabel label={position.label} tone={position.tone} />
             </div>
-            {req.job_evidence.quote.trim() !== req.normalized_text.trim() ? <blockquote className="m-0 mt-3 border-l-2 border-l-line-strong pl-3 text-12 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]" id={req.job_evidence.evidence_id}>{req.job_evidence.quote}</blockquote> : <span className="hidden" id={req.job_evidence.evidence_id} />}
+            {sameRequirement(req.job_evidence.quote, req.normalized_text) ? <span className="hidden" id={req.job_evidence.evidence_id} /> : <blockquote className="m-0 mt-3 border-l-2 border-l-line-strong pl-3 text-12 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]" id={req.job_evidence.evidence_id}>{req.job_evidence.quote}</blockquote>}
             {assessment ? <div className="mt-3 grid gap-1.5">
               <p className="m-0 flex flex-wrap items-baseline gap-x-3 text-13 text-ink">
                 <strong className="font-(--weight-control)">{relations[assessment.relation] ?? assessment.relation}</strong>

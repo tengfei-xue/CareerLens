@@ -282,8 +282,10 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <div className="flex min-w-0 flex-col gap-3">
         {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
           actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位资料</Link></Button> : null}>{error}</ErrorNotice> : null}
-        {/* 原因和出路已经写在设置区上方，这一行只保留保存结果本身，不重复出入口。 */}
-        {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。</p> : null}
+        {/* 原因和出路已经写在设置区上方，这一行只保留保存结果本身，不重复出入口。
+            蓝色在这个产品里只表示「可以点」，一句状态说明用蓝色会被当成链接；
+            而且它原先紧贴上面的时长选项（0 间距），读起来像是选项的一部分。 */}
+        {receipt ? <p className="m-0 mt-2 flex flex-wrap items-center gap-2 text-13 text-ink-secondary" role="status"><Icon name="check" size={14} className="text-success" />草案已保存，尚未开始执行。</p> : null}
         {stale ? <p className="m-0 text-12 text-warning">准备重点已更新，请先重新读取设置。</p> : null}
       </div>
       </Surface>

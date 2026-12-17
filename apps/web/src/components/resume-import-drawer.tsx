@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ProfileApiError, type PersonalProfile } from "../lib/profile-api";
 import { mergeResume, parseResume, prefillBasics, summarySupplement, type ResumeEntry, type ResumePreview, type ResumeSection } from "../lib/resume-import";
+import { readableError } from "../lib/readable-error";
 import SideDrawer from "./ui/overlays";
 import { ErrorNotice } from "./ui/states";
 import { Button, Input, Textarea } from "./ui/shadcn";
@@ -61,7 +62,7 @@ export default function ResumeImportDrawer({ base, onClose, onSave, onReload }: 
       const result = await parseResume(file);
       setPreview(result); setEntries(summarySupplement(result.entries, base.basics, result.basics)); setConflict(false); basicEdits.current.clear();
       setBasics(prefillBasics(base.basics, result.basics));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "解析未完成，请重试。"); }
+    } catch (cause) { setError(readableError(cause, "解析未完成，请重试。")); }
     finally { active.current = false; setBusy(false); }
   }
   function edit(index: number, patch: Partial<ResumeEntry>) {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { fetchMemory, selectMemory, type MemoryFact } from "../../lib/memory-api";
+import { readableError } from "../../lib/readable-error";
 import type { ProfileFact } from "../../lib/research-api";
 import Icon from "../ui/icon";
 import { Button } from "../ui/shadcn";
@@ -33,10 +34,7 @@ export default function MemoryPicker({ onCopy, onBusyChange }: {
     try {
       await action();
     } catch (error) {
-      const detail = error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError") || !(error instanceof Error)
-        ? "背景资料暂不可用。"
-        : error.message;
-      setNotice(`${detail} 手工输入仍然保留，可以直接生成计划。`);
+      setNotice(`${readableError(error, "背景资料暂不可用。")} 手工输入仍然保留，可以直接生成计划。`);
     } finally {
       lock.current = false;
       onBusyChange(false);

@@ -15,6 +15,7 @@ import {
   invalidateMemory, saveMemory, fetchMemoryReuse, saveMemoryReuse, memoryStatement, MemoryApiError,
   type MemoryContent, type MemoryFact, type MemoryReuse, type MemorySuggestion, type MemorySuggestions,
 } from "../../lib/memory-api";
+import { readableError } from "../../lib/readable-error";
 
 const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
   profile_target: "个人背景 · 求职方向",
@@ -37,10 +38,9 @@ function isDisabled(error: unknown): boolean {
 }
 
 function message(error: unknown) {
-  if (error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError")) {
-    return "经历与建议暂不可用。你仍可以在个人背景中补充经历。";
-  }
-  return error instanceof Error ? error.message : "经历与建议暂不可用，请稍后刷新。";
+  // 平台自己抛出的错误是英文（signal timed out / Failed to fetch），
+  // 直接显示等于让用户去读浏览器内部信息；这里翻成能照做的一句话。
+  return readableError(error, "经历与建议暂不可用，请稍后刷新。");
 }
 
 function shortDate(value: string) {

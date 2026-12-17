@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { fetchSchedule, importReportSchedule } from "../lib/preparation-schedule-api";
+import { readableError } from "../lib/readable-error";
 import { Button } from "./ui/shadcn";
 
 export default function ReportPlanAction({ taskId }: { taskId: string }) {
@@ -19,7 +20,7 @@ export default function ReportPlanAction({ taskId }: { taskId: string }) {
       const saved = await importReportSchedule(current.revision, taskId);
       setImportedCount(saved.imported_count ?? 0);
     } catch (reason) {
-      setError(`${reason instanceof Error ? reason.message : "暂时无法加入。"} 请先打开每日练习核对；再次加入不会重复添加已有练习。`);
+      setError(`${readableError(reason, "暂时无法加入。")} 请先打开每日练习核对；再次加入不会重复添加已有练习。`);
     } finally {
       lock.current = false; setBusy(false);
     }

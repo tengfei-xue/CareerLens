@@ -49,17 +49,21 @@ export default function RolesPage() {
 
 function RolesWorkspace() {
   const searchParams = useSearchParams();
-  const tab: Tab = searchParams.get("view") === "saved" ? "saved" : "recommended";
+  const viewParam = searchParams.get("view");
+  const [roles, setRoles] = useState<RoleRecord[] | null>(null);
+  // 没有显式指定页签时按上下文决定：已经有岗位就打开「我的岗位」，
+  // 而不是让用户先面对一个空的排队面板再自己去找列表。
+  const [tabChoice, setTabChoice] = useState<Tab | null>(null);
+  const tab: Tab = tabChoice ?? (viewParam === "saved" || viewParam === "recommended" ? viewParam : roles?.length ? "saved" : "recommended");
 
   function setTab(next: Tab) {
+    setTabChoice(next);
     const params = new URLSearchParams(window.location.search);
-    if (next === "saved") params.set("view", "saved");
-    else params.delete("view");
+    params.set("view", next);
     const query = params.toString();
     window.history.replaceState(null, "", query ? "/roles?" + query : "/roles");
   }
 
-  const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   const [legacy, setLegacy] = useState<RoleSnapshot[]>([]);
   const [archived, setArchived] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -571,7 +575,9 @@ function RolesWorkspace() {
         ) : (
           <div className="grid min-w-0 items-start gap-y-6">
           <Surface aria-label="我的岗位" className="flex flex-col">
-            {roles?.length ? <div className="flex justify-end pb-3">
+            {/* 搜索框原先右对齐，720px 宽的输入框左边空出 216px；搜索是列表的唯一过滤入口，
+                应当从左边缘起、占满整行，而不是被推到一个角落里。 */}
+            {roles?.length ? <div className="flex pb-3">
               <SearchInput fluid value={query} onChange={rememberQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />
             </div> : null}
             <div className="flex min-w-0 flex-col">

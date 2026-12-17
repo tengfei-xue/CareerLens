@@ -10,7 +10,7 @@ import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import StatusLabel, { type StatusTone } from "../../../components/ui/status";
 import { DiagnosticApiError, fetchDiagnostic, fetchDiagnosticResult, reviseDiagnostic, transitionDiagnostic,
   type DiagnosticResult, type DiagnosticSession, type Requirement } from "../../../lib/diagnostic-api";
-import { preparationHref, remainingTransitions, reviewChanges } from "../../../lib/diagnostic-advance";
+import { diagnosticOutcomeLabel, preparationHref, remainingTransitions, requirementMetaLabel, reviewChanges } from "../../../lib/diagnostic-advance";
 
 const positions: Record<string, string> = {
   relevant_practice_claim: "相关实践自述", related_practice_claim: "相关经验自述", learning_only: "仅有学习或接触记录",
@@ -210,9 +210,10 @@ export default function DiagnosticSessionPage() {
             <label className={CHECK}><input type="checkbox" checked={value.decision === "excluded"} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], decision: e.target.checked ? "excluded" : "accepted", exclusion_reason: e.target.checked ? "用户审阅后排除该项" : null } }))} />排除该要求</label>
             {value.extraction_status !== "extracted" && <p className={NOTICE}>这条要求的含义尚未完全明确，确认后仍会保留此标记。{req.unknowns.map(unknownText).join("；")}</p>}
           </fieldset>
-          </details> : <p className="m-0 mt-2 text-12 leading-[1.5] text-ink-muted">
-            {value.decision === "excluded" ? "已排除，不参与分析" : `${categoryLabels[value.category] ?? value.category} · ${priorityLabels[value.priority] ?? value.priority}`}
-          </p>}
+          </details> : (() => {
+            const meta = value.decision === "excluded" ? "已排除，不参与分析" : requirementMetaLabel(value.category, value.priority);
+            return meta ? <p className="m-0 mt-2 text-12 leading-[1.5] text-ink-muted">{meta}</p> : null;
+          })()}
         </article>;
       })}
       {session.review.requirements.length === 0 && <p className={NOTICE}>没有抽取到可审阅要求，本次尚不能进入分析执行。</p>}
@@ -220,7 +221,7 @@ export default function DiagnosticSessionPage() {
     </Panel>}
     {result && <>
       <div className="min-w-0">
-        <StatusLabel label={result.outcome === "complete" ? "覆盖完整" : result.outcome === "partial" ? "部分覆盖" : "无法安全完成分析"} tone={result.outcome === "complete" ? "green" : result.outcome === "partial" ? "amber" : "red"} />
+        <StatusLabel label={diagnosticOutcomeLabel(result.outcome, result.coverage.unassessed)} tone={result.outcome === "complete" ? "green" : result.outcome === "partial" ? "amber" : "red"} />
         <p className="m-0 mt-2 max-w-[70ch] text-17 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{plainText(result.headline)}</p>
         {/* 页头 stats 已给出同一组「已评估 8 / 8 项要求」，这里再写一遍只是把
             结论下方的数字重复成第二行；结论由上面的粗体句承担，这行去掉。 */}

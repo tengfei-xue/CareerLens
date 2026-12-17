@@ -1,5 +1,44 @@
 import type { Requirement } from "./diagnostic-api.ts";
 
+const CATEGORY_LABELS: Record<string, string> = {
+  skill: "技能",
+  responsibility: "工作职责",
+  experience: "经验",
+  domain_knowledge: "领域知识",
+  constraint: "岗位条件",
+  other: "其他",
+};
+const PRIORITY_LABELS: Record<string, string> = {
+  required: "必需",
+  preferred: "优先考虑",
+  responsibility: "职责要求",
+  constraint: "岗位条件",
+  unspecified: "未说明",
+};
+
+/* 「工作职责 · 职责要求」「岗位条件 · 岗位条件」：类别和优先级各写一遍同一件事，
+   读的人只会觉得重复。「未说明」则什么都没说——那只是系统没判断出来。
+   只显示优先级就够了；类别和优先级撞词时不重复，系统没判断出来时不显示。 */
+/* 两个字段用不同写法表达同一个概念（工作职责 / 职责要求），字面比较抓不到。 */
+const SAME_CONCEPT: Record<string, string> = { responsibility: "职责", constraint: "岗位条件" };
+
+export function requirementMetaLabel(category: string, priority: string): string {
+  const priorityLabel = PRIORITY_LABELS[priority];
+  if (!priorityLabel || priority === "unspecified") return "";
+  const categoryLabel = CATEGORY_LABELS[category];
+  if (!categoryLabel || categoryLabel === priorityLabel) return priorityLabel;
+  if (SAME_CONCEPT[category] && SAME_CONCEPT[category] === SAME_CONCEPT[priority]) return priorityLabel;
+  return `${categoryLabel} · ${priorityLabel}`;
+}
+
+/* outcome 的 complete 指的是「每条要求都评估过了」，不是「你的经历覆盖了全部要求」。
+   原来标成「覆盖完整」，下面却是一排「暂无证据」，用户只会以为自己全满足。 */
+export function diagnosticOutcomeLabel(outcome: string, unassessed: number): string {
+  if (outcome === "complete") return "已逐条评估完成";
+  if (outcome === "partial") return unassessed > 0 ? `有 ${unassessed} 项要求未评估` : "部分要求未评估";
+  return "无法安全完成分析";
+}
+
 /* 审阅 → 确认 → 执行 三次点击之间，页面展示的内容完全一样：
    用户看的是同一份岗位要求，却被迫点三次才拿到结果。
    这里只描述「当前状态还需要走哪些状态迁移」，页面据此一次做完，

@@ -246,7 +246,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <div className="grid min-w-0 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_288px]">
       <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link href={`/roles/${encodeURIComponent(role.id)}`} className="min-w-0 text-14 leading-[1.4] font-(--weight-section) text-ink underline-offset-3 hover:text-action [overflow-wrap:anywhere]">{role.title}</Link>
+        <Link href={`/roles/${encodeURIComponent(role.id)}`} className="inline-flex min-h-7 min-w-0 items-center text-14 leading-[1.4] font-(--weight-section) text-ink underline-offset-3 hover:text-action [overflow-wrap:anywhere]">{role.title}</Link>
         {role.company ? <span className="text-12 text-ink-muted">{role.company}</span> : null}
       </div>
       <Surface labelledBy="setup-options-heading" className="flex min-w-0 flex-col">
@@ -270,7 +270,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         <div className="mt-1 grid grid-cols-3 gap-2 max-md:grid-cols-1">{([600, 1200, 1800] as const).map((seconds) => <label className={DURATION_CHOICE} key={seconds}>
           <input className={CHOICE_INPUT} type="radio" name="duration" checked={duration === seconds} onChange={() => {
             durationChosen.current = true; identity.current = null; setDuration(seconds); setError(null); remember(selected, seconds, null);
-          }} /><strong className="text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong></label>)}</div>
+          }} /><strong className="flex-none whitespace-nowrap text-13 font-(--weight-section) text-ink">{seconds / 60} 分钟</strong></label>)}</div>
         {preferenceWarning ? <p className="m-0 text-12 text-ink-muted" role="status">默认时长读取失败，请确认当前选择。</p> : null}
       </fieldset>
       </div>
@@ -309,7 +309,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
             ) : null}
           </li>)}
         </ul>
-        {pendingBackground ? <Link href={profileHref} className="mt-1 w-fit text-12 font-(--weight-control) text-action underline-offset-3 hover:text-action-hover hover:underline">补充个人背景</Link> : null}
+        {pendingBackground ? <Link href={profileHref} className="mt-1 inline-flex min-h-7 w-fit items-center text-12 font-(--weight-control) text-action-text underline-offset-3 hover:text-action-hover hover:underline">补充个人背景</Link> : null}
       </aside>
       </div>
     </> : null}

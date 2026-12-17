@@ -10,7 +10,8 @@ import { Button, Textarea } from "../ui/shadcn";
 
 /* Same reading surface as the task page: the section is the page, not a boxed card. */
 const SECTION = "flex min-w-0 flex-1 flex-col gap-4";
-const INTRO = "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-8 gap-y-3 max-lg:grid-cols-1 [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
+/* 标题与按钮并排时，主栏一窄按钮就把标题挤成竖排；改为按容器宽度决定是否并排。 */
+const INTRO = "@container grid min-w-0 grid-cols-1 items-start gap-x-8 gap-y-3 @min-[44rem]:grid-cols-[minmax(0,1fr)_auto] [&>p]:m-0 [&>p]:text-14 [&>p]:leading-[1.7] [&>p]:text-ink-secondary";
 const LIST = "m-0 flex min-w-0 flex-1 flex-col list-none p-0 [&>li]:border-t [&>li]:border-line-quiet [&>li]:py-5 [&>li]:first:border-t-0 [&>li]:first:pt-1";
 const FOOTER = "grid min-w-0 gap-2";
 /* 每个选项都是一个看得见的控件：白底、描边、圆角，选中时整块变色并加粗。
@@ -151,7 +152,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       <div className="min-w-0"><h2 id="questions-heading" className="m-0 mb-2 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">{followUp ? "再补充一点经历细节" : "补充你的实际经历"}</h2>
         <p>{followUp ? "会继续追问你上一批里确认做过的相关项目，最多再问两轮。" : "以下岗位要求在个人背景中尚未提到。请选择实际情况，没有相关经历或暂时跳过都可以。"}</p>
         {interaction ? <span className="mt-2 block text-13 text-ink-muted tabular-nums">{batchProgress ?? `${answers.filter(a => a.status !== "has_experience" || a.detail.trim()).length} / ${interaction.questions.length} 项已填写`}</span> : null}</div>
-      {pending ? <div className="flex shrink-0 flex-wrap items-center gap-2 max-lg:w-full">
+      {pending ? <div className="flex shrink-0 flex-wrap items-center gap-2 @min-[44rem]:justify-end">
         <Button variant="secondary" type="button" disabled={busy || invalidDraft || Boolean(attempt)} onClick={() => void save(false)}>保存草稿</Button>
         <Button type="submit" form="task-questions-form" disabled={busy}>{busy ? "正在处理…" : attempt ? "使用原请求核对提交结果" : submitLabel}</Button>
       </div> : null}

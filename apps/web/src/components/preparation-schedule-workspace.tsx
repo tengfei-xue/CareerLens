@@ -8,6 +8,7 @@ import SideDrawer, { ConfirmDialog } from "./ui/overlays";
 import { EmptyState, ErrorNotice, LoadingRegion } from "./ui/states";
 import Icon from "./ui/icon";
 import { Button } from "./ui/shadcn";
+import { cn } from "./ui/lib/utils";
 import { WeekdayPicker } from "./ui/weekday-picker";
 import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
@@ -934,7 +935,11 @@ export default function PreparationScheduleWorkspace() {
                   ) : null}
                 </div>
               ) : null}
-            {!isEmptyPlan ? <Surface id="schedule-actions" className="flex flex-1 flex-col">
+            {/* 本周视图一条安排都没有时，这块白面里只剩一句说明，却占着一整块卡的高度，
+                还把下面真正有内容的「待安排」往下挤。说明留着，白面不画，也不再撑高。 */}
+            {!isEmptyPlan ? <Surface id="schedule-actions" className={cn("flex flex-col", tab === "week" && !hasWeekEntries && weekOffset === 0
+              ? "bg-transparent px-0 py-0"
+              : "flex-1")}>
               <div role="tabpanel" aria-labelledby={`schedule-tab-${tab}`} className="flex min-w-0 flex-1 flex-col">
                 {isEmptyPlan ? (
                   <div className="flex flex-col gap-4 py-6 sm:flex-row sm:items-start sm:justify-between sm:gap-x-8">
@@ -1005,7 +1010,7 @@ export default function PreparationScheduleWorkspace() {
                               : `${viewLabel}还没有安排。可以回本周查看，或从下方待安排里挑一项排到这一周。`}
                           </p>
                         ) : (
-                          <p className="m-0 py-4 text-13 leading-[1.7] text-ink-secondary">
+                          <p className="m-0 py-1 text-13 leading-[1.7] text-ink-secondary">
                             {/* 按钮随有没有设定时间而变，文案不能写死成其中一个。 */}
                             {config
                               ? "本周还没有排定练习。可以从下方待安排里挑一项排进来，或点上方「自动排进本周」。"

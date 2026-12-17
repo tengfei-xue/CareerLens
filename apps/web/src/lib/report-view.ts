@@ -56,13 +56,24 @@ const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px
 const REPORT_MAIN = "min-w-0";
 const REPORT_SECTION_TITLE = "m-0 mb-4 text-20 leading-[1.25] font-(--weight-section) tracking-[-0.02em] text-ink";
 const PREPARATION_RESULTS = "m-0 min-w-0";
-const PREPARATION_METHOD = "mb-6 text-13 text-ink-secondary";
 const PREPARATION_RESULT = "m-0 [scroll-margin-top:20px]";
 const PREPARATION_RESULT_HEADING = "flex items-baseline justify-between gap-4 pb-1 [&_h2]:m-0 [&_h2]:text-20 [&_h2]:leading-[1.25] [&_h2]:font-(--weight-section) [&_h2]:tracking-[-0.02em] [&>span]:whitespace-nowrap [&>span]:text-12 [&>span]:text-ink-secondary max-md:flex-col max-md:items-start max-md:gap-1";
 const PREPARATION_ITEMS = "m-0 grid list-none grid-cols-1 p-0";
 const PREPARATION_ITEM = "grid grid-cols-[28px_minmax(0,1fr)] gap-x-4 border-b border-line-quiet py-3 last:border-b-0 [overflow-wrap:anywhere]";
-const EXPRESSION_ITEM = "border-b border-line-quiet py-4 [overflow-wrap:anywhere]";
-const EXPRESSION_LIST = "m-0 grid list-none grid-cols-1 p-0 [&>li]:border-b [&>li]:border-line-quiet [&>li]:last:border-b-0";
+/* 分隔线和上下留白都归 li：details 是 li 的唯一子元素，自己再画一条会和 li 的那条叠在一起。 */
+const EXPRESSION_ITEM = "min-w-0 [overflow-wrap:anywhere]";
+/* 分隔线只画在条目上：details 是 li 的唯一子元素，两层各画一条会叠在同一位置。 */
+const EXPRESSION_LIST = "m-0 grid list-none grid-cols-1 p-0 [&>li]:border-b [&>li]:border-line-quiet [&>li]:py-3 [&>li]:last:border-b-0";
+/* 这一行是整块可点开的控件，不是一行标题：悬停有底色，箭头用强调色，
+   点开区域延伸到文字两侧，右侧不再留一大段点不动的空白。 */
+const EXPRESSION_SUMMARY = "group -mx-2 flex min-w-0 cursor-pointer list-none items-center gap-x-4 gap-y-1 rounded-control px-2 py-2 hover:bg-surface-row marker:content-none [&::-webkit-details-marker]:hidden";
+const EXPRESSION_CHEVRON = "flex-none text-14 leading-none text-action-text transition-transform group-hover:text-action-hover";
+/* 原文和空状态都是这一条练习的上下文，用同一块浅底圈出来，
+   不再和正文混成一片没有边界的灰字。 */
+const EXPRESSION_CONTEXT = "mt-2 min-w-0 rounded-control bg-surface-row px-4 py-3 text-13 leading-[1.6] text-ink-secondary";
+const EXPRESSION_FOLD = "mt-2 min-w-0 [&>summary]:flex [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
+const EXPRESSION_FOLD_CHEVRON = "flex-none text-12 leading-none transition-transform";
+const EXPRESSION_CAPTION = "mt-1.5 mb-4 max-w-[72ch] text-13 leading-[1.6] text-ink-muted";
 const PREPARATION_REQUIREMENT = "flex min-w-0 items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
 const PREPARATION_LINE = "text-12 text-ink-secondary tabular-nums";
 const PREPARATION_BACKGROUND = "shrink-0 text-11 text-ink-muted max-md:ml-8";
@@ -436,7 +447,8 @@ function interviewExpressionSection(value: InterviewExpressions, taskId?: string
   createElement("div", { className: PREPARATION_RESULT_HEADING },
     createElement("div", null,
       createElement("h2", { id: "interview-expressions-heading" }, "面试表达"),
-      createElement("span", { className: "sr-only" }, `围绕 ${value.role_title}`))),
+      createElement("span", { className: "sr-only" }, `围绕 ${value.role_title}`),
+      createElement("p", { className: EXPRESSION_CAPTION }, "先核对原文，再按提纲补充自己的职责、取舍和结果。"))),
   createElement("ol", { className: EXPRESSION_LIST },
     value.outlines.map((outline, index) => createElement("li", { key: outline.kind },
       interviewExpressionItem(outline, taskId, index)))));
@@ -444,30 +456,33 @@ function interviewExpressionSection(value: InterviewExpressions, taskId?: string
 
 function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: string | null, index = 0) {
   const label = interviewExpressionLabels[outline.kind];
-  return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90`, open: index === 0 },
-    createElement("summary", { className: "grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_20px] items-baseline gap-x-4 marker:content-none [&::-webkit-details-marker]:hidden" },
-      createElement("span", { className: "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1" },
+  return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90 [&[open]_.expr-fold-chevron]:rotate-90`, open: index === 0 },
+    createElement("summary", { className: EXPRESSION_SUMMARY },
+      createElement("span", { className: "flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1" },
         createElement("h3", { className: "m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink" }, label),
         createElement("span", { className: PREPARATION_BACKGROUND },
           outline.kind === "behavioral_answer" ? "对应岗位要求" : "个人表达"),
         createElement("span", { className: "text-11 text-ink-muted" }, `${outline.prompts.length} 条练习提示`)),
-      createElement("span", { className: "expr-chevron flex-none text-14 text-ink-muted transition-transform" }, "›")),
-    createElement("article", { className: "mt-2" },
+      createElement("span", { className: `expr-chevron ${EXPRESSION_CHEVRON}`, "aria-hidden": true }, "›")),
+    createElement("article", { className: "mt-1 px-2" },
       outline.requirement
-        ? createElement("p", { className: PREPARATION_BACKGROUND_TEXT },
-          createElement("strong", null, `要求 ${String(outline.requirement.line).padStart(2, "0")}`),
+        ? createElement("p", { className: "mt-2 mb-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" },
+          createElement("strong", { className: "font-(--weight-control) text-ink" }, `要求 ${String(outline.requirement.line).padStart(2, "0")}`),
           ` · ${outline.requirement.text}`)
         : null,
       outline.source
-        ? createElement("details", { className: "mt-2 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2" },
+        ? createElement("details", { className: EXPRESSION_FOLD },
           createElement("summary", null,
-            `${outline.source.origin === "profile" ? "个人背景原文" : "你的自述"} · ${outline.source.label}`),
-          createElement("blockquote", { className: CITATION_QUOTE }, outline.source.excerpt))
+            createElement("span", { className: `expr-fold-chevron ${EXPRESSION_FOLD_CHEVRON}`, "aria-hidden": true }, "›"),
+            createElement("span", null, `${outline.source.origin === "profile" ? "个人背景原文" : "你的自述"} · ${outline.source.label}`)),
+          createElement("blockquote", { className: `${CITATION_QUOTE} border-l-2 border-line pl-3` }, outline.source.excerpt))
         : interviewExpressionEmptyState(outline.kind),
-      createElement("div", { className: PREPARATION_ITEM_BODY },
-        createElement("p", { className: PREPARATION_BACKGROUND_TEXT }, "待练习内容"),
-        createElement("ol", { className: PREPARATION_ACTIONS },
-          outline.prompts.map((prompt, index) => createElement("li", { key: index }, prompt))))));
+      createElement("div", { className: PREPARATION_GROUP },
+        createElement("p", { className: PREPARATION_GROUP_LABEL }, "练习提示"),
+        createElement("ol", { className: PREPARATION_CHECK },
+          outline.prompts.map((prompt, promptIndex) => createElement("li", { key: promptIndex },
+            createElement("span", { className: PREPARATION_CHECK_NUMBER, "aria-hidden": true }, `${promptIndex + 1}.`),
+            createElement("span", null, prompt)))))));
 }
 
 function interviewExpressionEmptyState(kind: InterviewExpressionKind) {
@@ -481,9 +496,9 @@ function interviewExpressionEmptyState(kind: InterviewExpressionKind) {
         // 再挂一个跳回任务页的链接只是多一次跳转，两个入口做的事是同一件。
         "或在本页下方补充这段经历。",
       ];
-  return createElement("div", { className: PREPARATION_METHOD, role: "note" },
-    createElement("strong", null, "可以先补齐这段信息"),
-    createElement("p", null, message));
+  return createElement("div", { className: EXPRESSION_CONTEXT, role: "note" },
+    createElement("strong", { className: "font-(--weight-control) text-ink" }, "可以先补齐这段信息"),
+    createElement("p", { className: "mt-1 mb-0" }, message));
 }
 
 function gapKeyword(text: string) {
@@ -505,7 +520,7 @@ function interviewExpressionMarkdown(value: InterviewExpressions): string[] {
     } else {
       sections.push("**来源**：尚未提供", "");
     }
-    sections.push("**待练习内容**", "", ...outline.prompts.map((prompt) =>
+    sections.push("**练习提示**", "", ...outline.prompts.map((prompt) =>
       `- [ ] ${markdownInline(prompt)}`), "");
   }
   return sections;

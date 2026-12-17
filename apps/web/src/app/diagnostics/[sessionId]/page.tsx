@@ -10,7 +10,7 @@ import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import StatusLabel, { type StatusTone } from "../../../components/ui/status";
 import { DiagnosticApiError, fetchDiagnostic, fetchDiagnosticResult, reviseDiagnostic, transitionDiagnostic,
   type DiagnosticResult, type DiagnosticSession, type Requirement } from "../../../lib/diagnostic-api";
-import { diagnosticOutcomeLabel, preparationHref, remainingTransitions, requirementMetaLabel, reviewChanges } from "../../../lib/diagnostic-advance";
+import { diagnosticOutcomeLabel, evidenceAnchorHref, preparationHref, remainingTransitions, requirementMetaLabel, reviewChanges } from "../../../lib/diagnostic-advance";
 
 const positions: Record<string, string> = {
   relevant_practice_claim: "相关实践自述", related_practice_claim: "相关经验自述", learning_only: "仅有学习或接触记录",
@@ -114,6 +114,14 @@ const CHECK = "flex w-fit cursor-pointer items-center gap-2 text-13 [&>input]:m-
 const DISCLOSURE = "[&>summary]:inline-flex [&>summary]:min-h-7 [&>summary]:w-fit [&>summary]:items-center [&>summary]:text-action-text [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:cursor-pointer [&>summary:hover]:text-action-hover open:[&>summary]:mb-3 max-md:[&>summary]:min-h-(--touch-min)";
 const NOTICE = "block my-4 py-3 px-4 rounded-control bg-surface-row text-ink-secondary text-13 leading-normal";
 const PLAN_TEXT = "m-0 p-3 max-h-[320px] overflow-auto border border-line-quiet rounded-control bg-surface-row text-ink-secondary font-ui text-12 leading-[1.65] whitespace-pre-wrap";
+
+/* 这段经历在页面上没有对应位置时就不能做成链接：蓝色在本产品里只表示「可以点」，
+   一个点了不动的蓝字比不显示链接更糟。 */
+function EvidenceRef({ href, label }: { href: string | null; label: string }) {
+  return href
+    ? <a className="text-action-text no-underline hover:underline" href={href}>{label}</a>
+    : <span className="text-ink-secondary">{label}</span>;
+}
 
 export default function DiagnosticSessionPage() {
   const params = useParams<{ sessionId: string }>(); const id = params.sessionId;
@@ -252,7 +260,7 @@ export default function DiagnosticSessionPage() {
                 <span className="text-12 text-ink-muted">现有材料 {supportLabels[assessment.support_level] ?? assessment.support_level}</span>
               </p>
               <p className={PROSE}>{plainText(assessment.explanation)}</p>
-              {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}>{fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : null}
+              {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li key={eid}>{fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : null}
               {assessment.unknowns.length ? <details className={"mt-1 " + DISCLOSURE}>
                 <summary>待确认的 {assessment.unknowns.length} 处</summary>
                 <ul className="m-0 mt-2 grid list-disc gap-1 pl-5 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
@@ -269,7 +277,7 @@ export default function DiagnosticSessionPage() {
           <span className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{(() => { const title = plainText(action.title); if (!/^澄清.{0,4}的要求范围$/.test(title)) return title; const target = result.review.requirements.find((item) => item.requirement_id === action.target_requirement_ids[0]); return target ? `澄清「${target.normalized_text}」的要求范围` : title; })()}</span>
           <p className={PROSE}>{plainText(action.action)}</p>
           <p className="m-0 max-w-[76ch] text-13 leading-(--line-prose) text-ink-muted">{plainText(action.why_now)}</p>
-          <p className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-12 text-ink-muted"><span>关联要求：{action.target_requirement_ids.map((rid, i) => { const target = result.review.requirements.find((item) => item.requirement_id === rid); const label = target ? (target.normalized_text.length > 18 ? target.normalized_text.slice(0, 18) + "…" : target.normalized_text) : rid; return <span key={rid}>{i > 0 && "、"}<a className="text-action-text no-underline hover:underline" href={"#" + rid}>{label}</a></span>; })}</span>{action.basis_evidence_ids.some(eid => facts.get(evidence.get(eid) ?? "")) ? <span>参考经历：{action.basis_evidence_ids.map(eid => ({ eid, fact: facts.get(evidence.get(eid) ?? "") })).filter((item): item is { eid: string; fact: NonNullable<typeof item.fact> } => Boolean(item.fact)).map((item, i) => { const label = item.fact.statement.length > 18 ? item.fact.statement.slice(0, 18) + "…" : item.fact.statement; return <span key={item.eid}>{i > 0 && "、"}<a className="text-action-text no-underline hover:underline" href={"#" + item.eid}>{label}</a></span>; })}</span> : null}</p>
+          <p className="m-0 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-12 text-ink-muted"><span>关联要求：{action.target_requirement_ids.map((rid, i) => { const target = result.review.requirements.find((item) => item.requirement_id === rid); const label = target ? (target.normalized_text.length > 18 ? target.normalized_text.slice(0, 18) + "…" : target.normalized_text) : rid; return <span key={rid}>{i > 0 && "、"}<a className="text-action-text no-underline hover:underline" href={"#" + rid}>{label}</a></span>; })}</span>{action.basis_evidence_ids.some(eid => facts.get(evidence.get(eid) ?? "")) ? <span>参考经历：{action.basis_evidence_ids.map(eid => ({ eid, fact: facts.get(evidence.get(eid) ?? ""), href: evidenceAnchorHref(action.target_requirement_ids, eid, result.assessments) })).filter((item): item is { eid: string; fact: NonNullable<typeof item.fact>; href: string | null } => Boolean(item.fact)).map((item, i) => { const label = item.fact.statement.length > 18 ? item.fact.statement.slice(0, 18) + "…" : item.fact.statement; return <span key={item.eid}>{i > 0 && "、"}<EvidenceRef href={item.href} label={label} /></span>; })}</span> : null}</p>
           <p className="m-0 text-12 leading-[1.6] text-ink-muted">完成标志：{plainText(action.completion_evidence)}</p>
         </li>)}</ol> : <p className={"m-0 " + NOTICE}>本次分析没有需要新增的行动。{result.no_actions_reason}</p>}
       </Panel>

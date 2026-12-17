@@ -15,6 +15,10 @@
     -webkit-text-size-adjust: 100%;
     scrollbar-gutter: stable;
     background: var(--color-canvas);
+    /* 页内锚点（关联要求、参考经历、报告引用）跳过去后不能把目标贴在窗口顶边上：
+       目标若正好是第一条要求，它会顶到视口最上沿，页头读不到了。留出一段余量，
+       跳完能同时看到「这是哪条要求下面的内容」。 */
+    scroll-padding-top: var(--space-6);
   }
 
   body {
@@ -119,6 +123,21 @@
 
   svg {
     flex: none;
+  }
+
+  /* 页内锚点跳到的那块要求给出一次性提示：只持续两秒的底色，不改变排版。
+     只对要求块生效——全局 :target 会让「跳到主要内容」把整个页面闪成蓝底。 */
+  @keyframes anchor-flash {
+    from { background-color: var(--color-action-tint-strong); }
+    to { background-color: transparent; }
+  }
+
+  article:target {
+    animation: anchor-flash 2s ease-out 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    article:target { animation: none; }
   }
 
 }

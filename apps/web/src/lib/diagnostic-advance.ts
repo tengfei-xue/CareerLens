@@ -64,6 +64,26 @@ export function preparationHref(roleId: string | null): string {
   return roleId ? "/research/new?roleId=" + encodeURIComponent(roleId) : "/research/new";
 }
 
+type AssessmentRef = { requirement_id: string; personal_evidence_ids: readonly string[] };
+
+/** 行动里的「参考经历」跳到引用这段经历的那条要求上，而不是跳到那行经历文字上：
+ *  同一段经历会被多条要求同时引用，页面上出现的是好几段一模一样的文字，
+ *  只跳到文字行会把所属的要求标题滚出视口，用户看不出自己跳到了哪条要求下面。
+ *  落点放在要求标题上，要求和它引用的经历就同时在眼前。
+ *  行动针对的要求没引用这段经历时，退回第一次引用它的要求；都没有引用时返回 null，
+ *  调用方据此只显示文字，不给一个点了不动的链接。 */
+export function evidenceAnchorHref(
+  targetRequirementIds: readonly string[],
+  evidenceId: string,
+  assessments: readonly AssessmentRef[],
+): string | null {
+  const cites = (requirementId: string) =>
+    assessments.some((item) => item.requirement_id === requirementId && item.personal_evidence_ids.includes(evidenceId));
+  const requirementId = targetRequirementIds.find(cites)
+    ?? assessments.find((item) => item.personal_evidence_ids.includes(evidenceId))?.requirement_id;
+  return requirementId ? `#${requirementId}` : null;
+}
+
 export type RequirementEdits = Record<string, Partial<Requirement>>;
 
 /** 把用户在页面上的审阅修改整理成后端接受的变更体。 */

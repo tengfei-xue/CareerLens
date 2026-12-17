@@ -107,8 +107,10 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
       {error ? <ErrorNotice title="来源列表不可用">{error}</ErrorNotice> : null}
 
       <div className="flex min-w-0 flex-col gap-5">
+      {/* 这页没有别的分区，空状态就是页面里唯一的一级内容，标题必须跟页头差一级（h2）。
+          用 h3 时读屏和键盘用户看到的是 h1 直接跳到 h3，中间那层不存在。 */}
       {report && !busy && !groups.length ? (
-        <EmptyState level={3} title="没有可用引用">
+        <EmptyState level={2} title="没有可用引用">
           这份报告没有绑定来源片段，因此无法给出可核对的原文。
         </EmptyState>
       ) : null}

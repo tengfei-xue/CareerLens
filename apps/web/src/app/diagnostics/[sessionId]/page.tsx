@@ -267,12 +267,16 @@ export default function DiagnosticSessionPage() {
           <p className="m-0 text-12 leading-[1.6] text-ink-muted">完成标志：{plainText(action.completion_evidence)}</p>
         </li>)}</ol> : <p className={"m-0 " + NOTICE}>本次分析没有需要新增的行动。{result.no_actions_reason}</p>}
       </Panel>
+      {/* 这段展开后原先直接摊在灰色画布上：没有区域边界，和上面的白面板不是一层；
+          两个小标题与正文粘在一起，经历列表也没有列表样式。 */}
       <details className={"mt-4 " + DISCLOSURE}>
         <summary>查看本次使用的材料</summary>
-        <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">个人经历与技能</h3>
-        <ul>{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.statement}</li>)}</ul>
-        <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">岗位描述</h3>
-        <pre className={PLAN_TEXT}>{result.snapshot.request.job.text}</pre>
+        <div className="mt-3 rounded-card bg-paper p-6 max-md:p-5 [&>*]:min-w-0">
+          <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">个人经历与技能</h3>
+          <ul className="m-0 mt-2 grid list-disc gap-1.5 pl-5 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.statement}</li>)}</ul>
+          <h3 className="m-0 mt-6 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">岗位描述</h3>
+          <pre className={PLAN_TEXT}>{result.snapshot.request.job.text}</pre>
+        </div>
       </details>
     </>}
   </div>;

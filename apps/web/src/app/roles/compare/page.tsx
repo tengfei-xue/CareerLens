@@ -18,9 +18,10 @@ import {
   type RoleRequirement,
 } from "../../../lib/roles-api";
 import { retryAfterSessionRace } from "../../../lib/session-retry";
+import { compareSelectionSearch, MAX_COMPARE_ROLES, MIN_COMPARE_ROLES, readCompareSelection } from "../../../lib/compare-selection";
 
-const MIN_COMPARE = 2;
-const MAX_COMPARE = 3;
+const MIN_COMPARE = MIN_COMPARE_ROLES;
+const MAX_COMPARE = MAX_COMPARE_ROLES;
 /* 岗位多到一行放不下时才出现搜索，避免小工作区多一个用不上的输入框。 */
 const SEARCH_AFTER = 8;
 
@@ -60,8 +61,10 @@ function requirementDetails(item: RoleRequirement): string[] {
   return details;
 }
 
-function profileHref(roleId: string): string {
-  return "/profile?" + new URLSearchParams({ comparisonRole: roleId });
+/* 补充背景时带上回对比页的地址：用户改完个人背景回来，必须还在对比刚才那几个岗位，
+   而不是被换成另一组默认选中的岗位。 */
+function profileHref(roleId: string, returnTo: string): string {
+  return "/profile?" + new URLSearchParams({ comparisonRole: roleId, returnTo });
 }
 
 function failureText(failure: Failure): string {
@@ -89,6 +92,17 @@ export default function RolesComparePage() {
   const [filter, setFilter] = useState<DetailFilter>("all");
   const inFlight = useRef(new Set<string>());
   const rolesGeneration = useRef(0);
+  const hydrated = useRef(false);
+
+  /* 选中项同步进地址栏（replaceState 不触发路由变化）：刷新、分享、返回都能回到同一组对比。
+     岗位列表读回来之前不能同步：那时选中项还是空的，会把地址栏里记着的选择抹掉，
+     结果就是「返回对比」之后选中的岗位被换成默认那两个。 */
+  useEffect(() => {
+    if (!hydrated.current) return;
+    const search = compareSelectionSearch(selected);
+    const next = window.location.pathname + search;
+    if (window.location.search !== search) window.history.replaceState(null, "", next);
+  }, [selected]);
 
   const loadRoles = useCallback(async () => {
     const generation = ++rolesGeneration.current;
@@ -97,10 +111,15 @@ export default function RolesComparePage() {
       const list = await retryAfterSessionRace(() => fetchRoles());
       if (generation !== rolesGeneration.current) return;
       setRoles(list);
+      hydrated.current = true;
       /* 来到这一页的人就是要对比：岗位够两个时直接选上最近添加的两个，
          不要求用户先点两次才出结果。用户仍然可以移出或换成别的岗位。 */
       setSelected((current) => {
         const kept = current.filter((id) => list.some((role) => role.id === id));
+        /* 地址栏里记着的选择优先：用户是带着「刚才那组对比」回来的。 */
+        const fromUrl = current.length ? [] : readCompareSelection(window.location.search)
+          .filter((id) => list.some((role) => role.id === id));
+        if (fromUrl.length) return fromUrl;
         if (kept.length || list.length < MIN_COMPARE) return kept;
         return list.slice(0, MIN_COMPARE).map((role) => role.id);
       });
@@ -158,7 +177,6 @@ export default function RolesComparePage() {
   // 选了岗位就显示结果区：只剩 1 个时保留已选行并提示再选 1 个，
   // 否则用户取消一个岗位后整块消失，看不出刚才选过什么。
   const hasSelection = enoughRoles && selected.length > 0;
-  const comparing = selected.length >= MIN_COMPARE;
   const profileMissing = selected.some((id) => failures[id] === "profile");
   const atLimit = selected.length >= MAX_COMPARE;
   const readyIds = selected.filter((id) => comparisons[id]);
@@ -179,6 +197,8 @@ export default function RolesComparePage() {
       });
     }
   }
+
+  const returnTo = "/roles/compare" + compareSelectionSearch(selected);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-6">
@@ -245,18 +265,20 @@ export default function RolesComparePage() {
       {hasSelection && !profileMissing ? <section aria-label="岗位对比总览" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">对比总览</h2>
-          {!comparing ? <p className="m-0 text-13 text-ink-secondary" role="status">再选 1 个岗位即可开始并排对比。</p> : null}
         </div>
         <Surface flush className="compare-overview-surface overflow-x-auto">
-          <table className="compare-overview w-full min-w-[44rem] border-collapse text-left">
+          {/* table-fixed + 百分比列宽：原来按内容自动分列时，「覆盖情况」里固定 9rem 的进度条
+              比分到的列还宽，会压进「操作」列，把「开始准备」按钮裁掉并逼出横向滚动条。
+              列宽改成按比例分配，并把数字列的左右内边距收窄，保证表头文字和按钮都放得下。 */}
+          <table className="compare-overview w-full min-w-[44rem] table-fixed border-collapse text-left">
             <thead>
               <tr className="border-b border-line-quiet">
-                <th scope="col" className="w-[34%] py-3 pl-6 pr-4 text-12 font-normal text-ink-muted">岗位</th>
-                <th scope="col" className="w-[11%] px-4 py-3 text-12 font-normal text-ink-muted">岗位要求</th>
-                <th scope="col" className="w-[12%] px-4 py-3 text-12 font-normal text-ink-muted">经历有对应</th>
-                <th scope="col" className="w-[14%] px-4 py-3 text-12 font-normal text-ink-muted">背景暂未提及</th>
-                <th scope="col" className="w-[17%] px-4 py-3 text-12 font-normal text-ink-muted">覆盖情况</th>
-                <th scope="col" className="w-[12%] py-3 pl-4 pr-6 text-right text-12 font-normal text-ink-muted">操作</th>
+                <th scope="col" className="w-[29%] py-3 pl-6 pr-3 text-12 font-normal text-ink-muted">岗位</th>
+                <th scope="col" className="w-[10%] px-3 py-3 text-12 font-normal text-ink-muted">岗位要求</th>
+                <th scope="col" className="w-[12%] px-3 py-3 text-12 font-normal text-ink-muted">经历有对应</th>
+                <th scope="col" className="w-[13%] px-3 py-3 text-12 font-normal text-ink-muted">背景暂未提及</th>
+                <th scope="col" className="w-[19%] px-3 py-3 text-12 font-normal text-ink-muted">覆盖情况</th>
+                <th scope="col" className="w-[17%] py-3 pl-3 pr-6 text-right text-12 font-normal text-ink-muted">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -268,23 +290,23 @@ export default function RolesComparePage() {
                 const missing = comparison ? comparison.requirements.filter((item) => item.status === "not_mentioned").length : 0;
                 const matched = comparison ? comparison.requirements.length - missing : 0;
                 return <tr className="border-b border-line-quiet last:border-b-0" key={id}>
-                  <th scope="row" className="max-w-[18rem] py-3.5 pl-6 pr-4 align-top font-normal">
+                  <th scope="row" className="py-3.5 pl-6 pr-3 align-top font-normal">
                     <Link className="text-15 leading-[1.4] font-(--weight-control) text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(id)}>{role?.title ?? "已不在列表中的岗位"}</Link>
                     <span className="mt-0.5 block text-12 text-ink-muted">{roleMeta(role)}</span>
                   </th>
                   {comparison ? <>
-                    <td className="px-4 py-3.5 align-top text-15 tabular-nums text-ink">{comparison.requirements.length}</td>
-                    <td className="px-4 py-3.5 align-top text-15 tabular-nums text-ink">{matched}</td>
-                    <td className="px-4 py-3.5 align-top text-15 tabular-nums text-ink">{missing}</td>
-                    <td className="px-4 py-3.5 align-top">
-                      {percent === null ? <span className="text-13 text-ink-muted">没有可对照的要求</span> : <span className="flex min-w-[9rem] items-center gap-2.5">
-                        <span className="h-1.5 w-full overflow-hidden rounded-pill bg-surface-muted" aria-hidden="true">
+                    <td className="px-3 py-3.5 align-top text-15 tabular-nums text-ink">{comparison.requirements.length}</td>
+                    <td className="px-3 py-3.5 align-top text-15 tabular-nums text-ink">{matched}</td>
+                    <td className="px-3 py-3.5 align-top text-15 tabular-nums text-ink">{missing}</td>
+                    <td className="px-3 py-3.5 align-top">
+                      {percent === null ? <span className="text-13 text-ink-muted">没有可对照的要求</span> : <span className="flex min-w-0 items-center gap-2.5">
+                        <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-pill bg-surface-muted" aria-hidden="true">
                           <span className="block h-full rounded-pill bg-action" style={{ width: percent + "%" }} />
                         </span>
                         <span className="w-9 flex-none text-13 tabular-nums text-ink-secondary">{percent}%</span>
                       </span>}
                     </td>
-                    <td className="py-3.5 pl-4 pr-6 text-right align-top">
+                    <td className="py-3.5 pl-3 pr-6 text-right align-top">
                       <Button size="sm" variant="secondary" asChild><Link href={"/research/new?roleId=" + encodeURIComponent(id)}>开始准备</Link></Button>
                     </td>
                   </> : <td colSpan={5} className="py-3.5 pl-4 pr-6 align-top">
@@ -346,7 +368,7 @@ export default function RolesComparePage() {
                           <span className={cn("size-1.5 flex-none rounded-full", matched ? "bg-success" : "bg-ink-muted")} aria-hidden="true" />
                           {matched ? "经历有对应" : "背景暂未提及"}
                         </span>
-                        {!matched ? <Link className="flex-none text-action underline-offset-3 hover:underline" href={profileHref(id)}>补充背景</Link> : null}
+                        {!matched ? <Link className="flex-none text-action underline-offset-3 hover:underline" href={profileHref(id, returnTo)}>补充背景</Link> : null}
                       </p>
                       {details.length ? (
                         <p className="m-0 mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-12 leading-[1.5] text-ink-muted">

@@ -14,6 +14,7 @@ import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, prof
 import { stripRedundantDescription } from "../../lib/resume-import";
 
 import { normalizeTaskId } from "../../lib/task-session";
+import { safeReturnPath } from "../../lib/return-path";
 
 type Section = "work" | "projects" | "learning";
 /* existing 标明这个弹窗是编辑已有经历还是新增：新增时没有「原值」可比，
@@ -73,11 +74,15 @@ export default function ProfilePage({ searchParams }: {
   const preparationRole = typeof query.preparationRole === "string" ? normalizeTaskId(query.preparationRole) : null;
   const draftId = typeof query.preparationDraft === "string" ? normalizeTaskId(query.preparationDraft) : null;
   const comparisonRole = typeof query.comparisonRole === "string" ? normalizeTaskId(query.comparisonRole) : null;
+  /* 从岗位对比页过来时带的是 returnTo：回到对比页并且保留原来选中的那几个岗位，
+     否则用户补完背景回来，对比的是另一组岗位。 */
+  const returnTo = safeReturnPath(query.returnTo);
   const preparationHref = preparationRole ? "/research/new?" + new URLSearchParams({
     roleId: preparationRole,
     ...(draftId ? { draftId } : {}),
   }) : null;
-  const returnHref = preparationHref ?? (comparisonRole ? "/roles/" + comparisonRole : null);
+  const returnHref = preparationHref ?? returnTo ?? (comparisonRole ? "/roles/" + comparisonRole : null);
+  const returnLabel = preparationHref ? "返回开始准备" : returnTo ? "返回岗位对比" : "返回岗位对照";
   const router = useRouter();
 
   const [snapshot, setSnapshot] = useState<{ revision: number; content: PersonalProfile; updatedAt?: string } | null>(null);
@@ -223,7 +228,7 @@ export default function ProfilePage({ searchParams }: {
               danger: true,
             })) router.push(returnHref);
           })();
-        }}>{preparationHref ? "返回开始准备" : "返回岗位对照"}</Link> : null}
+        }}>{returnLabel}</Link> : null}
         title="我的背景"
         note="系统对照岗位要求时引用的经历都在这里；先补齐基本信息，再补充工作、项目或教育经历。"
         actions={<>

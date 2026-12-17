@@ -22,7 +22,11 @@ const FIELD_LABEL = "block min-w-0 text-15 leading-(--line-body) text-ink";
    the hit area, and the chosen one carries the accent so the current setting
    can be read at a glance. */
 const RADIO_GROUP = "m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-9 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:rounded-control [&_label]:border [&_label]:border-line-strong [&_label]:bg-paper [&_label]:px-3.5 [&_label]:text-15 [&_label]:transition-colors [&_label]:hover:border-action/50 [&_label]:has-checked:border-action [&_label]:has-checked:bg-action-tint [&_label]:has-checked:font-(--weight-control) [&_label]:has-checked:text-action-text max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:sr-only";
-const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col gap-0.5 border-0 p-0 [&_label]:inline-flex [&_label]:min-h-10 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2.5 [&_label]:text-15 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
+/* 同一组里的选项必须挨在一起：每个选项 min-h-10 撑开成一整行，再叠上
+   [&>*+*]:border-t 的分隔线，三个复选框看起来像三组彼此独立的设置，
+   「任务提醒」这个组名也就悬在中间不知道属于谁。
+   这里把选项收成紧凑的行，组内用很小的间距，组与组之间靠分隔线区分。 */
+const CHECKBOX_GROUP = "m-0 flex min-w-0 flex-col border-0 p-0 [&_label]:flex [&_label]:w-fit [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2.5 [&_label]:py-1.5 [&_label]:text-15 max-[720px]:[&_label]:min-h-(--touch-min) [&_input]:size-[18px] [&_input]:m-0 [&_input]:accent-action";
 const SELECT = "h-(--control-h) w-full max-w-[400px] rounded-control border border-line-strong bg-paper px-3 text-14 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25 disabled:bg-surface-row disabled:text-ink-muted max-[720px]:h-(--touch-min)";
 
 /* /settings is the preferences page itself. Privacy and account are separate

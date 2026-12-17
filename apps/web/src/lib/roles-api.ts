@@ -40,6 +40,14 @@ export type SaveRoleInput = Omit<RoleRecord, "revision" | "content_sha256" | "cr
 
 export type ParsedRole = { title: string; company: string | null; location: string | null; description: string };
 
+/* 打开编辑抽屉什么都不改就点「保存岗位」，原来会真的发一次写请求并提示「岗位已保存」。
+   用户没改任何东西却被告知保存成功，还会把岗位的更新时间改掉。
+   新建岗位不走这条判断：那时「没有改动」只是还没填，拦下来反而挡住正常的填写提示。 */
+export function roleDraftSaveHint(original: string, draft: unknown, isNew: boolean): string {
+  if (isNew) return "";
+  return JSON.stringify(draft) === original ? "还没有改动，改完再保存。" : "";
+}
+
 export type JobIntentEvidence = {
   section: "basics" | "work" | "projects" | "learning";
   title: string;

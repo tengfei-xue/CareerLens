@@ -15,7 +15,7 @@ import { Callout, EmptyState, ErrorNotice, LoadingRegion } from "../../component
 import { SegmentedGroup, segmentedItemClass, tabBarGroupClass, tabBarItemClass } from "../../components/ui/segmented";
 import { ListRow, RowActions } from "../../components/ui/list-row";
 import { readRoles, deleteRole, type RoleSnapshot } from "../../lib/roles";
-import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
+import { fetchJobIntent, fetchRole, fetchRoles, parseRoleUrl, RoleApiError, roleDraftSaveHint, saveRole as saveRoleApi, type JobIntentSuggestion, roleDiscoverySourceName, type RoleRecord } from "../../lib/roles-api";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile, type ProfileSnapshot } from "../../lib/profile-api";
 import { joinPreference, splitPreference, togglePreference } from "../../lib/job-preference";
 import { retryAfterSessionRace } from "../../lib/session-retry";
@@ -202,8 +202,11 @@ function RolesWorkspace() {
     return list.filter((role) => role.title.toLocaleLowerCase().includes(needle) || (role.company ?? "").toLocaleLowerCase().includes(needle));
   }, [roles, query]);
 
+  const saveHint = draft ? roleDraftSaveHint(initialDraft.current, draft, draft.revision === 0) : "";
+
   async function save() {
     if (!draft || busy.current) return;
+    if (saveHint) return;
     if (!draft.title.trim() || !draft.text.trim()) {
       setError("请填写岗位名称和岗位要求。");
       return;
@@ -630,7 +633,7 @@ function RolesWorkspace() {
         )}
       </div>
 
-      <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加心仪岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><Button variant="secondary" type="button" disabled={saving || parsing} onClick={closeDraft}>取消</Button><Button type="button" disabled={saving || parsing || conflict || !manual} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</Button></>}>
+      <SideDrawer open={Boolean(draft)} title={draft?.revision ? "编辑岗位" : draft?.legacyId ? "导入岗位草稿" : "添加心仪岗位"} caption="确认岗位信息后保存到当前工作区" onClose={closeDraft} labelledBy="role-drawer-title" footer={<><Button variant="secondary" type="button" disabled={saving || parsing} onClick={closeDraft}>取消</Button>{saveHint ? <span className="text-12 text-ink-secondary" role="status">{saveHint}</span> : null}<Button type="button" disabled={saving || parsing || conflict || !manual || Boolean(saveHint)} onClick={() => void save()}>{saving ? "正在保存…" : "保存岗位"}</Button></>}>
         {draft ? <div className="flex flex-col gap-4">
           <div role="status">{parsing ? "正在读取招聘页面，请稍候…" : parseNotice}</div>
           <fieldset disabled={saving || parsing} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">

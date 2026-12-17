@@ -16,7 +16,7 @@ const quietLink = "inline-flex min-h-7 items-center text-14 text-action-text no-
 
 function primaryAction(row: OverviewTask): { href: string; label: string } {
   const href = `/research/${row.task_id}`;
-  if (row.pending_action === "review_questions") return { href: `${href}/plan`, label: "补充信息" };
+  if (row.pending_action === "review_questions") return { href: `${href}/plan`, label: "确认方案并补充" };
   if (row.pending_action === "questions") return { href, label: "补充信息" };
   if (row.pending_action === "confirmation") return { href: `${href}/plan`, label: "确认并开始" };
   if (row.report_available && (row.status === "succeeded" || row.status === "partial")) {
@@ -43,7 +43,7 @@ function dayText(value: string): string {
 
 function pendingLabel(row: OverviewTask): string {
   if (row.pending_action === "confirmation") return "待确认";
-  if (row.pending_action === "review_questions") return "待核对";
+  if (row.pending_action === "review_questions") return "待确认并补充";
   return "待补充";
 }
 
@@ -51,14 +51,16 @@ function pendingLabel(row: OverviewTask): string {
    这里把卡在哪一步、要做什么写清楚。 */
 function waitingNote(row: OverviewTask): string {
   if (row.pending_action === "confirmation") return "准备方案已经生成，等你确认后才会开始分析。确认前可以先调整方案。";
-  if (row.pending_action === "review_questions") return "系统根据你的回答整理了几项补充内容，等你核对后继续。";
+  /* 方案还没确认时也会有未答的追问；这时只说「整理了几项补充内容，等你核对」
+     与实际要做的两件事不符，用户点进去才发现还要确认方案。 */
+  if (row.pending_action === "review_questions") return "准备方案已经生成，还有几道关于你经历的追问没回答；确认方案并答完才会开始分析。";
   if (row.pending_action === "questions") return "还有几道关于你经历的追问没回答，答完才能继续分析。";
   return "这项准备还缺一些信息，补齐后继续。";
 }
 
 function waitingActionLabel(row: OverviewTask): string {
   if (row.pending_action === "confirmation") return "确认后开始";
-  if (row.pending_action === "review_questions") return "核对补充内容";
+  if (row.pending_action === "review_questions") return "确认方案并补充";
   return "补充信息";
 }
 

@@ -22,8 +22,10 @@ const positionView: Record<string, { label: string; tone: StatusTone }> = {
   direct_practice_claim: { label: "实践匹配", tone: "green" },
   learning_only: { label: "仅有学习记录", tone: "amber" },
   learning_or_exposure_only: { label: "仅有学习记录", tone: "amber" },
-  evidence_gap: { label: "暂无证据", tone: "red" },
-  no_relevant_fact: { label: "暂无证据", tone: "red" },
+  /* 「暂无证据」说的是材料没写到，不是用户不满足；正文也明确写了不能据此判断能力。
+     红色在本产品里只留给失败和冲突，这里用中性色，否则和文案自相矛盾。 */
+  evidence_gap: { label: "暂无证据", tone: "gray" },
+  no_relevant_fact: { label: "暂无证据", tone: "gray" },
   requirement_ambiguous: { label: "要求不明确", tone: "gray" },
   unclear_user_claim: { label: "需要你确认", tone: "amber" },
   conflicting_evidence: { label: "材料冲突", tone: "red" },
@@ -244,7 +246,9 @@ export default function DiagnosticSessionPage() {
             {assessment ? <div className="mt-3 grid gap-1.5">
               <p className="m-0 flex flex-wrap items-baseline gap-x-3 text-13 text-ink">
                 <strong className="font-(--weight-control)">{relations[assessment.relation] ?? assessment.relation}</strong>
-                <span className="text-12 text-ink-muted">支持程度 {supportLabels[assessment.support_level] ?? assessment.support_level}</span>
+                {/* 「材料不足」「无材料」是现有材料能支持到什么程度，不是用户的能力水平，
+                    原先写作「支持程度 材料不足」读起来像在说人不够。 */}
+                <span className="text-12 text-ink-muted">现有材料 {supportLabels[assessment.support_level] ?? assessment.support_level}</span>
               </p>
               <p className={PROSE}>{plainText(assessment.explanation)}</p>
               {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li id={eid} key={eid}>{fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : null}

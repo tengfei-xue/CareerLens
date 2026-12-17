@@ -415,7 +415,9 @@ export default function MemoryPage() {
                   const rows = facts.filter((item) => item.provenance_kind === group.kind);
                   if (!rows.length) return null;
                   return <div key={group.kind} className="min-w-0">
-                    <h3 className="m-0 pb-1 text-12 font-(--weight-control) text-ink-muted">{group.label}</h3>
+                    {/* 分组名原来比它标注的条目标题还弱（13px 灰 vs 16px 深色），读起来像一条附注而不是分组。
+                        提到 16px/600，靠字重和灰度与条目标题区分，不再靠更小的字号。 */}
+                    <h3 className="m-0 pb-1 text-14 font-(--weight-section) text-ink-secondary">{group.label}</h3>
                     {rows.map((item) => {
                   const state = factState(item);
                   return (

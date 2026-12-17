@@ -247,7 +247,11 @@ export default function ProfilePage({ searchParams }: {
           /> : null}
           {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取个人背景…" /></Surface> : null}
           {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
-            <h2 id="profile-experiences" className="sr-only">工作、项目与教育经历</h2>
+            {/* 这一个标题原先是 sr-only：屏读能听到「工作、项目与教育经历」这一层，
+                视觉上却直接看到三个同字号的子标题，没有「这三块是一组」的信号。
+                字号体系是 13/16/18/22/30 五档，类名与实际字号不是一一对应（text-16/17/18 都是 18px），
+                所以这里按实际档位选：22 / 18 / 16 三层递减。 */}
+            <h2 id="profile-experiences" className="m-0 pb-4 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.012em]">工作、项目与教育经历</h2>
             <div className="flex min-w-0 flex-col">
               {sections.map((group) => {
                 const list = draft?.[group.id] ?? [];

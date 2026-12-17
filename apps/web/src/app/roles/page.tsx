@@ -575,10 +575,12 @@ function RolesWorkspace() {
         ) : (
           <div className="grid min-w-0 items-start gap-y-6">
           <Surface aria-label="我的岗位" className="flex flex-col">
-            {/* 搜索框原先右对齐，720px 宽的输入框左边空出 216px；搜索是列表的唯一过滤入口，
-                应当从左边缘起、占满整行，而不是被推到一个角落里。 */}
-            {roles?.length ? <div className="flex pb-3">
-              <SearchInput fluid value={query} onChange={rememberQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />
+            {/* 搜索是这份列表唯一的过滤入口，必须从行的左边缘起：原先右对齐时输入框左边空出
+                一大片，用户第一眼看到的是空白而不是能用的控件。宽度回到常规的 280px，
+                右边只在筛选生效时给出命中数量，避免和页签上的总数重复。 */}
+            {roles?.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
+              <SearchInput value={query} onChange={rememberQuery} placeholder="搜索岗位或公司" label="搜索岗位或公司" />
+              {query.trim() ? <span className="text-12 tabular-nums text-ink-muted" role="status" aria-live="polite">筛选出 {visible.length} 个，共 {roles.length} 个</span> : null}
             </div> : null}
             <div className="flex min-w-0 flex-col">
             {loading ? <LoadingRegion label="正在读取工作区岗位…" /> : null}

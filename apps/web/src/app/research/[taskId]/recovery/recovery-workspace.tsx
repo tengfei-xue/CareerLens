@@ -81,8 +81,10 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
     {statusError ? <ErrorNotice title="状态读取没有完成">{statusError}</ErrorNotice> : null}
     {busy && !status ? <LoadingRegion label="正在读取任务与方案…" /> : null}
     {status ? <>
-      <Panel title="本次准备" caption={statusError ? "上次成功读取的内容" : "保留原任务、已保存的进度和执行记录"} className="flex flex-1 flex-col">
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
+      {/* 这块面板按内容高度收缩：外层 FLOW 是 flex-1，之前这里再叠一层 flex-1
+          会把白面撑到页面底部，内容只有六行时底部留出 130px 空白。 */}
+      <Panel title="本次准备" caption={statusError ? "上次成功读取的内容" : "保留原任务、已保存的进度和执行记录"}>
+        <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3"><StatusLabel value={status.status} /><strong className="min-w-0 text-14 font-(--weight-section) [overflow-wrap:anywhere]">{status.goal}</strong></div>
           <TaskNotice status={status} retryHint="inline" />
           <RetryFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />

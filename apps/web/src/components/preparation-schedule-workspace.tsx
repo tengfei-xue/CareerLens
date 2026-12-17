@@ -31,6 +31,9 @@ const scheduleTabs = [
 ] as const;
 type ScheduleTab = (typeof scheduleTabs)[number]["value"];
 const viewAnchors: Record<string, string> = { pending: "schedule-backlog", future: "schedule-later", all: "schedule-backlog" };
+/* 抽屉和弹窗里的字段标签统一用这一套。同一个表单里原来「通常方便的日子」是
+   13px 次要色，其余字段标签却是继承来的 16px 主色，看起来像两种东西。 */
+const FIELD_LABEL = "text-12 text-ink-secondary";
 const weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const statuses = {
   suggested: "系统建议",
@@ -212,6 +215,12 @@ export default function PreparationScheduleWorkspace() {
       return () => window.clearTimeout(timer);
     }
   }, [requestedView, requestedDate, plan?.today]);
+  /* 预览结果排在时间表单的下方，点完「预览安排」后画面不动、按钮只是换了个名字，
+     用户不知道结果出没出来。预览一出现就把抽屉滚到预览区。 */
+  useEffect(() => {
+    if (!preview) return;
+    document.getElementById("schedule-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [preview]);
   function selectTab(value: ScheduleTab) {
     setTab(value);
     const url = new URL(window.location.href);
@@ -1221,7 +1230,7 @@ export default function PreparationScheduleWorkspace() {
               ] as const
             ).map(([key, label]) => (
               <label className="flex flex-col gap-1 min-w-0" key={key}>
-                <span>{label}</span>
+                <span className={FIELD_LABEL}>{label}</span>
                 <input
                   className="w-full min-w-0 min-h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
                   type="date"
@@ -1242,7 +1251,7 @@ export default function PreparationScheduleWorkspace() {
               ] as const
             ).map(([key, label, max]) => (
               <label className="flex flex-col gap-1 min-w-0" key={key}>
-                <span>{label}</span>
+                <span className={FIELD_LABEL}>{label}</span>
                 <input
                   className="w-full min-w-0 min-h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
                   type="number"
@@ -1268,7 +1277,7 @@ export default function PreparationScheduleWorkspace() {
               />
             </fieldset>
             <label className="flex flex-col gap-1 min-w-0">
-              <span>计划时区</span>
+              <span className={FIELD_LABEL}>计划时区</span>
               <select
                 className="w-full min-w-0 min-h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
                 value={availability.timezone}
@@ -1289,7 +1298,7 @@ export default function PreparationScheduleWorkspace() {
           </div>
         ) : null}
         {preview ? (
-          <section className="mt-6 rounded-card bg-surface-muted p-5 text-14 leading-[1.7]">
+          <section id="schedule-preview" className="mt-6 scroll-mt-4 rounded-card bg-surface-muted p-5 text-14 leading-[1.7]">
             <h3 className="mt-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">安排预览</h3>
             {preview.role_focus && currentRoleContext ? (
               <p className="text-12 text-ink-muted">
@@ -1307,12 +1316,14 @@ export default function PreparationScheduleWorkspace() {
             <ul className="list-none p-0">
               {preview.changes.map((change) => (
                 <li key={change.item_id} className="grid gap-2 py-3 border-b border-line-quiet">
-                  <div className="flex min-w-0 items-baseline justify-between gap-x-4">
-                    <strong className="min-w-0 font-medium [overflow-wrap:anywhere]">{(() => { const target = preview.items.find((i) => i.id === change.item_id); return target ? practiceLine(target) : ""; })()}</strong>
-                    <span className="flex-none text-12 tabular-nums text-ink-secondary">
+                  {/* 标题和日期原来是左右两端对齐：标题一换行，日期就孤零零挂在右上角，
+                      读起来像是悬空的标签而不是这一行的一部分。改成日期紧跟标题之后。 */}
+                  <p className="m-0 min-w-0">
+                    <strong className="font-medium [overflow-wrap:anywhere]">{(() => { const target = preview.items.find((i) => i.id === change.item_id); return target ? practiceLine(target) : ""; })()}</strong>
+                    <span className="ml-2 whitespace-nowrap text-12 tabular-nums text-ink-secondary">
                       {changeDateLabel(change)}
                     </span>
-                  </div>
+                  </p>
                   {preview.items.some((i) => i.id === change.item_id && practiceDetail(i)) ? (
                     <p className="m-0 line-clamp-2 text-12 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">
                       {(() => { const target = preview.items.find((i) => i.id === change.item_id); return target ? practiceDetail(target).split("\n")[0]! : ""; })()}
@@ -1389,11 +1400,11 @@ export default function PreparationScheduleWorkspace() {
               </div>
             ) : null}
             <label className="flex flex-col gap-1 min-w-0">
-              <span id="schedule-action-label">练习内容</span>
+              <span id="schedule-action-label" className={FIELD_LABEL}>练习内容</span>
               <textarea aria-labelledby="schedule-action-label" className="w-full min-w-0 min-h-[110px] rounded-control border border-line-strong bg-paper px-2 py-2 text-13 leading-normal text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
             </label>
             <label className="flex flex-col gap-1 min-w-0">
-              <span>预计投入（分钟）</span>
+              <span className={FIELD_LABEL}>预计投入（分钟）</span>
               <input
                 className="w-full min-w-0 min-h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25"
                 type="number"
@@ -1409,11 +1420,11 @@ export default function PreparationScheduleWorkspace() {
               />
             </label>
             <label className="flex flex-col gap-1 min-w-0">
-              <span>日期（可留空）</span>
+              <span className={FIELD_LABEL}>日期（可留空）</span>
               <input className="w-full min-w-0 min-h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" type="date" value={editing.scheduled_date} onChange={(e) => setEditing({ ...editing, scheduled_date: e.target.value })} onInput={(e) => setEditing({ ...editing, scheduled_date: e.currentTarget.value })} onBlur={(e) => { if (e.currentTarget.value !== editing.scheduled_date) setEditing({ ...editing, scheduled_date: e.currentTarget.value }); }} />
             </label>
             <label className="flex flex-col gap-1 min-w-0">
-              <span id="schedule-priority-label">优先级</span>
+              <span id="schedule-priority-label" className={FIELD_LABEL}>优先级</span>
               <select aria-labelledby="schedule-priority-label" className="w-full min-w-0 min-h-(--control-h) rounded-control border border-line-strong bg-paper px-2 text-13 text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" value={editing.priority} onChange={(e) => setEditing({ ...editing, priority: Number(e.target.value) })}>
                 <option value={1}>优先</option>
                 <option value={2}>常规</option>
@@ -1456,7 +1467,7 @@ export default function PreparationScheduleWorkspace() {
       >
         <p>{finishing ? practiceLine(finishing) : ""}</p>
         <label className="flex flex-col gap-1 min-w-0">
-          <span id="schedule-reflection-label">练习收获或复盘（选填）</span>
+          <span id="schedule-reflection-label" className={FIELD_LABEL}>练习收获或复盘（选填）</span>
           <textarea aria-labelledby="schedule-reflection-label" className="w-full min-w-0 min-h-28 rounded-control border border-line-strong bg-paper px-2 py-2 text-13 leading-normal text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         {error ? (

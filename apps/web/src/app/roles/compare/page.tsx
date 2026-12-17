@@ -24,7 +24,7 @@ const MAX_COMPARE = 3;
 /* 岗位多到一行放不下时才出现搜索，避免小工作区多一个用不上的输入框。 */
 const SEARCH_AFTER = 8;
 
-type Failure = "profile" | "role" | "service";
+type Failure = "profile" | "role" | "slow" | "service";
 type DetailFilter = "all" | "missing";
 
 /* has-checked: 编译成 :has(:checked)，只匹配原生 <input>；CheckboxRow 用的是 Radix 的
@@ -66,7 +66,16 @@ function profileHref(roleId: string): string {
 
 function failureText(failure: Failure): string {
   if (failure === "role") return "岗位已归档或不可用";
+  if (failure === "slow") return "对照结果响应太慢，服务器还在计算";
   return "对照数据没有取回";
+}
+
+/* 读超时不是数据丢了，是服务器还没算完：两类失败给用户的下一步不一样，
+   说成「没有取回」会让用户以为这个岗位对照不了。 */
+function isTimeout(cause: unknown): boolean {
+  const name = cause instanceof Error ? cause.name : "";
+  return name === "TimeoutError"
+    || (name === "AbortError" && /timed?\s*out/i.test(cause instanceof Error ? cause.message : ""));
 }
 
 export default function RolesComparePage() {
@@ -115,6 +124,7 @@ export default function RolesComparePage() {
     } catch (cause) {
       const failure: Failure = cause instanceof RoleApiError && cause.code === "PROFILE_NOT_FOUND" ? "profile"
         : cause instanceof RoleApiError && cause.status === 404 ? "role"
+        : isTimeout(cause) ? "slow"
         : "service";
       setFailures((current) => ({ ...current, [id]: failure }));
     } finally {
@@ -322,14 +332,21 @@ export default function RolesComparePage() {
                     <span className="text-12 leading-[1.55] tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
                     <div className="min-w-0">
                       <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.text}</p>
-                      <p className="m-0 mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 leading-[1.5]">
+                      {/* 状态、补充入口、说明原来挤在同一个 flex-wrap 里：说明短时和状态同排，
+                          说明长时换到下一行，同一个列表里出现两种位置。拆成两行固定结构后，
+                          每条要求的状态都在同一位置。 */}
+                      <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-12 leading-[1.5]">
                         <span className="inline-flex flex-none items-center gap-1.5 text-ink-secondary">
                           <span className={cn("size-1.5 flex-none rounded-full", matched ? "bg-success" : "bg-ink-muted")} aria-hidden="true" />
                           {matched ? "经历有对应" : "背景暂未提及"}
                         </span>
-                        {details.map((detail) => <span className="text-ink-muted" key={detail}>{detail}</span>)}
                         {!matched ? <Link className="flex-none text-action underline-offset-3 hover:underline" href={profileHref(id)}>补充背景</Link> : null}
                       </p>
+                      {details.length ? (
+                        <p className="m-0 mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-12 leading-[1.5] text-ink-muted">
+                          {details.map((detail) => <span key={detail}>{detail}</span>)}
+                        </p>
+                      ) : null}
                     </div>
                   </li>;
                 })}

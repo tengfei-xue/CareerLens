@@ -14,8 +14,6 @@ const SOURCE_TRIGGER = "inline-flex min-h-7 cursor-pointer items-center border-0
 type SourceDrawerState = {
   roleId: string;
   sourceLine: number | null;
-  sourceText: string | null;
-  requirementText: string | null;
 };
 
 export default function RolePreparationPage() {
@@ -116,16 +114,23 @@ export default function RolePreparationPage() {
     <PageHeader eyebrow={<span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2">
       {role && selectableRoles.length > 1 ? <label className="flex items-center gap-2 text-12 text-ink-muted">
         <span>切换岗位</span>
-        <select
-          className="h-(--control-h-sm) max-w-[22rem] truncate rounded-control bg-surface-muted px-2 text-13 text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25"
-          aria-label="切换目标岗位"
-          value={role.id}
-          onChange={(event) => router.push("/roles/" + encodeURIComponent(event.target.value))}
-        >
-          {selectableRoles.map((item) => <option key={item.id} value={item.id}>
-            {[item.title, item.company].filter(Boolean).join(" · ")}
-          </option>)}
-        </select>
+        {/* 原来是一个没有边框的灰底下拉，和页面的灰底几乎分不开，看着像一行说明文字而不是能点的控件。
+            控件要有自己的边界和箭头。 */}
+        <span className="relative inline-flex items-center">
+          <select
+            className="h-(--control-h-sm) max-w-[22rem] cursor-pointer appearance-none truncate rounded-control border border-line-strong bg-paper pr-7 pl-2 text-13 text-ink transition-[color,box-shadow] outline-none hover:border-action focus-visible:border-action focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25"
+            aria-label="切换目标岗位"
+            value={role.id}
+            onChange={(event) => router.push("/roles/" + encodeURIComponent(event.target.value))}
+          >
+            {selectableRoles.map((item) => <option key={item.id} value={item.id}>
+              {[item.title, item.company].filter(Boolean).join(" · ")}
+            </option>)}
+          </select>
+          <svg className="pointer-events-none absolute right-2 size-3.5 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
       </label> : null}
     </span>} title={role?.title ?? "目标岗位"}
       stats={role && comparison ? [
@@ -152,7 +157,7 @@ export default function RolePreparationPage() {
        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,264px)] gap-6 max-lg:grid-cols-1">
          <Panel className="flex flex-1 flex-col" title="岗位要求与你的经历"
           headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
-            <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null, sourceText: null, requirementText: null })}>查看岗位原文</button>
+            <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null })}>查看岗位原文</button>
           </div>}>
          {comparison.requirements.length ? <section className="mt-1 flex min-w-0 flex-1 flex-col" aria-label="岗位要求与简历经历逐项对照">
           {comparison.requirements.map((item) => {
@@ -178,6 +183,11 @@ export default function RolePreparationPage() {
                   <p className="m-0 flex-1 text-15 leading-[1.6] whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">{item.text}</p>
                 </div>
                 {priority ? <div className="mt-1.5 text-12 text-ink-muted">{priority}</div> : null}
+                {/* 系统把原文拆成了逐条要求，用户会想确认“这条是原文里的话吗”。
+                    原来只能打开完整原文自己找；这里直接定位到那一行。 */}
+                {item.source_line ? <div className="mt-1.5 text-12">
+                  <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: item.source_line ?? null })}>看原文第 {item.source_line} 行</button>
+                </div> : null}
               </div>
               <div className="grid min-w-0 gap-1.5 self-start [overflow-wrap:anywhere]">
                 {statusLabel ? <div className="flex items-center gap-2">
@@ -237,8 +247,6 @@ export default function RolePreparationPage() {
         open={drawerOpen}
         role={role}
         selectedLine={sourceDrawer?.sourceLine ?? null}
-        selectedSourceText={sourceDrawer?.sourceText ?? null}
-        requirementText={sourceDrawer?.requirementText ?? null}
         onClose={() => setSourceDrawer(null)}
       />
     </div> : null}
@@ -296,12 +304,11 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
   const GRID = "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,264px)] gap-x-8 max-md:grid-cols-1 max-md:gap-x-0";
   const RIGHT = "col-start-2 max-md:col-start-1";
   return <div className="mt-2 min-w-0 text-13">
-    {decision.status ? <div className={GRID}>
-      <div className={RIGHT + " rounded-control bg-surface-row px-3 py-2 [overflow-wrap:anywhere]"}>
-        <strong>{DECISION_LABELS[decision.status]}</strong>
-        {decision.detail ? <p className="mt-1 mb-2 whitespace-pre-wrap">{decision.detail}</p> : null}
-      </div>
-    </div> : decision.revision > 0 ? <div className={GRID}><p className={RIGHT + " mt-0 mb-2 text-ink-secondary"}>岗位或个人背景已更新，请重新确认。</p></div> : null}
+    {/* 结论已经在上方状态行里写明（“你标记为暂不确定”）。这里原来又把标签重写一遍，
+        同一件事在一行里出现两次；只有用户自己写的说明才值得单独占一块。 */}
+    {decision.status ? (decision.detail ? <div className={GRID}>
+      <p className={RIGHT + " m-0 mb-1 rounded-control bg-surface-row px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]"}>{decision.detail}</p>
+    </div> : null) : decision.revision > 0 ? <div className={GRID}><p className={RIGHT + " mt-0 mb-2 text-ink-secondary"}>岗位或个人背景已更新，请重新确认。</p></div> : null}
     <details className="mt-1 rounded-control open:bg-surface-row" ref={details}>
       <summary className={GRID + " cursor-pointer list-none [&::-webkit-details-marker]:hidden"}>
         <span className={RIGHT + " inline-flex min-h-7 w-fit items-center text-12 text-action max-md:min-h-(--touch-min)"}>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</span>
@@ -331,7 +338,8 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
         </Button>
       </form>
     </details>
-    {notice === "saved" ? <p className="mt-1 mb-0 text-ink-secondary" role="status">已保存</p> : null}
+    {/* 保存反馈要和刚操作的那个入口放在一起；原来落在左列最下面，看着像另一条要求的内容。 */}
+    {notice === "saved" ? <div className={GRID}><p className={RIGHT + " mt-1 mb-0 text-12 text-ink-secondary"} role="status">已保存</p></div> : null}
     {notice === "retry" ? <p className="mt-1 mb-0 text-ink-secondary" role="alert">暂时无法确认保存结果，请重试。</p> : null}
     {notice === "refresh" || notice === "conflict" ? <div className="mt-1 text-ink-secondary" role="alert">
       <p className="m-0 mb-1">{notice === "refresh" ? "已保存，请重新读取查看结果。" : "岗位、个人背景或记录已更新，请重新读取后再确认。"}</p>
@@ -344,14 +352,17 @@ function formatSourceTime(value: string): string {
   return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requirementText, onClose }: {
+function RoleSourceDrawer({ open, role, selectedLine, onClose }: {
   open: boolean;
   role: RoleRecord;
   selectedLine: number | null;
-  selectedSourceText: string | null;
-  requirementText: string | null;
   onClose: () => void;
 }) {
+  const highlighted = useRef<HTMLLIElement>(null);
+  /* 打开抽屉时把高亮的那一行滚进视野：定位了却停在第一行，等于没定位。 */
+  useEffect(() => {
+    if (open && selectedLine) highlighted.current?.scrollIntoView({ block: "center" });
+  }, [open, selectedLine]);
   const sourceLines = roleSourceLines(role.description);
   const meta: Array<[string, string]> = [
     ["岗位", role.title],
@@ -378,16 +389,11 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
         <dt className="text-12 whitespace-normal text-ink-muted [overflow-wrap:anywhere]">{label}</dt><dd className="m-0 text-12 text-ink-secondary [overflow-wrap:anywhere]">{value}</dd>
       </div>)}
     </dl>
-    {selectedLine && selectedSourceText ? <section className="[overflow-wrap:anywhere]" aria-label="当前岗位要求原文">
-      <h3 className="m-0 mb-2 text-ink text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">当前定位</h3>
-      <p className="m-0 mb-3 leading-[1.6] text-ink-secondary">{requirementText}</p>
-      <ol className="m-0 grid gap-2 list-none p-0" start={selectedLine}>
-        <li className="grid grid-cols-[86px_minmax(0,1fr)] gap-2 rounded-control bg-action-tint px-2 py-2" data-source-line={selectedLine}>
-          <span className="text-12 text-ink-secondary">原文第 {selectedLine} 行</span>
-          <pre className="m-0 font-[inherit] text-13 leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{selectedSourceText}</pre>
-        </li>
-      </ol>
-    </section> : null}
+    {/* 定位到这里之后，用户要的是“在原文里看到这一条”，不是把同一句话再抄一遍：
+        上方抄一次、下方完整原文里高亮一次，等于同一行出现两回。这里只留说明和原文里的高亮。 */}
+    {selectedLine ? <p className="m-0 mb-4 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">
+      已定位到原文第 {selectedLine} 行，下方高亮的那一行就是这条要求的出处。
+    </p> : null}
     <section className="mt-6 [overflow-wrap:anywhere]" aria-label="完整岗位原文">
       <h3 className="m-0 mb-2 text-ink text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]">完整岗位原文</h3>
       <ol className="m-0 grid gap-2 list-none p-0">
@@ -397,6 +403,7 @@ function RoleSourceDrawer({ open, role, selectedLine, selectedSourceText, requir
             className={"grid grid-cols-[86px_minmax(0,1fr)] gap-2 rounded-control px-2 py-2 " + (lineNumber === selectedLine ? "bg-action-tint" : "")}
             data-source-line={lineNumber}
             key={lineNumber}
+            ref={lineNumber === selectedLine ? highlighted : undefined}
           >
             <span className="text-12 text-ink-secondary">第 {lineNumber} 行</span>
             <pre className="m-0 font-[inherit] text-13 leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere]">{line}</pre>

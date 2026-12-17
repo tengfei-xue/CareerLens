@@ -42,11 +42,18 @@ export function FilterSelect({ label, value, onChange, options }: {
   return (
     <>
       <label className="sr-only" htmlFor={id}>{label}</label>
-      <select id={id} className="h-(--control-h) min-h-(--control-h) w-auto px-2 rounded-control bg-surface-muted text-ink text-12 outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 max-md:text-16" value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => option.group
-          ? <optgroup key={option.value} label={option.group}><option value={option.value}>{option.label}</option></optgroup>
-          : <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
+      {/* 浏览器自带的箭头会压住文字：「全部分类」被裁成「全部分类▾」叠在一起。
+          改成自绘箭头并留出右侧空间，控件宽度跟着内容走。 */}
+      <span className="relative inline-flex items-center">
+        <select id={id} className="h-(--control-h) min-h-(--control-h) w-auto cursor-pointer appearance-none rounded-control border border-line-strong bg-paper pr-7 pl-2 text-12 text-ink transition-[color,box-shadow] outline-none hover:border-action focus-visible:border-action focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25 max-md:text-16" value={value} onChange={(event) => onChange(event.target.value)}>
+          {options.map((option) => option.group
+            ? <optgroup key={option.value} label={option.group}><option value={option.value}>{option.label}</option></optgroup>
+            : <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <svg className="pointer-events-none absolute right-2 size-3.5 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </span>
     </>
   );
 }

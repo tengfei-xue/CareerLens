@@ -220,6 +220,10 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
     const id = saveIds.current.get(item.url) ?? crypto.randomUUID(); saveIds.current.set(item.url, id);
     function markSaved(message: string) {
       saveIds.current.delete(item.url);
+      /* 预览抽屉里也能收藏：保存后抽屉里的那条不能还显示「收藏」。 */
+      setPreview((current) => current && current.item.url === item.url
+        ? { ...current, item: { ...current.item, saved: true } }
+        : current);
       const saveIn = (result: LearningResults): LearningResults => ({ ...result, items: result.items.map((candidate) =>
         candidate.url === item.url ? { ...candidate, saved: true } : candidate) });
       setResults((current) => current && saveIn(current));
@@ -375,7 +379,18 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
     </div> : null}
     <SideDrawer open={preview !== null} title="README 预览" caption={preview?.item.title}
       labelledBy="learning-preview-title" onClose={closePreview} wide
-      footer={preview ? <Button variant="secondary" asChild><a href={preview.item.url} target="_blank" rel="noopener noreferrer">打开原仓库</a></Button> : null}>
+      /* 读完 README 正是决定要不要收藏的时刻：原来必须关掉抽屉、回到那一行再点「收藏」。
+         出口放在读完之后，用户的下一步就在手边。 */
+      footer={preview ? <div className="flex w-full flex-wrap items-center justify-between gap-3">
+        <Button variant="secondary" asChild><a href={preview.item.url} target="_blank" rel="noopener noreferrer">打开原仓库</a></Button>
+        {preview.item.saved
+          ? <span className="text-13 text-ink-muted">已收藏</span>
+          : <Button type="button" disabled={saving !== null} onClick={() => void save(preview.item)}>
+              {saving === preview.item.url ? "正在收藏…" : "收藏这份资料"}
+            </Button>}
+      </div> : null}>
+      {/* 在抽屉里收藏时，页面上的保存提示被遮罩挡着，用户点了之后看不到结果。 */}
+      {notice ? <p className="m-0 mb-4 text-13 text-ink-secondary [overflow-wrap:anywhere]" role="status">{notice}</p> : null}
       {preview?.status === "loading" ? <LoadingRegion label="正在读取 README…" /> : null}
       {preview?.status === "error" ? <ErrorNotice actions={<Button variant="secondary" type="button" onClick={() => void showPreview(preview.item)}>重试预览</Button>}>{preview.message}</ErrorNotice> : null}
       {preview?.status === "ready" ? <article className="text-14 leading-[1.65] text-ink [overflow-wrap:anywhere] [&_h1]:mt-[1.4em] [&_h1]:mb-[.6em] [&_h1]:text-20 [&_h2]:mt-[1.4em] [&_h2]:mb-[.6em] [&_h2]:text-18 [&_h3]:mt-[1.4em] [&_h3]:mb-[.6em] [&_h3]:text-16 [&_h4]:mt-[1.4em] [&_h4]:mb-[.6em] [&_h4]:text-15 [&_h5]:mt-[1.4em] [&_h5]:mb-[.6em] [&_h5]:text-14 [&_h6]:mt-[1.4em] [&_h6]:mb-[.6em] [&_h6]:text-13 [&_:is(h1,h2,h3,h4,h5,h6)]:leading-[1.25] [&>:first-child]:mt-0 [&_:is(p,ul,ol,blockquote,pre,table)]:my-0 [&_:is(p,ul,ol,blockquote,pre,table)]:mb-[1em] [&_:is(ul,ol)]:ps-[1.6em] [&_img]:max-w-full [&_img]:h-auto [&_pre]:bg-surface-row [&_pre]:overflow-x-auto [&_pre]:p-3 [&_code]:text-12 [&_blockquote]:border-l-3 [&_blockquote]:border-line [&_blockquote]:ps-[1em] [&_table]:border-collapse [&_:is(th,td)]:border [&_:is(th,td)]:border-line [&_:is(th,td)]:px-3 [&_:is(th,td)]:py-1" aria-label="README 正文">

@@ -93,8 +93,10 @@ export function SelectField({ label, hint, error, id, children, className, ...re
         >
           {children}
         </select>
+        {/* 下拉箭头的方向本身就是提示：向右的尖角读起来像“进入下一页”，
+            用户不会意识到这是一个可以展开的选择框。 */}
         <svg className="pointer-events-none absolute top-1/2 right-2 size-4 -translate-y-1/2 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m9.5 6.5 5.5 5.5-5.5 5.5" />
+          <path d="m6 9 6 6 6-6" />
         </svg>
       </div>
     </FieldShell>

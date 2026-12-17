@@ -21,7 +21,7 @@ type Draft = { id: string; revision: number; title: string; url: string; categor
   tagsText: string; isLink: boolean; isFile: boolean; fileName: string | null; fileAvailable: boolean;
   sourceId: string | null; sourceVersionId: string | null };
 
-const TAG_FILTER_INPUT = "h-(--control-h) w-full min-w-0 rounded-control bg-surface-muted px-3 text-12 text-ink outline-none placeholder:text-ink-muted focus:bg-paper focus:ring-[3px] focus:ring-(--focus-ring-color)/25";
+const TAG_FILTER_INPUT = "h-(--control-h) w-full min-w-0 rounded-control border border-line-strong bg-paper px-3 text-12 text-ink transition-[color,box-shadow] outline-none placeholder:text-ink-muted hover:border-action focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25";
 const CONFLICT_LATEST_FIELD = "m-2 my-2 grid grid-cols-[100px_minmax(0,1fr)] gap-3 text-13 leading-normal [overflow-wrap:anywhere]";
 
 export default function SavedResourcesPage({ searchParams }: { searchParams: Promise<LearningSearchParams> }) {

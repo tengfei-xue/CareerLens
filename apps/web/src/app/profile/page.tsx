@@ -84,7 +84,6 @@ export default function ProfilePage({ searchParams }: {
   const [section, setSection] = useState<Section>("work");
   const [editor, setEditor] = useState<Editor | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -93,6 +92,9 @@ export default function ProfilePage({ searchParams }: {
   const { confirm, dialog: confirmDialog } = useConfirm();
   const busy = useRef(false);
   const saveIdentity = useRef<SaveIdentity | null>(null);
+  // 保存是串行的：连点两次修改时，后一次不能因为前一次还在飞就丢掉。
+  const snapshotRef = useRef(snapshot);
+  const pending = useRef<PersonalProfile | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,7 +103,8 @@ export default function ProfilePage({ searchParams }: {
     try {
       const result = await fetchProfile();
       const content = result.content ?? EMPTY_PROFILE;
-      setSnapshot({ revision: result.revision, content, updatedAt: result.created_at });
+      snapshotRef.current = { revision: result.revision, content, updatedAt: result.created_at };
+      setSnapshot(snapshotRef.current);
       setDraft(structuredClone(content));
       try {
         setChanges(await fetchProfileChanges());
@@ -127,47 +130,53 @@ export default function ProfilePage({ searchParams }: {
   function editEntry(entry: ProfileEntry | null, target: Section = section) {
     setSection(target);
     setEditor({ section: target, entry: entry ? { ...entry } : newEntry() });
-    setNotice(null);
   }
 
-  function saveEntry(value: ProfileEntry) {
+  // 弹窗里点「保存」就落库。原实现只写进草稿，用户还得再点一次页面顶部的
+  // 「保存个人背景」，而且按钮名字叫保存却没有保存。
+  async function saveEntry(value: ProfileEntry) {
     if (!draft) return;
     const list = draft[section];
     const exists = list.some((item) => item.id === value.id);
-    setDraft({ ...draft, [section]: exists ? list.map((item) => item.id === value.id ? value : item) : [value, ...list] });
+    const next = { ...draft, [section]: exists ? list.map((item) => item.id === value.id ? value : item) : [value, ...list] };
+    setDraft(next);
     setEditor(null);
+    await persist(next);
   }
 
   async function removeEntry(entry: ProfileEntry, target: Section = section) {
     if (!draft) return;
     const confirmed = await confirm({
       title: `删除「${entry.title || "这条经历"}」？`,
-      description: "删除后要点击「保存个人背景」才会真正生效。",
+      description: "删除后无法恢复。",
       confirmLabel: "删除",
       danger: true,
     });
     if (!confirmed) return;
-    setDraft({ ...draft, [target]: draft[target].filter((item) => item.id !== entry.id) });
-    setNotice("经历已从待保存内容中移除。");
+    const next = { ...draft, [target]: draft[target].filter((item) => item.id !== entry.id) };
+    setDraft(next);
+    await persist(next);
   }
 
   async function persist(content = draft, bubbleError = false) {
-    if (!content || !snapshot || busy.current) return;
+    if (!content) return;
+    if (busy.current) { pending.current = content; return; }
+    const base = snapshotRef.current;
+    if (!base) return;
     busy.current = true; setSaving(true);
     setError(null);
-    setNotice(null);
     try {
       const payload = JSON.stringify(content);
-      if (saveIdentity.current?.revision !== snapshot.revision || saveIdentity.current.payload !== payload) {
-        saveIdentity.current = { revision: snapshot.revision, payload, requestId: crypto.randomUUID() };
+      if (saveIdentity.current?.revision !== base.revision || saveIdentity.current.payload !== payload) {
+        saveIdentity.current = { revision: base.revision, payload, requestId: crypto.randomUUID() };
       }
-      const result = await saveProfile(snapshot.revision, content, saveIdentity.current.requestId, bubbleError);
+      const result = await saveProfile(base.revision, content, saveIdentity.current.requestId, bubbleError);
       saveIdentity.current = null;
       const savedContent = result.content ?? content;
-      setSnapshot({ revision: result.revision, content: savedContent, updatedAt: result.created_at });
+      snapshotRef.current = { revision: result.revision, content: savedContent, updatedAt: result.created_at };
+      setSnapshot(snapshotRef.current);
       setDraft(structuredClone(savedContent));
       setSavedNow(true);
-      setNotice("个人背景已保存。");
       try {
         setChanges(await fetchProfileChanges());
       } catch {
@@ -183,13 +192,18 @@ export default function ProfilePage({ searchParams }: {
     } finally {
       busy.current = false;
       setSaving(false);
+      const queued = pending.current;
+      pending.current = null;
+      if (queued) void persist(queued, bubbleError);
     }
   }
 
-  function saveBasics(value: PersonalProfile["basics"]) {
+  async function saveBasics(value: PersonalProfile["basics"]) {
     if (!draft) return;
-    setDraft({ ...draft, basics: value });
+    const next = { ...draft, basics: value };
+    setDraft(next);
     setEditor(null);
+    await persist(next);
   }
 
   return (
@@ -211,7 +225,7 @@ export default function ProfilePage({ searchParams }: {
         title="我的背景"
         note="系统对照岗位要求时引用的经历都在这里；先补齐基本信息，再补充工作、项目或教育经历。"
         actions={<>
-          {dirty || savedNow ? <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{dirty ? "有尚未保存的修改" : "已保存"}</span> : null}
+          {saving || dirty || savedNow ? <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{saving ? "正在保存…" : dirty ? "有尚未保存的修改" : "已保存"}</span> : null}
           <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={importBlockedReason} onClick={() => setImporting(true)}>
             <Icon name="download" size={16} /> 导入简历
           </Button>
@@ -229,9 +243,7 @@ export default function ProfilePage({ searchParams }: {
         }))) return;
         void load();
       })()}>重新载入</Button>}>{error}</ErrorNotice> : null}
-      {notice ? <p className="m-0 my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary" role="status">{notice}</p> : null}
-
-      <fieldset className="m-0 grid min-w-0 items-start gap-x-12 gap-y-8 border-0 p-0 pt-6 lg:grid-cols-[minmax(0,1fr)_300px]" disabled={saving}>
+      <fieldset className="m-0 grid min-w-0 items-start gap-x-12 gap-y-8 border-0 p-0 pt-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex min-w-0 flex-col gap-6">
           {/* 空态给一条明确的下一步：先写求职方向，再补一段经历。
               原来的橙色提示条只陈述缺什么，没有说该点哪里。 */}

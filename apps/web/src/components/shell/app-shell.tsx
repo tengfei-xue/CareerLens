@@ -113,6 +113,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return <AuthGate><AdminShell>{children}</AdminShell></AuthGate>;
 
+  /* 未登录时内容区整块换成登录入口，侧栏里那些入口点了也只会再回到这页。
+     这时把导航一起收起来，页面只留一件事：登录。 */
+  if (gate === "signed_out") return (
+    <main className="grid min-h-screen place-items-center bg-canvas px-6 py-16" id="workspace-content" tabIndex={-1}>
+      <div className="w-full max-w-[520px]">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-8 place-items-center rounded-[9px] bg-action text-12 font-semibold tracking-tight text-white" aria-hidden="true">CL</span>
+          <span className="text-14 font-(--weight-section) text-ink">CareerLens 面试准备</span>
+        </div>
+        <div className="mt-8"><SignedOutPanel /></div>
+      </div>
+    </main>
+  );
+
   return (
     <div className="min-h-screen md:grid md:grid-cols-[var(--rail-width)_minmax(0,1fr)] md:gap-0">
       <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action transition-[top] duration-120 focus:top-3" href="#workspace-content">
@@ -166,7 +180,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <PendingPlanNav.Provider value={setPendingPlanPath}>
               {gate === "signed_in" ? children
                 : gate === "checking" ? <p className="m-0 py-10 text-14 text-ink-secondary" role="status">正在确认登录状态…</p>
-                : gate === "signed_out" ? <SignedOutPanel />
                 : <GateErrorPanel onRetry={recheckGate} />}
             </PendingPlanNav.Provider>
           </div>

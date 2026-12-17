@@ -291,7 +291,7 @@ export default function RolesComparePage() {
                 const matched = comparison ? comparison.requirements.length - missing : 0;
                 return <tr className="border-b border-line-quiet last:border-b-0" key={id}>
                   <th scope="row" className="py-3.5 pl-6 pr-3 align-top font-normal">
-                    <Link className="text-15 leading-[1.4] font-(--weight-control) text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(id)}>{role?.title ?? "已不在列表中的岗位"}</Link>
+                    <Link className="inline-flex min-h-7 items-center text-15 leading-[1.4] font-(--weight-control) text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(id)}>{role?.title ?? "已不在列表中的岗位"}</Link>
                     <span className="mt-0.5 block text-12 text-ink-muted">{roleMeta(role)}</span>
                   </th>
                   {comparison ? <>
@@ -368,7 +368,7 @@ export default function RolesComparePage() {
                           <span className={cn("size-1.5 flex-none rounded-full", matched ? "bg-success" : "bg-ink-muted")} aria-hidden="true" />
                           {matched ? "经历有对应" : "背景暂未提及"}
                         </span>
-                        {!matched ? <Link className="flex-none text-action underline-offset-3 hover:underline" href={profileHref(id, returnTo)}>补充背景</Link> : null}
+                        {!matched ? <Link className="inline-flex min-h-7 flex-none items-center text-action-text underline-offset-3 hover:underline" href={profileHref(id, returnTo)}>补充背景</Link> : null}
                       </p>
                       {details.length ? (
                         <p className="m-0 mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-12 leading-[1.5] text-ink-muted">

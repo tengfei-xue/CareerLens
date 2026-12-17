@@ -1,5 +1,6 @@
 import { createElement, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { ResearchReport } from "./research-api.ts";
+import { experienceFollowupsAvailable } from "./experience-followups.ts";
 import { preparationOutputLabels, type PreparationReport, type PreparationReportItem } from "./preparation-report.ts";
 import type {
   InterviewExpressionKind,
@@ -17,7 +18,9 @@ const interviewExpressionLabels: Record<InterviewExpressionKind, string> = {
   behavioral_answer: "行为面试回答",
 };
 const REPORT_SUMMARY_LINE = "mt-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-13 text-ink-muted";
-const REPORT_SUMMARY_DOT = "text-line-strong";
+/* 分隔点只是排版符号，但它和两边的 13px 说明文字是同一行内容，
+   对比度要跟着正文走，不能用控件边界的颜色（3.33:1）。 */
+const REPORT_SUMMARY_DOT = "text-ink-muted";
 
 // 概览接口的目标是固定句式，页面上只留岗位名，避免同一句话铺两遍。
 function goalSubject(goal: string): string {
@@ -75,7 +78,7 @@ const EXPRESSION_CHEVRON = "flex-none text-14 leading-none text-action-text tran
 /* 原文和空状态都是这一条练习的上下文，用同一块浅底圈出来，
    不再和正文混成一片没有边界的灰字。 */
 const EXPRESSION_CONTEXT = "mt-2 min-w-0 rounded-control bg-surface-row px-4 py-3 text-13 leading-[1.6] text-ink-secondary";
-const EXPRESSION_FOLD = "mt-2 min-w-0 [&>summary]:flex [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
+const EXPRESSION_FOLD = "mt-2 min-w-0 [&>summary]:flex [&>summary]:min-h-7 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
 const EXPRESSION_FOLD_CHEVRON = "flex-none text-12 leading-none transition-transform";
 const EXPRESSION_CAPTION = "mt-1.5 mb-4 max-w-[72ch] text-13 leading-[1.6] text-ink-muted";
 const PREPARATION_REQUIREMENT = "flex min-w-0 items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
@@ -86,7 +89,7 @@ const PREPARATION_ITEM_BODY = "min-w-0";
    仍保留折叠能力，但摘要行只说明这里有什么，不要求用户先点击。 */
 /* A disclosure is a control, so its summary carries the accent rather than the
    muted ink used for the explanatory text beside it. */
-const PREPARATION_DISCLOSURE = "mt-2 min-w-0 [&>summary]:flex [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
+const PREPARATION_DISCLOSURE = "mt-2 min-w-0 [&>summary]:flex [&>summary]:min-h-7 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
 const PREPARATION_DISCLOSURE_CHEVRON = "prep-chevron flex-none text-14 leading-none transition-transform";
 const PREPARATION_BACKGROUND_TEXT = "mt-1.5 mb-3 text-12 leading-[1.6] text-ink-muted";
 /* 一条要求下面有两组内容（准备清单、对照建议）。只有浅灰小标题把它们分开时，
@@ -235,7 +238,8 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
     ? createElement("section", { className: `${REPORT_BLOCK} [scroll-margin-top:72px]`, id: "report-requirements", "aria-label": "岗位要求与准备建议" }, preparationParts.requirementSection)
     : null;
   const expressionBlock = interviewExpressions
-    ? createElement("section", { className: `${REPORT_BLOCK} [scroll-margin-top:72px]`, id: "report-expressions" }, interviewExpressionSection(interviewExpressions, taskId))
+    ? createElement("section", { className: `${REPORT_BLOCK} [scroll-margin-top:72px]`, id: "report-expressions" },
+      interviewExpressionSection(interviewExpressions, experienceFollowupsAvailable(report)))
     : null;
   const contentBlock = createElement("section", {
     className: `${REPORT_BLOCK} [scroll-margin-top:72px]`,
@@ -345,7 +349,7 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
     ? createElement("div", { className: REPORT_NOTICE },
       "这次没有资料覆盖岗位要求，所以没有生成引用；这不代表你不会。重新准备时，系统会先自动查找并换上更匹配的资料。",
       createElement("a", {
-        className: "ml-1.5 text-12 font-semibold text-action no-underline hover:underline",
+        className: "ml-1.5 inline-flex min-h-7 items-center text-12 font-semibold text-action-text no-underline hover:underline",
         href: report.role_id ? `/research/new?roleId=${encodeURIComponent(report.role_id)}` : sourceHref,
       }, "用匹配资料重新准备"))
     : null;
@@ -374,8 +378,10 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
 
   /* This is a disclosure about how the whole report was produced, not part of
      the requirement list, so the report renders it as a page-level footnote. */
-  const methodNote = createElement("details", { className: REPORT_FOOTNOTE },
-    createElement("summary", { className: "w-fit cursor-pointer text-13 text-ink-muted hover:text-ink open:mb-3" }, "本次内容的生成方式与限制"),
+  const methodNote = createElement("details", { className: `${REPORT_FOOTNOTE} [&[open]_.footnote-chevron]:rotate-90` },
+    createElement("summary", { className: "flex min-h-7 w-fit cursor-pointer list-none items-center gap-1.5 text-13 text-ink-muted [&::-webkit-details-marker]:hidden hover:text-ink open:mb-3" },
+      createElement("span", { className: "footnote-chevron flex-none text-14 leading-none transition-transform", "aria-hidden": true }, "›"),
+      createElement("span", null, "本次内容的生成方式与限制")),
     createElement("ul", { className: "m-0 max-w-[76ch] list-disc pl-5 text-13 leading-[1.7] text-ink-secondary" },
       preparation.limitations.map((item, index) => createElement("li", { key: index }, item))));
 
@@ -447,7 +453,7 @@ function sectionSourceLine(report: ResearchReport, section: PreparationReportSec
     createElement("a", { key: "refs", className: LINK_ACTION, href: "#report-evidence" }, `${claims.length} 条引用`));
 }
 
-function interviewExpressionSection(value: InterviewExpressions, taskId?: string | null) {
+function interviewExpressionSection(value: InterviewExpressions, followupsOnPage = false) {
   return createElement("section", {
     className: PREPARATION_RESULTS,
     id: "interview-expressions",
@@ -460,10 +466,10 @@ function interviewExpressionSection(value: InterviewExpressions, taskId?: string
       createElement("p", { className: EXPRESSION_CAPTION }, "先核对原文，再按提纲补充自己的职责、取舍和结果。"))),
   createElement("ol", { className: EXPRESSION_LIST },
     value.outlines.map((outline, index) => createElement("li", { key: outline.kind },
-      interviewExpressionItem(outline, taskId, index)))));
+      interviewExpressionItem(outline, followupsOnPage, index)))));
 }
 
-function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: string | null, index = 0) {
+function interviewExpressionItem(outline: InterviewExpressionOutline, followupsOnPage: boolean, index = 0) {
   const label = interviewExpressionLabels[outline.kind];
   return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90 [&[open]_.expr-fold-chevron]:rotate-90`, open: index === 0 },
     createElement("summary", { className: EXPRESSION_SUMMARY },
@@ -485,7 +491,7 @@ function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: s
             createElement("span", { className: `expr-fold-chevron ${EXPRESSION_FOLD_CHEVRON}`, "aria-hidden": true }, "›"),
             createElement("span", null, `${outline.source.origin === "profile" ? "个人背景原文" : "你的自述"} · ${outline.source.label}`)),
           createElement("blockquote", { className: `${CITATION_QUOTE} border-l-2 border-line pl-3` }, outline.source.excerpt))
-        : interviewExpressionEmptyState(outline.kind),
+        : interviewExpressionEmptyState(outline.kind, followupsOnPage),
       createElement("div", { className: PREPARATION_GROUP },
         createElement("p", { className: PREPARATION_GROUP_LABEL }, "练习提示"),
         createElement("ol", { className: PREPARATION_CHECK },
@@ -494,17 +500,30 @@ function interviewExpressionItem(outline: InterviewExpressionOutline, taskId?: s
             createElement("span", null, prompt)))))));
 }
 
-function interviewExpressionEmptyState(kind: InterviewExpressionKind) {
+function interviewExpressionEmptyState(kind: InterviewExpressionKind, followupsOnPage: boolean) {
+  /* 这段话原来固定写「或在本页下方补充这段经历」，但页面下方那张补充表单只在
+     本次准备确实追问了经历时才渲染。没有表单时这句话指向一个不存在的入口，
+     用户照着找半天找不到。所以入口在不在，文案必须跟着变。 */
   const message = kind === "self_introduction"
     ? "还没有可用的个人背景原文。完善个人背景后，再回来完善自我介绍。"
     : kind === "project_story"
       ? "还没有可用的项目经历原文。补充个人背景中的项目经历后，再回来完善项目讲述。"
-      : [
-        "还没有你的补充说明。先按下面的问题练习，",
-        // 本页下方已有「还有一段经历可以补充」的就地填写入口，
-        // 再挂一个跳回任务页的链接只是多一次跳转，两个入口做的事是同一件。
-        "或在本页下方补充这段经历。",
-      ];
+      : followupsOnPage
+        ? [
+          "还没有你的补充说明。先按下面的问题练习，",
+          createElement("a", {
+            key: "followups",
+            className: "ml-1 inline-flex min-h-7 items-center font-(--weight-control) text-action-text no-underline hover:underline",
+            href: "#experience-followups-section",
+            /* 那张表单默认是收起的。跳过去只滚动不展开，等于让用户再多找一次开关。 */
+            onClick: () => {
+              const section = document.getElementById("experience-followups-section");
+              if (section instanceof HTMLDetailsElement) section.open = true;
+            },
+          }, "或在本页下方补充这段经历"),
+          "。",
+        ]
+        : "这次准备里没有记录你对这条要求的补充说明，先按下面的问题练习。";
   return createElement("div", { className: EXPRESSION_CONTEXT, role: "note" },
     createElement("strong", { className: "font-(--weight-control) text-ink" }, "可以先补齐这段信息"),
     createElement("p", { className: "mt-1 mb-0" }, message));

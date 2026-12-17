@@ -38,7 +38,11 @@ const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-
 const RESOURCE_ACTIONS = "flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 max-md:justify-start";
 /* 行内动作是列表里的次要操作，标题本身已是可点元素。
    用无底色文字动作承载，避免每行两个带底色的按钮把列表撑成按钮墙。 */
-const RESOURCE_ROW_ACTION = "inline-flex min-h-7 items-center gap-1 border-0 bg-transparent px-0 text-12 font-(--weight-control) no-underline";
+const RESOURCE_ROW_ACTION = "inline-flex min-h-8 items-center gap-1 border-0 bg-transparent px-0 text-12 font-(--weight-control) no-underline";
+/* 「忽略」会把这一行从列表里移走，是一个有后果的操作：它和「预览」并排时
+   不能只是一段灰字。给它和「收藏」一样的按钮外形与点击范围，悬停转成危险色，
+   让用户点下去之前就知道这不是查看。 */
+const RESOURCE_ROW_DISMISS = "inline-flex h-(--control-h-sm) w-12 shrink-0 items-center justify-center rounded-control border border-line-strong bg-paper px-0 text-12 font-(--weight-control) text-ink-secondary transition-colors hover:border-danger/50 hover:bg-danger-tint hover:text-danger disabled:pointer-events-none disabled:opacity-50";
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 function cleanText(value: string): string {
@@ -361,11 +365,11 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
                 disabled={saving !== null || dismissing !== null} onClick={() => void save(item)}>
                 {saving === item.url ? "正在收藏…" : "收藏"}
               </Button>}
-          <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, "text-ink-muted hover:text-ink hover:underline")}
+          <button type="button" className={RESOURCE_ROW_DISMISS}
             aria-label={`将 ${item.title} 标记为不感兴趣`} aria-busy={dismissing === item.url}
             disabled={saving !== null || dismissing !== null}
             onClick={() => void setDismissed(item.url, item.title, true)}>
-            {dismissing === item.url ? "隐藏中…" : "忽略"}</Button>
+            {dismissing === item.url ? "隐藏中…" : "忽略"}</button>
         </div></li>)}
       </ul>}
     </div> : null}

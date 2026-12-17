@@ -263,7 +263,10 @@ export default function OverviewPage() {
         <p className="m-0 text-15 leading-[1.6] text-ink-secondary">补齐背景、选定岗位，系统对照岗位要求整理面试重点和可引用的资料。</p>
       </header>
 
-      {setup ? (
+      {/* 四步流程条只在还有步骤没完成时出现：四步全部做完时，它和侧栏的四个入口
+          一一重复，页面顶部却多占一整块白面，把真正要做的事往下挤。
+          已完成的步骤在侧栏里随时能到，这里不需要再列一遍。 */}
+      {setup && nextStepIndex !== -1 ? (
         <nav aria-label="准备流程" className="min-w-0 rounded-card bg-paper px-2 py-1">
           {/* Steps sit at their natural width with a chevron between them; an
               equal-width grid stretched four short labels across the whole

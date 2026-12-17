@@ -68,9 +68,13 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
       <span className="text-ink-muted">该方向的固定参考版本</span>
       <a className="text-action [overflow-wrap:anywhere] hover:underline" href={snapshot.url} target="_blank" rel="noopener noreferrer">README.md</a>
       <div className="ms-auto flex flex-none items-center gap-2">
-        <Button variant="secondary" size="sm" type="button" disabled={saving || saved} onClick={() => void save()}>
-          {saved ? "已收藏" : saving ? "正在收藏…" : "收藏"}
-        </Button>
+        {/* 「已收藏」在这里是状态而不是可点按钮：之前仍渲染成置灰的描边按钮，
+            和上方资料列表里的灰字「已收藏」不是同一种东西，同一页出现两种。 */}
+        {saved
+          ? <span className="inline-flex min-h-7 items-center text-12 font-(--weight-control) text-ink-muted">已收藏</span>
+          : <Button variant="secondary" size="sm" type="button" disabled={saving} onClick={() => void save()}>
+              {saving ? "正在收藏…" : "收藏"}
+            </Button>}
       </div>
     </div>
     {saveFailed ? <p className={NOTE + " mt-1"} role="alert">收藏失败，请稍后重试。</p> : null}

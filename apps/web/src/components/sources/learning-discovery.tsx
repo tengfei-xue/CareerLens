@@ -352,10 +352,12 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
           <Button variant="link" type="button" className={cn(RESOURCE_ROW_ACTION, "text-action-text hover:text-action-hover hover:underline")}
             onClick={() => void showPreview(item)}>预览</Button>
           {/* 这一行唯一的决定是「收藏」，给它一个带边框的次级按钮；
-              已收藏后退化为灰字，行内不再有可点的按钮。 */}
+              已收藏后退化为灰字，行内不再有可点的按钮。
+              两种状态占同一宽度：否则「已收藏」比「收藏」短 12px，
+              整组靠右对齐会让左边的「预览」随每一行的收藏状态左右跳动。 */}
           {item.saved
-            ? <span className={cn(RESOURCE_ROW_ACTION, "text-ink-muted")} aria-label="已收藏">已收藏</span>
-            : <Button variant="secondary" size="sm" type="button" className="text-12"
+            ? <span className={cn(RESOURCE_ROW_ACTION, "w-12 justify-center text-ink-muted")} aria-label="已收藏">已收藏</span>
+            : <Button variant="secondary" size="sm" type="button" className="w-12 px-0 text-12"
                 disabled={saving !== null || dismissing !== null} onClick={() => void save(item)}>
                 {saving === item.url ? "正在收藏…" : "收藏"}
               </Button>}

@@ -58,6 +58,20 @@ export function memoryStatement(item: Pick<MemoryFact, "statement" | "provenance
   return kept ? `${head}。${kept}` : head;
 }
 
+/* 编辑已有经历时，勾上确认框、不改任何内容就点「保存修改」，原来会真的发一次写请求
+   并提示「已保存」。用户没改任何东西却被告知保存成功。
+   新增经历不走这条判断：那时「没有改动」只是还没填。 */
+export function memoryDraftSaveHint(
+  original: Pick<MemoryFact, "statement" | "excerpt" | "evidence_status"> | null,
+  draft: Pick<MemoryFact, "statement" | "excerpt" | "evidence_status">,
+): string {
+  if (!original) return "";
+  const same = original.statement.trim() === draft.statement.trim()
+    && (original.excerpt ?? "").trim() === (draft.excerpt ?? "").trim()
+    && original.evidence_status === draft.evidence_status;
+  return same ? "还没有改动，改完再保存。" : "";
+}
+
 export class MemoryApiError extends Error {
   readonly status: number;
   constructor(status: number) {

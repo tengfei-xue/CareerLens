@@ -13,6 +13,7 @@ import { ListRow, RowActions } from "../../components/ui/list-row";
 import {
   acceptMemorySuggestion, correctMemory, deleteMemory, dismissMemorySuggestion, fetchMemory, fetchMemorySuggestions,
   invalidateMemory, saveMemory, fetchMemoryReuse, saveMemoryReuse, memoryStatement, MemoryApiError,
+  memoryDraftSaveHint,
   type MemoryContent, type MemoryFact, type MemoryReuse, type MemorySuggestion, type MemorySuggestions,
 } from "../../lib/memory-api";
 import { readableError } from "../../lib/readable-error";
@@ -172,7 +173,7 @@ export default function MemoryPage() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!confirmed) return;
+    if (!confirmed || saveHint) return;
     const content: MemoryContent = {
       statement: statement.trim(),
       excerpt: excerpt.trim() || null,
@@ -240,6 +241,8 @@ export default function MemoryPage() {
     });
   }
 
+  const saveHint = memoryDraftSaveHint(editing, { statement, excerpt: excerpt || null, evidence_status: evidence });
+
   const editor = (
     <div id="memory-fact-editor" className="min-w-0 scroll-mt-[calc(var(--topbar-height)+var(--space-4))]">
       <div>
@@ -284,10 +287,11 @@ export default function MemoryPage() {
               我已核对这段资料，并明确确认保存。保存只代表你的自述，不代表经过核验。
             </CheckboxRow>
             <div className="mt-4 flex flex-wrap content-start items-center gap-2 border-t border-line-quiet pt-4">
-              <Button type="submit" disabled={!confirmed}>
+              {saveHint ? <span className="text-12 text-ink-secondary" role="status">{saveHint}</span> : null}
+              <Button type="submit" disabled={!confirmed || Boolean(saveHint)}>
                 {editing ? "保存修改" : "确认保存"}
               </Button>
-              {editing ? <Button variant="quiet" type="button" onClick={reset}>放弃修改</Button> : null}
+              {editing ? <Button variant="quiet" type="button" onClick={() => { reset(); setEditorOpen(false); }}>放弃修改</Button> : null}
             </div>
           </fieldset>
         </form>
@@ -451,9 +455,11 @@ export default function MemoryPage() {
                           </div>
                         ) : null}
                       </>}
+                      /* 菜单原来向下展开，正文有三四行时正好盖住前半句，用户看着像内容被吃掉。
+                         改成向上展开：正文在下方，上方是分组标题，不会被遮住。 */
                       actions={<details className="group relative">
                         <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-control bg-surface-muted px-3 text-12 font-(--weight-control) text-ink hover:bg-surface-row [&::-webkit-details-marker]:hidden">管理</summary>
-                        <div className="absolute right-0 z-10 mt-1 flex min-w-32 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">
+                        <div className="absolute right-0 bottom-full z-10 mb-1 flex min-w-32 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">
                           <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); edit(item); }}>编辑内容</button>
                           <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy || item.status === "invalidated"} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setDecision({ fact: item, action: "invalidate" }); }}>停用这条经历</button>
                           <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-danger hover:bg-danger-tint disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); setDecision({ fact: item, action: "delete" }); }}>删除</button>

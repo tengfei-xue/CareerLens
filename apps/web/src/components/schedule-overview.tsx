@@ -212,7 +212,9 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       {!compact && (part === "all" || part === "week") && (weekCount || pendingItems.length) ? <div className={part === "week" ? "min-w-0 px-5 pb-4" : "min-w-0 border-t border-line-quiet px-5 py-3"}>
         {part === "week" ? (
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <p className="m-0 text-13 tabular-nums text-ink-secondary">{weekCount ? `已排 ${weekCount} 项 · ${weekMinutes} 分钟` : "本周还没有排定练习。"}</p>
+            {/* 同一行右边可能写着「N 项待安排」：只说「还没有排定练习」会和它自相矛盾，
+                说明白是本周这一格空着。 */}
+            <p className="m-0 text-13 tabular-nums text-ink-secondary">{weekCount ? `已排 ${weekCount} 项 · ${weekMinutes} 分钟` : "本周这一格还空着"}</p>
             {pendingItems.length ? <Link className="text-12 text-action no-underline hover:underline" href="/preparation?view=pending">{pendingItems.length} 项待安排</Link> : null}
           </div>
         ) : (

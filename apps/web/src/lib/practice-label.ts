@@ -34,6 +34,16 @@ export function practiceInstructions(instructions: string): string {
     .join("\n");
 }
 
+/* 编辑表单里「具体行动」已经预填了行动句本身，说明框再把同一句抄一遍，
+   用户看到的是同一句话出现两次。只保留行动句之外的补充（完成标准、检查方式等）。 */
+export function practiceInstructionsBeyondAction(item: { title: string; instructions: string }): string {
+  const action = practiceLine(item);
+  return practiceInstructions(item.instructions)
+    .split("\n")
+    .filter((line) => line && line !== action)
+    .join("\n");
+}
+
 /* 标题格式为“来源 · 正文”，没有来源时整体即正文。 */
 export function fallbackTitle(title: string): string {
   const index = title.indexOf(" · ");

@@ -16,7 +16,7 @@ import { TIMEZONES } from "../lib/preferences-api";
 import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleEditChanges, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
 import { fetchTaskCatalog } from "../lib/task-catalog";
-import { editableTitle, fallbackTitle, practiceInstructions, practiceLine } from "../lib/practice-label";
+import { editableTitle, fallbackTitle, practiceInstructions, practiceInstructionsBeyondAction, practiceLine } from "../lib/practice-label";
 
 type Draft = {
   id: string;
@@ -1011,10 +1011,11 @@ export default function PreparationScheduleWorkspace() {
                           </p>
                         ) : (
                           <p className="m-0 py-1 text-13 leading-[1.7] text-ink-secondary">
-                            {/* 按钮随有没有设定时间而变，文案不能写死成其中一个。 */}
+                            {/* 这句话紧贴页头，下面就是「待安排 16 项」面板：只说「还没有排定练习」
+                                会和屏幕上的 16 项自相矛盾。先说清是「本周」这一格还空着，再指路。 */}
                             {config
-                              ? "本周还没有排定练习。可以从下方待安排里挑一项排进来，或点上方「自动排进本周」。"
-                              : "本周还没有排定练习。可以从下方待安排里挑一项排进来，或先在下方「设置可投入时间」，再自动排进本周。"}
+                              ? "本周这一格还空着。下面有练习待安排，可以挑一项排进来，或点上方「自动排进本周」一次排满。"
+                              : "本周这一格还空着。下面有练习待安排，可以挑一项排进来；先「设置可投入时间」，就能按你的时间自动排进本周。"}
                           </p>
                         )
                         )
@@ -1366,10 +1367,12 @@ export default function PreparationScheduleWorkspace() {
                 </Button>
               </div>
             ) : null}
-            {editingOriginal?.instructions.trim() ? (
+            {editingOriginal && practiceInstructionsBeyondAction(editingOriginal) ? (
               <div className="rounded-control bg-surface-row px-3 py-2.5">
                 <p className="m-0 text-11 tracking-[0.04em] text-ink-muted">练习说明</p>
-                <p className="m-0 mt-1 whitespace-pre-line text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{practiceInstructions(editingOriginal.instructions)}</p>
+                {/* 下方「具体行动」已经预填了行动句本身，这里只放它之外的补充，
+                    否则用户会看到同一句话出现两次。 */}
+                <p className="m-0 mt-1 whitespace-pre-line text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{practiceInstructionsBeyondAction(editingOriginal)}</p>
               </div>
             ) : null}
             <label className="flex flex-col gap-1 min-w-0">

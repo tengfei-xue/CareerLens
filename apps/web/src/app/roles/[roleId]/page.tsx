@@ -155,7 +155,9 @@ export default function RolePreparationPage() {
     {!loading && role && comparison && currentContext ? <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,264px)] gap-6 max-lg:grid-cols-1">
-         <Panel className="flex flex-1 flex-col" title="岗位要求与你的经历"
+         {/* 面板宽度由外层两栏决定，比视口窄得多：按视口断点决定内部分栏，1095 宽的窗口里
+             正文列只剩 104px、每行四个字。改用容器查询，面板自身够宽才并排。 */}
+         <Panel className="@container flex flex-1 flex-col" title="岗位要求与你的经历"
           headAction={<div className="flex flex-wrap items-center gap-3 max-md:justify-start">
             <button className={SOURCE_TRIGGER} type="button" onClick={() => setSourceDrawer({ roleId: role.id, sourceLine: null })}>查看岗位原文</button>
           </div>}>
@@ -176,7 +178,7 @@ export default function RolePreparationPage() {
               : matched ? null
               : mentioned.length ? "个人背景已提及" : "个人背景暂未提及";
              return <article className="border-b border-line-quiet py-4 last:border-b-0" key={item.line}>
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,264px)] items-start gap-x-8 gap-y-2 max-md:grid-cols-1">
+              <div className="grid grid-cols-1 items-start gap-y-2 @min-[36rem]:grid-cols-[minmax(0,1fr)_minmax(0,264px)] @min-[36rem]:gap-x-8">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <span className="text-12 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
@@ -301,8 +303,8 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
      展开后的表单占满整行——挤在 264px 的右列里写描述太窄。
      左列是 1fr 弹性宽度，不能用写死的偏移量对齐，所以这里复用与上方同一套栅格。
      内边距只加在表单上：加在 details 上会把入口从右列推偏 12px，展开前后位置不一致。 */
-  const GRID = "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,264px)] gap-x-8 max-md:grid-cols-1 max-md:gap-x-0";
-  const RIGHT = "col-start-2 max-md:col-start-1";
+  const GRID = "grid min-w-0 grid-cols-1 gap-x-0 @min-[36rem]:grid-cols-[minmax(0,1fr)_minmax(0,264px)] @min-[36rem]:gap-x-8";
+  const RIGHT = "col-start-1 @min-[36rem]:col-start-2";
   return <div className="mt-2 min-w-0 text-13">
     {/* 结论已经在上方状态行里写明（“你标记为暂不确定”）。这里原来又把标签重写一遍，
         同一件事在一行里出现两次；只有用户自己写的说明才值得单独占一块。 */}

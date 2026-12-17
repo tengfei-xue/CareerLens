@@ -181,7 +181,7 @@ export default function DiagnosticSessionPage() {
       title={session.snapshot.request.job.title}
       stats={result
         ? [{ label: "已评估", value: result.coverage.assessed, hint: `/ ${result.coverage.accepted} 项要求` }]
-        : [{ label: "待确认", value: session.review.requirements.length, hint: "项要求" }]}
+        : [{ label: editable ? "待确认" : "已确认", value: session.review.requirements.length, hint: "项要求" }]}
       actions={<>
         <StatusLabel label={busy && progress ? progress : stateLabels[session.state].label}
           tone={busy && progress ? "blue" : stateLabels[session.state].tone} />
@@ -198,16 +198,21 @@ export default function DiagnosticSessionPage() {
             {req.extraction_status !== "extracted" ? <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : "待分类"} tone="amber" /> : null}
           </div>
           {sameRequirement(req.job_evidence.quote, value.normalized_text) ? null : <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote>}
-          <details className={"mt-3 " + DISCLOSURE}>
+          {/* 已确认的记录不能再改：原来这里仍留着一个蓝色可点的「修改此项」，
+              展开后全是禁用控件，也没有任何说明。不可改时直接换成只读的分类信息，
+              不给一个点了没用的入口。 */}
+          {editable ? <details className={"mt-3 " + DISCLOSURE}>
             <summary>修改此项</summary>
-          <fieldset disabled={!editable || busy || stale} className={EDIT}>
+          <fieldset disabled={busy || stale} className={EDIT}>
             <TextAreaField id={req.requirement_id + "-text"} label="审阅后的要求" maxLength={500} value={value.normalized_text} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], normalized_text: e.target.value } }))} />
             <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1"><SelectField id={req.requirement_id + "-category"} label="类别" value={value.category} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], category: e.target.value } }))}>{categories.map(x => <option key={x} value={x}>{categoryLabels[x]}</option>)}</SelectField>
               <SelectField id={req.requirement_id + "-priority"} label="优先级" value={value.priority} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], priority: e.target.value } }))}>{priorities.map(x => <option key={x} value={x}>{priorityLabels[x]}</option>)}</SelectField></div>
             <label className={CHECK}><input type="checkbox" checked={value.decision === "excluded"} onChange={e => setEdits(v => ({ ...v, [req.requirement_id]: { ...v[req.requirement_id], decision: e.target.checked ? "excluded" : "accepted", exclusion_reason: e.target.checked ? "用户审阅后排除该项" : null } }))} />排除该要求</label>
             {value.extraction_status !== "extracted" && <p className={NOTICE}>这条要求的含义尚未完全明确，确认后仍会保留此标记。{req.unknowns.map(unknownText).join("；")}</p>}
           </fieldset>
-          </details>
+          </details> : <p className="m-0 mt-2 text-12 leading-[1.5] text-ink-muted">
+            {value.decision === "excluded" ? "已排除，不参与分析" : `${categoryLabels[value.category] ?? value.category} · ${priorityLabels[value.priority] ?? value.priority}`}
+          </p>}
         </article>;
       })}
       {session.review.requirements.length === 0 && <p className={NOTICE}>没有抽取到可审阅要求，本次尚不能进入分析执行。</p>}

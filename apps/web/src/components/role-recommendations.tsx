@@ -292,7 +292,9 @@ export default function RoleRecommendations({
       return;
     }
     setCheckingOnce(true);
-    setCheckNotice("正在核对查找进度…");
+    /* 查找进行中时，进度只有一处说明：下面的状态行（按钮自身也会变成「正在核对…」）。
+       这里不再另起一行提示，避免同一个状态在同一个面板里出现两次。 */
+    setCheckNotice(null);
     try {
       const run = await fetchJobDiscoveryRun(latestRun.id);
       setNowcoder((current) => current ? { ...current, latest_run: run } : current);
@@ -302,7 +304,7 @@ export default function RoleRecommendations({
         setNowcoder(latest.platforms.find((item) => item.platform === "nowcoder") ?? null);
         setCheckNotice("查找已结束，结果已更新。");
       } else {
-        setCheckNotice(`进度已更新：已核对 ${run.scanned_count} 个，新增 ${run.discovered_count} 个。`);
+        setCheckNotice(null);
       }
     } catch {
       setCheckNotice("暂时无法核对进度，请稍后再试。");
@@ -354,6 +356,16 @@ export default function RoleRecommendations({
   const nowcoderRecords = matchedRecords;
   const latestRun = nowcoder?.latest_run ?? null;
   const currentRunActive = latestRun !== null && ["queued", "running"].includes(latestRun.status);
+  /* 查找进行中的状态只有一句话：同一个状态原来在列表上方一行、列表下方一块各说一遍，
+     两处还都是 role="status"，读屏会播报两次。有结果时用上面那一行（贴着结果），
+     没有结果时用下面那一块（占据空出来的位置）。 */
+  const runStatusLabel = pendingSearch ? "上一次查找还在进行" : latestRun?.status === "queued" ? "已排队" : "正在查找新岗位";
+  const runStatusText = !latestRun ? ""
+    : pendingSearch
+      ? `正在跑的是“${latestRun.query}”${latestRun.city ? ` · ${latestRun.city}` : " · 不限城市"}，已核对 ${latestRun.scanned_count} 个。同一时间只能跑一次查找，结束后会自动按“${pendingSearch.target}”${pendingSearch.city ? ` · ${pendingSearch.city}` : " · 不限城市"}重新查找。`
+      : latestRun.status === "queued"
+        ? (scopedRecords.length ? "已加入查找队列，轮到后会自动开始；下面先显示上次成功查找的结果。" : "已加入查找队列，轮到后会自动开始；完成后这里会显示找到的岗位。")
+        : discoverySummary(latestRun);
   const staleRun = Boolean(nowcoder && nowcoder.last_success_run &&
     (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)));
   return <div className="min-w-0">
@@ -430,13 +442,12 @@ export default function RoleRecommendations({
             {checkingOnce ? "正在核对…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "刷新进度" : "刷新推荐"}
           </Button>
         } />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
-        {records.length ? <>
-          <SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
-          <FilterSelect label="岗位地区" value={location} onChange={setLocation} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
-          <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个结果</span>
-        </> : null}
-      </div>
+      {/* 没有推荐结果时这一行原本仍会渲染：只剩一条悬空的分隔线和一段空白。 */}
+      {records.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line-quiet py-3">
+        <SearchInput fluid value={query} onChange={setQuery} placeholder="搜索岗位或公司" label="搜索推荐岗位或公司" />
+        <FilterSelect label="岗位地区" value={location} onChange={setLocation} options={[{ value: "", label: "全部地区" }, ...locations.map((value) => ({ value, label: value }))]} />
+        <span className="flex-none text-12 tabular-nums text-ink-muted" aria-live="polite">{matchedRecords.length} 个结果</span>
+      </div> : null}
       {checkNotice ? <p className="m-0 border-b border-line-quiet py-2.5 text-12 leading-[1.6] text-ink-secondary" role="status" aria-live="polite">{checkNotice}</p> : null}
       {!checkNotice && !currentRunActive && latestRun && (latestRun.status === "succeeded" || latestRun.status === "partial") ? (
         <p className="m-0 border-b border-line-quiet py-2.5 text-12 text-ink-muted">
@@ -445,13 +456,9 @@ export default function RoleRecommendations({
             : "刚刚更新 · 暂时没有新岗位"}
         </p>
       ) : null}
-      {currentRunActive ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
-        <span className="font-(--weight-control) text-ink">{pendingSearch ? "上一次查找还在进行" : latestRun.status === "queued" ? "已排队" : "正在查找新岗位"}</span>
-        <span>{pendingSearch
-          ? `正在跑的是“${latestRun.query}”${latestRun.city ? ` · ${latestRun.city}` : " · 不限城市"}，已核对 ${latestRun.scanned_count} 个。同一时间只能跑一次查找，结束后会自动按“${pendingSearch.target}”${pendingSearch.city ? ` · ${pendingSearch.city}` : " · 不限城市"}重新查找。`
-          : latestRun.status === "queued"
-            ? (scopedRecords.length ? "轮到后会自动开始，下面先显示上次成功查找的结果。" : "轮到后会自动开始，完成后会显示当前城市的岗位。")
-            : discoverySummary(latestRun)}</span>
+      {currentRunActive && nowcoderRecords.length ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
+        <span className="font-(--weight-control) text-ink">{runStatusLabel}</span>
+        <span>{runStatusText}</span>
         {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">最近核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> : null}
       </p> : null}
       {!currentRunActive && staleRun ? <p className={NOTE}>{scopedRecords.length ? "当前方向还没有成功查找记录，以下是上次结果。" : "上次结果没有覆盖你选择的城市，查找完成后会自动更新。"}</p> : null}
@@ -479,10 +486,11 @@ export default function RoleRecommendations({
         <p className="m-0 text-13 text-ink">正在读取牛客岗位状态</p>
         <p className="m-0 text-12 leading-[1.6] text-ink-secondary">如果有正在进行的查找，会在这里显示进度和已找到的岗位。</p>
       </div> : currentRunActive ? <div className="grid gap-1.5 py-4" role="status">
-        <p className="m-0 text-13 text-ink">正在核对公开岗位</p>
-        <p className="m-0 text-12 leading-[1.6] text-ink-secondary">
-          {latestRun.status === "queued" ? "任务已排队，轮到后开始查找。" : discoverySummary(latestRun)}
-        </p>
+        <p className="m-0 text-13 font-(--weight-control) text-ink">{runStatusLabel}</p>
+        <p className="m-0 text-12 leading-[1.6] text-ink-secondary">{runStatusText}</p>
+        {checkedAt ? <p className="m-0 text-12 tabular-nums text-ink-muted">最近核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</p> : null}
+        {/* 查找要排队时这里会空很久，不能让用户干等：给出此刻就能做的两件事。 */}
+        <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">不想等的话，可以先<Button variant="link" className="mx-1" type="button" onClick={onAdd}>添加心仪岗位</Button>，或到<Link className="mx-1 text-action no-underline hover:underline" href="/roles?view=saved">我的岗位</Link>里从已有岗位开始准备。</p>
       </div> : nowcoder && !nowcoderLoading ? <EmptyState
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的岗位" : "当前方向还没有匹配岗位"}
         actions={<Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button>}

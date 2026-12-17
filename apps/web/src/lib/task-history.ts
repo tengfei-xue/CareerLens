@@ -84,7 +84,9 @@ export function taskHistoryHref(value: TaskCatalogFilters): string {
 
 export function taskHrefWithCatalog(href: string, value: TaskCatalogFilters, resultsOnly = false): string {
   const query = queryString(value, resultsOnly);
-  if ((!query && !resultsOnly) || !TASK_PATH.test(href)) return href;
+  /* 没有筛选时什么都不用带：原来从「我的报告」点进去会得到一个空的 ?results=，
+     看起来像漏了参数。 */
+  if (!query || !TASK_PATH.test(href)) return href;
   const hashAt = href.indexOf("#");
   const path = hashAt === -1 ? href : href.slice(0, hashAt);
   const hash = hashAt === -1 ? "" : href.slice(hashAt);

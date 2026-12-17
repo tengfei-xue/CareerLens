@@ -27,7 +27,9 @@ function goalSubject(goal: string): string {
 const REPORT_TITLE = "mt-2 min-w-0 text-28 leading-[1.15] font-(--weight-title) tracking-[-0.025em] [overflow-wrap:anywhere]";
 const REPORT_SUMMARY = "mt-2.5 max-w-[62ch] min-w-0 text-15 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]";
 const REPORT_TITLE_ROW = "mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2";
-const REPORT_ACTIONS = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2";
+/* 操作区顶端对齐：主操作下面会多出一行结果说明，居中对齐会把「导出」甩到
+   说明文字旁边，看起来像是说明的一部分。 */
+const REPORT_ACTIONS = "flex min-w-0 flex-wrap items-start gap-x-2 gap-y-2";
 const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border border-line-strong bg-paper px-3 py-[7px] text-13 text-ink hover:bg-surface-row";
 const PANEL_TITLE = "text-15 font-semibold";
 const REPORT_NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary";
@@ -153,7 +155,10 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
   const longExcerpt = (claim: Claim) => claim.type === "fact" && claim.review_status === "verified" && claim.text.length > 400;
   const conclusions = claims.filter((claim) => !longExcerpt(claim));
   const sourceExcerpts = claims.filter(longExcerpt);
-  const header = createElement("header", { className: "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-x-10 gap-y-5 max-lg:grid-cols-1" },
+  /* 页头左边是标题、右边是操作。右边那句结果说明比标题长得多，
+     用 auto 列会把左边挤到只剩一个字宽，标题被折成一列竖排。
+     这里让右边按内容换行、左边保住一个可读的最小宽度。 */
+  const header = createElement("header", { className: "grid min-w-0 grid-cols-[minmax(16rem,1fr)_minmax(0,auto)] items-end gap-x-10 gap-y-5 max-lg:grid-cols-1" },
     createElement("div", { className: "min-w-0" },
       createElement("p", { className: "sr-only" }, excerptsOnly && !preparation ? "资料摘录整理" : "面试报告", ` · 本次准备目标：${goal}`),
       createElement("div", { className: REPORT_TITLE_ROW },

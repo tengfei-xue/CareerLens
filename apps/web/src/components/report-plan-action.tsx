@@ -27,10 +27,15 @@ export default function ReportPlanAction({ taskId }: { taskId: string }) {
   }
 
   const added = importedCount !== null && importedCount > 0;
-  return <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+  /* 操作和结果说明分成两行：说明单独占一行，按钮行保持紧凑。
+     原来都挤在同一行 flex 里，说明一长就把页头标题挤成竖排。 */
+  return <div className="flex min-w-0 max-w-[34rem] flex-col items-start gap-y-2">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
     <Button type="button" disabled={busy || importedCount !== null} onClick={() => void addActions()}>{busy ? "正在加入…" : added ? "已加入每日练习" : importedCount === 0 ? "未新增练习" : "加入每日练习"}</Button>
     {importedCount !== null || error ? <Link className="text-13 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={added ? "/preparation?view=pending" : "/preparation?view=all"}>{added ? "去安排练习时间" : error ? "核对每日练习" : "查看每日练习"}</Link> : null}
-    {importedCount !== null ? <p role="status" className="flex-basis-full text-13 leading-[1.6] m-0 max-w-[60ch] text-success">{added ? `已加入 ${importedCount} 项练习，待安排时间。` : "本次未新增练习；已有或已移除的建议保留了你的调整。"}</p> : null}
-    {error ? <p role="alert" className="flex-basis-full text-13 leading-[1.6] m-0 max-w-[60ch] text-danger">{error}</p> : null}
+    </div>
+    {/* 没新增练习不是成功，用绿色会让用户以为事情办成了；中性色更贴切。 */}
+    {importedCount !== null ? <p role="status" className={`m-0 text-13 leading-[1.6] ${added ? "text-success" : "text-ink-secondary"}`}>{added ? `已加入 ${importedCount} 项练习，待安排时间。` : "本次未新增练习；已有或已移除的建议保留了你的调整。"}</p> : null}
+    {error ? <p role="alert" className="m-0 text-13 leading-[1.6] text-danger">{error}</p> : null}
   </div>;
 }

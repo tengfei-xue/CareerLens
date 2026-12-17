@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/shadcn/button";
 import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
+import { ListRow } from "../../components/ui/list-row";
 import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
 import StatusLabel from "../../components/ui/status";
 import { fetchDiagnosticSessions, type DiagnosticList } from "../../lib/diagnostic-api";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 
-const ITEM = "grid min-w-0 gap-1.5 border-b border-line-quiet py-3.5 last:border-b-0 hover:bg-surface-row";
+/* 列表时间只到分钟：秒在这一页没有任何用途，却让四行时间戳宽度各不相同，
+   整列读起来参差不齐。 */
+const TIME = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 
 const labels = {
   draft: { label: "待审阅", tone: "amber" },
@@ -87,17 +90,21 @@ export default function DiagnosticsPage() {
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2 pb-3">
           <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]" id="diagnostics-history-heading">分析记录</h2>
         </div>
-        <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li className={ITEM} key={item.session_id}>
-          <span className="m-0 min-w-0 text-14 font-(--weight-control) leading-[1.45] text-ink [overflow-wrap:anywhere]">{item.title}</span>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-            <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />
-            <time className="text-12 tabular-nums text-ink-muted" dateTime={item.updated_at}>{new Date(item.updated_at).toLocaleString("zh-CN")}</time>
-            {/* 行内唯一入口用带边框的次级按钮：裸链接在其他列表页是次要动作，
-                用在这里会让「继续审阅」看起来比它旁边的状态标签还轻。 */}
-            <Button variant="secondary" size="sm" asChild>
+        {/* 行形状与「目标岗位」「我的经历」统一：标题和状态在左、入口靠右成列。
+            原来把按钮接在时间后面，时间戳长短不同，按钮就一行一个位置。 */}
+        <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li key={item.session_id}>
+          <ListRow
+            interactive
+            title={<Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link>}
+            metaBelow
+            meta={<>
+              <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />
+              <time className="tabular-nums" dateTime={item.updated_at}>{TIME.format(new Date(item.updated_at))}</time>
+            </>}
+            actions={<Button variant="secondary" size="sm" asChild>
               <Link href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
-            </Button>
-          </div>
+            </Button>}
+          />
         </li>)}</ul>
         {data && (offset > 0 || data.has_more) ? <div className="flex flex-wrap items-center gap-2 pt-2.5">
           {offset > 0 && <Button variant="quiet" size="sm" disabled={loading} onClick={() => setOffset(n => Math.max(0, n - PAGE_SIZE))}>上一页</Button>}

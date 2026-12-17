@@ -86,10 +86,13 @@ const PREPARATION_CHECK_BODY = "min-w-0 [&_p+p]:mt-1 [&_strong]:font-(--weight-c
 
 /* 模型输出的清单条目会把"自问：…完成检查：…"写进同一句话，用户得自己从一段文字里
    拆出两件事。这里只在展示层按前缀拆成两行，数据与接口都不变；没有这两个前缀的
-   条目原样输出。 */
+   条目原样输出。
+   原来要求条目必须含「自问：」才拆，结果只有「完成检查：」的条目（实测 02 条第 2 项、
+   04 条第 1 项）没拆，标签埋在句子里，和旁边拆过的条目不是一个样子。 */
 function checklistBody(action: string) {
   const parts = action.split(/(?=自问：|完成检查：)/).map((part) => part.trim()).filter(Boolean);
-  if (parts.length < 2 || !parts.some((part) => part.startsWith("自问："))) return action;
+  const labelled = parts.filter((part) => part.startsWith("自问：") || part.startsWith("完成检查："));
+  if (!labelled.length) return action;
   return createElement("div", { className: PREPARATION_CHECK_BODY },
     parts.map((part, index) => {
       const label = part.startsWith("自问：") ? "自问：" : part.startsWith("完成检查：") ? "完成检查：" : null;

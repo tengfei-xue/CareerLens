@@ -318,7 +318,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 const groupKey = group.map((row) => row.task_id).join("|");
                 // 同一岗位的历次报告直接列出，不再用"查看更早的 N 份"折叠。
                 const older = group.slice(1);
-                return older.length ? <div className="px-5 pb-4">
+                return older.length ? <div className="ml-5 border-l border-line-quiet pl-4 pr-5 pb-4">
                 <p className="m-0 mb-1 text-11 font-(--weight-control) tracking-[0.04em] text-ink-muted">历史版本</p>
                 <ul className="m-0 list-none p-0">
                   {older.map((row) => {
@@ -395,7 +395,10 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                 : "中断，没有生成报告";
               return { href, label, note };
             };
-            return <ul className="m-0 list-none px-5 pb-3">
+            /* 同组的子行原先只靠 20px 缩进与组标题区分，中间没有任何连接，
+               读者看不出这四行属于上面那条岗位。加一条左侧细线把整组串起来，
+               层级仍由线条和缩进表达，不另外套卡片。 */
+            return <ul className="m-0 ml-5 list-none border-l border-line-quiet pl-4 pr-5 pb-3">
               {needsDecision.map((row) => {
                 const action = actionFor(row);
                 return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">

@@ -52,7 +52,8 @@ const priorities = ["required", "preferred", "responsibility", "constraint", "un
 const stateLabels = {
   draft: { label: "正在整理", tone: "amber" },
   reviewed: { label: "已整理，待你确认", tone: "amber" },
-  confirmed: { label: "已确认，可以开始", tone: "blue" },
+  /* 蓝色只表示"可以点"；这个状态标签点不动，用灰色。 */
+  confirmed: { label: "已确认，可以开始", tone: "gray" },
   executed: { label: "分析完成", tone: "green" },
 } as const;
 const progressLabel = {

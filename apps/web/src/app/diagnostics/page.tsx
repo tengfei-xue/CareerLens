@@ -14,7 +14,8 @@ const ITEM = "grid min-w-0 gap-1.5 border-b border-line-quiet py-3.5 last:border
 const labels = {
   draft: { label: "待审阅", tone: "amber" },
   reviewed: { label: "已审阅，待确认", tone: "amber" },
-  confirmed: { label: "已确认，待执行", tone: "blue" },
+  /* 蓝色在本产品里只表示"可以点"。这个状态标签点不动，用灰色。 */
+  confirmed: { label: "已确认，待执行", tone: "gray" },
   executed: { label: "分析完成", tone: "green" },
 } as const;
 const PAGE_SIZE = 50;

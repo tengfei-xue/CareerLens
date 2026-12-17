@@ -15,9 +15,14 @@ import {
 
 /* One settings row: label on the left, control on the right, separated by a
    hairline. Rows inside one surface read as a list of settings, the way a
-   system settings pane does, instead of a two-column form with loose fields. */
-const FIELD = "m-0 grid min-w-0 grid-cols-[200px_minmax(0,1fr)] items-center gap-x-8 [&>*]:min-w-0 [&>*+*]:border-t [&>*+*]:border-line-quiet max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0 [&>*]:py-3.5 max-[720px]:[&>*]:py-3";
-const FIELD_LABEL = "block min-w-0 text-15 leading-(--line-body) text-ink";
+   system settings pane does, instead of a two-column form with loose fields.
+   The hairline belongs to the row, not to each cell: when it was drawn per
+   cell and the cells were centred, a row whose two sides differ in height put
+   its two hairlines at different heights, so one row read as two. The label
+   now aligns with the first control line, so a label next to three checkboxes
+   reads as the name of the group instead of floating beside the middle one. */
+const ROW = "m-0 grid min-w-0 grid-cols-[200px_minmax(0,1fr)] items-start gap-x-8 border-t border-line-quiet py-3.5 first:border-t-0 max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-x-0 max-[720px]:gap-y-2 max-[720px]:py-3";
+const FIELD_LABEL = "block min-w-0 pt-1.5 text-15 leading-(--line-body) text-ink";
 /* Choices are selectable chips, not bare browser controls: the whole chip is
    the hit area, and the chosen one carries the accent so the current setting
    can be read at a glance. */
@@ -158,40 +163,48 @@ export default function SettingsPage() {
                 <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
                 {dirty || saving ? <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存修改"}</Button> : null}
               </>} />
-            <div className={FIELD}>
-              <span className={FIELD_LABEL} id="budget-label">单次准备时长上限</span>
-              <div className="min-w-0">
-                <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
-                  {[600, 1200, 1800].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 | 1800 })} />{seconds / 60} 分钟</label>)}
-                </fieldset>
+            <div className="flex min-w-0 flex-col">
+              <div className={ROW}>
+                <span className={FIELD_LABEL} id="budget-label">单次准备时长上限</span>
+                <div className="min-w-0">
+                  <fieldset className={RADIO_GROUP} aria-labelledby="budget-label" disabled={saving || loading}>
+                    {[600, 1200, 1800].map((seconds) => <label key={seconds}><input type="radio" name="default-duration" checked={draft.time_budget_seconds === seconds} onChange={() => change({ time_budget_seconds: seconds as 600 | 1200 | 1800 })} />{seconds / 60} 分钟</label>)}
+                  </fieldset>
+                </div>
               </div>
-              <label className={FIELD_LABEL} htmlFor="display-timezone">时区</label>
-              <div className="min-w-0">
-                <select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select>
+              <div className={ROW}>
+                <label className={FIELD_LABEL} htmlFor="display-timezone">时区</label>
+                <div className="min-w-0">
+                  <select className={SELECT} id="display-timezone" disabled={saving || loading} value={draft.timezone} onChange={(event) => change({ timezone: event.target.value as DisplayTimezone })}>{TIMEZONES.map((zone) => <option key={zone.value} value={zone.value}>{zone.label}</option>)}</select>
+                </div>
               </div>
             </div>
           </Surface>
           <Surface labelledBy="notifications-heading">
             <SurfaceHead id="notifications-heading" title="提醒与更新" />
-            <div className={FIELD}>
-              <span className={FIELD_LABEL} id="task-reminders-label">任务提醒</span>
-              <div className="min-w-0">
-                <fieldset className={CHECKBOX_GROUP} aria-labelledby="task-reminders-label" disabled={saving || loading}>
-                  <label><input type="checkbox" checked={draftReminders.questions} onChange={(event) => changeReminder("questions", event.target.checked)} />需要我补充信息</label>
-                  <label><input type="checkbox" checked={draftReminders.results} onChange={(event) => changeReminder("results", event.target.checked)} />报告已生成</label>
-                  <label><input type="checkbox" checked={draftReminders.interrupted} onChange={(event) => changeReminder("interrupted", event.target.checked)} />任务中断</label>
-                </fieldset>
+            <div className="flex min-w-0 flex-col">
+              <div className={ROW}>
+                <span className={FIELD_LABEL} id="task-reminders-label">任务提醒</span>
+                <div className="min-w-0">
+                  <fieldset className={CHECKBOX_GROUP} aria-labelledby="task-reminders-label" disabled={saving || loading}>
+                    <label><input type="checkbox" checked={draftReminders.questions} onChange={(event) => changeReminder("questions", event.target.checked)} />需要我补充信息</label>
+                    <label><input type="checkbox" checked={draftReminders.results} onChange={(event) => changeReminder("results", event.target.checked)} />报告已生成</label>
+                    <label><input type="checkbox" checked={draftReminders.interrupted} onChange={(event) => changeReminder("interrupted", event.target.checked)} />任务中断</label>
+                  </fieldset>
+                </div>
               </div>
-              <span className={FIELD_LABEL} id="learning-updates-label">资料更新</span>
-              <div className="min-w-0">
-                <fieldset className={CHECKBOX_GROUP} aria-labelledby="learning-updates-label" disabled={saving || loading}>
-                  <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查资料</label>
-                  {/* 这一项依赖上一项：没开自动检查就没有新资料可提醒。
-                      只把它置灰会让用户以为坏了，说清依赖关系。
-                      说明放在 label 外面：放进 label 会把复选框的无障碍名称撑成一长串。 */}
-                  <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在首页提醒</label>
-                  {draftLearningUpdates.enabled ? null : <p className="m-0 text-12 leading-[1.6] text-ink-muted">先开启「自动检查资料」，才能勾选这一项。</p>}
-                </fieldset>
+              <div className={ROW}>
+                <span className={FIELD_LABEL} id="learning-updates-label">资料更新</span>
+                <div className="min-w-0">
+                  <fieldset className={CHECKBOX_GROUP} aria-labelledby="learning-updates-label" disabled={saving || loading}>
+                    <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查资料</label>
+                    {/* 这一项依赖上一项：没开自动检查就没有新资料可提醒。
+                        只把它置灰会让用户以为坏了，说清依赖关系。
+                        说明放在 label 外面：放进 label 会把复选框的无障碍名称撑成一长串。 */}
+                    <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在首页提醒</label>
+                    {draftLearningUpdates.enabled ? null : <p className="m-0 text-12 leading-[1.6] text-ink-muted">先开启「自动检查资料」，才能勾选这一项。</p>}
+                  </fieldset>
+                </div>
               </div>
             </div>
           </Surface>

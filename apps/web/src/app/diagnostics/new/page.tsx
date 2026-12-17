@@ -88,6 +88,14 @@ export default function NewDiagnosticPage() {
   const filled = facts.filter((item) => item.trim());
   const ready = !busy && loadState !== "loading" && Boolean(title.trim()) && Boolean(jd.trim()) && filled.length > 0 &&
     filled.every((item) => item.trim().length <= 500);
+  /* 按钮被禁用时必须说清差什么：原来只会灰着，用户不知道还缺什么才能提交。 */
+  const blockedReason = busy ? null
+    : loadState === "loading" ? "正在读取已保存的岗位和经历…"
+    : !title.trim() ? "还缺岗位名称"
+    : !jd.trim() ? "还缺岗位描述"
+    : !filled.length ? "至少需要一条经历才能对照"
+    : filled.some((item) => item.trim().length > 500) ? "有一条经历超过了 500 字"
+    : null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -120,8 +128,7 @@ export default function NewDiagnosticPage() {
     <PageHeader title="分析一个目标岗位"
       note={loadState === "empty"
         ? "还没有保存过岗位和经历。先添加一个目标岗位，之后每次分析都会自动带入原文，不用再粘贴。"
-        : "系统会自动带入已保存的岗位原文和个人经历，你确认无误即可提交；也可以直接改成这次要分析的内容。"}
-      actions={submitButton} />
+        : "系统会自动带入已保存的岗位原文和个人经历，你确认无误即可提交；也可以直接改成这次要分析的内容。"} />
     {error ? <ErrorNotice>{error}</ErrorNotice> : null}
     {loadState === "empty" ? <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card bg-paper px-6 py-5">
       <Button asChild><Link href="/roles">添加目标岗位</Link></Button>
@@ -182,6 +189,14 @@ export default function NewDiagnosticPage() {
         </div>
       </Surface>
     </form>
+    {/* 唯一的主操作原来只在页头：多加几条经历后表单变长，用户得往回滚才找得到提交。
+        改成随滚动停在视口底部，并说明被禁用时还差什么。 */}
+    <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet bg-canvas py-4">
+      <span className="min-w-0 text-13 leading-[1.6] text-ink-secondary" role="status">
+        {blockedReason ?? `将对照 ${filled.length} 条经历。`}
+      </span>
+      {submitButton}
+    </div>
     {loadState === "ready" && !roles.length ? <p className="m-0 mt-4 text-12 text-ink-muted">还没有保存过岗位。<Link className="text-action no-underline hover:underline" href="/roles">去目标岗位添加</Link>，之后分析时就不用再粘贴原文。</p> : null}
   </div>;
 }

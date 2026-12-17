@@ -26,13 +26,17 @@
   /* Color — ink. Three levels, all at or above 4.5:1 on paper. */
   --color-ink: #1d1d1f;
   --color-ink-secondary: #515154;
-  --color-ink-muted: #6e6e73;
+  /* #6e6e73 实测在 surface-muted 上只有 4.30:1、在 neutral-tint 上 4.46:1，
+     都低于正文 4.5:1 的下限；#66666b 在全部四种底色上都不低于 4.85:1。 */
+  --color-ink-muted: #66666b;
 
   /* Color — boundaries. A hairline groups rows inside one surface; a line
      closes a surface; a strong line is the edge of an interactive control. */
   --color-line: #d2d2d7;
   --color-line-quiet: #e8e8ed;
-  --color-line-strong: #c7c7cc;
+  /* 控件边界必须满足 WCAG 1.4.11 非文字对比度 3:1：#c7c7cc 在白底上只有 1.68:1，
+     输入框和次要按钮的轮廓几乎看不见。#86868b 在白底 3.62:1、灰底 3.07:1。 */
+  --color-line-strong: #86868b;
   --color-hairline: var(--color-line-quiet);
 
   /* Color — semantic states. Same shape as the accent: ink on its own tint. */
@@ -45,7 +49,8 @@
   --color-danger-hover: #b30012;
   --color-info: #0066cc;
   --color-info-tint: #eaf2fd;
-  --color-neutral: #6e6e73;
+  /* 灰标签是 13px 正文，颜色必须跟着 muted 一起降到 4.5:1 以上。 */
+  --color-neutral: #66666b;
   --color-neutral-tint: #f0f0f2;
   --color-notice-danger-ink: #a3000f;
   --color-notice-cobalt-ink: #2f557f;
@@ -57,7 +62,7 @@
      content read as two regions without a heavy divider. */
   --color-sidebar: #fbfbfd;
   --color-sidebar-ink: #1d1d1f;
-  --color-sidebar-muted: #6e6e73;
+  --color-sidebar-muted: #66666b;
   --color-sidebar-active: #e6e6ea;
   --color-sidebar-hover: #f0f0f2;
   --color-sidebar-line: var(--color-line-quiet);

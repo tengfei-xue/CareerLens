@@ -88,13 +88,16 @@ export default function RolePreparationPage() {
     if (!roleContextMatches(roleId, refreshed)) throw new Error("岗位已切换");
     if (generation === requestGeneration.current) setContext(refreshed);
   };
-  const focus = (comparison?.requirements ?? []).flatMap((item) => {
+  /* 右栏曾经把左侧逐条列出的要求再抄一遍（最多三条），而左侧已经用状态点标出
+     同一批要求，读的人要在两栏之间来回对同一个编号。这里只保留左侧没有的
+     汇总——每条待办对应第几号要求、属于哪种待办——不再重复正文。 */
+  const focus: { line: number; action: string; detail?: string }[] = (comparison?.requirements ?? []).flatMap((item) => {
     const decision = decisions.get(item.line);
     if (decision?.status === "has_experience") return [];
-    if (decision?.status === "no_experience") return [{ line: item.line, text: item.text, action: "建议优先练习" }];
+    if (decision?.status === "no_experience") return [{ line: item.line, action: "建议优先练习" }];
     const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name);
-    if (unmentioned?.length) return [{ line: item.line, text: unmentioned.join("、"), action: "还需核对" }];
-    if (item.status === "not_mentioned") return [{ line: item.line, text: item.text, action: "还需补充" }];
+    if (unmentioned?.length) return [{ line: item.line, action: "还需核对", detail: unmentioned.join("、") }];
+    if (item.status === "not_mentioned") return [{ line: item.line, action: "还需补充" }];
     return [];
   }).slice(0, 3);
 
@@ -217,7 +220,11 @@ export default function RolePreparationPage() {
         </Surface>
         {focus.length ? <Panel title="还需要补充" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
-          <ul className="m-0 my-2 list-disc pl-5">{focus.map((item) => <li key={item.line}>{item.action}：{item.text}</li>)}</ul>
+          {/* 只写编号和待办类型：正文在左侧同编号的那一行，重复一遍只会让人两边对照。 */}
+          <ul className="m-0 my-2 list-none p-0">{focus.map((item) => <li className="flex items-baseline gap-x-3 py-1" key={item.line}>
+            <span className="flex-none text-13 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
+            <span className="min-w-0 text-13 text-ink-secondary">{item.action}{item.detail ? `：${item.detail}` : ""}</span>
+          </li>)}</ul>
           </div>
         </Panel> : null}
         </aside>

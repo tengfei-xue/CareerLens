@@ -1,6 +1,7 @@
 /* 岗位原文回答“为什么练”，instructions 的第一句才是“练什么”。
    列表行只显示动作本身；完成标准/检查方式属于展开后的细节。 */
 const DETAIL_MARKER = /完成标准[：:]|完成检查[：:]|检查方式[：:]/;
+const DETAIL_MARKER_SPLIT = /(完成标准[：:]|完成检查[：:]|检查方式[：:])/;
 
 /* 旧版生成文案把内部提示写进了行动句。生成侧已不再产出，库里已存的行要在展示层还原。 */
 const INTERNAL_CAVEAT = /这段自述不等于能力已验证。?/g;
@@ -23,6 +24,21 @@ export function practiceLine(item: { title: string; instructions: string }): str
     first.replace(/^练习[：:]\s*/, "").split(DETAIL_MARKER)[0]!.trim(),
   );
   return action || fallbackTitle(item.title);
+}
+
+/* 列表行已经显示行动句，紧跟着的一行说明不能再把同一句抄一遍：
+   只返回行动句之外的内容（完成检查、检查方式，以及后续各行）。 */
+export function practiceDetail(item: { title: string; instructions: string }): string {
+  const lines = item.instructions.split("\n").map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return "";
+  const [head, ...rest] = lines;
+  const parts = head!.replace(/^练习[：:]\s*/, "").split(DETAIL_MARKER_SPLIT);
+  const tail = parts.length > 1 ? parts.slice(1).join("").trim() : "";
+  const action = practiceLine(item);
+  return [tail, ...rest]
+    .map((line) => toUserFacing(line))
+    .filter((line) => line && line !== action)
+    .join("\n");
 }
 
 /* 展开后的明细逐行归一，与列表行同一套口径，不把内部提示留给用户。 */

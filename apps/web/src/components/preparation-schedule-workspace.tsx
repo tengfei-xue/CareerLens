@@ -16,7 +16,7 @@ import { TIMEZONES } from "../lib/preferences-api";
 import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleEditChanges, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
 import { fetchTaskCatalog } from "../lib/task-catalog";
-import { editableTitle, fallbackTitle, practiceInstructions, practiceInstructionsBeyondAction, practiceLine } from "../lib/practice-label";
+import { editableTitle, fallbackTitle, practiceDetail, practiceInstructions, practiceInstructionsBeyondAction, practiceLine } from "../lib/practice-label";
 
 type Draft = {
   id: string;
@@ -51,6 +51,13 @@ function laterDateLabel(value: string) {
   const day = new Date(`${value}T00:00:00Z`);
   const weekday = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][day.getUTCDay()] ?? "";
   return `${value.slice(5, 7)}月${value.slice(8, 10)}日 ${weekday}`;
+}
+/* 预览行只需要回答「这项会排到哪天」。原来写成「未安排 → 2026-12-17」，
+   用户得自己把 ISO 日期换算成星期；改成和页面其他位置同一套日期写法。 */
+function changeDateLabel(change: { previous_date: string | null; proposed_date: string | null }) {
+  if (!change.proposed_date) return change.previous_date ? `移出 ${laterDateLabel(change.previous_date)}` : "暂不安排";
+  if (!change.previous_date) return `排到 ${laterDateLabel(change.proposed_date)}`;
+  return `${laterDateLabel(change.previous_date)} → ${laterDateLabel(change.proposed_date)}`;
 }
 function readableError(e: unknown, fallback: string): string {
   if (e instanceof ScheduleApiError || e instanceof RoleApiError) return e.message;
@@ -1299,12 +1306,12 @@ export default function PreparationScheduleWorkspace() {
                   <div className="flex min-w-0 items-baseline justify-between gap-x-4">
                     <strong className="min-w-0 font-medium [overflow-wrap:anywhere]">{(() => { const target = preview.items.find((i) => i.id === change.item_id); return target ? practiceLine(target) : ""; })()}</strong>
                     <span className="flex-none text-12 tabular-nums text-ink-secondary">
-                      {change.previous_date ?? "未安排"} → {change.proposed_date ?? "暂不安排"}
+                      {changeDateLabel(change)}
                     </span>
                   </div>
-                  {preview.items.find((i) => i.id === change.item_id)?.instructions.trim() ? (
+                  {preview.items.some((i) => i.id === change.item_id && practiceDetail(i)) ? (
                     <p className="m-0 line-clamp-2 text-12 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">
-                      {preview.items.find((i) => i.id === change.item_id)!.instructions.split("\n").find((line) => line.trim())}
+                      {(() => { const target = preview.items.find((i) => i.id === change.item_id); return target ? practiceDetail(target).split("\n")[0]! : ""; })()}
                     </p>
                   ) : null}
                 </li>

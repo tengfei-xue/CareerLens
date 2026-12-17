@@ -92,22 +92,31 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
           {reportReady ? null : <ModelPublicationRecovery taskId={taskId} version={status.version} runId={status.current_run_id} unavailable={!fresh} onRefresh={() => void load()} />}
           {status.status === "paused" && !resumeAvailable ? <p className="m-0 text-12 text-ink-muted">暂未核对到可直接续跑的方案。请重新读取；若仍不可用，请保留任务编号联系维护者。</p> : null}
           <TaskControls status={status} resumeAvailable={resumeAvailable} unavailable={!fresh} onRefresh={() => void load()} />
-          <RemoveFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
-          {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 text-12 text-ink-muted">本次没有生成报告。重新准备会新建一条记录，不会改写这次的内容。</p> : null}
           {/* 这组操作属于"本次准备"本身；放在面板外会变成一行没有归属的控件。 */}
           {status.status === "waiting_user" || (samePlan && status.status !== "waiting_user") || (fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status)) ? (
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line-quiet pt-4">
-              {status.status === "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看待处理方案</Link> : null}
-              {samePlan && status.status !== "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看方案</Link> : null}
-              {fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status) ? (["failed", "reconciling"].includes(status.status)
-                ? <Button variant="secondary" asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>
-                : <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button>) : null}
+            <div className="border-t border-line-quiet pt-4">
+              {/* 说明紧挨着它解释的那个按钮：原来这段话排在按钮上方、中间还隔着一个
+                  「从列表移除」，读起来像是在解释移除。 */}
+              {status.status === "failed" || status.status === "cancelled" ? <p className="m-0 mb-3 max-w-[62ch] text-12 leading-[1.6] text-ink-muted">本次没有生成报告。重新准备会新建一条记录，不会改写这次的内容。</p> : null}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                {status.status === "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看待处理方案</Link> : null}
+                {samePlan && status.status !== "waiting_user" ? <Link className={QUIET_LINK} href={`/research/${taskId}/plan`}>查看方案</Link> : null}
+                {fresh && ["failed", "cancelled", "partial", "succeeded", "reconciling"].includes(status.status) ? (["failed", "reconciling"].includes(status.status)
+                  ? <Button variant="secondary" asChild><Link href={newHref}>按相同岗位重新准备</Link></Button>
+                  : <Button variant="secondary" asChild><Link href={newHref}>设置另一项准备</Link></Button>) : null}
+              </div>
             </div>
           ) : null}
+          {/* 移除是低频且不能撤销的清理动作：单独放最后一行并说明后果，
+              不和上面的「重新准备」混在同一组里。 */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-quiet pt-4">
+            <span className="text-12 text-ink-muted">不再需要这条记录？移除后不会删除执行记录与费用台账。</span>
+            <RemoveFailedTask status={status} unavailable={!fresh} onRefresh={() => void load()} />
+          </div>
         </div>
       </Panel>
       <TaskActivity taskId={taskId} version={status.version} />
-      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text hover:[&>summary]:text-action-hover [&>dl]:mt-3"><summary>处理详情</summary><dl className={META_GRID}>
+      <details className="mt-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text hover:[&>summary]:text-action-hover [&>dl]:mt-3"><summary>处理详情：任务编号与失败原因</summary><dl className={META_GRID}>
         <div><dt className={META_DT}>任务编号</dt><dd className={META_DD}>{taskId}</dd></div>
         <div><dt className={META_DT}>失败原因</dt><dd className={META_DD}>{failureLabel(status.error_code)}</dd></div>
       </dl></details>

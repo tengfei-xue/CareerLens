@@ -80,6 +80,13 @@
     margin: 0;
   }
 
+  /* 原生 <dialog> 靠 margin:auto 居中，而 Tailwind 的预检把 margin 重置成了 0，
+     少写一个 m-auto 弹窗就会贴到视口左上角并被裁掉一半。这里补回默认值，
+     单个弹窗仍然可以用 m-* 工具类覆盖。 */
+  dialog {
+    margin: auto;
+  }
+
   /* 折叠面板的内容显示由 details 自身控制，需压过 utilities 层的 display 类。 */
   details:not([open]) > *:not(summary) {
     display: none !important;

@@ -5,12 +5,14 @@ import { fetchTaskActivity } from "../../lib/research-api";
 import { ACTIVITY_LABELS, matchesActivityFilter, type ActivityFilter, type TaskActivityPage } from "../../lib/task-activity";
 import { Button } from "../ui/shadcn";
 import { Panel } from "../ui/page-header";
+import { FilterSelect } from "../ui/toolbar";
 
 export default function TaskActivity({ taskId, version }: { taskId: string; version: number | null }) {
   const [page, setPage] = useState<TaskActivityPage | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [expanded, setExpanded] = useState(false);
   const epoch = useRef(0);
   const read = useCallback(async (before?: number) => {
     const current = ++epoch.current;
@@ -35,22 +37,26 @@ export default function TaskActivity({ taskId, version }: { taskId: string; vers
 
   const items = page?.items ?? [];
   const visible = items.filter((item) => matchesActivityFilter(item, filter));
-  const filterClass = "h-(--control-h) rounded-control bg-surface-muted pl-2 pr-7 text-12 text-ink outline-none focus-visible:ring-[3px] focus-visible:ring-(--focus-ring-color)/25";
+  const filtered = filter !== "all";
   return <Panel title="任务活动"
-    headAction={items.length ? <span className="text-12 tabular-nums text-ink-muted">共 {items.length} 条</span> : null}>
+    headAction={items.length ? <span className="text-12 tabular-nums text-ink-muted">{filtered ? `筛选出 ${visible.length} 条，共 ${items.length} 条` : `共 ${items.length} 条`}</span> : null}>
     {error ? <p className="block my-4 rounded-control bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">活动记录暂时无法读取。{page ? "下面保留上次读取的记录。" : "请刷新重试；任务状态读取保持独立。"}</p> : null}
     {!page && busy ? <p className="m-0 py-5 text-13 text-ink-secondary" role="status">正在读取活动记录…</p> : null}
-    {page ? <details className="mt-1">
-      <summary className="w-fit cursor-pointer text-13 font-(--weight-control) text-action-text hover:text-action-hover hover:underline">查看执行记录</summary>
+    {page ? <details className="mt-1 [&[open]_.activity-chevron]:rotate-90" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      {/* 展开后文字必须跟着变：否则用户点完看不出自己已经点开过，
+          只剩一条和点之前一模一样的蓝字。箭头与全站其它折叠控件保持一致。 */}
+      <summary className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-13 font-(--weight-control) text-action-text hover:text-action-hover hover:underline">
+        <span>{expanded ? "收起执行记录" : "查看执行记录"}</span>
+        <span className="activity-chevron flex-none text-12 leading-none transition-transform" aria-hidden="true">›</span>
+      </summary>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor={`activity-filter-${taskId}`}>活动类型</label>
-        <select id={`activity-filter-${taskId}`} className={filterClass} value={filter} onChange={(event) => setFilter(event.target.value as ActivityFilter)}>
-          <option value="all">全部活动</option>
-          <option value="plan">方案</option>
-          <option value="execution">执行状态</option>
-          <option value="input">需要你补充</option>
-          <option value="outcome">执行结果</option>
-        </select>
+        <FilterSelect label="活动类型" value={filter} onChange={(value) => setFilter(value as ActivityFilter)} options={[
+          { value: "all", label: "全部活动" },
+          { value: "plan", label: "方案" },
+          { value: "execution", label: "执行状态" },
+          { value: "input", label: "需要你补充" },
+          { value: "outcome", label: "执行结果" },
+        ]} />
         <Button className="shrink-0" variant="secondary" size="sm" type="button" disabled={busy} onClick={() => void read()}>
           {busy ? "正在读取…" : "刷新"}
         </Button>

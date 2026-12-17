@@ -49,7 +49,9 @@ const REPORT_PAGE = "grid min-w-0 gap-6";
 const REPORT_HEAD = "min-w-0";
 const REPORT_BLOCK = "min-w-0 rounded-card bg-paper px-6 py-6 md:px-8 md:py-7";
 const REPORT_NAV = "sticky top-0 z-10 -mx-2 flex min-w-0 flex-wrap items-stretch gap-x-6 border-b border-line bg-canvas px-2";
-const REPORT_NAV_ITEM = "inline-flex shrink-0 items-center border-b-2 border-transparent py-2.5 text-14 whitespace-nowrap text-ink-secondary no-underline transition-colors hover:border-line-strong hover:text-ink";
+/* 这几项是页内跳转，点了会滚动到对应章节，必须一眼看得出能点。
+   原来用灰色正文色，和旁边不可点的说明文字没有区别，用户不会去点。 */
+const REPORT_NAV_ITEM = "inline-flex shrink-0 items-center border-b-2 border-transparent py-2.5 text-14 whitespace-nowrap text-action-text no-underline transition-colors hover:border-action hover:text-action-hover";
 const REPORT_FOOTNOTE = "min-w-0 px-1";
 const REPORT_READING = "grid min-w-0 items-start gap-x-12 gap-y-7";
 const REPORT_READING_WITH_OUTLINE = `${REPORT_READING} grid-cols-[minmax(0,200px)_minmax(0,1fr)] max-lg:grid-cols-1`;

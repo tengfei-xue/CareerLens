@@ -180,7 +180,9 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
         </div>
         {!["completed", "skipped"].includes(item.status) ? <div className="flex flex-none items-center gap-2">
           <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] bg-action-tint px-2.5 text-12 font-(--weight-control) text-action-text transition-colors hover:bg-action hover:text-white disabled:opacity-50" type="button" disabled={busy} aria-label={`记录完成：${practiceLine(item)}`} onClick={() => { setFinishing(item); setCompletionNote(""); }}>完成</button>
-          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] px-1.5 text-12 text-ink-muted transition-colors hover:text-ink disabled:opacity-50" type="button" disabled={busy} aria-label={`跳过：${practiceLine(item)}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
+          {/* 「跳过」原来是一段没有边框的灰字，和同排的「30 分钟 · 建议」说明文字长得一样，
+              用户看不出它能点。给它按钮的外形和点击范围，主次仍由「完成」的浅蓝底承担。 */}
+          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] border border-line-strong bg-paper px-2.5 text-12 font-(--weight-control) text-ink transition-colors hover:border-action hover:text-action disabled:opacity-50" type="button" disabled={busy} aria-label={`跳过：${practiceLine(item)}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
         </div> : null}
       </li>)}</ul></> : pendingItems.length ? <div className={compact ? "" : "border-t border-line-quiet"}>
         {compact ? null : <p className="m-0 px-5 py-3 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有排定时间，下面 {pendingItems.length} 项已经写好。</p>}

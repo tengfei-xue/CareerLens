@@ -47,6 +47,15 @@ function pendingLabel(row: OverviewTask): string {
   return "待补充";
 }
 
+/* 「待确认 · 2026-12-16 13:46」只说了状态和时间，用户不知道要确认什么、为什么要确认。
+   这里把卡在哪一步、要做什么写清楚。 */
+function waitingNote(row: OverviewTask): string {
+  if (row.pending_action === "confirmation") return "准备方案已经生成，等你确认后才会开始分析。确认前可以先调整方案。";
+  if (row.pending_action === "review_questions") return "系统根据你的回答整理了几项补充内容，等你核对后继续。";
+  if (row.pending_action === "questions") return "还有几道关于你经历的追问没回答，答完才能继续分析。";
+  return "这项准备还缺一些信息，补齐后继续。";
+}
+
 function waitingActionLabel(row: OverviewTask): string {
   if (row.pending_action === "confirmation") return "确认后开始";
   if (row.pending_action === "review_questions") return "核对补充内容";
@@ -204,7 +213,7 @@ export default function OverviewPage() {
       return {
         eyebrow: waitingGroups.length > 1 ? `${waitingGroups.length} 项待处理` : "下一步",
         title: goalSubject(firstWaiting.goal),
-        note: `${pendingLabel(firstWaiting)} · ${when(firstWaiting.updated_at)}`,
+        note: `${pendingLabel(firstWaiting)} · ${when(firstWaiting.updated_at)}。${waitingNote(firstWaiting)}`,
         action: primaryAction(firstWaiting),
         secondary: waitingGroups.length > 1 ? { href: "/research/history", label: "查看全部" } : undefined,
       };

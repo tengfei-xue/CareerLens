@@ -386,9 +386,14 @@ export default function OverviewPage() {
               const latest = group.rows[0]!;
               return (
                 <li key={group.goal}>
-                  <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet py-3.5 no-underline transition-colors last:border-b-0 hover:text-action-text" href={`/research/${latest.task_id}/report`}>
+                  {/* 整行可点但看起来和静态文字一样，用户不会知道这里能进报告：
+                      和上面的「全部报告」一样给出蓝色入口文字。 */}
+                  <Link className="flex min-w-0 items-baseline justify-between gap-4 border-b border-line-quiet py-3.5 no-underline transition-colors last:border-b-0" href={`/research/${latest.task_id}/report`}>
                     <span className="min-w-0 truncate text-15 text-ink">{goalSubject(group.goal)}</span>
-                    <span className="flex-none text-13 tabular-nums text-ink-muted">{when(latest.updated_at).slice(0, 10)}</span>
+                    <span className="flex flex-none items-baseline gap-4">
+                      <span className="text-13 tabular-nums text-ink-muted">{when(latest.updated_at).slice(0, 10)}</span>
+                      <span className="text-13 font-(--weight-control) text-action-text">查看报告</span>
+                    </span>
                   </Link>
                 </li>
               );

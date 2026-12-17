@@ -24,7 +24,7 @@ import {
 } from "../../lib/research-api";
 
 const initialBudget: PlanBudget = { max_rounds: 1, max_results: 10, timeout_seconds: 1200 };
-const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
+const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action-text text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
 const FIELD_HINT = "m-0 text-ink-muted text-12 leading-[1.55]";
 const FORM_GRID = "grid grid-cols-2 gap-4 [&>*]:min-w-0 max-md:grid-cols-1";
 /* 折叠开关是可点控件，用强调色；旁边的说明文字才用灰色。 */
@@ -370,10 +370,12 @@ export default function PlanEditor({ onTrack, onCreated, initialTaskId, reviewOn
         <aside className="sticky top-[calc(var(--topbar-height)+var(--space-4))] flex flex-col gap-4 max-lg:static">
           <Panel title="提交后会发生什么">
             <ul className="m-0 p-0 list-none [&_li]:flex [&_li]:items-start [&_li]:gap-2 [&_li]:py-2 [&_li]:text-ink-secondary [&_li]:text-12 [&_li]:leading-[1.6] [&_li]:border-b [&_li]:border-line-quiet [&_li]:last:border-0 [&_li>span:first-child]:flex-none [&_li>span:first-child]:mt-1">
-              <li><span className={TAG + " bg-action-tint text-action"}>计划</span>先保存一版研究计划，状态为等待你确认。</li>
-              <li><span className={TAG + " bg-action-tint text-action"}>确认</span>你确认具体版本后才排队执行。</li>
-              <li><span className={TAG + " bg-action-tint text-action"}>修改</span>计划每改一次就生成新版本，旧版本保留。</li>
-              <li><span className={TAG + " bg-action-tint text-action"}>证据</span>报告结论只能引用来源原文，不能编造。</li>
+              {/* 这四个小标签只是步骤名，点不动：蓝色在本产品里只表示可点，
+                  所以用中性灰底，不占强调色。 */}
+              <li><span className={TAG + " bg-surface-muted text-ink-secondary"}>计划</span>先保存一版研究计划，状态为等待你确认。</li>
+              <li><span className={TAG + " bg-surface-muted text-ink-secondary"}>确认</span>你确认具体版本后才排队执行。</li>
+              <li><span className={TAG + " bg-surface-muted text-ink-secondary"}>修改</span>计划每改一次就生成新版本，旧版本保留。</li>
+              <li><span className={TAG + " bg-surface-muted text-ink-secondary"}>证据</span>报告结论只能引用来源原文，不能编造。</li>
             </ul>
           </Panel>
           <Panel title="已经生成过计划？" caption="按任务 ID 打开">

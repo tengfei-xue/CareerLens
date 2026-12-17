@@ -165,7 +165,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       <ol className={LIST}>{interaction.questions.map((q, index) => {
         const answer = answers.find(a => a.question_id === q.id);
         return <li key={q.id}><fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy || Boolean(attempt)}>
-          <legend className="text-14 font-semibold leading-[1.6] [overflow-wrap:anywhere]"><span className="mr-3 text-13 text-action tabular-nums">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
+          <legend className="text-14 font-semibold leading-[1.6] [overflow-wrap:anywhere]"><span className="mr-3 text-13 text-ink-muted tabular-nums">{String(index + 1).padStart(2, "0")}</span>{q.requirement}</legend>
           {unanswered(q.id) ? <p className="m-0 mt-2 text-12 text-(--color-notice-danger-ink)">这一题还没有选择。</p> : null}
           {/* 同批问题的追问措辞完全相同，逐题重复只会让页面变成四段一样的话；
               统一写在每批开头一次，题目本身保持干净。 */}
@@ -189,11 +189,11 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
           </div> : null}
         </fieldset></li>;
       })}</ol>
-      <div className={FOOTER}><p className="m-0 text-13 leading-[1.6] text-ink-secondary">补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
+      <div className={FOOTER}><p className="m-0 text-13 leading-[1.6] text-ink-secondary">补充只用于当前任务；保存到个人背景前会另行确认。 <Link className="border-0 bg-none px-0 py-1 min-h-0 text-action-text text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" href="/profile" target="_blank" rel="noreferrer" aria-label="编辑个人背景（在新标签页打开）">编辑个人背景</Link>{review ? " 审阅并确认新版方案后，回答才会发给方案中列出的模型服务。" : ""}{dirty ? " 当前有未保存的修改。" : ""}</p>
         {invalidDraft ? <p className="m-0 text-12 text-ink-muted">选择“有相关经历”的题目需要写下实际经历；也可以直接改为“暂无相关经历”或“暂时跳过”。</p> : null}
       </div>
     </form> : null}
-    <button type="button" className="mt-4 min-h-(--touch-min) self-start border-0 bg-none px-0 py-1 text-left text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" disabled={busy} onClick={() => {
+    <button type="button" className="mt-4 min-h-(--touch-min) self-start border-0 bg-none px-0 py-1 text-left text-action-text text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3" disabled={busy} onClick={() => {
       void (async () => {
         if (dirty && !(await confirm({
           title: "重新读取补充问题？",

@@ -24,6 +24,14 @@ const labels = {
 const PAGE_SIZE = 50;
 const BROWSE_LIMIT = 10000;
 
+/* 按钮名必须说清点进去会发生什么：已确认的记录进去是「继续分析」，
+   原来统一写「继续审阅」，用户以为还要再审一遍要求，实际这一步已经做完了。 */
+function actionLabel(state: DiagnosticList["items"][number]["state"]): string {
+  if (state === "executed") return "查看结果";
+  if (state === "confirmed") return "继续分析";
+  return "继续审阅";
+}
+
 export default function DiagnosticsPage() {
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<DiagnosticList | null>(null);
@@ -77,7 +85,7 @@ export default function DiagnosticsPage() {
           {roles.length ? <ul className="m-0 list-none p-0">
             {roles.slice(0, 6).map((role) => <li className="border-b border-line-quiet last:border-b-0" key={role.id}>
               <Link className="block min-w-0 py-2.5 no-underline" href={"/roles/" + encodeURIComponent(role.id)}>
-                <span className="block text-13 leading-[1.45] text-ink hover:text-action [overflow-wrap:anywhere]">{role.title}</span>
+                <span className="block text-13 leading-[1.45] text-ink hover:text-action-hover [overflow-wrap:anywhere]">{role.title}</span>
                 <span className="mt-0.5 block text-11 text-ink-muted">{[role.company, role.location].filter(Boolean).join(" · ") || "已保存岗位"}</span>
               </Link>
             </li>)}
@@ -95,14 +103,14 @@ export default function DiagnosticsPage() {
         <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li key={item.session_id}>
           <ListRow
             interactive
-            title={<Link className="inline-flex min-h-7 items-center text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link>}
+            title={<Link className="inline-flex min-h-7 items-center text-ink no-underline hover:text-action-hover" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link>}
             metaBelow
             meta={<>
               <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />
               <time className="tabular-nums" dateTime={item.updated_at}>{TIME.format(new Date(item.updated_at))}</time>
             </>}
             actions={<Button variant="secondary" size="sm" asChild>
-              <Link href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.state === "executed" ? "查看结果" : "继续审阅"}</Link>
+              <Link href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{actionLabel(item.state)}</Link>
             </Button>}
           />
         </li>)}</ul>

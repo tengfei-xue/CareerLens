@@ -21,7 +21,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
     onClick={() => { if (mobile.current) mobile.current.open = false; }}>
     <Icon name={item.icon} size={19} /><span className="max-md:block">{item.label}</span></Link>);
   return <div className="min-h-screen">
-    <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action transition-[top] duration-120 focus:top-3" href="#workspace-content">跳到主要内容</a>
+    <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action-text transition-[top] duration-120 focus:top-3" href="#workspace-content">跳到主要内容</a>
     <aside className="fixed inset-y-0 left-0 z-20 flex w-(--rail-width) flex-col bg-sidebar px-4 pb-4 pt-5 text-sidebar-ink max-lg:w-(--rail-width-compact) max-lg:items-center max-lg:px-2 max-lg:py-4 max-md:hidden" aria-label="管理员侧栏">
       <Link className="mb-5 flex min-h-10 flex-none items-center gap-2.5 px-1 no-underline max-lg:px-0" href="/admin/operations">
         <span className="grid size-8 flex-none place-items-center rounded-control bg-action text-[12px] font-semibold tracking-tight text-white">CL</span>

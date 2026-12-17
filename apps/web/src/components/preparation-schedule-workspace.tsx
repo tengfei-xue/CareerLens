@@ -469,7 +469,7 @@ export default function PreparationScheduleWorkspace() {
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-ink-secondary">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? (
-                <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>
+                <Link className="text-12 font-semibold text-action-text no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>
                   查看原报告
                 </Link>
               ) : null}
@@ -536,7 +536,7 @@ export default function PreparationScheduleWorkspace() {
                 }
               }}
               title={active ? `把「${practiceLine(item)}」标记为已完成` : `把「${practiceLine(item)}」重新打开`}
-              className="m-0 text-13 font-(--weight-control) leading-[1.5] cursor-pointer text-ink [overflow-wrap:anywhere] hover:text-action hover:underline disabled:opacity-50"
+              className="m-0 text-13 font-(--weight-control) leading-[1.5] cursor-pointer text-ink [overflow-wrap:anywhere] hover:text-action-hover hover:underline disabled:opacity-50"
             >
               {practiceLine(item)}
             </button>
@@ -555,7 +555,7 @@ export default function PreparationScheduleWorkspace() {
               </summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-ink-secondary">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
-              {item.source_task_id ? <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
+              {item.source_task_id ? <Link className="text-12 font-semibold text-action-text no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
             </details>
           ) : null}
         </div>
@@ -712,7 +712,7 @@ export default function PreparationScheduleWorkspace() {
                 </div>
                 <p className="m-0 mt-4 text-12 text-ink-muted">
                   想先排时间？
-                  <button type="button" className="ml-1 cursor-pointer border-0 bg-none p-0 text-12 font-(--weight-control) text-action hover:underline" onClick={() => { setAvailability(initialAvailability(plan?.today ?? new Date().toISOString().slice(0, 10))); setSchedulingMode("settings"); }}>
+                  <button type="button" className="ml-1 cursor-pointer border-0 bg-none p-0 text-12 font-(--weight-control) text-action-text hover:underline" onClick={() => { setAvailability(initialAvailability(plan?.today ?? new Date().toISOString().slice(0, 10))); setSchedulingMode("settings"); }}>
                     设置每天可投入的时间
                   </button>
                 </p>
@@ -947,7 +947,7 @@ export default function PreparationScheduleWorkspace() {
                           <Icon name="chevron" size={14} />
                         </button>
                         {weekOffset !== 0 ? (
-                          <button type="button" onClick={() => { setWeekOffset(0); selectTab("week"); }} className="ml-1 cursor-pointer text-12 font-(--weight-control) text-action hover:underline">
+                          <button type="button" onClick={() => { setWeekOffset(0); selectTab("week"); }} className="ml-1 cursor-pointer text-12 font-(--weight-control) text-action-text hover:underline">
                             回到本周
                           </button>
                         ) : null}
@@ -1112,7 +1112,7 @@ export default function PreparationScheduleWorkspace() {
                 {queueRest.length ? <details className="group border-t border-line-quiet pt-2">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-2 text-12 font-(--weight-control) text-action-text hover:text-action-hover [&::-webkit-details-marker]:hidden">
                     <span>还有 {queueRest.length} 项待安排</span>
-                    <span className="text-action">展开</span>
+                    <span className="text-action-text">展开</span>
                   </summary>
                   <ul className="m-0 list-none p-0">
                     {queueRest.map((item) => (

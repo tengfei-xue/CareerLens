@@ -219,8 +219,8 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         {plan ? <span className="text-ink-muted">本次准备使用 {plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料</span> : null}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
-        {currentPlan !== "unknown" && !needsDecision && !reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/plan`}>查看方案</Link> : null}
-        {reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
+        {currentPlan !== "unknown" && !needsDecision && !reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action-text text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/plan`}>查看方案</Link> : null}
+        {reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action-text text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
       </div>
     </Panel>
   );

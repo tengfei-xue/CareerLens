@@ -59,7 +59,7 @@ function EntryDescription({ text }: { text: string }) {
     <div className="m-0 mt-1.5 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
       {shown.map((line, index) => <p key={index} className={`m-0 ${index > 0 ? "mt-1.5" : ""}`}>{line}</p>)}
       {long ? (
-        <button type="button" onClick={() => setExpanded(!expanded)} className="mt-1.5 inline-flex min-h-7 cursor-pointer items-center border-0 bg-none p-0 text-12 font-(--weight-control) text-action hover:underline">
+        <button type="button" onClick={() => setExpanded(!expanded)} className="mt-1.5 inline-flex min-h-7 cursor-pointer items-center border-0 bg-none p-0 text-12 font-(--weight-control) text-action-text hover:underline">
           {expanded ? "收起" : "展开全文"}
         </button>
       ) : null}
@@ -319,7 +319,7 @@ export default function ProfilePage({ searchParams }: {
               {draft?.basics.summary
                 ? draft.basics.summary.length > 220
                   ? <details>
-                    <summary className="w-fit cursor-pointer list-none text-12 text-action marker:content-none hover:underline [&::-webkit-details-marker]:hidden">
+                    <summary className="w-fit cursor-pointer list-none text-12 text-action-text marker:content-none hover:underline [&::-webkit-details-marker]:hidden">
                       展开完整内容
                     </summary>
                     <p className="m-0 mt-1.5 whitespace-pre-line">{draft.basics.summary}</p>

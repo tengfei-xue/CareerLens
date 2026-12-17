@@ -31,7 +31,7 @@ const LINK_ACTION = "inline-flex min-h-(--touch-min) items-center";
 const RESOURCE_ITEM = "grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-b border-line-quiet py-4 last:border-b-0 max-md:grid-cols-[28px_minmax(0,1fr)]";
 const RESOURCE_INDEX = "pt-0.5 text-11 tabular-nums text-ink-muted";
 const RESOURCE_BODY = "min-w-0 flex-1";
-const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
+const RESOURCE_TITLE = "inline-flex min-h-6 items-center text-14 font-(--weight-control) text-ink [overflow-wrap:anywhere] hover:text-action-hover hover:underline";
 /* 行内三个动作分成两组：决定这一行去留的「收藏」，和只是查看/排除的两个
    文字动作。三个同色裸文字排在一起时，用户分不出哪个才是这一行的主操作，
    也看不出「忽略」是把这行移走。 */
@@ -327,7 +327,7 @@ export default function LearningDiscovery({ requestedRole, requestedGap = "", on
     {loading && context ? <LoadingRegion label="正在查找公开资料…" /> : null}
     {notice || lastDismissed ? <div className="m-0 flex flex-wrap items-center gap-2 text-13 text-ink-secondary [overflow-wrap:anywhere]">
       <span role="status" aria-live="polite">{notice}</span>
-      {notice.includes("收藏") ? <Link className="text-13 font-(--weight-control) text-action no-underline hover:underline" href="/sources/saved">查看我的收藏</Link> : null}
+      {notice.includes("收藏") ? <Link className="text-13 font-(--weight-control) text-action-text no-underline hover:underline" href="/sources/saved">查看我的收藏</Link> : null}
       {lastDismissed ? <Button variant="link" type="button" className={LINK_ACTION} disabled={dismissing !== null || saving !== null}
         aria-label={`撤销隐藏 ${lastDismissed.title}`} aria-busy={dismissing === lastDismissed.url}
         onClick={() => void setDismissed(lastDismissed.url, lastDismissed.title, false)}>

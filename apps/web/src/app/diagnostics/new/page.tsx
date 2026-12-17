@@ -197,6 +197,6 @@ export default function NewDiagnosticPage() {
       </span>
       {submitButton}
     </div>
-    {loadState === "ready" && !roles.length ? <p className="m-0 mt-4 text-12 text-ink-muted">还没有保存过岗位。<Link className="text-action no-underline hover:underline" href="/roles">去目标岗位添加</Link>，之后分析时就不用再粘贴原文。</p> : null}
+    {loadState === "ready" && !roles.length ? <p className="m-0 mt-4 text-12 text-ink-muted">还没有保存过岗位。<Link className="text-action-text no-underline hover:underline" href="/roles">去目标岗位添加</Link>，之后分析时就不用再粘贴原文。</p> : null}
   </div>;
 }

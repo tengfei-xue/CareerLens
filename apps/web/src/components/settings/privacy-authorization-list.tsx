@@ -41,7 +41,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 const CLEAN_RESULT = "text-13 leading-(--line-prose) text-success [overflow-wrap:anywhere] [&_strong]:mb-1 [&_strong]:block [&_strong]:font-(--weight-section) [&_code]:text-12 [&_code]:[overflow-wrap:anywhere] [&_p]:mt-1 [&_p:first-child]:mt-0";
 const FACTS = "m-3 mx-0 grid gap-3 [&>div]:grid [&>div]:grid-cols-[minmax(0,220px)_minmax(0,1fr)] [&>div]:gap-x-4 [&>div]:gap-y-2 max-[720px]:[&_>div]:grid-cols-[minmax(0,1fr)] max-[720px]:[&_>div]:gap-y-1 [&_dt]:text-12 [&_dt]:font-(--weight-control) [&_dt]:text-ink-secondary [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:text-13 [&_dd]:leading-(--line-prose) [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere] [&_code]:text-12 [&_code]:[overflow-wrap:anywhere]";
-const DETAILS = "mt-3 [&>summary]:flex [&>summary]:min-h-(--control-h-sm) [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:text-13 [&>summary]:font-(--weight-control) [&>summary]:text-action [&>a]:inline-block [&>a]:text-13 max-[720px]:[&>summary]:min-h-(--touch-min) max-[720px]:[&>a]:min-h-(--touch-min)";
+const DETAILS = "mt-3 [&>summary]:flex [&>summary]:min-h-(--control-h-sm) [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:text-13 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>a]:inline-block [&>a]:text-13 max-[720px]:[&>summary]:min-h-(--touch-min) max-[720px]:[&>a]:min-h-(--touch-min)";
 
 function mergeItems(previous: ModelAuthorization[], incoming: ModelAuthorization[]) {
   const items = new Map(previous.map((item) => [item.run_id, item]));

@@ -13,11 +13,12 @@ import PageHeader, { Surface, SurfaceHead } from "../ui/page-header";
 import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_OUTPUTS, saveSetupDraft, type ConfirmationAttempt, type PreparationExecutionPlan } from "../../lib/preparation-setup";
 import { ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan, rebindModelPlan } from "../../lib/research-api";
 import { preparationPlanErrorMessage } from "../../lib/preparation-plan-error";
-import { backgroundNote, supplementedLines } from "../../lib/preparation-plan-focus";
+import { answeredLines, backgroundNote, focusCovered, supplementedLines } from "../../lib/preparation-plan-focus";
 import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlanReceipt } from "../../lib/roles-api";
 import { providerLabel } from "../../lib/model-providers";
 
-const SOURCE_DETAILS = "mt-0 text-12 text-ink-secondary [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&_ul]:mt-2 [&_ul]:pl-4 [&_ol]:mt-2 [&_ol]:pl-4 [&_li]:mt-1.5 [&_li]:[overflow-wrap:anywhere] [&_p]:mt-1.5 [&_p]:mb-0 [&_p]:leading-[1.6]";
+/* 折叠开关是可点控件，点击区不能只有一行文字的高度（实测 20px）。 */
+const SOURCE_DETAILS = "mt-0 text-12 text-ink-secondary [&>summary]:inline-flex [&>summary]:min-h-7 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&_ul]:mt-2 [&_ul]:pl-4 [&_ol]:mt-2 [&_ol]:pl-4 [&_li]:mt-1.5 [&_li]:[overflow-wrap:anywhere] [&_p]:mt-1.5 [&_p]:mb-0 [&_p]:leading-[1.6]";
 const REBINDABLE_CODES = new Set(["PLAN_AUTHORIZATION_DENIED", "MODEL_QUOTA_EXCEEDED", "MODEL_CONSENT_INVALID"]);
 
 export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersSaved }: {
@@ -176,6 +177,10 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
 
   const focus = draft?.snapshot.preparation_focus ?? [];
   const supplemented = supplementedLines(draft?.snapshot.followup_answers);
+  /* 补充回答保存在方案上（answer_round / answer_batches），草案快照里没有；
+     只读草案会把用户刚答过的要求写成「还没有相关经历记录」，和下方
+     「查看已补充的回答」自相矛盾。 */
+  const answered = answeredLines([...(answerRound ? [answerRound] : []), ...(answerBatches ?? [])]);
   const coverage = plan.source_coverage;
   /* 重新读取属于页面的次要操作，放进页头操作区，避免单独占一行。 */
   const reloadAction = !confirmed && !error && !needsQuestions
@@ -242,15 +247,20 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
           : undefined} />
         <ul className="m-0 mt-1 list-none p-0">
           {focus.map((item) => (
-            <li key={item.line} className="flex min-w-0 items-baseline gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">
-              <span className={`mt-1 size-1.5 flex-none rounded-full ${item.status === "related_background" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
+            <li key={item.line} className="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] items-baseline gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">
+              {/* 编号与岗位详情页、报告页同源：同一批要求在三处用同一个编号，用户才能对照。 */}
+              <span className="text-12 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
               <div className="min-w-0">
                 <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}
                   {coverage && coverage.total > 0 && coverage.uncovered_lines.length * 2 < coverage.total && coverage.uncovered_lines.includes(item.line) ? (
                     <span className="ml-2 whitespace-nowrap text-11 font-(--weight-section) text-danger">资料未覆盖</span>
                   ) : null}
                 </p>
-                <p className="m-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{backgroundNote(item, supplemented)}</p>
+                {/* 状态点与文字必须同源：点说「有底」，字就说有底；两者各算各的会出现绿点配「暂未提及」。 */}
+                <p className="m-0 mt-0.5 flex items-start gap-2 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
+                  <span className={`mt-1.5 size-1.5 flex-none rounded-full ${focusCovered(item, supplemented, answered) ? "bg-success" : "bg-warning"}`} aria-hidden="true" />
+                  <span>{backgroundNote(item, supplemented, answered)}</span>
+                </p>
               </div>
             </li>
           ))}
@@ -278,7 +288,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
             ) : null}
             {plan.source_coverage && plan.source_coverage.uncovered_lines.length > 0 ? (
               <p className="m-0 mt-2 max-w-[70ch] text-13 leading-[1.6] text-ink-secondary">
-                <Link className="font-(--weight-control) text-action no-underline hover:underline" href="/sources">补充更贴合岗位要求的资料 →</Link>
+                <Link className="font-(--weight-control) text-action-text no-underline hover:underline" href="/sources">补充更贴合岗位要求的资料 →</Link>
                 <span className="ml-2">补完回来重新准备；确实不需要出处，也可以直接确认。</span>
               </p>
             ) : null}
@@ -291,7 +301,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
                 <span>我已阅读并同意本次任务的数据使用说明</span>
               </label>
               <p className="m-0 pl-6 leading-[1.6] text-ink-muted">
-                <button className="cursor-pointer text-12 font-semibold text-action hover:underline" type="button" onClick={() => setDisclosure(true)}>查看数据使用说明</button>
+                <button className="cursor-pointer text-12 font-semibold text-action-text hover:underline" type="button" onClick={() => setDisclosure(true)}>查看数据使用说明</button>
                 <span className="ml-2">勾选上一项后，「确认并开始任务」才可点击。</span>
               </p>
             </div>

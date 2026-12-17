@@ -25,14 +25,21 @@ const SUGGESTION_SOURCE: Record<MemorySuggestion["source"], string> = {
   profile_learning: "个人背景 · 教育经历",
   task_answer: "任务经历 · 已提交的回答",
 };
-const FACT_GROUPS: { kind: MemoryFact["provenance_kind"]; label: string }[] = [
+const FACT_GROUPS: { kind: MemoryFact["provenance_kind"]; label: string; note?: string }[] = [
   { kind: "profile_work", label: "工作经历" },
   { kind: "profile_project", label: "项目经历" },
   { kind: "profile_learning", label: "教育经历" },
-  { kind: "profile_target", label: "求职方向" },
   { kind: "task_answer", label: "任务回答" },
   { kind: "user_entered", label: "手动添加" },
 ];
+
+/* 「求职方向」不是一条经历，是系统从个人背景里的求职意向整理过来的一句偏好。
+   它和经历并排放在同一组里，读的人会把它当成第四类经历。单独放最后，并在组名下说明来源。 */
+const TARGET_GROUP: { kind: MemoryFact["provenance_kind"]; label: string; note: string } = {
+  kind: "profile_target",
+  label: "求职方向",
+  note: "来自个人背景里的求职意向，不是经历。准备时用它对齐方向。",
+};
 
 function isDisabled(error: unknown): boolean {
   return error instanceof MemoryApiError && (error.status === 404 || error.status === 501);
@@ -415,13 +422,14 @@ export default function MemoryPage() {
                 </div>
               ) : null}
               <div className="m-0 flex min-w-0 flex-col gap-5 p-0" role="list">
-                {FACT_GROUPS.map((group) => {
+                {[...FACT_GROUPS, TARGET_GROUP].map((group) => {
                   const rows = facts.filter((item) => item.provenance_kind === group.kind);
                   if (!rows.length) return null;
                   return <div key={group.kind} className="min-w-0">
                     {/* 分组名原来比它标注的条目标题还弱（13px 灰 vs 16px 深色），读起来像一条附注而不是分组。
                         提到 16px/600，靠字重和灰度与条目标题区分，不再靠更小的字号。 */}
                     <h3 className="m-0 pb-1 text-14 font-(--weight-section) text-ink-secondary">{group.label}</h3>
+                    {group.note ? <p className="m-0 pb-1 text-12 leading-[1.6] text-ink-muted">{group.note}</p> : null}
                     {rows.map((item) => {
                   const state = factState(item);
                   return (

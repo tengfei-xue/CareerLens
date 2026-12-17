@@ -66,7 +66,7 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
   return <div className="mt-3 border-t border-line-quiet pt-2.5" aria-busy={saving}>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-12">
       <span className="text-ink-muted">该方向的固定参考版本</span>
-      <a className="text-action [overflow-wrap:anywhere] hover:underline" href={snapshot.url} target="_blank" rel="noopener noreferrer">README.md</a>
+      <a className="text-action-text [overflow-wrap:anywhere] hover:underline" href={snapshot.url} target="_blank" rel="noopener noreferrer">README.md</a>
       <div className="ms-auto flex flex-none items-center gap-2">
         {/* 「已收藏」在这里是状态而不是可点按钮：之前仍渲染成置灰的描边按钮，
             和上方资料列表里的灰字「已收藏」不是同一种东西，同一页出现两种。 */}

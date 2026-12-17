@@ -29,8 +29,8 @@ function WeekBars({ days }: { days: { key: string; label: string; minutes: numbe
   return (
     <ol className="m-0 mt-3 grid list-none grid-cols-7 gap-1 p-0">
       {days.map((day) => (
-        <li key={day.key} className={`flex min-w-0 flex-col items-center gap-0.5 rounded-[8px] py-1.5 text-11 ${day.isToday ? "bg-action-tint text-action-text" : "text-ink-secondary"}`} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}>
-          <span className={day.isToday ? "font-(--weight-section)" : "text-ink-muted"}>{day.isToday ? "今天" : `周${day.label}`}</span>
+        <li key={day.key} className={`flex min-w-0 flex-col items-center gap-0.5 rounded-[8px] py-1.5 text-11 ${day.isToday ? "bg-surface-muted text-ink" : "text-ink-secondary"}`} title={`${day.count ? `${day.count} 项 ${day.minutes} 分钟` : "未安排"}`}>
+          <span className={day.isToday ? "font-(--weight-section) text-ink" : "text-ink-muted"}>{day.isToday ? "今天" : `周${day.label}`}</span>
           <span className="whitespace-nowrap tabular-nums font-(--weight-control)">{day.count ? `${day.count}项` : "—"}</span>
         </li>
       ))}
@@ -160,7 +160,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
       setTab(next); event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next === "today" ? 0 : 1]?.focus();
     }}>{[["today", "今天"], ["week", "本周"]].map(([value, label]) => <button key={value} id={`overview-schedule-${value}`} className={segmentedItemClass(tab === value, "cursor-pointer")} role="tab" tabIndex={tab === value ? 0 : -1} aria-selected={tab === value} aria-controls="overview-schedule-actions" onClick={() => setTab(value!)}>{label}</button>)}</div>
     </div> : null}
-    {error ? <p role="alert" className="m-0 px-5 py-3 text-13">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action text-13 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
+    {error ? <p role="alert" className="m-0 px-5 py-3 text-13">{error} <button className="border-0 bg-none px-0 py-1 min-h-0 text-action-text text-13 font-semibold cursor-pointer hover:text-action-hover underline underline-offset-3" onClick={() => setRetry((value) => value + 1)}>重新读取安排</button></p> : null}
     {notice ? <p className="m-0 px-5 py-2.5 text-12 text-ink-muted" role="status">{notice}</p> : null}
     {!schedule && !error ? <LoadingRegion label="正在读取每日练习…" /> : null}
     {schedule ? <div id="overview-schedule-actions" role="tabpanel" aria-labelledby={`overview-schedule-${tab}`} className="grid min-w-0">
@@ -182,7 +182,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] bg-action-tint px-2.5 text-12 font-(--weight-control) text-action-text transition-colors hover:bg-action hover:text-white disabled:opacity-50" type="button" disabled={busy} aria-label={`记录完成：${practiceLine(item)}`} onClick={() => { setFinishing(item); setCompletionNote(""); }}>完成</button>
           {/* 「跳过」原来是一段没有边框的灰字，和同排的「30 分钟 · 建议」说明文字长得一样，
               用户看不出它能点。给它按钮的外形和点击范围，主次仍由「完成」的浅蓝底承担。 */}
-          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] border border-line-strong bg-paper px-2.5 text-12 font-(--weight-control) text-ink transition-colors hover:border-action hover:text-action disabled:opacity-50" type="button" disabled={busy} aria-label={`跳过：${practiceLine(item)}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
+          <button className="inline-flex h-7 cursor-pointer items-center rounded-[7px] border border-line-strong bg-paper px-2.5 text-12 font-(--weight-control) text-ink transition-colors hover:border-action hover:text-action-hover disabled:opacity-50" type="button" disabled={busy} aria-label={`跳过：${practiceLine(item)}`} onClick={() => void recordFeedback(item, "skip")}>跳过</button>
         </div> : null}
       </li>)}</ul></> : pendingItems.length ? <div className={compact ? "" : "border-t border-line-quiet"}>
         {compact ? null : <p className="m-0 px-5 py-3 text-13 text-ink-secondary">{tab === "today" ? "今天" : "本周"}还没有排定时间，下面 {pendingItems.length} 项已经写好。</p>}
@@ -208,7 +208,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
           </li>;
         })}
       </ul>
-      {pendingItems.length > pendingLimit ? <Link className="mt-2 inline-flex items-center gap-1 text-12 text-action no-underline hover:underline" href="/preparation?view=pending">其余 {pendingItems.length - pendingLimit} 项<Icon name="chevron" size={12} /></Link> : null}
+      {pendingItems.length > pendingLimit ? <Link className="mt-2 inline-flex items-center gap-1 text-12 text-action-text no-underline hover:underline" href="/preparation?view=pending">其余 {pendingItems.length - pendingLimit} 项<Icon name="chevron" size={12} /></Link> : null}
       </> : null}
       {part === "week" && !weekCount && !pendingItems.length ? <p className="m-0 px-5 py-6 text-13 leading-[1.6] text-ink-muted">本周还没有排定练习。</p> : null}
       {!compact && (part === "all" || part === "week") && (weekCount || pendingItems.length) ? <div className={part === "week" ? "min-w-0 px-5 pb-4" : "min-w-0 border-t border-line-quiet px-5 py-3"}>
@@ -217,18 +217,18 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
             {/* 同一行右边可能写着「N 项待安排」：只说「还没有排定练习」会和它自相矛盾，
                 说明白是本周这一格空着。 */}
             <p className="m-0 text-13 tabular-nums text-ink-secondary">{weekCount ? `已排 ${weekCount} 项 · ${weekMinutes} 分钟` : "本周这一格还空着"}</p>
-            {pendingItems.length ? <Link className="text-12 text-action no-underline hover:underline" href="/preparation?view=pending">{pendingItems.length} 项待安排</Link> : null}
+            {pendingItems.length ? <Link className="text-12 text-action-text no-underline hover:underline" href="/preparation?view=pending">{pendingItems.length} 项待安排</Link> : null}
           </div>
         ) : (
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h3 className="m-0 text-12 font-(--weight-control) text-ink-secondary">本周节奏</h3>
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
               {pendingItems.length ? (
-                <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href="/preparation?view=pending">
+                <Link className="text-12 font-(--weight-control) text-action-text no-underline hover:underline" href="/preparation?view=pending">
                   {pendingItems.length} 项待安排
                 </Link>
               ) : null}
-              <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/preparation?view=${tab}`}>查看与调整</Link>
+              <Link className="text-12 font-(--weight-control) text-action-text no-underline hover:underline" href={`/preparation?view=${tab}`}>查看与调整</Link>
             </div>
           </div>
         )}

@@ -178,7 +178,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
               {(() => {
                 const link = locator.find((entry) => entry.label === "源码链接");
                 return link?.href ? (
-                  <a className="inline-flex items-center gap-1 border-0 bg-none px-0 py-1 text-action text-12 font-semibold no-underline hover:text-action-hover hover:underline" href={link.href} target="_blank" rel="noopener noreferrer">
+                  <a className="inline-flex items-center gap-1 border-0 bg-none px-0 py-1 text-action-text text-12 font-semibold no-underline hover:text-action-hover hover:underline" href={link.href} target="_blank" rel="noopener noreferrer">
                     {link.value}<Icon name="external" size={12} />
                   </a>
                 ) : <p className="m-0 text-12 text-ink-muted">没有可打开的原文链接</p>;

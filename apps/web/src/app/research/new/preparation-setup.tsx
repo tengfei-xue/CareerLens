@@ -16,6 +16,8 @@ import type { MemoryReference } from "../../../lib/memory-api";
 import { recordTask } from "../../../lib/task-ledger";
 import { createPreparationPlan, fetchPreparationPlan, fetchRolePreparationContext, fetchRoles, preparationMemoryReferences, RoleApiError,
   type PreparationDeliverable, type PreparationPlanReceipt, type RolePreparationContext, type RoleRecord } from "../../../lib/roles-api";
+import { coverageLabel } from "../../../lib/role-coverage";
+import { setupFocusFromContext, setupFocusFromReceipt, setupFocusPending } from "../../../lib/setup-focus";
 
 const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-4 *:min-w-0";
 const FIELDSET = "m-0 min-w-0 border-0 p-0 disabled:opacity-60";
@@ -148,13 +150,10 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
   const sourcesHref = role ? "/sources?" + new URLSearchParams({
     roleId: role.id, ...(receipt ? { draftId: receipt.id } : {}),
   }) : "/sources";
-  const focus = receipt ? receipt.snapshot.preparation_focus.map((item) => ({
-    line: item.line, text: item.role_requirement, status: item.status,
-    profile_entries: item.related_background, selfReport: item.self_report_status,
-  })) : (context?.comparison.requirements ?? []).map((item, index) => ({
-    ...item, selfReport: context?.decisions?.[index]?.status,
-  }));
-  const pendingBackground = focus.some((item) => item.status !== "related_background" && !item.selfReport);
+  /* 右栏和岗位详情页列的是同一批要求，必须用同一套判定和同一句说明；
+     原来这里按数组下标取自述状态，还把「只提到一部分」当成已有对应，两页数字就对不上。 */
+  const focus = receipt ? setupFocusFromReceipt(receipt) : context ? setupFocusFromContext(context) : [];
+  const pendingBackground = setupFocusPending(focus).length > 0;
 
   function remember(choices: PreparationDeliverable[], seconds: 600 | 1200 | 1800, saved = receipt, refs = memory) {
     if (role) saveSetupDraft({ roleId: role.id, selected: choices, duration: seconds, identity: identity.current,
@@ -224,7 +223,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         {activeRoles.length ? <ul className="m-0 grid list-none p-0">
           {activeRoles.slice(0, showAllRoles ? undefined : 6).map((item) => <li key={item.id} className="border-b border-line-quiet last:border-b-0">
             <Link className="group flex min-w-0 items-center gap-x-3 py-3.5 no-underline hover:bg-surface-row" href={`/research/new?roleId=${encodeURIComponent(item.id)}`}>
-              <strong className="min-w-0 truncate text-15 font-(--weight-control) text-ink group-hover:text-action">{item.title}</strong>
+              <strong className="min-w-0 truncate text-15 font-(--weight-control) text-ink group-hover:text-action-hover">{item.title}</strong>
               <span className="min-w-0 shrink-0 text-12 text-ink-muted">{[item.company, item.location].filter(Boolean).join(" · ") || "未填写公司与地点"}</span>
               {/* 整行可点时，行尾这句是给用户看的操作提示，不能是全行最弱的一处文字：
                   灰字会让「这一行可以选」看不出来。 */}
@@ -246,7 +245,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <div className="grid min-w-0 items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_288px]">
       <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link href={`/roles/${encodeURIComponent(role.id)}`} className="inline-flex min-h-7 min-w-0 items-center text-14 leading-[1.4] font-(--weight-section) text-ink underline-offset-3 hover:text-action [overflow-wrap:anywhere]">{role.title}</Link>
+        <Link href={`/roles/${encodeURIComponent(role.id)}`} className="inline-flex min-h-7 min-w-0 items-center text-14 leading-[1.4] font-(--weight-section) text-ink underline-offset-3 hover:text-action-hover [overflow-wrap:anywhere]">{role.title}</Link>
         {role.company ? <span className="text-12 text-ink-muted">{role.company}</span> : null}
       </div>
       <Surface labelledBy="setup-options-heading" className="flex min-w-0 flex-col">
@@ -297,16 +296,16 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
           <span className="text-11 tabular-nums text-ink-muted">{focus.length} 条</span>
         </div>
         <ul className="m-0 grid list-none gap-0 p-0">
-          {focus.map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-1 border-b border-line-quiet py-2.5 leading-[1.55] text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
-            <span className="min-w-0 text-12">{item.text}</span>
-            {item.selfReport === "has_experience" || item.selfReport === "no_experience" || item.selfReport === "unsure" || item.status !== "related_background" ? (
-              <small className={`text-11 ${item.status === "related_background" ? "text-ink-muted" : "text-warning"}`}>
-                {item.selfReport === "has_experience" ? "已补充相关经历"
-                  : item.selfReport === "no_experience" ? "标记为暂未做过"
-                  : item.selfReport === "unsure" ? "标记为暂不确定"
-                  : "个人背景待补充"}
-              </small>
-            ) : null}
+            {focus.map((item) => <li key={item.line} className="grid min-w-0 grid-cols-1 content-start gap-1 border-b border-line-quiet py-2.5 leading-[1.55] text-ink-secondary last:border-b-0 [overflow-wrap:anywhere]">
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="flex-none text-11 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
+              <span className="min-w-0 text-12">{item.text}</span>
+            </span>
+            {/* 状态用颜色加文字一起表达，不能只靠颜色；措辞与岗位详情页逐条一致。 */}
+            <small className={`flex items-center gap-1.5 pl-6 text-11 ${item.coverage === "covered" ? "text-ink-muted" : "text-ink-secondary"}`}>
+              <span className={`size-1.5 flex-none rounded-full ${item.coverage === "covered" ? "bg-success" : "bg-warning"}`} aria-hidden="true" />
+              {coverageLabel(item.coverage, item.selfReport, item.mentioned)}
+            </small>
           </li>)}
         </ul>
         {pendingBackground ? <Link href={profileHref} className="mt-1 inline-flex min-h-7 w-fit items-center text-12 font-(--weight-control) text-action-text underline-offset-3 hover:text-action-hover hover:underline">补充个人背景</Link> : null}

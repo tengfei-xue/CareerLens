@@ -69,7 +69,7 @@ export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
     {!loading && !error && drafts.length ? <ul className="m-0 list-none p-0">
       {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
         <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-          <Link className="min-w-0 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
+          <Link className="min-w-0 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action-hover" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
           {draft.count > 1 ? <span className="flex-none text-12 tabular-nums text-ink-muted">{draft.count} 份草稿</span> : null}
         </div>
         <time className="flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</time>
@@ -364,7 +364,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             <div className="flex min-w-0 flex-col gap-y-2 md:flex-row md:content-start md:items-start md:justify-between md:gap-x-6">
               <div className="min-w-0 md:flex-1">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
+                  <Link className="min-w-0 text-15 font-(--weight-control) text-ink no-underline group-hover:text-action-hover" href={taskLink(`/research/${latest.task_id}`)} title={`${title}｜${latest.goal}`}>{title}</Link>
                   {latest.task_kind !== "interview_preparation" && title !== kindLabel ? <span className="flex-none text-11 text-ink-muted">{kindLabel}</span> : null}
                   <StatusLabel value={latest.status} />
                 </div>
@@ -372,8 +372,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
               </div>
               <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-1.5">
                 <time className="text-12 tabular-nums text-ink-muted">{formatPreferenceTime(latest.created_at, timezone)}</time>
-                {/* 同上：「继续确认」是这页唯一待办，其余是回看。 */}
-                <Button variant={latest.status === "waiting_user" ? "default" : "secondary"} size="sm" asChild><Link href={actionHref}>{actionLabel}</Link></Button>
+                {/* 页头已有「开始准备」这个实心主操作；行内按钮一律次级，
+                    同一屏出现多个实心蓝按钮时用户分不清哪件事最重要。 */}
+                <Button variant="secondary" size="sm" asChild><Link href={actionHref}>{actionLabel}</Link></Button>
               </div>
             </div>
           </div>
@@ -413,9 +414,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-secondary max-md:hidden">{action.note}</span>
-                  {/* 这一行是整页唯一还需要用户去做的事，而父行的「查看报告」只是回看历史。
-                      两者原先都是白底描边、13px、同色，扫一眼分不出先后；主操作给实心蓝。 */}
-                  <Button size="sm" className="flex-none justify-self-end" asChild><Link href={action.href}>{action.label}</Link></Button>
+                  {/* 与父行同为次级按钮：这里区分「要去做」和「回看」靠左侧的
+                      「等你确认后才会继续」说明，而不是再抢一个实心主操作。 */}
+                  <Button variant="secondary" size="sm" className="flex-none justify-self-end" asChild><Link href={action.href}>{action.label}</Link></Button>
                 </li>;
               })}
               {versions.map((row) => {

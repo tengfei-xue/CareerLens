@@ -8,8 +8,9 @@ import { EmptyState, ErrorNotice, LoadingRegion } from "../../../components/ui/s
 import SideDrawer from "../../../components/ui/overlays";
 import { Button, Textarea } from "../../../components/ui/shadcn";
 import { RoleApiError, roleContextMatches, roleDiscoverySourceName, roleSourceLines, type RequirementDecisionStatus, type RolePreparationContext, type RoleRecord, type RoleRequirementDecision, fetchRolePreparationContext, fetchRoles, saveRoleRequirementDecision } from "../../../lib/roles-api";
+import { coverageCounts, coverageLabel, requirementCoverage, roleFocusItems } from "../../../lib/role-coverage";
 
-const SOURCE_TRIGGER = "inline-flex min-h-7 cursor-pointer items-center border-0 bg-transparent p-0 text-left text-13 text-action underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action max-md:min-h-(--touch-min)";
+const SOURCE_TRIGGER = "inline-flex min-h-7 cursor-pointer items-center border-0 bg-transparent p-0 text-left text-13 text-action-text underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action max-md:min-h-(--touch-min)";
 
 type SourceDrawerState = {
   roleId: string;
@@ -89,25 +90,18 @@ export default function RolePreparationPage() {
   /* 右栏曾经把左侧逐条列出的要求再抄一遍（最多三条），而左侧已经用状态点标出
      同一批要求，读的人要在两栏之间来回对同一个编号。这里只保留左侧没有的
      汇总——每条待办对应第几号要求、属于哪种待办——不再重复正文。 */
-  const focus: { line: number; action: string; detail?: string }[] = (comparison?.requirements ?? []).flatMap((item) => {
-    const decision = decisions.get(item.line);
-    if (decision?.status === "has_experience") return [];
-    if (decision?.status === "no_experience") return [{ line: item.line, action: "建议优先练习" }];
-    const unmentioned = item.skill_coverage?.filter((skill) => !skill.mentioned).map((skill) => skill.name);
-    if (unmentioned?.length) return [{ line: item.line, action: "还需核对", detail: unmentioned.join("、") }];
-    if (item.status === "not_mentioned") return [{ line: item.line, action: "还需补充" }];
-    return [];
-  }).slice(0, 3);
+  const focusAll = roleFocusItems(comparison?.requirements ?? [], currentContext?.decisions);
+  const focus = focusAll.slice(0, 6);
 
   const roleSubtitle = role
     ? [role.company, role.location, role.source_kind === "platform" ? "系统推荐岗位" : "你添加的岗位"].filter(Boolean).join(" · ")
     : "";
   const selectableRoles = roles?.filter((item) => !item.archived) ?? [];
   const requirements = comparison?.requirements ?? [];
-  const coveredCount = requirements.filter((item) => {
-    const status = decisions.get(item.line)?.status;
-    return status === "has_experience" || (!status && item.status === "related_background");
-  }).length;
+  /* 页头和右栏待办必须同源：原来页头按「没有对应经历」数、右栏按「还有没提到的技能」数，
+     同一个岗位页头写 4、右栏写 5，用户只能认为是系统算错了。 */
+  const counts = coverageCounts(requirements, currentContext?.decisions);
+  const coveredCount = counts.covered;
   const gapCount = requirements.length - coveredCount;
 
   return <div className="flex min-w-0 flex-1 flex-col gap-5">
@@ -136,7 +130,7 @@ export default function RolePreparationPage() {
       stats={role && comparison ? [
         { label: "岗位要求", value: requirements.length, hint: "项" },
         { label: "经历有对应", value: coveredCount, hint: "项" },
-        { label: "待补充", value: gapCount, hint: "项" },
+        { label: "还需要补充", value: gapCount, hint: "项" },
       ] : roleSubtitle ? [{ label: "岗位信息", value: roleSubtitle }] : undefined}
       actions={role ? <Button asChild><Link href={"/research/new?roleId=" + encodeURIComponent(role.id)}>开始准备</Link></Button> : undefined} />
     {loading || (context !== null && !contextMatches) ? <LoadingRegion label="正在读取目标岗位与个人背景…" /> : null}
@@ -172,13 +166,9 @@ export default function RolePreparationPage() {
               : null;
             const decision = decisions.get(item.line);
             const decisionStatus = decision?.status;
-            const matched = decisionStatus === "has_experience" || (!decisionStatus && item.status === "related_background");
-            const statusLabel = decisionStatus === "has_experience" ? "你确认有相关经历"
-              : decisionStatus === "no_experience" ? "你标记为暂未做过"
-              : decisionStatus === "unsure" ? "你标记为暂不确定"
-              : mentioned.length && unmentioned.length ? "个人背景提及部分要求"
-              : matched ? null
-              : mentioned.length ? "个人背景已提及" : "个人背景暂未提及";
+            const coverage = requirementCoverage(item, decision);
+            const matched = coverage === "covered";
+            const statusLabel = coverageLabel(coverage, decisionStatus ?? null, mentioned.length > 0);
              return <article className="border-b border-line-quiet py-4 last:border-b-0" key={item.line}>
               <div className="grid grid-cols-1 items-start gap-y-2 @min-[36rem]:grid-cols-[minmax(0,1fr)_minmax(0,264px)] @min-[36rem]:gap-x-8">
               <div className="min-w-0">
@@ -233,16 +223,17 @@ export default function RolePreparationPage() {
             {role.location ? <><dt className="text-ink-muted">地点</dt><dd className="m-0 text-ink">{role.location}</dd></> : null}
           </dl>
           {role.source_url ? <div className="mt-3 border-t border-line-quiet pt-3 text-12">
-            <a className="text-action underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a>
+            <a className="text-action-text underline-offset-3 hover:underline" href={role.source_url} target="_blank" rel="noreferrer">查看招聘原页 ↗</a>
           </div> : null}
         </Surface>
-        {focus.length ? <Panel title="还需要补充" headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
+        {focus.length ? <Panel title={`还需要补充 ${focusAll.length} 项`} headAction={<Button variant="link" asChild><Link href={profileHref}>补充个人背景</Link></Button>}>
           <div className="min-w-0 [overflow-wrap:anywhere]">
           {/* 只写编号和待办类型：正文在左侧同编号的那一行，重复一遍只会让人两边对照。 */}
           <ul className="m-0 my-2 list-none p-0">{focus.map((item) => <li className="flex items-baseline gap-x-3 py-1" key={item.line}>
             <span className="flex-none text-13 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
             <span className="min-w-0 text-13 text-ink-secondary">{item.action}{item.detail ? `：${item.detail}` : ""}</span>
           </li>)}</ul>
+          {focusAll.length > focus.length ? <p className="m-0 mb-1 text-12 text-ink-muted">还有 {focusAll.length - focus.length} 项，请对照左侧逐条查看。</p> : null}
           </div>
         </Panel> : null}
         </aside>
@@ -315,7 +306,7 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
     </div> : null) : decision.revision > 0 ? <div className={GRID}><p className={RIGHT + " mt-0 mb-2 text-ink-secondary"}>你对这条的答复已过期：岗位或个人背景在答复之后更新过，请重新确认。</p></div> : null}
     <details className="mt-1 rounded-control open:bg-surface-row" ref={details}>
       <summary className={GRID + " cursor-pointer list-none [&::-webkit-details-marker]:hidden"}>
-        <span className={RIGHT + " inline-flex min-h-7 w-fit items-center text-12 text-action max-md:min-h-(--touch-min)"}>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</span>
+        <span className={RIGHT + " inline-flex min-h-7 w-fit items-center text-12 text-action-text max-md:min-h-(--touch-min)"}>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</span>
       </summary>
       <form className="px-3 pb-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <fieldset disabled={saving} className="m-1 mb-3 min-w-0 border-0 p-0">

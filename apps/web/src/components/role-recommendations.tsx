@@ -16,7 +16,7 @@ const ROW_ACTIONS = "flex flex-wrap items-center justify-end gap-x-4 gap-y-2 sel
 const NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_strong]:mb-1 [&_strong]:block [&_strong]:font-semibold [&_span]:block [&_a]:mt-2";
 const NOTE = "m-0 mt-3 text-12 text-ink-muted";
 const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2.5 border-b border-line-quiet py-4 max-md:grid-cols-[minmax(0,1fr)] max-md:py-4";
-const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
+const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action-hover hover:underline max-md:min-h-(--touch-min)";
 const COMMON_DIRECTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
 /* CheckboxRow 用 Radix <button role="checkbox">，has-checked: 匹配不到；
    改用 CheckboxRow 按选中状态写在 label 上的 data-checked。 */
@@ -331,7 +331,8 @@ export default function RoleRecommendations({
 
   function actions(item: JobPostingRecommendation) {
     const record = saved[item.source_url] ?? knownRoles.find((role) => role.source_url === item.source_url);
-    if (record?.archived) return <p className="m-0 text-13 text-action max-md:min-h-(--touch-min)" role="status">此岗位已归档，可在“我的岗位 → 已归档”恢复。</p>;
+    {/* 蓝色在本产品里只表示「可以点」。这段是状态说明，点不动，用正文色。 */}
+    if (record?.archived) return <p className="m-0 text-13 text-ink-secondary max-md:min-h-(--touch-min)" role="status">此岗位已归档，可在“我的岗位 → 已归档”恢复。</p>;
     return record ? <div className="flex flex-none items-center gap-x-4 text-13">
       <Button size="sm" variant="quiet" asChild><Link href={"/roles/" + record.id}>查看匹配</Link></Button>
       <Button size="sm" variant="secondary" asChild><Link href={"/research/new?roleId=" + record.id}>开始准备</Link></Button>
@@ -418,7 +419,7 @@ export default function RoleRecommendations({
           {/* 这一步的出口是另一页；本页唯一的主操作仍是页首的「添加岗位」，
               所以这里用文字链接，不和主操作抢实心按钮。 */}
           <p className="m-0 mt-2 text-13 leading-[1.7]">
-            <Link className="font-(--weight-control) text-action no-underline hover:underline" href="/profile">前往个人背景填写这两项 →</Link>
+            <Link className="font-(--weight-control) text-action-text no-underline hover:underline" href="/profile">前往个人背景填写这两项 →</Link>
           </p>
         </div>
         <div className="grid gap-px border-t border-line-quiet bg-line-quiet pt-px md:grid-cols-2">
@@ -490,7 +491,7 @@ export default function RoleRecommendations({
         <p className="m-0 text-12 leading-[1.6] text-ink-secondary">{runStatusText}</p>
         {checkedAt ? <p className="m-0 text-12 tabular-nums text-ink-muted">最近核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</p> : null}
         {/* 查找要排队时这里会空很久，不能让用户干等：给出此刻就能做的两件事。 */}
-        <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">不想等的话，可以先<Button variant="link" className="mx-1" type="button" onClick={onAdd}>添加心仪岗位</Button>，或到<Link className="mx-1 text-action no-underline hover:underline" href="/roles?view=saved">我的岗位</Link>里从已有岗位开始准备。</p>
+        <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">不想等的话，可以先<Button variant="link" className="mx-1" type="button" onClick={onAdd}>添加心仪岗位</Button>，或到<Link className="mx-1 text-action-text no-underline hover:underline" href="/roles?view=saved">我的岗位</Link>里从已有岗位开始准备。</p>
       </div> : nowcoder && !nowcoderLoading ? <EmptyState
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的岗位" : "当前方向还没有匹配岗位"}
         actions={<Button variant="secondary" type="button" onClick={onAdd}>添加心仪岗位</Button>}

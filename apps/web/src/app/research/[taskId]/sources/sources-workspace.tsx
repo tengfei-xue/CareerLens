@@ -129,7 +129,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
             {group.claims.map((claim) => (
               <li key={`${claim.claimId}-${claim.line ?? claim.index}`} className="border-t border-line-quiet py-4 first:border-t-0">
                 <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <Link className="text-12 font-(--weight-control) text-action no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>引用 {claim.index}</Link>
+                  <Link className="text-12 font-(--weight-control) text-action-text no-underline hover:underline" href={`/research/${validId}/report#claim-${claim.index}`}>引用 {claim.index}</Link>
                   {claim.line ? <span className="text-12 tabular-nums text-ink-muted">{claim.line}</span> : null}
                 </div>
                 <p className="m-0 mt-1.5 text-13 leading-[1.65] text-ink [overflow-wrap:anywhere]">{claim.text}</p>
@@ -137,7 +137,7 @@ export default function SourcesWorkspace({ taskId }: { taskId: string }) {
                   <details className="mt-2 rounded-control bg-surface-row px-3 py-2">
                     <summary className="cursor-pointer list-none text-12 leading-[1.6] text-ink-secondary marker:content-none [&::-webkit-details-marker]:hidden">
                       <span className="line-clamp-2 [overflow-wrap:anywhere]">{claim.quote}</span>
-                      <span className="mt-1 block text-11 text-action">展开原文</span>
+                      <span className="mt-1 block text-11 font-(--weight-control) text-ink-secondary">展开原文</span>
                     </summary>
                     <blockquote className="m-0 mt-2 max-h-[260px] overflow-auto text-12 leading-[1.7] text-ink-secondary [overflow-wrap:anywhere]">{claim.quote}</blockquote>
                   </details>

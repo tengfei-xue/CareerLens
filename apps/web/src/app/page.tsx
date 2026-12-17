@@ -289,7 +289,7 @@ export default function OverviewPage() {
                   {/* 三种状态靠形状区分，不只靠颜色：已完成打勾，当前步骤实心编号，
                       之后未开始的步骤空心描边。 */}
                   <span aria-hidden="true" className={`grid size-6 flex-none place-items-center rounded-full text-12 font-(--weight-section) tabular-nums ${step.done
-                    ? "bg-action-tint text-action-text"
+                    ? "bg-surface-muted text-ink-secondary"
                     : index === nextStepIndex
                       ? "bg-action text-white"
                       : "border border-line-strong bg-paper text-ink-muted"}`}>
@@ -297,7 +297,7 @@ export default function OverviewPage() {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate text-15 font-(--weight-control) text-ink">{step.label}</span>
-                    <span className={`block truncate text-13 ${step.done ? "text-ink-muted" : index === nextStepIndex ? "font-(--weight-control) text-action-text" : "text-ink-muted"}`}>{step.detail}</span>
+                    <span className={`block truncate text-13 ${step.done ? "text-ink-muted" : index === nextStepIndex ? "font-(--weight-control) text-ink-secondary" : "text-ink-muted"}`}>{step.detail}</span>
                   </span>
                 </Link>
                 {index < steps.length - 1 ? <Icon name="chevron" size={14} className="flex-none text-line-strong" /> : null}
@@ -311,7 +311,7 @@ export default function OverviewPage() {
         <Button variant="secondary" type="button" onClick={() => { setError(false); setRefresh((value) => value + 1); }}>重新读取</Button>
       }>请稍后重试。</ErrorNotice> : null}
       {scheduleFailed && !schedule ? <p className="m-0 text-12 text-ink-muted" role="alert">
-        练习安排暂时没有读到。<Link className="text-action" href="/preparation">去每日安排查看</Link>
+        练习安排暂时没有读到。<Link className="text-action-text" href="/preparation">去每日安排查看</Link>
       </p> : null}
       {!overview && !error ? <LoadingRegion label="正在读取…" /> : null}
 
@@ -337,7 +337,7 @@ export default function OverviewPage() {
                       <span className="block truncate text-13 font-(--weight-control) text-ink">{goalSubject(row.goal)}</span>
                       <span className="mt-0.5 block text-11 text-ink-muted">{pendingLabel(row)} · {waitingActionLabel(row)}</span>
                     </span>
-                    <Link className="flex-none text-12 text-action no-underline hover:underline" href={action.href}>{action.label}</Link>
+                    <Link className="flex-none text-12 text-action-text no-underline hover:underline" href={action.href}>{action.label}</Link>
                   </li>
                 );
               })}

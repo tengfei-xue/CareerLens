@@ -5,7 +5,7 @@ import { safeResourceUrl, type SavedResource } from "../../lib/saved-resources-a
 const ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2 border-b border-line-quiet py-4 last:border-b-0 max-md:grid-cols-[minmax(0,1fr)]";
 /* 标题是这一行唯一的主入口，但它只有 22px 高，比 WCAG 2.5.8 的 24px 下限还矮，
    长标题换行后更难点中。给到 28px 的最小高度，不改变它与下面元信息的间距。 */
-const TITLE = "min-h-7 cursor-pointer border-0 bg-transparent p-0 text-left text-15 font-(--weight-section) leading-[1.4] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline";
+const TITLE = "min-h-7 cursor-pointer border-0 bg-transparent p-0 text-left text-15 font-(--weight-section) leading-[1.4] text-ink [overflow-wrap:anywhere] hover:text-action-hover hover:underline";
 const META = "m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted [overflow-wrap:anywhere]";
 /* 一行只保留「打开原文 / 编辑」两个常驻动作，
    文件与发布类的低频操作收进「更多」，避免每条收藏平铺一排按钮。 */

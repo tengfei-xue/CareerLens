@@ -17,7 +17,7 @@ import { recordTask } from "../../../../lib/task-ledger";
 import { shouldLoadTaskReport } from "../../../../lib/task-polling";
 
 const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0";
-const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action";
+const BACK_LINK = "mb-2 inline-flex min-h-(--touch-min) items-center gap-1 text-12 text-ink-muted no-underline hover:text-action-hover";
 
 export default function PlanWorkspace({ taskId }: { taskId: string }) {
   const router = useRouter();

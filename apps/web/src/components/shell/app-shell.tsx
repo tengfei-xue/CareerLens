@@ -129,7 +129,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[var(--rail-width)_minmax(0,1fr)] md:gap-0">
-      <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action transition-[top] duration-120 focus:top-3" href="#workspace-content">
+      <a className="absolute left-4 -top-15 z-40 rounded-control border border-action bg-paper px-3 py-2 text-13 font-(--weight-control) text-action-text transition-[top] duration-120 focus:top-3" href="#workspace-content">
         跳到主要内容
       </a>
 
@@ -170,7 +170,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <nav className="mb-4 min-w-0 text-13 text-ink-muted" aria-label="页面路径">
                 {/* 纯文字链接只有 20px 高，离 WCAG 2.5.8 的 24px 下限还差一截，
                     鼠标要点中得靠运气。给到 28px，不改变它在页面里的位置。 */}
-                <Link className="inline-flex min-h-7 min-w-0 items-center gap-1.5 text-13 text-ink-muted no-underline transition-colors hover:text-action" href={returnHref}>
+                <Link className="inline-flex min-h-7 min-w-0 items-center gap-1.5 text-13 text-ink-muted no-underline transition-colors hover:text-action-hover" href={returnHref}>
                   <span aria-hidden="true">←</span>
                   <span className="overflow-hidden text-ellipsis whitespace-nowrap">{trail[trail.length - 1]!.label}</span>
                 </Link>

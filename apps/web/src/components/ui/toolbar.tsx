@@ -29,7 +29,7 @@ export function SearchInput({ value, onChange, placeholder, label, fluid = false
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className={cn("h-auto flex-1 min-w-0 border-0 outline-0 bg-transparent px-0 text-ink text-12 shadow-none focus-visible:ring-0", fluid && "text-13")}
+        className={cn("h-full min-h-6 flex-1 min-w-0 border-0 outline-0 bg-transparent px-0 text-ink text-13 shadow-none focus-visible:ring-0")}
       />
     </div>
   );

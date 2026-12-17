@@ -48,7 +48,8 @@ export default function TaskActivity({ taskId, version, defaultOpen = false }: {
     {!page && busy ? <p className="m-0 py-5 text-13 text-ink-secondary" role="status">正在读取活动记录…</p> : null}
     {page ? <details className="mt-1 [&[open]_.activity-chevron]:rotate-90" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
       {/* 箭头与全站其它折叠控件保持一致。 */}
-      <summary className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-13 font-(--weight-control) text-action-text hover:text-action-hover hover:underline">
+      {/* 可点控件的点击区不能只有一行文字的高度（实测 20px）：手指和鼠标都要能稳定点中。 */}
+      <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center gap-1.5 text-13 font-(--weight-control) text-action-text hover:text-action-hover hover:underline">
         <span>{activityToggleLabel(expanded)}</span>
         <span className="activity-chevron flex-none text-12 leading-none transition-transform" aria-hidden="true">›</span>
       </summary>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { fetchMemory, fetchMemoryReuse, saveMemoryReuse, type MemoryFact, type MemoryReference } from "../../lib/memory-api";
 import { memoryPagination } from "../../lib/memory-pagination";
 
-const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
+const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action-text text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
 const FIELD_HINT = "m-0 text-ink-muted text-12 leading-[1.55]";
 const PICK_ITEM = "flex items-start gap-2 py-2 text-ink-secondary text-12 cursor-pointer [&>input]:flex-none [&>input]:w-[15px] [&>input]:h-[15px] [&>input]:mt-1 [&>input]:accent-action";
 

@@ -37,7 +37,7 @@ const REPORT_EXPORT = "inline-flex items-center gap-1.5 rounded-control border b
 const PANEL_TITLE = "text-15 font-semibold";
 const REPORT_NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary";
 const REPORT_OUTLINE = "sticky top-[72px] max-h-[calc(100vh-108px)] overflow-y-auto rounded-none border-0 bg-transparent p-0";
-const REPORT_OUTLINE_LIST = "mt-3 flex list-none flex-col gap-1.5 border-l border-line pl-0 text-12 leading-[1.5] text-ink-secondary [&_li]:min-w-0 [&_li]:border-l-2 [&_li]:border-l-transparent [&_li]:pl-3 [&_li]:[overflow-wrap:anywhere] [&_a]:text-ink-secondary [&_a]:no-underline hover:[&_a]:text-action";
+const REPORT_OUTLINE_LIST = "mt-3 flex list-none flex-col gap-1.5 border-l border-line pl-0 text-12 leading-[1.5] text-ink-secondary [&_li]:min-w-0 [&_li]:border-l-2 [&_li]:border-l-transparent [&_li]:pl-3 [&_li]:[overflow-wrap:anywhere] [&_a]:text-ink-secondary [&_a]:no-underline hover:[&_a]:text-action-hover";
 const CLAIMS_LIST = "m-0 flex list-none flex-col gap-5 p-0";
 const CLAIM = "min-w-0 max-w-[72ch] rounded-none border-0 bg-transparent p-0 [scroll-margin-top:calc(var(--topbar-height)+16px)]";
 const CLAIM_HEADING = "flex items-center gap-3 text-12 text-ink-muted";
@@ -45,7 +45,7 @@ const CLAIM_NUMBER = "font-(--weight-section) text-ink";
 const CLAIM_TEXT = "mt-2.5 min-w-0 text-14 leading-[1.7] text-ink [overflow-wrap:anywhere]";
 const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} whitespace-pre-wrap text-12 text-ink-secondary`;
 const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2";
-const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
+const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action-text text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 /* The report is a reading page, so it is built from separate white regions on
    the grey canvas instead of one very long card: a page head, a sticky

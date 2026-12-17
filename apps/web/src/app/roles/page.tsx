@@ -484,7 +484,7 @@ function RolesWorkspace() {
           <Button variant="secondary" asChild><Link href="/roles/compare">对比岗位</Link></Button>
         </>}
       />
-      {notice ? <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 leading-normal text-ink-secondary" role="status">{notice}{savedRoleId ? <Link className="font-(--weight-control) text-action no-underline hover:underline" href={`/roles/${encodeURIComponent(savedRoleId)}`}>对照岗位要求</Link> : null}</p> : null}
+      {notice ? <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-13 leading-normal text-ink-secondary" role="status">{notice}{savedRoleId ? <Link className="font-(--weight-control) text-action-text no-underline hover:underline" href={`/roles/${encodeURIComponent(savedRoleId)}`}>对照岗位要求</Link> : null}</p> : null}
       {listError ? <ErrorNotice title="岗位读取或操作未完成" actions={<Button variant="secondary" type="button" disabled={loading || saving} onClick={() => setRefresh((value) => value + 1)}>重新读取岗位</Button>}>{listError}</ErrorNotice> : null}
       {profileReady && profileUnavailable ? <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-card bg-surface-muted px-4 py-3">
         <p className="m-0 text-13 leading-normal text-ink-secondary">个人背景服务暂不可用，岗位仍可手动添加。</p>
@@ -595,7 +595,7 @@ function RolesWorkspace() {
               <ListRow
                 key={role.id}
                 interactive
-                title={<Link className="inline-flex min-h-7 items-center text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>}
+                title={<Link className="inline-flex min-h-7 items-center text-ink no-underline hover:text-action-hover" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>}
                 meta={<>
                   <span>{role.company || "公司未填写"}</span>
                   {role.location ? <span className="before:mr-2 before:text-line-strong before:content-['·']">{role.location}</span> : null}

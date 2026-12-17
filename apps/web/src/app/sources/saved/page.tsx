@@ -12,7 +12,7 @@ import SavedList from "../../../components/sources/saved-list";
 import { Button } from "../../../components/ui/shadcn";
 import { useConfirm } from "../../../components/ui/use-confirm";
 import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResource, fetchSavedResources,
-  previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, saveResource,
+  previewSavedResourceFile, removeResource, resourceErrorMessage, ResourceApiError, safeResourceUrl, savedResourceSaveHint, saveResource,
   uploadSavedResourceFile, type ResourcePage, type ResourceSort, type SavedFilePreview, type SavedResource } from "../../../lib/saved-resources-api";
 import { publishSavedResource } from "../../../lib/learning-resources-api";
 import SourcesTabs from "../../../components/sources/sources-tabs";
@@ -107,6 +107,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     window.history.replaceState(null, "", url.pathname + url.search);
   }, [addRequested]);
   function change(values: Partial<Draft>) { setDraft((current) => current ? { ...current, ...values } : current); }
+  const saveHint = draft ? savedResourceSaveHint(original.current, draft, file !== null, draft.revision === 0) : "";
 
   async function readConflictVersion(id: string) {
     setConflictLoading(true); setConflictLoadError(null); setResourceRemoved(false);
@@ -147,6 +148,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
 
   async function save() {
     if (!draft || busy.current || conflict) return;
+    if (saveHint) return;
     const tags = [...new Set(draft.tagsText.split(/[、,，]/).map((value) => value.trim()).filter(Boolean))];
     if (!draft.title.trim() || (draft.isLink && !safeResourceUrl(draft.url.trim())) ||
         (!draft.isLink && !draft.isFile && !draft.note.trim())) {
@@ -333,8 +335,10 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
     <SideDrawer open={draft !== null} title={draft?.revision ? "查看与编辑资料" : draft?.isFile ? "上传资料" : draft?.isLink ? "添加链接" : "写笔记"}
       caption="仅你可见 · 保存后可继续调整分类和备注" onClose={closeDraft}
       footer={<><Button variant="secondary" type="button" disabled={saving} onClick={() => void closeDraft()}>取消</Button>
+        {/* 灰按钮必须紧挨着说明原因，放在表单末尾等于让用户回去找。 */}
+        {saveHint ? <span className="text-12 text-ink-secondary">{saveHint}</span> : null}
         <Button type="submit" form="saved-resource-form"
-          disabled={saving || conflict || filePreviewing || Boolean(draft?.isFile &&
+          disabled={saving || conflict || filePreviewing || Boolean(saveHint) || Boolean(draft?.isFile &&
             (draft.revision === 0 || file !== null) && (!file || !filePreview))}>
           {saving ? "正在保存…" : draft?.isFile && draft.revision === 0 ? "保存文件" : "保存资料"}</Button></>}>
       {draft ? <form id="saved-resource-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>

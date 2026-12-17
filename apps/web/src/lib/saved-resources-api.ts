@@ -19,6 +19,14 @@ export type ResourcePage = { items: SavedResource[]; total: number; limit: numbe
 export type ResourceSort = "updated_desc" | "title_asc" | "title_desc";
 export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; sort?: ResourceSort; offset?: number };
 
+/* 什么都没改就点「保存资料」原来会真的发一次写请求，并提示「资料已保存至我的收藏」。
+   用户没改任何东西却被告知保存成功，误以为刚才的输入已经生效。
+   新建资料不走这条判断：那时「没有改动」只是还没填，拦下来反而挡住正常的填写提示。 */
+export function savedResourceSaveHint(original: string, draft: unknown, fileSelected: boolean, isNew: boolean): string {
+  if (isNew || fileSelected) return "";
+  return JSON.stringify(draft) === original ? "还没有改动，改完再保存。" : "";
+}
+
 export class ResourceApiError extends Error {
   readonly status: number;
   readonly code: string | null;

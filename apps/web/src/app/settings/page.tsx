@@ -150,7 +150,10 @@ export default function SettingsPage() {
           <div className="flex min-w-0 flex-col gap-5">
           <Surface labelledBy="defaults-heading">
             <SurfaceHead id="defaults-heading"
-              title={<>默认设置<span className={"text-12 font-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status"> · {saveState}</span></>}
+              title="默认设置"
+              /* 保存状态原先接在标题后面同一行，18px 标题和 13px 状态连成「默认设置·已保存」，
+                 读起来像一个词。挪到标题下方独立一行，层级由字号和位置表达。 */
+              note={<span className={dirty ? "text-warning" : undefined} role="status">{saveState}</span>}
               action={<>
                 <Button variant="quiet" size="sm" type="button" disabled={saving || loading} onClick={resetDefaults}>恢复默认</Button>
                 {dirty || saving ? <Button type="submit" disabled={!dirty || saving || loading || conflict}>{saving ? "正在保存…" : "保存修改"}</Button> : null}
@@ -183,7 +186,11 @@ export default function SettingsPage() {
               <div className="min-w-0">
                 <fieldset className={CHECKBOX_GROUP} aria-labelledby="learning-updates-label" disabled={saving || loading}>
                   <label><input type="checkbox" checked={draftLearningUpdates.enabled} onChange={(event) => changeLearningEnabled(event.target.checked)} />自动检查资料</label>
+                  {/* 这一项依赖上一项：没开自动检查就没有新资料可提醒。
+                      只把它置灰会让用户以为坏了，说清依赖关系。
+                      说明放在 label 外面：放进 label 会把复选框的无障碍名称撑成一长串。 */}
                   <label><input type="checkbox" checked={draftLearningUpdates.notify_new} disabled={!draftLearningUpdates.enabled} onChange={(event) => changeLearningNotify(event.target.checked)} />发现新资料时在首页提醒</label>
+                  {draftLearningUpdates.enabled ? null : <p className="m-0 text-12 leading-[1.6] text-ink-muted">先开启「自动检查资料」，才能勾选这一项。</p>}
                 </fieldset>
               </div>
             </div>

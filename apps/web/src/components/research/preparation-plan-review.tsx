@@ -232,8 +232,13 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
     </div> : null}
     {!loading && draft && !needsQuestions ? <section className="flex min-w-0 flex-1 flex-col gap-5" aria-label="本次方案">
       <Surface className="flex flex-1 flex-col">
-        <SurfaceHead title="要准备的内容" note={coverage && coverage.uncovered_lines.length >= coverage.total && coverage.total > 0
-          ? "本次选的资料没有覆盖任何一项岗位要求，报告里不会有引用。"
+        {/* 逐条标红只在它能区分的时候才有意义：8 项里 7 项没覆盖时，同一句话重复
+            7 遍只会变成噪声，而方案已确认时底部那段警告又不渲染，用户就只剩这 7 个
+            红字。多数未覆盖时改由这句说明承担，逐条标签留给少数未覆盖的情况。 */}
+        <SurfaceHead title="要准备的内容" note={coverage && coverage.total > 0 && coverage.uncovered_lines.length * 2 >= coverage.total
+          ? coverage.uncovered_lines.length >= coverage.total
+            ? "本次选的资料没有覆盖任何一项岗位要求，报告里不会有引用。"
+            : `本次选的资料没有覆盖 ${coverage.uncovered_lines.length} 项岗位要求（共 ${coverage.total} 项），报告里这几项不会有引用。`
           : undefined} />
         <ul className="m-0 mt-1 list-none p-0">
           {focus.map((item) => (
@@ -241,7 +246,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
               <span className={`mt-1 size-1.5 flex-none rounded-full ${item.status === "related_background" ? "bg-success" : "bg-line-strong"}`} aria-hidden="true" />
               <div className="min-w-0">
                 <p className="m-0 text-14 leading-[1.55] text-ink [overflow-wrap:anywhere]">{item.role_requirement}
-                  {coverage && coverage.uncovered_lines.length < coverage.total && coverage.uncovered_lines.includes(item.line) ? (
+                  {coverage && coverage.total > 0 && coverage.uncovered_lines.length * 2 < coverage.total && coverage.uncovered_lines.includes(item.line) ? (
                     <span className="ml-2 whitespace-nowrap text-11 font-(--weight-section) text-danger">资料未覆盖</span>
                   ) : null}
                 </p>

@@ -318,18 +318,16 @@ export default function ProfilePage({ searchParams }: {
             <dd className="m-0 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
               {draft?.basics.summary
                 ? draft.basics.summary.length > 220
-                  ? <details>
-                    <summary className="w-fit cursor-pointer list-none text-12 text-action-text marker:content-none hover:underline [&::-webkit-details-marker]:hidden">
-                      展开完整内容
-                    </summary>
+                  ? <details className="disclosure">
+                    <summary>展开完整内容</summary>
                     <p className="m-0 mt-1.5 whitespace-pre-line">{draft.basics.summary}</p>
                   </details>
                   : <p className="m-0 whitespace-pre-line">{draft.basics.summary}</p>
                 : "尚未填写"}
             </dd>
           </dl>
-          {changes.length ? <details className="mt-4">
-            <summary className="inline-flex min-h-7 w-fit cursor-pointer list-none items-center text-12 font-(--weight-control) text-action-text marker:content-none hover:text-action-hover hover:underline [&::-webkit-details-marker]:hidden">最近更新 · {changes.length} 次</summary>
+          {changes.length ? <details className="disclosure mt-4">
+            <summary>最近更新 · {changes.length} 次</summary>
             <ol className="m-0 mt-2 grid list-none gap-0 p-0">
               {changes.slice(0, 4).map((change) => (
                 <li key={change.revision} className="flex min-w-0 items-baseline gap-4 border-b border-line-quiet py-2 last:border-b-0">

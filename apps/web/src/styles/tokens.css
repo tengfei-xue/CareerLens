@@ -162,6 +162,8 @@
   --control-h-sm: 30px;
   --control-h: 36px;
   --control-h-lg: 42px;
+  /* 行内控件（折叠开关、行动行里的链接）不占整行，但点击区不能只有一行文字的高度。 */
+  --control-h-inline: 28px;
   --touch-min: 44px;
 
   --focus-ring-color: #0071e3;

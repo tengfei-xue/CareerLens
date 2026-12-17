@@ -44,7 +44,7 @@ const CLAIM_HEADING = "flex items-center gap-3 text-12 text-ink-muted";
 const CLAIM_NUMBER = "font-(--weight-section) text-ink";
 const CLAIM_TEXT = "mt-2.5 min-w-0 text-14 leading-[1.7] text-ink [overflow-wrap:anywhere]";
 const CLAIM_TEXT_EXCERT = `${CLAIM_TEXT} whitespace-pre-wrap text-12 text-ink-secondary`;
-const CLAIM_FOLD = "mt-2 min-w-0 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-2";
+const CLAIM_FOLD = "disclosure mt-2 min-w-0 open:[&>summary]:mb-2";
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action-text text-12 font-semibold hover:text-action-hover hover:underline hover:underline-offset-3";
 const META_GRID = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-1 items-baseline [&>div]:contents [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]";
 /* The report is a reading page, so it is built from separate white regions on
@@ -74,12 +74,12 @@ const EXPRESSION_LIST = "m-0 grid list-none grid-cols-1 p-0 [&>li]:border-b [&>l
 /* 这一行是整块可点开的控件，不是一行标题：悬停有底色，箭头用强调色，
    点开区域延伸到文字两侧，右侧不再留一大段点不动的空白。 */
 const EXPRESSION_SUMMARY = "group -mx-2 flex min-w-0 cursor-pointer list-none items-center gap-x-4 gap-y-1 rounded-control px-2 py-2 hover:bg-surface-row marker:content-none [&::-webkit-details-marker]:hidden";
-const EXPRESSION_CHEVRON = "flex-none text-14 leading-none text-action-text transition-transform group-hover:text-action-hover";
+/* 行型开关的箭头由全局 .disclosure-row 提供：统一在文字右侧、展开时旋转。
+   文字型开关（下面那条原文折叠）用 .disclosure，两种形态在同一个产品里只有这两套。 */
 /* 原文和空状态都是这一条练习的上下文，用同一块浅底圈出来，
    不再和正文混成一片没有边界的灰字。 */
 const EXPRESSION_CONTEXT = "mt-2 min-w-0 rounded-control bg-surface-row px-4 py-3 text-13 leading-[1.6] text-ink-secondary";
-const EXPRESSION_FOLD = "mt-2 min-w-0 [&>summary]:flex [&>summary]:min-h-7 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
-const EXPRESSION_FOLD_CHEVRON = "flex-none text-12 leading-none transition-transform";
+const EXPRESSION_FOLD = "disclosure mt-2 min-w-0 open:[&>summary]:mb-2";
 const EXPRESSION_CAPTION = "mt-1.5 mb-4 max-w-[72ch] text-13 leading-[1.6] text-ink-muted";
 const PREPARATION_REQUIREMENT = "flex min-w-0 items-baseline gap-3 max-md:flex-wrap max-md:[&_h3]:flex-basis-[calc(100%-32px)]";
 const PREPARATION_LINE = "text-12 text-ink-secondary tabular-nums";
@@ -89,8 +89,7 @@ const PREPARATION_ITEM_BODY = "min-w-0";
    仍保留折叠能力，但摘要行只说明这里有什么，不要求用户先点击。 */
 /* A disclosure is a control, so its summary carries the accent rather than the
    muted ink used for the explanatory text beside it. */
-const PREPARATION_DISCLOSURE = "mt-2 min-w-0 [&>summary]:flex [&>summary]:min-h-7 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
-const PREPARATION_DISCLOSURE_CHEVRON = "prep-chevron flex-none text-14 leading-none transition-transform";
+const PREPARATION_DISCLOSURE = "disclosure mt-2 min-w-0 open:[&>summary]:mb-2";
 const PREPARATION_BACKGROUND_TEXT = "mt-1.5 mb-3 text-12 leading-[1.6] text-ink-muted";
 /* 一条要求下面有两组内容（准备清单、对照建议）。只有浅灰小标题把它们分开时，
    两组读起来是同一段文字；给每组一块浅底 + 内边距，边界一眼可见。 */
@@ -221,7 +220,7 @@ export default function ReportView({ report, taskId, onOpenEvidence, preparation
     createElement("li", { key: claim.id, id: `claim-${index + 1}` }, claimArticle(claim, index, report.citations, onOpenEvidence, excerptsOnly))));
 
   const excerpts = sourceExcerpts.length
-    ? createElement("details", { className: "mt-6 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-4" },
+    ? createElement("details", { className: "disclosure mt-6 open:[&>summary]:mb-4" },
       createElement("summary", null, `资料原文摘录（${sourceExcerpts.length} 条，未作为结论）`),
       createElement("p", { className: "mb-3 mt-2 text-12 leading-[1.6] text-ink-muted" }, "以下为来源原文拷贝，保留用于核对；它们不是岗位能力诊断或准备建议。"),
       createElement("ol", { className: CLAIMS_LIST }, sourceExcerpts.map((claim) =>
@@ -378,10 +377,8 @@ function preparationSections(report: ResearchReport, onOpenEvidence?: (claimId: 
 
   /* This is a disclosure about how the whole report was produced, not part of
      the requirement list, so the report renders it as a page-level footnote. */
-  const methodNote = createElement("details", { className: `${REPORT_FOOTNOTE} [&[open]_.footnote-chevron]:rotate-90` },
-    createElement("summary", { className: "flex min-h-7 w-fit cursor-pointer list-none items-center gap-1.5 text-13 text-ink-muted [&::-webkit-details-marker]:hidden hover:text-ink open:mb-3" },
-      createElement("span", { className: "footnote-chevron flex-none text-14 leading-none transition-transform", "aria-hidden": true }, "›"),
-      createElement("span", null, "本次内容的生成方式与限制")),
+  const methodNote = createElement("details", { className: `${REPORT_FOOTNOTE} disclosure open:[&>summary]:mb-3` },
+    createElement("summary", null, "本次内容的生成方式与限制"),
     createElement("ul", { className: "m-0 max-w-[76ch] list-disc pl-5 text-13 leading-[1.7] text-ink-secondary" },
       preparation.limitations.map((item, index) => createElement("li", { key: index }, item))));
 
@@ -413,10 +410,9 @@ function preparationRequirementItem(
       group.actions.map((action, index) => createElement("li", { key: index }, action)))));
   const actionCount = checklist.length + notes.reduce((sum, group) => sum + group.actions.length, 0);
   const contentNode = actionCount
-    ? createElement("details", { className: `${PREPARATION_DISCLOSURE} [&[open]_.prep-chevron]:rotate-90`, open: true },
+    ? createElement("details", { className: PREPARATION_DISCLOSURE, open: true },
       createElement("summary", null,
-        createElement("span", null, `准备清单与建议 · ${actionCount} 项`),
-        createElement("span", { className: PREPARATION_DISCLOSURE_CHEVRON, "aria-hidden": true }, "›")),
+        createElement("span", null, `准备清单与建议 · ${actionCount} 项`)),
       checklistNode,
       ...noteNodes)
     : null;
@@ -471,14 +467,13 @@ function interviewExpressionSection(value: InterviewExpressions, followupsOnPage
 
 function interviewExpressionItem(outline: InterviewExpressionOutline, followupsOnPage: boolean, index = 0) {
   const label = interviewExpressionLabels[outline.kind];
-  return createElement("details", { className: `${EXPRESSION_ITEM} [&[open]_.expr-chevron]:rotate-90 [&[open]_.expr-fold-chevron]:rotate-90`, open: index === 0 },
+  return createElement("details", { className: `${EXPRESSION_ITEM} disclosure-row`, open: index === 0 },
     createElement("summary", { className: EXPRESSION_SUMMARY },
       createElement("span", { className: "flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1" },
         createElement("h3", { className: "m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink" }, label),
         createElement("span", { className: PREPARATION_BACKGROUND },
           outline.kind === "behavioral_answer" ? "对应岗位要求" : "个人表达"),
-        createElement("span", { className: "text-11 text-ink-muted" }, `${outline.prompts.length} 条练习提示`)),
-      createElement("span", { className: `expr-chevron ${EXPRESSION_CHEVRON}`, "aria-hidden": true }, "›")),
+        createElement("span", { className: "text-11 text-ink-muted" }, `${outline.prompts.length} 条练习提示`))),
     createElement("article", { className: "mt-1 px-2" },
       outline.requirement
         ? createElement("p", { className: "mt-2 mb-0 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]" },
@@ -488,7 +483,6 @@ function interviewExpressionItem(outline: InterviewExpressionOutline, followupsO
       outline.source
         ? createElement("details", { className: EXPRESSION_FOLD },
           createElement("summary", null,
-            createElement("span", { className: `expr-fold-chevron ${EXPRESSION_FOLD_CHEVRON}`, "aria-hidden": true }, "›"),
             createElement("span", null, `${outline.source.origin === "profile" ? "个人背景原文" : "你的自述"} · ${outline.source.label}`)),
           createElement("blockquote", { className: `${CITATION_QUOTE} border-l-2 border-line pl-3` }, outline.source.excerpt))
         : interviewExpressionEmptyState(outline.kind, followupsOnPage),
@@ -646,7 +640,7 @@ function citationBlock(citation: Citation, sameAsClaim: boolean) {
     line ? createElement("span", null, line.value) : null,
     commit ? createElement("span", { className: "max-w-[18ch] truncate whitespace-nowrap font-mono text-12", title: commit.value }, commit.value) : null,
     link?.href ? createElement("a", { href: link.href, target: "_blank", rel: "noopener noreferrer" }, link.value) : null);
-  const details = createElement("details", { className: "mt-2 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:text-12 [&>summary]:text-ink-muted hover:[&>summary]:text-ink open:[&>summary]:mb-3 [&>dl]:mt-2 max-md:[&>summary]:inline-flex max-md:[&>summary]:min-h-(--touch-min) max-md:[&>summary]:items-center" },
+  const details = createElement("details", { className: "disclosure mt-2 open:[&>summary]:mb-3 [&>dl]:mt-2" },
     createElement("summary", null, "完整定位信息"),
     createElement("dl", { className: META_GRID },
       metaRow("来源", citation.source_id),

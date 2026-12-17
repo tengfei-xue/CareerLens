@@ -27,8 +27,8 @@ const initialBudget: PlanBudget = { max_rounds: 1, max_results: 10, timeout_seco
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action-text text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
 const FIELD_HINT = "m-0 text-ink-muted text-12 leading-[1.55]";
 const FORM_GRID = "grid grid-cols-2 gap-4 [&>*]:min-w-0 max-md:grid-cols-1";
-/* 折叠开关是可点控件，用强调色；旁边的说明文字才用灰色。 */
-const DISCLOSURE_SUMMARY = "[&>summary]:w-fit [&>summary]:text-action-text [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:cursor-pointer [&>summary:hover]:text-action-hover open:[&>summary]:mb-3 max-md:[&>summary]:min-h-(--touch-min) max-md:[&>summary]:inline-flex max-md:[&>summary]:items-center";
+/* 折叠开关本身用全局的 .disclosure（强调色 + 右侧箭头 + 28px 点击区）；这里只管展开后与下方内容的间距。 */
+const DISCLOSURE_SUMMARY = "disclosure open:[&>summary]:mb-3";
 const TAG = "inline-flex items-center gap-1 py-1 px-2 rounded-tag text-12 leading-snug whitespace-nowrap";
 const SPINNER = "w-3 h-3 rounded-full border-2 border-current border-r-transparent animate-spin";
 const LOADING_REGION = "flex items-start gap-3 py-5 text-ink-muted text-13 [&_p]:m-0 before:content-[''] before:w-3 before:h-3 before:flex-none before:mt-1 before:rounded-full before:border-2 before:border-current before:border-r-transparent before:animate-spin";

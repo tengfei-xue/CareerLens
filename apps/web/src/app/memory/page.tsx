@@ -278,8 +278,8 @@ export default function MemoryPage() {
                 <option value="insufficient">证据不足</option>
               </SelectField>
             </div>
-            <details className="mt-4" open={Boolean(excerpt)}>
-              <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center text-12 text-ink-muted hover:text-ink open:mb-3 max-md:min-h-(--touch-min)">附原文片段（可选）</summary>
+            <details className="disclosure mt-4 open:[&>summary]:mb-3" open={Boolean(excerpt)}>
+              <summary>附原文片段（可选）</summary>
               <TextAreaField
                 id="memory-excerpt"
                 label="原文片段"

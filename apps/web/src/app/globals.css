@@ -167,6 +167,73 @@
    只剩 25% 不透明度的环，白底上几乎看不见。放到同层后才按特异性比较，
    带元素选择器的规则（0,1,1）才能压过 outline-none（0,1,0）。 */
 @layer utilities {
+  /* 折叠开关。蓝色只说明「可以点」，说明不了「点了会发生什么」：
+     报告页、任务活动、每日安排带一个会转向的箭头，方案页、诊断结果、资料页
+     只有一行蓝字，用户看不出它会在原地展开；报告引用和岗位推荐里还有 20px 的灰字，
+     既够不到最小点击区，也看不出能点。两套并存的开关在同一个产品里就是两套规则。
+     这里统一成两种形态，箭头一律在文字右侧、展开时旋转 90°：
+
+     .disclosure     文字型开关——summary 本身是一行链接样式的文字；
+     .disclosure-row 行型开关——整行是控件，文字和箭头分列两端。 */
+  .disclosure > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--control-h-inline);
+    width: fit-content;
+    cursor: pointer;
+    list-style: none;
+    color: var(--color-action-text);
+    font-size: var(--text-13);
+    font-weight: var(--weight-control);
+  }
+
+  .disclosure > summary:hover {
+    color: var(--color-action-hover);
+  }
+
+  .disclosure > summary::-webkit-details-marker,
+  .disclosure-row > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .disclosure > summary::after,
+  .disclosure-row > summary::after,
+  .disclosure-label::after {
+    content: "›";
+    flex: none;
+    font-size: var(--text-14);
+    line-height: 1;
+    transition: transform var(--motion-base);
+  }
+
+  .disclosure[open] > summary::after,
+  .disclosure-row[open] > summary::after,
+  details[open] .disclosure-label::after {
+    transform: rotate(90deg);
+  }
+
+  /* 行型开关的文字常常是深色标题（报告页的练习条目），箭头是「这里能展开」的唯一信号，
+     所以箭头固定用强调色，不跟着文字走。 */
+  .disclosure-row > summary::after,
+  .disclosure-label::after {
+    color: var(--color-action-text);
+  }
+
+  .disclosure-row > summary {
+    cursor: pointer;
+  }
+
+  /* summary 本身要承担栅格布局时（岗位详情里入口必须落在右列），
+     箭头挂在右列的文字上，样式与 .disclosure 的 summary 保持一致。 */
+  .disclosure-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: var(--control-h-inline);
+    cursor: pointer;
+  }
+
   button:focus-visible,
   input:focus-visible,
   select:focus-visible,

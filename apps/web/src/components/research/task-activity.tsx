@@ -46,13 +46,9 @@ export default function TaskActivity({ taskId, version, defaultOpen = false }: {
     headAction={items.length ? <span className="text-12 tabular-nums text-ink-muted">{filtered ? `筛选出 ${visible.length} 条，共 ${items.length} 条` : `共 ${items.length} 条`}</span> : null}>
     {error ? <p className="block my-4 rounded-control bg-danger-tint px-4 py-3 text-13 leading-normal text-(--color-notice-danger-ink)" role="alert">活动记录暂时无法读取。{page ? "下面保留上次读取的记录。" : "请刷新重试；任务状态读取保持独立。"}</p> : null}
     {!page && busy ? <p className="m-0 py-5 text-13 text-ink-secondary" role="status">正在读取活动记录…</p> : null}
-    {page ? <details className="mt-1 [&[open]_.activity-chevron]:rotate-90" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      {/* 箭头与全站其它折叠控件保持一致。 */}
-      {/* 可点控件的点击区不能只有一行文字的高度（实测 20px）：手指和鼠标都要能稳定点中。 */}
-      <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center gap-1.5 text-13 font-(--weight-control) text-action-text hover:text-action-hover hover:underline">
-        <span>{activityToggleLabel(expanded)}</span>
-        <span className="activity-chevron flex-none text-12 leading-none transition-transform" aria-hidden="true">›</span>
-      </summary>
+    {page ? <details className="disclosure mt-1" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      {/* 开关本身用全局的 .disclosure：强调色、右侧箭头、28px 点击区，与全站其它折叠控件一致。 */}
+      <summary>{activityToggleLabel(expanded)}</summary>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <FilterSelect label="活动类型" value={filter} onChange={(value) => setFilter(value as ActivityFilter)} options={[
           { value: "all", label: "全部活动" },

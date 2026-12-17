@@ -126,7 +126,7 @@ export default function ResumeImportDrawer({ base, onClose, onSave, onReload }: 
             <label className={FIELD}><span id={`resume-description-${index}`}>内容</span><Textarea aria-labelledby={`resume-description-${index}`} disabled={!entry.selected} rows={4} maxLength={2400} value={entry.description} onChange={(e) => edit(index, { description: e.target.value })} /></label>
           </section>)}
         </fieldset>
-        <details className="border-t border-line-quiet pt-4"><summary className="cursor-pointer">查看解析全文</summary><pre className="mt-3 mb-0 max-h-[300px] overflow-auto whitespace-pre-wrap font-inherit leading-[1.7] [overflow-wrap:anywhere]">{preview.text}</pre></details>
+        <details className="disclosure border-t border-line-quiet pt-4"><summary>查看解析全文</summary><pre className="mt-3 mb-0 max-h-[300px] overflow-auto whitespace-pre-wrap font-inherit leading-[1.7] [overflow-wrap:anywhere]">{preview.text}</pre></details>
         <p className="m-0 border-t border-line-quiet py-3 text-ink-secondary" role="status">{merge.error ?? `将保存 ${merge.added} 段新内容，跳过 ${merge.duplicates} 段重复内容。`}</p>
       </>}
       {busy ? <p className="m-0 text-ink-secondary leading-[1.65]" role="status">{saving ? "正在保存核对后的个人背景，请稍候…" : "正在处理，请稍候…"}</p> : null}

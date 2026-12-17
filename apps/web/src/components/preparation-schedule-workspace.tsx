@@ -460,12 +460,9 @@ export default function PreparationScheduleWorkspace() {
           </div>
           <p className="m-0 mt-0.5 text-12 tabular-nums text-ink-muted">{itemMeta(item, true)}</p>
           {item.instructions ? (
-            <details className="mt-1 text-13 leading-[1.7] text-ink-secondary">
-              {/* 这一行是整条练习唯一的展开入口：22px 的灰字既够不到 24px 的最小点击区，
-                  也看不出能点。给足高度，用强调色表明它是入口，箭头表示会展开。 */}
-              <summary className="flex min-h-7 w-fit cursor-pointer list-none items-center gap-1 font-(--weight-control) text-action-text hover:text-action-hover hover:underline [&::-webkit-details-marker]:hidden">
-                查看具体做法<Icon name="chevron" size={12} className="rotate-90" />
-              </summary>
+            <details className="disclosure mt-1 text-13 leading-[1.7] text-ink-secondary">
+              {/* 这一行是整条练习唯一的展开入口，用全局的 .disclosure：强调色、右侧箭头、28px 点击区。 */}
+              <summary>查看具体做法</summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-ink-secondary">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? (
@@ -548,11 +545,9 @@ export default function PreparationScheduleWorkspace() {
           </div>
           <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{itemMeta(item, false)}</p>
           {item.instructions ? (
-            <details className="mt-1 text-12 leading-[1.7] text-ink-secondary">
-              {/* 同上：这是这条练习唯一的展开入口，不能是一行 20px 的灰字。 */}
-              <summary className="flex min-h-7 w-fit cursor-pointer list-none items-center gap-1 font-(--weight-control) text-action-text hover:text-action-hover hover:underline [&::-webkit-details-marker]:hidden">
-                查看具体做法<Icon name="chevron" size={12} className="rotate-90" />
-              </summary>
+            <details className="disclosure mt-1 text-12 leading-[1.7] text-ink-secondary">
+              {/* 同上：这是这条练习唯一的展开入口，用全局的 .disclosure。 */}
+              <summary>查看具体做法</summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-ink-secondary">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? <Link className="text-12 font-semibold text-action-text no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
@@ -1109,10 +1104,10 @@ export default function PreparationScheduleWorkspace() {
                     </li>
                   ))}
                 </ul>
-                {queueRest.length ? <details className="group border-t border-line-quiet pt-2">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-2 text-12 font-(--weight-control) text-action-text hover:text-action-hover [&::-webkit-details-marker]:hidden">
+                {queueRest.length ? <details className="disclosure-row border-t border-line-quiet pt-2">
+                  <summary className="flex items-center justify-between gap-4 py-2 text-12 font-(--weight-control) text-action-text hover:text-action-hover">
                     <span>还有 {queueRest.length} 项待安排</span>
-                    <span className="text-action-text">展开</span>
+                    <span className="flex items-center gap-1 text-action-text"><span className="sr-only">展开</span></span>
                   </summary>
                   <ul className="m-0 list-none p-0">
                     {queueRest.map((item) => (
@@ -1342,7 +1337,7 @@ export default function PreparationScheduleWorkspace() {
               ))}
             </ul>
             {preview.unscheduled.length ? (
-              <details className="mt-4 text-12 text-ink-muted [&_summary]:cursor-pointer">
+              <details className="disclosure mt-4 text-12 text-ink-muted">
                 <summary>查看 {preview.unscheduled.length} 项尚未排入的练习</summary>
                 <ul className="m-0 mt-2 list-none p-0">
                   {preview.unscheduled.map((item) => (

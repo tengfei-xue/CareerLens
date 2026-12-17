@@ -405,8 +405,8 @@ export default function OverviewPage() {
       ) : null}
 
       {blocked.length ? (
-        <details className="min-w-0">
-          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 py-1 text-12 font-(--weight-control) text-action-text marker:content-none hover:text-action-hover [&::-webkit-details-marker]:hidden">
+        <details className="disclosure-row min-w-0">
+          <summary className="flex items-center justify-between gap-4 py-1 text-12 font-(--weight-control) text-action-text hover:text-action-hover">
             <span>没有生成报告的记录</span>
             <span className="tabular-nums">{blocked.length} 项</span>
           </summary>

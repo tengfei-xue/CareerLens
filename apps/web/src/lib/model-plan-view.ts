@@ -21,7 +21,7 @@ export default function ModelPlanView({ plan }: { plan: ModelPlan }) {
     meta("准备目标", request.goal),
     meta("岗位", request.job.title),
     meta("公开来源", `${request.source_urls.filter((url) => url.trim()).length} 份`));
-  const requestBlock = createElement("details", { open: true },
+  const requestBlock = createElement("details", { className: "disclosure", open: true },
     createElement("summary", null, "原始资料与岗位"),
     createElement("p", { className: "mt-3 mb-0 text-20 font-(--weight-title) leading-(--line-heading) [overflow-wrap:anywhere]" }, request.goal),
     createElement("ul", null, request.profile.map((fact, index) =>
@@ -37,13 +37,13 @@ export default function ModelPlanView({ plan }: { plan: ModelPlan }) {
       createElement("li", { key: `source-${index}` }, url))),
     createElement("p", { className: "text-ink-muted" },
       `检索 ${request.budget.max_rounds} 轮 · 资料 ${request.budget.max_results} 条`));
-  const questions = createElement("details", { open: true },
+  const questions = createElement("details", { className: "disclosure", open: true },
     createElement("summary", null, "研究问题"),
     questionList("研究问题", revision.content.research_questions),
     questionList("待补证据与差距问题", revision.content.gap_questions),
     createElement("p", { className: "text-ink-muted" },
       `计划检索 ${revision.content.budget.max_rounds} 轮 · 资料 ${revision.content.budget.max_results} 条`));
-  const consentBlock = createElement("details", { open: true },
+  const consentBlock = createElement("details", { className: "disclosure", open: true },
     createElement("summary", null, "这次会怎么处理你的数据"),
     createElement("p", { className: "text-ink-muted" },
       "以下是这份方案里已保存的授权内容，供你核对；在本页操作不会生效。"),

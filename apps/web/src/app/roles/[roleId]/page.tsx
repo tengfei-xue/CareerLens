@@ -306,7 +306,8 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
     </div> : null) : decision.revision > 0 ? <div className={GRID}><p className={RIGHT + " mt-0 mb-2 text-ink-secondary"}>你对这条的答复已过期：岗位或个人背景在答复之后更新过，请重新确认。</p></div> : null}
     <details className="mt-1 rounded-control open:bg-surface-row" ref={details}>
       <summary className={GRID + " cursor-pointer list-none [&::-webkit-details-marker]:hidden"}>
-        <span className={RIGHT + " inline-flex min-h-7 w-fit items-center text-12 text-action-text max-md:min-h-(--touch-min)"}>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</span>
+        {/* summary 自己要占一整行栅格，箭头挂在右列的文字上（.disclosure-label），样式与全站折叠开关一致。 */}
+        <span className={RIGHT + " disclosure-label w-fit text-12 text-action-text hover:text-action-hover max-md:min-h-(--touch-min)"}>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</span>
       </summary>
       <form className="px-3 pb-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <fieldset disabled={saving} className="m-1 mb-3 min-w-0 border-0 p-0">

@@ -18,7 +18,11 @@ import { fetchPreparationPlan, preparationMemoryReferences, type PreparationPlan
 import { providerLabel } from "../../lib/model-providers";
 
 /* 折叠开关是可点控件，点击区不能只有一行文字的高度（实测 20px）。 */
-const SOURCE_DETAILS = "mt-0 text-12 text-ink-secondary [&>summary]:inline-flex [&>summary]:min-h-7 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&_ul]:mt-2 [&_ul]:pl-4 [&_ol]:mt-2 [&_ol]:pl-4 [&_li]:mt-1.5 [&_li]:[overflow-wrap:anywhere] [&_p]:mt-1.5 [&_p]:mb-0 [&_p]:leading-[1.6]";
+/* 开关本身用全局的 .disclosure（强调色 + 右侧箭头 + 28px 点击区）；这里只管展开后的正文排版。 */
+const SOURCE_DETAILS = "disclosure mt-0 text-12 text-ink-secondary open:[&>summary]:mb-2 [&_ul]:mt-2 [&_ul]:pl-4 [&_ol]:mt-2 [&_ol]:pl-4 [&_li]:mt-1.5 [&_li]:[overflow-wrap:anywhere] [&_p]:mt-1.5 [&_p]:mb-0 [&_p]:leading-[1.6]";
+/* 嵌在外层里的开关是第二层：左缩进一格，颜色与正文同级，
+   免得和上一层长得一模一样、分不出谁套着谁。 */
+const NESTED_SOURCE_DETAILS = "disclosure mt-1.5 pl-4 text-12 text-ink-secondary open:[&>summary]:mb-2 [&_ol]:mt-2 [&_ol]:pl-4 [&_li]:mt-1.5 [&_li]:[overflow-wrap:anywhere]";
 const REBINDABLE_CODES = new Set(["PLAN_AUTHORIZATION_DENIED", "MODEL_QUOTA_EXCEEDED", "MODEL_CONSENT_INVALID"]);
 
 export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersSaved }: {
@@ -353,7 +357,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         <p>{backgroundTotal > background.length
           ? `已保存的完整个人背景参与岗位对照。本次提问从 ${backgroundTotal} 段内容中，按岗位关键词选取 ${background.length} 段；未选片段仍保留在个人背景。`
           : `本次提问参考 ${background.length} 段已保存的个人背景。`}</p>
-        <details><summary>查看本次提问参考的个人背景片段</summary><ol>{background.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol></details>
+        <details className={NESTED_SOURCE_DETAILS}><summary>查看本次提问参考的个人背景片段</summary><ol>{background.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol></details>
         <p>系统已选择 {binding.source_version_ids.length} 份已发布资料，执行时按选定版本读取，不会改动原文。</p>
         <ul>{plan.snapshot.request.source_urls.map((url, index) => <li key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a>
         </li>)}</ul>

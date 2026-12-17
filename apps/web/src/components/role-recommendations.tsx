@@ -101,7 +101,7 @@ function RecommendationComparison({ item }: { item: JobPostingRecommendation }) 
           </li>
         ))}</ol>
       </>}
-    <details>
+    <details className="disclosure">
       <summary>查看岗位原文</summary>
       <h3 className="text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">任职要求</h3>
       <p className="whitespace-pre-wrap">{item.requirements}</p>
@@ -474,7 +474,7 @@ export default function RoleRecommendations({
               <span>{formatLocations(item.city || "城市未注明")}</span>
               <span className="tabular-nums text-ink-secondary">{item.salary ? formatSalary(item.salary) : "薪酬未公开"}</span>
               <span>{new Date(item.fetched_at).toLocaleDateString("zh-CN")} 更新</span>
-              <details className="text-12 text-ink-secondary [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:max-md:inline-flex [&_summary]:max-md:min-h-(--touch-min) [&_summary]:max-md:items-center [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
+              <details className="disclosure text-12 text-ink-secondary [&_p]:mt-1 [&_p]:whitespace-pre-wrap [&_p]:leading-[1.6]"><summary>岗位要求</summary><p>{item.requirements || "招聘页面未提供明确要求。"}</p>{item.duties ? <p>{item.duties}</p> : null}</details>
             </div>
           </div>
           <div className="flex flex-none flex-wrap items-center justify-end gap-x-4 gap-y-2 self-center max-md:justify-start">

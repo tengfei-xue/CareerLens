@@ -116,8 +116,7 @@ function RecoveryDetail({ taskId }: { taskId: string }) {
         </div>
       </Panel>
       <TaskActivity taskId={taskId} version={status.version} />
-      {/* 折叠开关是可点控件，点击区不能只有一行文字的高度（实测 20px）。 */}
-      <details className="mt-0 [&>summary]:inline-flex [&>summary]:min-h-7 [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text hover:[&>summary]:text-action-hover [&>dl]:mt-3"><summary>处理详情：任务编号与失败原因</summary><dl className={META_GRID}>
+      <details className="disclosure mt-0 [&>dl]:mt-3"><summary>处理详情：任务编号与失败原因</summary><dl className={META_GRID}>
         <div><dt className={META_DT}>任务编号</dt><dd className={META_DD}>{taskId}</dd></div>
         <div><dt className={META_DT}>失败原因</dt><dd className={META_DD}>{failureLabel(status.error_code)}</dd></div>
       </dl></details>

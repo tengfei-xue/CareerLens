@@ -404,13 +404,13 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
             return <ul className="m-0 ml-5 list-none border-l border-line-quiet pl-4 pr-5 pb-3">
               {needsDecision.map((row) => {
                 const action = actionFor(row);
-                return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+                return <li key={row.task_id} className="grid grid-cols-[9rem_auto_minmax(0,1fr)_6.5rem] items-center gap-x-4 gap-y-2 py-2 max-md:flex max-md:flex-wrap">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-secondary max-md:hidden">{action.note}</span>
                   {/* 这一行是整页唯一还需要用户去做的事，而父行的「查看报告」只是回看历史。
                       两者原先都是白底描边、13px、同色，扫一眼分不出先后；主操作给实心蓝。 */}
-                  <Button size="sm" className="flex-none" asChild><Link href={action.href}>{action.label}</Link></Button>
+                  <Button size="sm" className="flex-none justify-self-end" asChild><Link href={action.href}>{action.label}</Link></Button>
                 </li>;
               })}
               {versions.map((row) => {
@@ -419,20 +419,20 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
                 // 旧版只靠时间和按钮区分，读者看不出这是同一岗位的早期版本。
                 const versionLabel = row.report_available ? (row === group[group.length - 1] ? "首版" : "旧版") : null;
-                return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+                return <li key={row.task_id} className="grid grid-cols-[9rem_auto_minmax(0,1fr)_6.5rem] items-center gap-x-4 gap-y-1 py-1.5 max-md:flex max-md:flex-wrap">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{versionLabel}</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
+                  <Link className="flex-none justify-self-end text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                 </li>;
               })}
               {ended.map((row) => {
                 const action = actionFor(row);
-                return <li key={row.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
+                return <li key={row.task_id} className="grid grid-cols-[9rem_auto_minmax(0,1fr)_6.5rem] items-center gap-x-4 gap-y-1 py-1.5 max-md:flex max-md:flex-wrap">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{action.note}</span>
-                  <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={action.href}>{action.label}</Link>
+                  <Link className="flex-none justify-self-end text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={action.href}>{action.label}</Link>
                 </li>;
               })}
             </ul>;

@@ -55,7 +55,7 @@ function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, plan
     },
     {
       key: "queue",
-      title: "排队",
+      title: "开始执行",
       note: queued ? "已进入执行队列。" : undefined,
       state: queued ? "done" : "upcoming",
     },

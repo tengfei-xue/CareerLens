@@ -344,11 +344,14 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           const latest = group[0];
           const kindLabel = latest.task_kind === "interview_preparation" ? "面试准备" : latest.task_kind === "profile_report" ? "简历分析报告" : "资料整理";
           const title = latest.role_title ? `${latest.role_title}${latest.role_company ? ` · ${latest.role_company}` : ""}` : kindLabel;
+          /* 等待确认的任务直接进方案页：先进任务页再点「去确认方案」是多出来的一跳。 */
           const actionHref = latest.report_available
             ? taskLink(`/research/${latest.task_id}/report`)
             : latest.status === "failed"
               ? taskLink(`/research/${latest.task_id}/recovery`)
-              : taskLink(`/research/${latest.task_id}`);
+              : latest.status === "waiting_user"
+                ? taskLink(`/research/${latest.task_id}/plan`)
+                : taskLink(`/research/${latest.task_id}`);
           const actionLabel = latest.report_available
             ? "查看报告"
             : latest.status === "waiting_user" ? "继续确认"
@@ -418,7 +421,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   ? taskLink(`/research/${row.task_id}/report`)
                   : row.status === "failed" ? taskLink(`/research/${row.task_id}/recovery`) : taskLink(`/research/${row.task_id}`);
                 // 旧版只靠时间和按钮区分，读者看不出这是同一岗位的早期版本。
-                const versionLabel = row.report_available ? (row === group[group.length - 1] ? "首版" : "旧版") : null;
+                /* 「旧版」「首版」说的是版本号，不是用户能据此做决定的信息；
+                   这一列在历史行里改为说明这份报告在时间上的位置。 */
+                const versionLabel = row.report_available ? (row === group[group.length - 1] ? "最早的一份报告" : "更早的一份报告") : null;
                 return <li key={row.task_id} className="grid grid-cols-[9rem_auto_minmax(0,1fr)_6.5rem] items-center gap-x-4 gap-y-1 py-1.5 max-md:flex max-md:flex-wrap">
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />

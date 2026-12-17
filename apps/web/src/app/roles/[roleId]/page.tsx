@@ -171,7 +171,7 @@ export default function RolePreparationPage() {
               : matched ? null
               : mentioned.length ? "个人背景已提及" : "个人背景暂未提及";
              return <article className="border-b border-line-quiet py-4 last:border-b-0" key={item.line}>
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,236px)] items-start gap-x-8 gap-y-2 max-md:grid-cols-1">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,264px)] items-start gap-x-8 gap-y-2 max-md:grid-cols-1">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <span className="text-12 tabular-nums text-ink-muted">{String(item.line).padStart(2, "0")}</span>
@@ -191,6 +191,10 @@ export default function RolePreparationPage() {
                 </p>
               </div>
               </div>
+              {/* 诊断结论和它的解法必须在一处：原先「补充我的情况」掉到左列下一行，
+                  用户在右列读到「个人背景暂未提及」，还要横跨整行回头找能做的事。
+                  入口对齐到右列（与结论同列），但展开后的表单占满整行——
+                  挤在 264px 的右列里写描述太窄，等于把一个问题换成了另一个。 */}
               {decision && (decision.status || !matched) ? <RequirementDecisionEditor
                 key={role.id + ":" + decision.requirement_sha256}
                 context={currentContext}
@@ -285,14 +289,24 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
     }
   }
 
-  return <div className="mt-2 min-w-0 max-w-[42rem] text-13">
-    {decision.status ? <div className="rounded-control bg-surface-row px-3 py-2 [overflow-wrap:anywhere]">
-      <strong>{DECISION_LABELS[decision.status]}</strong>
-      {decision.detail ? <p className="mt-1 mb-2 whitespace-pre-wrap">{decision.detail}</p> : null}
-    </div> : decision.revision > 0 ? <p className="mt-0 mb-2 text-ink-secondary">岗位或个人背景已更新，请重新确认。</p> : null}
-    <details className="mt-1 rounded-control open:bg-surface-row open:p-3" ref={details}>
-      <summary className="inline-flex min-h-7 w-fit cursor-pointer items-center text-12 text-action max-md:min-h-(--touch-min)">{decision.is_current ? "编辑我的情况" : "补充我的情况"}</summary>
-      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+  /* 入口和已保存的答复必须落在右列（与诊断结论同列，读到问题就看到解法），
+     展开后的表单占满整行——挤在 264px 的右列里写描述太窄。
+     左列是 1fr 弹性宽度，不能用写死的偏移量对齐，所以这里复用与上方同一套栅格。
+     内边距只加在表单上：加在 details 上会把入口从右列推偏 12px，展开前后位置不一致。 */
+  const GRID = "grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,264px)] gap-x-8 max-md:grid-cols-1 max-md:gap-x-0";
+  const RIGHT = "col-start-2 max-md:col-start-1";
+  return <div className="mt-2 min-w-0 text-13">
+    {decision.status ? <div className={GRID}>
+      <div className={RIGHT + " rounded-control bg-surface-row px-3 py-2 [overflow-wrap:anywhere]"}>
+        <strong>{DECISION_LABELS[decision.status]}</strong>
+        {decision.detail ? <p className="mt-1 mb-2 whitespace-pre-wrap">{decision.detail}</p> : null}
+      </div>
+    </div> : decision.revision > 0 ? <div className={GRID}><p className={RIGHT + " mt-0 mb-2 text-ink-secondary"}>岗位或个人背景已更新，请重新确认。</p></div> : null}
+    <details className="mt-1 rounded-control open:bg-surface-row" ref={details}>
+      <summary className={GRID + " cursor-pointer list-none [&::-webkit-details-marker]:hidden"}>
+        <span className={RIGHT + " inline-flex min-h-7 w-fit items-center text-12 text-action max-md:min-h-(--touch-min)"}>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</span>
+      </summary>
+      <form className="px-3 pb-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <fieldset disabled={saving} className="m-1 mb-3 min-w-0 border-0 p-0">
           <legend className="p-0 font-semibold">这项要求你有相关经历吗？</legend>
           <div className="my-1 flex flex-wrap gap-x-4 gap-y-1">

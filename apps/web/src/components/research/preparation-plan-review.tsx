@@ -266,11 +266,13 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
               {unknown ? "确认结果待核实，请先重新读取。" : consent !== consentKey ? "阅读并勾选数据使用说明后，即可确认本版方案。" : "确认后才会将这项任务加入执行队列。"}
             </p>
             {/* 上方「要准备的内容」已经写明没有覆盖几项，这里不再重复数字，
-                只说这一块独有的信息：现在开始会得到什么，以及还能做什么。 */}
+                只说这一块独有的信息：现在开始会得到什么。
+                「先补资料能让这几项也带上出处」和下一行的链接是同一件事，
+                说了两遍；只留链接和它后面的操作说明。 */}
             {plan.source_coverage && plan.source_coverage.uncovered_lines.length > 0 ? (
               <p className="m-0 mt-2 max-w-[70ch] rounded-control bg-danger-tint px-3 py-2 text-13 leading-[1.6] text-danger">
                 {plan.source_coverage.covered > 0
-                  ? "这些要求在报告里不会有引用出处；先补资料能让这几项也带上出处。"
+                  ? "现在开始执行，这些要求在报告里不会有引用出处。"
                   : "现在开始会得到一份完全没有引用的报告，结论无从核对。"}
               </p>
             ) : null}

@@ -89,8 +89,10 @@ const PREPARATION_ITEM_BODY = "min-w-0";
 const PREPARATION_DISCLOSURE = "mt-2 min-w-0 [&>summary]:flex [&>summary]:w-fit [&>summary]:cursor-pointer [&>summary]:list-none [&>summary]:items-center [&>summary]:gap-1.5 [&>summary]:text-12 [&>summary]:font-(--weight-control) [&>summary]:text-action-text [&>summary]:marker:content-none hover:[&>summary]:text-action-hover open:[&>summary]:mb-2 [&>summary::-webkit-details-marker]:hidden";
 const PREPARATION_DISCLOSURE_CHEVRON = "prep-chevron flex-none text-14 leading-none transition-transform";
 const PREPARATION_BACKGROUND_TEXT = "mt-1.5 mb-3 text-12 leading-[1.6] text-ink-muted";
-const PREPARATION_GROUP = "mt-4 first:mt-0";
-const PREPARATION_GROUP_LABEL = "m-0 mb-1.5 text-11 font-(--weight-control) tracking-[0.06em] text-ink-muted";
+/* 一条要求下面有两组内容（准备清单、对照建议）。只有浅灰小标题把它们分开时，
+   两组读起来是同一段文字；给每组一块浅底 + 内边距，边界一眼可见。 */
+const PREPARATION_GROUP = "mt-3 first:mt-0 rounded-control bg-surface-row px-4 py-3";
+const PREPARATION_GROUP_LABEL = "m-0 mb-2 text-12 font-(--weight-control) text-ink-secondary";
 const PREPARATION_ACTIONS = "m-0 list-none p-0 text-13 leading-[1.7] [&_li+li]:mt-1";
 /* 准备清单是阅读内容，不是待办控件：这里用编号而不是方框。
    此前每项前面画一个 12px 的描边方块，看上去像可以勾选的复选框，

@@ -269,7 +269,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
           {status?.status === "waiting_user" && !needsDecision ?
             <div className="flex-none"><TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
               runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /></div> : null}
-          <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} />
+          <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} defaultOpen={terminal} />
         </div>
 
         <aside className="flex min-w-0 flex-col gap-5">

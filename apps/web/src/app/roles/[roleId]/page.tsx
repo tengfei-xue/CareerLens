@@ -338,6 +338,9 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
           disabled={saving || !status || (status === "has_experience" && !detail.trim())}>
           {saving ? "正在保存…" : "保存我的情况"}
         </Button>
+        {/* 置灰的按钮必须说明原因：这里唯一的主操作在选完之前点不动。 */}
+        {!saving && !status ? <span className="ml-2 text-12 text-ink-muted">先选一项，才能保存。</span> : null}
+        {!saving && status === "has_experience" && !detail.trim() ? <span className="ml-2 text-12 text-ink-muted">选「有相关经历」需要写一句你做过的事。</span> : null}
       </form>
     </details>
     {/* 保存反馈要和刚操作的那个入口放在一起；原来落在左列最下面，看着像另一条要求的内容。 */}

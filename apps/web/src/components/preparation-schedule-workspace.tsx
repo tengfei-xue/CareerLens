@@ -13,7 +13,7 @@ import { WeekdayPicker } from "./ui/weekday-picker";
 import { segmentedGroupClass, segmentedItemClass } from "./ui/segmented";
 import { readPreparation, type PreparationItem as LocalItem } from "../lib/preparation";
 import { TIMEZONES } from "../lib/preferences-api";
-import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleEditChanges, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
+import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, previewSchedule, scheduleEditChanges, scheduleEditDate, scheduleEditHint, scheduleEditSaveLabel, scheduleWeek, ScheduleApiError, validDay, type Availability, type RoleFocus, type Schedule, type ScheduleItem, type SchedulePreview } from "../lib/preparation-schedule-api";
 import { fetchRolePreparationContext, roleContextMatches, RoleApiError, type RolePreparationContext } from "../lib/roles-api";
 import { fetchTaskCatalog } from "../lib/task-catalog";
 import { editableTitle, fallbackTitle, practiceDetail, practiceInstructions, practiceInstructionsBeyondAction, practiceLine } from "../lib/practice-label";
@@ -271,7 +271,7 @@ export default function PreparationScheduleWorkspace() {
       title: item ? editableTitle(item) : "",
       estimated_minutes: item?.estimated_minutes ?? 30,
       priority: item?.priority ?? 2,
-      scheduled_date: item?.scheduled_date || suggestedDate || "",
+      scheduled_date: scheduleEditDate(item, plan?.today ?? "", suggestedDate),
     });
   }
   const editValues = editing
@@ -283,11 +283,13 @@ export default function PreparationScheduleWorkspace() {
       }
     : null;
   const editChanges = editValues && editingOriginal ? scheduleEditChanges(editingOriginal, editValues) : null;
+  const editHint = scheduleEditHint(!!editingOriginal, editChanges ? Object.keys(editChanges).length : 0);
   async function saveEdit() {
     if (!editing || !editValues || !plan || invalidEdit) return;
-    if (editingOriginal && (!editChanges || !Object.keys(editChanges).length)) return;
+    /* 按钮已经置灰，这里再挡一次：没改动时不能发出一个什么都不改的请求。 */
+    if (editHint) return;
     const priorityOnly = !!editChanges && Object.keys(editChanges).length === 1 && "priority" in editChanges;
-    const saved = await mutate(() => (editChanges ? changeScheduleItem(plan.revision, editing.id, "edit", editChanges) : addScheduleItem(plan.revision, { ...editValues, id: editing.id })), priorityOnly ? "优先级已更新。" : "行动已保存。");
+    const saved = await mutate(() => (editChanges ? changeScheduleItem(plan.revision, editing.id, "edit", editChanges) : addScheduleItem(plan.revision, { ...editValues, id: editing.id })), priorityOnly ? "优先级已更新。" : editingOriginal ? "练习已保存。" : "练习已添加。");
     if (saved) {
       setEditing(null);
       if (!editingOriginal && !editing.scheduled_date) scrollToSection("schedule-backlog");
@@ -451,7 +453,7 @@ export default function PreparationScheduleWorkspace() {
           {item.instructions ? (
             <details className="mt-1 text-13 leading-[1.7] text-ink-secondary">
               <summary className="w-fit cursor-pointer">查看具体做法</summary>
-              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的行动</span>{editedAction}</p> : null}
+              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? (
                 <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>
@@ -468,7 +470,7 @@ export default function PreparationScheduleWorkspace() {
               完成
             </Button>
           ) : (
-            <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。")}>
+            <Button variant="quiet" size="sm" disabled={busy} onClick={() => void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "练习已重新打开。")}>
               重新打开
             </Button>
           )}
@@ -515,7 +517,7 @@ export default function PreparationScheduleWorkspace() {
                   setFinishing(item);
                   setNote("");
                 } else {
-                  void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "行动已重新打开。");
+                  void mutate(() => changeScheduleItem(revision, item.id, "reopen"), "练习已重新打开。");
                 }
               }}
               title={active ? `把「${practiceLine(item)}」标记为已完成` : `把「${practiceLine(item)}」重新打开`}
@@ -533,7 +535,7 @@ export default function PreparationScheduleWorkspace() {
           {item.instructions ? (
             <details className="mt-1 text-12 leading-[1.7] text-ink-secondary">
               <summary className="w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">查看具体做法</summary>
-              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的行动</span>{editedAction}</p> : null}
+              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
             </details>
@@ -574,7 +576,7 @@ export default function PreparationScheduleWorkspace() {
   });
   const hasWeekEntries = weekBoard.some(({ entries }) => entries.length > 0);
   const invalidAvailability = availabilityProblem(availability);
-  const invalidEdit = editing && (!editing.title.trim() || !Number.isInteger(editing.estimated_minutes) || editing.estimated_minutes < 15 || editing.estimated_minutes > 480 || (editing.scheduled_date !== "" && !validDay(editing.scheduled_date))) ? "请填写具体行动、15 至 480 的整数分钟，以及有效日期（可留空）。" : "";
+  const invalidEdit = editing && (!editing.title.trim() || !Number.isInteger(editing.estimated_minutes) || editing.estimated_minutes < 15 || editing.estimated_minutes > 480 || (editing.scheduled_date !== "" && !validDay(editing.scheduled_date))) ? "请填写练习内容、15 至 480 的整数分钟，以及有效日期（可留空）。" : "";
   const showEditHint = !!editing && !!invalidEdit && (!!editingOriginal || !!editing.title.trim());
   const updateAvailability = (value: Availability) => {
     if (mutationActive.current) return;
@@ -942,9 +944,9 @@ export default function PreparationScheduleWorkspace() {
                   ) : null}
                 </div>
               ) : null}
-            {/* 本周视图一条安排都没有时，这块白面里只剩一句说明，却占着一整块卡的高度，
+            {/* 本周或今天视图一条安排都没有时，这块白面里只剩一句说明，却占着一整块卡的高度，
                 还把下面真正有内容的「待安排」往下挤。说明留着，白面不画，也不再撑高。 */}
-            {!isEmptyPlan ? <Surface id="schedule-actions" className={cn("flex flex-col", tab === "week" && !hasWeekEntries && weekOffset === 0
+            {!isEmptyPlan ? <Surface id="schedule-actions" className={cn("flex flex-col", (tab === "week" && !hasWeekEntries && weekOffset === 0) || (tab === "today" && !todayItems.length)
               ? "bg-transparent px-0 py-0"
               : "flex-1")}>
               <div role="tabpanel" aria-labelledby={`schedule-tab-${tab}`} className="flex min-w-0 flex-1 flex-col">
@@ -1039,7 +1041,7 @@ export default function PreparationScheduleWorkspace() {
                           <div className="mt-3 min-w-0 divide-y divide-line-quiet border-t border-line-quiet">{todayItems.map((item) => renderScheduleItem(item, plan.revision))}</div>
                         </div>
                       ) : (
-                        <div className="py-4">
+                        <div className="py-1">
                           <p className="m-0 text-13 leading-[1.7] text-ink-secondary">今天没有安排。可以从下方待安排里挑一项排进来。</p>
                         </div>
                       )}
@@ -1153,7 +1155,7 @@ export default function PreparationScheduleWorkspace() {
                               priority: 2,
                               scheduled_date: null,
                             }),
-                          "已导入行动，原浏览器记录已保留。",
+                          "已导入练习，原浏览器记录已保留。",
                         )
                       }
                     >
@@ -1296,11 +1298,11 @@ export default function PreparationScheduleWorkspace() {
             ) : null}
             {preview.role_focus ? (
               <p className="text-12 text-ink-muted" role="status">
-                {preview.focused_item_ids?.length ? `找到 ${preview.focused_item_ids.length} 项与当前岗位准备重点匹配的待调整行动。` : "已核对当前岗位和个人背景，但计划中没有匹配到待调整行动。"}
+                {preview.focused_item_ids?.length ? `找到 ${preview.focused_item_ids.length} 项与当前岗位准备重点匹配的待调整练习。` : "已核对当前岗位和个人背景，但计划中没有匹配到待调整练习。"}
               </p>
             ) : null}
             <p>
-              {preview.changes.length} 项建议调整 · {preview.unscheduled.length} 项尚未排入 · 已接受与手动调整的行动保留
+              {preview.changes.length} 项建议调整 · {preview.unscheduled.length} 项尚未排入 · 已接受与手动调整的练习保留
             </p>
             <ul className="list-none p-0">
               {preview.changes.map((change) => (
@@ -1321,7 +1323,7 @@ export default function PreparationScheduleWorkspace() {
             </ul>
             {preview.unscheduled.length ? (
               <details className="mt-4 text-12 text-ink-muted [&_summary]:cursor-pointer">
-                <summary>查看 {preview.unscheduled.length} 项尚未排入的行动</summary>
+                <summary>查看 {preview.unscheduled.length} 项尚未排入的练习</summary>
                 <ul className="m-0 mt-2 list-none p-0">
                   {preview.unscheduled.map((item) => (
                     <li key={item.item_id} className="border-b border-line-quiet py-2 last:border-b-0">
@@ -1359,8 +1361,10 @@ export default function PreparationScheduleWorkspace() {
         footer={
           <>
             {editingOriginal ? <Button variant="quiet" className="mr-auto text-danger" disabled={busy} onClick={() => { setRemoving(editingOriginal); setEditing(null); }}>移除这项练习</Button> : null}
-            <Button disabled={busy || !!invalidEdit || !editing || (!!editChanges && Object.keys(editChanges).length === 0)} onClick={() => void saveEdit()}>
-              保存行动
+            {/* 没改动时按钮是灰的，灰按钮必须紧挨着说明原因，放在表单末尾等于让用户回去找。 */}
+            {editHint ? <span className="text-12 text-ink-secondary">{editHint}</span> : null}
+            <Button disabled={busy || !!invalidEdit || !editing || !!editHint} onClick={() => void saveEdit()}>
+              {scheduleEditSaveLabel(!!editingOriginal)}
             </Button>
           </>
         }
@@ -1379,13 +1383,13 @@ export default function PreparationScheduleWorkspace() {
             {editingOriginal && practiceInstructionsBeyondAction(editingOriginal) ? (
               <div className="rounded-control bg-surface-row px-3 py-2.5">
                 <p className="m-0 text-11 tracking-[0.04em] text-ink-muted">练习说明</p>
-                {/* 下方「具体行动」已经预填了行动句本身，这里只放它之外的补充，
+                {/* 下方「练习内容」已经预填了行动句本身，这里只放它之外的补充，
                     否则用户会看到同一句话出现两次。 */}
                 <p className="m-0 mt-1 whitespace-pre-line text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{practiceInstructionsBeyondAction(editingOriginal)}</p>
               </div>
             ) : null}
             <label className="flex flex-col gap-1 min-w-0">
-              <span id="schedule-action-label">具体行动</span>
+              <span id="schedule-action-label">练习内容</span>
               <textarea aria-labelledby="schedule-action-label" className="w-full min-w-0 min-h-[110px] rounded-control border border-line-strong bg-paper px-2 py-2 text-13 leading-normal text-ink outline-none focus:border-action focus:ring-[3px] focus:ring-(--focus-ring-color)/25" maxLength={240} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
             </label>
             <label className="flex flex-col gap-1 min-w-0">
@@ -1466,13 +1470,13 @@ export default function PreparationScheduleWorkspace() {
       </ConfirmDialog>
       <ConfirmDialog
         open={!!removing}
-        title="移除这项行动？"
-        confirmLabel="移除行动"
+        title="移除这项练习？"
+        confirmLabel="移除练习"
         danger
         busy={busy}
         onClose={() => setRemoving(null)}
         onConfirm={async () => {
-      if (removing && plan && (await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "行动已移除，再次导入同一报告不会重新添加。"))) setRemoving(null);
+      if (removing && plan && (await mutate(() => changeScheduleItem(plan.revision, removing.id, "remove"), "练习已移除，再次导入同一报告不会重新添加。"))) setRemoving(null);
         }}
       >
         <p>{removing ? practiceLine(removing) : ""}</p>

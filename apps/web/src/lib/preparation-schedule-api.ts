@@ -122,3 +122,21 @@ export function scheduleWeek(today: string): { start: string; end: string } {
   day.setUTCDate(day.getUTCDate() + 6);
   return { start, end: day.toISOString().slice(0, 10) };
 }
+/* 「安排」就是从待安排里挑一项排进日程。日期留空等于把选日期这件事全推给用户：
+   点开抽屉还要自己翻日历，选完才能保存。已排到今天或之后的条目保持原日期；
+   过期或还没排的条目默认排到今天，用户仍然可以改。 */
+export function scheduleEditDate(item: { scheduled_date: string | null } | undefined, today: string, suggestedDate?: string): string {
+  if (!item) return "";
+  if (item.scheduled_date && item.scheduled_date >= today) return item.scheduled_date;
+  return suggestedDate || today;
+}
+/* 抽屉标题叫「调整练习 / 添加练习」，按钮原来叫「保存行动」：
+   同一件事在同一个面板里用了两个名字。按钮跟着标题走，并把两种场景分开说。 */
+export function scheduleEditSaveLabel(hasOriginal: boolean): string {
+  return hasOriginal ? "保存修改" : "添加练习";
+}
+/* 什么都没改时保存按钮原来可点，点了既不提示也不关闭，用户只会以为按钮坏了。
+   按钮置灰之外还要就地说明原因，否则灰按钮同样让人猜。 */
+export function scheduleEditHint(hasOriginal: boolean, changeCount: number): string {
+  return hasOriginal && changeCount === 0 ? "还没有改动，改完再保存。" : "";
+}

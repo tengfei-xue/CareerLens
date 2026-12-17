@@ -10,13 +10,15 @@ import WorkspaceEmpty from "../../components/ui/workspace-empty";
 import { useConfirm } from "../../components/ui/use-confirm";
 import ResumeImportDrawer from "../../components/resume-import-drawer";
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "../../components/ui/shadcn";
-import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
+import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, profileDraftSaveHint, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
 import { stripRedundantDescription } from "../../lib/resume-import";
 
 import { normalizeTaskId } from "../../lib/task-session";
 
 type Section = "work" | "projects" | "learning";
-type Editor = { section: Section; entry: ProfileEntry | null } | { section: "basics" };
+/* existing 标明这个弹窗是编辑已有经历还是新增：新增时没有「原值」可比，
+   不该因为表单刚打开还是空的就被当成「没改动」。 */
+type Editor = { section: Section; entry: ProfileEntry | null; existing: boolean } | { section: "basics" };
 type SaveIdentity = { revision: number; payload: string; requestId: string };
 const sections: Array<{ id: Section; label: string }> = [
   { id: "work", label: "工作经历" },
@@ -129,7 +131,7 @@ export default function ProfilePage({ searchParams }: {
     : undefined;
   function editEntry(entry: ProfileEntry | null, target: Section = section) {
     setSection(target);
-    setEditor({ section: target, entry: entry ? { ...entry } : newEntry() });
+    setEditor({ section: target, entry: entry ? { ...entry } : newEntry(), existing: entry !== null });
   }
 
   // 弹窗里点「保存」就落库。原实现只写进草稿，用户还得再点一次页面顶部的
@@ -356,6 +358,9 @@ function ProfileEditor({ editor, basics, onClose, onSaveEntry, onSaveBasics }: {
   const isBasics = editor.section === "basics";
   const fields = ENTRY_FIELDS[editor.section === "basics" ? "work" : editor.section];
   const FIELD = "grid min-w-0 gap-1 text-13 text-ink-secondary";
+  /* 新增经历时没有「原值」可比：刚打开的空白表单不能被当成「没改动」，
+     否则用户连必填提示都看不到。 */
+  const saveHint = isBasics ? profileDraftSaveHint(basics, basicDraft) : profileDraftSaveHint(editor.existing ? editor.entry : null, entry);
   return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
     <DialogContent className="max-w-[560px] max-h-[min(760px,calc(100vh-40px))] overflow-auto gap-0 p-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[88vh] max-md:translate-y-0 max-md:rounded-b-none">
       <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-line-quiet px-5 py-4">
@@ -376,7 +381,9 @@ function ProfileEditor({ editor, basics, onClose, onSaveEntry, onSaveBasics }: {
       </div>}
       <DialogFooter className="border-t border-line-quiet px-5 py-3">
         <Button variant="secondary" type="button" onClick={onClose}>取消</Button>
-        <Button type="button" disabled={!isBasics && !entry?.title.trim()} onClick={() => isBasics ? onSaveBasics(basicDraft) : entry?.title.trim() ? onSaveEntry(entry) : undefined}>{isBasics ? "完成" : "保存经历"}</Button>
+        {/* 灰按钮必须紧挨着说明原因，放在表单末尾等于让用户回去找。 */}
+        {saveHint ? <span className="text-12 text-ink-secondary">{saveHint}</span> : null}
+        <Button type="button" disabled={(!isBasics && !entry?.title.trim()) || Boolean(saveHint)} onClick={() => isBasics ? onSaveBasics(basicDraft) : entry?.title.trim() ? onSaveEntry(entry) : undefined}>{isBasics ? "完成" : "保存经历"}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>;

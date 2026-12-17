@@ -44,6 +44,14 @@ export const EMPTY_PROFILE: PersonalProfile = {
   learning: [],
 };
 
+/* 弹窗里什么都没改就点「保存经历 / 完成」，原来会真的发一次写请求，页面顶部还显示「已保存」。
+   用户没改任何东西却被告知保存成功，会以为刚才的输入已经落库。
+   新增内容（没有原值）不算「没改动」：那时字段本来就空，拦下来反而挡住正常的必填校验。 */
+export function profileDraftSaveHint(original: unknown, current: unknown): string {
+  if (!original) return "";
+  return JSON.stringify(original) === JSON.stringify(current) ? "还没有改动，改完再保存。" : "";
+}
+
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("档案数据格式无法识别");
   return value as Record<string, unknown>;

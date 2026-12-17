@@ -251,7 +251,7 @@ export default function ScheduleOverview({ part = "all", compact = false, agenda
         {agenda && weekCount ? <ol className="m-0 mt-4 grid list-none gap-0 border-t border-line-quiet p-0">
           {weekDays.filter((day) => day.count).map((day) => {
             return <li key={day.key} className="flex min-w-0 items-baseline justify-between gap-x-3 border-b border-line-quiet py-2.5 last:border-b-0">
-              <span className={`text-12 tabular-nums ${day.isToday ? "font-(--weight-section) text-action-text" : "text-ink-secondary"}`}>{day.isToday ? "今天" : `周${day.label}`}</span>
+              <span className={`text-12 tabular-nums ${day.isToday ? "font-(--weight-section) text-ink" : "text-ink-secondary"}`}>{day.isToday ? "今天" : `周${day.label}`}</span>
               <span className="text-12 tabular-nums text-ink-muted">{day.count} 项 · {day.minutes} 分钟</span>
             </li>;
           })}

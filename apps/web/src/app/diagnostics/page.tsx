@@ -95,7 +95,7 @@ export default function DiagnosticsPage() {
         <ul className="m-0 flex list-none flex-col p-0">{history.map(item => <li key={item.session_id}>
           <ListRow
             interactive
-            title={<Link className="text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link>}
+            title={<Link className="inline-flex min-h-7 items-center text-ink no-underline hover:text-action" href={"/diagnostics/" + encodeURIComponent(item.session_id)}>{item.title}</Link>}
             metaBelow
             meta={<>
               <StatusLabel label={labels[item.state].label} tone={labels[item.state].tone} />

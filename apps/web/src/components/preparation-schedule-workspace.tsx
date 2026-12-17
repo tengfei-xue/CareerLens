@@ -453,7 +453,7 @@ export default function PreparationScheduleWorkspace() {
           {item.instructions ? (
             <details className="mt-1 text-13 leading-[1.7] text-ink-secondary">
               <summary className="w-fit cursor-pointer">查看具体做法</summary>
-              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的内容</span>{editedAction}</p> : null}
+              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-ink-secondary">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? (
                 <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>
@@ -535,7 +535,7 @@ export default function PreparationScheduleWorkspace() {
           {item.instructions ? (
             <details className="mt-1 text-12 leading-[1.7] text-ink-secondary">
               <summary className="w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">查看具体做法</summary>
-              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-action-text">你调整后的内容</span>{editedAction}</p> : null}
+              {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-ink-secondary">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
             </details>
@@ -982,7 +982,7 @@ export default function PreparationScheduleWorkspace() {
                                 return (
                                   <li key={day.key} id={"schedule-day-" + day.key} className={`grid min-w-0 grid-cols-[132px_minmax(0,1fr)] items-baseline gap-x-4 px-3 py-3 [&+&]:border-t [&+&]:border-line-quiet ${day.isToday ? "bg-action-tint" : ""}`}>
                                     <div className="flex min-w-0 items-baseline gap-2 whitespace-nowrap pt-0.5">
-                                      <span className={`text-13 font-(--weight-control) ${day.isToday ? "text-action-text" : "text-ink"}`}>周{day.label}</span>
+                                      <span className="text-13 font-(--weight-control) text-ink">周{day.label}</span>
                                       <span className="text-11 tabular-nums text-ink-muted">{day.key.slice(5).replace("-", "/")}</span>
                                       <span className="text-11 tabular-nums text-ink-muted">{dayMinutes ? `${dayMinutes} 分钟` : "未安排"}</span>
                                     </div>

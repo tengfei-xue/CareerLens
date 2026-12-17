@@ -10,11 +10,11 @@ import { currentNavItem, NAV_GROUPS, NEW_PREPARATION, SETTINGS, WORKSPACE, type 
 
 export { currentNavItem, PRIMARY_NAV } from "./navigation";
 
-const NAV_LINK = "group relative flex min-h-9 items-center gap-2.5 rounded-control px-2.5 text-13 !text-ink-secondary no-underline transition-colors duration-(--motion-fast) hover:bg-sidebar-hover hover:!text-ink aria-[current=page]:bg-sidebar-active aria-[current=page]:font-(--weight-section) aria-[current=page]:!text-ink max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [&_svg]:text-ink-muted aria-[current=page]:[&_svg]:text-ink hover:[&_svg]:text-ink";
+const NAV_LINK = "group relative flex min-h-9 items-center gap-2.5 rounded-control px-2.5 text-13 !text-ink-secondary no-underline transition-colors duration-(--motion-fast) hover:bg-sidebar-hover hover:!text-ink aria-[current=page]:bg-sidebar-active aria-[current=page]:font-(--weight-section) aria-[current=page]:!text-ink max-md:min-h-(--touch-min) max-md:justify-start max-md:px-2.5 [@media(max-height:800px)]:min-h-8 [&_svg]:text-ink-muted aria-[current=page]:[&_svg]:text-ink hover:[&_svg]:text-ink";
 /* 侧栏是导航区，不该有实心主按钮：每页内容区都有自己的唯一主操作，
    侧栏再来一个实心蓝，页面上就同时出现两个“最重要的事”，用户不知道该点哪个。
    这里降为描边入口——仍然是醒目的动作，但把实心蓝留给当前页面的主操作。 */
-const NEW_LINK = "mb-5 flex min-h-9 items-center justify-center gap-2 rounded-control border border-line-strong bg-paper px-3 text-13 font-(--weight-control) !text-action-text no-underline transition-colors duration-(--motion-fast) hover:border-action/40 hover:bg-action-tint hover:!text-action-text max-md:min-h-(--touch-min) [&_svg]:text-action-text";
+const NEW_LINK = "mb-5 flex min-h-9 items-center justify-center gap-2 rounded-control border border-line-strong bg-paper px-3 text-13 font-(--weight-control) !text-action-text no-underline transition-colors duration-(--motion-fast) hover:border-action/40 hover:bg-action-tint hover:!text-action-text max-md:min-h-(--touch-min) [@media(max-height:800px)]:mb-3 [@media(max-height:800px)]:min-h-8 [&_svg]:text-action-text";
 const GROUP_LABEL = "px-2.5 pb-1 text-11 font-(--weight-control) tracking-[0.04em] text-sidebar-muted";
 
 export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { pathname: string; pendingPlanPath?: string | null; onNavigate?: () => void }) {
@@ -46,12 +46,12 @@ export default function PrimaryNav({ pathname, pendingPlanPath, onNavigate }: { 
       {itemLink(NEW_PREPARATION, undefined, NEW_LINK)}
       {itemLink(WORKSPACE)}
       {NAV_GROUPS.map((group, index) => (
-        <section className={cn("flex w-full flex-col gap-px", index >= 0 && "mt-6")} key={group.label} aria-label={group.label}>
+        <section className={cn("flex w-full flex-col gap-px", index >= 0 && "mt-6 [@media(max-height:800px)]:mt-4")} key={group.label} aria-label={group.label}>
           <p className={GROUP_LABEL} aria-hidden="true">{group.label}</p>
           {group.items.map((item) => itemLink(item))}
         </section>
       ))}
-      <div className="mt-auto pt-6">{itemLink(SETTINGS)}</div>
+      <div className="mt-auto pt-6 [@media(max-height:800px)]:pt-3">{itemLink(SETTINGS)}</div>
     </nav>
   );
 }

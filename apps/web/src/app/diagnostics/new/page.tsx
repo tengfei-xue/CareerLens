@@ -137,7 +137,7 @@ export default function NewDiagnosticPage() {
     </div> : null}
     {loadState === "roles_failed" ? <ErrorNotice title="已保存的岗位暂时读不到" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重新读取</Button>}>可以直接填写下面的岗位信息，提交不受影响。</ErrorNotice> : null}
     {loadState === "memory_failed" ? <ErrorNotice title="已保存的经历暂时读不到" actions={<Button variant="secondary" type="button" onClick={() => void load()}>重新读取</Button>}>可以先重新读取；仍然读不到时，在下面填写这次要对照的经历。</ErrorNotice> : null}
-    <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)]" onSubmit={submit}>
+    <form id="diagnostic-new-form" className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]" onSubmit={submit}>
       <Surface labelledBy="diagnostic-job-heading" className="flex flex-col">
         <SurfaceHead id="diagnostic-job-heading" title="岗位信息"
           note={roleFilled ? "已从目标岗位带入，可以直接修改。" : "填写这次要分析的岗位原文。"} />
@@ -154,7 +154,7 @@ export default function NewDiagnosticPage() {
           </label>
           <label className={FIELD}>
             <span className={LABEL}>岗位描述</span>
-            <AutoGrowTextarea className={`${TEXTAREA} min-h-[300px] flex-1`} id="diagnostic-jd" maxLength={DIAGNOSTIC_JOB_TEXT_LIMIT} value={jd} required placeholder="粘贴完整的招聘要求原文"
+            <AutoGrowTextarea className={`${TEXTAREA} min-h-[300px]`} id="diagnostic-jd" maxLength={DIAGNOSTIC_JOB_TEXT_LIMIT} value={jd} required placeholder="粘贴完整的招聘要求原文"
               onChange={(event) => { setJd(event.target.value); setRoleFilled(false); }} />
           </label>
         </div>

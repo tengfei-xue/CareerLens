@@ -287,7 +287,7 @@ export default function SavedResourcesPage({ searchParams }: { searchParams: Pro
           onClick={() => confirmRemoval(selectedRows)}>移除所选收藏</Button>
       </div> : null}
       {page && page.total > 1 ? <div className="flex flex-wrap items-center gap-2 border-t border-b border-line-quiet py-3">
-        <SearchInput fluid value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
+        <SearchInput value={query} onChange={(value) => { setQuery(value.slice(0, 160)); setOffset(0); }} placeholder="搜索收藏的资料" label="搜索收藏的资料" />
         <FilterSelect label="资料分类" value={category === undefined ? "all" : JSON.stringify(category)} onChange={(value) => { setCategory(value === "all" ? undefined : JSON.parse(value) as string); setOffset(0); }}
           options={[{ value: "all", label: "全部分类" }, ...categories.map((item) => ({ value: JSON.stringify(item.name), label: item.name || "未分类" }))]} />
         <FilterSelect label="资料类型" value={kind} onChange={(value) => { setKind(value as typeof kind); setOffset(0); }}

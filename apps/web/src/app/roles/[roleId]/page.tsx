@@ -310,7 +310,7 @@ function RequirementDecisionEditor({ context, decision, onRefresh, onReload }: {
         同一件事在一行里出现两次；只有用户自己写的说明才值得单独占一块。 */}
     {decision.status ? (decision.detail ? <div className={GRID}>
       <p className={RIGHT + " m-0 mb-1 rounded-control bg-surface-row px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]"}>{decision.detail}</p>
-    </div> : null) : decision.revision > 0 ? <div className={GRID}><p className={RIGHT + " mt-0 mb-2 text-ink-secondary"}>岗位或个人背景已更新，请重新确认。</p></div> : null}
+    </div> : null) : decision.revision > 0 ? <div className={GRID}><p className={RIGHT + " mt-0 mb-2 text-ink-secondary"}>你对这条的答复已过期：岗位或个人背景在答复之后更新过，请重新确认。</p></div> : null}
     <details className="mt-1 rounded-control open:bg-surface-row" ref={details}>
       <summary className={GRID + " cursor-pointer list-none [&::-webkit-details-marker]:hidden"}>
         <span className={RIGHT + " inline-flex min-h-7 w-fit items-center text-12 text-action max-md:min-h-(--touch-min)"}>{decision.is_current ? "编辑我的情况" : "补充我的情况"}</span>

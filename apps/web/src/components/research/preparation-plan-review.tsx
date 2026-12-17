@@ -270,7 +270,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
                 「先补资料能让这几项也带上出处」和下一行的链接是同一件事，
                 说了两遍；只留链接和它后面的操作说明。 */}
             {plan.source_coverage && plan.source_coverage.uncovered_lines.length > 0 ? (
-              <p className="m-0 mt-2 max-w-[70ch] rounded-control bg-danger-tint px-3 py-2 text-13 leading-[1.6] text-danger">
+              <p className="m-0 mt-2 max-w-[70ch] rounded-control bg-warning-tint px-3 py-2 text-13 leading-[1.6] text-warning">
                 {plan.source_coverage.covered > 0
                   ? "现在开始执行，这些要求在报告里不会有引用出处。"
                   : "现在开始会得到一份完全没有引用的报告，结论无从核对。"}

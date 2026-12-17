@@ -595,7 +595,7 @@ function RolesWorkspace() {
               <ListRow
                 key={role.id}
                 interactive
-                title={<Link className="text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>}
+                title={<Link className="inline-flex min-h-7 items-center text-ink no-underline hover:text-action" href={"/roles/" + encodeURIComponent(role.id)}>{role.title}</Link>}
                 meta={<>
                   <span>{role.company || "公司未填写"}</span>
                   {role.location ? <span className="before:mr-2 before:text-line-strong before:content-['·']">{role.location}</span> : null}

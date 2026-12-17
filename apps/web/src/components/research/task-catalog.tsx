@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { fetchResultCatalog, fetchTaskCatalog, type CatalogItem } from "../../lib/task-catalog";
 import { catalogLoadFailure } from "../../lib/catalog-load-error";
 import { remainingGoal } from "../../lib/goal-label";
@@ -331,7 +331,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                       <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.completed_at, timezone)}</time>
                       {/* 历史版本是次要入口，弱在字号上，但仍是链接：颜色必须带强调色，
                           否则和左侧的时间戳看不出区别。 */}
-                      <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
+                      <Link className="inline-flex min-h-7 flex-none items-center text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                     </li>;
                   })}
                 </ul>
@@ -423,7 +423,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{versionLabel}</span>
-                  <Link className="flex-none justify-self-end text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
+                  <Link className="inline-flex min-h-7 flex-none items-center justify-self-end text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={rowHref}>{row.report_available ? "查看报告" : "查看详情"}</Link>
                 </li>;
               })}
               {ended.map((row) => {
@@ -432,7 +432,7 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
                   <time className="w-36 flex-none text-12 tabular-nums text-ink-muted max-md:w-auto">{formatPreferenceTime(row.created_at, timezone)}</time>
                   <StatusLabel value={row.status} />
                   <span className="min-w-0 flex-1 text-12 text-ink-muted max-md:hidden">{action.note}</span>
-                  <Link className="flex-none justify-self-end text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={action.href}>{action.label}</Link>
+                  <Link className="inline-flex min-h-7 flex-none items-center justify-self-end text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={action.href}>{action.label}</Link>
                 </li>;
               })}
             </ul>;
@@ -445,7 +445,14 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           /* 页头已有「新建面试准备」这个主入口，这里只说明缺口，
              不再重复挂一个同目标的跳转，避免同一目的出现两个入口。 */
           <p className="m-0 mt-4 max-w-[78ch] text-12 leading-[1.6] text-ink-muted">
-            还有 {pendingRolesAll.length} 个目标岗位还没有报告{pendingRolesAll.length > pendingRoles.length ? `，例如 ${pendingRoles.map((role) => role.title).join("、")}` : `：${pendingRoles.map((role) => role.title).join("、")}`}。
+            还有 {pendingRolesAll.length} 个目标岗位还没有报告{pendingRolesAll.length > pendingRoles.length ? "，例如 " : "："}
+            {pendingRoles.map((role, index) => (
+              <Fragment key={role.id}>
+                {index ? "、" : null}
+                <Link className="inline-flex min-h-7 items-center font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={"/research/new?roleId=" + encodeURIComponent(role.id)}>{role.title}</Link>
+              </Fragment>
+            ))}
+            {pendingRolesAll.length > pendingRoles.length ? " 等" : ""}。
           </p>
       ) : null}
       </div>

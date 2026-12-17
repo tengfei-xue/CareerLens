@@ -21,7 +21,7 @@ const STATUS_VIEW: Record<ModelAuthorizationStatus, { label: string; tone: Statu
   active: { label: "有效", tone: "green", note: "服务端记录显示授权仍在有效期内。" },
   expired: { label: "已过期", tone: "gray", note: "授权已超过有效期。" },
   closed: { label: "已关闭", tone: "gray", note: "服务端已关闭这项授权记录。" },
-  processed: { label: "已处理", tone: "blue", note: "服务端记录显示相关模型处理已完成。" },
+  processed: { label: "已处理", tone: "green", note: "服务端记录显示相关模型处理已完成。" },
   possibly_sent: { label: "可能已发送", tone: "amber", note: "请求可能已发送，服务端结果尚未确认。" },
   withdrawn: { label: "已撤回", tone: "gray", note: "授权已撤回，尚未开始的待处理模型请求已停止。" },
 };

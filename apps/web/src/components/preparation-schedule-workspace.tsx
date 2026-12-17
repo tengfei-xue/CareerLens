@@ -1081,7 +1081,9 @@ export default function PreparationScheduleWorkspace() {
                         </div>
                         <div className="flex flex-none items-center gap-4">
                           <span className="text-13 tabular-nums text-ink-secondary">{item.estimated_minutes} 分钟</span>
-                          <Button variant="quiet" size="sm" disabled={busy} onClick={() => edit(item)}>安排</Button>
+                          {/* 这是每一行唯一能做的事，原来只是一段蓝字，和说明文字混在一起。
+                              给它按钮的外形，用户才知道「这一行可以排进日程」。 */}
+                          <Button variant="secondary" size="sm" disabled={busy} onClick={() => edit(item)}>安排</Button>
                         </div>
                       </div>
                     </li>
@@ -1099,7 +1101,7 @@ export default function PreparationScheduleWorkspace() {
                           <p className="m-0 min-w-0 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{practiceLine(item)}</p>
                           <div className="flex flex-none items-center gap-3">
                             <span className="text-12 tabular-nums text-ink-muted">{item.estimated_minutes} 分钟</span>
-                            <Button variant="quiet" size="sm" disabled={busy} onClick={() => edit(item)}>安排</Button>
+                            <Button variant="secondary" size="sm" disabled={busy} onClick={() => edit(item)}>安排</Button>
                           </div>
                         </div>
                       </li>

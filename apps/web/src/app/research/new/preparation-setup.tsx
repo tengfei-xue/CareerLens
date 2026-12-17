@@ -255,6 +255,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
         新版草案包含 {receipt.snapshot.followup_answers.length} 条经历补充。生成方案后可核对内容，再确认执行。
       </p> : null}
       <div className="grid min-w-0 max-w-[640px] gap-y-5">
+      {/* 锁定时两个 fieldset 一起变灰；只说「草案已保存」不足以解释，
+          在这一组上方点明原因和出路，灰掉的控件才不显得像坏了。 */}
+      {receipt ? <p className="m-0 text-12 leading-[1.6] text-ink-muted">这份草案已经保存，下面两项已锁定。要调整内容或时长，先点右上角「修改设置」。</p> : null}
       <fieldset className={`${FIELDSET} min-w-0`} disabled={saving || Boolean(receipt)}>
         <legend className={LEGEND}>需要准备的内容</legend>
         <div className={CHOICE_GRID}>{PREPARATION_OUTPUTS.map((item) => <label className={CHOICE} key={item.id}>
@@ -279,6 +282,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: { roleId
       <div className="flex min-w-0 flex-col gap-3">
         {error ? <ErrorNotice title={stale ? "需要更新准备重点" : "方案生成未完成"}
           actions={needsSources ? <Button variant="secondary" asChild><Link href={sourcesHref}>查看岗位资料</Link></Button> : null}>{error}</ErrorNotice> : null}
+        {/* 原因和出路已经写在设置区上方，这一行只保留保存结果本身，不重复出入口。 */}
         {receipt ? <p className="m-0 flex flex-wrap items-center gap-2 text-13 text-action" role="status"><Icon name="check" size={14} />草案已保存，尚未开始执行。</p> : null}
         {stale ? <p className="m-0 text-12 text-warning">准备重点已更新，请先重新读取设置。</p> : null}
       </div>

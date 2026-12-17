@@ -247,8 +247,14 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
 
       {status && !terminal ? (
         <div className="flex flex-wrap items-center gap-3 text-12 text-ink-secondary" role="status">
-          <span className={`h-[7px] w-[7px] flex-none rounded-full bg-action${busy && !pollingPaused ? " animate-pulse" : ""}`} aria-hidden="true" />
-          <span>{pollingPaused ? "页面回到前台后继续自动刷新。" : busy ? "状态会自动更新" : "已停止自动刷新"}</span>
+          {/* 蓝色在本产品里只表示「可以点」。这行说明点不动，圆点用中性色，
+              否则会被当成一个入口。 */}
+          <span className={`h-[7px] w-[7px] flex-none rounded-full bg-ink-muted${busy && !pollingPaused ? " animate-pulse" : ""}`} aria-hidden="true" />
+          {/* 任务在等用户确认或补充时不会自己往前走，这时说「状态会自动更新」是错的，
+              用户会一直盯着一个不会变的页面等。 */}
+          <span>{needsDecision || questionsPending
+            ? "这步在等你处理，处理完才会继续，不需要在这里等待。"
+            : pollingPaused ? "页面回到前台后继续自动刷新。" : busy ? "状态会自动更新" : "已停止自动刷新"}</span>
           <span className="sr-only">最多 {MAX_POLLS} 次；离开页面不会取消任务。</span>
           {!busy ? <Button variant="secondary" size="sm" className="ml-auto max-md:ml-0" type="button" onClick={() => startPolling(validId)}>继续查询</Button> : null}
         </div>
@@ -277,15 +283,18 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
               {stages.map((stage) => {
                 const done = stage.state === "done";
                 const active = stage.state === "current";
-                const blocked = stage.state === "blocked" || stage.state === "failed";
+                const waiting = stage.state === "blocked";
+                const failed = stage.state === "failed";
                 return (
                   <li className="grid min-w-0 grid-cols-[8px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 py-2" data-state={stage.state} key={stage.key}>
-                    <span className={`size-1.5 rounded-full ${done ? "bg-action" : active ? "bg-warning" : blocked ? "bg-danger" : "bg-line-strong"}`} aria-hidden="true" />
+                    {/* 等你确认不是出错：红色在本产品里只留给失败。
+                        等你处理用橙点，和页头「等待你确认」的状态标签同一语义。 */}
+                    <span className={`size-1.5 rounded-full ${done ? "bg-success" : active ? "bg-action" : waiting ? "bg-warning" : failed ? "bg-danger" : "bg-line-strong"}`} aria-hidden="true" />
                     <div className="min-w-0">
                       <span className="m-0 text-13 leading-[1.5] text-ink">{stage.title}</span>
                       {stage.note ? <p className="m-0 mt-0.5 text-11 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">{stage.note}</p> : null}
                     </div>
-                    <span className="flex-none text-11 text-ink-muted">{done ? "已完成" : active ? "进行中" : blocked ? "待处理" : "未开始"}</span>
+                    <span className="flex-none text-11 text-ink-muted">{done ? "已完成" : active ? "进行中" : waiting ? "待处理" : failed ? "未完成" : "未开始"}</span>
                   </li>
                 );
               })}

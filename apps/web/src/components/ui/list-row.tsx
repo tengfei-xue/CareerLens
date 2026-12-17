@@ -13,6 +13,7 @@ export function ListRow({
   leading,
   className,
   interactive = false,
+  metaBelow = false,
 }: {
   title: ReactNode;
   meta?: ReactNode;
@@ -21,6 +22,10 @@ export function ListRow({
   leading?: ReactNode;
   className?: string;
   interactive?: boolean;
+  /* meta 跟标题同一基线时，标题长度一变它的位置就跟着变：长标题被挤到下一行行首，
+     短标题贴在标题右边。同一个列表里出现两种位置，用户读不出哪段文字属于哪一行。
+     metaBelow 把它固定在标题下方一行。 */
+  metaBelow?: boolean;
 }) {
   return (
     <div
@@ -33,7 +38,7 @@ export function ListRow({
     >
       {leading ? <div className="col-span-2 flex flex-wrap items-center gap-1.5">{leading}</div> : null}
       <div className="min-w-0">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <div className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1", metaBelow && "flex-col items-start gap-y-1")}>
           <span className="min-w-0 text-14 leading-[1.4] font-(--weight-control) text-ink [overflow-wrap:anywhere]">{title}</span>
           {meta ? <span className="flex flex-none flex-wrap items-baseline gap-x-2 gap-y-1 text-12 text-ink-muted">{meta}</span> : null}
         </div>

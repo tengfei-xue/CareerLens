@@ -336,6 +336,7 @@ export default function MemoryPage() {
               <ListRow
                 key={candidate.id}
                 title={candidate.statement}
+                metaBelow
                 meta={<span>{SUGGESTION_SOURCE[candidate.source]}</span>}
                 detail={<div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
                   {/* 每条建议两个按钮会变成一列按钮墙：确认是行内唯一决定，

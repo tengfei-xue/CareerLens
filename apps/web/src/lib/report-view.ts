@@ -395,7 +395,9 @@ function preparationRequirementItem(
     createElement("div", { className: PREPARATION_REQUIREMENT },
       createElement("span", { className: PREPARATION_LINE }, String(item.requirement_line).padStart(2, "0")),
       createElement("h3", { className: "m-0 min-w-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink [overflow-wrap:anywhere]" }, item.requirement),
-      createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" || item.answer_status === "has_experience" ? "text-action" : ""}` }, preparationBackgroundLabel(item))),
+      /* 蓝色只表示可以点。这个状态标签点不动，用绿色：它回答的是「这条有底」，
+         不是「点这里」。之前涂成蓝色，用户会当成入口去点。 */
+      createElement("span", { className: `${PREPARATION_BACKGROUND} ${item.background_status === "related_background" || item.answer_status === "has_experience" ? "text-success" : ""}` }, preparationBackgroundLabel(item))),
     createElement("div", { className: PREPARATION_ITEM_BODY },
       backgroundText
         ? createElement("p", { className: "mt-1.5 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]" }, backgroundText)

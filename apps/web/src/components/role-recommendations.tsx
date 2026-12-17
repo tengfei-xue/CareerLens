@@ -18,7 +18,9 @@ const NOTE = "m-0 mt-3 text-12 text-ink-muted";
 const JOB_ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2.5 border-b border-line-quiet py-4 max-md:grid-cols-[minmax(0,1fr)] max-md:py-4";
 const JOB_TITLE = "inline-flex items-center text-16 font-(--weight-section) leading-[1.35] text-ink [overflow-wrap:anywhere] hover:text-action hover:underline max-md:min-h-(--touch-min)";
 const COMMON_DIRECTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
-const DIRECTION_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+/* CheckboxRow 用 Radix <button role="checkbox">，has-checked: 匹配不到；
+   改用 CheckboxRow 按选中状态写在 label 上的 data-checked。 */
+const DIRECTION_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 data-checked:border-action data-checked:bg-action-tint [&_span]:text-13";
 const POLL_TIMEOUT_NOTICE = "查找仍在进行，页面已停止自动等待。可稍后核对进度或刷新查看结果。";
 
 // 牛客返回的薪酬带招聘站记号（如「10-25K x14」），原样展示用户读不懂，转成中文表述。

@@ -27,7 +27,12 @@ const SEARCH_AFTER = 8;
 type Failure = "profile" | "role" | "service";
 type DetailFilter = "all" | "missing";
 
-const ROLE_CHIP = "rounded-control border border-line-strong bg-paper px-3 py-2 transition-colors hover:border-action/40 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+/* has-checked: 编译成 :has(:checked)，只匹配原生 <input>；CheckboxRow 用的是 Radix 的
+   <button role="checkbox">，所以选中态一条都没生效。改用 CheckboxRow 按选中状态写在
+   label 自己身上的 data-checked（data-checked: 变体自匹配）。
+   原 [&_span]:text-13 会把卡内岗位名和公司名一起压成 13px，两行同字号，看不出主次——
+   卡片自己声明的 text-14 / text-12 才是对的。 */
+const ROLE_CHIP = "rounded-control border border-line-strong bg-paper px-3 py-2 transition-colors hover:border-action/40 data-checked:border-action data-checked:bg-action-tint";
 
 function roleMeta(role: RoleRecord | undefined): string {
   if (!role) return "已不在当前岗位列表中";

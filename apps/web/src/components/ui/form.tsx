@@ -106,7 +106,10 @@ export function CheckboxRow({ checked, onChange, disabled, children, id, name, v
   id?: string; name?: string; value?: string; label?: string; className?: string;
 }) {
   return (
-    <label className={cn("flex cursor-pointer items-start gap-2 text-12 leading-[1.55] text-ink-secondary", className)}>
+    <label
+      data-checked={checked ? "" : undefined}
+      className={cn("flex cursor-pointer items-start gap-2 text-12 leading-[1.55] text-ink-secondary", className)}
+    >
       <ShadcnCheckbox
         id={id}
         name={name}

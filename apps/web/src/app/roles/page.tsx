@@ -29,7 +29,9 @@ const CITY_OPTIONS = [
   "重庆", "天津", "长沙", "郑州", "合肥", "无锡", "宁波", "厦门", "青岛", "大连",
 ];
 const DIRECTION_OPTIONS = ["Java 后端工程师", "AI Agent开发", "前端工程师", "Python 后端工程师", "测试开发工程师", "数据分析师", "算法工程师", "产品经理"];
-const PICK_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 has-checked:border-action has-checked:bg-action-tint [&_span]:text-13";
+/* CheckboxRow 用 Radix <button role="checkbox">，has-checked: 匹配不到；
+   改用 CheckboxRow 按选中状态写在 label 上的 data-checked。 */
+const PICK_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 data-checked:border-action data-checked:bg-action-tint [&_span]:text-13";
 const PICK_GROUP = "grid gap-2";
 const PICK_GROUP_LABEL = "text-12 font-(--weight-control) text-ink-secondary";
 const PICK_GROUP_ITEMS = "flex flex-wrap gap-2";

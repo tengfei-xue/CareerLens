@@ -257,15 +257,18 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
         </ul>
       </Surface>
       {pending ? <Surface className="border-action/30 bg-action-tint/40">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-x-8">
+        {/* 按钮组原先贴在这一块的顶部，而勾选框在它下面 160px：用户读完提示、勾完框，
+            抬头要找主操作时它已经不在视野里。整块改为竖排，按钮紧跟勾选框。 */}
+        <div className="flex flex-col gap-4">
           <div className="min-w-0 flex-1">
             <h2 className="m-0 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em]">确认后开始执行</h2>
             <p className="m-0 mt-1 max-w-[70ch] text-13 leading-[1.6] text-ink-secondary">
               {unknown ? "确认结果待核实，请先重新读取。" : consent !== consentKey ? "阅读并勾选数据使用说明后，即可确认本版方案。" : "确认后才会将这项任务加入执行队列。"}
             </p>
+            {/* 上方「要准备的内容」已经写明没有覆盖几项，这里不再重复数字，
+                只说这一块独有的信息：现在开始会得到什么，以及还能做什么。 */}
             {plan.source_coverage && plan.source_coverage.uncovered_lines.length > 0 ? (
               <p className="m-0 mt-2 max-w-[70ch] rounded-control bg-danger-tint px-3 py-2 text-13 leading-[1.6] text-danger">
-                本次选定的 {binding.source_version_ids.length} 份资料没有覆盖 {plan.source_coverage.uncovered_lines.length} 项岗位要求（共 {plan.source_coverage.total} 项）。
                 {plan.source_coverage.covered > 0
                   ? "这些要求在报告里不会有引用出处；先补资料能让这几项也带上出处。"
                   : "现在开始会得到一份完全没有引用的报告，结论无从核对。"}
@@ -291,7 +294,7 @@ export default function PreparationPlanReview({ initialPlan, onTrack, onAnswersS
               </p>
             </div>
           </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-none">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" asChild><Link href={editHref}>返回修改</Link></Button>
             <Button type="button" disabled={consent !== consentKey || busy || unknown} onClick={() => void confirm()}>
               {busy ? "正在确认…" : "确认并开始任务"}

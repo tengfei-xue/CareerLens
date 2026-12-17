@@ -154,7 +154,9 @@ export default function RolePreparationPage() {
     </ErrorNotice> : null}
     {!loading && role && comparison && currentContext ? <div className="grid min-w-0 flex-1 grid-cols-1 gap-5">
       {rolesError ? <p className="m-0 text-12 text-ink-muted">岗位列表暂不可用，当前岗位内容不受影响。</p> : null}
-       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,264px)] gap-6 max-lg:grid-cols-1">
+       {/* items-start 不能省：网格默认把每一格拉到整行高度，右栏被拉成 1391px 的空壳，
+           sticky 就再也动不了——往下滚时右半屏全是空白。 */}
+       <div className="grid min-w-0 items-start grid-cols-[minmax(0,1fr)_minmax(0,264px)] gap-6 max-lg:grid-cols-1">
          {/* 面板宽度由外层两栏决定，比视口窄得多：按视口断点决定内部分栏，1095 宽的窗口里
              正文列只剩 104px、每行四个字。改用容器查询，面板自身够宽才并排。 */}
          <Panel className="@container flex flex-1 flex-col" title="岗位要求与你的经历"

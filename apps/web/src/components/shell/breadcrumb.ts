@@ -13,6 +13,10 @@ const LEAF_CRUMBS: Record<string, string> = {
 } satisfies Record<string, string>;
 
 const RESEARCH_PARENT: Crumb = { href: "/research/history", label: "准备记录" };
+/* 报告和它的引用资料在侧栏里归属「我的报告」（见 navigation.ts 的 currentNavItem）。
+   面包屑原先把它们挂回「准备记录」，于是侧栏高亮「我的报告」、页面左上角却写
+   「← 准备记录」——用户从报告列表点进来，返回时被送到另一个列表。 */
+const RESULTS_PARENT: Crumb = { href: "/results", label: "我的报告" };
 const OPERATIONS_PARENT: Crumb = { href: "/admin/operations", label: "运营管理" };
 
 interface SubpageRule {
@@ -31,9 +35,9 @@ const SUBPAGE_RULES: SubpageRule[] = [
   { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "准备记录" },
   { pattern: /^\/research\/new$/, parent: ROOT_CRUMB, label: "开始准备" },
   { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: RESEARCH_PARENT, label: "准备方案" },
-  { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESEARCH_PARENT, label: "面试报告" },
+  { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESULTS_PARENT, label: "面试报告" },
   { pattern: /^\/research\/[^/]+\/recovery(\/|$)/, parent: RESEARCH_PARENT, label: "中断恢复" },
-  { pattern: /^\/research\/[^/]+\/sources(\/|$)/, parent: RESEARCH_PARENT, label: "引用资料" },
+  { pattern: /^\/research\/[^/]+\/sources(\/|$)/, parent: RESULTS_PARENT, label: "引用资料" },
   { pattern: /^\/research\/[^/]+(\/|$)/, parent: RESEARCH_PARENT, label: "进度" },
   { pattern: /^\/roles\/compare(\/|$)/, parent: { href: "/roles", label: LEAF_CRUMBS["/roles"] }, label: "岗位对比" },
   { pattern: /^\/roles\/[^/]+(\/|$)/, parent: { href: "/roles", label: LEAF_CRUMBS["/roles"] }, label: "岗位详情" },

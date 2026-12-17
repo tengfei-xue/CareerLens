@@ -232,7 +232,9 @@ export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boo
           <SearchInput value={query} onChange={setQuery} label={resultsOnly ? "搜索报告" : "搜索面试准备"} placeholder="搜索岗位名称" fluid />
           <FilterSelect label="按状态筛选" value={status} onChange={(value) => updateFilters({ status: value })}
             options={resultsOnly ? filters.filter((item) => ["", "succeeded", "partial"].includes(item.value)) : filters} />
-          <details className="relative [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:rounded-control [&>summary]:bg-surface-muted [&>summary]:px-3 [&>summary]:py-[7px] [&>summary]:text-12 [&>summary]:text-ink-secondary [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:text-ink open:[&>summary]:bg-paper open:[&>summary]:text-ink">
+          {/* 触发器和旁边的下拉、搜索框并排，必须读起来是同一种控件：同样的高度、同样的边框。
+              只有一层灰底时它在灰画布上几乎没有轮廓，看上去像一段说明文字。 */}
+          <details className="relative [&>summary]:flex [&>summary]:h-(--control-h) [&>summary]:list-none [&>summary]:cursor-pointer [&>summary]:items-center [&>summary]:rounded-control [&>summary]:border [&>summary]:border-line-strong [&>summary]:bg-paper [&>summary]:px-3 [&>summary]:text-12 [&>summary]:text-ink [&>summary]:marker:content-none [&>summary::-webkit-details-marker]:hidden hover:[&>summary]:border-action open:[&>summary]:border-action">
             <summary>更多筛选{hasAdvancedFilters ? " · 已启用" : ""}</summary>
             {/* 悬浮时阴影已足够与下方内容分界，不再叠边框；移动端转为流内布局后阴影被去掉，才需要边框。 */}
             <div className="absolute right-0 top-full z-20 mt-1 grid w-[360px] gap-4 rounded-card bg-paper p-4 shadow-(--shadow-float) max-md:static max-md:w-full max-md:border max-md:border-line max-md:shadow-none">

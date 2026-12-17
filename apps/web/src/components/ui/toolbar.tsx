@@ -17,7 +17,10 @@ export function SearchInput({ value, onChange, placeholder, label, fluid = false
   fluid?: boolean;
 }) {
   return (
-    <div className={cn("flex items-center gap-2 w-[280px] h-(--control-h) px-3 rounded-control bg-surface-muted text-ink-muted focus-within:bg-paper focus-within:ring-[3px] focus-within:ring-(--focus-ring-color)/25 max-md:w-full max-md:h-(--touch-min)", fluid && "flex-1 w-auto min-w-[180px] max-w-(--measure-form)")}>
+    /* 搜索框和紧挨着的下拉、输入框是同一种东西，边界规则必须一样。
+       原来只有一层 #ececf0 的灰底，落在 #f5f5f7 的画布上对比度约 1.08:1，
+       看上去是一块没有形状的色斑，用户认不出这是能打字的地方。 */
+    <div className={cn("flex items-center gap-2 w-[280px] h-(--control-h) px-3 rounded-control border border-line-strong bg-paper text-ink-muted transition-[color,box-shadow] focus-within:border-action focus-within:ring-[3px] focus-within:ring-(--focus-ring-color)/25 hover:border-action max-md:w-full max-md:h-(--touch-min)", fluid && "flex-1 w-auto min-w-[180px] max-w-(--measure-form)")}>
       <Icon name="search" size={14} className="inline-grid place-items-center text-inherit" />
       <label className="sr-only" htmlFor="toolbar-search">{label}</label>
       <Input

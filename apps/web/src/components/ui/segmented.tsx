@@ -13,7 +13,9 @@ export function segmentedItemClass(active: boolean, className?: string) {
     "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-action",
     active
       ? "bg-paper font-(--weight-section) text-ink shadow-[0_1px_2px_rgb(16_24_20_/_10%)]"
-      : "text-ink-muted hover:text-ink",
+      /* 未选中项和禁用项必须看得出区别：#66666b 的灰字落在 #ececf0 的轨道上，
+         读起来像被禁用的标签，用户不会去点。用正文次级色，它仍是"可以切换过去"的。 */
+      : "text-ink-secondary hover:text-ink",
     className,
   );
 }

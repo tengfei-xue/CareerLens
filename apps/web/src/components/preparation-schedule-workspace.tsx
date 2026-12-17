@@ -461,7 +461,11 @@ export default function PreparationScheduleWorkspace() {
           <p className="m-0 mt-0.5 text-12 tabular-nums text-ink-muted">{itemMeta(item, true)}</p>
           {item.instructions ? (
             <details className="mt-1 text-13 leading-[1.7] text-ink-secondary">
-              <summary className="w-fit cursor-pointer">查看具体做法</summary>
+              {/* 这一行是整条练习唯一的展开入口：22px 的灰字既够不到 24px 的最小点击区，
+                  也看不出能点。给足高度，用强调色表明它是入口，箭头表示会展开。 */}
+              <summary className="flex min-h-7 w-fit cursor-pointer list-none items-center gap-1 font-(--weight-control) text-action-text hover:text-action-hover hover:underline [&::-webkit-details-marker]:hidden">
+                查看具体做法<Icon name="chevron" size={12} className="rotate-90" />
+              </summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-13 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-ink-secondary">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? (
@@ -484,7 +488,9 @@ export default function PreparationScheduleWorkspace() {
             </Button>
           )}
           <details className="group relative">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-control px-2 text-12 font-(--weight-control) text-ink-secondary hover:bg-surface-muted hover:text-ink [&::-webkit-details-marker]:hidden">更多</summary>
+            {/* 与同一行的「完成」「重新打开」是同一种控件：同样的高度、同样的边框。
+                原来是一行没有边界的灰字，夹在按钮中间像说明文字，用户不会想到它能展开。 */}
+            <summary className="flex h-(--control-h-sm) cursor-pointer list-none items-center gap-1 rounded-control border border-line-strong bg-paper px-2 text-12 font-(--weight-control) text-ink transition-colors hover:border-action hover:text-action-text [&::-webkit-details-marker]:hidden">更多<Icon name="chevron" size={12} className="rotate-90 text-ink-muted" /></summary>
             <div className="absolute right-0 z-10 mt-1 flex min-w-40 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">
               {item.status === "suggested" && active ? (
                 <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void mutate(() => changeScheduleItem(revision, item.id, "accept"), "已接受建议，后续排程会保留这项安排。"); }}>接受建议</button>
@@ -543,7 +549,10 @@ export default function PreparationScheduleWorkspace() {
           <p className="m-0 mt-0.5 text-11 tabular-nums text-ink-muted">{itemMeta(item, false)}</p>
           {item.instructions ? (
             <details className="mt-1 text-12 leading-[1.7] text-ink-secondary">
-              <summary className="w-fit cursor-pointer text-12 text-ink-muted hover:text-ink">查看具体做法</summary>
+              {/* 同上：这是这条练习唯一的展开入口，不能是一行 20px 的灰字。 */}
+              <summary className="flex min-h-7 w-fit cursor-pointer list-none items-center gap-1 font-(--weight-control) text-action-text hover:text-action-hover hover:underline [&::-webkit-details-marker]:hidden">
+                查看具体做法<Icon name="chevron" size={12} className="rotate-90" />
+              </summary>
               {editedAction ? <p className="my-2 rounded-control bg-action-tint px-3 py-2 text-12 leading-[1.6] text-ink [overflow-wrap:anywhere]"><span className="mr-2 text-11 font-(--weight-control) text-ink-secondary">你调整后的内容</span>{editedAction}</p> : null}
               <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{practiceInstructions(item.instructions)}</p>
               {item.source_task_id ? <Link className="text-12 font-semibold text-action no-underline hover:underline" href={`/research/${item.source_task_id}/report`}>查看原报告</Link> : null}
@@ -552,7 +561,7 @@ export default function PreparationScheduleWorkspace() {
         </div>
         <div className="flex flex-none items-center justify-end gap-1 max-lg:justify-start">
           <details className="group relative">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center rounded-control px-2 text-12 font-(--weight-control) text-ink-secondary hover:bg-surface-muted hover:text-ink [&::-webkit-details-marker]:hidden">更多</summary>
+            <summary className="flex h-(--control-h-sm) cursor-pointer list-none items-center gap-1 rounded-control border border-line-strong bg-paper px-2 text-12 font-(--weight-control) text-ink transition-colors hover:border-action hover:text-action-text [&::-webkit-details-marker]:hidden">更多<Icon name="chevron" size={12} className="rotate-90 text-ink-muted" /></summary>
             <div className="absolute right-0 z-10 mt-1 flex min-w-40 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">
               {item.status === "suggested" && active ? (
                 <button type="button" className="cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50" disabled={busy} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); void mutate(() => changeScheduleItem(revision, item.id, "accept"), "已接受建议，后续排程会保留这项安排。"); }}>接受建议</button>

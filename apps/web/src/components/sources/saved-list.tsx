@@ -1,4 +1,5 @@
 import { Button } from "../ui/shadcn";
+import Icon from "../ui/icon";
 import { safeResourceUrl, type SavedResource } from "../../lib/saved-resources-api";
 
 const ROW = "grid grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-8 gap-y-2 border-b border-line-quiet py-4 last:border-b-0 max-md:grid-cols-[minmax(0,1fr)]";
@@ -8,7 +9,10 @@ const TITLE = "min-h-7 cursor-pointer border-0 bg-transparent p-0 text-left text
 const META = "m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-12 text-ink-muted [overflow-wrap:anywhere]";
 /* 一行只保留「打开原文 / 编辑」两个常驻动作，
    文件与发布类的低频操作收进「更多」，避免每条收藏平铺一排按钮。 */
-const MENU_SUMMARY = "flex min-h-8 cursor-pointer list-none items-center rounded-control px-2 text-12 font-(--weight-control) text-ink-secondary hover:bg-surface-muted hover:text-ink [&::-webkit-details-marker]:hidden";
+/* 「更多」和同一行的「打开原文」「编辑」是同一种东西——可以点的控件。
+   原来只是一行没有边界的灰字，夹在两个有边界的按钮中间，读起来像说明文字；
+   高度也差 2px，三个控件不在一条基线上。改成与 sm 按钮同高、同边框，并带一个箭头表示"会展开"。 */
+const MENU_SUMMARY = "flex h-(--control-h-sm) cursor-pointer list-none items-center gap-1 rounded-control border border-line-strong bg-paper px-2 text-12 font-(--weight-control) text-ink transition-colors hover:border-action hover:text-action-text [&::-webkit-details-marker]:hidden";
 const MENU_ITEM = "cursor-pointer rounded-control px-3 py-2 text-left text-12 text-ink hover:bg-surface-muted disabled:opacity-50";
 const MENU_ITEM_DANGER = "cursor-pointer rounded-control px-3 py-2 text-left text-12 text-danger hover:bg-danger-tint disabled:opacity-50";
 
@@ -63,7 +67,7 @@ export default function SavedList({ rows, onOpen, onRemove, onDownloadFile, onDe
         {link ? <Button variant="quiet" size="sm" asChild><a href={link} target="_blank" rel="noopener noreferrer">打开原文</a></Button> : null}
         <Button variant="secondary" size="sm" type="button" onClick={() => onOpen(row)} aria-label={"编辑收藏：" + row.title}>编辑</Button>
         <details className="group relative">
-          <summary className={MENU_SUMMARY}>更多</summary>
+          <summary className={MENU_SUMMARY}>更多<Icon name="chevron" size={12} className="rotate-90 text-ink-muted" /></summary>
           <div className="absolute right-0 z-10 mt-1 flex min-w-44 flex-col rounded-control border border-line bg-paper p-1 shadow-(--shadow-float)">
             {row.file_available ? <button type="button" className={MENU_ITEM} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onDownloadFile(row); }}>下载文件</button> : null}
             {row.file_available ? <button type="button" className={MENU_ITEM} onClick={(event) => { event.currentTarget.closest("details")?.removeAttribute("open"); onDeleteFile(row); }}>删除文件</button> : null}

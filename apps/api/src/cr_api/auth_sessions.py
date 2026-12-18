@@ -14,7 +14,7 @@ from redis.asyncio import Redis
 from cr_api.rate_limit import RateLimitExceeded, enforce_sliding_window, hashed_key
 
 LOGIN_TTL_SECONDS = 600
-SESSION_TTL_SECONDS = 28800
+SESSION_TTL_SECONDS = 3 * 24 * 60 * 60
 LOGIN_RATE_LIMIT = 20
 LOGIN_RATE_WINDOW_SECONDS = 600
 _TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -96,10 +96,12 @@ class AuthSessions:
     async def get_identity(self, token: str) -> WorkspaceContext | None:
         if not _TOKEN.fullmatch(token):
             return None
-        value = await self.redis.get(_key("session", token))
+        key = _key("session", token)
+        value = await self.redis.get(key)
         if value is None:
             return None
         workspace, actor = json.loads(value)
+        await self.redis.expire(key, SESSION_TTL_SECONDS)
         return WorkspaceContext(UUID(workspace), UUID(actor))
 
     async def revoke_session(self, token: str) -> None:

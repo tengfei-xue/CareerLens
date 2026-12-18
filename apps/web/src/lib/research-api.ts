@@ -7,6 +7,7 @@ import { parseModelRecovery, parseRecoveryAttempt, parseRecoveryReceipt, type Mo
 import { parseInterviewExpressions, type InterviewExpressions } from "./interview-expressions.ts";
 import { modelRoute, type ModelRoute } from "./model-providers.ts";
 import { readFetch } from "./read-retry.ts";
+import { sessionFetch } from "./session-fetch.ts";
 
 
 export class ApiError extends Error {
@@ -358,7 +359,7 @@ export async function fetchCitationSource(
 ): Promise<{ text: string }> {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuid.test(taskId) || !uuid.test(chunkId)) throw new Error("Invalid citation source");
-  const response = await fetch(
+  const response = await sessionFetch(
     `${API_ORIGIN}/v1/research-tasks/${encodeURIComponent(taskId)}/citations/${encodeURIComponent(chunkId)}/source`,
     {
       cache: "no-store",

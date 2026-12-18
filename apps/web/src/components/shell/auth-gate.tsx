@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { API_CREDENTIALS, API_ORIGIN } from "../../lib/api-credentials";
 import { OperationsApiError } from "../../lib/operations-api";
+import { subscribeSessionExpired } from "../../lib/session-fetch";
 import { confirmWorkspaceAccess, readWorkspaceAccess, resetWorkspaceAccess } from "../../lib/workspace-access";
 import { Button } from "../ui/shadcn";
 
@@ -29,6 +30,10 @@ export function useWorkspaceGate(): [GateState, () => void] {
       });
   }, []);
   useEffect(() => { check(); }, [check]);
+  useEffect(() => subscribeSessionExpired(() => {
+    resetWorkspaceAccess();
+    check();
+  }), [check]);
   return [state, check];
 }
 

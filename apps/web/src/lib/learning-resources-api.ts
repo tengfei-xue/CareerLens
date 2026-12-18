@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
+import { sessionFetch } from "./session-fetch.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REPOSITORY_URL = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const REPOSITORY = /^[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -57,7 +58,7 @@ function topicReasons(value: unknown, topics: string[]): Record<string, Learning
   }));
 }
 async function request(path: string, signal: AbortSignal | undefined, body?: object, method?: "POST"): Promise<unknown> {
-  const response = await fetch(ORIGIN + path, {
+  const response = await sessionFetch(ORIGIN + path, {
     cache: "no-store", credentials: API_CREDENTIALS, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(25000)]) : AbortSignal.timeout(25000),
     ...(method || body ? { method: method ?? "POST", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) } : {}),
   });
@@ -189,7 +190,7 @@ export async function saveReviewedLearningSnapshot(
 
 export async function setLearningResourceDismissed(url: string, dismissed: boolean, signal?: AbortSignal): Promise<void> {
   if (!learningUrl(url)) throw new Error("资料链接无效");
-  const response = await fetch(ORIGIN + "/v1/learning-resources/dismissals", {
+  const response = await sessionFetch(ORIGIN + "/v1/learning-resources/dismissals", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url, dismissed }),

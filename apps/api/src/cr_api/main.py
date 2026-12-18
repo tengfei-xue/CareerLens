@@ -210,7 +210,7 @@ from cr_api.auth_identity import (
     resolve_workspace_identity,
 )
 from cr_api.auth_routes import auth_cookie_config, auth_router
-from cr_api.auth_sessions import AuthSessions
+from cr_api.auth_sessions import SESSION_TTL_SECONDS, AuthSessions
 from cr_api.diagnostic_routes import (
     DiagnosticPersistenceError,
     create_diagnostic_router,
@@ -489,7 +489,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
     if oidc_enabled:
-        session_cookie, _, _ = auth_cookie_config(settings.oidc_allow_insecure_loopback)
+        session_cookie, _, cookie_options = auth_cookie_config(
+            settings.oidc_allow_insecure_loopback
+        )
         provider = OIDCProvider(
             settings.oidc_issuer,
             settings.oidc_client_id,
@@ -626,7 +628,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except (RedisError, SQLAlchemyError):
             return error(request, 503, "AUTH_UNAVAILABLE", "Authentication temporarily unavailable")
         request.state.identity = identity
-        return await call_next(request)
+        response = await call_next(request)
+        response.set_cookie(
+            session_cookie,
+            request.cookies.get(session_cookie, ""),
+            max_age=SESSION_TTL_SECONDS,
+            **cookie_options,
+        )
+        return response
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):

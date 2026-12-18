@@ -1,3 +1,5 @@
+import { sessionFetch } from "./session-fetch.ts";
+
 // A read that runs out our own clock is slow, not wrong: the server is still
 // answering. One automatic retry keeps a slow database from turning a healthy
 // page into a full-page failure the user has to clear by hand.
@@ -56,10 +58,10 @@ export function readFetch(
   options: ReadRetryOptions = {},
 ): Promise<Response> {
   const { signal: callerSignal, ...rest } = init;
-  if (callerSignal) return fetch(input, { ...rest, signal: callerSignal });
+  if (callerSignal) return sessionFetch(input, { ...rest, signal: callerSignal });
   const readable = READ_METHODS.has((rest.method ?? "GET").toUpperCase());
   return readWithRetry(
-    (attemptSignal) => fetch(input, { ...rest, signal: attemptSignal }),
+    (attemptSignal) => sessionFetch(input, { ...rest, signal: attemptSignal }),
     {
       ...options,
       attempts: readable ? options.attempts ?? READ_ATTEMPTS : 1,

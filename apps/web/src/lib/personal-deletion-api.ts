@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
+import { sessionFetch } from "./session-fetch.ts";
 const COUNT_KEYS = [
   "profile_versions", "role_versions", "preparation_drafts", "saved_resources",
   "role_requirement_decisions", "learning_results", "saved_resource_file_blobs",
@@ -54,7 +55,7 @@ function object(value: unknown): value is Record<string, unknown> {
 
 export async function requestDeletionPreview(signal?: AbortSignal): Promise<PersonalDeletionPreview> {
   const timeout = AbortSignal.timeout(15000);
-  const response = await fetch(ORIGIN + "/v1/privacy/deletion/preview", {
+  const response = await sessionFetch(ORIGIN + "/v1/privacy/deletion/preview", {
     method: "POST", cache: "no-store", credentials: API_CREDENTIALS,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
@@ -102,7 +103,7 @@ export async function requestPersonalDeletion(requestId: string, scopeBinding: s
     throw new PersonalDeletionApiError(0, "INVALID_REQUEST_ID");
   }
   const timeout = AbortSignal.timeout(20000);
-  const response = await fetch(ORIGIN + "/v1/privacy/deletion", {
+  const response = await sessionFetch(ORIGIN + "/v1/privacy/deletion", {
     method: "POST", cache: "no-store", credentials: API_CREDENTIALS,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ request_id: requestId, scope_binding: scopeBinding }),

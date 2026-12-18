@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
+import { sessionFetch } from "./session-fetch.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE_LIMIT = 20;
@@ -127,7 +128,7 @@ export async function fetchModelAuthorizations({
   }
   const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   const timeout = AbortSignal.timeout(12000);
-  const response = await fetch(`${API_ORIGIN}/v1/privacy/model-authorizations?${params}`, {
+  const response = await sessionFetch(`${API_ORIGIN}/v1/privacy/model-authorizations?${params}`, {
     cache: "no-store",
     credentials: API_CREDENTIALS,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -162,7 +163,7 @@ export async function findModelAuthorization(runId: string, signal?: AbortSignal
 export async function withdrawModelAuthorization(runId: string, signal?: AbortSignal): Promise<ModelAuthorizationWithdrawal> {
   if (!UUID.test(runId)) throw new ModelAuthorizationsApiError(0);
   const timeout = AbortSignal.timeout(12000);
-  const response = await fetch(`${API_ORIGIN}/v1/privacy/model-authorizations/${encodeURIComponent(runId)}/withdrawal`, {
+  const response = await sessionFetch(`${API_ORIGIN}/v1/privacy/model-authorizations/${encodeURIComponent(runId)}/withdrawal`, {
     method: "POST",
     cache: "no-store",
     credentials: API_CREDENTIALS,

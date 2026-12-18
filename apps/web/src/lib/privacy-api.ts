@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
+import { sessionFetch } from "./session-fetch.ts";
 const MAX_BYTES = 16 * 1024 * 1024;
 export type PersonalExport = { blob: Blob; filename: string };
 
@@ -17,7 +18,7 @@ function object(value: unknown): value is Record<string, unknown> {
 
 export async function requestPersonalExport(signal?: AbortSignal): Promise<PersonalExport> {
   const timeout = AbortSignal.timeout(40000);
-  const response = await fetch(ORIGIN + "/v1/privacy/export", {
+  const response = await sessionFetch(ORIGIN + "/v1/privacy/export", {
     method: "POST", cache: "no-store", credentials: API_CREDENTIALS,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });

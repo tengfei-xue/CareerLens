@@ -10,8 +10,20 @@ import { ErrorNotice, LoadingRegion } from "../../../components/ui/states";
 import StatusLabel, { type StatusTone } from "../../../components/ui/status";
 import { DiagnosticApiError, fetchDiagnostic, fetchDiagnosticResult, reviseDiagnostic, transitionDiagnostic,
   type DiagnosticResult, type DiagnosticSession, type Requirement } from "../../../lib/diagnostic-api";
-import { diagnosticOutcomeLabel, evidenceAnchorHref, preparationHref, remainingTransitions, requirementMetaLabel, reviewChanges } from "../../../lib/diagnostic-advance";
+import { diagnosticConclusion, diagnosticOutcomeLabel, evidenceAnchorHref, groupActions, groupAssessments, preparationHref,
+  remainingTransitions, requirementMetaLabel, requirementsWithoutAction, reviewChanges, reviewCounts, uniqueUnknowns } from "../../../lib/diagnostic-advance";
+import { readableError } from "../../../lib/readable-error";
 
+/* 同一类行动在页面上只有一个名字，不逐条重复要求原文。 */
+const ACTION_GROUP_LABEL: Record<string, string> = {
+  clarify_requirement: "先向招聘方确认要求",
+  practice_targeted_skill: "补一个可展示的实践",
+  collect_personal_evidence: "补充相关经历",
+};
+/* 链接文字只保留前 18 字，完整内容在跳转后的目标处。 */
+function shortLabel(text: string, limit = 18) {
+  return text.length > limit ? text.slice(0, limit) + "…" : text;
+}
 const positions: Record<string, string> = {
   relevant_practice_claim: "相关实践自述", related_practice_claim: "相关经验自述", learning_only: "仅有学习或接触记录",
   evidence_gap: "材料不足，暂无法判断", requirement_ambiguous: "要求语义不明确", conflicting_evidence: "材料存在冲突",
@@ -74,6 +86,7 @@ const unknownLabels: Record<string, string> = {
   category_and_scope_unclear: "无法判断属于哪类要求，适用范围也不明确",
   requirement_text_exceeds_display_bound_read_original_quote: "要求原文过长，已截断显示，请对照下方原文核对",
   requirement_ambiguous: "这条要求的含义不够明确，需要你确认具体范围",
+  user_reworded_requirement_scope_needs_clarification: "你修改了这条要求的文字，它的范围需要重新确认",
 };
 function unknownText(code: string) {
   return unknownLabels[code] ?? "需要你判断这条要求的含义";
@@ -141,15 +154,30 @@ export default function DiagnosticSessionPage() {
     if (current.state === "executed") setResult(await fetchDiagnosticResult(id)); else setResult(null);
   }, [id]);
   useEffect(() => { void reload().catch(() => setError("这条分析记录没有打开，可能已被删除。")); }, [reload]);
-  async function perform(action: () => Promise<DiagnosticSession>) {
+  async function perform(action: () => Promise<DiagnosticSession>, runningStep: () => string) {
     if (!session || busy) return; setBusy(true); setError(""); setProgress("");
     try { setSession(await action()); setEdits({}); setStale(false); }
-    catch (reason) { setError(reason instanceof DiagnosticApiError && reason.status === 409 ? "审阅版本已变化，已停止当前操作。请重新加载后检查最新要求。" : "操作未完成，请检查岗位分析服务后重试。"); if (reason instanceof DiagnosticApiError && reason.status === 409) setStale(true); }
+    catch (reason) {
+      /* 「开始分析」是后端同步执行：超过前端 8 秒的等待上限时浏览器会放弃等待，
+         但后端往往已经算完并保存。放弃后立刻重读一次，已完成的直接出结果，
+         用户不必因为自己等得久一点就看到一句「操作未完成」。 */
+      const timedOut = reason instanceof Error && (reason.name === "TimeoutError" || /timed?\s*out/i.test(reason.message));
+      if (timedOut && runningStep() === "execute") {
+        try {
+          const current = await fetchDiagnostic(id);
+          if (current.state === "executed") {
+            setSession(current); setProgress(""); setResult(await fetchDiagnosticResult(id)); return;
+          }
+        } catch { /* 重读也失败时落回下面的通用提示。 */ }
+      }
+      setError(reason instanceof DiagnosticApiError && reason.status === 409 ? "审阅版本已变化，已停止当前操作。请重新加载后检查最新要求。" : readableError(reason, "操作未完成，请稍后重试。"));
+      if (reason instanceof DiagnosticApiError && reason.status === 409) setStale(true);
+    }
     finally { setBusy(false); }
   }
   async function saveEdits() {
     if (!session) return;
-    await perform(() => reviseDiagnostic(id, session.review_digest, reviewChanges(edits)));
+    await perform(() => reviseDiagnostic(id, session.review_digest, reviewChanges(edits)), () => "");
   }
   /* 审阅、确认、执行之间页面内容完全一样，用户不该为同一份内容点三次。
      一次点击把剩下的状态迁移按顺序做完，中间任何一步失败都停在失败的那一步，
@@ -158,10 +186,12 @@ export default function DiagnosticSessionPage() {
     if (!session) return;
     const pending = remainingTransitions(session.state);
     if (!pending.length) return;
+    let runningStep = "";
     await perform(async () => {
       let digest = session.review_digest;
       let updated = session;
       for (const action of pending) {
+        runningStep = action;
         setProgress(progressLabel[action]);
         updated = await transitionDiagnostic(id, action, digest);
         digest = updated.review_digest;
@@ -169,16 +199,21 @@ export default function DiagnosticSessionPage() {
       setProgress("");
       setResult(await fetchDiagnosticResult(id));
       return updated;
-    });
+    }, () => runningStep);
   }
-  if (!session) return <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0"><PageHeader title="岗位分析" />
+  if (!session) return <div className="flex min-w-0 flex-1 flex-col gap-5 *:min-w-0"><PageHeader title="岗位匹配" />
     {error ? <ErrorNotice title="这条记录打不开" actions={<Button variant="secondary" type="button" onClick={() => { setError(""); void reload().catch(() => setError("这条分析记录没有打开，可能已被删除。")); }}>重新读取</Button>}>{error}</ErrorNotice> : <LoadingRegion label="正在读取分析记录…" />}</div>;
   const editable = session.state === "draft";
   const dirty = Object.keys(edits).length > 0;
+  const counts = reviewCounts(session.review.requirements);
+  const running = busy && progress === progressLabel.execute;
   const forwardAction = !result && session.state !== "executed" && session.review.requirements.length > 0
-    ? <Button type="button" disabled={busy || stale || dirty} onClick={() => void advance()}>
+    ? <>
+      {dirty && !busy ? <span className="text-13 leading-[1.5] text-ink-muted" role="status">有未保存的修改，先保存再开始分析</span> : null}
+      <Button type="button" disabled={busy || stale || dirty} onClick={() => void advance()}>
         {busy ? (progress || "正在分析…") : session.state === "draft" ? "确认要求并开始分析" : "继续分析"}
       </Button>
+    </>
     : null;
   /* 拿到分析结果后，页面此前没有任何下一步。现在给出这条路：按这份差距去准备，
      或者先把缺失的经历补上。 */
@@ -189,26 +224,47 @@ export default function DiagnosticSessionPage() {
   </> : null;
   const facts = new Map((result?.snapshot.request.facts ?? []).map(f => [f.fact_id, f]));
   const evidence = new Map((result?.personal_evidence ?? []).map(e => [e.evidence_id, e.fact_id]));
+  /* 后端按判定类别生成文案，同类要求的解释完全相同：按类别归组，一句话只说一次，
+     组里再列出涉及的要求。先看需要用户处理的（冲突、待确认），已有实践支持的垫底。 */
+  const assessmentGroups = result ? groupAssessments(result.assessments) : [];
+  const pendingUnknowns = result ? uniqueUnknowns(result.assessments) : [];
+  const byRelation: Record<string, number> = {};
+  for (const group of assessmentGroups) byRelation[group.relation] = group.items.length;
+  const conclusion = result ? diagnosticConclusion({ assessed: result.coverage.assessed, unassessed: result.coverage.unassessed, byRelation }) : "";
+  const actionGroups = result ? groupActions(result.actions) : [];
+  const uncovered = result ? requirementsWithoutAction(result.review.requirements.filter(r => r.decision === "accepted").map(r => r.requirement_id), result.actions) : [];
+  const uncoveredItems = uncovered.map(rid => result?.review.requirements.find(r => r.requirement_id === rid)).filter((r): r is Requirement => Boolean(r));
   return <div className="flex w-full min-w-0 flex-1 flex-col gap-6 *:min-w-0">
     <PageHeader
       title={session.snapshot.request.job.title}
       stats={result
-        ? [{ label: "已评估", value: result.coverage.assessed, hint: `/ ${result.coverage.accepted} 项要求` }]
-        : [{ label: editable ? "待确认" : "已确认", value: session.review.requirements.length, hint: "项要求" }]}
+        ? [{ label: "已评估", value: result.coverage.assessed, hint: "/ " + result.coverage.accepted + " 项要求" },
+          { label: "对照经历", value: result.snapshot.request.facts.length, hint: "条" }]
+        : [{ label: editable ? "将参与分析" : "已确认", value: counts.accepted, hint: "项要求" },
+          ...(counts.excluded ? [{ label: "已排除", value: counts.excluded, hint: "项" }] : [])]}
       actions={<>
-        <StatusLabel label={busy && progress ? progress : stateLabels[session.state].label}
-          tone={busy && progress ? "blue" : stateLabels[session.state].tone} />
+        <StatusLabel label={stateLabels[session.state].label} tone={stateLabels[session.state].tone} />
+        {busy && progress ? <span className="text-13 leading-[1.5] text-ink-muted" role="status">{progress}</span> : null}
         {stale ? <Button variant="secondary" type="button" disabled={busy} onClick={() => { setError(""); void reload(); }}>重新加载当前版本</Button> : null}
         {forwardAction}
         {resultActions}
       </>} />
     {error ? <ErrorNotice title="操作未完成">{error}</ErrorNotice> : null}
-    {!result && <Panel title="岗位要求" bodyFull>
+    {running ? <section className="rounded-card bg-paper p-6" aria-live="polite">
+      <p className="m-0 text-15 font-(--weight-control) text-ink">正在逐条对照你的经历与岗位要求</p>
+      <p className="m-0 mt-1.5 max-w-[72ch] text-13 leading-(--line-prose) text-ink-secondary">通常需要十几秒，完成后会自动显示结果，不需要刷新页面。</p>
+      <LoadingRegion label="正在分析差距…" rows={2} />
+    </section> : null}
+    {!result && <Panel title={editable ? "确认岗位要求" : "岗位要求"} caption={editable ? "系统已从岗位描述中拆出这些要求。改错、排除无关项后开始分析；排除的项不参与对照。" : undefined} bodyFull>
       {session.review.requirements.map((req) => { const value = { ...req, ...edits[req.requirement_id] };
-        return <article className={ITEM} id={req.requirement_id} key={req.requirement_id}>
+        const excluded = value.decision === "excluded";
+        return <article className={ITEM + (excluded ? " opacity-60" : "")} id={req.requirement_id} key={req.requirement_id}>
           <div className={ITEM_HEAD}>
             <span className="m-0 text-14 font-normal leading-[1.65] text-ink [overflow-wrap:anywhere]">{value.normalized_text}</span>
-            {req.extraction_status !== "extracted" ? <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : "待分类"} tone="amber" /> : null}
+            <span className="flex flex-wrap items-center gap-2">
+              {excluded ? <StatusLabel label="已排除，不参与分析" tone="gray" /> : null}
+              {req.extraction_status !== "extracted" ? <StatusLabel label={req.extraction_status === "ambiguous" ? "含义不明确" : "待分类"} tone="amber" /> : null}
+            </span>
           </div>
           {sameRequirement(req.job_evidence.quote, value.normalized_text) ? null : <blockquote className={QUOTE}>{req.job_evidence.quote}</blockquote>}
           {/* 已确认的记录不能再改：原来这里仍留着一个蓝色可点的「修改此项」，
@@ -230,70 +286,85 @@ export default function DiagnosticSessionPage() {
         </article>;
       })}
       {session.review.requirements.length === 0 && <p className={NOTICE}>没有抽取到可审阅要求，本次尚不能进入分析执行。</p>}
-      {editable && dirty && <div className="mt-5 flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</Button></div>}
+      {editable && dirty && <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+        <Button variant="quiet" type="button" disabled={busy || stale} onClick={() => setEdits({})}>放弃修改</Button>
+        <Button variant="secondary" disabled={busy || stale} onClick={() => void saveEdits()}>保存审阅修改</Button>
+      </div>}
     </Panel>}
     {result && <>
-      <div className="min-w-0">
-        <StatusLabel label={diagnosticOutcomeLabel(result.outcome, result.coverage.unassessed)} tone={result.outcome === "complete" ? "green" : result.outcome === "partial" ? "amber" : "red"} />
-        <p className="m-0 mt-2 max-w-[70ch] text-17 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{plainText(result.headline)}</p>
-        {/* 页头 stats 已给出同一组「已评估 8 / 8 项要求」，这里再写一遍只是把
-            结论下方的数字重复成第二行；结论由上面的粗体句承担，这行去掉。 */}
+      <section className="rounded-card bg-paper p-6">
+        {/* 页头已有「分析完成」状态和「已评估 8 / 8 项要求」，这里不再重复同一组信息；
+            这块只承担一句话结论。结果不完整时状态标签才需要在这里说明原因。 */}
+        {result.outcome !== "complete" ? <StatusLabel label={diagnosticOutcomeLabel(result.outcome, result.coverage.unassessed)} tone={result.outcome === "partial" ? "amber" : "red"} /> : null}
+        <p className="m-0 max-w-[76ch] text-17 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{conclusion}</p>
         {result.limitations.length ? <div className="mt-4">
           <p className="m-0 text-12 font-(--weight-control) text-ink">限制与不确定</p>
           <div className="mt-2 overflow-hidden rounded-control bg-warning-tint">{result.limitations.map((item, i) => <p className="m-0 px-4 py-2.5 text-13 leading-[1.65] text-(--color-notice-warning-ink)" key={i}>{plainText(item)}</p>)}</div>
         </div> : null}
-      </div>
-      <Panel title="逐项核对" bodyFull>
-        {result.review.requirements.filter(r => r.decision === "accepted").map(req => {
-          const assessment = result.assessments.find(a => a.requirement_id === req.requirement_id);
-          const finding = result.findings.find(f => f.requirement_id === req.requirement_id);
-          const position = positionView[assessment?.relation ?? ""] ?? positionView[finding?.position ?? ""] ?? { label: positions[finding?.position ?? ""] ?? finding?.position ?? "待确认", tone: "gray" as StatusTone };
-          return <article className={ITEM} id={req.requirement_id} key={req.requirement_id}>
-            <div className={ITEM_HEAD}>
-              <span className="m-0 text-15 font-(--weight-section) leading-[1.5] text-ink [overflow-wrap:anywhere]">{req.normalized_text}</span>
-              <StatusLabel label={position.label} tone={position.tone} />
+      </section>
+      <Panel title="逐项核对" caption="同类判定归在一起，解释只写一次；下面列出涉及的要求和用到的经历。" bodyFull>
+        {assessmentGroups.map(group => { const view = positionView[group.relation] ?? { label: positions[group.relation] ?? group.relation, tone: "gray" as StatusTone };
+          const first = group.items[0]!;
+          /* 同一段经历会被组里多条要求同时引用：按经历去重后在组内只列一次，
+             原来每条要求下面各贴一遍，读起来像有好几段不同的经历。 */
+          const groupFactIds = [...new Set(group.items.flatMap(item => item.personal_evidence_ids.map(eid => evidence.get(eid) ?? "").filter(Boolean)))];
+          return <section className="border-t border-line-quiet py-5 first:border-t-0 first:pt-0 last:pb-0" key={group.relation}>
+            <div className="flex flex-wrap items-center gap-3">
+              <StatusLabel label={view.label} tone={view.tone} />
+              <span className="text-13 text-ink-secondary">{relations[group.relation] ?? group.relation}</span>
+              <span className="text-12 text-ink-muted">{group.items.length} 项</span>
             </div>
-            {sameRequirement(req.job_evidence.quote, req.normalized_text) ? <span className="hidden" id={req.job_evidence.evidence_id} /> : <blockquote className="m-0 mt-3 border-l-2 border-l-line-strong pl-3 text-12 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]" id={req.job_evidence.evidence_id}>{req.job_evidence.quote}</blockquote>}
-            {assessment ? <div className="mt-3 grid gap-1.5">
-              <p className="m-0 flex flex-wrap items-baseline gap-x-3 text-13 text-ink">
-                <strong className="font-(--weight-control)">{relations[assessment.relation] ?? assessment.relation}</strong>
-                {/* 「材料不足」「无材料」是现有材料能支持到什么程度，不是用户的能力水平，
-                    原先写作「支持程度 材料不足」读起来像在说人不够。 */}
-                <span className="text-12 text-ink-muted">现有材料 {supportLabels[assessment.support_level] ?? assessment.support_level}</span>
-              </p>
-              <p className={PROSE}>{plainText(assessment.explanation)}</p>
-              {assessment.personal_evidence_ids.length ? <ul className={EVIDENCE_LIST}>{assessment.personal_evidence_ids.map(eid => { const fact = facts.get(evidence.get(eid) ?? ""); return <li key={eid}>{fact?.statement ?? "个人经历无法读取"}{fact?.evidence_status === "insufficient" && "（自述信息不足）"}</li>; })}</ul> : null}
-              {assessment.unknowns.length ? <details className={"mt-1 " + DISCLOSURE}>
-                <summary>待确认的 {assessment.unknowns.length} 处</summary>
-                <ul className="m-0 mt-2 grid list-disc gap-1 pl-5 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
-                  {assessment.unknowns.map((u, i) => <li key={i}>{unknownLabels[u] ?? plainText(u)}</li>)}
-                </ul>
-              </details> : null}
-            </div> : <p className={UNKNOWN}>该岗位要求尚未完成评估。</p>}
-            {req.extraction_status !== "extracted" && req.unknowns.length ? <p className="m-0 mt-2 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">要求含义待确认：{req.unknowns.map(unknownText).join("；")}</p> : null}
-          </article>;
-        })}
+            <p className={PROSE + " mt-2"}>{plainText(first.explanation)}</p>
+            <ul className="m-0 mt-3 grid list-none gap-2 p-0">
+              {group.items.map(item => { const req = result.review.requirements.find(r => r.requirement_id === item.requirement_id);
+                return <li className="min-w-0" id={req?.requirement_id} key={item.requirement_id}>
+                  <span className="block text-14 leading-[1.6] text-ink [overflow-wrap:anywhere]">{req?.normalized_text ?? item.requirement_id}</span>
+                </li>; })}
+            </ul>
+            {groupFactIds.length ? <div className="mt-3">
+              <p className="m-0 text-12 font-(--weight-control) text-ink-muted">用到的经历</p>
+              <ul className="m-0 mt-1 flex list-disc flex-col gap-0.5 pl-5 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{groupFactIds.map(fid => { const fact = facts.get(fid); return <li key={fid}>{fact?.statement ?? "个人经历无法读取"}</li>; })}</ul>
+            </div> : null}
+          </section>; })}
+        {pendingUnknowns.length ? <div className="mt-5 border-t border-line-quiet pt-4">
+          <p className="m-0 text-12 font-(--weight-control) text-ink">还需要你确认</p>
+          <ul className="m-0 mt-1.5 grid list-disc gap-1 pl-5 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{pendingUnknowns.map((u, i) => <li key={i}>{unknownLabels[u] ?? plainText(u)}</li>)}</ul>
+        </div> : null}
       </Panel>
-      <Panel title="后续行动" bodyFull>
-        {result.actions.length ? <ol className="m-0 grid list-none gap-0 p-0">{result.actions.map((action, index) => <li className={ITEM} key={action.action_id}>
-          <span className="m-0 flex items-baseline gap-2 text-15 font-(--weight-section) [overflow-wrap:anywhere]"><span className="font-mono text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>{(() => { const title = plainText(action.title); if (!/^澄清.{0,4}的要求范围$/.test(title)) return title; const target = result.review.requirements.find((item) => item.requirement_id === action.target_requirement_ids[0]); return target ? `澄清「${target.normalized_text}」的要求范围` : title; })()}</span>
-          <p className={PROSE}>{plainText(action.action)}</p>
-          <p className="m-0 max-w-[76ch] text-13 leading-(--line-prose) text-ink-muted">{plainText(action.why_now)}</p>
-          <p className="m-0 mt-3 flex flex-wrap items-center gap-x-4 gap-y-0 text-12 text-ink-muted"><span className="flex flex-wrap items-center">关联要求：{action.target_requirement_ids.map((rid, i) => { const target = result.review.requirements.find((item) => item.requirement_id === rid); const label = target ? (target.normalized_text.length > 18 ? target.normalized_text.slice(0, 18) + "…" : target.normalized_text) : rid; return <span key={rid}>{i > 0 && "、"}<a className={REF_LINK} href={"#" + rid}>{label}</a></span>; })}</span>{action.basis_evidence_ids.some(eid => facts.get(evidence.get(eid) ?? "")) ? <span className="flex flex-wrap items-center">参考经历：{action.basis_evidence_ids.map(eid => ({ eid, fact: facts.get(evidence.get(eid) ?? ""), href: evidenceAnchorHref(action.target_requirement_ids, eid, result.assessments) })).filter((item): item is { eid: string; fact: NonNullable<typeof item.fact>; href: string | null } => Boolean(item.fact)).map((item, i) => { const label = item.fact.statement.length > 18 ? item.fact.statement.slice(0, 18) + "…" : item.fact.statement; return <span key={item.eid}>{i > 0 && "、"}<EvidenceRef href={item.href} label={label} /></span>; })}</span> : null}</p>
-          <p className="m-0 text-12 leading-[1.6] text-ink-muted">完成标志：{plainText(action.completion_evidence)}</p>
+      <Panel title="建议的下一步" caption={result.actions.length ? "按先后顺序做，每一步都写明做完的标志。" : undefined} bodyFull>
+        {actionGroups.length ? <ol className="m-0 grid list-none gap-0 p-0">{actionGroups.map((group, gi) => <li className={ITEM} key={group.type}>
+          <div className="flex flex-wrap items-baseline gap-3">
+            <span className="font-mono text-12 text-ink-muted">{String(gi + 1).padStart(2, "0")}</span>
+            <span className="text-15 font-(--weight-section) leading-[1.5] text-ink">{ACTION_GROUP_LABEL[group.type] ?? group.type}</span>
+          </div>
+          {group.steps.map((step, si) => <div className={"grid gap-2 " + (si === 0 ? "mt-3" : "mt-4 border-t border-line-quiet pt-4")} key={step.instruction + si}>
+            <p className={PROSE}>{step.instruction}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-12 text-ink-muted">
+              <span className="flex flex-wrap items-center">涉及要求：{step.items.map((item, i) => { const target = result.review.requirements.find((r) => r.requirement_id === item.target_requirement_ids[0]); const label = target ? shortLabel(target.normalized_text) : item.target_requirement_ids[0]; return <span key={item.action_id}>{i > 0 && "、"}<a className={REF_LINK} href={"#" + item.target_requirement_ids[0]}>{label}</a></span>; })}</span>
+              {(() => {
+                /* 一步行动涉及的多条要求常引用同一段经历；按经历去重，只给一个入口。 */
+                const refs = new Map<string, { fact: NonNullable<ReturnType<typeof facts.get>>; href: string | null }>();
+                for (const item of step.items) for (const eid of item.basis_evidence_ids) {
+                  const fact = facts.get(evidence.get(eid) ?? "");
+                  if (fact && !refs.has(fact.fact_id)) refs.set(fact.fact_id, { fact, href: evidenceAnchorHref(item.target_requirement_ids, eid, result.assessments) });
+                }
+                return refs.size ? <span className="flex flex-wrap items-center">参考经历：{[...refs.values()].map((ref, i) => <span key={ref.fact.fact_id}>{i > 0 && "、"}<EvidenceRef href={ref.href} label={shortLabel(ref.fact.statement)} /></span>)}</span> : null;
+              })()}
+            </div>
+          </div>)}
+          <p className="m-0 mt-3 text-12 leading-[1.6] text-ink-muted">完成标志：{plainText(group.completions[0] ?? "")}</p>
         </li>)}</ol> : <p className={"m-0 " + NOTICE}>本次分析没有需要新增的行动。{result.no_actions_reason}</p>}
+        {result.actions.length && uncoveredItems.length ? <div className="mt-5 border-t border-line-quiet pt-4">
+          <p className="m-0 text-13 leading-(--line-prose) text-ink-secondary">本次列出了 {result.actions.length} 条行动（一次最多 5 条）。以下 {uncoveredItems.length} 项要求这次没有对应的行动，可以补完上面的经历后重新分析：</p>
+          <ul className="m-0 mt-2 grid list-disc gap-1 pl-5 text-13 leading-[1.6] text-ink-secondary [overflow-wrap:anywhere]">{uncoveredItems.map(r => <li key={r.requirement_id}><a className={REF_LINK} href={"#" + r.requirement_id}>{r.normalized_text}</a></li>)}</ul>
+        </div> : null}
       </Panel>
-      {/* 这段展开后原先直接摊在灰色画布上：没有区域边界，和上面的白面板不是一层；
-          两个小标题与正文粘在一起，经历列表也没有列表样式。 */}
-      <details className={"mt-4 " + DISCLOSURE}>
-        <summary>查看本次使用的材料</summary>
-        <div className="mt-3 rounded-card bg-paper p-6 max-md:p-5 [&>*]:min-w-0">
-          <h3 className="m-0 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">个人经历与技能</h3>
-          <ul className="m-0 mt-2 grid list-disc gap-1.5 pl-5 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.statement}</li>)}</ul>
-          <h3 className="m-0 mt-6 text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em] text-ink">岗位描述</h3>
-          <pre className={PLAN_TEXT}>{result.snapshot.request.job.text}</pre>
-        </div>
-      </details>
+      <Panel title="本次使用的材料" caption="分析只依据这里的经历和岗位描述，补充经历后需要重新分析才会生效。" bodyFull>
+        <h3 className="m-0 text-14 font-(--weight-control) text-ink">个人经历与技能</h3>
+        <ul className="m-0 mt-2 grid list-disc gap-1.5 pl-5 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">{result.snapshot.request.facts.map(f => <li key={f.fact_id}>{f.statement}</li>)}</ul>
+        <h3 className="m-0 mt-6 text-14 font-(--weight-control) text-ink">岗位描述</h3>
+        <pre className={PLAN_TEXT}>{result.snapshot.request.job.text}</pre>
+      </Panel>
     </>}
   </div>;
 }

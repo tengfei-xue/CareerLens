@@ -157,6 +157,8 @@
   --shadow-raised: 0 1px 2px rgb(0 0 0 / 5%);
   --shadow-float: 0 16px 40px rgb(0 0 0 / 14%), 0 1px 2px rgb(0 0 0 / 8%);
   --shadow-drawer: -16px 0 40px rgb(0 0 0 / 12%);
+  /* 停靠在视口底部、盖住滚动内容的操作条：阴影朝上，才看得出它浮在内容上面。 */
+  --shadow-dock: 0 -10px 28px rgb(0 0 0 / 9%), 0 -1px 2px rgb(0 0 0 / 6%);
 
   /* Control heights — sm / md / lg; phone touch targets reach 44px. */
   --control-h-sm: 30px;

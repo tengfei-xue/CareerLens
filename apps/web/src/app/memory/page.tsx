@@ -77,6 +77,10 @@ export default function MemoryPage() {
   const [confirmed, setConfirmed] = useState(false);
   const [editing, setEditing] = useState<MemoryFact | null>(null);
   const [decision, setDecision] = useState<{ fact: MemoryFact; action: "delete" | "invalidate" } | null>(null);
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  /* 「删除」是菜单里的项：点完菜单就收起，焦点随之丢到页面上。
+     确认区在行内展开后，把焦点交给「取消」——和对话框的规则一致，危险按钮不自动获得焦点。 */
+  useEffect(() => { if (decision) cancelRef.current?.focus(); }, [decision]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [disabled, setDisabled] = useState(false);
@@ -458,7 +462,13 @@ export default function MemoryPage() {
                               <Button type="button" variant={decision.action === "delete" ? "destructive" : "default"} size="sm" disabled={busy} onClick={() => void decide()}>
                                 {decision.action === "delete" ? "确认删除" : "确认停用"}
                               </Button>
-                              <Button variant="quiet" size="sm" type="button" disabled={busy} onClick={() => setDecision(null)}>取消</Button>
+                              <Button ref={cancelRef} variant="quiet" size="sm" type="button" disabled={busy}
+                                onClick={(event) => {
+                                  setDecision(null);
+                                  /* 确认区随即卸载，焦点要有处可去：还给同一行的「管理」开关。 */
+                                  const row = event.currentTarget.closest("[role=group]")?.parentElement?.parentElement?.parentElement;
+                                  (row?.querySelector("summary") as HTMLElement | null)?.focus();
+                                }}>取消</Button>
                             </div>
                           </div>
                         ) : null}

@@ -28,7 +28,7 @@ export default function SideDrawer({
   labelledBy?: string;
   wide?: boolean;
 }) {
-  const openerRef = useRef<HTMLElement | null>(null);
+  const focusReturnRef = useRef<FocusReturnTarget | null>(null);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogPrimitive.Portal>
@@ -48,18 +48,26 @@ export default function SideDrawer({
             "data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=closed]:duration-200",
           )}
           onOpenAutoFocus={(event) => {
-            // Match the previous hand-rolled layer: focus the first tabbable element inside the drawer.
+            // 打开时记下触发控件；焦点移到抽屉里第一个可操作元素。
             event.preventDefault();
-            openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            rememberFocusOpener(focusReturnRef, document.activeElement);
             const root = event.currentTarget as HTMLElement | null;
             root?.querySelector<HTMLElement>("button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])")?.focus();
           }}
           onCloseAutoFocus={(event) => {
-            // Without a Dialog.Trigger, Radix otherwise drops focus to the body.
+            /* 触发抽屉的菜单项会在抽屉打开时随菜单收起（「管理」里的「编辑内容」），
+               直接把焦点还给它只会落空。与 ConfirmDialog 一致：还不开时退回它所在的折叠菜单标题。 */
             event.preventDefault();
-            const opener = openerRef.current;
-            openerRef.current = null;
-            if (opener?.isConnected) opener.focus();
+            const opener = focusReturnRef.current as HTMLElement | null;
+            const fallback = opener?.closest("details")?.querySelector("summary") ?? null;
+            const target = chooseFocusReturnTarget(
+              focusReturnRef,
+              document.activeElement,
+              document.body,
+              (element) => element.isConnected && (element as HTMLElement).getClientRects().length > 0,
+              fallback,
+            );
+            target?.focus();
           }}
         >
           <SheetHeader className="flex-row items-start justify-between gap-4 border-b border-line-quiet pr-4 pb-4">

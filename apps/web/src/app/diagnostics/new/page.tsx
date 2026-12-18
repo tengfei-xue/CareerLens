@@ -190,8 +190,10 @@ export default function NewDiagnosticPage() {
       </Surface>
     </form>
     {/* 唯一的主操作原来只在页头：多加几条经历后表单变长，用户得往回滚才找得到提交。
-        改成随滚动停在视口底部，并说明被禁用时还差什么。 */}
-    <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line-quiet bg-canvas py-4">
+        改成随滚动停在视口底部，并说明被禁用时还差什么。
+        这条会盖住滚到它下面的表单内容，所以必须是一个看得出来的浮层：
+        原来用和画布一样的底色加一条几乎看不见的线，内容经过时像被拦腰切断。 */}
+    <div className="sticky bottom-0 z-10 mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line bg-paper px-6 py-4 shadow-(--shadow-dock)">
       <span className="min-w-0 text-13 leading-[1.6] text-ink-secondary" role="status">
         {blockedReason ?? `将对照 ${filled.length} 条经历。`}
       </span>

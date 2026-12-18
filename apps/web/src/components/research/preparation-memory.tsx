@@ -75,16 +75,20 @@ export default function PreparationMemory({ value, disabled, onChange }: {
         {!facts.length ? <p className={FIELD_HINT}>这一页没有经历记录。</p> : null}
         {facts.map((fact) => {
           const checked = value.some((item) => item.id === fact.id && item.revision === fact.revision);
+          /* 「求职方向」是从个人背景整理出来的求职意向，不是一段经历：
+             它和经历混在同一列、外观又完全相同时，用户分不清自己选的到底是什么。 */
+          const isTarget = fact.provenance_kind === "profile_target";
           const available = fact.status === "active" && (!fact.expires_at || Date.parse(fact.expires_at) > Date.now());
           const replace = value.some((item) => item.id === fact.id);
-          return <label className={PICK_ITEM + (available ? "" : " cursor-not-allowed opacity-60")} key={fact.id}>
-            <input type="checkbox" checked={checked} disabled={disabled || !checked && (!available || !replace && value.length >= 5)}
+          return <label className={PICK_ITEM + (available && !isTarget ? "" : " cursor-not-allowed opacity-60")} key={fact.id}>
+            <input type="checkbox" checked={checked} disabled={disabled || isTarget || !checked && (!available || !replace && value.length >= 5)}
               onChange={(event) => {
                 const rest = value.filter((item) => item.id !== fact.id);
                 onChange(event.target.checked ? [...rest, { id: fact.id, revision: fact.revision }] : rest);
               }} />
             <span><span className="block text-ink text-13 leading-[1.55] [overflow-wrap:anywhere]">{fact.statement}</span>
-              {!available ? <span className="block mt-1 text-ink-muted text-12">已失效或过期</span> : null}</span>
+              {isTarget ? <span className="block mt-1 text-ink-muted text-12">这是求职方向，不是经历，不需要勾选</span>
+                : !available ? <span className="block mt-1 text-ink-muted text-12">已失效或过期</span> : null}</span>
           </label>;
         })}
         {memoryPagination(page, facts.length).hidden ? null : <div className="flex items-center gap-3 flex-wrap mt-3 pt-3 border-t border-line-quiet">

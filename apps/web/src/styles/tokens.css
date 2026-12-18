@@ -34,6 +34,9 @@
      closes a surface; a strong line is the edge of an interactive control. */
   --color-line: #d2d2d7;
   --color-line-quiet: #e8e8ed;
+  /* 首页白画布上的模块分隔线：比 line-quiet 再淡一档，只用来在同一种底色里分段，
+     不承担"边界"的语义（边界仍然用 --color-line / --color-line-strong）。 */
+  --color-line-subtle: #ececf0;
   /* 控件边界必须满足 WCAG 1.4.11 非文字对比度 3:1：#c7c7cc 在白底上只有 1.68:1，
      输入框和次要按钮的轮廓几乎看不见。#86868b 在白底 3.62:1、灰底 3.07:1。 */
   --color-line-strong: #86868b;
@@ -136,6 +139,9 @@
   --rail-width-compact: 76px;
   --topbar-height: 52px;
   --content-max: 1080px;
+  /* 首页是"读一件事"的工作台：比通用内容宽度再收一档，接近正文阅读宽度，
+     避免 1080px 下左右两栏被拉成两条又长又空的窄带。 */
+  --measure-home: 960px;
   --admin-content-max: 1440px;
   --measure-page: var(--content-max);
   --measure-admin-page: var(--admin-content-max);

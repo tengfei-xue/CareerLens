@@ -54,7 +54,7 @@ function RolesWorkspace() {
   const viewParam = searchParams.get("view");
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   // 没有显式指定页签时按上下文决定：已经有岗位就打开「我的岗位」，
-  // 而不是让用户先面对一个空的排队面板再自己去找列表。
+  // 而不是让用户先面对一个空的等待面板再自己去找列表。
   const [tabChoice, setTabChoice] = useState<Tab | null>(null);
   const tab: Tab = tabChoice ?? (viewParam === "saved" || viewParam === "recommended" ? viewParam : roles?.length ? "saved" : "recommended");
 
@@ -284,7 +284,7 @@ function RolesWorkspace() {
         sourceKind: "user_url",
       } : current);
       setManual(true);
-      setParseNotice("已读取岗位信息。请核对标题、公司和完整岗位要求，补充缺项后保存。");
+      setParseNotice("已读取岗位信息。请检查标题、公司和完整岗位要求，补充缺项后保存。");
     } catch (cause) {
       const reasons: Record<string, string> = {
         UNSUPPORTED_URL: "暂只支持牛客的 HTTPS 公开岗位链接。",
@@ -464,6 +464,9 @@ function RolesWorkspace() {
 
   const target = profile?.basics.target.trim();
   const confirmedTarget = jobIntent?.status === "confirmed" ? jobIntent.target ?? "" : "";
+  const discoveryTarget = confirmedTarget || (jobIntent?.status === "suggested"
+    ? jobIntent.candidates[0]?.target ?? ""
+    : "");
   // 方向还在“待确认”时，页头只显示待确认，编辑入口收进下方的确认面板，避免同一设置出现两条路径。
   const displayedTarget = jobIntent?.status === "suggested" ? "" : confirmedTarget || target;
   const jobCity = profile?.basics.job_city?.trim() ?? "";
@@ -566,7 +569,7 @@ function RolesWorkspace() {
           <div className="grid min-w-0 gap-5">
             <RoleRecommendations
               ready={profileReady}
-              target={confirmedTarget}
+              target={discoveryTarget}
               city={jobCity}
               intent={jobIntent}
               intentReady={jobIntentReady}

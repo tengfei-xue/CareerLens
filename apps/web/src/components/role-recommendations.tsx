@@ -21,7 +21,7 @@ const COMMON_DIRECTIONS = ["Java 后端工程师", "AI Agent开发", "前端工�
 /* CheckboxRow 用 Radix <button role="checkbox">，has-checked: 匹配不到；
    改用 CheckboxRow 按选中状态写在 label 上的 data-checked。 */
 const DIRECTION_OPTION = "rounded-control border border-line-strong bg-paper px-3 py-2 data-checked:border-action data-checked:bg-action-tint [&_span]:text-13";
-const POLL_TIMEOUT_NOTICE = "查找仍在进行，页面已停止自动等待。可稍后核对进度或刷新查看结果。";
+const POLL_TIMEOUT_NOTICE = "查找仍在进行，页面已停止自动等待。可以稍后刷新查看结果。";
 
 // 牛客返回的薪酬带招聘站记号（如「10-25K x14」），原样展示用户读不懂，转成中文表述。
 function formatSalary(value: string) {
@@ -35,12 +35,11 @@ function formatLocations(value: string) {
   return `${parts.slice(0, 3).join(" · ")} 等 ${parts.length} 地`;
 }
 
-/* 查找进行中时，只报已核对的数量与是否有新增，不把“暂时没有新岗位”说成失败。 */
+/* 查找进行中时只报用户真正关心的结果，不暴露内部扫描数量。 */
 function discoverySummary(run: JobDiscoveryRun): string {
-  const scanned = `已核对 ${run.scanned_count} 个`;
   return run.discovered_count > 0
-    ? `${scanned}，新增 ${run.discovered_count} 个。受平台限速，查找仍在继续。`
-    : `${scanned}，暂无新增岗位。受平台限速，查找仍在继续。`;
+    ? `已找到 ${run.discovered_count} 个岗位，还在继续查找。`
+    : "正在查找适合你的岗位。";
 }
 
 function splitDirections(value: string): string[] {
@@ -49,7 +48,7 @@ function splitDirections(value: string): string[] {
 function failure(cause: unknown): string {
   const messages: Record<string, string> = {
     JOB_POSTING_NOT_FOUND: "这份牛客岗位已过期或不可读取，请更新推荐后再试。",
-    JOB_POSTING_VERSION_CONFLICT: "这份牛客岗位内容已更新，请刷新推荐后核对新内容。",
+    JOB_POSTING_VERSION_CONFLICT: "这份牛客岗位内容已更新，请刷新推荐后查看新内容。",
   };
   return cause instanceof RoleApiError && cause.code && messages[cause.code]
     ? messages[cause.code]! : "暂时无法读取招聘来源，请稍后重试。";
@@ -92,7 +91,7 @@ function RecommendationComparison({ item }: { item: JobPostingRecommendation }) 
       result.profile_revision === 0 ? <EmptyState title="先完善个人背景" actions={<Button variant="secondary" asChild><Link href="/profile">前往个人背景</Link></Button>}>填写经历后可查看岗位要求与经历的对照。</EmptyState> :
       result.requirements.length === 0 ? <EmptyState title="招聘原文没有可对照的岗位要求">在目标岗位里编辑这个岗位，补充清晰的岗位职责和要求后再查看对照。</EmptyState> :
       <>
-        <p>根据已保存的个人背景逐项对照。未提及的要求可在准备时补充核对。</p>
+        <p>根据已保存的个人背景逐项对照。未提及的要求可在准备时补充确认。</p>
         <ol className="m-0 list-none p-0">{result.requirements.map((requirement) => (
           <li key={requirement.line}>
             <strong className="font-semibold text-ink">{requirement.status === "related_background" ? "简历里写过" : "还没写到"}</strong>
@@ -169,7 +168,7 @@ export default function RoleRecommendations({
   }, [refresh]);
 
   useEffect(() => {
-    if (!ready || !intentReady || intent?.status !== "confirmed" || !target) {
+    if (!ready || !intentReady || !intent || intent.status === "insufficient" || !target) {
       setNowcoder(null);
       setNowcoderLoading(false);
       setNowcoderError(null);
@@ -181,11 +180,28 @@ export default function RoleRecommendations({
       if (active) setNowcoder((current) => current ? { ...current, latest_run: run } : current);
     };
     async function poll(runId: string): Promise<DiscoveryPollOutcome> {
+      let lastDiscovered = -1;
+      let snapshotRefresh = Promise.resolve();
       const outcome = await pollDiscoveryRun({
         fetchRun: () => fetchJobDiscoveryRun(runId),
-        onRun: (run) => { setRun(run); if (active) setCheckedAt(new Date()); },
+        onRun: (run) => {
+          setRun(run);
+          if (active) setCheckedAt(new Date());
+          if (run.status === "running" && run.discovered_count > lastDiscovered) {
+            lastDiscovered = run.discovered_count;
+            snapshotRefresh = snapshotRefresh.then(async () => {
+              try {
+                const snapshot = await fetchJobDiscovery();
+                if (!active) return;
+                const platform = snapshot.platforms.find((item) => item.platform === "nowcoder") ?? null;
+                if (platform) setNowcoder(platform);
+              } catch { /* 岗位进度已显示；列表会在下次轮询或完成时补上。 */ }
+            });
+          }
+        },
         isActive: () => active,
       });
+      await snapshotRefresh;
       if (outcome !== "finished") return outcome;
       const latest = await fetchJobDiscovery();
       if (!active) return "cancelled";
@@ -217,9 +233,9 @@ export default function RoleRecommendations({
           setNowcoderLoading(false);
           setPendingSearch(latest.query === target && latest.city === searchCity ? null : { target, city: searchCity });
           void poll(latest.id)
-            .then((outcome) => settle(outcome, "进度已核对，结果已更新。"))
+            .then((outcome) => settle(outcome, "进度已更新，结果已刷新。"))
             .catch(() => {
-              if (active) setNowcoderError("暂时无法核对牛客查找进度。已保存的岗位仍可使用，你也可以稍后重试。");
+              if (active) setNowcoderError("暂时无法读取牛客查找进度。已保存的岗位仍可使用，你也可以稍后重试。");
             });
           return;
         }
@@ -270,14 +286,14 @@ export default function RoleRecommendations({
     setConfirmation(null);
     const result = await onConfirmTarget(selected);
     if (result.ok) {
-      setConfirmation({ tone: "success", message: "求职方向已确认，正在开始岗位推荐。" });
+      setConfirmation({ tone: "success", message: "求职方向已确认，岗位结果会自动更新。" });
     } else {
       setConfirmation({ tone: "error", message: result.message });
     }
     setConfirming(false);
   }
 
-  // 同一个按钮承担两件事：有进行中的查找就立刻核对一次，没有就重新发起查找。
+  // 同一个按钮承担两件事：有进行中的查找就立刻刷新一次，没有就重新发起查找。
   // 这样按钮不会出现“当前状态点下去没反应”的情况。
   async function refreshDiscovery() {
     if (checkingOnce || nowcoderLoading) return;
@@ -292,7 +308,7 @@ export default function RoleRecommendations({
       return;
     }
     setCheckingOnce(true);
-    /* 查找进行中时，进度只有一处说明：下面的状态行（按钮自身也会变成「正在核对…」）。
+    /* 查找进行中时，进度只有一处说明：下面的状态行（按钮自身也会变成「正在刷新…」）。
        这里不再另起一行提示，避免同一个状态在同一个面板里出现两次。 */
     setCheckNotice(null);
     try {
@@ -307,7 +323,7 @@ export default function RoleRecommendations({
         setCheckNotice(null);
       }
     } catch {
-      setCheckNotice("暂时无法核对进度，请稍后再试。");
+      setCheckNotice("暂时无法读取查找进度，请稍后再试。");
     } finally {
       setCheckingOnce(false);
     }
@@ -360,12 +376,12 @@ export default function RoleRecommendations({
   /* 查找进行中的状态只有一句话：同一个状态原来在列表上方一行、列表下方一块各说一遍，
      两处还都是 role="status"，读屏会播报两次。有结果时用上面那一行（贴着结果），
      没有结果时用下面那一块（占据空出来的位置）。 */
-  const runStatusLabel = pendingSearch ? "上一次查找还在进行" : latestRun?.status === "queued" ? "已排队" : "正在查找新岗位";
+  const runStatusLabel = pendingSearch ? "正在更新查找条件" : "正在查找新岗位";
   const runStatusText = !latestRun ? ""
     : pendingSearch
-      ? `正在跑的是“${latestRun.query}”${latestRun.city ? ` · ${latestRun.city}` : " · 不限城市"}，已核对 ${latestRun.scanned_count} 个。同一时间只能跑一次查找，结束后会自动按“${pendingSearch.target}”${pendingSearch.city ? ` · ${pendingSearch.city}` : " · 不限城市"}重新查找。`
+      ? `上一项查找尚未结束，完成后会自动按“${pendingSearch.target}”${pendingSearch.city ? ` · ${pendingSearch.city}` : " · 不限城市"}更新结果。`
       : latestRun.status === "queued"
-        ? (scopedRecords.length ? "已加入查找队列，轮到后会自动开始；下面先显示上次成功查找的结果。" : "已加入查找队列，轮到后会自动开始；完成后这里会显示找到的岗位。")
+        ? (scopedRecords.length ? "正在连接招聘来源，下面先显示上次找到的岗位。" : "正在连接招聘来源，找到岗位后会立即显示在这里。")
         : discoverySummary(latestRun);
   const staleRun = Boolean(nowcoder && nowcoder.last_success_run &&
     (nowcoder.last_success_run.query !== target || nowcoder.last_success_run.city !== (city.trim() || null)));
@@ -373,12 +389,12 @@ export default function RoleRecommendations({
     {nowcoderError ? <ErrorNotice title="牛客岗位状态暂不可用" actions={<Button variant="secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重试</Button>}>{nowcoderError}</ErrorNotice> : null}
     {latestRun?.status === "failed" ? <ErrorNotice title="牛客本次查找未完成" actions={<Button variant="secondary" type="button" onClick={() => setNowcoderRefresh((value) => value + 1)}>重新查找</Button>}>{discoveryFailure(latestRun.error_code)}{nowcoder?.last_success_at ? ` 已保留 ${new Date(nowcoder.last_success_at).toLocaleString("zh-CN")} 的成功结果。` : ""}</ErrorNotice> : null}
     {saveError ? <ErrorNotice title="保存岗位未完成">{saveError}</ErrorNotice> : null}
-    {knownError ? <p className="m-0 text-13 text-ink-secondary" role="status">暂时无法核对已收藏岗位。<Button variant="link" className="ml-1" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button></p> : null}
+    {knownError ? <p className="m-0 text-13 text-ink-secondary" role="status">暂时无法读取已收藏岗位。<Button variant="link" className="ml-1" type="button" onClick={() => setRefresh((value) => value + 1)}>重新读取</Button></p> : null}
     {!ready ? <p role="status">等待个人背景读取完成…</p> : !intentReady ? <p role="status">正在根据个人背景整理求职方向…</p> : intentError ? <ErrorNotice
       title="暂时无法读取求职方向"
       actions={<><Button variant="secondary" type="button" onClick={onRetryIntent}>重新读取</Button><Button variant="secondary" asChild><Link href="/profile">查看个人背景</Link></Button></>}
     >系统不会在方向确认前请求岗位推荐。你仍可通过上方按钮添加招聘链接或手动填写岗位。</ErrorNotice> : intent?.status === "suggested" ? <Surface labelledBy="job-intent-suggestion-title" className="mb-4">
-      <SurfaceHead id="job-intent-suggestion-title" title="确认求职方向" note="勾选想做的方向（可多选），确认后开始查找岗位。" />
+      <SurfaceHead id="job-intent-suggestion-title" title="确认求职方向" note="系统会先按最匹配的方向在后台查找；确认或调整方向后会立即更新结果。" />
       <div className="grid gap-x-8 gap-y-4 py-4">
         <div className="grid min-w-0 gap-3">
           {(() => {
@@ -392,7 +408,7 @@ export default function RoleRecommendations({
             </div>;
           })()}
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" disabled={!selectedDirections.length || confirming} onClick={() => void confirmDirection()}>{confirming ? "正在确认…" : "确认并查找岗位"}</Button>
+            <Button type="button" disabled={!selectedDirections.length || confirming} onClick={() => void confirmDirection()}>{confirming ? "正在确认…" : "确认方向并更新岗位"}</Button>
           </div>
           {confirmation ? <p className={confirmation.tone === "error" ? "m-0 text-12 text-danger" : "m-0 text-12 text-ink-secondary"} role={confirmation.tone === "error" ? "alert" : "status"}>{confirmation.message}</p> : null}
         </div>
@@ -434,13 +450,13 @@ export default function RoleRecommendations({
         </div>
       </div>
     </Surface> : null}
-    {intent?.status === "confirmed" && target ? <div className="grid min-w-0">
+    {intent && intent.status !== "insufficient" && target ? <div className="grid min-w-0">
     <Surface labelledBy="nowcoder-recommendations-title">
       <SurfaceHead id="nowcoder-recommendations-title" title="推荐岗位"
         note={target ? undefined : "确认求职方向后自动查找公开岗位。"}
         action={
-          <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || intent?.status !== "confirmed" || !target || nowcoderLoading || checkingOnce} onClick={() => void refreshDiscovery()}>
-            {checkingOnce ? "正在核对…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "刷新进度" : "刷新推荐"}
+          <Button variant="secondary" size="sm" type="button" disabled={!ready || !intentReady || !intent || !target || nowcoderLoading || checkingOnce} onClick={() => void refreshDiscovery()}>
+            {checkingOnce ? "正在刷新…" : nowcoderLoading ? "正在查找…" : currentRunActive ? "刷新进度" : "刷新推荐"}
           </Button>
         } />
       {/* 没有推荐结果时这一行原本仍会渲染：只剩一条悬空的分隔线和一段空白。 */}
@@ -460,7 +476,7 @@ export default function RoleRecommendations({
       {currentRunActive && nowcoderRecords.length ? <p className="m-0 flex flex-wrap items-baseline gap-x-2 border-b border-line-quiet py-2.5 text-12 text-ink-secondary" role="status">
         <span className="font-(--weight-control) text-ink">{runStatusLabel}</span>
         <span>{runStatusText}</span>
-        {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">最近核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> : null}
+        {checkedAt ? <span className="text-ink-muted tabular-nums" aria-live="polite">最近刷新 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</span> : null}
       </p> : null}
       {!currentRunActive && staleRun ? <p className={NOTE}>{scopedRecords.length ? "当前方向还没有成功查找记录，以下是上次结果。" : "上次结果没有覆盖你选择的城市，查找完成后会自动更新。"}</p> : null}
       {nowcoderRecords.length ? <ul className="m-0 list-none p-0">{nowcoderRecords.map((item) => (
@@ -489,8 +505,8 @@ export default function RoleRecommendations({
       </div> : currentRunActive ? <div className="grid gap-1.5 py-4" role="status">
         <p className="m-0 text-13 font-(--weight-control) text-ink">{runStatusLabel}</p>
         <p className="m-0 text-12 leading-[1.6] text-ink-secondary">{runStatusText}</p>
-        {checkedAt ? <p className="m-0 text-12 tabular-nums text-ink-muted">最近核对 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</p> : null}
-        {/* 查找要排队时这里会空很久，不能让用户干等：给出此刻就能做的两件事。 */}
+        {checkedAt ? <p className="m-0 text-12 tabular-nums text-ink-muted">最近刷新 · {checkedAt.toLocaleTimeString("zh-CN", { hour12: false })}</p> : null}
+        {/* 查找进行中却还没有结果时，给出此刻就能做的两件事。 */}
         <p className="m-0 mt-1 text-12 leading-[1.6] text-ink-secondary">不想等的话，可以先<Button variant="link" className="mx-1" type="button" onClick={onAdd}>添加心仪岗位</Button>，或到<Link className="mx-1 text-action-text no-underline hover:underline" href="/roles?view=saved">我的岗位</Link>里从已有岗位开始准备。</p>
       </div> : nowcoder && !nowcoderLoading ? <EmptyState
         title={nowcoder.latest_run?.status === "failed" ? "暂时没有可显示的岗位" : "当前方向还没有匹配岗位"}

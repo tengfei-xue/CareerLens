@@ -27,13 +27,13 @@ from sqlalchemy import text
 from cr_worker.queues import JOB_DISCOVERY_QUEUE
 
 logger = logging.getLogger("cr.worker.dispatcher")
-POLL_INTERVAL_SECONDS = 1
+POLL_INTERVAL_SECONDS = 0.5
 ERROR_RETRY_SECONDS = 5
 RECOVERY_SCAN_INTERVAL_SECONDS = 15
 RECOVERY_SCAN_LIMIT = 20
 RECOVERY_ENABLED_ENV = "CR_RESEARCH_DELIVERY_RECOVERY_ENABLED"
 DYNAMIC_TARGETS_ENV = "CR_DISPATCHER_DYNAMIC_TARGETS"
-TARGET_REFRESH_SECONDS = 15
+TARGET_REFRESH_SECONDS = 1
 TARGET_LIMIT = 200
 
 
@@ -97,7 +97,7 @@ def run_dispatch_loop(
     *,
     send_discovery=None,
     send_learning=None,
-    poll_interval=1,
+    poll_interval=POLL_INTERVAL_SECONDS,
     enable_recovery=False,
     target_refresh_seconds=TARGET_REFRESH_SECONDS,
     refresh_targets=None,
@@ -106,6 +106,7 @@ def run_dispatch_loop(
         identities = (identities,)
     if not identities:
         raise RuntimeError("At least one dispatcher target is required")
+    configured_identities = tuple(identities)
     next_recovery_scan = {identity: 0.0 for identity in identities}
     next_reconciling_scan = {identity: 0.0 for identity in identities}
     next_learning_scan = dict.fromkeys(identities, 0.0)
@@ -122,9 +123,14 @@ def run_dispatch_loop(
             except Exception:
                 logger.exception("dispatch_target_discovery_failed")
             else:
-                merged = tuple(dict.fromkeys((*identities, *discovered)))
+                # Discovered targets are the currently pending owners, not a
+                # permanent history. Keeping every old account here made each
+                # half-second poll grow with the whole user table.
+                merged = tuple(dict.fromkeys((*configured_identities, *discovered)))
                 if merged != identities:
                     identities = merged
+                    if target_index >= len(identities):
+                        target_index = 0
                     for item in identities:
                         next_recovery_scan.setdefault(item, 0.0)
                         next_reconciling_scan.setdefault(item, 0.0)
@@ -164,13 +170,17 @@ def run_dispatch_loop(
                         retired,
                     )
             dispatched = dispatch_one(engine, identity, send, owner=owner)
-            job_dispatched = dispatch_one_discovery(
-                engine,
-                identity,
-                send_discovery or send,
-                owner=owner,
-            )
-            dispatched = dispatched or job_dispatched
+            # Job searches are short and independent per user. Sweep every
+            # pending owner each cycle instead of making later users wait a
+            # full round-robin turn behind everyone else.
+            for discovery_identity in identities:
+                if dispatch_one_discovery(
+                    engine,
+                    discovery_identity,
+                    send_discovery or send,
+                    owner=owner,
+                ):
+                    dispatched = True
             if send_learning and now >= next_learning_scan[identity]:
                 next_learning_scan[identity] = now + SCAN_INTERVAL.total_seconds()
                 if refresh_due(engine, identity):

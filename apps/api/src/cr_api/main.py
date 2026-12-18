@@ -163,6 +163,7 @@ from cr_core.saved_resources import (
     validate_resource_file,
 )
 from cr_core.sources.acquire import normalize_public_markdown_urls
+from cr_core.sources.jobs.automation import ensure_profile_discovery
 from cr_core.sources.jobs.storage import (
     JobDiscoveryError,
     create_discovery_run,
@@ -220,6 +221,15 @@ from cr_api.oidc import OIDCProvider
 from cr_api.rate_limit import RateLimitExceeded, enforce_sliding_window, hashed_key
 
 logger = logging.getLogger("cr.api")
+
+
+def schedule_profile_discovery(engine, identity: WorkspaceContext, profile: dict) -> None:
+    try:
+        ensure_profile_discovery(engine, identity, profile)
+    except Exception:
+        # A search can be retried from the roles page. It must never turn a
+        # successfully saved profile into a failed save.
+        logger.exception("profile_job_discovery_schedule_failed")
 
 
 class CreateJobDiscovery(BaseModel):
@@ -1936,9 +1946,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        value = await run_in_threadpool(
-            confirm_resume, engine, controlled_identity(request), payload
-        )
+        identity = controlled_identity(request)
+
+        def persist():
+            saved = confirm_resume(engine, identity, payload)
+            schedule_profile_discovery(engine, identity, saved)
+            return saved
+
+        value = await run_in_threadpool(persist)
         from fastapi.encoders import jsonable_encoder
 
         return JSONResponse(jsonable_encoder(value), headers={"Cache-Control": "no-store"})
@@ -1969,9 +1984,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        return await run_in_threadpool(
-            replace_profile, engine, controlled_identity(request), payload
-        )
+        identity = controlled_identity(request)
+
+        def persist():
+            saved = replace_profile(engine, identity, payload)
+            schedule_profile_discovery(engine, identity, saved)
+            return saved
+
+        return await run_in_threadpool(persist)
 
     @app.get("/v1/roles")
     async def read_roles(request: Request, archived: bool = False):

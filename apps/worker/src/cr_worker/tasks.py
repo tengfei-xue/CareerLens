@@ -12,7 +12,6 @@ from cr_core.sources.jobs.storage import (
     complete_discovery_run,
     fail_discovery_run,
     recent_nowcoder_job_ids,
-    update_discovery_progress,
 )
 from cr_core.tenancy import WorkspaceContext, personal_data_operation, require_application_role
 from sqlalchemy import text
@@ -153,12 +152,6 @@ def discover_jobs(self, payload: dict) -> dict:
     if run is None:
         return {"run_id": str(run_id), "status": "not_claimed"}
 
-    def report_progress(scanned: int, skipped: int) -> None:
-        try:
-            update_discovery_progress(engine(), identity, run_id, lease_owner, scanned, skipped)
-        except Exception:
-            pass
-
     try:
         if run["platform"] != "nowcoder":
             raise PlatformUnavailable("platform_retired")
@@ -169,7 +162,6 @@ def discover_jobs(self, payload: dict) -> dict:
                 run["query"],
                 run["city"],
                 run["result_limit"],
-                progress=report_progress,
                 skip_job_ids=known_job_ids,
             )
         )

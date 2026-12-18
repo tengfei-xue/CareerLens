@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from cr_core.role_import import (
     MAX_RESPONSE_BYTES,
@@ -25,11 +25,14 @@ from cr_core.sources.jobs.model import DiscoveryBatch, JobRecord, JobStatus
 
 NOWPICK_SITEMAP_URL = "https://www.nowcoder.com/sitemap/nowpick/sitemap.xml"
 DETAIL_URL = "https://www.nowcoder.com/jobs/detail/{job_id}"
+SQUARE_SEARCH_URL = "https://www.nowcoder.com/np-api/u/job/square-search"
 MAX_SITEMAP_PAGES = 5
 MAX_LISTINGS = 5000
 MAX_RESULTS = 100
 MAX_DETAIL_REQUESTS = 600
 MAX_DISCOVERY_SECONDS = 1100
+MAX_LISTING_PAGES = 5
+MAX_LISTING_PAGE_SIZE = 50
 REQUEST_TIMEOUT_SECONDS = 15
 DETAIL_INTERVAL_SECONDS = 1.0
 DETAIL_RETRY_BACKOFF_SECONDS = 1.5
@@ -40,6 +43,7 @@ _SITEMAP_PATH_RE = re.compile(r"/nowpick/sitemap[0-9]{1,4}\.xml\Z")
 _CITY_SPLIT_RE = re.compile(r"[、，,/／;；|｜]")
 
 Fetcher = Callable[[str], Awaitable[str]]
+ListingFetcher = Callable[[dict[str, str]], Awaitable[str]]
 
 
 class PlatformUnavailable(RuntimeError):
@@ -307,15 +311,28 @@ def parse_nowcoder_detail(
     )
 
 
-def _fetch_public_document(url: str) -> str:
-    allowed = _valid_nowcoder_url(url)
-    if allowed is None:
-        raise PlatformUnavailable("unsupported_source_url")
+def _fetch_public(
+    url: str,
+    *,
+    method: str = "GET",
+    form: dict[str, str] | None = None,
+    accept: str,
+    content_types: set[str],
+    allow_missing: bool = False,
+) -> str:
     try:
         host, address, target = _validate_url(url)
         robots = _read_robots(host, address)
         if not _robots_allows(robots, USER_AGENT, target):
             raise PlatformUnavailable("robots_disallowed")
+        body = urlencode(form).encode("utf-8") if form is not None else None
+        headers = {
+            "Accept": accept,
+            "Accept-Encoding": "identity",
+            "User-Agent": USER_AGENT,
+        }
+        if body is not None:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
         connection = http.client.HTTPSConnection(host, timeout=REQUEST_TIMEOUT_SECONDS)
         raw_socket = socket.create_connection((address, 443), timeout=REQUEST_TIMEOUT_SECONDS)
         response = None
@@ -323,19 +340,11 @@ def _fetch_public_document(url: str) -> str:
             tls_socket = ssl.create_default_context().wrap_socket(raw_socket, server_hostname=host)
             connection.sock = tls_socket
             tls_socket.settimeout(REQUEST_TIMEOUT_SECONDS)
-            connection.request(
-                "GET",
-                target,
-                headers={
-                    "Accept": "application/xml, text/xml, text/html",
-                    "Accept-Encoding": "identity",
-                    "User-Agent": USER_AGENT,
-                },
-            )
+            connection.request(method, target, body=body, headers=headers)
             response = connection.getresponse()
             if 300 <= response.status < 400:
                 raise PlatformUnavailable("redirect_denied")
-            if response.status in {404, 410} and allowed[0] == "detail":
+            if response.status in {404, 410} and allow_missing:
                 return ""
             if response.status != 200:
                 raise PlatformUnavailable("source_unavailable")
@@ -344,8 +353,7 @@ def _fetch_public_document(url: str) -> str:
             if response.getheader("Content-Encoding", "identity").lower() != "identity":
                 raise PlatformUnavailable("unsupported_content_encoding")
             content_type = response.getheader("Content-Type", "").split(";", 1)[0].strip().lower()
-            accepted = {"text/html"} if allowed[0] == "detail" else {"application/xml", "text/xml"}
-            if content_type not in accepted:
+            if content_type not in content_types:
                 raise PlatformUnavailable("invalid_content_type")
             size = response.getheader("Content-Length")
             if size is not None and (
@@ -390,9 +398,157 @@ def _fetch_public_document(url: str) -> str:
         raise PlatformUnavailable("source_unavailable") from None
 
 
+def _fetch_public_document(url: str) -> str:
+    allowed = _valid_nowcoder_url(url)
+    if allowed is None:
+        raise PlatformUnavailable("unsupported_source_url")
+    return _fetch_public(
+        url,
+        accept="application/xml, text/xml, text/html",
+        content_types={"text/html"} if allowed[0] == "detail" else {"application/xml", "text/xml"},
+        allow_missing=allowed[0] == "detail",
+    )
+
+
+def _fetch_listing_page(fields: dict[str, str]) -> str:
+    return _fetch_public(
+        SQUARE_SEARCH_URL,
+        method="POST",
+        form=fields,
+        accept="application/json",
+        content_types={"application/json"},
+    )
+
+
+def _listing_record(item: object, fetched_at: datetime) -> JobRecord | None:
+    wrapper = item if isinstance(item, dict) else None
+    detail = wrapper.get("data") if wrapper is not None else None
+    if not isinstance(detail, dict):
+        return None
+    job_id = detail.get("id")
+    if type(job_id) is not int or not 1 <= job_id <= 999999999999:
+        # The public square also lists third-party jobs with UUID identifiers and
+        # app-only links. They cannot be saved or traced as Nowcoder postings.
+        return None
+    title = _plain_text(detail.get("jobName"), 120)
+    ext = detail.get("ext")
+    if isinstance(ext, str):
+        try:
+            ext = json.loads(ext)
+        except (json.JSONDecodeError, RecursionError):
+            ext = None
+    if not isinstance(ext, dict):
+        return None
+    requirements = _plain_text(ext.get("requirements"))
+    duties = _plain_text(ext.get("infos"))
+    company = None
+    company_data = detail.get("recommendInternCompany")
+    if isinstance(company_data, dict):
+        company = _plain_text(company_data.get("companyName"), 120)
+    if company is None:
+        user = detail.get("user")
+        identities = user.get("identity") if isinstance(user, dict) else None
+        if isinstance(identities, list) and identities and isinstance(identities[0], dict):
+            company = _plain_text(identities[0].get("companyName"), 120)
+    if not title or not company or not requirements or not duties:
+        return None
+
+    raw_cities = detail.get("jobCityList")
+    if not isinstance(raw_cities, list):
+        raw = _plain_text(detail.get("jobCity"), 240)
+        raw_cities = _CITY_SPLIT_RE.split(raw) if raw else []
+    cities = [_plain_text(city, 120) for city in raw_cities]
+    cities = [city for city in cities if city]
+    if not cities:
+        return None
+    end_ms = detail.get("deliverEnd")
+    try:
+        deliver_end = (
+            datetime.fromtimestamp(end_ms / 1000, UTC)
+            if type(end_ms) is int and end_ms > 0
+            else None
+        )
+    except (OverflowError, OSError, ValueError):
+        return None
+    status = (
+        JobStatus.UNKNOWN
+        if deliver_end is None
+        else (JobStatus.ACTIVE if deliver_end > fetched_at else JobStatus.EXPIRED)
+    )
+    return JobRecord(
+        platform="nowcoder",
+        platform_job_id=job_id,
+        title=title,
+        company=company,
+        city="/".join(cities),
+        salary=_salary(detail),
+        requirements=requirements,
+        duties=duties,
+        career=_plain_text(detail.get("careerJobName"), 120),
+        source_url=DETAIL_URL.format(job_id=job_id),
+        fetched_at=fetched_at.astimezone(UTC),
+        deliver_end=deliver_end,
+        status=status,
+    )
+
+
+def _listing_page(document: str) -> tuple[list[object], int]:
+    try:
+        payload = json.loads(document)
+    except (json.JSONDecodeError, RecursionError):
+        raise PlatformUnavailable("source_unavailable") from None
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if (
+        not isinstance(payload, dict)
+        or payload.get("code") != 0
+        or not isinstance(data, dict)
+        or not isinstance(data.get("datas"), list)
+        or type(data.get("totalPage")) is not int
+        or data["totalPage"] < 0
+    ):
+        raise PlatformUnavailable("source_unavailable")
+    return data["datas"], max(1, data["totalPage"])
+
+
+def _search_variants(query: str) -> list[tuple[str, list[str]]]:
+    directions = [part.strip() for part in re.split(r"[、，,/／;；|｜]", query) if part.strip()][:4]
+    result: list[tuple[str, list[str]]] = []
+    generic = re.compile(r"工程师|开发岗|开发者|方向|岗位|校招|校园招聘|实习生|专家|架构师")
+    for direction in directions:
+        variants = [direction]
+        latin = [
+            token
+            for token in re.findall(r"[a-z0-9+#.]{2,}", direction.casefold())
+            if token not in {"ai"} or len(re.findall(r"[a-z0-9+#.]{2,}", direction.casefold())) == 1
+        ]
+        for token in latin:
+            variants.append(token)
+        core = re.sub(r"[^a-z\u4e00-\u9fff0-9+#.]+", " ", direction.casefold())
+        core = generic.sub(" ", core)
+        cjk = [part for part in core.split() if len(part) >= 2 and not part.isascii()]
+        if cjk:
+            variants.append(cjk[0] if len(cjk) == 1 else max(cjk, key=len))
+        unique = []
+        seen = set()
+        for variant in variants:
+            key = variant.casefold()
+            if key not in seen and len(variant) <= 120:
+                seen.add(key)
+                unique.append(variant)
+        result.append((direction, unique[:3]))
+    return result
+
+
 class NowcoderJobAdapter:
-    def __init__(self, fetcher: Fetcher | None = None, *, concurrency: int | None = None):
+    def __init__(
+        self,
+        fetcher: Fetcher | None = None,
+        *,
+        listing_fetcher: ListingFetcher | None = None,
+        concurrency: int | None = None,
+    ):
         self._fetcher = fetcher
+        self._listing_fetcher = listing_fetcher
         if concurrency is not None and (type(concurrency) is not int or not 1 <= concurrency <= 8):
             raise ValueError("invalid discovery concurrency")
         self._concurrency = concurrency
@@ -411,6 +567,18 @@ class NowcoderJobAdapter:
                     raise PlatformUnavailable() from None
                 if detail:
                     await asyncio.sleep(DETAIL_RETRY_BACKOFF_SECONDS)
+        raise PlatformUnavailable()
+
+    async def _fetch_listing(self, fields: dict[str, str]) -> str:
+        for attempt in range(2):
+            try:
+                if self._listing_fetcher is not None:
+                    return await self._listing_fetcher(fields)
+                return await asyncio.to_thread(_fetch_listing_page, fields)
+            except (PlatformUnavailable, OSError, TimeoutError):
+                if attempt:
+                    raise PlatformUnavailable() from None
+                await asyncio.sleep(DETAIL_RETRY_BACKOFF_SECONDS)
         raise PlatformUnavailable()
 
     async def _job_ids(self) -> list[int]:
@@ -443,6 +611,7 @@ class NowcoderJobAdapter:
         limit: int,
         *,
         progress: Callable[[int, int], None] | None = None,
+        recorded: Callable[[JobRecord], None] | None = None,
         skip_job_ids: set[int] | None = None,
     ) -> DiscoveryBatch:
         if (
@@ -454,17 +623,154 @@ class NowcoderJobAdapter:
             or (city is not None and (not isinstance(city, str) or len(city) > 120))
         ):
             raise ValueError("invalid discovery query")
+        if self._listing_fetcher is not None or self._fetcher is None:
+            return await self._discover_listing(
+                query,
+                city,
+                limit,
+                progress=progress,
+                recorded=recorded,
+                skip_job_ids=skip_job_ids,
+            )
+        return await self._discover_sitemap(
+            query,
+            city,
+            limit,
+            progress=progress,
+            recorded=recorded,
+            skip_job_ids=skip_job_ids,
+        )
+
+    async def _discover_listing(
+        self,
+        query: str,
+        city: str | None,
+        limit: int,
+        *,
+        progress: Callable[[int, int], None] | None,
+        recorded: Callable[[JobRecord], None] | None,
+        skip_job_ids: set[int] | None,
+    ) -> DiscoveryBatch:
+        groups = _search_variants(query)
+        page_size = min(MAX_LISTING_PAGE_SIZE, max(20, limit * 2))
+        city_parts = [
+            part.strip() for part in _CITY_SPLIT_RE.split(city or "") if part.strip()
+        ]
+        request_city = city_parts[0] if len(city_parts) == 1 else ""
+        target_per_group = max(1, (limit + len(groups) - 1) // len(groups))
+        fetched_at = datetime.now(UTC)
+        known = skip_job_ids or set()
+        evaluated: set[int] = set()
+        buckets: list[list[JobRecord]] = [[] for _ in groups]
+        scanned = 0
+        skipped = 0
+        truncated = False
+
+        for group_index, (_direction, variants) in enumerate(groups):
+            bucket = buckets[group_index]
+            for variant in variants:
+                if len(bucket) >= target_per_group:
+                    break
+                found_for_variant = False
+                page = 1
+                total_page = 1
+                while page <= total_page and page <= MAX_LISTING_PAGES:
+                    fields = {
+                        "careerJobId": "",
+                        "jobCity": request_city,
+                        "page": str(page),
+                        "query": variant,
+                        "random": "false",
+                        "recommend": "false",
+                        "recruitType": "1",
+                        "salaryType": "2",
+                        "pageSize": str(page_size),
+                        "requestFrom": "1",
+                        "order": "0",
+                        "pageSource": "5001",
+                    }
+                    items, total_page = _listing_page(await self._fetch_listing(fields))
+                    for item in items:
+                        record = _listing_record(item, fetched_at)
+                        if record is None:
+                            scanned += 1
+                            skipped += 1
+                            if progress is not None:
+                                progress(scanned, skipped)
+                            continue
+                        job_id = record.platform_job_id
+                        if job_id in evaluated or job_id in known:
+                            continue
+                        evaluated.add(job_id)
+                        scanned += 1
+                        if (
+                            record.status is JobStatus.EXPIRED
+                            or not matches_job_search(
+                                record.title, record.career, record.city, query, city
+                            )
+                        ):
+                            skipped += 1
+                        elif len(bucket) < target_per_group:
+                            bucket.append(record)
+                            found_for_variant = True
+                        if progress is not None:
+                            progress(scanned, skipped)
+                        if len(bucket) >= target_per_group:
+                            break
+                    if len(bucket) >= target_per_group:
+                        break
+                    if page == MAX_LISTING_PAGES and total_page > MAX_LISTING_PAGES:
+                        truncated = True
+                    page += 1
+                if found_for_variant:
+                    break
+
+        selected: list[JobRecord] = []
+        selected_ids: set[int] = set()
+        cursor = 0
+        while len(selected) < limit and any(bucket for bucket in buckets):
+            added = False
+            for bucket in buckets:
+                if cursor < len(bucket):
+                    record = bucket[cursor]
+                    if record.platform_job_id not in selected_ids:
+                        selected.append(record)
+                        selected_ids.add(record.platform_job_id)
+                        added = True
+                        if len(selected) >= limit:
+                            break
+            if not added:
+                break
+            cursor += 1
+        for record in selected:
+            if recorded is not None:
+                recorded(record)
+        return DiscoveryBatch(
+            tuple(selected),
+            scanned,
+            skipped,
+            truncated and len(selected) < limit,
+        )
+
+    async def _discover_sitemap(
+        self,
+        query: str,
+        city: str | None,
+        limit: int,
+        *,
+        progress: Callable[[int, int], None] | None,
+        recorded: Callable[[JobRecord], None] | None,
+        skip_job_ids: set[int] | None,
+    ) -> DiscoveryBatch:
         job_ids = await self._job_ids()
         if skip_job_ids:
             job_ids = [job_id for job_id in job_ids if job_id not in skip_job_ids]
         records: list[JobRecord] = []
         scanned = 0
         skipped = 0
+        unavailable: set[int] = set()
         started_at = time.monotonic()
         stop = asyncio.Event()
-        queue: asyncio.Queue[int] = asyncio.Queue()
-        for job_id in job_ids:
-            queue.put_nowait(job_id)
         concurrency = self._concurrency or (DETAIL_CONCURRENCY if self._fetcher is None else 1)
         pace_lock = asyncio.Lock()
         count_lock = asyncio.Lock()
@@ -479,12 +785,12 @@ class NowcoderJobAdapter:
             if wait:
                 await asyncio.sleep(wait)
 
-        async def worker() -> None:
+        async def worker(queue: asyncio.Queue[int], *, retry: bool) -> None:
             nonlocal scanned, skipped
             while not stop.is_set():
                 if (
                     len(records) >= limit
-                    or scanned >= MAX_DETAIL_REQUESTS
+                    or (not retry and scanned >= MAX_DETAIL_REQUESTS)
                     or time.monotonic() - started_at >= MAX_DISCOVERY_SECONDS
                 ):
                     stop.set()
@@ -501,14 +807,19 @@ class NowcoderJobAdapter:
                     html = await self._fetch_with_retry(url, detail=True)
                 except PlatformUnavailable:
                     async with count_lock:
-                        scanned += 1
-                        skipped += 1
+                        if retry:
+                            skipped += 1
+                        else:
+                            scanned += 1
+                            unavailable.add(job_id)
                         if progress is not None:
                             progress(scanned, skipped)
                     continue
                 record = parse_nowcoder_detail(html, job_id)
+                found: JobRecord | None = None
                 async with count_lock:
-                    scanned += 1
+                    if not retry:
+                        scanned += 1
                     if (
                         record is None
                         or record.status is JobStatus.EXPIRED
@@ -521,10 +832,25 @@ class NowcoderJobAdapter:
                         # 岗位名称与职类决定是否相关；JD 正文几乎都会提到 Java 等通用技能，
                         # 不能作为"算法工程师""AI 应用开发"进入 Java 后端结果集的理由。
                         records.append(record)
+                        found = record
                     if progress is not None:
                         progress(scanned, skipped)
+                if found is not None and recorded is not None:
+                    recorded(found)
 
-        await asyncio.gather(*(worker() for _ in range(concurrency)))
+        queue: asyncio.Queue[int] = asyncio.Queue()
+        for job_id in job_ids:
+            queue.put_nowait(job_id)
+        await asyncio.gather(*(worker(queue, retry=False) for _ in range(concurrency)))
+
+        if unavailable and not stop.is_set():
+            retry_ids = [job_id for job_id in job_ids if job_id in unavailable]
+            retry_queue: asyncio.Queue[int] = asyncio.Queue()
+            for job_id in retry_ids:
+                retry_queue.put_nowait(job_id)
+            await asyncio.sleep(DETAIL_RETRY_BACKOFF_SECONDS)
+            await asyncio.gather(*(worker(retry_queue, retry=True) for _ in range(concurrency)))
+
         return DiscoveryBatch(
             tuple(records),
             scanned,

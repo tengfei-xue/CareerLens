@@ -102,7 +102,7 @@ services:
 
   job-discovery-worker:
     <<: *python
-    command: ["celery", "-A", "cr_worker.app:app", "worker", "--queues=cr-job-discovery", "--loglevel=WARNING", "--concurrency=1", "--hostname=cr-job-discovery@%h", "--without-gossip", "--without-mingle"]
+    command: ["celery", "-A", "cr_worker.app:app", "worker", "--queues=cr-job-discovery", "--loglevel=WARNING", "--pool=threads", "--concurrency=4", "--hostname=cr-job-discovery@%h", "--without-gossip", "--without-mingle"]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}

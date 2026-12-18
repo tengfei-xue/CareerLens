@@ -23,6 +23,8 @@ export type HomeOverview = {
 export type HomeSetup = {
   hasProfile: boolean | null;
   hasRoles: boolean | null;
+  /* 岗位数只用于老用户的进度摘要；读不到时为 null，摘要就不冒充一个数字。 */
+  rolesCount?: number | null;
   diagnostics: DiagnosticList | null;
 };
 
@@ -143,6 +145,31 @@ export function homeSteps(input: {
   ];
   const next = steps.findIndex((item) => item.status === "todo");
   return steps.map((item, index) => ({ ...item, current: index === next }));
+}
+
+export type HomeProgressItem = { key: string; label: string; href: string };
+
+export type HomeProgress = { complete: boolean; items: HomeProgressItem[] };
+
+/* 老用户的进度摘要：五步都已有数据时，页头只需要一行字说明"你有什么"，
+   把首屏第一眼让给「今天要做什么」。每一项都来自与流程条同一份数据，
+   读不到的那一项整项省略，不编一个数字出来。 */
+export function homeProgress(input: {
+  setup: HomeSetup | null;
+  overview: HomeOverview | null;
+  schedule: Schedule | null;
+}): HomeProgress {
+  const { setup, overview, schedule } = input;
+  const steps = homeSteps(input);
+  const scheduled = schedule?.items.filter((item) => item.scheduled_date && item.status !== "skipped").length ?? 0;
+  const reports = overview?.results.length ?? 0;
+  const rolesCount = setup?.rolesCount ?? null;
+  const items: HomeProgressItem[] = [];
+  if (setup?.hasProfile) items.push({ key: "profile", label: "背景已建", href: "/profile" });
+  if (rolesCount) items.push({ key: "roles", label: `${rolesCount} 个岗位`, href: "/roles" });
+  if (reports) items.push({ key: "reports", label: `${reports} 份报告`, href: "/results" });
+  if (scheduled) items.push({ key: "practice", label: `${scheduled} 项练习`, href: "/preparation" });
+  return { complete: steps.every((step) => step.status === "done"), items };
 }
 
 export type HomeWeekDay = {

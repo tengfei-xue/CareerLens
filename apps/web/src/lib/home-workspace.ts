@@ -199,7 +199,6 @@ export function homeToday(schedule: Schedule): HomeToday {
 
 export type HomeReport = {
   key: string;
-  taskId: string;
   title: string;
   date: string;
   versions: number;
@@ -222,7 +221,6 @@ export function homeReports(results: OverviewTask[], limit = 3): HomeReport[] {
     const newest = rows.at(-1)!;
     return {
       key: goal,
-      taskId: newest.task_id,
       title: goalSubject(goal),
       date: homeDate(newest.updated_at),
       versions: rows.length,
@@ -246,7 +244,7 @@ export type NextAction = {
 };
 
 /* 只聚焦当前优先级最高的一件事：先处理卡住的准备，再做今天的练习，最后才给引导。
-   关键数据读不到时返回 null——与其猜一个"下一步"，不如让这张卡如实报错并提供重试。 */
+   准备任务或练习安排读不到时返回 null，让这张卡如实报错并提供重试，而不是猜一个"下一步"。 */
 export function nextAction(input: {
   overview: HomeOverview | null;
   schedule: Schedule | null;
@@ -295,7 +293,6 @@ export function nextAction(input: {
     };
   }
   if (!schedule) return null;
-  if (hasProfile === null && hasRoles === null) return null;
   if (hasProfile === false) {
     return {
       kind: "guide",
@@ -346,6 +343,19 @@ export function nextAction(input: {
       more: 0,
     };
   }
+  /* 背景和岗位都没读到时不能断言用户"还没开始"：只请用户自己去核对，不替他们判断进度。 */
+  if (hasProfile === null && hasRoles === null) {
+    return {
+      kind: "guide",
+      tag: null,
+      title: "先核对个人背景和目标岗位",
+      meta: null,
+      note: "这两项的状态暂时读不到。确认它们已经填好，再开始一次准备。",
+      primary: { href: "/profile", label: "查看个人背景" },
+      secondary: { href: "/roles", label: "查看目标岗位" },
+      more: 0,
+    };
+  }
   return {
     kind: "guide",
     tag: null,
@@ -358,12 +368,12 @@ export function nextAction(input: {
   };
 }
 
-/* 完成/跳过先在界面上生效，接口失败时用调用前的快照整体回滚。
-   写回的数据仍满足接口对状态的要求：已完成必须带完成时间，跳过则清空。 */
+/* 完成/跳过/重新打开先在界面上生效，接口失败时用调用前的快照整体回滚。
+   写回的数据仍满足接口对状态的要求：已完成必须带完成时间，跳过和重新打开则清空。 */
 export function withItemStatus(
   schedule: Schedule,
   itemId: string,
-  status: "completed" | "skipped",
+  status: "completed" | "skipped" | "accepted",
 ): Schedule {
   return {
     ...schedule,

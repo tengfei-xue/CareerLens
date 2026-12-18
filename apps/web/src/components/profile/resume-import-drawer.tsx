@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileText, FileUp, ShieldCheck } from "lucide-react";
 import { ProfileApiError, type PersonalProfile } from "../../lib/profile-api";
 import { duplicateEntryIds, mergeResume, parseResume, prefillBasics, summarySupplement, type ResumeEntry, type ResumePreview, type ResumeSection } from "../../lib/resume-import";
-import { decodeDescription } from "../../lib/profile-entry-view";
+import { cleanDescription, decodeDescription } from "../../lib/profile-entry-view";
 import { readableError } from "../../lib/readable-error";
 import SideDrawer from "../ui/overlays";
 import { ErrorNotice } from "../ui/states";
@@ -60,14 +60,24 @@ function StepIndicator({ step }: { step: number }) {
   );
 }
 
-/** 解析出的原始结构提示：有概述就写概述 + N 条要点，否则写自由段落。 */
+/** 解析出的原始结构提示：概述 + 要点 / 分条要点 / 自由段落，以及清洗掉了多少断行与技术栈行。 */
 function structureHint(entry: ResumeEntry): string {
   if (entry.section === "summary") return "职业概况补充";
-  const decoded = decodeDescription(entry.description);
+  if (entry.section === "unassigned") return "待分类，选择保存位置后按内容自动整理";
+  /* 提示按保存时的清洗结果算：用户在这里看到的就是存进去的形态。 */
+  const cleaned = cleanDescription(entry.description, entry.section);
+  const decoded = decodeDescription(cleaned.description);
   const body = decoded.body.length;
-  if (decoded.summary) return `已识别为「概述 + ${body} 条要点」`;
-  if (body >= 2) return `已识别为 ${body} 条要点`;
-  return "识别为自由段落，按原样展示";
+  const shape = decoded.summary
+    ? `已识别为「概述 + ${body} 条要点」`
+    : decoded.format === "bullets"
+      ? `已识别为 ${body} 条要点`
+      : "识别为自由段落，按原样展示";
+  const notes = [
+    cleaned.merged ? `合并 ${cleaned.merged} 处断行` : "",
+    cleaned.stack.length ? `提取 ${cleaned.stack.length} 个技术栈标签` : "",
+  ].filter(Boolean);
+  return notes.length ? `${shape} · ${notes.join(" · ")}` : shape;
 }
 
 export default function ResumeImportDrawer({ base, onClose, onSave, onReload }: {

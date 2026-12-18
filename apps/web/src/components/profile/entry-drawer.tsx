@@ -108,8 +108,8 @@ export default function EntryDrawer({
   return (
     <SideDrawer
       open
+      kicker={meta.label}
       title={existing ? `编辑${meta.label}` : `添加${meta.label}`}
-      caption={<span className="font-medium text-[#0066ff]">{meta.label}</span>}
       onClose={onClose}
       footer={
         <>
@@ -134,6 +134,17 @@ export default function EntryDrawer({
       }
     >
       <div className="grid gap-4">
+        {initial.cleaned && (initial.cleaned.merged || initial.cleaned.stack.length) ? (
+          <p className="m-0 rounded-lg bg-[#f8fafc] px-3 py-2 text-[12px] leading-relaxed text-slate-600 ring-1 ring-slate-900/[0.06]">
+            已自动整理这段经历：
+            {[
+              initial.cleaned.merged ? `合并 ${initial.cleaned.merged} 处断行` : "",
+              initial.cleaned.stack.length ? `把技术栈行提成 ${initial.cleaned.stack.length} 个标签` : "",
+            ].filter(Boolean).join("、")}
+            。正文没有丢字，保存后按整理后的内容生效。
+          </p>
+        ) : null}
+
         <Field label={meta.titleLabel} htmlFor={`${baseId}-title`} required count={draft.title.length} max={ENTRY_LIMITS.title}>
           <input
             id={`${baseId}-title`}
@@ -226,7 +237,8 @@ export default function EntryDrawer({
               </span>
             ))}
             <input
-              className="h-6 min-w-[110px] flex-1 bg-transparent px-1.5 text-[12.5px] text-slate-900 outline-none placeholder:text-slate-400"
+              /* 聚焦样式只留外层容器那一圈 focus-within 蓝环：输入框自己不能再画边框、轮廓或阴影。 */
+              className="h-6 min-w-[110px] flex-1 border-0 bg-transparent px-1.5 text-[12.5px] text-slate-900 shadow-none outline-none placeholder:text-slate-400 focus:border-0 focus:shadow-none focus:ring-0 focus:outline-none"
               maxLength={ENTRY_LIMITS.tag}
               placeholder={draft.tags.length >= ENTRY_LIMITS.tags ? "已达 12 个上限" : "输入后按 Enter…"}
               disabled={draft.tags.length >= ENTRY_LIMITS.tags}
@@ -303,7 +315,7 @@ export default function EntryDrawer({
             count={draft.body.length}
             max={ENTRY_LIMITS.body}
             error={tooLong ? `与概述合计 ${descriptionLength} / ${DESCRIPTION_LIMIT}，已超出后端上限` : undefined}
-            hint="支持与简历原始排版一致的自由段落或分条要点，导入时自动识别，不再强行统一成圆点列表。"
+            hint={draft.format === "paragraph" ? undefined : "每行一条要点，保存后自动按列表展示。"}
           >
             <textarea
               id={`${baseId}-body`}

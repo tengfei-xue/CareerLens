@@ -12,6 +12,7 @@ import { chooseFocusReturnTarget, rememberFocusOpener, type FocusReturnTarget } 
 export default function SideDrawer({
   open,
   title,
+  kicker,
   caption,
   children,
   footer,
@@ -21,6 +22,8 @@ export default function SideDrawer({
 }: {
   open: boolean;
   title: ReactNode;
+  /** 标题上方的小字层级（类型标签），不参与标题的语义层级。 */
+  kicker?: ReactNode;
   caption?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
@@ -72,6 +75,7 @@ export default function SideDrawer({
         >
           <SheetHeader className="flex-row items-start justify-between gap-4 border-b border-line-quiet pr-4 pb-4">
             <div className="min-w-0">
+              {kicker ? <div className="mb-1 text-[11.5px] font-medium tracking-wide text-[#0066ff]">{kicker}</div> : null}
               <SheetTitle {...(labelledBy ? { id: labelledBy } : {})} className="text-16 leading-tight">
                 {title}
               </SheetTitle>

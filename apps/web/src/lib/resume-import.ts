@@ -1,6 +1,6 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import type { PersonalProfile, ProfileEntry } from "./profile-api.ts";
-import { decodeDescription } from "./profile-entry-view.ts";
+import { cleanDescription, decodeDescription } from "./profile-entry-view.ts";
 import { sessionFetch } from "./session-fetch.ts";
 
 export type ResumeSection = "work" | "projects" | "learning" | "summary" | "unassigned";
@@ -80,6 +80,12 @@ export function stripRedundantDescription(
   }).join("\n").trim();
 }
 
+/** 解析结果按它自己的分类清洗（折行合并、技术栈行搬进标签、首段识别成概述），只在保存前做一次。 */
+function cleanedBody(value: ResumeEntry): string {
+  if (value.section !== "work" && value.section !== "projects" && value.section !== "learning") return value.description.trim();
+  return cleanDescription(stripRedundantDescription(value), value.section).description;
+}
+
 /**
  * The saved entry encodes its structure as leading lines of the description
  * (标签 / 学历 / 链接 / 项目描述). A re-imported resume carries the plain body only,
@@ -115,9 +121,10 @@ export function duplicateEntryIds(base: PersonalProfile, entries: ResumeEntry[])
       continue;
     }
     if (value.section === "unassigned") continue;
+    const body = cleanedBody(value);
     if (all.some((entry) => entry.id === value.id ||
         normalizedText(entry.title) === normalizedText(value.title) &&
-        comparableBody(entry.description) === comparableBody(stripRedundantDescription(value)))) ids.add(value.id);
+        comparableBody(entry.description) === comparableBody(body))) ids.add(value.id);
   }
   return ids;
 }
@@ -141,14 +148,15 @@ export function mergeResume(base: PersonalProfile, entries: ResumeEntry[], basic
       content.basics.summary = [content.basics.summary, value.description.trim()].filter(Boolean).join("\n\n");
       if (content.basics.summary.length > 1200) return fail("职业概况合计不能超过 1,200 字，请精简或将内容归入相关经历。");
     } else {
-      if (!value.title.trim() || value.title.length > 160 || value.description.length > 2400 || value.organization.length > 160 || value.period.length > 80) return fail("请核对经历名称和字数限制。");
+      const description = cleanedBody(value);
+      if (!value.title.trim() || value.title.length > 160 || description.length > 2400 || value.organization.length > 160 || value.period.length > 80) return fail("请核对经历名称和字数限制。");
       const list = content[value.section];
       const all = [...content.work, ...content.projects, ...content.learning];
       if (all.some((entry) => entry.id === value.id ||
           normalized(entry.title) === normalized(value.title) &&
-          comparableBody(entry.description) === comparableBody(stripRedundantDescription(value)))) { duplicates++; continue; }
-      const { id, title, organization, period, description } = value;
-      list.push({ id, title: title.trim(), organization: organization.trim(), period: period.trim(), description: description.trim() });
+          comparableBody(entry.description) === comparableBody(description))) { duplicates++; continue; }
+      const { id, title, organization, period } = value;
+      list.push({ id, title: title.trim(), organization: organization.trim(), period: period.trim(), description });
     }
     added++;
   }

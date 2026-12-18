@@ -435,6 +435,8 @@ class ResumeModelPublish(BaseModel):
 
 
 LOCAL_WEB_ORIGIN = "http://127.0.0.1:3000"
+AUTHENTICATION_READ_ATTEMPTS = 2
+AUTHENTICATION_READ_RETRY_DELAY_SECONDS = 0.05
 
 
 def redis_reachable(settings: Settings) -> bool:
@@ -530,6 +532,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             with workspace_session(engine, identity, read_only=True):
                 pass
 
+        async def read_authenticated_identity(request: Request):
+            token = request.cookies.get(session_cookie, "")
+            for attempt in range(AUTHENTICATION_READ_ATTEMPTS):
+                try:
+                    identity = await sessions.get_identity(token)
+                    if identity is None or (candidates and identity not in candidates):
+                        return None
+                    await run_in_threadpool(verify_membership, identity)
+                    return identity
+                except (RedisError, SQLAlchemyError):
+                    if attempt + 1 >= AUTHENTICATION_READ_ATTEMPTS:
+                        raise
+                    logger.warning(
+                        "authentication_read_retry request_id=%s",
+                        request.state.request_id,
+                    )
+                    await asyncio.sleep(AUTHENTICATION_READ_RETRY_DELAY_SECONDS)
+            return None
+
     resume_slots = asyncio.Semaphore(2)
     personal_export_slots = asyncio.Semaphore(1)
     personal_deletion_preview_slots = asyncio.Semaphore(1)
@@ -597,10 +618,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             return error(request, 403, "ORIGIN_REJECTED", "Request origin rejected")
         try:
-            identity = await sessions.get_identity(request.cookies.get(session_cookie, ""))
-            if identity is None or (candidates and identity not in candidates):
+            identity = await read_authenticated_identity(request)
+            if identity is None:
                 return error(request, 401, "LOGIN_REQUIRED", "Login required")
-            await run_in_threadpool(verify_membership, identity)
         except PermissionError:
             return error(request, 403, "ACCESS_DENIED", "No active workspace membership")
         except (RedisError, SQLAlchemyError):

@@ -18,8 +18,8 @@ const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
-  /* 首页是"先看今天要做什么"的工作台：画布换成白色，内容列收窄到阅读宽度，
-     模块之间只靠细线和留白分段（见 WEB-DESIGN-LANGUAGE 2.2）。其余页面不变。 */
+  /* 首页是"先看今天要做什么"的工作台：画布换成首页自己的浅冷灰，内容列放宽到 1200px，
+     模块靠卡片与留白分段。其余页面不变。 */
   const isHome = pathname === "/";
   const [gate, recheckGate] = useWorkspaceGate();
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
@@ -168,12 +168,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu compact />
         </header>
 
-        <main className={cn("flex min-h-screen w-full flex-col outline-none focus:outline-none", isHome ? "bg-paper" : "bg-canvas")} id="workspace-content" tabIndex={-1}>
+        <main className={cn("flex min-h-screen w-full flex-col outline-none focus:outline-none", isHome ? "bg-[#f5f6f8]" : "bg-canvas")} id="workspace-content" tabIndex={-1}>
           <div
             className={cn(
               "mx-auto flex w-full flex-1 flex-col px-(--content-pad) pb-16 pt-10 max-md:px-5 max-md:pb-10 max-md:pt-5",
               isHome
-                ? "max-w-[calc(var(--measure-home)+var(--content-pad)*2)]"
+                ? "max-w-[1200px]"
                 : "max-w-(--content-max)",
             )}
           >

@@ -18,9 +18,9 @@ const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
-  /* 首页是"先看今天要做什么"的工作台：画布换成首页自己的浅冷灰，内容列放宽到 1200px，
-     模块靠卡片与留白分段。其余页面不变。 */
-  const isHome = pathname === "/";
+  /* 首页是"先看今天要做什么"的工作台、我的背景是双栏档案页：这两页画布换成自己的浅冷灰，
+     内容列放宽到 1200px，模块靠卡片与留白分段。其余页面不变。 */
+  const isHome = pathname === "/" || pathname === "/profile";
   const [gate, recheckGate] = useWorkspaceGate();
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);

@@ -3,39 +3,68 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import PageHeader, { Surface, SurfaceHead } from "../../components/ui/page-header";
-import Icon from "../../components/ui/icon";
-import { ErrorNotice, LoadingRegion } from "../../components/ui/states";
-import WorkspaceEmpty from "../../components/ui/workspace-empty";
+import {
+  ArrowUpRight,
+  Briefcase,
+  ChevronDown,
+  ChevronUp,
+  FolderGit2,
+  GraduationCap,
+  History,
+  IdCard,
+  Pencil,
+  Plus,
+  Upload,
+} from "lucide-react";
+import { ErrorNotice, Skeleton } from "../../components/ui/states";
 import { useConfirm } from "../../components/ui/use-confirm";
-import ResumeImportDrawer from "../../components/resume-import-drawer";
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Textarea } from "../../components/ui/shadcn";
-import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, profileDraftSaveHint, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
-import { stripRedundantDescription } from "../../lib/resume-import";
-
+import { Button } from "../../components/ui/shadcn";
+import { BTN_GHOST, BTN_PRIMARY, ICON, SURFACE_CARD, TAB_LIST, tabItemClass } from "../../components/ui/saas-surface";
+import EntryDrawer from "../../components/profile/entry-drawer";
+import BasicsDrawer from "../../components/profile/basics-drawer";
+import ResumeImportDrawer from "../../components/profile/resume-import-drawer";
+import { EMPTY_PROFILE, fetchProfile, fetchProfileChanges, ProfileApiError, saveProfile, type PersonalProfile, type ProfileChange, type ProfileEntry } from "../../lib/profile-api";
+import {
+  entryTimeLabel,
+  externalHref,
+  linkParts,
+  profileCompleteness,
+  toDraft,
+  emptyDraft,
+  viewEntry,
+  type EntryDraft,
+  type EntrySection,
+} from "../../lib/profile-entry-view";
 import { normalizeTaskId } from "../../lib/task-session";
 import { safeReturnPath } from "../../lib/return-path";
 
-type Section = "work" | "projects" | "learning";
-/* existing 标明这个弹窗是编辑已有经历还是新增：新增时没有「原值」可比，
-   不该因为表单刚打开还是空的就被当成「没改动」。 */
-type Editor = { section: Section; entry: ProfileEntry | null; existing: boolean } | { section: "basics" };
+type Filter = "all" | EntrySection;
+type Editor = { section: EntrySection; draft: EntryDraft; existing: boolean } | { section: "basics" } | null;
 type SaveIdentity = { revision: number; payload: string; requestId: string };
-const sections: Array<{ id: Section; label: string }> = [
-  { id: "work", label: "工作经历" },
-  { id: "projects", label: "项目经历" },
-  { id: "learning", label: "教育经历" },
+
+const SECTIONS: Array<{
+  id: EntrySection;
+  label: string;
+  tab: string;
+  add: string;
+  icon: typeof Briefcase;
+  tone: string;
+}> = [
+  { id: "work", label: "工作经历", tab: "工作", add: "添加工作经历", icon: Briefcase, tone: "text-[#0066ff] bg-blue-50 ring-blue-500/10" },
+  { id: "projects", label: "项目经历", tab: "项目", add: "添加项目经历", icon: FolderGit2, tone: "text-indigo-600 bg-indigo-50 ring-indigo-500/10" },
+  { id: "learning", label: "教育经历", tab: "教育", add: "添加教育经历", icon: GraduationCap, tone: "text-emerald-600 bg-emerald-50 ring-emerald-500/10" },
 ];
 
-// 三种经历的同一段内容，用户叫法不同；用统一字段名会让“名称/单位”读起来不知所云。
-const ENTRY_FIELDS: Record<Section, { title: string; organization: string }> = {
-  work: { title: "职位", organization: "公司" },
-  projects: { title: "项目名称", organization: "所属组织" },
-  learning: { title: "专业与学位", organization: "学校" },
-};
+const TABS: Array<{ id: Filter; label: string }> = [
+  { id: "all", label: "全部" },
+  { id: "work", label: "工作" },
+  { id: "projects", label: "项目" },
+  { id: "learning", label: "教育" },
+];
 
-function newEntry(): ProfileEntry {
-  return { id: crypto.randomUUID(), title: "", organization: "", period: "", description: "" };
+function formatDate(value?: string) {
+  if (!value) return "尚未保存";
+  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
 function hasProfileContent(profile: PersonalProfile): boolean {
@@ -44,23 +73,89 @@ function hasProfileContent(profile: PersonalProfile): boolean {
     || profile.work.length || profile.projects.length || profile.learning.length);
 }
 
-function formatDate(value?: string) {
-  if (!value) return "尚未保存";
-  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+function RichText({ text }: { text: string }) {
+  return (
+    <>
+      {linkParts(text).map((part, index) =>
+        part.href ? (
+          <a
+            key={index}
+            href={part.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#0066ff] underline-offset-2 hover:underline"
+          >
+            {part.text}
+          </a>
+        ) : (
+          <span key={index}>{part.text}</span>
+        ),
+      )}
+    </>
+  );
 }
 
-
-function EntryDescription({ text }: { text: string }) {
-  const [expanded, setExpanded] = useState(false);
-  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
-  const long = lines.length > 4 || text.length > 260;
-  const shown = expanded || !long ? lines : lines.slice(0, 3);
+/* 正文里的外链补齐 https:// 后按安全外链打开。 */
+function EntryLink({ value }: { value: string }) {
+  const href = externalHref(value);
+  if (!href) return <span>{value}</span>;
   return (
-    <div className="m-0 mt-1.5 max-w-[78ch] text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
-      {shown.map((line, index) => <p key={index} className={`m-0 ${index > 0 ? "mt-1.5" : ""}`}>{line}</p>)}
-      {long ? (
-        <button type="button" onClick={() => setExpanded(!expanded)} className="mt-1.5 inline-flex min-h-7 cursor-pointer items-center border-0 bg-none p-0 text-12 font-(--weight-control) text-action-text hover:underline">
-          {expanded ? "收起" : "展开全文"}
+    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-[#0066ff] hover:underline">
+      {value}
+      <ArrowUpRight className="size-3" />
+    </a>
+  );
+}
+
+function EntryBody({ entry, section }: { entry: ProfileEntry; section: EntrySection }) {
+  const [expanded, setExpanded] = useState(false);
+  const view = viewEntry(entry, section);
+  if (view.format === "paragraph") {
+    return (
+      <div className="space-y-2">
+        <p className={`m-0 text-[13px] leading-relaxed text-slate-600 [overflow-wrap:anywhere] ${view.canToggle && !expanded ? "line-clamp-3" : ""}`}>
+          <RichText text={view.paragraph} />
+        </p>
+        {view.canToggle ? (
+          <button type="button" onClick={() => setExpanded(!expanded)} className="inline-flex items-center gap-0.5 text-[12px] font-medium text-[#0066ff] hover:text-[#0052cc]">
+            {expanded ? view.expandedLabel : view.collapsedLabel}
+            {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+  const shown = expanded ? view.bullets : view.bullets.slice(0, view.visibleBullets);
+  return (
+    <div className="space-y-2">
+      {view.summary ? (
+        <p className="m-0 text-[13px] leading-relaxed text-slate-600 [overflow-wrap:anywhere]">
+          <span className="font-medium text-slate-700">{view.summaryLabel}：</span>
+          <RichText text={view.summary} />
+        </p>
+      ) : null}
+      {shown.length ? (
+        view.format === "structured" ? (
+          <div className="space-y-1">
+            <div className="text-[11.5px] font-medium tracking-wide text-slate-400">{view.heading}</div>
+            <ul className="m-0 list-disc space-y-1.5 pl-4 text-[13px] leading-relaxed text-slate-600 marker:text-slate-300">
+              {shown.map((bullet, index) => (
+                <li key={index} className="[overflow-wrap:anywhere]"><RichText text={bullet} /></li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <ul className="m-0 list-disc space-y-1.5 pl-4 text-[13px] leading-relaxed text-slate-600 marker:text-slate-300">
+            {shown.map((bullet, index) => (
+              <li key={index} className="[overflow-wrap:anywhere]"><RichText text={bullet} /></li>
+            ))}
+          </ul>
+        )
+      ) : null}
+      {view.canToggle ? (
+        <button type="button" onClick={() => setExpanded(!expanded)} className="inline-flex items-center gap-0.5 text-[12px] font-medium text-[#0066ff] hover:text-[#0052cc]">
+          {expanded ? view.expandedLabel : view.collapsedLabel}
+          {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
         </button>
       ) : null}
     </div>
@@ -88,14 +183,13 @@ export default function ProfilePage({ searchParams }: {
   const [snapshot, setSnapshot] = useState<{ revision: number; content: PersonalProfile; updatedAt?: string } | null>(null);
   const [changes, setChanges] = useState<ProfileChange[]>([]);
   const [draft, setDraft] = useState<PersonalProfile | null>(null);
-  const [section, setSection] = useState<Section>("work");
-  const [editor, setEditor] = useState<Editor | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [editor, setEditor] = useState<Editor>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
-  // “已保存”只在本次确实保存过之后才成立；页面刚打开时只说明内容已载入。
-  const [savedNow, setSavedNow] = useState(false);
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const busy = useRef(false);
   const saveIdentity = useRef<SaveIdentity | null>(null);
@@ -106,7 +200,6 @@ export default function ProfilePage({ searchParams }: {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setSavedNow(false);
     try {
       const result = await fetchProfile();
       const content = result.content ?? EMPTY_PROFILE;
@@ -128,41 +221,17 @@ export default function ProfilePage({ searchParams }: {
   useEffect(() => { void load(); }, [load]);
 
   const dirty = snapshot && draft ? JSON.stringify(snapshot.content) !== JSON.stringify(draft) : false;
-  // 置灰的按钮必须说明原因，否则用户只看到按钮不可点、不知道什么时候能点。
   const importBlockedReason = !draft || loading
     ? "正在读取个人背景，稍候即可导入"
     : saving ? "正在保存个人背景，稍候即可导入"
     : dirty ? "先保存当前修改，再导入简历"
     : undefined;
-  function editEntry(entry: ProfileEntry | null, target: Section = section) {
-    setSection(target);
-    setEditor({ section: target, entry: entry ? { ...entry } : newEntry(), existing: entry !== null });
-  }
 
-  // 弹窗里点「保存」就落库。原实现只写进草稿，用户还得再点一次页面顶部的
-  // 「保存个人背景」，而且按钮名字叫保存却没有保存。
-  async function saveEntry(value: ProfileEntry) {
-    if (!draft) return;
-    const list = draft[section];
-    const exists = list.some((item) => item.id === value.id);
-    const next = { ...draft, [section]: exists ? list.map((item) => item.id === value.id ? value : item) : [value, ...list] };
-    setDraft(next);
-    setEditor(null);
-    await persist(next);
+  function openNew(section: EntrySection) {
+    setEditor({ section, draft: emptyDraft(crypto.randomUUID(), section), existing: false });
   }
-
-  async function removeEntry(entry: ProfileEntry, target: Section = section) {
-    if (!draft) return;
-    const confirmed = await confirm({
-      title: `删除「${entry.title || "这条经历"}」？`,
-      description: "删除后无法恢复。",
-      confirmLabel: "删除",
-      danger: true,
-    });
-    if (!confirmed) return;
-    const next = { ...draft, [target]: draft[target].filter((item) => item.id !== entry.id) };
-    setDraft(next);
-    await persist(next);
+  function openEdit(entry: ProfileEntry, section: EntrySection) {
+    setEditor({ section, draft: toDraft(entry, section), existing: true });
   }
 
   async function persist(content = draft, bubbleError = false) {
@@ -183,7 +252,6 @@ export default function ProfilePage({ searchParams }: {
       snapshotRef.current = { revision: result.revision, content: savedContent, updatedAt: result.created_at };
       setSnapshot(snapshotRef.current);
       setDraft(structuredClone(savedContent));
-      setSavedNow(true);
       try {
         setChanges(await fetchProfileChanges());
       } catch {
@@ -205,6 +273,16 @@ export default function ProfilePage({ searchParams }: {
     }
   }
 
+  async function saveEntry(value: ProfileEntry, section: EntrySection) {
+    if (!draft) return;
+    const list = draft[section];
+    const exists = list.some((item) => item.id === value.id);
+    const next = { ...draft, [section]: exists ? list.map((item) => item.id === value.id ? value : item) : [value, ...list] };
+    setDraft(next);
+    setEditor(null);
+    await persist(next);
+  }
+
   async function saveBasics(value: PersonalProfile["basics"]) {
     if (!draft) return;
     const next = { ...draft, basics: value };
@@ -213,181 +291,356 @@ export default function ProfilePage({ searchParams }: {
     await persist(next);
   }
 
-  return (
-    <div className="flex max-w-[1240px] flex-1 flex-col">
-      <PageHeader
-        eyebrow={returnHref ? <Link href={returnHref} onNavigate={(event) => {
-          if (!dirty) return;
-          /* 导航必须当场拦下，再问用户；先放行再弹窗会让未保存的修改直接丢失。 */
-          event.preventDefault();
-          void (async () => {
-            if (await confirm({
-              title: "放弃未保存的个人背景修改？",
-              description: "当前修改还没有保存，返回后会丢失。",
-              confirmLabel: "放弃修改并返回",
-              danger: true,
-            })) router.push(returnHref);
-          })();
-        }}>{returnLabel}</Link> : null}
-        title="我的背景"
-        note="系统对照岗位要求时引用的经历都在这里；先补齐基本信息，再补充工作、项目或教育经历。"
-        actions={<>
-          {saving || dirty || savedNow ? <span className={"text-12 max-md:whitespace-normal " + (dirty ? "text-warning" : "text-ink-muted")} role="status">{saving ? "正在保存…" : dirty ? "有尚未保存的修改" : "已保存"}</span> : null}
-          <Button variant="secondary" type="button" disabled={!draft || loading || saving || !!dirty} title={importBlockedReason} onClick={() => setImporting(true)}>
-            <Icon name="download" size={16} /> 导入简历
-          </Button>
-          {dirty
-            ? <Button type="button" onClick={() => void persist()} disabled={saving || loading}>{saving ? "正在保存…" : "保存个人背景"}</Button>
-            : null}
-        </>}
-      />
+  async function removeEntry(entry: ProfileEntry, section: EntrySection) {
+    if (!draft) return;
+    const confirmed = await confirm({
+      title: `删除「${entry.title || "这条经历"}」？`,
+      description: "删除后无法恢复；已生成的准备报告会保留当时的快照，但后续新的岗位匹配与准备任务将不再引用这段经历，也不再作为准备报告依据。",
+      confirmLabel: "确认删除",
+      cancelLabel: "取消",
+      danger: true,
+    });
+    if (!confirmed) return;
+    const next = { ...draft, [section]: draft[section].filter((item) => item.id !== entry.id) };
+    setDraft(next);
+    await persist(next);
+  }
 
-      {error ? <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => void (async () => {
-        if (dirty && !(await confirm({
-          title: "重新载入个人背景？",
-          description: "当前未保存的修改会被放弃。",
-          confirmLabel: "放弃修改并重新载入",
-        }))) return;
-        void load();
-      })()}>重新载入</Button>}>{error}</ErrorNotice> : null}
-      <fieldset className="m-0 grid min-w-0 items-start gap-x-12 gap-y-8 border-0 p-0 pt-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="flex min-w-0 flex-col gap-6">
-          {/* 空态给一条明确的下一步：先写求职方向，再补一段经历。
-              原来的橙色提示条只陈述缺什么，没有说该点哪里。 */}
-          {draft && !hasProfileContent(draft) ? <WorkspaceEmpty
-            title="先写明求职方向，再补一段经历"
-            description="系统靠这两项判断你想做什么岗位、你的经历能对上哪些岗位要求。写完这一页，岗位推荐和岗位匹配才有依据。"
-            action={<Button type="button" onClick={() => setEditor({ section: "basics" })}>填写基本信息</Button>}
-            secondary={<Button variant="secondary" type="button" onClick={() => setImporting(true)}>导入简历自动填写</Button>}
-            preview={[
-              { title: "求职方向", detail: "想做的岗位方向，例如「前端工程师」。" },
-              { title: "一段经历", detail: "工作或项目经历均可，写清做了什么、解决了什么问题。" },
-            ]}
-          /> : null}
-          {loading ? <Surface labelledBy="profile-experiences"><LoadingRegion label="正在读取个人背景…" /></Surface> : null}
-          {!loading && !error ? <Surface labelledBy="profile-experiences" className="flex min-w-0 flex-col">
-            {/* 这一个标题原先是 sr-only：屏读能听到「工作、项目与教育经历」这一层，
-                视觉上却直接看到三个同字号的子标题，没有「这三块是一组」的信号。
-                字号体系是 13/16/18/22/30 五档，类名与实际字号不是一一对应（text-16/17/18 都是 18px），
-                所以这里按实际档位选：22 / 18 / 16 三层递减。 */}
-            <h2 id="profile-experiences" className="m-0 pb-4 text-ink text-20 font-(--weight-section) leading-[1.3] tracking-[-0.012em]">工作、项目与教育经历</h2>
-            <div className="flex min-w-0 flex-col">
-              {sections.map((group) => {
-                const list = draft?.[group.id] ?? [];
-                return <section key={group.id} className="min-w-0 border-t border-line-quiet pt-4 first:border-t-0 first:pt-0" aria-labelledby={`profile-${group.id}`}>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                    <h3 className="m-0 text-ink text-16 font-(--weight-section) leading-[1.35] tracking-[-0.012em]" id={`profile-${group.id}`}>{group.label}</h3>
-                    <Button variant="quiet" size="sm" type="button" onClick={() => editEntry(null, group.id)} disabled={!draft}><Icon name="plus" size={14} /> 添加{group.label}</Button>
-                  </div>
-                  {list.length === 0
-                    ? <p className="m-0 mt-2 text-13 leading-[1.65] text-ink-muted">还没有{group.label}。</p>
-                    : <div className="flex min-w-0 flex-col">{list.map((item) => {
-                      const body = stripRedundantDescription(item);
-                      return <article className="group min-w-0 border-b border-line-quiet py-4 last:border-b-0" key={item.id}>
-                      <div className="flex min-w-0 items-baseline justify-between gap-4">
-                        <div className="min-w-0">
-                          <h4 className="m-0 text-ink [overflow-wrap:anywhere] text-14 font-(--weight-section) leading-[1.4]">{item.title || "未命名经历"}</h4>
-                          <p className="mt-0.5 mb-0 text-12 text-ink-muted [overflow-wrap:anywhere]">{[item.organization, item.period].filter(Boolean).join(" · ") || "尚未补充单位或时间"}</p>
-                        </div>
-                        <div className="flex flex-none items-center gap-1">
-                          {/* 灰色无边框的文字和旁边的说明文字长得一样，看不出能点。
-                              可点元素统一用蓝色文字，层级靠字号和边框区分。 */}
-                          <Button variant="link" size="sm" type="button" onClick={() => editEntry(item, group.id)}>编辑</Button>
-                          <Button variant="quiet" size="sm" type="button" className="text-danger hover:bg-danger-tint hover:text-danger" onClick={() => removeEntry(item, group.id)}>删除</Button>
-                        </div>
-                      </div>
-                      {body ? <EntryDescription text={body} /> : null}
-                    </article>;})}</div>}
-                </section>;
-              })}
-            </div>
-          </Surface> : null}
+  const profile = draft ?? EMPTY_PROFILE;
+  const completeness = profileCompleteness(profile);
+  const visibleSections = filter === "all" ? SECTIONS : SECTIONS.filter((section) => section.id === filter);
+
+  return (
+    <div className="flex w-full flex-1 flex-col">
+      {/* 顶部：标题 + 副标题 + 筛选 Tab + 主操作 */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <h1 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.025em] text-slate-900 sm:text-[24px]">
+            我的背景
+          </h1>
+          <p className="m-0 mt-1 text-[13px] text-slate-500">
+            个人履历与求职意向档案。系统对照岗位要求、生成准备报告时会引用这里的履历；修改后作用于后续新任务。
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto">
+          {returnHref ? (
+            <Link
+              href={returnHref}
+              className="text-[12.5px] font-medium text-slate-500 no-underline transition-colors hover:text-[#0066ff]"
+              onClick={(event) => {
+                if (!dirty) return;
+                /* 导航必须当场拦下，再问用户；先放行再弹窗会让未保存的修改直接丢失。 */
+                event.preventDefault();
+                void (async () => {
+                  if (await confirm({
+                    title: "放弃未保存的个人背景修改？",
+                    description: "当前修改还没有保存，返回后会丢失。",
+                    confirmLabel: "放弃修改并返回",
+                    danger: true,
+                  })) router.push(returnHref);
+                })();
+              }}
+            >
+              {returnLabel}
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            disabled={!draft || loading || saving || !!dirty}
+            title={importBlockedReason}
+            onClick={() => setImporting(true)}
+            className={`${BTN_PRIMARY} h-8 px-3.5 text-[12.5px] font-medium`}
+          >
+            <Upload className="size-3.5" />
+            导入简历
+          </button>
+        </div>
       </div>
 
-      <aside className="flex min-w-0 flex-col xl:sticky xl:top-6">
-        <Surface labelledBy="profile-basics-heading">
-          <SurfaceHead id="profile-basics-heading" title="基本信息" action={
-            <Button variant="secondary" size="sm" type="button" onClick={() => setEditor({ section: "basics" })} disabled={!draft}>编辑</Button>
-          } />
-          <dl className="m-0 grid grid-cols-[64px_minmax(0,1fr)] gap-x-4 gap-y-2.5">
-            <dt className="text-12 text-ink-muted">所在城市</dt>
-            <dd className="m-0 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.city || "尚未填写"}</dd>
-            <dt className="text-12 text-ink-muted">求职方向</dt>
-            <dd className="m-0 text-13 leading-[1.5] text-ink [overflow-wrap:anywhere]">{draft?.basics.target || "尚未填写"}</dd>
-            <dt className="text-12 text-ink-muted">职业概况</dt>
-            <dd className="m-0 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
-              {draft?.basics.summary
-                ? draft.basics.summary.length > 220
-                  ? <details className="disclosure">
-                    <summary>展开完整内容</summary>
-                    <p className="m-0 mt-1.5 whitespace-pre-line">{draft.basics.summary}</p>
-                  </details>
-                  : <p className="m-0 whitespace-pre-line">{draft.basics.summary}</p>
-                : "尚未填写"}
-            </dd>
-          </dl>
-          {changes.length ? <details className="disclosure mt-4">
-            <summary>最近更新 · {changes.length} 次</summary>
-            <ol className="m-0 mt-2 grid list-none gap-0 p-0">
-              {changes.slice(0, 4).map((change) => (
-                <li key={change.revision} className="flex min-w-0 items-baseline gap-4 border-b border-line-quiet py-2 last:border-b-0">
-                  <span className="min-w-0 flex-1 text-12 leading-[1.5] text-ink-secondary [overflow-wrap:anywhere]">{change.revision === 1 ? "创建个人背景" : `更新了${change.changed_sections.map((name) => name === "学习经历" ? "教育经历" : name).join("、") || "个人背景"}`}</span>
-                  <time className="flex-none text-11 text-ink-muted tabular-nums" dateTime={change.created_at}>{formatDate(change.created_at)}</time>
-                </li>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className={TAB_LIST} role="tablist" aria-label="筛选经历类型">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.id}
+              onClick={() => setFilter(tab.id)}
+              className={tabItemClass(filter === tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-[12px] text-slate-400" role="status">
+          {saving ? "正在保存…" : dirty ? "有尚未保存的修改" : ""}
+        </span>
+      </div>
+
+      {error ? (
+        <ErrorNotice actions={<Button variant="quiet" size="sm" type="button" onClick={() => void load()}>重新载入</Button>}>
+          {error}
+        </ErrorNotice>
+      ) : null}
+
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        {/* 左栏：经历列表 */}
+        <div className="min-w-0 space-y-4 lg:col-span-8">
+          {loading ? (
+            <section className={`${SURFACE_CARD} p-5`} aria-busy="true" aria-label="正在读取个人背景">
+              <Skeleton className="h-4 w-32" />
+              <div className="mt-4 space-y-3">
+                <Skeleton className="h-3.5 w-[52%]" />
+                <Skeleton className="h-3 w-[78%]" />
+                <Skeleton className="h-3 w-[64%]" />
+              </div>
+            </section>
+          ) : null}
+
+          {!loading && draft && !hasProfileContent(draft) ? (
+            <section className={`${SURFACE_CARD} p-6`}>
+              <h2 className="m-0 text-[15px] font-semibold text-slate-900">先写明求职方向，再补一段经历</h2>
+              <p className="m-0 mt-2 max-w-[56ch] text-[13px] leading-relaxed text-slate-600">
+                系统靠这两项判断你想做什么岗位、你的经历能对上哪些岗位要求。写完这一页，岗位推荐和岗位匹配才有依据。
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setEditor({ section: "basics" })} className={`${BTN_PRIMARY} h-8 px-3.5 text-[12.5px] font-medium`}>
+                  填写基本信息
+                </button>
+                <button type="button" onClick={() => openNew("work")} className={`${BTN_GHOST} h-8 px-3.5 text-[12.5px] font-medium`}>
+                  添加一段经历
+                </button>
+              </div>
+            </section>
+          ) : null}
+
+          {!loading && draft ? visibleSections.map((section) => {
+            const Icon = section.icon;
+            const list = profile[section.id];
+            return (
+              <section key={section.id} className={`${SURFACE_CARD} overflow-hidden`} aria-labelledby={`profile-${section.id}`}>
+                <div className="flex items-center justify-between gap-3 border-b border-slate-900/[0.06] px-5 py-3.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className={`grid size-7 shrink-0 place-items-center rounded-lg ring-1 ${section.tone}`}>
+                      <Icon className="size-3.5" />
+                    </div>
+                    <h2 id={`profile-${section.id}`} className="m-0 text-[14px] font-semibold text-slate-900">{section.label}</h2>
+                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 tabular-nums">{list.length}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openNew(section.id)}
+                    className="inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[12px] font-medium text-[#0066ff] transition-colors hover:bg-blue-50/80"
+                  >
+                    <Plus className="size-3.5" />
+                    {section.add}
+                  </button>
+                </div>
+                {list.length === 0 ? (
+                  <div className="px-5 py-8 text-center">
+                    <p className="m-0 text-[13px] text-slate-400">暂无{section.label}</p>
+                    <button type="button" onClick={() => openNew(section.id)} className="mt-2.5 text-[12.5px] font-medium text-[#0066ff] hover:underline">
+                      + {section.add}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-900/[0.06]">
+                    {list.map((entry) => {
+                      const view = viewEntry(entry, section.id);
+                      const time = entryTimeLabel(entry);
+                      return (
+                        <article key={entry.id} className="space-y-2.5 p-5 transition-colors duration-150 hover:bg-[#fafbfc]">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="min-w-0">
+                              <h3 className="m-0 text-[14.5px] leading-snug font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                                {entry.title || "未命名经历"}
+                              </h3>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-slate-500 tabular-nums">
+                                <span className="[overflow-wrap:anywhere]">{entry.organization || (section.id === "projects" ? "个人独立项目" : "未填写单位")}</span>
+                                {section.id === "learning" && view.degree ? (
+                                  <>
+                                    <span className="text-slate-300">·</span>
+                                    <span>{view.degree}</span>
+                                  </>
+                                ) : null}
+                                {time ? (
+                                  <>
+                                    <span className="text-slate-300">·</span>
+                                    <span>{time}</span>
+                                  </>
+                                ) : null}
+                                {view.link ? (
+                                  <>
+                                    <span className="text-slate-300">·</span>
+                                    <EntryLink value={view.link} />
+                                  </>
+                                ) : null}
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => openEdit(entry, section.id)}
+                                className="h-7 rounded-md px-2.5 text-[12px] font-medium text-slate-600 transition-colors hover:bg-blue-50/70 hover:text-[#0066ff]"
+                              >
+                                编辑
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void removeEntry(entry, section.id)}
+                                className="h-7 rounded-md px-2.5 text-[12px] font-medium text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                              >
+                                删除
+                              </button>
+                            </div>
+                          </div>
+
+                          {view.tags.length ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {view.tags.map((tag) => (
+                                <span key={tag} className="rounded-md bg-slate-100/90 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-900/[0.04]">
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+
+                          {entry.description.trim() ? <EntryBody entry={entry} section={section.id} /> : null}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          }) : null}
+        </div>
+
+        {/* 右栏：Sticky 侧栏 */}
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-[72px] lg:col-span-4">
+          <section className={`${SURFACE_CARD} overflow-hidden`} aria-labelledby="profile-basics-heading">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-900/[0.06] px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <IdCard className={`${ICON} text-slate-500`} />
+                <h2 id="profile-basics-heading" className="m-0 text-[14px] font-semibold tracking-tight text-slate-900">基本信息</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditor({ section: "basics" })}
+                disabled={!draft}
+                className={`${BTN_GHOST} h-7 rounded-md px-2.5 text-[12px] font-medium text-slate-700`}
+              >
+                <Pencil className="size-3 text-slate-500" />
+                编辑
+              </button>
+            </div>
+            <div className="space-y-4 p-5">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg bg-[#f8fafc] p-2.5 ring-1 ring-slate-900/[0.05]">
+                  <div className="text-[11px] text-slate-400">所在城市</div>
+                  <div className="mt-0.5 text-[13.5px] font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                    {loading ? "…" : profile.basics.city || "尚未填写"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-[#f8fafc] p-2.5 ring-1 ring-slate-900/[0.05]">
+                  <div className="text-[11px] text-slate-400">求职方向</div>
+                  <div className="mt-0.5 truncate text-[13px] font-semibold text-slate-900" title={profile.basics.target}>
+                    {loading ? "…" : profile.basics.target || "尚未填写"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11.5px] font-medium text-slate-500">职业概况</span>
+                  {profile.basics.summary.length > 90 ? (
+                    <button
+                      type="button"
+                      onClick={() => setSummaryExpanded(!summaryExpanded)}
+                      className="text-[11.5px] font-medium text-[#0066ff] hover:text-[#0052cc]"
+                    >
+                      {summaryExpanded ? "收起" : "展开全文"}
+                    </button>
+                  ) : null}
+                </div>
+                <p className={`m-0 text-[12.5px] leading-relaxed text-slate-600 [overflow-wrap:anywhere] ${summaryExpanded ? "whitespace-pre-line" : "line-clamp-3"}`}>
+                  {loading ? "…" : profile.basics.summary || "尚未填写"}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-slate-900/[0.06] pt-3 text-[11.5px] text-slate-400">
+                <span className="inline-flex items-center gap-1">
+                  <History className="size-3" />
+                  {snapshot?.updatedAt ? `创建于 ${formatDate(snapshot.updatedAt)}` : "尚未保存"}
+                </span>
+                <span className="font-medium text-slate-500 tabular-nums">{changes.length} 次记录</span>
+              </div>
+            </div>
+          </section>
+
+          <section className={`${SURFACE_CARD} space-y-3 p-5`} aria-labelledby="profile-completeness">
+            <div className="flex items-center justify-between">
+              <h2 id="profile-completeness" className="m-0 text-[13px] font-semibold text-slate-900">档案完整度</h2>
+              <span
+                className={`text-[12px] font-semibold tabular-nums ${
+                  completeness.percent >= 100 ? "text-emerald-600" : completeness.percent >= 60 ? "text-[#0066ff]" : "text-amber-600"
+                }`}
+              >
+                {loading ? "…" : `${completeness.percent}%`}
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={completeness.percent} aria-valuemin={0} aria-valuemax={100} aria-label="档案完整度">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  completeness.percent >= 100 ? "bg-emerald-500" : completeness.percent >= 60 ? "bg-[#0066ff]" : "bg-amber-500"
+                }`}
+                style={{ width: `${completeness.percent}%` }}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+              {SECTIONS.map((section) => (
+                <div key={section.id} className="rounded-lg bg-[#f8fafc] p-2 ring-1 ring-slate-900/[0.04]">
+                  <div className="text-[14px] font-semibold text-slate-900 tabular-nums">{loading ? "…" : profile[section.id].length}</div>
+                  <div className="text-[11px] text-slate-500">{section.tab}</div>
+                </div>
               ))}
-            </ol>
-          </details> : null}
-        </Surface>
-      </aside>
-      </fieldset>
-      {editor ? <ProfileEditor editor={editor} onClose={() => setEditor(null)} onSaveEntry={saveEntry} onSaveBasics={saveBasics} basics={draft?.basics ?? EMPTY_PROFILE.basics} /> : null}
-      {importing && snapshot ? <ResumeImportDrawer base={snapshot.content} onClose={() => setImporting(false)} onSave={async (value) => { await persist(value, true); }} onReload={async () => {
-        const current = await fetchProfile();
-        const content = current.content ?? EMPTY_PROFILE;
-        setSnapshot({ revision: current.revision, content, updatedAt: current.created_at });
-        setDraft(structuredClone(content));
-      }} /> : null}
+            </div>
+            {completeness.parts.some((part) => !part.done) ? (
+              <p className="m-0 text-[11.5px] leading-relaxed text-slate-400">
+                还缺：{completeness.parts.filter((part) => !part.done).map((part) => part.label).join("、")}
+              </p>
+            ) : null}
+          </section>
+        </aside>
+      </div>
+
+      {editor?.section === "basics" ? (
+        <BasicsDrawer basics={profile.basics} onClose={() => setEditor(null)} onSave={(value) => void saveBasics(value)} />
+      ) : null}
+      {editor && editor.section !== "basics" ? (
+        <EntryDrawer
+          section={editor.section}
+          initial={editor.draft}
+          existing={editor.existing}
+          onClose={() => setEditor(null)}
+          onSave={(value) => void saveEntry(value, editor.section)}
+        />
+      ) : null}
+      {importing && snapshot ? (
+        <ResumeImportDrawer
+          base={snapshot.content}
+          onClose={() => setImporting(false)}
+          onSave={async (value) => { await persist(value, true); }}
+          onReload={async () => {
+            const current = await fetchProfile();
+            const content = current.content ?? EMPTY_PROFILE;
+            snapshotRef.current = { revision: current.revision, content, updatedAt: current.created_at };
+            setSnapshot(snapshotRef.current);
+            setDraft(structuredClone(content));
+          }}
+        />
+      ) : null}
       {confirmDialog}
     </div>
   );
-}
-
-function ProfileEditor({ editor, basics, onClose, onSaveEntry, onSaveBasics }: {
-  editor: Editor; basics: PersonalProfile["basics"]; onClose: () => void;
-  onSaveEntry: (entry: ProfileEntry) => void; onSaveBasics: (basics: PersonalProfile["basics"]) => void;
-}) {
-  const [entry, setEntry] = useState<ProfileEntry | null>(editor.section === "basics" ? null : { ...editor.entry! });
-  const [basicDraft, setBasicDraft] = useState(basics);
-  const isBasics = editor.section === "basics";
-  const fields = ENTRY_FIELDS[editor.section === "basics" ? "work" : editor.section];
-  const FIELD = "grid min-w-0 gap-1 text-13 text-ink-secondary";
-  /* 新增经历时没有「原值」可比：刚打开的空白表单不能被当成「没改动」，
-     否则用户连必填提示都看不到。 */
-  const saveHint = isBasics ? profileDraftSaveHint(basics, basicDraft) : profileDraftSaveHint(editor.existing ? editor.entry : null, entry);
-  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="max-w-[560px] max-h-[min(760px,calc(100vh-40px))] overflow-auto gap-0 p-0 max-md:top-auto max-md:bottom-0 max-md:max-h-[88vh] max-md:translate-y-0 max-md:rounded-b-none">
-      <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-line-quiet px-5 py-4">
-        <div>
-          <p className="m-0 mb-1 text-12 text-ink-secondary [overflow-wrap:anywhere]">个人背景</p>
-          <DialogTitle>{isBasics ? "编辑基本信息" : entry?.title ? "编辑经历" : "添加经历"}</DialogTitle>
-        </div>
-      </DialogHeader>
-      {isBasics ? <div className="grid gap-4 p-5">
-        <label className={FIELD}>所在城市<Input autoFocus maxLength={80} value={basicDraft.city} onChange={(event) => setBasicDraft({ ...basicDraft, city: event.target.value })} /></label>
-        <label className={FIELD}>求职方向<Input maxLength={160} value={basicDraft.target} onChange={(event) => setBasicDraft({ ...basicDraft, target: event.target.value })} /></label>
-        <label className={FIELD}>职业概况<Textarea className="min-h-[100px]" rows={4} maxLength={1200} value={basicDraft.summary} onChange={(event) => setBasicDraft({ ...basicDraft, summary: event.target.value })} /></label>
-      </div> : <div className="grid gap-4 p-5">
-        <label className={FIELD}>{fields.title}<Input autoFocus maxLength={160} required value={entry?.title ?? ""} onChange={(event) => setEntry({ ...entry!, title: event.target.value })} /></label>
-        <label className={FIELD}>{fields.organization}<Input maxLength={160} value={entry?.organization ?? ""} onChange={(event) => setEntry({ ...entry!, organization: event.target.value })} /></label>
-        <label className={FIELD}>时间<Input maxLength={80} placeholder="例如：2022.06 – 2024.03" value={entry?.period ?? ""} onChange={(event) => setEntry({ ...entry!, period: event.target.value })} /></label>
-        <label className={FIELD}>经历描述<Textarea className="min-h-[120px]" rows={5} maxLength={2400} value={entry?.description ?? ""} onChange={(event) => setEntry({ ...entry!, description: event.target.value })} /></label>
-      </div>}
-      <DialogFooter className="border-t border-line-quiet px-5 py-3">
-        <Button variant="secondary" type="button" onClick={onClose}>取消</Button>
-        {/* 灰按钮必须紧挨着说明原因，放在表单末尾等于让用户回去找。 */}
-        {saveHint ? <span className="text-12 text-ink-secondary">{saveHint}</span> : null}
-        <Button type="button" disabled={(!isBasics && !entry?.title.trim()) || Boolean(saveHint)} onClick={() => isBasics ? onSaveBasics(basicDraft) : entry?.title.trim() ? onSaveEntry(entry) : undefined}>{isBasics ? "完成" : "保存经历"}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>;
 }

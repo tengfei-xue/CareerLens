@@ -1,5 +1,6 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import type { PersonalProfile, ProfileEntry } from "./profile-api.ts";
+import { decodeDescription } from "./profile-entry-view.ts";
 import { sessionFetch } from "./session-fetch.ts";
 
 export type ResumeSection = "work" | "projects" | "learning" | "summary" | "unassigned";
@@ -79,6 +80,18 @@ export function stripRedundantDescription(
   }).join("\n").trim();
 }
 
+/**
+ * The saved entry encodes its structure as leading lines of the description
+ * (标签 / 学历 / 链接 / 项目描述). A re-imported resume carries the plain body only,
+ * so comparing raw descriptions would never match and the same experience would
+ * stack a second copy. Compare the decoded body instead.
+ */
+function comparableBody(description: string): string {
+  const decoded = decodeDescription(description);
+  return [decoded.summary, ...decoded.body].filter(Boolean).join("\n")
+    .normalize("NFC").trim().replace(/\s+/g, " ").replace(/^[-•·*▪]\s*/gm, "");
+}
+
 export function prefillBasics(base: PersonalProfile["basics"], parsed: Pick<PersonalProfile["basics"], "city" | "target" | "summary">): PersonalProfile["basics"] {
   return { ...base, city: base.city || parsed.city, target: base.target || parsed.target, summary: base.summary || parsed.summary };
 }
@@ -89,13 +102,33 @@ export function summarySupplement(entries: ResumeEntry[], base: PersonalProfile[
   if (normalized(base.summary).includes(normalized(parsedSummary))) return entries;
   return [...entries, { id: "resume-summary", title: "职业概况", organization: "", period: "", description: parsedSummary, section: "summary", selected: true }];
 }
+const normalizedText = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ");
+
+/** 逐段判断解析结果是否已经在背景里：用于预览里给每段标「将新增 / 已存在 · 保存时跳过」。
+    判定口径与 mergeResume 完全一致，只是把未勾选的段落也一起算进去。 */
+export function duplicateEntryIds(base: PersonalProfile, entries: ResumeEntry[]): Set<string> {
+  const all = [...base.work, ...base.projects, ...base.learning];
+  const ids = new Set<string>();
+  for (const value of entries) {
+    if (value.section === "summary") {
+      if (normalizedText(base.basics.summary).includes(normalizedText(value.description))) ids.add(value.id);
+      continue;
+    }
+    if (value.section === "unassigned") continue;
+    if (all.some((entry) => entry.id === value.id ||
+        normalizedText(entry.title) === normalizedText(value.title) &&
+        comparableBody(entry.description) === comparableBody(stripRedundantDescription(value)))) ids.add(value.id);
+  }
+  return ids;
+}
+
 export function mergeResume(base: PersonalProfile, entries: ResumeEntry[], basics: PersonalProfile["basics"]): ResumeMerge {
   const content = structuredClone(base);
   const chosen = entries.filter((entry) => entry.selected);
   let added = 0;
   let duplicates = 0;
   const fail = (error: string): ResumeMerge => ({ content, added, duplicates, error });
-  const normalized = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ");
+  const normalized = normalizedText;
   for (const [field, limit] of [["city", 80], ["target", 160], ["summary", 1200]] as const) {
     if (basics[field].length > limit) return fail("基本信息超出字数限制，请精简后确认。");
   }
@@ -113,7 +146,7 @@ export function mergeResume(base: PersonalProfile, entries: ResumeEntry[], basic
       const all = [...content.work, ...content.projects, ...content.learning];
       if (all.some((entry) => entry.id === value.id ||
           normalized(entry.title) === normalized(value.title) &&
-          normalized(stripRedundantDescription(entry)) === normalized(stripRedundantDescription(value)))) { duplicates++; continue; }
+          comparableBody(entry.description) === comparableBody(stripRedundantDescription(value)))) { duplicates++; continue; }
       const { id, title, organization, period, description } = value;
       list.push({ id, title: title.trim(), organization: organization.trim(), period: period.trim(), description: description.trim() });
     }

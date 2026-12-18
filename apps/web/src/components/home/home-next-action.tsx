@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "../ui/shadcn";
-import { Skeleton } from "../ui/states";
+import { ErrorNotice, Skeleton } from "../ui/states";
 import type { NextAction } from "../../lib/home-workspace";
 
 /* 「下一步」只聚焦当前优先级最高的一件事。数据读不到时如实显示读取失败，
@@ -73,17 +73,15 @@ export default function HomeNextAction({
         </div>
       ) : null}
       {!action && !loading && failed ? (
-        <div role="alert" className="mt-3">
-          <h2 id="home-next-title" className="m-0 text-17 font-(--weight-section) text-ink">
+        <>
+          <h2 id="home-next-title" className="m-0 mt-3 text-17 font-(--weight-section) text-ink">
             下一步暂时读不到
           </h2>
-          <p className="m-0 mt-1.5 text-13 leading-[1.6] text-ink-secondary">
+          {/* 失败态统一用 ErrorNotice：全站同一套底色与措辞，读屏也能立刻认出这是错误。 */}
+          <ErrorNotice actions={<Button variant="secondary" size="sm" type="button" onClick={onRetry}>重新读取</Button>}>
             准备任务或练习安排没有读取成功，其他区块不受影响。
-          </p>
-          <Button variant="secondary" size="sm" className="mt-4" type="button" onClick={onRetry}>
-            重新读取
-          </Button>
-        </div>
+          </ErrorNotice>
+        </>
       ) : null}
     </section>
   );

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Skeleton } from "../ui/states";
+import { Button } from "../ui/shadcn";
+import { ErrorNotice, Skeleton } from "../ui/states";
 import { cn } from "../ui/lib/utils";
 import type { HomeWeek } from "../../lib/home-workspace";
+import { spaceActivatesLink } from "./space-activates-link";
 
 function dayHref(key: string): string {
   return `/preparation?view=week&date=${key}`;
@@ -30,7 +32,11 @@ export default function HomeWeekCard({
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="home-week-title" className="m-0 text-17 font-(--weight-section) tracking-[-0.01em] text-ink">
           {week ? (
-            <Link href="/preparation?view=week" className="text-ink no-underline hover:text-action-hover hover:underline">
+            <Link
+              href="/preparation?view=week"
+              onKeyDown={spaceActivatesLink}
+              className="text-ink no-underline hover:text-action-hover hover:underline"
+            >
               本周安排
             </Link>
           ) : "本周安排"}
@@ -47,6 +53,7 @@ export default function HomeWeekCard({
             <li key={day.key} className="min-w-0">
               <Link
                 href={dayHref(day.key)}
+                onKeyDown={spaceActivatesLink}
                 aria-label={`周${day.label} ${day.key.slice(5).replace("-", "月")}日，${
                   day.isToday ? "今天，" : ""
                 }${day.count ? `${day.count} 项，预计 ${day.minutes} 分钟` : "没有安排"}，查看当天安排`}
@@ -84,17 +91,15 @@ export default function HomeWeekCard({
           ))}
         </div>
       ) : null}
+      {week && !week.count ? (
+        <p className="m-0 mt-3 border-t border-line-quiet pt-3 text-12 leading-[1.6] text-ink-muted">
+          本周还没有排定练习。点任意一天可以到每日安排里安排时间。
+        </p>
+      ) : null}
       {!week && !loading && failed ? (
-        <div role="alert" className="mt-3">
-          <p className="m-0 text-13 leading-[1.6] text-ink-secondary">本周安排没有读取成功。</p>
-          <button
-            className="mt-2 inline-flex min-h-7 cursor-pointer items-center text-13 font-(--weight-control) text-action-text underline underline-offset-3 hover:text-action-hover"
-            type="button"
-            onClick={onRetry}
-          >
-            重新读取
-          </button>
-        </div>
+        <ErrorNotice actions={<Button variant="secondary" size="sm" type="button" onClick={onRetry}>重新读取</Button>}>
+          本周安排没有读取成功。
+        </ErrorNotice>
       ) : null}
     </section>
   );

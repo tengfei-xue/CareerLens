@@ -4,6 +4,7 @@ import Link from "next/link";
 import Icon from "../ui/icon";
 import { cn } from "../ui/lib/utils";
 import type { HomeStep } from "../../lib/home-workspace";
+import { spaceActivatesLink } from "./space-activates-link";
 
 /* 五步流程条：每个步骤整项可点，按真实数据标出已完成、当前和未开始。
    老用户前几步都完成时只占一行，不抢首屏焦点。 */
@@ -17,6 +18,7 @@ export default function HomeFlowStrip({ steps }: { steps: HomeStep[] }) {
             <Link
               href={step.href}
               aria-current={step.current ? "step" : undefined}
+              onKeyDown={spaceActivatesLink}
               className={cn(
                 "flex min-h-11 min-w-0 items-center gap-2.5 rounded-control px-3 py-2 no-underline transition-colors hover:bg-surface-row",
                 step.current && "bg-action-tint",

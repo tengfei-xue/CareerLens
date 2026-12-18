@@ -111,8 +111,9 @@ function step(
   key: keyof typeof STEP_LABELS,
   status: HomeStepStatus,
   detail: string,
+  href: string = STEP_LABELS[key].href,
 ): HomeStep {
-  return { key, ...STEP_LABELS[key], status, detail: status === "unknown" ? "状态未读取" : detail, current: false };
+  return { key, ...STEP_LABELS[key], href, status, detail: status === "unknown" ? "状态未读取" : detail, current: false };
 }
 
 /* 五步流程条的状态全部来自真实数据；读不到的一步标成 unknown，
@@ -134,7 +135,10 @@ export function homeSteps(input: {
     step("roles", !setup || setup.hasRoles === null ? "unknown" : setup.hasRoles ? "done" : "todo", setup?.hasRoles ? "已添加" : "待添加"),
     step("diagnostics", !diagnostics ? "unknown" : executed ? "done" : "todo",
       executed ? `已完成 ${executed} 次` : diagnostics && diagnostics.items.length ? `${diagnostics.items.length} 条待处理` : "待开始"),
-    step("reports", !overview ? "unknown" : reports ? "done" : "todo", reports ? `${reports} 份报告` : active ? "进行中" : "待开始"),
+    // 还没有可读报告时，「我的报告」是空的：这一步改去准备记录，那里能看到进行中和没生成报告的任务。
+    step("reports", !overview ? "unknown" : reports ? "done" : "todo",
+      reports ? `${reports} 份报告` : active ? "进行中" : "待开始",
+      reports ? "/results" : "/research/history"),
     step("practice", !schedule ? "unknown" : scheduled ? "done" : "todo", scheduled ? `${scheduled} 项已排定` : backlog ? `${backlog} 项待安排` : "待安排"),
   ];
   const next = steps.findIndex((item) => item.status === "todo");

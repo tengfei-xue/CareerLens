@@ -15,7 +15,7 @@ import { practiceDetail, practiceLine } from "../../lib/practice-label";
 import { homeBacklog, withItemStatus, type HomeToday } from "../../lib/home-workspace";
 
 type Mutation = "complete" | "skip" | "reopen";
-type Toast = { key: number; message: string; undo: (() => void) | null };
+type Toast = { key: number; message: string; undo: { itemId: string; label: string } | null };
 
 /* 报告建议的标题形如「面试练习 · 熟悉 Kafka」，前半段说明它出自报告的哪一部分。 */
 function itemTags(item: ScheduleItem): string[] {
@@ -29,7 +29,7 @@ function itemTags(item: ScheduleItem): string[] {
   return tags;
 }
 
-function UndoToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+function UndoToast({ toast, onUndo, onDismiss }: { toast: Toast; onUndo: (itemId: string) => void; onDismiss: () => void }) {
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     if (paused) return;
@@ -51,9 +51,9 @@ function UndoToast({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
           <button
             type="button"
             className="inline-flex min-h-7 flex-none cursor-pointer items-center rounded-control px-2 text-13 font-(--weight-control) text-action-text hover:bg-action-tint hover:text-action-hover"
-            onClick={toast.undo}
+            onClick={() => toast.undo && onUndo(toast.undo.itemId)}
           >
-            撤销
+            {toast.undo.label}
           </button>
         ) : null}
         <button
@@ -91,24 +91,29 @@ export default function HomeTodayPractice({
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const mutating = useRef(false);
+  // 撤销必须基于此刻的最新计划：第一次请求可能已经让 revision 前进，
+  // 拿着点击时的旧快照去撤销会被后端判为冲突，并把界面退回旧状态。
+  const scheduleRef = useRef<Schedule | null>(schedule);
+  useEffect(() => { scheduleRef.current = schedule; });
   const dismiss = useCallback(() => setToast(null), []);
 
-  async function run(item: ScheduleItem, action: Mutation) {
-    if (!schedule || mutating.current) return;
+  async function run(itemId: string, action: Mutation) {
+    const current = scheduleRef.current;
+    if (!current || mutating.current) return;
     mutating.current = true;
-    const snapshot = schedule;
-    setBusyId(item.id);
+    const snapshot = current;
+    setBusyId(itemId);
     setBusyAction(action);
     setError(null);
     setToast(null);
-    onSchedule(withItemStatus(snapshot, item.id, action === "complete" ? "completed" : action === "skip" ? "skipped" : "accepted"));
+    onSchedule(withItemStatus(snapshot, itemId, action === "complete" ? "completed" : action === "skip" ? "skipped" : "accepted"));
     try {
-      onSchedule(await changeScheduleItem(snapshot.revision, item.id, action));
+      onSchedule(await changeScheduleItem(snapshot.revision, itemId, action));
       if (action === "reopen") {
         setToast({ key: Date.now(), message: "已撤销，练习重新打开。", undo: null });
       } else {
         const message = action === "complete" ? "已记为完成。" : "已跳过。";
-        setToast({ key: Date.now(), message, undo: () => void run(item, "reopen") });
+        setToast({ key: Date.now(), message, undo: { itemId, label: action === "complete" ? "重新打开" : "撤销" } });
       }
     } catch (cause) {
       // 界面已经按预期结果改过，这里必须退回调用前的状态。
@@ -210,7 +215,7 @@ export default function HomeTodayPractice({
                       variant="quiet"
                       size="sm"
                       disabled={busyId !== null}
-                      onClick={() => void run(item, "reopen")}
+                      onClick={() => void run(item.id, "reopen")}
                       aria-label={`重新打开：${practiceLine(item)}`}
                     >
                       {busy ? "处理中…" : "重新打开"}
@@ -222,7 +227,7 @@ export default function HomeTodayPractice({
                         size="sm"
                         className="border-transparent bg-action-tint hover:border-action hover:bg-action hover:text-white"
                         disabled={busyId !== null}
-                        onClick={() => void run(item, "complete")}
+                        onClick={() => void run(item.id, "complete")}
                         aria-label={`完成：${practiceLine(item)}`}
                       >
                         {busy && busyAction === "complete" ? (
@@ -237,7 +242,7 @@ export default function HomeTodayPractice({
                         size="sm"
                         className="text-ink hover:border-action hover:text-action-hover"
                         disabled={busyId !== null}
-                        onClick={() => void run(item, "skip")}
+                        onClick={() => void run(item.id, "skip")}
                         aria-label={`跳过：${practiceLine(item)}`}
                       >
                         {busy && busyAction === "skip" ? "处理中…" : "跳过"}
@@ -289,7 +294,7 @@ export default function HomeTodayPractice({
         </div>
       ) : null}
 
-      {toast ? <UndoToast toast={toast} onDismiss={dismiss} /> : null}
+      {toast ? <UndoToast toast={toast} onUndo={(itemId) => void run(itemId, "reopen")} onDismiss={dismiss} /> : null}
     </section>
   );
 }

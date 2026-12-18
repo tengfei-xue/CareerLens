@@ -77,8 +77,12 @@ function trackSteps(
   const profile = steps.find((step) => step.key === "profile");
   const roles = steps.find((step) => step.key === "roles");
   const reports = steps.find((step) => step.key === "reports");
-  const practice = steps.find((step) => step.key === "practice");
   const confirming = focus?.kind === "confirm";
+  /* 「每日练习」是流程最后一步：有排定练习只说明这一步有数据，不说明它已经走到。
+     还卡在「确认方案」时，练习按"已经有内容、但流程还没走到这里"处理，
+     不给绿勾——绿勾只留给当前步骤之前的步骤。 */
+  const practice = steps.find((step) => step.key === "practice");
+  const practiceAhead = confirming && practice?.status === "done";
   const order = [
     { key: "profile", label: profile?.label ?? "完善背景", href: "/profile", done: profile?.status === "done" },
     { key: "roles", label: roles?.label ?? "选定岗位", href: "/roles", done: roles?.status === "done" },
@@ -88,14 +92,14 @@ function trackSteps(
       href: confirming ? focus.primary.href : "/results",
       done: !confirming && reports?.status === "done",
     },
-    { key: "practice", label: practice?.label ?? "每日练习", href: "/preparation", done: practice?.status === "done" },
+    { key: "practice", label: practice?.label ?? "每日练习", href: "/preparation", done: !practiceAhead && practice?.status === "done" },
   ];
   const next = order.findIndex((step) => !step.done);
   return order.map((step, index) => ({
     key: step.key,
     label: step.label,
     href: step.href,
-    status: step.done ? "done" : index === next ? "current" : "todo",
+    status: step.done ? "done" : index === next ? "current" : step.key === "practice" && practiceAhead ? "ahead" : "todo",
   }));
 }
 

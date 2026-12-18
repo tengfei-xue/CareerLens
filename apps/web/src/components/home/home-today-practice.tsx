@@ -42,7 +42,9 @@ function PracticeRow({
   const resolved = item.status === "completed" || item.status === "skipped";
   const detail = practiceDetail(item);
   const line = practiceLine(item);
-  const hasPoints = Boolean(detail || item.source_task_id);
+  /* 展开后逐条编号：行动句之外的每一条补充各占一行，不挤成一整段纯文本。 */
+  const points = detail.split("\n").map((text) => text.trim()).filter(Boolean);
+  const hasPoints = Boolean(points.length || item.source_task_id);
   const panelId = `home-practice-points-${item.id}`;
   const completed = item.status === "completed";
   return (
@@ -156,13 +158,26 @@ function PracticeRow({
           <div className="overflow-hidden">
             {hasPoints ? (
               <div className="mt-3 space-y-2 rounded-xl bg-[#f8fafc] p-3.5 text-[12.5px] leading-relaxed text-slate-600 ring-1 ring-slate-900/[0.06]">
-                {detail ? <p className="m-0 whitespace-pre-line [overflow-wrap:anywhere]">{detail}</p> : null}
+                {points.map((point, index) => (
+                  <div key={index} className="flex items-start gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 grid size-4 shrink-0 place-items-center rounded bg-white text-[10.5px] font-semibold text-slate-500 ring-1 ring-slate-900/[0.08]"
+                    >
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{point}</span>
+                  </div>
+                ))}
                 {item.source_task_id ? (
-                  <div className="flex items-center justify-between border-t border-slate-900/[0.05] pt-1">
-                    <span className="text-[11.5px] text-slate-400">关联准备报告</span>
+                  <div className="flex items-center justify-between gap-3 border-t border-slate-900/[0.05] pt-2">
+                    {/* 只写这条练习真实带得出来的来源；没有关联岗位信息就不写，不拿示例文案充数。 */}
+                    <span className="min-w-0 truncate text-[11.5px] text-slate-400">
+                      {item.origin === "report" ? "来源：报告建议" : "来源：自己添加"}
+                    </span>
                     <Link
                       className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0066ff] no-underline hover:text-[#0052cc]"
-                      href={`/research/${item.source_task_id}/report`}
+                      href="/results"
                     >
                       查看原报告
                       <ArrowUpRight className="size-3" />

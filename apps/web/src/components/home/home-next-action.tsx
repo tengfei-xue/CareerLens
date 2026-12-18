@@ -13,7 +13,8 @@ export type HomeTrackStep = {
   key: string;
   label: string;
   href: string;
-  status: "done" | "current" | "todo";
+  /* ahead：这一步已经有内容，但流程还卡在更靠前的一步，轮不到它。 */
+  status: "done" | "current" | "ahead" | "todo";
 };
 
 /* 「下一步」是全页唯一的视觉重心：状态胶囊 + 大标题 + 一句说明 + 一个主蓝按钮。
@@ -114,15 +115,24 @@ export default function HomeNextAction({
                   "flex min-w-0 items-center gap-1.5 no-underline transition-colors hover:text-[#0066ff]",
                   step.status === "done" && "text-slate-600",
                   step.status === "current" && "font-semibold text-slate-900",
+                  step.status === "ahead" && "text-slate-500",
                   step.status === "todo" && "text-slate-400",
                 )}
               >
                 {step.status === "done" ? <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" /> : null}
                 {step.status === "current" ? <CircleDot className="size-3.5 shrink-0 text-[#0066ff]" /> : null}
+                {/* 已经排了练习但流程还没走到这一步：空心圈加一句说明，不给绿勾。 */}
+                {step.status === "ahead" ? <Circle className="size-3.5 shrink-0 text-slate-300" /> : null}
                 {step.status === "todo" ? <Circle className="size-3.5 shrink-0" /> : null}
-                <span className={cn("truncate", step.status !== "todo" && "font-medium")}>{step.label}</span>
+                <span className={cn("truncate", step.status !== "todo" && step.status !== "ahead" && "font-medium")}>{step.label}</span>
                 <span className="sr-only">
-                  {step.status === "done" ? "（已完成）" : step.status === "current" ? "（当前步骤）" : "（未开始）"}
+                  {step.status === "done"
+                    ? "（已完成）"
+                    : step.status === "current"
+                      ? "（当前步骤）"
+                      : step.status === "ahead"
+                        ? "（已有练习，先完成前面的步骤）"
+                        : "（未开始）"}
                 </span>
               </Link>
             ))}

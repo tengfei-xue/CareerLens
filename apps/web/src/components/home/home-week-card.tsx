@@ -61,7 +61,8 @@ export default function HomeWeekCard({
       </div>
 
       {week ? (
-        <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0" aria-label="本周日历">
+        /* 只压住上边距：写成 m-0 会连 space-y-4 给的下边距一起覆盖，日历条和摘要条就贴死了。 */
+        <ol className="mt-0 grid list-none grid-cols-7 gap-1 p-0" aria-label="本周日历">
           {week.days.map((day, index) => (
             <li key={day.key} className="min-w-0">
               <Link

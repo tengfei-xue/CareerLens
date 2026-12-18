@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
-from cr_core.research.planning import JobInput, ProfileFact, ShortText
+from cr_core.research.planning import JobInput, ProfileFact, ShortText, bounded_text
 
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -26,6 +26,12 @@ class DiagnosticContract(BaseModel):
 class DiagnosticJob(JobInput):
     model_config = ConfigDict(frozen=True)
     job_id: Identifier
+    company: Annotated[str, bounded_text(120)] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    location: Annotated[str, bounded_text(120)] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class PersonalFact(ProfileFact):
@@ -225,13 +231,14 @@ class ActionSuggestion(DiagnosticContract):
 
 class DiagnosticReport(DiagnosticContract):
     schema_version: Literal["single-job-diagnostic-v1"] = "single-job-diagnostic-v1"
+    grounding_version: Literal["v1", "v2"] = "v1"
     snapshot: InputSnapshot
     review: RequirementReview
     personal_evidence: tuple[PersonalFactEvidence, ...] = Field(max_length=12)
     assessments: tuple[Assessment, ...] = Field(max_length=40)
     headline: ShortText
     limitations: tuple[ShortText, ...] = Field(default=(), max_length=20)
-    actions: tuple[ActionSuggestion, ...] = Field(default=(), max_length=5)
+    actions: tuple[ActionSuggestion, ...] = Field(default=(), max_length=40)
     no_actions_reason: ShortText | None = None
 
     @model_validator(mode="wrap")
@@ -289,7 +296,6 @@ class DiagnosticReport(DiagnosticContract):
                     raise ValueError("insufficient_fact_promoted")
             assessed[assessment.requirement_id] = assessment
         _unique([a.action_id for a in self.actions], "duplicate_action_id")
-        _unique([a.action.casefold() for a in self.actions], "duplicate_action_text")
         for action in self.actions:
             allowed = set()
             for requirement_id in action.target_requirement_ids:

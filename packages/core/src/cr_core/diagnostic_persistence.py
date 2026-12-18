@@ -162,7 +162,9 @@ def list_diagnostic_sessions(
                 text(
                     """
                     SELECT s.id AS session_id, s.review_state AS state, s.updated_at,
-                           i.body_json #>> '{request,job,title}' AS title
+                           i.body_json #>> '{request,job,title}' AS title,
+                           i.body_json #>> '{request,job,company}' AS company,
+                           i.body_json #>> '{request,job,location}' AS location
                     FROM cr_diagnostic.sessions s
                     JOIN cr_diagnostic.input_snapshots i
                       ON i.workspace_id=s.workspace_id AND i.owner_id=s.owner_id

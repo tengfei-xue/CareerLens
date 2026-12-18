@@ -23,7 +23,7 @@ from cr_core.diagnostic import (
     freeze_input,
     review_digest,
 )
-from cr_core.diagnostic_grounding import grounded_relation
+from cr_core.diagnostic_grounding import grounded_relation, grounded_relation_v2, signals_v2
 
 _BULLET_RE = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s*")
 
@@ -91,7 +91,9 @@ _RESPONSIBILITY = re.compile(
     re.I,
 )
 _CONSTRAINT = re.compile(
-    r"\b(remote|onsite|hybrid|location|degree|language|visa)\b|地点|学历|语言|签证", re.I
+    r"\b(remote|onsite|hybrid|location|degree|language|visa|bachelor|master|ph\.?\s*d|doctorate)\b"
+    r"|地点|学历|语言|签证|本科|学士|硕士|博士|大专|专科",
+    re.I,
 )
 _EXPERIENCE = re.compile(r"\b(experience|years?|year)\b|经验|年工作|年经历", re.I)
 _SKILL = re.compile(
@@ -136,7 +138,7 @@ def _category(line: str) -> tuple[str, str, str, tuple[str, ...]]:
             "extracted",
             (),
         )
-    if _SKILL.search(line):
+    if _SKILL.search(line) or signals_v2(line):
         return "skill", priority, "extracted", ()
     if _DOMAIN.search(line):
         return (
@@ -253,11 +255,19 @@ def confirm_review(review: RequirementReview) -> RequirementReview:
     return review.model_copy(update={"confirmed_digest": review_digest(review)})
 
 
-def _assessment_for(req: Requirement, facts: tuple) -> Assessment:
-    relation, support, refs = grounded_relation(req, facts)
+def _assessment_for(req: Requirement, facts: tuple, *, grounding_version: str = "v1") -> Assessment:
+    relation, support, refs = (
+        grounded_relation_v2(req, facts)
+        if grounding_version == "v2"
+        else grounded_relation(req, facts)
+    )
     explanations = {
         "no_relevant_fact": "个人经历里没有可确认的相关材料，这里只能记为材料不足，不能据此判断你不具备该能力。",
-        "learning_or_exposure_only": "你的记录只提到学习或接触过这项技术，还不能证明实际做过。",
+        "learning_or_exposure_only": (
+            "你的记录只提到学习或接触过这项要求，还不能证明实际做过。"
+            if grounding_version == "v2"
+            else "你的记录只提到学习或接触过这项技术，还不能证明实际做过。"
+        ),
         "unclear_user_claim": "现有描述还看不出你实际做到什么程度，这项要求的支持情况暂时无法判断。",
         "conflicting_facts": "你的几条经历描述互相矛盾，需要你确认哪条符合实际。",
         "direct_practice_claim": "你的经历里有与这项要求直接相关的实践描述；这是你的自述，未经核实。",
@@ -300,12 +310,15 @@ def refresh_legacy_wording(report: DiagnosticReport) -> DiagnosticReport:
 
     assessments = []
     explanation_by_relation = {}
+    version = report.grounding_version
     for assessment in report.assessments:
         updates = {}
         relation = _LEGACY_EXPLANATIONS.get(assessment.explanation)
         if relation == assessment.relation:
             expected = _assessment_for(
-                requirements[assessment.requirement_id], report.snapshot.request.facts
+                requirements[assessment.requirement_id],
+                report.snapshot.request.facts,
+                grounding_version=version,
             )
             explanation_by_relation[assessment.relation] = expected.explanation
             if (
@@ -317,7 +330,9 @@ def refresh_legacy_wording(report: DiagnosticReport) -> DiagnosticReport:
                 updates = {"explanation": expected.explanation, "unknowns": expected.unknowns}
         elif assessment.unknowns and all(item in _LEGACY_UNKNOWNS for item in assessment.unknowns):
             expected = _assessment_for(
-                requirements[assessment.requirement_id], report.snapshot.request.facts
+                requirements[assessment.requirement_id],
+                report.snapshot.request.facts,
+                grounding_version=version,
             )
             if assessment.model_copy(update={"unknowns": expected.unknowns}) == expected:
                 updates = {"unknowns": expected.unknowns}
@@ -331,7 +346,7 @@ def refresh_legacy_wording(report: DiagnosticReport) -> DiagnosticReport:
         if req is None or assessment is None:
             actions.append(action)
             continue
-        expected = _action_for(req, assessment)
+        expected = _action_for(req, assessment, grounding_version=version)
         if expected is None or action == expected:
             actions.append(action)
             continue
@@ -401,7 +416,9 @@ def validate_grounding(report: DiagnosticReport) -> DiagnosticReport:
     requirements = {r.requirement_id: r for r in report.review.requirements}
     for assessment in report.assessments:
         expected = _assessment_for(
-            requirements[assessment.requirement_id], report.snapshot.request.facts
+            requirements[assessment.requirement_id],
+            report.snapshot.request.facts,
+            grounding_version=report.grounding_version,
         )
         if assessment != expected:
             raise ValueError("evidence_grounding_mismatch")
@@ -409,18 +426,83 @@ def validate_grounding(report: DiagnosticReport) -> DiagnosticReport:
         action
         for req in report.review.requirements
         if req.decision == "accepted"
-        and (action := _action_for(req, _assessment_for(req, report.snapshot.request.facts)))
+        and (
+            action := _action_for(
+                req,
+                _assessment_for(
+                    req,
+                    report.snapshot.request.facts,
+                    grounding_version=report.grounding_version,
+                ),
+                grounding_version=report.grounding_version,
+            )
+        )
         is not None
-    )[:5]
+    )
+    if report.grounding_version == "v1":
+        expected_actions = expected_actions[:5]
     if report.actions != expected_actions:
         raise ValueError("action_grounding_mismatch")
     return report
 
 
-def _action_for(req: Requirement, assessment: Assessment) -> ActionSuggestion | None:
+def _action_for(
+    req: Requirement,
+    assessment: Assessment,
+    *,
+    grounding_version: str = "v1",
+) -> ActionSuggestion | None:
     if assessment.relation == "direct_practice_claim" and req.extraction_status == "extracted":
         return None
     basis = (req.job_evidence.evidence_id, *assessment.personal_evidence_ids)
+    if grounding_version == "v2":
+        if req.extraction_status != "extracted":
+            return ActionSuggestion(
+                action_id=f"action-{req.requirement_id}",
+                title="确认这项要求的实际范围",
+                action_type="clarify_requirement",
+                target_requirement_ids=(req.requirement_id,),
+                basis_evidence_ids=(req.job_evidence.evidence_id,),
+                why_now="岗位描述里的含义还不够明确，目前无法可靠判断。",
+                action="向招聘方确认这项要求对应的职责边界、工作场景和完成标准，再把明确后的信息重新分析。",
+                completion_evidence="记录招聘方给出的明确说明，并据此重新分析。",
+                priority="high",
+            )
+        if assessment.relation == "learning_or_exposure_only":
+            return ActionSuggestion(
+                action_id=f"action-{req.requirement_id}",
+                title="补一个可展示的实践样例",
+                action_type="practice_targeted_skill",
+                target_requirement_ids=(req.requirement_id,),
+                basis_evidence_ids=basis,
+                why_now="目前只有学习或接触记录，实践证据还不够。",
+                action="围绕这项要求完成一个最小但可展示的实践，记录你的具体动作、产出和结果。",
+                completion_evidence="可回看的作品、实验记录或案例说明，能看出你实际完成了什么。",
+                priority="high",
+            )
+        if assessment.relation == "no_relevant_fact":
+            return ActionSuggestion(
+                action_id=f"action-{req.requirement_id}",
+                title="补充相关经历证据",
+                action_type="collect_personal_evidence",
+                target_requirement_ids=(req.requirement_id,),
+                basis_evidence_ids=(req.job_evidence.evidence_id,),
+                why_now="目前没有找到能支持这项要求的经历记录。",
+                action="先确认是否有相关经历；有的话补充具体场景、你负责的部分和结果，没有就保持未确认，不需要编造。",
+                completion_evidence="一条能对应这项要求的真实经历，写明你的具体动作和结果。",
+                priority="high",
+            )
+        return ActionSuggestion(
+            action_id=f"action-{req.requirement_id}",
+            title="补充实践细节",
+            action_type="collect_personal_evidence",
+            target_requirement_ids=(req.requirement_id,),
+            basis_evidence_ids=basis,
+            why_now="现有描述还不足以判断实践深度和覆盖范围。",
+            action="补充你实际负责的动作、使用场景、规模和结果，让这段经历能支持更明确的判断。",
+            completion_evidence="补充后的经历说明，写清个人职责、场景和可验证结果。",
+            priority="high",
+        )
     if req.extraction_status != "extracted":
         return ActionSuggestion(
             action_id=f"action-{req.requirement_id}",
@@ -482,13 +564,20 @@ def execute_diagnostic(snapshot: InputSnapshot, review: RequirementReview) -> Di
         for index, fact in enumerate(facts, 1)
     )
     accepted = tuple(req for req in review.requirements if req.decision == "accepted")
-    assessments = tuple(_assessment_for(req, facts) for req in accepted)
+    assessments = tuple(_assessment_for(req, facts, grounding_version="v2") for req in accepted)
     by_requirement = {assessment.requirement_id: assessment for assessment in assessments}
     actions = tuple(
         action
         for req in accepted
-        if (action := _action_for(req, by_requirement[req.requirement_id])) is not None
-    )[:5]
+        if (
+            action := _action_for(
+                req,
+                by_requirement[req.requirement_id],
+                grounding_version="v2",
+            )
+        )
+        is not None
+    )
     limitations = []
     if review.extraction_outcome != "complete":
         limitations.append(review.coverage_note)
@@ -497,6 +586,7 @@ def execute_diagnostic(snapshot: InputSnapshot, review: RequirementReview) -> Di
     if any(r.extraction_status != "extracted" for r in accepted):
         limitations.append("含义不明确的要求已标记为待确认，未参与判断。")
     report = DiagnosticReport(
+        grounding_version="v2",
         snapshot=snapshot,
         review=review,
         personal_evidence=personal_evidence,

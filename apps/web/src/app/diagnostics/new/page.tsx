@@ -31,6 +31,8 @@ export default function NewDiagnosticPage() {
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [roleId, setRoleId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
+  const [company, setCompany] = useState("");
+  const [location, setLocation] = useState("");
   const [jd, setJd] = useState("");
   const [roleFilled, setRoleFilled] = useState(false);
   const [facts, setFacts] = useState<string[]>([]);
@@ -60,7 +62,7 @@ export default function NewDiagnosticPage() {
     const wanted = roleRows.find((item) => item.id === requestedRoleId) ?? roleRows[0];
     if (wanted) {
       const draft = diagnosticDraftFromRole(wanted);
-      setRoleId(wanted.id); setTitle(draft.title); setJd(draft.description); setRoleFilled(true);
+      setRoleId(wanted.id); setTitle(draft.title); setCompany(draft.company ?? ""); setLocation(draft.location ?? ""); setJd(draft.description); setRoleFilled(true);
     }
     const reusable = diagnosticFacts({ saved: savedFacts, profile: suggestions });
     if (reusable.length) setFacts(reusable);
@@ -72,7 +74,7 @@ export default function NewDiagnosticPage() {
     const role = roles.find((item) => item.id === nextId);
     if (!role) return;
     const draft = diagnosticDraftFromRole(role);
-    setRoleId(role.id); setTitle(draft.title); setJd(draft.description); setRoleFilled(true); setError("");
+    setRoleId(role.id); setTitle(draft.title); setCompany(draft.company ?? ""); setLocation(draft.location ?? ""); setJd(draft.description); setRoleFilled(true); setError("");
   }
 
   function toggleFact(statement: string) {
@@ -102,7 +104,7 @@ export default function NewDiagnosticPage() {
     if (lock.current || !ready) return;
     lock.current = true; setBusy(true); setError("");
     const input: DiagnosticInput = {
-      job: { job_id: diagnosticJobId(roleFilled ? roleId : null), title: title.trim(), text: jd.trim(), origin: "user_pasted_text" },
+      job: { job_id: diagnosticJobId(roleFilled ? roleId : null), title: title.trim(), text: jd.trim(), origin: "user_pasted_text", company: company.trim() || null, location: location.trim() || null },
       facts: filled.map((statement, index) => ({ fact_id: "fact-" + (index + 1), statement: statement.trim(),
         evidence_status: "self_reported" as const, excerpt: null, origin: "user_entered" as const })),
     };

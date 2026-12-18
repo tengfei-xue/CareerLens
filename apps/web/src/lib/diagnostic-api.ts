@@ -11,7 +11,7 @@ export class DiagnosticApiError extends Error {
   }
 }
 export type DiagnosticInput = {
-  job: { job_id: string; title: string; text: string; origin: "user_pasted_text" };
+  job: { job_id: string; title: string; text: string; origin: "user_pasted_text"; company?: string | null; location?: string | null };
   facts: Array<{ fact_id: string; statement: string; evidence_status: "self_reported" | "insufficient"; excerpt: string | null; origin: "user_entered" }>;
 };
 export type Requirement = {
@@ -24,12 +24,12 @@ export type DiagnosticSession = {
   snapshot: { request: DiagnosticInput; snapshot_digest: string };
   review: { extraction_outcome: string; coverage_note: string; requirements: Requirement[] };
 };
-export type DiagnosticSummary = { session_id: string; state: DiagnosticSession["state"]; title: string; updated_at: string };
+export type DiagnosticSummary = { session_id: string; state: DiagnosticSession["state"]; title: string; company: string | null; location: string | null; updated_at: string };
 export type DiagnosticList = { items: DiagnosticSummary[]; has_more: boolean };
 export type DiagnosticResult = {
   schema_version: "single-job-diagnostic-v1"; headline: string; outcome: "complete" | "partial" | "blocked";
   coverage: { accepted: number; assessed: number; unassessed: number };
-  findings: Array<{ requirement_id: string; position: string; confidence: string }>;
+  findings: Array<{ requirement_id: string; position: string; statement: string }>;
   snapshot: DiagnosticSession["snapshot"];
   review: DiagnosticSession["review"] & { confirmed_digest: string };
   personal_evidence: Array<{ evidence_id: string; fact_id: string }>;
@@ -84,7 +84,8 @@ export async function fetchDiagnosticSessions(offset = 0): Promise<DiagnosticLis
     const item = record(value);
     if (!string(item.session_id) || !string(item.title) || !string(item.updated_at) || !Number.isFinite(Date.parse(item.updated_at)) ||
         !["draft", "reviewed", "confirmed", "executed"].includes(String(item.state))) throw new Error("分析记录数据无效。");
-    return { session_id: item.session_id, title: item.title, updated_at: item.updated_at, state: item.state as DiagnosticSession["state"] };
+    if (!(item.company === null || string(item.company)) || !(item.location === null || string(item.location))) throw new Error("分析记录数据无效。");
+    return { session_id: item.session_id, title: item.title, company: item.company, location: item.location, updated_at: item.updated_at, state: item.state as DiagnosticSession["state"] };
   });
   return { items, has_more: data.has_more };
 }

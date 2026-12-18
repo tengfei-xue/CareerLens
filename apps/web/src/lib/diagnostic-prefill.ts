@@ -15,6 +15,8 @@ export const DIAGNOSTIC_FACT_LIMIT = 12;
 
 export type DiagnosticDraft = {
   title: string;
+  company: string | null;
+  location: string | null;
   description: string;
   facts: string[];
   roleId: string | null;
@@ -29,6 +31,8 @@ export function usableMemoryFacts(facts: readonly MemoryFact[], now = Date.now()
 export function diagnosticDraftFromRole(role: RoleRecord): DiagnosticDraft {
   return {
     title: role.title,
+    company: role.company,
+    location: role.location,
     description: role.description.slice(0, DIAGNOSTIC_JOB_TEXT_LIMIT),
     facts: [],
     roleId: role.id,

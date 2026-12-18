@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Icon from "../ui/icon";
+import { cn } from "../ui/lib/utils";
 import PrimaryNav from "./primary-nav";
 import AccountMenu from "./account-menu";
 import AuthGate, { GateErrorPanel, SignedOutPanel, useWorkspaceGate } from "./auth-gate";
@@ -17,6 +18,9 @@ const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
+  /* 首页是"先看今天要做什么"的工作台：画布换成白色，内容列收窄到阅读宽度，
+     模块之间只靠细线和留白分段（见 WEB-DESIGN-LANGUAGE 2.2）。其余页面不变。 */
+  const isHome = pathname === "/";
   const [gate, recheckGate] = useWorkspaceGate();
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
@@ -164,8 +168,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu compact />
         </header>
 
-        <main className="flex min-h-screen w-full flex-col bg-canvas outline-none focus:outline-none" id="workspace-content" tabIndex={-1}>
-          <div className="mx-auto flex w-full max-w-(--content-max) flex-1 flex-col px-(--content-pad) pb-16 pt-10 max-md:px-5 max-md:pb-10 max-md:pt-5">
+        <main className={cn("flex min-h-screen w-full flex-col outline-none focus:outline-none", isHome ? "bg-paper" : "bg-canvas")} id="workspace-content" tabIndex={-1}>
+          <div
+            className={cn(
+              "mx-auto flex w-full flex-1 flex-col px-(--content-pad) pb-16 pt-10 max-md:px-5 max-md:pb-10 max-md:pt-5",
+              isHome
+                ? "max-w-[calc(var(--measure-home)+var(--content-pad)*2)]"
+                : "max-w-(--content-max)",
+            )}
+          >
             {trail.length ? (
               <nav className="mb-4 min-w-0 text-13 text-ink-muted" aria-label="页面路径">
                 {/* 纯文字链接只有 20px 高，离 WCAG 2.5.8 的 24px 下限还差一截，

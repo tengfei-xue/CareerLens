@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { Button } from "../ui/shadcn";
 import { ErrorNotice, Skeleton } from "../ui/states";
+import { cn } from "../ui/lib/utils";
 import type { NextAction } from "../../lib/home-workspace";
 
-/* 「下一步」只聚焦当前优先级最高的一件事。数据读不到时如实显示读取失败，
-   不拿一个可能已经完成的步骤来顶替。 */
+/* 「下一步」是全页唯一的视觉重心：只说当前优先级最高的一件事，一句说明、一个主操作。
+   数据读不到时如实显示读取失败，不拿一个可能已经完成的步骤来顶替。 */
 export default function HomeNextAction({
   action,
   loading,
@@ -21,26 +22,28 @@ export default function HomeNextAction({
   return (
     <section
       aria-labelledby="home-next-title"
-      className="flex min-w-0 flex-col rounded-card bg-paper p-6"
+      className="flex min-w-0 flex-col rounded-card bg-surface-soft px-6 py-7"
     >
-      <p className="m-0 text-12 font-(--weight-control) tracking-[0.04em] text-ink-muted">下一步</p>
       {action ? (
         <>
-          {action.tag ? (
-            <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-tag bg-warning-tint px-2 py-1 text-12 font-semibold text-warning">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-              {action.tag}
-            </span>
-          ) : null}
+          {/* 状态标签：只有「等用户确认」才是提醒色，其余只是当前状态的说明，不占用强调色。 */}
+          <p
+            className={cn(
+              "m-0 text-13 font-(--weight-control)",
+              action.kind === "confirm" ? "text-warning" : "text-ink-muted",
+            )}
+          >
+            {action.tag}
+          </p>
           <h2
             id="home-next-title"
-            className="m-0 mt-3 text-22 leading-[1.3] font-(--weight-section) tracking-[-0.015em] text-ink [overflow-wrap:anywhere]"
+            className="m-0 mt-2 text-28 leading-[1.2] font-(--weight-title) tracking-[-0.02em] text-ink [overflow-wrap:anywhere]"
           >
             {action.title}
           </h2>
-          {action.meta ? <p className="m-0 mt-1.5 text-13 tabular-nums text-ink-muted">{action.meta}</p> : null}
-          <p className="m-0 mt-2 max-w-[52ch] text-14 leading-[1.6] text-ink-secondary">{action.note}</p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+          {action.meta ? <p className="m-0 mt-2 text-13 tabular-nums text-ink-muted">{action.meta}</p> : null}
+          <p className="m-0 mt-2 max-w-[46ch] text-15 leading-[1.6] text-ink-secondary">{action.note}</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
             <Button asChild>
               <Link href={action.primary.href}>{action.primary.label}</Link>
             </Button>
@@ -54,7 +57,7 @@ export default function HomeNextAction({
             ) : null}
           </div>
           {action.more > 0 ? (
-            <p className="m-0 mt-4 border-t border-line-quiet pt-3 text-12 text-ink-muted">
+            <p className="m-0 mt-5 text-13 text-ink-muted">
               另有 {action.more} 项待处理，
               <Link className="text-action-text no-underline hover:underline" href="/research/history">
                 去准备记录查看
@@ -65,8 +68,9 @@ export default function HomeNextAction({
         </>
       ) : null}
       {!action && loading ? (
-        <div role="status" aria-live="polite" aria-label="正在读取下一步" className="mt-3 grid gap-2.5">
-          <Skeleton className="h-6 w-[56%]" />
+        <div role="status" aria-live="polite" aria-label="正在读取下一步" className="grid gap-2.5">
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-8 w-[56%]" />
           <Skeleton className="h-3.5 w-[34%]" />
           <Skeleton className="h-3.5 w-[72%]" />
           <Skeleton className="mt-2 h-9 w-32" />
@@ -74,7 +78,7 @@ export default function HomeNextAction({
       ) : null}
       {!action && !loading && failed ? (
         <>
-          <h2 id="home-next-title" className="m-0 mt-3 text-17 font-(--weight-section) text-ink">
+          <h2 id="home-next-title" className="m-0 text-20 font-(--weight-section) text-ink">
             下一步暂时读不到
           </h2>
           {/* 失败态统一用 ErrorNotice：全站同一套底色与措辞，读屏也能立刻认出这是错误。 */}

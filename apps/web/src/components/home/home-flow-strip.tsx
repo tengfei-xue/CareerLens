@@ -3,62 +3,66 @@
 import Link from "next/link";
 import Icon from "../ui/icon";
 import { cn } from "../ui/lib/utils";
-import type { HomeStep } from "../../lib/home-workspace";
+import type { HomeProgressItem, HomeStep } from "../../lib/home-workspace";
 import { spaceActivatesLink } from "./space-activates-link";
 
-/* 五步流程条：每个步骤整项可点，按真实数据标出已完成、当前和未开始。
-   老用户前几步都完成时只占一行，不抢首屏焦点。 */
+/* 新用户引导：五步横排成一行，只把当前唯一要做的那一步标出来，其余一律弱化。
+   不套底色、不画圆圈，整项可点。 */
 export default function HomeFlowStrip({ steps }: { steps: HomeStep[] }) {
   if (!steps.length) return null;
   return (
-    <nav aria-label="求职流程" className="min-w-0 rounded-card bg-paper px-2 py-1">
-      <ol className="m-0 flex list-none flex-wrap items-center gap-x-1 gap-y-1 p-0">
+    <nav aria-label="求职流程" className="min-w-0">
+      <ol className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0">
         {steps.map((step, index) => (
-          <li key={step.key} className="flex min-w-0 items-center gap-x-1">
+          <li key={step.key} className="flex min-w-0 items-center gap-x-2">
             <Link
               href={step.href}
               aria-current={step.current ? "step" : undefined}
               onKeyDown={spaceActivatesLink}
               className={cn(
-                "flex min-h-11 min-w-0 items-center gap-2.5 rounded-control px-3 py-2 no-underline transition-colors hover:bg-surface-row",
-                step.current && "bg-action-tint",
+                "inline-flex min-h-(--control-h-inline) min-w-0 items-center gap-1.5 text-13 no-underline transition-colors",
+                step.current
+                  ? "font-(--weight-section) text-action-text"
+                  : "text-ink-muted hover:text-action-hover",
               )}
             >
-              {/* 三种状态靠形状区分，不只靠颜色：已完成打勾，当前步骤实心编号，
-                  之后未开始的步骤空心描边，读不到状态的步骤用虚线描边。 */}
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "grid size-6 flex-none place-items-center rounded-full text-12 font-(--weight-section) tabular-nums",
-                  step.status === "done" && "bg-surface-muted text-ink-secondary",
-                  step.current && "bg-action text-white",
-                  step.status === "todo" && !step.current && "border border-line-strong bg-paper text-ink-muted",
-                  step.status === "unknown" && "border border-dashed border-line-strong bg-paper text-ink-muted",
-                )}
-              >
-                {step.status === "done" ? <Icon name="check" size={13} /> : index + 1}
+              {/* 当前步骤用一个小蓝点定位，其余步骤只有序号和名字。 */}
+              {step.current ? <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-action" /> : null}
+              <span className="truncate">
+                <span aria-hidden="true" className="tabular-nums">{index + 1}</span>
+                {" "}
+                {step.label}
               </span>
-              <span className="min-w-0">
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-14 font-(--weight-control) text-ink">{step.label}</span>
-                  <span className="sr-only">
-                    {step.status === "done" ? "（已完成）" : step.current ? "（当前步骤）" : step.status === "todo" ? "（未开始）" : "（状态未读取）"}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "block truncate text-12",
-                    step.current ? "font-(--weight-control) text-ink-secondary" : "text-ink-muted",
-                  )}
-                >
-                  {step.detail}
-                </span>
+              <span className="sr-only">
+                {step.status === "done" ? "（已完成）" : step.current ? "（当前步骤）" : step.status === "todo" ? "（未开始）" : "（状态未读取）"}
               </span>
             </Link>
-            {index < steps.length - 1 ? <Icon name="chevron" size={14} className="flex-none text-line-strong" /> : null}
+            {index < steps.length - 1 ? <Icon name="chevron" size={13} className="flex-none text-line" /> : null}
           </li>
         ))}
       </ol>
     </nav>
+  );
+}
+
+/* 老用户进度摘要：一行纯文本，说明手里已经有什么。每一项都是入口，
+   平时是灰字，悬停或聚焦才变蓝；不占高度，把首屏第一眼让给「今天要做什么」。 */
+export function HomeProgressSummary({ items }: { items: HomeProgressItem[] }) {
+  if (!items.length) return null;
+  return (
+    <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-13 text-ink-muted">
+      {items.map((item, index) => (
+        <span key={item.key} className="inline-flex min-w-0 items-center gap-x-2">
+          {index > 0 ? <span aria-hidden="true">·</span> : null}
+          <Link
+            href={item.href}
+            onKeyDown={spaceActivatesLink}
+            className="inline-flex min-h-(--control-h-inline) items-center text-ink-muted no-underline transition-colors hover:text-action-hover"
+          >
+            {item.label}
+          </Link>
+        </span>
+      ))}
+    </p>
   );
 }

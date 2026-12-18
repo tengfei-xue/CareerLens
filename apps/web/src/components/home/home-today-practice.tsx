@@ -17,16 +17,9 @@ import { homeBacklog, withItemStatus, type HomeToday } from "../../lib/home-work
 type Mutation = "complete" | "skip" | "reopen";
 type Toast = { key: number; message: string; undo: { itemId: string; label: string } | null };
 
-/* 报告建议的标题形如「面试练习 · 熟悉 Kafka」，前半段说明它出自报告的哪一部分。 */
-function itemTags(item: ScheduleItem): string[] {
-  const tags = [`${item.estimated_minutes} 分钟`];
-  if (item.origin === "report") {
-    const section = item.title.split(" · ")[0]!.trim();
-    tags.push(section ? `报告建议 · ${section}` : "报告建议");
-  } else {
-    tags.push("自己添加");
-  }
-  return tags;
+/* 副信息压成一行纯文本：只说耗时和这条练习的来历，不堆灰底胶囊。 */
+function itemMeta(item: ScheduleItem): string {
+  return `${item.estimated_minutes} 分钟 · ${item.origin === "report" ? "报告建议" : "自己添加"}`;
 }
 
 function UndoToast({ toast, onUndo, onDismiss }: { toast: Toast; onUndo: (itemId: string) => void; onDismiss: () => void }) {
@@ -131,15 +124,15 @@ export default function HomeTodayPractice({
   const backlog = schedule ? homeBacklog(schedule) : 0;
   return (
     <section aria-labelledby="home-today-title" className="min-w-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="home-today-title" className="flex items-baseline gap-2.5 text-20 font-(--weight-section) tracking-[-0.015em] text-ink">
           今天的练习
           {pending > 0 ? (
-            <span className="rounded-tag bg-surface-muted px-2 py-0.5 text-12 font-(--weight-control) tabular-nums text-ink-secondary">
+            <span className="text-13 font-normal tabular-nums text-ink-muted">
               {pending} 项待办
             </span>
           ) : items.length ? (
-            <span className="rounded-tag bg-surface-muted px-2 py-0.5 text-12 font-(--weight-control) tabular-nums text-ink-secondary">
+            <span className="text-13 font-normal tabular-nums text-ink-muted">
               已处理 {items.length} 项
             </span>
           ) : null}
@@ -153,7 +146,7 @@ export default function HomeTodayPractice({
       </div>
 
       {items.length ? (
-        <ul className="m-0 list-none overflow-hidden rounded-card bg-paper p-0">
+        <ul className="m-0 mt-2 list-none p-0">
           {items.map((item) => {
             const resolved = item.status === "completed" || item.status === "skipped";
             const busy = busyId === item.id;
@@ -162,52 +155,48 @@ export default function HomeTodayPractice({
               <li
                 key={item.id}
                 className={cn(
-                  "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-6 gap-y-2 px-6 py-4 [&+&]:border-t [&+&]:border-line-quiet",
-                  resolved && "bg-surface-row",
+                  "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 border-b border-line-subtle py-4",
+                  "last:border-b-0",
                 )}
               >
                 <div className="min-w-0">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {itemTags(item).map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-tag bg-surface-muted px-1.5 py-0.5 text-12 tabular-nums text-ink-secondary"
-                      >
-                        {tag}
-                      </span>
-                    ))}
+                  {/* 行动句只占一行：长句在首页截断，完整内容在「要点」里。 */}
+                  <p
+                    className={cn(
+                      "m-0 truncate text-15 leading-[1.5] font-(--weight-control)",
+                      resolved ? "text-ink-muted line-through" : "text-ink",
+                    )}
+                    title={practiceLine(item)}
+                  >
+                    {practiceLine(item)}
+                  </p>
+                  <div className="mt-1 flex min-w-0 items-center gap-x-3 text-13 tabular-nums text-ink-muted">
+                    <span>{itemMeta(item)}</span>
                     {item.status === "completed" ? (
-                      <span className="inline-flex items-center gap-1 text-12 font-semibold text-success">
+                      <span className="inline-flex items-center gap-1 font-(--weight-control) text-success">
                         <Icon name="check" size={13} />
                         已完成
                       </span>
                     ) : null}
                     {item.status === "skipped" ? (
-                      <span className="text-12 font-semibold text-ink-muted">已跳过</span>
+                      <span className="font-(--weight-control)">已跳过</span>
+                    ) : null}
+                    {detail || item.source_task_id ? (
+                      /* 「要点」收在副信息这一行里，默认不占额外行高；展开后正文在剩余宽度里换行。 */
+                      <details className="disclosure min-w-0 flex-1">
+                        <summary>要点</summary>
+                        {detail ? <p className="my-2 max-w-[62ch] whitespace-pre-line leading-[1.7] [overflow-wrap:anywhere]">{detail}</p> : null}
+                        {item.source_task_id ? (
+                          <Link
+                            className="text-13 font-(--weight-control) text-action-text no-underline hover:underline"
+                            href={`/research/${item.source_task_id}/report`}
+                          >
+                            查看原报告
+                          </Link>
+                        ) : null}
+                      </details>
                     ) : null}
                   </div>
-                  <p
-                    className={cn(
-                      "m-0 mt-2 text-15 leading-[1.5] font-(--weight-control) [overflow-wrap:anywhere]",
-                      resolved ? "text-ink-muted line-through" : "text-ink",
-                    )}
-                  >
-                    {practiceLine(item)}
-                  </p>
-                  {detail || item.source_task_id ? (
-                    <details className="disclosure mt-1 text-13 leading-[1.7] text-ink-secondary">
-                      <summary>练习要点</summary>
-                      {detail ? <p className="my-2 whitespace-pre-line [overflow-wrap:anywhere]">{detail}</p> : null}
-                      {item.source_task_id ? (
-                        <Link
-                          className="text-12 font-(--weight-control) text-action-text no-underline hover:underline"
-                          href={`/research/${item.source_task_id}/report`}
-                        >
-                          查看原报告
-                        </Link>
-                      ) : null}
-                    </details>
-                  ) : null}
                 </div>
                 <div className="flex flex-none items-center gap-2">
                   {resolved ? (
@@ -225,7 +214,6 @@ export default function HomeTodayPractice({
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="border-transparent bg-action-tint hover:border-action hover:bg-action hover:text-white"
                         disabled={busyId !== null}
                         onClick={() => void run(item.id, "complete")}
                         aria-label={`完成：${practiceLine(item)}`}
@@ -238,9 +226,10 @@ export default function HomeTodayPractice({
                         {busy && busyAction === "complete" ? "处理中…" : "完成"}
                       </Button>
                       <Button
-                        variant="secondary"
+                        variant="quiet"
                         size="sm"
-                        className="text-ink hover:border-action hover:text-action-hover"
+                        /* 「跳过」是弱化操作：给灰字，不与「完成」争强调色。 */
+                        className="text-ink-muted hover:bg-surface-muted hover:text-ink"
                         disabled={busyId !== null}
                         onClick={() => void run(item.id, "skip")}
                         aria-label={`跳过：${practiceLine(item)}`}
@@ -257,20 +246,23 @@ export default function HomeTodayPractice({
       ) : null}
 
       {!items.length && !loading && !failed && schedule ? (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-card bg-paper px-6 py-5">
+        <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5">
           <p className="m-0 text-14 text-ink-secondary">
             {backlog
               ? `今天还没有排定练习，另有 ${backlog} 项等着安排时间。`
               : "今天还没有排定练习。可以从报告里挑一项建议排进来。"}
           </p>
-          <Button variant="secondary" asChild>
-            <Link href="/preparation">去安排练习</Link>
-          </Button>
+          <Link
+            className="inline-flex min-h-(--control-h-inline) items-center text-14 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline"
+            href="/preparation"
+          >
+            去安排练习<span aria-hidden="true">→</span>
+          </Link>
         </div>
       ) : null}
 
       {!items.length && loading ? (
-        <div role="status" aria-live="polite" aria-label="正在读取今天的练习" className="grid gap-2.5 rounded-card bg-paper px-6 py-5">
+        <div role="status" aria-live="polite" aria-label="正在读取今天的练习" className="mt-2 grid gap-2.5 py-5">
           <Skeleton className="h-3.5 w-[30%]" />
           <Skeleton className="h-4 w-[64%]" />
           <Skeleton className="h-3.5 w-[42%]" />
@@ -278,11 +270,9 @@ export default function HomeTodayPractice({
       ) : null}
 
       {!items.length && !loading && failed ? (
-        <div className="rounded-card bg-paper px-6 py-2">
-          <ErrorNotice actions={<Button variant="secondary" size="sm" type="button" onClick={onRetry}>重新读取</Button>}>
-            今天的练习没有读取成功。
-          </ErrorNotice>
-        </div>
+        <ErrorNotice actions={<Button variant="secondary" size="sm" type="button" onClick={onRetry}>重新读取</Button>}>
+          今天的练习没有读取成功。
+        </ErrorNotice>
       ) : null}
 
       {/* 一条已读到的计划里，操作失败只影响被点的那一项：列出失败原因并提供重读。 */}

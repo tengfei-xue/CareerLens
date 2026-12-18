@@ -44,6 +44,14 @@ export function homeDate(value: string): string {
   return homeTimestamp(value).slice(0, 10);
 }
 
+/* 列表行里的短日期：只写「12月19日」。已经是日期串的直接用，
+   无效值沿用 homeTimestamp 的口径，不编一个日期。 */
+export function homeMonthDay(value: string): string {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : homeDate(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  return `${date.slice(5, 7).replace(/^0/, "")}月${date.slice(8, 10).replace(/^0/, "")}日`;
+}
+
 function isResolved(item: ScheduleItem): boolean {
   return item.status === "completed" || item.status === "skipped";
 }
@@ -162,6 +170,7 @@ export function homeProgress(input: {
   const { setup, overview, schedule } = input;
   const steps = homeSteps(input);
   const scheduled = schedule?.items.filter((item) => item.scheduled_date && item.status !== "skipped").length ?? 0;
+  const backlog = schedule ? homeBacklog(schedule) : 0;
   const reports = overview?.results.length ?? 0;
   const rolesCount = setup?.rolesCount ?? null;
   const items: HomeProgressItem[] = [];
@@ -169,7 +178,11 @@ export function homeProgress(input: {
   if (rolesCount) items.push({ key: "roles", label: `${rolesCount} 个岗位`, href: "/roles" });
   if (reports) items.push({ key: "reports", label: `${reports} 份报告`, href: "/results" });
   if (scheduled) items.push({ key: "practice", label: `${scheduled} 项练习`, href: "/preparation" });
-  return { complete: steps.every((step) => step.status === "done"), items };
+  else if (backlog) items.push({ key: "practice", label: `${backlog} 项练习待安排`, href: "/preparation" });
+  /* 老用户 = 五步都已有数据。前四步以流程条的口径为准（读不到不算有数据）；
+     练习一步只要手里有条目就算有数据——待安排的练习同样是"已经在用这一步"。 */
+  const complete = steps.slice(0, 4).every((step) => step.status === "done") && Boolean(scheduled || backlog);
+  return { complete, items };
 }
 
 export type HomeWeekDay = {
@@ -265,7 +278,7 @@ export type HomeAction = { href: string; label: string };
 
 export type NextAction = {
   kind: "confirm" | "today" | "guide";
-  tag: string | null;
+  tag: string;
   title: string;
   meta: string | null;
   note: string;
@@ -290,9 +303,7 @@ export function nextAction(input: {
     const tag = pending === "confirmation" ? "待确认" : pending === "review_questions" ? "待确认并补充" : "待补充";
     const note = pending === "confirmation"
       ? "确认后开始分析，确认前可调整方案。"
-      : pending === "review_questions"
-        ? "方案已生成，还有几道关于你经历的追问没回答；确认方案并答完才会开始分析。"
-        : "还有几道关于你经历的追问没回答，答完才能继续分析。";
+      : "方案已生成，还有几道关于你经历的追问待回答。";
     const primary = pending === "confirmation"
       ? { href: `/research/${first.task_id}/plan`, label: "确认并开始" }
       : pending === "review_questions"
@@ -314,7 +325,7 @@ export function nextAction(input: {
   if (today?.pending) {
     return {
       kind: "today",
-      tag: null,
+      tag: "今日安排",
       title: `今天有 ${today.pending} 项安排`,
       meta: `共 ${today.minutes} 分钟`,
       note: "按顺序完成，每项完成后记录进展。",
@@ -327,10 +338,10 @@ export function nextAction(input: {
   if (hasProfile === false) {
     return {
       kind: "guide",
-      tag: null,
+      tag: "下一步",
       title: "先补全个人背景",
       meta: null,
-      note: "导入简历或手动写一段经历，系统才能判断岗位要求与你的匹配度。",
+      note: "导入简历或手动写一段经历，系统才能判断匹配度。",
       primary: { href: "/profile", label: "完善个人背景" },
       secondary: null,
       more: 0,
@@ -339,10 +350,10 @@ export function nextAction(input: {
   if (hasRoles === false && !overview.results.length) {
     return {
       kind: "guide",
-      tag: null,
+      tag: "下一步",
       title: "添加一个目标岗位",
       meta: null,
-      note: "从牛客公开岗位里挑一个，或粘贴招聘链接。",
+      note: "从公开岗位里挑一个，或粘贴招聘链接。",
       primary: { href: "/roles", label: "去找岗位" },
       secondary: null,
       more: 0,
@@ -352,7 +363,7 @@ export function nextAction(input: {
   if (backlog) {
     return {
       kind: "guide",
-      tag: null,
+      tag: "下一步",
       title: `还有 ${backlog} 项没排进日程`,
       meta: null,
       note: "在每日安排里给它们挑一个时间。",
@@ -365,7 +376,7 @@ export function nextAction(input: {
   if (latest) {
     return {
       kind: "guide",
-      tag: null,
+      tag: "下一步",
       title: "开始下一轮面试准备",
       meta: null,
       note: `上次报告：${goalSubject(latest.goal)} · ${homeDate(latest.updated_at)}`,
@@ -378,10 +389,10 @@ export function nextAction(input: {
   if (hasProfile === null && hasRoles === null) {
     return {
       kind: "guide",
-      tag: null,
+      tag: "下一步",
       title: "先核对个人背景和目标岗位",
       meta: null,
-      note: "这两项的状态暂时读不到。确认它们已经填好，再开始一次准备。",
+      note: "这两项的状态暂时读不到，确认填好后再开始。",
       primary: { href: "/profile", label: "查看个人背景" },
       secondary: { href: "/roles", label: "查看目标岗位" },
       more: 0,
@@ -389,10 +400,10 @@ export function nextAction(input: {
   }
   return {
     kind: "guide",
-    tag: null,
+    tag: "下一步",
     title: "开始第一次面试准备",
     meta: null,
-    note: "选定岗位后，系统会对照要求整理面试重点、练习安排和可引用资料。",
+    note: "选定岗位后，系统会对照要求整理面试重点与练习安排。",
     primary: { href: "/research/new", label: "开始准备" },
     secondary: null,
     more: 0,

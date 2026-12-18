@@ -125,14 +125,29 @@ def _model_api_key(provider: str) -> SecretStr | None:
     return SecretStr(value)
 
 
-def _generation_config(config: dict[str, Any]) -> GenerationConfig:
+def _identity_model_api_key(
+    engine: Engine, identity: WorkspaceContext, provider: str
+) -> SecretStr | None:
+    from cr_core.config import get_settings
+    from cr_core.model_credentials import ModelCredentialError, load_model_credential
+
+    try:
+        value = load_model_credential(engine, identity, get_settings(), provider)
+    except ModelCredentialError:
+        raise GenerationError("model_key_invalid", outcome="not_sent") from None
+    return SecretStr(value) if value else None
+
+
+def _generation_config(
+    config: dict[str, Any], *, api_key: SecretStr | None = None
+) -> GenerationConfig:
     # Network access is granted only by an explicit, user-confirmed consent that
     # the durable binding already validated. Consent stays False unless the user
     # opted in; the transport independently re-checks allow_network and the key.
     allow_network = config["allow_network"] is True
     return GenerationConfig(
         allow_network=allow_network,
-        api_key=_model_api_key(config["provider"]) if allow_network else None,
+        api_key=(api_key or _model_api_key(config["provider"])) if allow_network else None,
         model=config["model"],
         max_tokens=config["max_tokens"],
         max_request_bytes=config["max_request_bytes"],
@@ -423,7 +438,14 @@ def _prepare(
         BATCH_ANSWER_ADAPTER,
     }:
         raise GenerationError("model_config_mismatch", outcome="not_sent")
-    generation_config = _generation_config(config)
+    generation_config = _generation_config(
+        config,
+        api_key=(
+            _identity_model_api_key(engine, identity, config["provider"])
+            if config.get("allow_network") is True
+            else None
+        ),
+    )
     budget = _generation_budget(snapshot)
     if adapter in {PREPARATION_ADAPTER, ANSWER_ADAPTER, BATCH_ANSWER_ADAPTER}:
         with workspace_session(engine, identity, read_only=True) as session:

@@ -1,0 +1,212 @@
+"""Owner-scoped, encrypted chat-model credentials; secret values never leave the server."""
+
+from __future__ import annotations
+
+import base64
+import os
+import re
+from datetime import datetime
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from sqlalchemy import Engine, text
+
+from cr_core.config import Settings
+from cr_core.research.model_providers import active_route, route_for_provider
+from cr_core.tenancy import WorkspaceContext, workspace_session
+
+SCHEMA_VERSION = "model-credential-v1"
+_AAD_PREFIX = "careerlens-model-credential-v1:"
+_KEY_PATTERN = re.compile(r"^[\x21-\x7e]{8,512}$")
+
+
+class ModelCredentialError(ValueError):
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def _provider(settings: Settings, requested: str | None = None) -> str:
+    try:
+        provider = active_route(settings.chat_model_provider).provider
+    except ValueError:
+        raise ModelCredentialError("model_provider_unavailable") from None
+    if requested is not None and requested != provider:
+        raise ModelCredentialError("model_provider_mismatch")
+    return provider
+
+
+def _master_key(settings: Settings) -> bytes:
+    configured = settings.model_credential_key
+    if configured is None or not configured.get_secret_value():
+        raise ModelCredentialError("model_credential_key_unavailable")
+    try:
+        encoded = configured.get_secret_value().encode("ascii")
+        encoded += b"=" * (-len(encoded) % 4)
+        key = base64.b64decode(encoded, altchars=b"-_", validate=True)
+    except (ValueError, UnicodeEncodeError):
+        raise ModelCredentialError("model_credential_key_invalid") from None
+    if len(key) != 32:
+        raise ModelCredentialError("model_credential_key_invalid")
+    return key
+
+
+def _aad(identity: WorkspaceContext, provider: str) -> bytes:
+    return f"{_AAD_PREFIX}{identity.workspace_id}:{identity.actor_id}:{provider}".encode()
+
+
+def validate_model_api_key(value: str) -> str:
+    if not isinstance(value, str) or not _KEY_PATTERN.fullmatch(value):
+        raise ModelCredentialError("model_api_key_invalid")
+    return value
+
+
+def _encrypt(settings: Settings, identity: WorkspaceContext, provider: str, api_key: str) -> str:
+    nonce = os.urandom(12)
+    ciphertext = AESGCM(_master_key(settings)).encrypt(
+        nonce, api_key.encode("utf-8"), _aad(identity, provider)
+    )
+    return base64.urlsafe_b64encode(nonce + ciphertext).decode("ascii")
+
+
+def _decrypt(settings: Settings, identity: WorkspaceContext, provider: str, token: str) -> str:
+    key = _master_key(settings)
+    try:
+        raw = base64.b64decode(token.encode("ascii"), altchars=b"-_", validate=True)
+        if len(raw) < 29:
+            raise ValueError
+        return AESGCM(key).decrypt(raw[:12], raw[12:], _aad(identity, provider)).decode("utf-8")
+    except (ValueError, UnicodeError, InvalidTag):
+        raise ModelCredentialError("model_credential_unreadable") from None
+
+
+def _status(
+    provider: str,
+    *,
+    source: str,
+    updated_at: datetime | None = None,
+) -> dict:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "provider": provider,
+        "configured": source != "missing",
+        "source": source,
+        "updated_at": updated_at,
+    }
+
+
+def model_credential_status(engine: Engine, identity: WorkspaceContext, settings: Settings) -> dict:
+    provider = _provider(settings)
+    with workspace_session(engine, identity, read_only=True) as session:
+        row = (
+            session.execute(
+                text(
+                    """SELECT ciphertext,updated_at FROM user_model_credentials
+                    WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider"""
+                ),
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "provider": provider,
+                },
+            )
+            .mappings()
+            .one_or_none()
+        )
+    if row is not None:
+        _decrypt(settings, identity, provider, row["ciphertext"])
+        return _status(provider, source="user", updated_at=row["updated_at"])
+    route = route_for_provider(provider)
+    if route is not None and route.key_env and os.environ.get(route.key_env):
+        return _status(provider, source="environment")
+    return _status(provider, source="missing")
+
+
+def save_model_credential(
+    engine: Engine,
+    identity: WorkspaceContext,
+    settings: Settings,
+    api_key: str,
+) -> dict:
+    provider = _provider(settings)
+    validated = validate_model_api_key(api_key)
+    ciphertext = _encrypt(settings, identity, provider, validated)
+    with workspace_session(engine, identity) as session:
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": f"{identity.workspace_id}:{identity.actor_id}:model-credential"},
+        )
+        row = (
+            session.execute(
+                text(
+                    """
+                    INSERT INTO user_model_credentials(
+                        workspace_id,owner_id,provider,ciphertext,created_at,updated_at
+                    ) VALUES (:workspace,:actor,:provider,:ciphertext,now(),now())
+                    ON CONFLICT(workspace_id,owner_id,provider) DO UPDATE
+                    SET ciphertext=EXCLUDED.ciphertext,updated_at=now()
+                    RETURNING updated_at
+                    """
+                ),
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "provider": provider,
+                    "ciphertext": ciphertext,
+                },
+            )
+            .mappings()
+            .one()
+        )
+    return _status(provider, source="user", updated_at=row["updated_at"])
+
+
+def delete_model_credential(engine: Engine, identity: WorkspaceContext, settings: Settings) -> dict:
+    provider = _provider(settings)
+    with workspace_session(engine, identity) as session:
+        session.execute(
+            text(
+                """DELETE FROM user_model_credentials
+                WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider"""
+            ),
+            {
+                "workspace": identity.workspace_id,
+                "actor": identity.actor_id,
+                "provider": provider,
+            },
+        )
+    return model_credential_status(engine, identity, settings)
+
+
+def load_model_credential(
+    engine: Engine, identity: WorkspaceContext, settings: Settings, provider: str
+) -> str | None:
+    with workspace_session(engine, identity, read_only=True) as session:
+        row = (
+            session.execute(
+                text(
+                    """SELECT ciphertext FROM user_model_credentials
+                    WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider"""
+                ),
+                {
+                    "workspace": identity.workspace_id,
+                    "actor": identity.actor_id,
+                    "provider": provider,
+                },
+            )
+            .mappings()
+            .one_or_none()
+        )
+    if row is None:
+        return None
+    return _decrypt(settings, identity, provider, row["ciphertext"])
+
+
+__all__ = [
+    "ModelCredentialError",
+    "delete_model_credential",
+    "load_model_credential",
+    "model_credential_status",
+    "save_model_credential",
+    "validate_model_api_key",
+]

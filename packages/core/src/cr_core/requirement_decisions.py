@@ -17,7 +17,7 @@ from cr_core.tenancy import WorkspaceContext, workspace_session
 class RequirementDecision(Contract):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True, hide_input_in_errors=True)
 
-    status: Literal["has_experience", "no_experience", "unsure"]
+    status: Literal["has_experience", "no_experience", "unsure"] | None
     detail: str = Field(default="", max_length=4000)
 
     @field_validator("detail")
@@ -31,6 +31,8 @@ class RequirementDecision(Contract):
     def require_real_description(self):
         if self.status == "has_experience" and not self.detail:
             raise ValueError("experience_description_required")
+        if self.status is None and self.detail:
+            raise ValueError("cleared_decision_must_not_include_detail")
         return self
 
 
@@ -83,6 +85,8 @@ def current_decision(row: dict | None, context: dict, requirement: dict) -> dict
     if any(row[key] != context[key] for key in bindings):
         return None
     if row["requirement_sha256"] != requirement_sha256(context, requirement):
+        return None
+    if row["status"] == "cleared":
         return None
     decision = RequirementDecision.model_validate(
         {"status": row["status"], "detail": row["detail"]}
@@ -227,8 +231,8 @@ def save_requirement_decision(
             "profile_revision": request.profile_revision,
             "profile_sha256": request.profile_sha256,
             "requirement_sha256": request.requirement_sha256,
-            "status": request.status,
-            "detail": request.detail,
+            "status": request.status or "cleared",
+            "detail": request.detail if request.status is not None else "",
         }
         result = (
             session.execute(
@@ -259,7 +263,7 @@ def _decision_receipt(row: dict, role_id: UUID, line: int) -> dict:
         "role_sha256": row["role_sha256"],
         "profile_revision": row["profile_revision"],
         "profile_sha256": row["profile_sha256"],
-        "status": row["status"],
+        "status": None if row["status"] == "cleared" else row["status"],
         "detail": row["detail"],
         "origin": "user_self_report",
         "created_at": row["created_at"].isoformat(),

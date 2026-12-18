@@ -786,7 +786,8 @@ class RoleRequirementDecision(Base):
             name="ck_requirement_decisions_hashes",
         ),
         CheckConstraint(
-            "status IN ('has_experience','no_experience','unsure') AND length(detail) <= 4000 "
+            "status IN ('has_experience','no_experience','unsure','cleared') "
+            "AND length(detail) <= 4000 "
             "AND (status <> 'has_experience' OR btrim(detail) <> '')",
             name="ck_requirement_decisions_content",
         ),
@@ -797,6 +798,31 @@ class RoleRequirementDecision(Base):
             "role_id",
             "requirement_line",
             text("revision DESC"),
+        ),
+    )
+
+
+class UserModelCredential(Base):
+    __tablename__ = "user_model_credentials"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(Text, primary_key=True)
+    ciphertext: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_user_model_credentials_owner",
+        ),
+        CheckConstraint(
+            "provider ~ '^[a-z][a-z0-9_-]{0,31}$'",
+            name="ck_user_model_credentials_provider",
+        ),
+        CheckConstraint(
+            "length(ciphertext) BETWEEN 32 AND 4096",
+            name="ck_user_model_credentials_ciphertext",
         ),
     )
 

@@ -26,7 +26,18 @@ def _role(session: Session, identity: WorkspaceContext) -> str:
 def get_operations_access(engine: Engine, identity: WorkspaceContext) -> dict:
     with workspace_session(engine, identity, read_only=True) as session:
         role = _role(session, identity)
-        return {"allowed": role in {"owner", "admin"}, "scope": "current_workspace"}
+        workspace_name = session.scalar(
+            text("SELECT name FROM workspaces WHERE id=:workspace AND status='active'"),
+            {"workspace": identity.workspace_id},
+        )
+        if workspace_name is None:
+            raise PermissionError("Workspace is unavailable")
+        return {
+            "allowed": role in {"owner", "admin"},
+            "scope": "current_workspace",
+            "workspace_name": workspace_name,
+            "role": role,
+        }
 
 
 def get_operations_snapshot(engine: Engine, identity: WorkspaceContext) -> dict:

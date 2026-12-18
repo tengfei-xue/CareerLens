@@ -11,6 +11,7 @@ dependencies = [
   "jieba==0.42.1",
   "pydantic==2.14.1",
   "pydantic-settings==2.16.0",
+  "cryptography==50.0.2",
   "sqlalchemy==2.1.5",
   "alembic==1.20.0",
   "psycopg[binary,pool]==3.3.6",

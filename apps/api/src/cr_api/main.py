@@ -43,6 +43,12 @@ from cr_core.memory.service import (
     select_facts,
 )
 from cr_core.memory.suggestions import accept_suggestion, dismiss_suggestion, list_suggestions
+from cr_core.model_credentials import (
+    ModelCredentialError,
+    delete_model_credential,
+    model_credential_status,
+    save_model_credential,
+)
 from cr_core.operations import get_operations_access, get_operations_snapshot
 from cr_core.personal_authorizations import (
     AuthorizationError,
@@ -190,6 +196,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SecretStr,
     StrictInt,
     StrictStr,
     ValidationError,
@@ -282,6 +289,20 @@ class Health(BaseModel):
     service: str = "cr-api"
 
 
+class OperationsAccess(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    allowed: bool
+    scope: Literal["current_workspace"]
+    workspace_name: str
+    role: Literal["owner", "admin", "member"]
+    identity_mode: Literal["oidc", "controlled_local"]
+
+
+class SaveModelCredential(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    api_key: SecretStr = Field(min_length=8, max_length=512)
+
+
 class ParseRoleUrl(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     url: StrictStr = Field(min_length=1, max_length=2048)
@@ -343,7 +364,7 @@ class RoleRequirementDecisionReceipt(BaseModel):
     role_sha256: StrictStr = Field(pattern=r"^[a-f0-9]{64}$")
     profile_revision: StrictInt = Field(ge=1)
     profile_sha256: StrictStr = Field(pattern=r"^[a-f0-9]{64}$")
-    status: Literal["has_experience", "no_experience", "unsure"]
+    status: Literal["has_experience", "no_experience", "unsure"] | None
     detail: StrictStr
     origin: Literal["user_self_report"]
     created_at: datetime
@@ -1436,6 +1457,86 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_host(request)
         return await run_in_threadpool(get_preferences, engine, controlled_identity(request))
 
+    def model_credential_failure(request: Request, exc: ModelCredentialError):
+        statuses = {
+            "model_api_key_invalid": (
+                422,
+                "MODEL_CREDENTIAL_INVALID",
+                "Model key format is invalid",
+            ),
+            "model_provider_unavailable": (
+                503,
+                "MODEL_PROVIDER_UNAVAILABLE",
+                "Model provider is unavailable",
+            ),
+            "model_provider_mismatch": (
+                422,
+                "MODEL_PROVIDER_MISMATCH",
+                "Model provider does not match",
+            ),
+            "model_credential_key_unavailable": (
+                503,
+                "MODEL_CREDENTIAL_STORAGE_UNAVAILABLE",
+                "Model credential storage is unavailable",
+            ),
+            "model_credential_key_invalid": (
+                503,
+                "MODEL_CREDENTIAL_STORAGE_UNAVAILABLE",
+                "Model credential storage is unavailable",
+            ),
+            "model_credential_unreadable": (
+                503,
+                "MODEL_CREDENTIAL_UNREADABLE",
+                "Stored model credential cannot be unlocked",
+            ),
+        }
+        status, code, message = statuses.get(
+            exc.code,
+            (422, "MODEL_CREDENTIAL_INVALID", "Model credential is invalid"),
+        )
+        return error(request, status, code, message)
+
+    @app.get("/v1/settings/model-credential")
+    async def read_model_credential(request: Request):
+        require_local_host(request)
+        try:
+            return await run_in_threadpool(
+                model_credential_status, engine, controlled_identity(request), settings
+            )
+        except ModelCredentialError as exc:
+            return model_credential_failure(request, exc)
+
+    @app.put("/v1/settings/model-credential")
+    async def put_model_credential(
+        payload: SaveModelCredential,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            return await run_in_threadpool(
+                save_model_credential,
+                engine,
+                controlled_identity(request),
+                settings,
+                payload.api_key.get_secret_value(),
+            )
+        except ModelCredentialError as exc:
+            return model_credential_failure(request, exc)
+
+    @app.delete("/v1/settings/model-credential")
+    async def remove_model_credential(
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            return await run_in_threadpool(
+                delete_model_credential, engine, controlled_identity(request), settings
+            )
+        except ModelCredentialError as exc:
+            return model_credential_failure(request, exc)
+
     @app.get("/v1/task-reminders")
     async def read_task_reminders(request: Request):
         require_local_host(request)
@@ -2439,6 +2540,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def live():
         return Health(status="ok")
 
+    @app.get("/health", response_model=Health)
+    def health():
+        return Health(status="ok")
+
     def require_admin_origin(request: Request) -> None:
         require_local_host(request)
         if request.headers.get("sec-fetch-site") == "cross-site":
@@ -2446,7 +2551,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if request.headers.get("origin") is not None:
             require_local_write_origin(request, request.headers.get("origin"))
 
-    @app.get("/v1/admin/access")
+    @app.get("/v1/admin/access", response_model=OperationsAccess)
     async def admin_access(request: Request):
         require_admin_origin(request)
         identity = controlled_identity(request)

@@ -1,10 +1,12 @@
 # Chat model overlay. The provider is chosen by CR_CHAT_MODEL_PROVIDER, which must
 # name a route in cr_core.research.model_providers.CHAT_MODEL_ROUTES; each route's
-# key_env is passed to the worker only.
+# key_env remains a server-side fallback. Encrypted per-user keys use the same
+# CR_MODEL_CREDENTIAL_KEY in API and worker.
 services:
   api:
     environment:
       CR_CHAT_MODEL_PROVIDER: ${CR_CHAT_MODEL_PROVIDER:-qiniu}
+      CR_MODEL_CREDENTIAL_KEY: ${CR_MODEL_CREDENTIAL_KEY:?set CR_MODEL_CREDENTIAL_KEY}
       CR_PREPARATION_MODEL_POLICY_FILE: /run/secrets/cr-preparation-model-policy.json
     volumes:
       - type: bind
@@ -17,5 +19,6 @@ services:
   worker:
     environment:
       CR_CHAT_MODEL_PROVIDER: ${CR_CHAT_MODEL_PROVIDER:-qiniu}
+      CR_MODEL_CREDENTIAL_KEY: ${CR_MODEL_CREDENTIAL_KEY:?set CR_MODEL_CREDENTIAL_KEY}
       QINIU_API_KEY: ${QINIU_API_KEY:-}
       ZHIPU_API_KEY: ${ZHIPU_API_KEY:-}

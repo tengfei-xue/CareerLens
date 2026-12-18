@@ -88,6 +88,7 @@ _COUNTS = {
     "job_discovery_runs": f"SELECT count(*) FROM job_discovery_runs WHERE {_OWNED}",
     "active_job_discovery_runs": f"SELECT count(*) FROM job_discovery_runs WHERE {_OWNED} AND status IN ('queued','running')",
     "preferences": f"SELECT count(*) FROM user_preferences WHERE {_OWNED}",
+    "model_credentials": f"SELECT count(*) FROM user_model_credentials WHERE {_OWNED}",
     "preparation_schedules": f"SELECT count(*) FROM preparation_schedules WHERE {_OWNED}",
     "tasks": f"SELECT count(*) FROM research_tasks WHERE {_OWNED}",
     "task_answers": f"SELECT count(*) FROM task_user_questions WHERE {_OWNED}",

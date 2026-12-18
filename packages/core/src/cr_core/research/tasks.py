@@ -63,6 +63,47 @@ MODEL_RETRY_ERROR_CODES = frozenset(
         "model_extract_mismatch",
     }
 )
+_TASK_FAILURE_MESSAGES = {
+    "model_key_required": (
+        "需要配置模型密钥",
+        "这次准备没有发送到模型，因为当前还没有可用的模型密钥。",
+        "打开模型设置，填写你的 API Key，然后重新发起这次准备。",
+    ),
+    "model_key_invalid": (
+        "模型密钥不可用",
+        "当前配置的模型密钥无法通过校验，这次请求没有成功发送。",
+        "打开模型设置，检查并重新填写 API Key，然后重新发起这次准备。",
+    ),
+    "worker_lost": (
+        "任务执行中断",
+        "执行任务的进程意外停止，本次结果尚未完成。",
+        "刷新当前状态；如果页面提供重试，请先确认后重试。",
+    ),
+}
+_GENERIC_TASK_FAILURE = (
+    "task_failed",
+    "任务没有完成",
+    "系统未能完成这次任务，已保留当前记录。",
+    "返回任务页查看当前状态，或重新发起一次。",
+)
+
+
+def task_failure_contract(status: str, error_code: str | None) -> dict | None:
+    if status != "failed" or not error_code:
+        return None
+    if error_code in _TASK_FAILURE_MESSAGES:
+        code = error_code
+        title, message, next_step = _TASK_FAILURE_MESSAGES[error_code]
+    else:
+        code, title, message, next_step = _GENERIC_TASK_FAILURE
+    return {
+        "code": code,
+        "title": title,
+        "message": message,
+        "next_step": next_step,
+    }
+
+
 LOST_MODEL_MESSAGE_AFTER_SECONDS = 300
 # A reconciling task whose model call ended UNKNOWN can never be resumed: the
 # provider result is lost and the budget is already blocked. Without a sweep it
@@ -444,6 +485,7 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
         and row["retry_count"] < MAX_MANUAL_RETRIES
         and _confirmed_profile_plan(row["retry_input_snapshot"])
     )
+    result["failure"] = task_failure_contract(row["status"], row["error_code"])
     return result
 
 

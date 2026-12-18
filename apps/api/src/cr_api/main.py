@@ -208,7 +208,7 @@ from cr_api.auth_identity import (
     provision_workspace_identity,
     resolve_workspace_identity,
 )
-from cr_api.auth_routes import SESSION_COOKIE, auth_router
+from cr_api.auth_routes import auth_cookie_config, auth_router
 from cr_api.auth_sessions import AuthSessions
 from cr_api.diagnostic_routes import (
     DiagnosticPersistenceError,
@@ -477,6 +477,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="CR API", version="0.1.0", lifespan=lifespan)
     if oidc_enabled:
+        session_cookie, _, _ = auth_cookie_config(settings.oidc_allow_insecure_loopback)
         provider = OIDCProvider(
             settings.oidc_issuer,
             settings.oidc_client_id,
@@ -586,7 +587,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             return error(request, 403, "ORIGIN_REJECTED", "Request origin rejected")
         try:
-            identity = await sessions.get_identity(request.cookies.get(SESSION_COOKIE, ""))
+            identity = await sessions.get_identity(request.cookies.get(session_cookie, ""))
             if identity is None or (candidates and identity not in candidates):
                 return error(request, 401, "LOGIN_REQUIRED", "Login required")
             await run_in_threadpool(verify_membership, identity)

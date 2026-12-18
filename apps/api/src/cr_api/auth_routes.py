@@ -23,7 +23,18 @@ from cr_api.oidc import OIDCError, OIDCProvider, OIDCSubject, exchange_code, tru
 SESSION_COOKIE = "__Host-cr-session"
 LOGIN_COOKIE = "__Host-cr-login"
 COOKIE_OPTIONS = {"secure": True, "httponly": True, "samesite": "lax", "path": "/"}
+LOCAL_SESSION_COOKIE = "cr-session"
+LOCAL_LOGIN_COOKIE = "cr-login"
+LOCAL_COOKIE_OPTIONS = {"secure": False, "httponly": True, "samesite": "lax", "path": "/"}
 AUTH_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+
+
+def auth_cookie_config(allow_insecure_loopback: bool) -> tuple[str, str, dict]:
+    """Use host-locked secure cookies except for explicitly allowed loopback HTTP."""
+
+    if allow_insecure_loopback:
+        return LOCAL_SESSION_COOKIE, LOCAL_LOGIN_COOKIE, LOCAL_COOKIE_OPTIONS
+    return SESSION_COOKIE, LOGIN_COOKIE, COOKIE_OPTIONS
 
 
 def auth_router(
@@ -42,6 +53,7 @@ def auth_router(
         raise ValueError("Invalid OIDC browser configuration")
 
     router = APIRouter(prefix="/auth")
+    session_cookie, login_cookie, cookie_options = auth_cookie_config(allow_insecure_loopback)
 
     @router.get("/login")
     async def login(request: Request):
@@ -74,7 +86,7 @@ def auth_router(
         )
         response = RedirectResponse(f"{authorization_endpoint}?{query}", headers=AUTH_HEADERS)
         response.set_cookie(
-            LOGIN_COOKIE, attempt.state, max_age=LOGIN_TTL_SECONDS, **COOKIE_OPTIONS
+            login_cookie, attempt.state, max_age=LOGIN_TTL_SECONDS, **cookie_options
         )
         return response
 
@@ -91,7 +103,7 @@ def auth_router(
         ):
             return Response(status_code=400, headers=AUTH_HEADERS)
         try:
-            attempt = await sessions.consume_login(state, request.cookies.get(LOGIN_COOKIE, ""))
+            attempt = await sessions.consume_login(state, request.cookies.get(login_cookie, ""))
             if attempt is None:
                 return Response(status_code=400, headers=AUTH_HEADERS)
             subject = await exchange_code(
@@ -100,7 +112,7 @@ def auth_router(
             identity = await resolve_identity(subject)
             if identity is None:
                 return Response(status_code=403, headers=AUTH_HEADERS)
-            await sessions.revoke_session(request.cookies.get(SESSION_COOKIE, ""))
+            await sessions.revoke_session(request.cookies.get(session_cookie, ""))
             token = await sessions.open_session(identity)
         except OIDCError:
             return Response(status_code=401, headers=AUTH_HEADERS)
@@ -109,8 +121,8 @@ def auth_router(
         except RedisError:
             return Response(status_code=503, headers=AUTH_HEADERS)
         response = RedirectResponse(f"{web_origin}/", status_code=303, headers=AUTH_HEADERS)
-        response.delete_cookie(LOGIN_COOKIE, **COOKIE_OPTIONS)
-        response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS, **COOKIE_OPTIONS)
+        response.delete_cookie(login_cookie, **cookie_options)
+        response.set_cookie(session_cookie, token, max_age=SESSION_TTL_SECONDS, **cookie_options)
         return response
 
     @router.post("/logout")
@@ -118,12 +130,12 @@ def auth_router(
         if request.headers.get("origin") != web_origin:
             return Response(status_code=403, headers=AUTH_HEADERS)
         try:
-            await sessions.revoke_session(request.cookies.get(SESSION_COOKIE, ""))
+            await sessions.revoke_session(request.cookies.get(session_cookie, ""))
         except RedisError:
             return Response(status_code=503, headers=AUTH_HEADERS)
         response = Response(status_code=204, headers=AUTH_HEADERS)
-        response.delete_cookie(SESSION_COOKIE, **COOKIE_OPTIONS)
-        response.delete_cookie(LOGIN_COOKIE, **COOKIE_OPTIONS)
+        response.delete_cookie(session_cookie, **cookie_options)
+        response.delete_cookie(login_cookie, **cookie_options)
         return response
 
     return router

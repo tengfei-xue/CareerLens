@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Scale } from "lucide-react";
 import { cn } from "../ui/lib/utils";
@@ -43,6 +44,11 @@ function cardAction(card: BoardCard, column: BoardColumn) {
   ) : null;
 }
 
+/* 列内统一排序：匹配度降序，同分按命中数降序。分数来自同一套对照结果，不靠接口顺序。 */
+function byMatch(a: BoardCard, b: BoardCard): number {
+  return (b.role.score ?? -1) - (a.role.score ?? -1) || b.role.hits - a.role.hits;
+}
+
 export default function RoleBoard({
   cards,
   onOpen,
@@ -62,13 +68,16 @@ export default function RoleBoard({
   onAddPractice: (rowKey: string, text: string) => void;
   compareHref: string | null;
 }) {
+  /* 待补重点默认只显示 3 条，其余的交给「展开全部」切换。 */
+  const [gapsExpanded, setGapsExpanded] = useState(false);
+  const visibleGaps = gapsExpanded ? gaps : gaps.slice(0, 3);
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3">
         {COLUMNS.map((column) => {
           const items = cards.filter((card) => card.column === column.key);
           return (
-            <div key={column.key} className={cn(SURFACE_CARD, "flex min-h-[340px] flex-col bg-[#fbfcfd] p-3.5")}>
+            <div key={column.key} className={cn(SURFACE_CARD, "flex flex-col bg-[#fbfcfd] p-3.5")}>
               <div className="flex items-center justify-between px-1 pb-3">
                 <div className="flex items-center gap-2">
                   <span aria-hidden="true" className={cn("size-2 rounded-full", column.dot)} />
@@ -78,8 +87,9 @@ export default function RoleBoard({
                 <span className="text-[11px] text-slate-400">{column.hint}</span>
               </div>
 
-              <div className="flex-1 space-y-2.5">
-                {items.length ? items.map((card) => {
+              {/* 卡片区固定高度、内部独立滚动：列头与底部「+ 添加岗位」始终三列对齐。 */}
+              <div className="h-[520px] space-y-2.5 overflow-y-auto pr-0.5">
+                {items.length ? [...items].sort(byMatch).map((card) => {
                   const { role } = card;
                   const monogram = monogramOf(role.company, role.title);
                   return (
@@ -187,7 +197,7 @@ export default function RoleBoard({
                 <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums">{gaps.length} 项</span>
               </div>
               <p className="m-0 text-[12px] text-slate-500">
-                汇总当前看板内 {cards.length} 个目标岗位尚未命中的要求，方便集中补齐。
+                按看板 {cards.length} 个岗位未命中的要求去重统计，已剔除纯软素质套话。
               </p>
             </div>
             {compareHref ? (
@@ -199,21 +209,29 @@ export default function RoleBoard({
           </div>
 
           {gaps.length ? (
+            <>
             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-              {gaps.slice(0, 3).map((gap) => {
+              {visibleGaps.map((gap) => {
                 const practice = practices[gap.key] ?? { status: "idle", message: null };
+                const added = practice.status === "added";
                 return (
-                  <div key={gap.key} className="flex flex-col gap-2 rounded-xl bg-[#f8fafc] p-3.5 ring-1 ring-slate-900/[0.06]">
+                  <div
+                    key={gap.key}
+                    className={cn(
+                      "flex flex-col gap-2 rounded-xl p-3.5 ring-1 transition-colors",
+                      added ? "bg-emerald-50/40 ring-emerald-600/15" : "bg-[#f8fafc] ring-slate-900/[0.06]",
+                    )}
+                  >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="line-clamp-1 text-[12.5px] leading-snug font-semibold text-slate-900" title={gap.text}>{gap.text}</span>
-                      {practice.status === "added" ? (
-                        <span className="shrink-0 text-[11px] font-medium text-emerald-700">✓ 已加入</span>
+                      <span className={cn("line-clamp-1 text-[12.5px] leading-snug font-semibold", added ? "text-slate-500 line-through" : "text-slate-900")} title={gap.text}>{gap.text}</span>
+                      {added ? (
+                        <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/15">✓ 已加入</span>
                       ) : (
                         <button
                           type="button"
                           disabled={practice.status === "adding"}
                           onClick={() => onAddPractice(gap.key, gap.text)}
-                          className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-[11px] font-medium text-[#0066ff] hover:underline disabled:cursor-not-allowed"
+                          className="shrink-0 cursor-pointer rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-[#0066ff] transition-colors hover:bg-blue-100 disabled:cursor-not-allowed"
                         >
                           {practice.status === "adding" ? "正在加入…" : "+ 练习"}
                         </button>
@@ -228,6 +246,17 @@ export default function RoleBoard({
                 );
               })}
             </div>
+            {gaps.length > 3 ? (
+              <button
+                type="button"
+                aria-expanded={gapsExpanded}
+                onClick={() => setGapsExpanded((value) => !value)}
+                className="cursor-pointer border-0 bg-transparent p-0 text-[12px] font-medium text-[#0066ff] hover:underline"
+              >
+                {gapsExpanded ? "收起" : `展开全部 (${gaps.length})`}
+              </button>
+            ) : null}
+            </>
           ) : (
             <p className="m-0 rounded-xl bg-[#f8fafc] px-3.5 py-3 text-[12.5px] text-slate-500 ring-1 ring-slate-900/[0.06]">
               看板内岗位目前没有待补充的要求。

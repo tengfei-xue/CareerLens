@@ -2,7 +2,6 @@
    加上各自的背景对照结果，折算成同一份详情视图。
    页面与组件只负责渲染，不在这里发任何请求。 */
 
-import { coverageLabel, requirementCoverage } from "./role-coverage.ts";
 import { roleDiscoverySourceName, type JobPostingRecommendation, type RoleRecord, type RoleRequirement } from "./roles-api.ts";
 import { isThinSample, matchPercent, rankScore, requirementHits } from "./role-match.ts";
 
@@ -11,10 +10,10 @@ export type RoleMatchRow = {
   line: number;
   text: string;
   hit: boolean;
-  /** 依据来源的短标签：命中时是背景条目名，未命中时是「待补充」。 */
-  source: string;
-  /** 依据说明：一句判断，不重复底行的依据来源。 */
-  evidence: string;
+  /** 依据来源：后端给出的背景条目名，去重后原样展示；没有就为空数组。 */
+  sources: string[];
+  /** 背景里的具体原文片段；后端没给就不渲染这一行，不拿通用套话顶替。 */
+  evidence: string | null;
 };
 
 export type ComparisonState = "loading" | "ready" | "failed" | "unavailable";
@@ -38,8 +37,15 @@ export type RoleDetailView = {
   meta: RoleMetaItem[];
   intro: string;
   tags: string[];
-  /** 列表行第三行用的关键信息摘要；没有可提取内容时为 null。 */
+  /** 列表行第三行左侧：经验 · 学历 · 技术标签；一个都提取不到时为 null。 */
   summary: string | null;
+  /** 从 JD 原文提取的经历 / 学历 / 行业 / 规模；来源没有结构化字段，提取不到就是 null。 */
+  experience: string | null;
+  education: string | null;
+  industry: string | null;
+  scale: string | null;
+  /** 列表行第三行右侧（未保存时）与抬头第三行的发布时间。 */
+  updatedLabel: string | null;
   duties: string[];
   requirements: string[];
   /** 来源没有把职责与要求分开时，整段原文按自然段展示，不硬拆成两栏。 */
@@ -108,22 +114,23 @@ export function splitJobDescription(description: string): JobDescriptionParts {
 
 export function matchRows(requirements: readonly RoleRequirement[], keyPrefix: string): RoleMatchRow[] {
   return requirements.map((item) => {
-    const hit = requirementHits(item);
-    const mentioned = (item.skill_coverage ?? []).filter((skill) => skill.mentioned).map((skill) => skill.name);
-    const unmentioned = (item.skill_coverage ?? []).filter((skill) => !skill.mentioned).map((skill) => skill.name);
-    const entries = item.profile_entries.map((entry) => entry.title);
-    /* 正文只留判断，背景条目名交给底行的「依据来源」展示，不在这里再粘一遍。 */
-    const judgment = coverageLabel(requirementCoverage(item, null), null, mentioned.length > 0);
-    const evidence = unmentioned.length
-      ? `${judgment}：尚未体现 ${unmentioned.join("、")}`
-      : judgment;
+    const sources: string[] = [];
+    for (const entry of item.profile_entries) {
+      const title = entry.title.trim();
+      if (title && !sources.includes(title)) sources.push(title);
+    }
+    /* 证据只取后端给出的背景原文片段：没有就留空，页面不渲染这一行。
+       「经历有对应」「个人背景暂无提及」这类判断句不是证据，不能拿来充数。 */
+    const excerpt = item.profile_entries
+      .map((entry) => entry.excerpt?.trim() ?? "")
+      .find((value) => value.length > 0) ?? null;
     return {
       key: `${keyPrefix}:${item.line}`,
       line: item.line,
       text: cleanRequirementText(item.text),
-      hit,
-      source: hit && entries.length ? entries.join("、") : "待补充",
-      evidence,
+      hit: requirementHits(item),
+      sources,
+      evidence: excerpt,
     };
   });
 }
@@ -176,32 +183,114 @@ export function skillTags(requirements: readonly RoleRequirement[], text: string
   return names;
 }
 
-/* 岗位/业务概述：来源有独立简介就用简介，没有就截 JD 首句；统一压到 80 字以内，
-   只当 1~2 行概述用，不把整段 JD 搬上来。
-   「岗位职责 / 任职要求」这类小标题本身不是概述，跳过去取第一条正文。 */
-export function introOf(parts: JobDescriptionParts, fallback: string): string {
-  const source = parts.intro
-    || parts.paragraphs[0]
-    || parts.duties[0]
-    || parts.requirements[0]
-    || (lines(fallback)[0] ?? "");
+/* 岗位概述：只取「职责 / 要求」小标题之前的真实简介段落。
+   来源没有独立简介就返回空串——绝不去截职责或要求的第一条，那只会和下方列表
+   重复一遍，还会在句子中间断字。 */
+export function introOf(parts: JobDescriptionParts): string {
+  if (!parts.hasSplit) return "";
+  const source = parts.intro.trim();
+  if (!source) return "";
   if (source.length <= 80) return source;
   const cut = source.slice(0, 80);
   return SENTENCE_END.test(cut) ? cut.replace(SENTENCE_END, "") : `${cut}…`;
 }
 
-/* 列表行第三行的关键信息摘要：批次 + 技术关键词，扫一眼就知道这行值不值得点开。 */
-export function summaryOf(title: string, tags: readonly string[], text: string): string | null {
-  /* 批次年份有几种写法（2027届 / 2027校招 / 2027届秋招），统一折成「2027届校招」。 */
-  const batch = /(\d{4})\s*(?:届|校招|秋招|春招|实习)/.exec(title)?.[1];
-  const season = /秋招|春招|校招|实习|社招/.exec(title)?.[0];
-  const head = batch ? `${batch}届${season && season !== "社招" ? season : ""}` : (season ?? "");
-  const tech = tags.slice(0, 2).join(" / ");
-  const summary = [head, tech].filter(Boolean).join(" · ");
-  if (summary) return summary;
-  const first = lines(text)[0];
-  if (!first) return null;
-  return first.length > 40 ? `${first.slice(0, 40)}…` : first;
+/* 招聘来源没有经验 / 学历 / 行业 / 规模的结构化字段，这里只从 JD 原文里读：
+   认得出就显示，认不出就不显示，不编造。 */
+export type RoleFacts = {
+  experience: string | null;
+  education: string | null;
+  industry: string | null;
+  scale: string | null;
+};
+
+const EXPERIENCE_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/10\s*年以上|十年以上/, "10年以上"],
+  [/5\s*[-~～至]\s*10\s*年/, "5-10年"],
+  [/3\s*[-~～至]\s*5\s*年/, "3-5年"],
+  [/1\s*[-~～至]\s*3\s*年|一至三年/, "1-3年"],
+  [/1\s*年以内|一年以内/, "1年以内"],
+  [/经验不限|不限经验/, "经验不限"],
+  [/应届/, "应届生"],
+  [/在校生|实习/, "在校生"],
+];
+
+const EDUCATION_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/博士/, "博士"],
+  [/硕士|研究生/, "硕士"],
+  [/本科|学士/, "本科"],
+  [/大专|专科/, "大专"],
+  [/高中/, "高中"],
+  [/中专|中技/, "中专/中技"],
+  [/初中/, "初中及以下"],
+];
+
+const SCALE_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/10000\s*人以上|万人以上/, "10000人以上"],
+  [/1000\s*[-~～至]\s*9999\s*人|1000\s*人以上/, "1000-9999人"],
+  [/500\s*[-~～至]\s*999\s*人/, "500-999人"],
+  [/100\s*[-~～至]\s*499\s*人/, "100-499人"],
+  [/20\s*[-~～至]\s*99\s*人/, "20-99人"],
+  [/0\s*[-~～至]\s*20\s*人|20\s*人以下/, "0-20人"],
+];
+
+/* 行业只在原文明确写了「行业：xxx」时才认；靠公司名或业务描述猜行业会满屏误报。
+   截到换行或下一个字段标记为止，不把「公司规模：…」一起吞进来。 */
+const INDUSTRY_MARKER = /(?:所属|公司)?行业[：:]\s*([^\n\r，,。；;、：:]{2,16})/;
+
+/* 多条规则同时命中时取原文里最先出现的那条：「本科及以上学历，硕士优先」要的是本科。 */
+function firstMatch(text: string, rules: ReadonlyArray<readonly [RegExp, string]>): string | null {
+  let best: { index: number; label: string } | null = null;
+  for (const [pattern, label] of rules) {
+    const found = pattern.exec(text);
+    if (found && (best === null || found.index < best.index)) best = { index: found.index, label };
+  }
+  return best?.label ?? null;
+}
+
+export function roleFacts(text: string): RoleFacts {
+  const normalized = text.replace(/\s+/g, " ");
+  return {
+    experience: firstMatch(normalized, EXPERIENCE_RULES),
+    education: firstMatch(normalized, EDUCATION_RULES),
+    /* 行业按原文匹配：换行本身就是一个字段的结束，压平空格后会把下一字段粘上来。 */
+    industry: INDUSTRY_MARKER.exec(text)?.[1]?.trim() ?? null,
+    scale: firstMatch(normalized, SCALE_RULES),
+  };
+}
+
+/* 列表行第三行左侧：经验 · 学历 · 技术标签。三个都提取不到时返回 null，由行组件给占位文案。 */
+export function summaryOf(facts: RoleFacts, tags: readonly string[]): string | null {
+  const parts = [facts.experience, facts.education, tags.slice(0, 2).join(" / ")]
+    .filter((value): value is string => Boolean(value));
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/* 纯软素质套话：句子里没有任何技术名词（英文 / 数字关键词）时才整条剔除，
+   「熟悉 Java 并具备良好的沟通能力」这类混合要求仍然保留。 */
+const SOFT_SKILL_TERMS: readonly string[] = [
+  "上进心", "责任心", "团队精神", "团队协作", "团队合作", "善于沟通", "沟通能力", "表达能力",
+  "学习适应能力", "自我驱动", "抗压", "积极主动", "吃苦耐劳", "踏实", "性格开朗", "乐观", "敬业",
+  "执行力", "协调能力", "亲和力", "服从安排",
+];
+
+/* 段落小标题、泛化条目本身不是可练的要求：整条既没有具体技术名词，
+   也没有可执行的动作动词，列进「待补重点」只会让人不知道练什么。 */
+const NON_ACTIONABLE_TERMS: readonly string[] = [
+  "个人素质", "加分项", "公司亮点", "岗位福利", "福利待遇", "工作时间", "工作地点",
+  "投递方式", "面试流程", "其他说明", "岗位职责", "任职要求", "职位描述", "岗位描述",
+];
+
+const ACTION_VERBS = /负责|参与|熟悉|精通|掌握|理解|了解|具备|具有|能够|使用|开发|设计|实现|维护|优化|搭建|部署|编写|完成|独立|优先|擅长|有.{0,6}经验|学历|专业|以上/;
+
+export function isSoftSkillRequirement(text: string): boolean {
+  const normalized = text.replace(/\s+/g, "");
+  if (/[A-Za-z0-9]/.test(normalized)) return false;
+  if (SOFT_SKILL_TERMS.some((term) => normalized.includes(term))) return true;
+  /* 纯中文、又没有任何动作要求的小标题或泛化条目。 */
+  if (NON_ACTIONABLE_TERMS.includes(normalized.replace(/[【】（）()：:\s]/g, ""))) return true;
+  if (normalized.length <= 16 && !ACTION_VERBS.test(normalized)) return true;
+  return false;
 }
 
 /* 抬头副信息：只渲染来源真实给出的字段。 */
@@ -269,6 +358,7 @@ export function savedRoleView(
     ? roleDiscoverySourceName(role.discovery_provider)
     : role.source_kind === "user_url" ? "链接解析" : "手动添加";
   const tags = skillTags(comparison.state === "ready" ? comparison.requirements : [], role.description);
+  const facts = roleFacts(`${role.title}\n${role.description}`);
   return {
     key: role.id,
     kind: "saved",
@@ -279,20 +369,38 @@ export function savedRoleView(
     city: role.location,
     salary: null,
     sourceName,
-    meta: metaItems([
-      ["来源", sourceName],
-      ["更新", shortDate(role.created_at)],
-      ["发布", shortDate(role.published_at)],
-    ]),
-    intro: introOf(parts, role.description),
+    meta: metaItems([["发布", shortDate(role.published_at)]]),
+    intro: introOf(parts),
     tags,
-    summary: summaryOf(role.title, tags, role.description),
+    summary: summaryOf(facts, tags),
+    experience: facts.experience,
+    education: facts.education,
+    industry: facts.industry,
+    scale: facts.scale,
+    updatedLabel: shortDate(role.created_at),
     duties: parts.duties,
     requirements: parts.requirements,
     hasSplit: parts.hasSplit,
     paragraphs: parts.paragraphs,
     updatedAt: role.created_at,
     ...comparisonFields(comparison.state, comparison.error, comparison.requirements, role.id),
+  };
+}
+
+/* 推荐岗位保存进看板后，展示内容仍然以来源记录为准：已保存记录没有薪酬、批次这些字段，
+   换成它会让列表行凭空少掉薪资与匹配度。这里只把身份换成已保存岗位（拿 roleId 就能
+   开始准备、显示「关注中」），对照结果就绪时再换用工作区的那一份。 */
+export function asSavedRole(
+  view: RoleDetailView,
+  roleId: string,
+  comparison: { state: ComparisonState; error: string | null; requirements: readonly RoleRequirement[] },
+): RoleDetailView {
+  const ready = comparison.state === "ready" ? summarize(comparison.requirements, view.key) : null;
+  return {
+    ...view,
+    kind: "saved",
+    roleId,
+    ...(ready ? { ...ready, comparison: "ready" as const, comparisonError: null } : {}),
   };
 }
 
@@ -304,6 +412,7 @@ export function discoveryRoleView(
   const text = `${item.duties}\n${item.requirements}`;
   const parts = splitJobDescription(item.duties || item.requirements);
   const tags = skillTags(comparison.state === "ready" ? comparison.requirements : [], text);
+  const facts = roleFacts(`${item.title}\n${text}`);
   return {
     key,
     kind: "discovery",
@@ -315,14 +424,18 @@ export function discoveryRoleView(
     salary: item.salary,
     sourceName: roleDiscoverySourceName(item.platform),
     meta: metaItems([
-      ["来源", roleDiscoverySourceName(item.platform)],
       ["批次", item.career],
       ["截止", shortDate(item.deliver_end)],
-      ["更新", shortDate(item.fetched_at)],
     ]),
-    intro: introOf(parts, text),
+    /* 推荐记录只有职责与要求两段，没有独立简介：不给概述，直接进双栏。 */
+    intro: "",
     tags,
-    summary: summaryOf(item.title, tags, text),
+    summary: summaryOf(facts, tags),
+    experience: facts.experience,
+    education: facts.education,
+    industry: facts.industry,
+    scale: facts.scale,
+    updatedLabel: shortDate(item.fetched_at),
     duties: lines(item.duties),
     requirements: lines(item.requirements),
     hasSplit: true,

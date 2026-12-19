@@ -75,12 +75,15 @@ export default function RoleListRow({
             <span className="font-medium text-slate-800">{formatSalary(role.salary)}</span>
           </div>
           <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-slate-400">
-            {/* 第三行给关键信息摘要；命中数已经在右栏进度条里，不在这里重复。 */}
-            <span className="truncate">
-              {role.summary ?? (role.comparison === "loading" ? "正在对照背景…" : "暂无对照结果")}
+            {/* 第三行左侧只放从 JD 提取的事实（经验 · 学历 · 技术标签），命中数已经在右栏进度条里。 */}
+            <span className="min-w-0 truncate">
+              {role.summary ?? (role.comparison === "loading" ? "正在对照背景…" : "原文未提取到经验与学历")}
             </span>
+            {/* 右侧：已进看板显示状态徽标，否则显示发布 / 更新时间，行行左右对齐不留空洞。 */}
             {boardLabel ? (
-              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">{boardLabel}</span>
+              <span className="shrink-0 rounded bg-slate-100 px-1.5 font-medium text-slate-600">{boardLabel}</span>
+            ) : role.updatedLabel ? (
+              <span className="shrink-0 tabular-nums">{role.updatedLabel}</span>
             ) : null}
           </div>
         </div>

@@ -67,21 +67,31 @@ export default function RoleDetailPane({
               <span className="font-medium text-slate-800">{role.company || "公司未填写"}</span>
               <span className="text-slate-300">·</span>
               <span>{formatCity(role.city)}</span>
+              {role.experience ? (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span>{role.experience}</span>
+                </>
+              ) : null}
+              {role.education ? (
+                <>
+                  <span className="text-slate-300">·</span>
+                  <span>{role.education}</span>
+                </>
+              ) : null}
               <span className="text-slate-300">·</span>
               <span className="font-semibold text-slate-900">{formatSalary(role.salary)}</span>
             </div>
-            {/* 副信息只透出来源真实给出的元数据：来源没给的字段不占位。 */}
-            {role.meta.length || role.sourceUrl ? (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-slate-400 tabular-nums">
-                {role.meta.map((item, index) => (
-                  <span key={item.label} className="inline-flex items-center gap-x-2">
-                    {index > 0 ? <span aria-hidden="true" className="text-slate-300">·</span> : null}
-                    <span>{item.label} {item.value}</span>
-                  </span>
-                ))}
-                <SourceLink href={role.sourceUrl} label="招聘原页" />
-              </div>
-            ) : null}
+            {/* 第三行：行业 · 规模 · 更新时间 + 来源外链。来源没给的字段不占位。 */}
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-slate-400 tabular-nums">
+              {role.industry ? <span>{role.industry}</span> : null}
+              {role.scale ? <span>{role.scale}</span> : null}
+              {role.updatedLabel ? <span>{role.updatedLabel} 更新</span> : null}
+              {role.meta.map((item) => (
+                <span key={item.label}>{item.label} {item.value}</span>
+              ))}
+              <SourceLink href={role.sourceUrl} label={role.sourceName} />
+            </div>
           </div>
         </div>
 

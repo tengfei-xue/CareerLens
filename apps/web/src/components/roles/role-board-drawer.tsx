@@ -52,7 +52,7 @@ export default function RoleBoardDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={`${role.title} 岗位详情与对照`}
-        className="flex h-full w-[min(560px,100vw)] flex-col bg-white shadow-[-12px_0_40px_rgba(15,23,42,0.12)]"
+        className="flex h-full w-[min(560px,100vw)] flex-col overflow-hidden bg-white shadow-[-12px_0_40px_rgba(15,23,42,0.12)]"
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-900/[0.07] px-6 py-4">
           <div className="min-w-0">
@@ -69,15 +69,25 @@ export default function RoleBoardDrawer({
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
           <div className="flex items-start gap-3">
             <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-[12px] font-bold", monogram.tone)} aria-hidden="true">
               {monogram.text}
             </div>
             <div className="min-w-0">
               <div className="text-[13px] font-semibold text-slate-900">{role.company || "公司未填写"}</div>
-              <div className="mt-0.5 text-[12px] text-slate-500 tabular-nums">{formatCity(role.city)} · {formatSalary(role.salary)}</div>
-              <div className="mt-0.5 text-[11.5px] text-slate-400">{role.sourceName}</div>
+              <div className="mt-0.5 text-[12px] text-slate-500 tabular-nums">
+                {formatCity(role.city)}
+                {role.experience ? ` · ${role.experience}` : ""}
+                {role.education ? ` · ${role.education}` : ""}
+                {` · ${formatSalary(role.salary)}`}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11.5px] text-slate-400">
+                {role.industry ? <span>{role.industry}</span> : null}
+                {role.scale ? <span>{role.scale}</span> : null}
+                {role.updatedLabel ? <span className="tabular-nums">{role.updatedLabel} 更新</span> : null}
+                <span>{role.sourceName}</span>
+              </div>
             </div>
           </div>
 

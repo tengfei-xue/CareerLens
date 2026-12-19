@@ -34,7 +34,14 @@ import { compareSelectionSearch, MIN_COMPARE_ROLES } from "../../lib/compare-sel
 import { DEFAULT_FILTERS, UNSUPPORTED_FACETS, type RoleFilters } from "../../lib/role-filter-data";
 import { matchesFilters, searchMatches } from "../../lib/role-match";
 import { boardColumnOf, readBoard, writeBoard, type BoardColumn } from "../../lib/role-board-store";
-import { discoveryRoleView, practiceTitle, savedRoleView, type RoleDetailView } from "../../lib/role-view";
+import {
+  asSavedRole,
+  discoveryRoleView,
+  isSoftSkillRequirement,
+  practiceTitle,
+  savedRoleView,
+  type RoleDetailView,
+} from "../../lib/role-view";
 import RoleFilterBar from "./role-filter-bar";
 import RoleListRow from "./role-list-row";
 import RoleDetailPane, { type DetailAnchor } from "./role-detail-pane";
@@ -64,6 +71,10 @@ function boardKeyOf(role: RoleDetailView): string {
 function splitKeyOf(role: RoleDetailView): string {
   return role.sourceUrl ?? role.key;
 }
+
+/* 保存成功的推荐岗位立刻进前端状态：接口返回的已保存记录先挂在这里，
+   不等岗位列表重新拉取，右栏按钮、左栏徽标与看板计数马上同步。 */
+type SavedOverride = { record: RoleRecord; discoveryKey: string };
 
 export default function RolesWorkspace() {
   const searchParams = useSearchParams();
@@ -98,6 +109,10 @@ export default function RolesWorkspace() {
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [editing, setEditing] = useState<RoleRecord | null>(null);
   const [savingDiscovery, setSavingDiscovery] = useState<string | null>(null);
+  const [savedOverrides, setSavedOverrides] = useState<Record<string, SavedOverride>>({});
+  /* 用户点过「刷新推荐」之后，已经进看板的岗位不再出现在推荐列表里，避免重复出现。
+     没点过之前保持原样：保存成功的那一刻岗位仍留在列表里，选中项不会跳走。 */
+  const [excludeSaved, setExcludeSaved] = useState(false);
   /* 「查找已完成」提示条是否已经自动收起。 */
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const dismissToast = useCallback(() => setToast(null), []);
@@ -205,15 +220,38 @@ export default function RolesWorkspace() {
   }, [comparisons]);
 
   const savedViews = useMemo(() => {
-    if (!roles) return [];
-    return roles.map((role) => savedRoleView(role, comparisonInput(`saved:${role.id}`)));
-  }, [roles, comparisonInput]);
+    const list = roles ?? [];
+    const known = new Set(list.map((role) => role.id));
+    const extras = Object.values(savedOverrides)
+      .filter((item) => !known.has(item.record.id))
+      .map((item) => item.record);
+    return [...list, ...extras].map((role) => {
+      const entry = comparisons.entryOf(`saved:${role.id}`);
+      /* 已保存岗位自己的对照结果优先；还没读回来时沿用同一份推荐记录的对照，
+         避免保存成功后命中数闪一下归零。 */
+      const override = savedOverrides[role.source_url ?? ""];
+      const fallback = override ? comparisons.entryOf(override.discoveryKey) : null;
+      const source = entry && entry.state !== "loading" ? entry : fallback ?? entry;
+      return savedRoleView(role, source
+        ? { state: source.state, error: source.error, requirements: source.requirements }
+        : { state: "loading", error: null, requirements: [] });
+    });
+  }, [roles, savedOverrides, comparisons]);
 
   const savedBySource = useMemo(() => {
     const map = new Map<string, RoleRecord>();
     for (const role of roles ?? []) if (role.source_url) map.set(role.source_url, role);
+    for (const item of Object.values(savedOverrides)) if (item.record.source_url) map.set(item.record.source_url, item.record);
     return map;
-  }, [roles]);
+  }, [roles, savedOverrides]);
+
+  /* 已进看板的岗位是否从推荐列表里排除，取决于用户是否刷新过推荐。 */
+  const hiddenSources = useMemo(() => {
+    if (!excludeSaved) return new Set<string>();
+    const hidden = new Set<string>();
+    for (const source of savedBySource.keys()) hidden.add(source);
+    return hidden;
+  }, [savedBySource, excludeSaved]);
 
   const discoveryViews = useMemo(() => {
     if (!discovery.comparisonAvailable) {
@@ -227,14 +265,22 @@ export default function RolesWorkspace() {
     const seen = new Set<string>();
     const merged: RoleDetailView[] = [];
     for (const view of discoveryViews) {
+      if (view.sourceUrl && hiddenSources.has(view.sourceUrl)) continue;
       const saved = view.sourceUrl ? savedBySource.get(view.sourceUrl) : undefined;
-      const base = saved ? savedViews.find((item) => item.roleId === saved.id) ?? view : view;
+      /* 已在看板里的推荐岗位：保留来源记录的展示内容，只把身份换成已保存岗位，
+         这样薪资、匹配度不会因为保存而凭空消失，选中项也不会跳走。 */
+      const savedComparison = saved ? comparisons.entryOf(`saved:${saved.id}`) : null;
+      const base = saved && view.kind === "discovery"
+        ? asSavedRole(view, saved.id, savedComparison && savedComparison.state !== "loading"
+          ? { state: savedComparison.state, error: savedComparison.error, requirements: savedComparison.requirements }
+          : { state: "loading", error: null, requirements: [] })
+        : view;
       if (seen.has(base.key)) continue;
       seen.add(base.key);
       merged.push(base);
     }
     return merged;
-  }, [discoveryViews, savedBySource, savedViews]);
+  }, [discoveryViews, hiddenSources, savedBySource, comparisons]);
 
   /* 看板只放已保存的岗位：加入看板就是一次真实的保存，不在浏览器里伪造一份。 */
   const boardViews = useMemo(() => {
@@ -312,9 +358,17 @@ export default function RolesWorkspace() {
 
   const boardGaps = useMemo(() => {
     const gaps: Array<{ key: string; text: string; roleTitle: string; company: string | null; evidence: string }> = [];
+    const seen = new Set<string>();
     for (const card of boardCards) {
       for (const row of card.role.matches) {
-        if (!row.hit) gaps.push({ key: row.key, text: row.text, roleTitle: card.role.title, company: card.role.company, evidence: row.evidence });
+        if (row.hit) continue;
+        /* 纯软素质套话不进「跨岗位待补重点」：补不补都练不出可验证的技能。
+           同一句要求在多个岗位重复出现时只留一条，按文本去重统计。 */
+        if (isSoftSkillRequirement(row.text)) continue;
+        const identity = row.text.replace(/\s+/g, "").toLocaleLowerCase();
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        gaps.push({ key: row.key, text: row.text, roleTitle: card.role.title, company: card.role.company, evidence: row.evidence ?? "" });
       }
     }
     return gaps;
@@ -393,8 +447,23 @@ export default function RolesWorkspace() {
     const requestId = saveIdentities.current.get(identityKey) ?? crypto.randomUUID();
     saveIdentities.current.set(identityKey, requestId);
     try {
-      await saveNowcoderRole(item, requestId);
+      const record = await saveNowcoderRole(item, requestId);
       saveIdentities.current.delete(identityKey);
+      /* 后端对已存在的岗位直接返回原记录：这个岗位如果之前被移出看板，
+         返回的仍是归档状态，并没有真的回到看板。不能把它当成保存成功。 */
+      if (record.archived) {
+        showToast("这个岗位之前已移出看板，请到下方「已移出看板」里恢复。");
+        return;
+      }
+      /* 保存成功后立刻在前端状态里把这份推荐标记为已保存：选中项的 key 是来源链接，
+         不随记录 id 变化，所以右栏原地切成「开始准备此岗位 / 已在看板」，
+         左栏出现「关注中」徽标，看板计数同步 +1，不会跳到别的岗位。 */
+      setSavedOverrides((current) => ({
+        ...current,
+        [identityKey]: { record, discoveryKey: `nowcoder:${item.platform_job_id}` },
+      }));
+      setSelectedKey(identityKey);
+      comparisons.ensureSaved(record.id);
       setRolesRefresh((value) => value + 1);
       showToast("已加入「我的岗位看板」");
     } catch (cause) {
@@ -503,9 +572,14 @@ export default function RolesWorkspace() {
             <Link2 className="size-3.5 text-slate-500" />
             粘贴招聘链接
           </button>
-          <button
-            type="button"
-            onClick={discovery.refresh}
+            <button
+              type="button"
+              onClick={() => {
+                /* 刷新推荐 = 换一批记录：本次会话保存的岗位不再需要留在列表里占位，
+                   已经进看板的岗位一律从推荐列表中排除。 */
+                setExcludeSaved(true);
+                discovery.refresh();
+              }}
             disabled={!intentReady || !discoveryTarget || discovery.phase === "loading" || discovery.phase === "running"}
             className={cn(BTN_PRIMARY, "h-8 cursor-pointer px-3.5 text-[12.5px] font-medium")}
           >

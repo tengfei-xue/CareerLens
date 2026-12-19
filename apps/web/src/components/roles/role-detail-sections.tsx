@@ -129,6 +129,7 @@ export default function RoleDetailSections({
           <div className="divide-y divide-slate-900/[0.06] overflow-hidden rounded-xl ring-1 ring-slate-900/[0.07]">
             {shown.map((row) => {
               const practice = practices[row.key] ?? { status: "idle", message: null };
+              const [firstSource, secondSource, ...restSources] = row.sources;
               return (
                 <div className="flex items-start gap-3 bg-white px-3.5 py-3" key={row.key}>
                   <span
@@ -140,9 +141,10 @@ export default function RoleDetailSections({
                   >
                     {row.hit ? <Check className="size-3.5" /> : <AlertCircle className="size-3.5" />}
                   </span>
-                  <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <div className="text-[12.5px] font-medium text-slate-900 [overflow-wrap:anywhere]">{row.text}</div>
+                      {/* 待补充项右侧只放动作：没有「依据来源：待补充」这种占位。 */}
                       {!row.hit ? (
                         practice.status === "added" ? (
                           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
@@ -162,10 +164,32 @@ export default function RoleDetailSections({
                         )
                       ) : null}
                     </div>
-                    {row.evidence ? <div className="text-[12px] leading-relaxed text-slate-600 [overflow-wrap:anywhere]">{row.evidence}</div> : null}
-                    <div className={cn("text-[10.5px] font-medium", row.hit ? "text-emerald-700" : "text-amber-700")}>
-                      依据来源：{row.source}
-                    </div>
+                    {/* 第二行只在后端给了背景原文片段时出现；没有就不渲染，不拿判断句充数。 */}
+                    {row.evidence ? (
+                      <div className="text-[12px] leading-relaxed text-slate-600 [overflow-wrap:anywhere]">{row.evidence}</div>
+                    ) : null}
+                    {/* 依据来源压成紧凑胶囊：最多两个，其余折叠成 +N。 */}
+                    {firstSource ? (
+                      <div className="flex flex-wrap items-center gap-1">
+                        {[firstSource, secondSource].filter((value): value is string => Boolean(value)).map((source) => (
+                          <span
+                            key={source}
+                            title={source}
+                            className="max-w-[160px] truncate rounded bg-emerald-50/80 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700"
+                          >
+                            {source}
+                          </span>
+                        ))}
+                        {restSources.length ? (
+                          <span
+                            title={restSources.join("、")}
+                            className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 tabular-nums"
+                          >
+                            +{restSources.length}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
                     {practice.status === "failed" && practice.message ? (
                       <p className="m-0 text-[11px] text-red-600" role="alert">{practice.message}</p>
                     ) : null}

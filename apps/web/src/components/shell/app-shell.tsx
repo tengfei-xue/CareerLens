@@ -18,9 +18,9 @@ const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
-  /* 首页是"先看今天要做什么"的工作台、我的背景是双栏档案页、目标岗位是筛选与对照工作台：
-     这三页画布换成自己的浅冷灰，模块靠卡片与留白分段。其余页面不变。 */
-  const isHome = pathname === "/" || pathname === "/profile" || pathname === "/roles";
+  /* 首页是"先看今天要做什么"的工作台、我的背景是双栏档案页、目标岗位与岗位匹配是
+     筛选与对照工作台：这四页画布换成自己的浅冷灰，模块靠卡片与留白分段。其余页面不变。 */
+  const isHome = pathname === "/" || pathname === "/profile" || pathname === "/roles" || pathname === "/diagnostics";
   const [gate, recheckGate] = useWorkspaceGate();
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
@@ -173,7 +173,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             className={cn(
               "mx-auto flex w-full flex-1 flex-col px-(--content-pad) pb-16 pt-10 max-md:px-5 max-md:pb-10 max-md:pt-5",
               isHome
-                ? pathname === "/roles" ? "max-w-[1260px]" : "max-w-[1200px]"
+                ? pathname === "/roles" || pathname === "/diagnostics" ? "max-w-[1260px]" : "max-w-[1200px]"
                 : "max-w-(--content-max)",
             )}
           >

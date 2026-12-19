@@ -12,6 +12,8 @@ export type RoleMatchRow = {
   hit: boolean;
   /** 依据来源：后端给出的背景条目名，去重后原样展示；没有就为空数组。 */
   sources: string[];
+  /** 依据来源对应的背景条目 id，与 sources 一一对应；用来跳到「我的背景」里那一条经历。 */
+  sourceIds: string[];
   /** 背景里的具体原文片段；后端没给就不渲染这一行，不拿通用套话顶替。 */
   evidence: string | null;
 };
@@ -115,9 +117,13 @@ export function splitJobDescription(description: string): JobDescriptionParts {
 export function matchRows(requirements: readonly RoleRequirement[], keyPrefix: string): RoleMatchRow[] {
   return requirements.map((item) => {
     const sources: string[] = [];
+    const sourceIds: string[] = [];
     for (const entry of item.profile_entries) {
       const title = entry.title.trim();
-      if (title && !sources.includes(title)) sources.push(title);
+      if (title && !sources.includes(title)) {
+        sources.push(title);
+        sourceIds.push(entry.id);
+      }
     }
     /* 证据只取后端给出的背景原文片段：没有就留空，页面不渲染这一行。
        「经历有对应」「个人背景暂无提及」这类判断句不是证据，不能拿来充数。 */
@@ -130,6 +136,7 @@ export function matchRows(requirements: readonly RoleRequirement[], keyPrefix: s
       text: cleanRequirementText(item.text),
       hit: requirementHits(item),
       sources,
+      sourceIds,
       evidence: excerpt,
     };
   });

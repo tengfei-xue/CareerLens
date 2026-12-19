@@ -448,8 +448,9 @@ export default function ProfilePage({ searchParams }: {
                     {list.map((entry) => {
                       const view = viewEntry(entry, section.id);
                       const time = entryTimeLabel(entry);
+                      /* 岗位匹配页的「依据来源」链接直接跳到这一条经历，所以这里给出稳定的锚点。 */
                       return (
-                        <article key={entry.id} className="space-y-2.5 p-5 transition-colors duration-150 hover:bg-[#fafbfc]">
+                        <article id={`profile-entry-${entry.id}`} key={entry.id} className="scroll-mt-24 space-y-2.5 p-5 transition-colors duration-150 hover:bg-[#fafbfc]">
                           <div className="flex items-start justify-between gap-4">
                             <div className="min-w-0">
                               <h3 className="m-0 text-[14.5px] leading-snug font-semibold text-slate-900 [overflow-wrap:anywhere]">

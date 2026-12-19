@@ -205,7 +205,7 @@ export default function RoleBoard({
                 return (
                   <div key={gap.key} className="flex flex-col gap-2 rounded-xl bg-[#f8fafc] p-3.5 ring-1 ring-slate-900/[0.06]">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-[12.5px] leading-snug font-semibold text-slate-900 [overflow-wrap:anywhere]">{gap.text}</span>
+                      <span className="line-clamp-1 text-[12.5px] leading-snug font-semibold text-slate-900" title={gap.text}>{gap.text}</span>
                       {practice.status === "added" ? (
                         <span className="shrink-0 text-[11px] font-medium text-emerald-700">✓ 已加入</span>
                       ) : (

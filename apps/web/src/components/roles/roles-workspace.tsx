@@ -59,6 +59,12 @@ function boardKeyOf(role: RoleDetailView): string {
   return role.roleId ?? role.key;
 }
 
+/* 「发现与对照」列表里的稳定标识：来源链接。同一岗位加入看板后记录 id 会变
+   （推荐 id → 已保存岗位 id），用它做选中项与列表 key 就不会因为失配跳到别的岗位。 */
+function splitKeyOf(role: RoleDetailView): string {
+  return role.sourceUrl ?? role.key;
+}
+
 export default function RolesWorkspace() {
   const searchParams = useSearchParams();
   const viewParam = searchParams.get("view");
@@ -92,6 +98,9 @@ export default function RolesWorkspace() {
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [editing, setEditing] = useState<RoleRecord | null>(null);
   const [savingDiscovery, setSavingDiscovery] = useState<string | null>(null);
+  /* 「查找已完成」提示条是否已经自动收起。 */
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const dismissToast = useCallback(() => setToast(null), []);
   const scheduleRef = useRef<Schedule | null>(null);
   const saveIdentities = useRef(new Map<string, string>());
   const { confirm, dialog: confirmDialog } = useConfirm();
@@ -107,7 +116,7 @@ export default function RolesWorkspace() {
 
   const showToast = useCallback((message: string, undo: (() => void) | null = null) => {
     setToast({ key: Date.now(), message, undo });
-  }, [intentRefresh]);
+  }, []);
 
   /* 确认求职方向：写回个人背景的 target 字段，与旧页同一套冲突处理。 */
   async function confirmTarget(direction: string): Promise<{ ok: true } | { ok: false; message: string }> {
@@ -148,9 +157,9 @@ export default function RolesWorkspace() {
 
   useEffect(() => { setBoard(readBoard()); }, []);
 
-  /* 已归档岗位只在用户展开时读取：移出看板的岗位要能在这里恢复。 */
+  /* 已归档岗位在看板视图下读取一次：折叠条上要显示条数，展开后直接列出。 */
   useEffect(() => {
-    if (!archivedOpen) return;
+    if (view !== "pipeline") return;
     let active = true;
     void retryAfterSessionRace(() => fetchRoles(true)).then((list) => {
       if (active) setArchivedRoles(list);
@@ -158,7 +167,7 @@ export default function RolesWorkspace() {
       if (active) setArchivedRoles(null);
     });
     return () => { active = false; };
-  }, [archivedOpen, rolesRefresh]);
+  }, [view, rolesRefresh]);
 
   /* 求职方向与意向城市来自个人背景；读不到时岗位发现整体不发起，并如实说明。 */
   useEffect(() => {
@@ -219,13 +228,10 @@ export default function RolesWorkspace() {
     const merged: RoleDetailView[] = [];
     for (const view of discoveryViews) {
       const saved = view.sourceUrl ? savedBySource.get(view.sourceUrl) : undefined;
-      if (saved) {
-        if (seen.has(saved.id)) continue;
-        seen.add(saved.id);
-        merged.push(savedViews.find((item) => item.roleId === saved.id) ?? view);
-      } else {
-        merged.push(view);
-      }
+      const base = saved ? savedViews.find((item) => item.roleId === saved.id) ?? view : view;
+      if (seen.has(base.key)) continue;
+      seen.add(base.key);
+      merged.push(base);
     }
     return merged;
   }, [discoveryViews, savedBySource, savedViews]);
@@ -259,27 +265,40 @@ export default function RolesWorkspace() {
     }
   }, [view, boardViews, discovery.records, discovery.comparisonAvailable, comparisons]);
 
+  /* 排序按平滑后的命中比例（命中数 + 1）/（要求数 + 2）：1/1 = 100% 这种小样本
+     不会压过真正对得上多条要求的岗位。没有对照结果的岗位排在最后。 */
   const filteredSplit = useMemo(() => {
     return splitList
-      .filter((view) => !skipped[view.key])
+      .filter((view) => !skipped[splitKeyOf(view)])
       .filter((view) => matchesFilters({ city: view.city, salary: view.salary, text: `${view.title} ${view.duties.join(" ")} ${view.requirements.join(" ")} ${view.paragraphs.join(" ")}` }, filters))
       .filter((view) => searchMatches({ title: view.title, company: view.company, text: `${view.duties.join(" ")} ${view.requirements.join(" ")}` }, query))
-      .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+      .sort((a, b) => (b.rank ?? -1) - (a.rank ?? -1));
   }, [splitList, skipped, filters, query]);
+
+  /* 查找完成后提示条 4 秒自动收起；进行中或失败时一直保留。 */
+  useEffect(() => {
+    if (discovery.phase !== "done" || noticeDismissed) return;
+    const timer = window.setTimeout(() => setNoticeDismissed(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [discovery.phase, noticeDismissed]);
+  useEffect(() => {
+    if (discovery.phase !== "done") setNoticeDismissed(false);
+  }, [discovery.phase]);
 
   useEffect(() => {
     if (!filteredSplit.length) return;
-    if (!selectedKey || !filteredSplit.some((view) => view.key === selectedKey)) {
-      setSelectedKey(filteredSplit[0]!.key);
+    if (selectedKey && filteredSplit.some((view) => splitKeyOf(view) === selectedKey)) return;
+    if (selectedKey !== splitKeyOf(filteredSplit[0]!)) {
+      setSelectedKey(splitKeyOf(filteredSplit[0]!));
       setMatchFilter("all");
       setAnchor("jd");
     }
   }, [filteredSplit, selectedKey]);
 
-  const selectedRole = useMemo(
-    () => filteredSplit.find((view) => view.key === selectedKey) ?? null,
-    [filteredSplit, selectedKey],
-  );
+  const selectedRole = useMemo(() => {
+    if (!selectedKey) return null;
+    return filteredSplit.find((view) => splitKeyOf(view) === selectedKey) ?? null;
+  }, [filteredSplit, selectedKey]);
 
   const boardCards = useMemo<BoardCard[]>(() => {
     return boardViews
@@ -331,14 +350,15 @@ export default function RolesWorkspace() {
   }
 
   function skipRole(view: RoleDetailView) {
-    setSkipped((current) => ({ ...current, [view.key]: true }));
+    const key = splitKeyOf(view);
+    setSkipped((current) => ({ ...current, [key]: true }));
     showToast(`已跳过「${view.title}」`, () => {
       setSkipped((current) => {
         const next = { ...current };
-        delete next[view.key];
+        delete next[key];
         return next;
       });
-      setSelectedKey(view.key);
+      setSelectedKey(key);
       setToast({ key: Date.now(), message: "已恢复该岗位", undo: null });
     });
   }
@@ -495,7 +515,7 @@ export default function RolesWorkspace() {
         </div>
       </header>
 
-      {discovery.phase !== "idle" && (discovery.message || discovery.error) ? (
+      {discovery.phase !== "idle" && (discovery.message || discovery.error) && !noticeDismissed ? (
         <div
           className={cn(
             "flex items-center justify-between gap-3 rounded-lg px-3.5 py-2 text-[12px] ring-1",
@@ -620,11 +640,11 @@ export default function RolesWorkspace() {
             <div className="max-h-[720px] divide-y divide-slate-900/[0.06] overflow-y-auto">
               {filteredSplit.length ? filteredSplit.map((view) => (
                 <RoleListRow
-                  key={view.key}
+                  key={splitKeyOf(view)}
                   role={view}
-                  selected={view.key === selectedKey}
+                  selected={splitKeyOf(view) === selectedKey}
                   boardLabel={view.roleId ? boardColumnOf(board, view.roleId) : null}
-                  onSelect={() => { setSelectedKey(view.key); setMatchFilter("all"); setAnchor("jd"); }}
+                  onSelect={() => { setSelectedKey(splitKeyOf(view)); setMatchFilter("all"); setAnchor("jd"); }}
                   onSkip={() => skipRole(view)}
                 />
               )) : (
@@ -696,29 +716,32 @@ export default function RolesWorkspace() {
             />
           )}
 
-          {/* 移出看板的岗位归档保留原文，随时可以在这里恢复。 */}
-          <div className={cn(SURFACE_CARD, "px-5 py-3.5")}>
+          {/* 移出看板的岗位归档保留原文，随时可以在这里恢复：默认只是一行折叠条。 */}
+          <div className="rounded-lg bg-white ring-1 ring-slate-900/[0.06]">
             <button
               type="button"
               aria-expanded={archivedOpen}
               onClick={() => setArchivedOpen((open) => !open)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-left text-[13px] font-medium text-slate-600 hover:text-slate-900"
+              className="flex h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-lg border-0 bg-transparent px-4 text-left text-[12.5px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-[#0066ff] focus-visible:outline-none"
             >
-              <span>已移出看板的岗位</span>
-              <span className="text-[12px] text-slate-400">{archivedOpen ? "收起" : "展开查看"}</span>
+              <span>
+                已移出看板
+                {archivedRoles?.length ? <span className="ml-1 text-slate-400 tabular-nums">({archivedRoles.length})</span> : null}
+              </span>
+              <span className="text-[12px] text-slate-400">{archivedOpen ? "收起" : "展开"}</span>
             </button>
             {archivedOpen ? (
               archivedRoles === null ? (
-                <p className="m-0 pt-3 text-[12.5px] text-slate-500" role="status">正在读取已归档岗位…</p>
+                <p className="m-0 border-t border-slate-900/[0.05] px-4 py-2.5 text-[12px] text-slate-500" role="status">正在读取已移出看板的岗位…</p>
               ) : !archivedRoles.length ? (
-                <p className="m-0 pt-3 text-[12.5px] text-slate-500">没有已移出看板的岗位。</p>
+                <p className="m-0 border-t border-slate-900/[0.05] px-4 py-2.5 text-[12px] text-slate-500">没有已移出看板的岗位。</p>
               ) : (
-                <ul className="m-0 list-none divide-y divide-slate-900/[0.05] p-0 pt-2">
+                <ul className="m-0 list-none divide-y divide-slate-900/[0.05] border-t border-slate-900/[0.05] p-0">
                   {archivedRoles.map((role) => (
-                    <li key={role.id} className="flex min-w-0 items-center justify-between gap-3 py-2.5">
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px] font-medium text-slate-800">{role.title}</span>
-                        <span className="block truncate text-[11.5px] text-slate-400">{role.company || "公司未填写"}</span>
+                    <li key={role.id} className="flex min-w-0 items-center justify-between gap-3 px-4 py-2">
+                      <span className="min-w-0 truncate text-[12.5px] text-slate-700">
+                        {role.title}
+                        <span className="ml-1.5 text-[11.5px] text-slate-400">{role.company || "公司未填写"}</span>
                       </span>
                       <button
                         type="button"
@@ -810,7 +833,7 @@ export default function RolesWorkspace() {
         onSaved={() => { setEditing(null); setRolesRefresh((value) => value + 1); showToast("岗位已保存"); }}
       />
 
-      <RoleToast toast={toast} onDismiss={() => setToast(null)} />
+      <RoleToast toast={toast} onDismiss={dismissToast} />
       {confirmDialog}
     </div>
   );

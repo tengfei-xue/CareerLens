@@ -203,7 +203,7 @@ export function CityModal({ open, value, onPick, onClose }: {
         role="dialog"
         aria-modal="true"
         aria-label="请选择城市"
-        className="flex max-h-[82vh] w-full max-w-[680px] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(15,23,42,0.22)]"
+        className="flex max-h-[82vh] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_rgba(15,23,42,0.22)]"
       >
         <div className="flex items-center justify-between border-b border-slate-900/[0.07] px-6 py-4">
           <h2 className="m-0 text-[16px] font-semibold text-slate-900">请选择城市</h2>
@@ -216,7 +216,7 @@ export function CityModal({ open, value, onPick, onClose }: {
             <X className="size-4" />
           </button>
         </div>
-        <div className="flex items-center gap-6 overflow-x-auto border-b border-slate-900/[0.07] bg-[#fafbfc] px-6" role="tablist" aria-label="城市分组">
+        <div className="flex shrink-0 items-center gap-6 border-b border-slate-900/[0.07] bg-[#fafbfc] px-6" role="tablist" aria-label="城市分组">
           {CITY_TABS.map((item) => (
             <button
               key={item.key}
@@ -235,14 +235,15 @@ export function CityModal({ open, value, onPick, onClose }: {
         </div>
         <div className="flex-1 overflow-y-auto p-6">
           {tab === "hot" ? (
-            <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-3 gap-y-3">
               {HOT_CITIES.map((city) => (
                 <button
                   key={city}
                   type="button"
+                  title={city}
                   onClick={() => { onPick(city); onClose(); }}
                   className={cn(
-                    "cursor-pointer rounded-lg border-0 bg-transparent px-2 py-1.5 text-left text-[13.5px] transition-colors sm:text-center",
+                    "cursor-pointer rounded-lg border-0 bg-transparent px-2 py-1.5 text-left text-[13.5px] break-words transition-colors",
                     value === city ? "bg-blue-50 font-semibold text-[#0066ff]" : "text-slate-700 hover:bg-slate-100",
                   )}
                 >
@@ -253,16 +254,17 @@ export function CityModal({ open, value, onPick, onClose }: {
           ) : (
             <div className="space-y-5">
               {cityTabLetters(tab).map((letter) => (
-                <div className="grid grid-cols-[28px_1fr] items-start gap-3" key={letter}>
+                <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3" key={letter}>
                   <span className="pt-1 text-[13px] font-semibold text-[#0066ff]">{letter}</span>
-                  <div className="grid grid-cols-2 gap-x-2 gap-y-2.5 sm:grid-cols-5">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-x-2 gap-y-2">
                     {(CITY_GROUPS[letter] ?? []).map((city) => (
                       <button
                         key={city}
                         type="button"
+                        title={city}
                         onClick={() => { onPick(city); onClose(); }}
                         className={cn(
-                          "cursor-pointer truncate rounded-md border-0 bg-transparent px-2 py-1 text-left text-[13px] transition-colors",
+                          "cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-left text-[13px] leading-snug break-words transition-colors",
                           value === city ? "bg-blue-50 font-semibold text-[#0066ff]" : "text-slate-700 hover:bg-slate-100",
                         )}
                       >

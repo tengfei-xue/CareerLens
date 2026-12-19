@@ -26,13 +26,16 @@ export default function RoleDetailSections({
   practices: Record<string, PracticeState>;
   onAddPractice: (rowKey: string, text: string) => void;
 }) {
-  const shown = filter === "all" ? role.matches : role.matches.filter((row) => (filter === "hit" ? row.hit : !row.hit));
+  /* 已命中统一排在前面、待补充统一排在后面，组内保留原顺序；
+     避免琥珀色的「待补充」夹在绿勾中间让人误读。 */
+  const ordered = [...role.matches].sort((a, b) => Number(b.hit) - Number(a.hit));
+  const shown = filter === "all" ? ordered : ordered.filter((row) => (filter === "hit" ? row.hit : !row.hit));
   return (
     <>
       <div id={`${idPrefix}-sec-jd`} className="scroll-mt-4 space-y-4">
         <div className="space-y-2">
           <h3 className="m-0 text-[13.5px] font-semibold text-slate-900">公司与岗位描述</h3>
-          {role.intro ? <p className="m-0 line-clamp-2 text-[13px] leading-relaxed text-slate-600">{role.intro}</p> : null}
+          {role.intro ? <p className="m-0 line-clamp-2 text-[13px] leading-relaxed text-slate-600" title={role.intro}>{role.intro}</p> : null}
           {role.tags.length ? (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               {role.tags.map((tag) => (

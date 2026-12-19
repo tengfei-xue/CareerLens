@@ -70,27 +70,30 @@ export default function RoleDetailPane({
               <span className="text-slate-300">·</span>
               <span className="font-semibold text-slate-900">{formatSalary(role.salary)}</span>
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11.5px] text-slate-400">
-              <span>
-                {role.sourceName}
-                {role.updatedAt ? ` · ${new Date(role.updatedAt).toLocaleDateString("zh-CN")} 更新` : ""}
-              </span>
-              <SourceLink href={role.sourceUrl} label="招聘原页" />
-            </div>
+            {/* 副信息只透出来源真实给出的元数据：来源没给的字段不占位。 */}
+            {role.meta.length || role.sourceUrl ? (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-slate-400 tabular-nums">
+                {role.meta.map((item, index) => (
+                  <span key={item.label} className="inline-flex items-center gap-x-2">
+                    {index > 0 ? <span aria-hidden="true" className="text-slate-300">·</span> : null}
+                    <span>{item.label} {item.value}</span>
+                  </span>
+                ))}
+                <SourceLink href={role.sourceUrl} label="招聘原页" />
+              </div>
+            ) : null}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {role.roleId ? (
+            {inBoard && role.roleId ? (
               <Link href={`/research/new?roleId=${encodeURIComponent(role.roleId)}`} className={`${BTN_PRIMARY} h-[34px] px-4 text-[12.5px] font-medium no-underline`}>
                 开始准备此岗位
                 <ArrowRight className="size-3.5" />
               </Link>
-            ) : (
-              <span className="text-[12px] text-slate-400">加入看板后即可开始准备</span>
-            )}
-            {inBoard ? (
+            ) : null}
+            {inBoard && role.roleId ? (
               <span className="inline-flex h-[34px] items-center gap-1.5 px-3 text-[12.5px] font-medium text-[#0066ff]">
                 <BookmarkCheck className="size-3.5" />
                 已在看板
@@ -100,10 +103,10 @@ export default function RoleDetailPane({
                 type="button"
                 disabled={saving}
                 onClick={onSaveToBoard}
-                className={cn(BTN_GHOST, "h-[34px] cursor-pointer px-3 text-[12.5px] font-medium")}
+                className={cn(BTN_PRIMARY, "h-[34px] cursor-pointer px-4 text-[12.5px] font-medium")}
               >
                 <Bookmark className="size-3.5" />
-                {saving ? "正在保存…" : "加入看板"}
+                {saving ? "正在保存…" : "加入并开始准备"}
               </button>
             ) : null}
             {hasReport ? (

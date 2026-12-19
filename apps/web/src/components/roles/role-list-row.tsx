@@ -51,6 +51,11 @@ export default function RoleListRow({
                   {role.score}%
                 </span>
               ) : null}
+              {role.thinSample ? (
+                <span className="rounded-full px-1.5 py-0.5 text-[10px] font-medium text-slate-400 ring-1 ring-slate-900/[0.08]">
+                  样本少
+                </span>
+              ) : null}
               <button
                 type="button"
                 title="不感兴趣 / 跳过"
@@ -70,10 +75,9 @@ export default function RoleListRow({
             <span className="font-medium text-slate-800">{formatSalary(role.salary)}</span>
           </div>
           <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-slate-400">
+            {/* 第三行给关键信息摘要；命中数已经在右栏进度条里，不在这里重复。 */}
             <span className="truncate">
-              {role.comparison === "ready"
-                ? `${role.hits} 命中 · ${role.gaps} 待补`
-                : role.comparison === "loading" ? "正在对照背景…" : "暂无对照结果"}
+              {role.summary ?? (role.comparison === "loading" ? "正在对照背景…" : "暂无对照结果")}
             </span>
             {boardLabel ? (
               <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">{boardLabel}</span>

@@ -22,6 +22,22 @@ export function matchPercent(requirements: readonly RoleRequirement[]): number |
   return Math.round((hits / requirements.length) * 100);
 }
 
+/* 列表排序用：命中率会被 1/1 = 100% 这种小样本刷成满分，排在真正对得上的岗位前面。
+   这里取一个平滑后的下界（命中数 + 1）/（要求数 + 2），样本越少越靠近中位，
+   展示用的匹配度仍然由 matchPercent 原样给出，两者不互相覆盖。 */
+export function rankScore(requirements: readonly RoleRequirement[]): number | null {
+  if (!requirements.length) return null;
+  const hits = requirements.filter(requirementHits).length;
+  return (hits + 1) / (requirements.length + 2);
+}
+
+/* 要求条数太少时，匹配度只能说明「样本少」，不能说明更匹配。 */
+export const THIN_SAMPLE_SIZE = 3;
+
+export function isThinSample(requirements: readonly RoleRequirement[]): boolean {
+  return requirements.length > 0 && requirements.length < THIN_SAMPLE_SIZE;
+}
+
 export function scorePillClass(score: number): string {
   if (score >= 85) return "bg-emerald-50 text-emerald-700 ring-emerald-600/15";
   if (score >= 78) return "bg-blue-50 text-[#0052cc] ring-blue-500/15";

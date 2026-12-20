@@ -6,6 +6,8 @@ import {
   AlertCircle,
   Briefcase,
   Check,
+  CheckCircle2,
+  ChevronRight,
   ClockArrowUp,
   Flame,
   Gauge,
@@ -24,7 +26,7 @@ import { BTN_GHOST, BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
 import { fetchJobIntent, fetchRoles, type JobIntentSuggestion, type RoleRecord } from "../../lib/roles-api";
 import { fetchRoleProfileComparison } from "../../lib/roles-api";
 import { fetchDiagnosticSessions, type DiagnosticSummary } from "../../lib/diagnostic-api";
-import { addScheduleItem, fetchSchedule, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
+import { addScheduleItem, changeScheduleItem, fetchSchedule, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
 import { boardColumnOf, readBoard, type BoardColumn } from "../../lib/role-board-store";
 import { practiceTitle } from "../../lib/role-view";
@@ -33,8 +35,10 @@ import {
   diagnosticsKpis,
   dimensionLabel,
   dimensionSummaries,
+  gapActionAdvice,
   nextStepAdvice,
   priorityRoles,
+  roleDisplayLabels,
   roleDiagnostic,
   snapshotDelta,
   type CellLevel,
@@ -105,7 +109,10 @@ export default function DiagnosticsWorkspace() {
   const [matrixRoleIds, setMatrixRoleIds] = useState<string[]>([]);
   const [selection, setSelection] = useState<CellSelection | null>(null);
   const [addedGapKeys, setAddedGapKeys] = useState<Set<string>>(() => new Set());
+  /* 已加入的短板对应每日安排里的哪一条：取消时按 id 真实移除，而不是只改界面。 */
+  const [addedItemIds, setAddedItemIds] = useState<Record<string, string>>({});
   const [busyGapKey, setBusyGapKey] = useState<string | null>(null);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<DiagnosticSnapshot[]>([]);
   const [sessions, setSessions] = useState<DiagnosticSummary[] | null>(null);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
@@ -208,6 +215,15 @@ export default function DiagnosticsWorkspace() {
     return gaps;
   }, [gaps, highRoiGaps, gapFilter, addedGapKeys]);
   const remainingGaps = useMemo(() => gaps.filter((gap) => !addedGapKeys.has(gap.key)).length, [gaps, addedGapKeys]);
+  /* 已排入每日安排的条数按维度聚合，柱状图顶部的「待补 · 已排」随之实时变化。 */
+  const scheduledByDimension = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const gap of gaps) {
+      if (!addedGapKeys.has(gap.key)) continue;
+      counts.set(gap.dimension, (counts.get(gap.dimension) ?? 0) + 1);
+    }
+    return counts;
+  }, [gaps, addedGapKeys]);
 
   /* 矩阵默认对比当前范围内有对照结果的岗位。 */
   useEffect(() => {
@@ -222,6 +238,7 @@ export default function DiagnosticsWorkspace() {
     () => matrixRoleIds.map((id) => allRoles.find((role) => role.roleId === id)).filter((role): role is RoleDiagnostic => Boolean(role)),
     [matrixRoleIds, allRoles],
   );
+  const roleLabels = useMemo(() => roleDisplayLabels(scopedRoles), [scopedRoles]);
 
   const latest = snapshots[0] ?? null;
   const previous = snapshots[1] ?? null;
@@ -277,8 +294,15 @@ export default function DiagnosticsWorkspace() {
         scheduled_date: schedule.today,
       });
       scheduleRef.current = next;
+      const itemId = next.items.at(-1)?.id;
+      if (itemId) setAddedItemIds((current) => ({ ...current, [gap.key]: itemId }));
       setAddedGapKeys((current) => new Set(current).add(gap.key));
       showToast(`已将「${gap.dimensionLabel}」加入每日安排`, () => {
+        setAddedItemIds((current) => {
+          const rest = { ...current };
+          delete rest[gap.key];
+          return rest;
+        });
         setAddedGapKeys((current) => {
           const next = new Set(current);
           next.delete(gap.key);
@@ -292,17 +316,52 @@ export default function DiagnosticsWorkspace() {
     }
   }
 
+  /* 已加入的短板可以再点一次移出：按真实 id 调删除接口，失败就不改界面。 */
+  async function removeGapFromSchedule(gap: DiagnosticGap) {
+    if (busyGapKey) return;
+    const itemId = addedItemIds[gap.key];
+    if (!itemId) { showToast("这条练习已经不在每日安排里，请刷新后重试。"); return; }
+    setBusyGapKey(gap.key);
+    try {
+      const schedule = scheduleRef.current ?? await fetchSchedule();
+      const next = await changeScheduleItem(schedule.revision, itemId, "remove");
+      scheduleRef.current = next;
+      setAddedItemIds((current) => {
+        const rest = { ...current };
+        delete rest[gap.key];
+        return rest;
+      });
+      setAddedGapKeys((current) => {
+        const rest = new Set(current);
+        rest.delete(gap.key);
+        return rest;
+      });
+      showToast(`已从每日安排移出「${gap.dimensionLabel}」`);
+    } catch (cause) {
+      showToast(cause instanceof ScheduleApiError ? cause.message : "移出每日安排失败，请检查连接后重试。");
+    } finally {
+      setBusyGapKey(null);
+    }
+  }
+
+  function toggleGapPractice(gap: DiagnosticGap) {
+    if (addedGapKeys.has(gap.key)) void removeGapFromSchedule(gap);
+    else void addGapToSchedule(gap);
+  }
+
   async function addHighRoiGaps() {
     const pending = highRoiGaps.filter((gap) => !addedGapKeys.has(gap.key));
-    if (!pending.length) { showToast("所有高 ROI 短板都已在每日安排中"); return; }
+    if (!pending.length) { showToast("当前暂无高 ROI 待补项"); return; }
     setBusyGapKey("__batch__");
     try {
       const schedule = scheduleRef.current ?? await fetchSchedule();
       scheduleRef.current = schedule;
       let revision = schedule.revision;
+      const itemIds: Record<string, string> = {};
       for (const gap of pending) {
+        const id = crypto.randomUUID();
         const next = await addScheduleItem(revision, {
-          id: crypto.randomUUID(),
+          id,
           title: practiceTitle(gap.text),
           estimated_minutes: 30,
           priority: 1,
@@ -310,10 +369,17 @@ export default function DiagnosticsWorkspace() {
         });
         revision = next.revision;
         scheduleRef.current = next;
+        itemIds[gap.key] = id;
       }
       const keys = pending.map((gap) => gap.key);
+      setAddedItemIds((current) => ({ ...current, ...itemIds }));
       setAddedGapKeys((current) => new Set([...current, ...keys]));
       showToast(`已一键加入 ${pending.length} 项高 ROI 短板到每日安排`, () => {
+        setAddedItemIds((current) => {
+          const rest = { ...current };
+          keys.forEach((key) => delete rest[key]);
+          return rest;
+        });
         setAddedGapKeys((current) => {
           const next = new Set(current);
           keys.forEach((key) => next.delete(key));
@@ -353,15 +419,11 @@ export default function DiagnosticsWorkspace() {
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-slate-900/[0.06]">
-                还没有诊断快照
+                待生成快照
               </span>
             )}
           </div>
           <p className="m-0 text-[13px] text-slate-500">横向诊断你的背景与全部目标岗位的差距，优先把时间花在「影响岗位最多」的短板上。</p>
-          <p className="m-0 text-[12px] text-slate-400">
-            只想逐条审阅某一个岗位的要求？
-            <Link href="/diagnostics/new" className="ml-1 font-medium text-[#0066ff] no-underline hover:underline">分析单个岗位 →</Link>
-          </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <Link href="/profile" className={cn(BTN_GHOST, "h-9 px-3.5 text-[12.5px] font-medium text-slate-800 no-underline")}>
@@ -492,8 +554,9 @@ export default function DiagnosticsWorkspace() {
               label: "高 ROI 待补短板",
               value: `${highRoiGaps.filter((gap) => !addedGapKeys.has(gap.key)).length} 项`,
               sub: addedGapKeys.size ? `已有 ${addedGapKeys.size} 项加入安排` : "优先攻克影响面最大项",
-              icon: Flame,
-              tone: highRoiGaps.length ? "bg-amber-50 text-amber-600" : "bg-emerald-50 text-emerald-600",
+              /* 没有高 ROI 待补项时不是「绿色的火苗」，而是「已经清空」的对勾。 */
+              icon: highRoiGaps.some((gap) => !addedGapKeys.has(gap.key)) ? Flame : CheckCircle2,
+              tone: highRoiGaps.some((gap) => !addedGapKeys.has(gap.key)) ? "bg-amber-50 text-amber-600" : "bg-emerald-50 text-emerald-600",
             },
           ].map((card) => {
             const Icon = card.icon;
@@ -537,7 +600,7 @@ export default function DiagnosticsWorkspace() {
                   <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-slate-300" />岗位要求占比</span>
                 </div>
               </div>
-              <DimensionChart summaries={summaries} />
+              <DimensionChart summaries={summaries} scheduledByDimension={scheduledByDimension} />
             </div>
 
             <div className={cn(SURFACE_CARD, "flex flex-col p-5 lg:col-span-5")}>
@@ -595,7 +658,6 @@ export default function DiagnosticsWorkspace() {
                     {remainingGaps ? `${remainingGaps} 项待补` : "已全部加入安排"}
                   </span>
                 </div>
-                <p className="m-0 text-[12px] text-slate-500">已过滤「责任心 / 沟通能力」等软素质套话，按影响的目标岗位数从高到低排序</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11.5px] ring-1 ring-slate-900/[0.05]" role="group" aria-label="筛选待补项">
@@ -621,12 +683,15 @@ export default function DiagnosticsWorkspace() {
                 </div>
                 <button
                   type="button"
-                  disabled={busyGapKey === "__batch__"}
+                  disabled={busyGapKey === "__batch__" || !highRoiGaps.some((gap) => !addedGapKeys.has(gap.key))}
                   onClick={() => void addHighRoiGaps()}
-                  className={cn(BTN_GHOST, "h-7 cursor-pointer px-2.5 text-[11.5px] font-medium text-[#0066ff]")}
+                  title={highRoiGaps.some((gap) => !addedGapKeys.has(gap.key)) ? undefined : "当前暂无高 ROI 待补项"}
+                  className={cn(BTN_GHOST, "h-7 px-2.5 text-[11.5px] font-medium text-[#0066ff]")}
                 >
                   <ListPlus className="size-3.5" />
-                  {busyGapKey === "__batch__" ? "正在加入…" : "一键加入高 ROI 项"}
+                  {busyGapKey === "__batch__"
+                    ? "正在加入…"
+                    : highRoiGaps.some((gap) => !addedGapKeys.has(gap.key)) ? "一键加入高 ROI 项" : "当前暂无高 ROI 待补项"}
                 </button>
               </div>
             </div>
@@ -643,9 +708,10 @@ export default function DiagnosticsWorkspace() {
                         ) : (
                           <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-amber-600/15">建议补</span>
                         )}
-                        <span className={cn("text-[13.5px] font-semibold", added ? "text-slate-500 line-through" : "text-slate-900")}>{gap.text}</span>
+                        <span className={cn("text-[13.5px] font-semibold", added ? "text-slate-600" : "text-slate-900")}>{gap.text}</span>
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{gap.dimensionLabel}</span>
                       </div>
+                      <p className="m-0 text-[12.5px] leading-relaxed text-slate-600">{gapActionAdvice(gap.dimension)}</p>
                       <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11.5px] text-slate-500">
                         <span className="tabular-nums">影响 <strong className="text-slate-800">{gap.roleIds.length}/{scopedRoles.length}</strong> 个岗位：</span>
                         {gap.roleIds.map((roleId) => {
@@ -667,15 +733,16 @@ export default function DiagnosticsWorkspace() {
                     <div className="flex shrink-0 items-center gap-2">
                       <button
                         type="button"
-                        disabled={added || busyGapKey === gap.key}
-                        onClick={() => void addGapToSchedule(gap)}
+                        disabled={busyGapKey === gap.key}
+                        onClick={() => toggleGapPractice(gap)}
+                        aria-pressed={added}
                         className={cn(
-                          added ? cn(BTN_GHOST, "text-emerald-700") : BTN_PRIMARY,
+                          added ? cn(BTN_GHOST, "text-emerald-700 ring-emerald-600/20") : BTN_PRIMARY,
                           "h-8 cursor-pointer px-3 text-[12px] font-medium",
                         )}
                       >
                         {added ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
-                        {added ? "已加入安排" : busyGapKey === gap.key ? "正在加入…" : "加入每日安排"}
+                        {busyGapKey === gap.key ? "处理中…" : added ? "已加入安排" : "加入每日安排"}
                       </button>
                     </div>
                   </div>
@@ -705,7 +772,7 @@ export default function DiagnosticsWorkspace() {
                     )}
                   >
                     <span aria-hidden="true" className={cn("size-1.5 rounded-full", active ? "bg-[#0066ff]" : "bg-slate-300")} />
-                    {role.company || role.title}
+                    {roleLabels.get(role.roleId) ?? role.company ?? role.title}
                   </button>
                 );
               })}
@@ -729,7 +796,7 @@ export default function DiagnosticsWorkspace() {
                       <th className="sticky left-0 z-10 w-[190px] bg-slate-50/95 px-5 py-3.5 text-[12px] font-semibold text-slate-500">能力维度 / 我的覆盖</th>
                       {matrixRoles.map((role) => (
                         <th key={role.roleId} className="min-w-[140px] px-3.5 py-3 text-left">
-                          <div className="text-[12.5px] font-semibold text-slate-900">{role.company || role.title}</div>
+                          <div className="text-[12.5px] font-semibold text-slate-900" title={role.title}>{roleLabels.get(role.roleId) ?? role.company ?? role.title}</div>
                           <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
                             <span className={cn("font-semibold", (role.score ?? 0) >= 88 ? "text-emerald-700" : "text-[#0066ff]")}>{role.score}%</span>
                             <span className="text-slate-400">{role.status}</span>
@@ -903,19 +970,26 @@ export default function DiagnosticsWorkspace() {
             </div>
           </div>
 
-          <div className={cn(SURFACE_CARD, "overflow-hidden")}>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/[0.06] px-5 py-3.5">
-              <div>
-                <h2 className="m-0 text-[14px] font-semibold text-slate-900">单岗位分析记录</h2>
-                <p className="m-0 mt-0.5 text-[11.5px] text-slate-400">逐条审阅岗位要求、确认后再分析的记录</p>
-              </div>
-              <Link href="/diagnostics/new" className="shrink-0 text-[12px] font-medium text-[#0066ff] no-underline hover:underline">分析新岗位 →</Link>
-            </div>
-            {sessionsError ? (
-              <p className="m-0 px-5 py-6 text-center text-[12.5px] text-amber-700" role="alert">{sessionsError}</p>
-            ) : sessions === null ? (
-              <p className="m-0 px-5 py-10 text-center text-[13px] text-slate-400" role="status">正在读取单岗位分析记录…</p>
-            ) : sessions.length ? (
+          {/* 旧版的单岗位分析记录收成一行折叠条：入口不能消失，但不该抢诊断记录页的主视觉。 */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-1 text-[12.5px] text-slate-500">
+            <button
+              type="button"
+              aria-expanded={sessionsOpen}
+              onClick={() => setSessionsOpen((open) => !open)}
+              className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-slate-500 transition-colors hover:text-slate-800"
+            >
+              <ChevronRight className={cn("size-3.5 transition-transform", sessionsOpen && "rotate-90")} aria-hidden="true" />
+              单岗位分析记录{sessions ? `（${sessions.length}）` : ""}
+            </button>
+            <Link href="/diagnostics/new" className="shrink-0 text-[12px] font-medium text-[#0066ff] no-underline hover:underline">分析新岗位 →</Link>
+          </div>
+          {sessionsOpen ? (
+            <div className={cn(SURFACE_CARD, "overflow-hidden")}>
+              {sessionsError ? (
+                <p className="m-0 px-5 py-6 text-center text-[12.5px] text-amber-700" role="alert">{sessionsError}</p>
+              ) : sessions === null ? (
+                <p className="m-0 px-5 py-6 text-center text-[12.5px] text-slate-400" role="status">正在读取单岗位分析记录…</p>
+              ) : sessions.length ? (
               <div className="divide-y divide-slate-900/[0.06]">
                 {sessions.map((session) => {
                   const state = SESSION_STATE_LABEL[session.state];
@@ -939,10 +1013,11 @@ export default function DiagnosticsWorkspace() {
                   );
                 })}
               </div>
-            ) : (
-              <p className="m-0 px-5 py-10 text-center text-[13px] text-slate-400">还没有单岗位分析记录</p>
-            )}
-          </div>
+              ) : (
+                <p className="m-0 px-5 py-6 text-center text-[12.5px] text-slate-400">还没有单岗位分析记录</p>
+              )}
+            </div>
+          ) : null}
         </section>
       )}
 

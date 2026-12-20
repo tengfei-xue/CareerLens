@@ -24,9 +24,17 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   return [ref, width];
 }
 
-/* 能力维度覆盖度：我的背景 vs 岗位平均要求，逐维度并排两根柱。 */
-export function DimensionChart({ summaries }: { summaries: readonly DimensionSummary[] }) {
+/* 能力维度覆盖度：我的背景 vs 岗位平均要求，逐维度并排两根柱。
+   加入 / 移出每日安排时，柱顶的「待补」标注随真实排入条数变化，覆盖度本身不凭空加分。 */
+export function DimensionChart({
+  summaries,
+  scheduledByDimension,
+}: {
+  summaries: readonly DimensionSummary[];
+  scheduledByDimension?: ReadonlyMap<string, number>;
+}) {
   const [ref, width] = useWidth();
+  const [hovered, setHovered] = useState<number | null>(null);
   const height = 240;
   const left = 36;
   const bottom = 30;
@@ -36,6 +44,7 @@ export function DimensionChart({ summaries }: { summaries: readonly DimensionSum
   const groupWidth = summaries.length ? plotWidth / summaries.length : 0;
   const barWidth = Math.min(26, Math.max(8, groupWidth * 0.3));
   const ticks = [0, 25, 50, 75, 100];
+  const active = hovered === null ? null : summaries[hovered] ?? null;
   return (
     <div ref={ref} className="relative h-64 w-full min-w-0">
       {!summaries.length ? (
@@ -57,14 +66,24 @@ export function DimensionChart({ summaries }: { summaries: readonly DimensionSum
             const demand = summary.demand ?? 0;
             const coverageHeight = (coverage / 100) * plotHeight;
             const demandHeight = (demand / 100) * plotHeight;
+            const pending = summary.requirementCount - summary.hits;
+            const scheduled = Math.min(pending, scheduledByDimension?.get(summary.dimension) ?? 0);
             return (
-              <g key={summary.dimension}>
-                <rect x={center - barWidth - 2} y={top + plotHeight - coverageHeight} width={barWidth} height={coverageHeight} rx={5} fill="#0066ff">
-                  <title>{`${summary.label} · 我的背景 ${coverage}%`}</title>
-                </rect>
-                <rect x={center + 2} y={top + plotHeight - demandHeight} width={barWidth} height={demandHeight} rx={5} fill="#cbd5e1">
-                  <title>{`${summary.label} · 岗位要求占比 ${demand}%`}</title>
-                </rect>
+              <g
+                key={summary.dimension}
+                onMouseEnter={() => setHovered(index)}
+                onMouseLeave={() => setHovered((current) => (current === index ? null : current))}
+                className="cursor-default"
+              >
+                {/* 整组留一个透明热区：两根柱子之间与上方空白也能触发悬停。 */}
+                <rect x={center - groupWidth / 2} y={top} width={groupWidth} height={plotHeight} fill="transparent" />
+                <rect x={center - barWidth - 2} y={top + plotHeight - coverageHeight} width={barWidth} height={coverageHeight} rx={5} fill="#0066ff" />
+                <rect x={center + 2} y={top + plotHeight - demandHeight} width={barWidth} height={demandHeight} rx={5} fill="#cbd5e1" />
+                {pending > 0 ? (
+                  <text x={center} y={top + plotHeight - Math.max(coverageHeight, demandHeight) - 6} textAnchor="middle" className="fill-slate-500 text-[10.5px] tabular-nums">
+                    {scheduled > 0 ? `待补 ${pending} · 已排 ${scheduled}` : `待补 ${pending}`}
+                  </text>
+                ) : null}
                 <text x={center} y={height - 10} textAnchor="middle" className="fill-slate-600 text-[11px]">
                   {summary.short}
                 </text>
@@ -72,6 +91,25 @@ export function DimensionChart({ summaries }: { summaries: readonly DimensionSum
             );
           })}
         </svg>
+      ) : null}
+      {active && hovered !== null ? (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-[12px] leading-relaxed whitespace-nowrap text-white shadow-lg"
+          style={{
+            left: `${Math.min(Math.max(left + groupWidth * hovered + groupWidth / 2, 70), Math.max(width - 70, 70))}px`,
+          }}
+        >
+          <div className="font-semibold">{active.label}</div>
+          <div className="tabular-nums">我的背景: {active.coverage ?? 0}%</div>
+          <div className="tabular-nums">岗位要求占比: {active.demand ?? 0}%</div>
+          {active.requirementCount - active.hits > 0 ? (
+            <div className="tabular-nums">
+              待补 {active.requirementCount - active.hits} 条
+              {scheduledByDimension?.get(active.dimension) ? ` · 已排入练习 ${scheduledByDimension.get(active.dimension)} 条` : ""}
+            </div>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
@@ -134,6 +172,11 @@ export function TrendChart({ snapshots }: { snapshots: readonly DiagnosticSnapsh
             </text>
           ))}
         </svg>
+      ) : null}
+      {points.length === 1 ? (
+        <p className="pointer-events-none absolute inset-x-0 top-1/2 m-0 -translate-y-1/2 text-center text-[12.5px] text-slate-400">
+          再运行 1 次诊断即可生成变化趋势
+        </p>
       ) : null}
     </div>
   );

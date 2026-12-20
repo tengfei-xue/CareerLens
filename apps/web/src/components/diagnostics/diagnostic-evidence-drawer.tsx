@@ -105,7 +105,8 @@ export default function DiagnosticEvidenceDrawer({
           </div>
 
           {cell.level === "na" ? (
-            <p className="m-0 rounded-xl bg-[#f8fafc] px-3.5 py-3 text-[13px] leading-relaxed text-slate-500 ring-1 ring-slate-900/[0.06]">
+            <p className="m-0 flex items-center gap-2 rounded-lg bg-slate-50/80 px-3 py-2 text-[12.5px] leading-snug text-slate-500 ring-1 ring-slate-900/[0.05]">
+              <MinusCircle className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
               这个岗位的原文里没有提到这一维度的要求。
             </p>
           ) : (
@@ -126,7 +127,8 @@ export default function DiagnosticEvidenceDrawer({
                       {row.text}
                     </div>
                   </div>
-                  {/* 「背景对应证据」：来源链接放在标题行右侧，不塞进证据文本框里。 */}
+                  {/* 「背景对应证据」：来源链接放在标题行右侧，不塞进证据文本框里。
+                      后端没给具体原文片段时不渲染灰框，只留标题行与来源链接。 */}
                   {row.evidence || row.sources.length ? (
                     <div className="pl-7">
                       <div className="flex items-center justify-between gap-2">
@@ -148,11 +150,7 @@ export default function DiagnosticEvidenceDrawer({
                         <div className="mt-1.5 rounded-xl bg-white p-3.5 text-[13px] leading-relaxed text-slate-700 ring-1 ring-slate-900/[0.07] [overflow-wrap:anywhere]">
                           {row.evidence}
                         </div>
-                      ) : (
-                        <div className="mt-1.5 rounded-xl bg-[#f8fafc] p-3.5 text-[12.5px] leading-relaxed text-slate-500 ring-1 ring-slate-900/[0.06]">
-                          后端还没有给出这段要求的背景原文片段。
-                        </div>
-                      )}
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

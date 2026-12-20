@@ -37,6 +37,7 @@ export default function PreparationScheduleWorkspace() {
   const [plan, setPlan] = useState<Schedule | null>(null);
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [reportRoles, setReportRoles] = useState<Record<string, string>>({});
+  const [reportRoleLabels, setReportRoleLabels] = useState<Record<string, string>>({});
   const [roleFilter, setRoleFilter] = useState("all");
   const [scope, setScope] = useState<PreparationScope>("all");
   const [status, setStatus] = useState<PreparationStatus>("all");
@@ -79,9 +80,13 @@ export default function PreparationScheduleWorkspace() {
     void load();
     let active = true;
     void fetchRoles().then((items) => { if (active) setRoles(items); }).catch(() => {});
-    void fetchTaskCatalog({ resultsOnly: true, limit: 100 }).then((page) => {
+    void fetchTaskCatalog({ resultsOnly: true, limit: 100, page: 1 }).then(async (firstPage) => {
+      const pageCount = firstPage.pagination?.total_pages ?? 1;
+      const pages = [firstPage, ...await Promise.all(Array.from({ length: pageCount - 1 }, (_, index) => fetchTaskCatalog({ resultsOnly: true, limit: 100, page: index + 2 })))];
       if (!active) return;
-      setReportRoles(Object.fromEntries(page.items.filter((item) => item.role_id).map((item) => [item.task_id, item.role_id!])));
+      const items = pages.flatMap((page) => page.items);
+      setReportRoles(Object.fromEntries(items.filter((item) => item.role_id).map((item) => [item.task_id, item.role_id!])));
+      setReportRoleLabels(Object.fromEntries(items.filter((item) => item.role_title).map((item) => [item.task_id, item.role_company ? `${item.role_company} · ${item.role_title}` : item.role_title!])));
     }).catch(() => {});
     return () => { active = false; loadVersion.current += 1; };
   }, [load]);
@@ -110,7 +115,7 @@ export default function PreparationScheduleWorkspace() {
   const roleLabel = useCallback((key: string) => {
     if (key === "personal") return "个人练习";
     const role = roles.find((item) => item.id === key);
-    return role ? (role.company ? `${role.company} · ${role.title}` : role.title) : "关联岗位";
+    return role ? (role.company ? `${role.company} · ${role.title}` : role.title) : "岗位信息暂不可用";
   }, [roles]);
   const items = plan?.items ?? [];
   const todayItems = items.filter((item) => item.scheduled_date === plan?.today && pendingItem(item));
@@ -215,8 +220,8 @@ export default function PreparationScheduleWorkspace() {
                 const skipped = item.status === "skipped";
                 const overdue = pendingItem(item) && item.scheduled_date && item.scheduled_date < plan!.today;
                 return <tr key={item.id} className="transition-colors hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5"><div className="flex items-start gap-3"><button type="button" disabled={busy || skipped} aria-label={done ? `重新打开 ${practiceLine(item)}` : skipped ? `${practiceLine(item)} 已跳过，可在编辑中重开` : `完成 ${practiceLine(item)}`} onClick={() => void toggleComplete(item)} className={cn("mt-0.5 inline-flex size-[17px] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-slate-300 bg-white transition-colors hover:border-[#0066ff] hover:bg-blue-50 disabled:cursor-not-allowed", FOCUS, done && "border-emerald-500 bg-emerald-500 text-white hover:border-emerald-500 hover:bg-emerald-500", skipped && "bg-slate-100 text-slate-400")}>{done ? <Check className="size-2.5" /> : skipped ? <Minus className="size-2.5" /> : null}</button><div className="min-w-0"><button type="button" onClick={() => openEditor(item)} className={cn("block max-w-full cursor-pointer truncate rounded text-left font-medium transition-colors hover:text-[#0066ff]", FOCUS, pendingItem(item) ? "text-slate-900" : "text-slate-400 line-through")} title={practiceLine(item)}>{practiceLine(item)}</button><div className="mt-0.5 text-[12px] tabular-nums text-slate-400">{item.estimated_minutes} 分钟{item.origin !== "manual" ? " · 报告建议" : ""}</div></div></div></td>
-                  <td className="max-w-[160px] truncate px-4 py-3.5 text-[13px] text-slate-600" title={roleLabel(roleOf(item))}>{roleLabel(roleOf(item))}</td>
+                  <td className="w-auto max-w-0 px-5 py-3.5"><div className="flex items-start gap-3"><button type="button" disabled={busy || skipped} aria-label={done ? `重新打开 ${practiceLine(item)}` : skipped ? `${practiceLine(item)} 已跳过，可在编辑中重开` : `完成 ${practiceLine(item)}`} onClick={() => void toggleComplete(item)} className={cn("mt-0.5 inline-flex size-[17px] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-slate-300 bg-white transition-colors hover:border-[#0066ff] hover:bg-blue-50 disabled:cursor-not-allowed", FOCUS, done && "border-emerald-500 bg-emerald-500 text-white hover:border-emerald-500 hover:bg-emerald-500", skipped && "bg-slate-100 text-slate-400")}>{done ? <Check className="size-2.5" /> : skipped ? <Minus className="size-2.5" /> : null}</button><div className="min-w-0"><button type="button" onClick={() => openEditor(item)} className={cn("block max-w-full cursor-pointer truncate rounded text-left font-medium transition-colors hover:text-[#0066ff]", FOCUS, pendingItem(item) ? "text-slate-900" : "text-slate-400 line-through")} title={practiceLine(item)}>{practiceLine(item)}</button><div className="mt-0.5 text-[12px] tabular-nums text-slate-400">{item.estimated_minutes} 分钟{item.origin !== "manual" ? " · 报告建议" : ""}</div></div></div></td>
+                  <td className="max-w-[160px] truncate px-4 py-3.5 text-[13px] text-slate-600" title={roleLabel(roleOf(item))}>{item.source_task_id && reportRoleLabels[item.source_task_id] ? reportRoleLabels[item.source_task_id] : roleLabel(roleOf(item))}</td>
                   <td className={cn("px-4 py-3.5 text-[13px] tabular-nums whitespace-nowrap", overdue ? "font-medium text-amber-700" : item.scheduled_date ? "text-slate-500" : "text-slate-400")}>{overdue ? `已逾期 · ${preparationDateLabel(item.scheduled_date, plan!.today)}` : preparationDateLabel(item.scheduled_date, plan!.today)}</td>
                   <td className={cn("px-4 py-3.5 text-[12px] whitespace-nowrap", done ? "font-medium text-emerald-700" : skipped ? "text-slate-400" : "font-medium text-[#0066ff]")}>{done ? "已完成" : skipped ? "已跳过" : "待完成"}</td>
                   <td className="py-3.5 pr-5 pl-4 text-right whitespace-nowrap"><div className="inline-flex items-center justify-end gap-1"><button type="button" onClick={() => openEditor(item)} className={cn("cursor-pointer rounded-md px-2 py-1 text-[12.5px] font-medium text-[#0066ff] hover:bg-blue-50", FOCUS)}>编辑</button><button type="button" disabled={busy} onClick={() => void remove(item)} className={cn("cursor-pointer rounded-md px-2 py-1 text-[12.5px] text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-45", FOCUS)}>移除</button></div></td>

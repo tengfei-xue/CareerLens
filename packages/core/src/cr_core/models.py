@@ -481,6 +481,15 @@ class JobPosting(Base):
     company: Mapped[str] = mapped_column(String(120))
     city: Mapped[str] = mapped_column(String(500))
     salary: Mapped[str | None] = mapped_column(String(120))
+    salary_min: Mapped[int | None] = mapped_column(Integer)
+    salary_max: Mapped[int | None] = mapped_column(Integer)
+    salary_months: Mapped[int | None] = mapped_column(Integer)
+    salary_bucket: Mapped[str | None] = mapped_column(String(16))
+    experience: Mapped[str | None] = mapped_column(String(16))
+    education: Mapped[str | None] = mapped_column(String(16))
+    industry: Mapped[str | None] = mapped_column(String(64))
+    company_size: Mapped[str | None] = mapped_column(String(32))
+    summary: Mapped[str | None] = mapped_column(String(200))
     requirements: Mapped[str] = mapped_column(Text)
     duties: Mapped[str] = mapped_column(Text)
     career: Mapped[str | None] = mapped_column(String(120))
@@ -519,6 +528,27 @@ class JobPosting(Base):
         CheckConstraint(
             "source_url ~ '^https://www\\.nowcoder\\.com/jobs/detail/[1-9][0-9]{0,11}$'",
             name="ck_job_postings_source_url",
+        ),
+        CheckConstraint(
+            "salary_min IS NULL OR salary_min BETWEEN 0 AND 10000",
+            name="ck_job_postings_salary_min",
+        ),
+        CheckConstraint(
+            "salary_max IS NULL OR salary_max BETWEEN 0 AND 10000",
+            name="ck_job_postings_salary_max",
+        ),
+        CheckConstraint(
+            "salary_min IS NULL OR salary_max IS NULL OR salary_max >= salary_min",
+            name="ck_job_postings_salary_range",
+        ),
+        CheckConstraint(
+            "salary_months IS NULL OR salary_months BETWEEN 1 AND 36",
+            name="ck_job_postings_salary_months",
+        ),
+        CheckConstraint(
+            "salary_bucket IS NULL OR salary_bucket IN "
+            "('3K以下','3-5K','5-10K','10-15K','15-20K','20-30K','30-50K','50K以上')",
+            name="ck_job_postings_salary_bucket",
         ),
         CheckConstraint("status IN ('active','expired','unknown')", name="ck_job_postings_status"),
         Index("ix_job_postings_owner_fetched", "workspace_id", "owner_id", "fetched_at", "id"),

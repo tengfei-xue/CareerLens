@@ -145,13 +145,21 @@ def _upsert_job_posting(session, identity: WorkspaceContext, record) -> None:
         text("""
         INSERT INTO job_postings
             (id,workspace_id,owner_id,platform,platform_job_id,title,company,city,salary,
-             requirements,duties,career,source_url,fetched_at,deliver_end,status,updated_at)
+             salary_min,salary_max,salary_months,salary_bucket,experience,education,industry,
+             company_size,summary,requirements,duties,career,source_url,fetched_at,deliver_end,
+             status,updated_at)
         VALUES (:id,:workspace,:owner,:platform,:platform_job_id,:title,:company,:city,
-                :salary,:requirements,:duties,:career,:source_url,:fetched_at,:deliver_end,
-                :status,transaction_timestamp())
+                :salary,:salary_min,:salary_max,:salary_months,:salary_bucket,:experience,
+                :education,:industry,:company_size,:summary,:requirements,:duties,:career,
+                :source_url,:fetched_at,:deliver_end,:status,transaction_timestamp())
         ON CONFLICT (workspace_id,owner_id,platform,platform_job_id) DO UPDATE SET
             title=EXCLUDED.title,company=EXCLUDED.company,city=EXCLUDED.city,
-            salary=EXCLUDED.salary,requirements=EXCLUDED.requirements,duties=EXCLUDED.duties,
+            salary=EXCLUDED.salary,salary_min=EXCLUDED.salary_min,
+            salary_max=EXCLUDED.salary_max,salary_months=EXCLUDED.salary_months,
+            salary_bucket=EXCLUDED.salary_bucket,experience=EXCLUDED.experience,
+            education=EXCLUDED.education,industry=EXCLUDED.industry,
+            company_size=EXCLUDED.company_size,summary=EXCLUDED.summary,
+            requirements=EXCLUDED.requirements,duties=EXCLUDED.duties,
             career=EXCLUDED.career,source_url=EXCLUDED.source_url,
             fetched_at=EXCLUDED.fetched_at,deliver_end=EXCLUDED.deliver_end,
             status=EXCLUDED.status,updated_at=EXCLUDED.updated_at
@@ -166,6 +174,15 @@ def _upsert_job_posting(session, identity: WorkspaceContext, record) -> None:
             "company": record.company,
             "city": record.city,
             "salary": record.salary,
+            "salary_min": record.salary_min,
+            "salary_max": record.salary_max,
+            "salary_months": record.salary_months,
+            "salary_bucket": record.salary_bucket,
+            "experience": record.experience,
+            "education": record.education,
+            "industry": record.industry,
+            "company_size": record.company_size,
+            "summary": record.summary,
             "requirements": record.requirements,
             "duties": record.duties,
             "career": record.career,
@@ -813,7 +830,8 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             session.execute(
                 text("""
             SELECT platform,platform_job_id,title,company,city,salary,requirements,duties,career,
-                source_url,fetched_at,deliver_end,status,created_at,updated_at
+                salary_min,salary_max,salary_months,salary_bucket,experience,education,industry,
+                company_size,summary,source_url,fetched_at,deliver_end,status,created_at,updated_at
             FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner AND platform='nowcoder'
               AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
             ORDER BY fetched_at DESC,platform_job_id

@@ -24,6 +24,15 @@ class JobRecord:
     fetched_at: datetime
     deliver_end: datetime | None
     status: JobStatus
+    salary_min: int | None = None
+    salary_max: int | None = None
+    salary_months: int | None = None
+    salary_bucket: str | None = None
+    experience: str | None = None
+    education: str | None = None
+    industry: str | None = None
+    company_size: str | None = None
+    summary: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

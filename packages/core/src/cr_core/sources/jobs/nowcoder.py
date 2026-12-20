@@ -41,6 +41,39 @@ _STATE_RE = re.compile(r"window\.__INITIAL_STATE__\s*=\s*")
 _DETAIL_PATH_RE = re.compile(r"/jobs/detail/([1-9][0-9]{0,11})\Z")
 _SITEMAP_PATH_RE = re.compile(r"/nowpick/sitemap[0-9]{1,4}\.xml\Z")
 _CITY_SPLIT_RE = re.compile(r"[、，,/／;；|｜]")
+_EXPERIENCE_RULES = (
+    (re.compile(r"10\s*年以上|十年以上"), "10年以上"),
+    (re.compile(r"5\s*[-~～至]\s*10\s*年"), "5-10年"),
+    (re.compile(r"3\s*[-~～至]\s*5\s*年"), "3-5年"),
+    (re.compile(r"1\s*[-~～至]\s*3\s*年|一至三年"), "1-3年"),
+    (re.compile(r"1\s*年以内|一年以内"), "1年以内"),
+    (re.compile(r"经验不限|不限经验"), "经验不限"),
+    (re.compile(r"应届"), "应届生"),
+    (re.compile(r"在校生|实习"), "在校生"),
+)
+_EDUCATION_RULES = (
+    (re.compile(r"博士"), "博士"),
+    (re.compile(r"硕士|研究生"), "硕士"),
+    (re.compile(r"本科|学士"), "本科"),
+    (re.compile(r"大专|专科"), "大专"),
+    (re.compile(r"高中"), "高中"),
+    (re.compile(r"中专|中技"), "中专/中技"),
+    (re.compile(r"初中"), "初中及以下"),
+)
+_COMPANY_SIZE_RULES = (
+    (re.compile(r"10000\s*人以上|万人以上"), "10000人以上"),
+    (re.compile(r"1000\s*[-~～至]\s*9999\s*人|1000\s*人以上"), "1000-9999人"),
+    (re.compile(r"500\s*[-~～至]\s*999\s*人"), "500-999人"),
+    (re.compile(r"100\s*[-~～至]\s*499\s*人"), "100-499人"),
+    (re.compile(r"20\s*[-~～至]\s*99\s*人"), "20-99人"),
+    (re.compile(r"0\s*[-~～至]\s*20\s*人|20\s*人以下"), "0-20人"),
+)
+_INDUSTRY_RE = re.compile(r"(?:所属|公司)?行业[：:]\s*([^\n\r，,。；;、：:]{2,16})")
+_SALARY_TEXT_RE = re.compile(
+    r"(?<![0-9])([0-9]+(?:\.[0-9]+)?)\s*[-~～至]\s*([0-9]+(?:\.[0-9]+)?)\s*[kK]"
+    r"(?:\s*[x×]\s*([0-9]{1,2}))?",
+)
+_SUMMARY_SENTENCE_RE = re.compile(r"^(.{1,160}?[。！？!?；;])")
 
 Fetcher = Callable[[str], Awaitable[str]]
 ListingFetcher = Callable[[dict[str, str]], Awaitable[str]]
@@ -219,25 +252,102 @@ def _embedded_state(html: str) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
+def _salary_values(detail: dict) -> tuple[int | None, int | None, int | None]:
+    low, high = detail.get("salaryMin"), detail.get("salaryMax")
+    if (
+        type(low) in {int, float}
+        and type(high) in {int, float}
+        and 0 <= low <= high < 9999999
+        and not (low == 0 and high == 9999999)
+    ):
+        low_value = int(low) if float(low).is_integer() else None
+        high_value = int(high) if float(high).is_integer() else None
+        months = detail.get("salaryMonth")
+        months_value = months if type(months) is int and 1 <= months <= 36 else None
+        return low_value, high_value, months_value
+    shown = _plain_text(detail.get("salaryShow"), 120)
+    match = _SALARY_TEXT_RE.search(shown or "")
+    if match is None:
+        return None, None, None
+    low_value = float(match.group(1))
+    high_value = float(match.group(2))
+    if not low_value.is_integer() or not high_value.is_integer():
+        return None, None, None
+    months = int(match.group(3)) if match.group(3) and 1 <= int(match.group(3)) <= 36 else None
+    return int(low_value), int(high_value), months
+
+
+def _salary_bucket(low: int | None) -> str | None:
+    if low is None:
+        return None
+    if low < 3:
+        return "3K以下"
+    if low < 5:
+        return "3-5K"
+    if low < 10:
+        return "5-10K"
+    if low < 15:
+        return "10-15K"
+    if low < 20:
+        return "15-20K"
+    if low < 30:
+        return "20-30K"
+    if low < 50:
+        return "30-50K"
+    return "50K以上"
+
+
 def _salary(detail: dict) -> str | None:
     shown = _plain_text(detail.get("salaryShow"), 120)
     if shown:
         compact = re.sub(r"\s+", "", shown)
         if not re.fullmatch(r"0(?:\.0+)?[-~～]9999999(?:\.0+)?(?:[kK])?", compact):
             return shown
-    low, high = detail.get("salaryMin"), detail.get("salaryMax")
-    if (
-        type(low) not in {int, float}
-        or type(high) not in {int, float}
-        or low < 0
-        or high < low
-        or (low == 0 and high == 9999999)
-        or high >= 9999999
-    ):
+    low, high, months = _salary_values(detail)
+    if low is None or high is None:
         return None
-    months = detail.get("salaryMonth")
-    suffix = f" x{months}" if type(months) is int and 1 <= months <= 36 else ""
+    suffix = f" x{months}" if months is not None else ""
     return f"{low:g}-{high:g}K{suffix}"
+
+
+def _first_match(text: str, rules) -> str | None:
+    best: tuple[int, str] | None = None
+    for pattern, label in rules:
+        match = pattern.search(text)
+        if match is not None and (best is None or match.start() < best[0]):
+            best = (match.start(), label)
+    return best[1] if best is not None else None
+
+
+def _job_summary(duties: str) -> str | None:
+    first_line = next((line.strip() for line in duties.splitlines() if line.strip()), "")
+    cleaned = re.sub(r"^[•·▪◦\-*＊–—]+\s*", "", first_line)
+    cleaned = re.sub(r"^\d+[.、)）]\s*", "", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        return None
+    sentence = _SUMMARY_SENTENCE_RE.match(cleaned)
+    if sentence is not None:
+        return sentence.group(1).strip()
+    return cleaned if len(cleaned) <= 160 else None
+
+
+def _job_metadata(detail: dict, requirements: str, duties: str) -> dict:
+    text = f"{requirements}\n{duties}"
+    normalized = re.sub(r"\s+", " ", text)
+    industry_match = _INDUSTRY_RE.search(text)
+    salary_min, salary_max, salary_months = _salary_values(detail)
+    return {
+        "salary_min": salary_min,
+        "salary_max": salary_max,
+        "salary_months": salary_months,
+        "salary_bucket": _salary_bucket(salary_min),
+        "experience": _first_match(normalized, _EXPERIENCE_RULES),
+        "education": _first_match(normalized, _EDUCATION_RULES),
+        "industry": industry_match.group(1).strip() if industry_match else None,
+        "company_size": _first_match(normalized, _COMPANY_SIZE_RULES),
+        "summary": _job_summary(duties),
+    }
 
 
 def parse_nowcoder_detail(
@@ -308,6 +418,7 @@ def parse_nowcoder_detail(
         fetched_at=now.astimezone(UTC),
         deliver_end=deliver_end,
         status=status,
+        **_job_metadata(detail, requirements, duties),
     )
 
 
@@ -489,6 +600,7 @@ def _listing_record(item: object, fetched_at: datetime) -> JobRecord | None:
         fetched_at=fetched_at.astimezone(UTC),
         deliver_end=deliver_end,
         status=status,
+        **_job_metadata(detail, requirements, duties),
     )
 
 

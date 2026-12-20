@@ -142,6 +142,46 @@ def _terms(value: str) -> set[str]:
     return {term for term in tokenize(value) if len(term) >= 2}
 
 
+def outline_actions(
+    kind: DeliverableKind,
+    requirement: str,
+    *,
+    related: bool,
+    materials: bool = False,
+    self_report_action: str | None = None,
+) -> list[str]:
+    """One deterministic action list per deliverable kind, shared by every caller."""
+    background_action = self_report_action or (
+        "整理关联经历中自己的职责、技术选择和结果，准备具体例子；文本相关不代表已掌握。"
+        if related
+        else "个人背景尚未提到此项：补充已有经历；若没有相关经历，再安排学习与实践。"
+    )
+    if kind == "gap_report":
+        return [
+            background_action,
+            f"对照岗位原文「{requirement}」，自查适用场景与需要补充的细节。",
+        ]
+    if kind == "skill_recommendations":
+        actions = [
+            f"以「{requirement}」为主题，梳理概念、使用场景及常见限制。",
+            "用一个最小实践验证理解，记录步骤、结果与遇到的问题。",
+            "阅读下列关键词相关资料并核对适用性。"
+            if materials
+            else "本次未检索到相关资料，需补充可靠的学习来源。",
+        ]
+        if self_report_action:
+            actions.insert(0, self_report_action)
+        return actions
+    if kind == "interview_checklist":
+        return [
+            f"练习回答：你会如何在实际工作中处理「{requirement}」？",
+            background_action,
+            "按问题背景、个人行动、结果与复盘组织回答；不把练习描述成真实工作经历。",
+            "自查能否解释方案取舍、失败场景和验证方法，记录仍需练习的内容。",
+        ]
+    raise ValueError("unsupported deliverable")
+
+
 def build_preparation_report(
     *,
     draft_id: UUID,
@@ -169,36 +209,13 @@ def build_preparation_report(
                 for key, material_terms in materials
                 if terms and len(terms & material_terms) >= min(2, len(terms))
             ]
-            self_report_action = item.self_report_action()
-            background_action = self_report_action or (
-                "整理关联经历中自己的职责、技术选择和结果，准备具体例子；文本相关不代表已掌握。"
-                if item.status == "related_background"
-                else "个人背景尚未提到此项：补充已有经历；若没有相关经历，再安排学习与实践。"
+            actions = outline_actions(
+                kind,
+                requirement,
+                related=item.status == "related_background",
+                materials=bool(citations),
+                self_report_action=item.self_report_action(),
             )
-            if kind == "gap_report":
-                actions = [
-                    background_action,
-                    f"对照岗位原文「{requirement}」，自查适用场景与需要补充的细节。",
-                ]
-            elif kind == "skill_recommendations":
-                actions = [
-                    f"以「{requirement}」为主题，梳理概念、使用场景及常见限制。",
-                    "用一个最小实践验证理解，记录步骤、结果与遇到的问题。",
-                    "阅读下列关键词相关资料并核对适用性。"
-                    if citations
-                    else "本次未检索到相关资料，需补充可靠的学习来源。",
-                ]
-                if self_report_action:
-                    actions.insert(0, self_report_action)
-            elif kind == "interview_checklist":
-                actions = [
-                    f"练习回答：你会如何在实际工作中处理「{requirement}」？",
-                    background_action,
-                    "按问题背景、个人行动、结果与复盘组织回答；不把练习描述成真实工作经历。",
-                    "自查能否解释方案取舍、失败场景和验证方法，记录仍需练习的内容。",
-                ]
-            else:
-                raise ValueError("unsupported deliverable")
             items.append(
                 PreparationItem(
                     requirement_line=item.line,

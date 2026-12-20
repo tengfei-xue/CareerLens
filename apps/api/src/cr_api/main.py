@@ -95,13 +95,17 @@ from cr_core.preparation_schedule_service import (
     ApplyPreview,
     ChangeItem,
     ImportReport,
+    ImportReportItem,
     PreviewRequest,
+    RequirementItem,
     ScheduleError,
     add_manual_item,
+    add_requirement_item,
     apply_plan_preview,
     change_schedule_item,
     get_schedule,
     import_report_actions,
+    import_report_item,
     preview_plan,
 )
 from cr_core.profile import (
@@ -924,7 +928,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status = (
             404
             if code
-            in {"schedule_item_not_found", "schedule_report_not_found", "schedule_role_not_found"}
+            in {
+                "schedule_item_not_found",
+                "schedule_report_not_found",
+                "schedule_role_not_found",
+                "schedule_report_item_not_found",
+                "schedule_requirement_not_found",
+            }
             else (
                 409
                 if code
@@ -1352,6 +1362,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_write_origin(request, origin)
         return await run_in_threadpool(
             import_report_actions, engine, controlled_identity(request), payload
+        )
+
+    @app.post("/v1/preparation-schedule/import-report-item")
+    async def import_preparation_report_item(
+        payload: ImportReportItem,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            import_report_item, engine, controlled_identity(request), payload
+        )
+
+    @app.post("/v1/preparation-schedule/requirement-items")
+    async def create_requirement_schedule_item(
+        payload: RequirementItem,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await run_in_threadpool(
+            add_requirement_item, engine, controlled_identity(request), payload
         )
 
     @app.post("/v1/preparation-schedule/apply")

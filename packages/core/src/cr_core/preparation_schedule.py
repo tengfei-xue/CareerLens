@@ -61,7 +61,7 @@ class ScheduleItem(ScheduleContract):
     title: str = Field(min_length=1, max_length=240)
     estimated_minutes: int = Field(ge=15, le=480)
     priority: int = Field(ge=1, le=3)
-    origin: Literal["manual", "report"]
+    origin: Literal["manual", "report", "requirement"]
     status: Literal["suggested", "accepted", "completed", "skipped", "removed"]
     scheduled_date: date | None = None
     user_override: bool = False

@@ -12,6 +12,7 @@ from sqlalchemy import Engine, func, select, text
 from cr_core.models import PreparationSchedule
 from cr_core.preparation import (
     PreparationError,
+    compare_profile_requirements,
     compare_role_to_profile,
     focus_requirement_sha256s,
     load_current_role_profile,
@@ -24,7 +25,11 @@ from cr_core.preparation_schedule import (
     local_day,
     preview_schedule,
 )
-from cr_core.research.preparation_report import PreparationReport
+from cr_core.research.preparation_report import (
+    DeliverableKind,
+    PreparationReport,
+    outline_actions,
+)
 from cr_core.research.report import ReportError, load_task_report
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -53,6 +58,10 @@ class StoredItem(ScheduleItem):
             raise ValueError("completion timestamp must be timezone aware")
         if self.origin == "report" and (not self.source_task_id or not self.source_report_id):
             raise ValueError("report suggestions require a saved report binding")
+        if self.origin == "requirement" and (
+            self.source_task_id or self.source_report_id or self.focus is None
+        ):
+            raise ValueError("requirement actions require role focus only")
         if self.origin == "manual" and (self.source_task_id or self.source_report_id):
             raise ValueError("manual actions cannot claim a report origin")
         if self.origin == "manual" and self.focus is not None:
@@ -82,6 +91,18 @@ class AddManual(Versioned):
 
 class ImportReport(Versioned):
     task_id: UUID
+
+
+class ImportReportItem(Versioned):
+    task_id: UUID
+    section_kind: DeliverableKind
+    requirement_line: int = Field(ge=1)
+
+
+class RequirementItem(Versioned):
+    role_id: UUID
+    requirement_line: int = Field(ge=1)
+    kind: DeliverableKind = "gap_report"
 
 
 class ChangeItem(Versioned):
@@ -431,11 +452,116 @@ def _report_role_id(session, identity, preparation: PreparationReport) -> UUID:
     return row["role_id"]
 
 
-def import_report_actions(
-    engine: Engine, identity: WorkspaceContext, payload: ImportReport
-) -> dict:
+_SECTION_LABELS: dict[str, str] = {
+    "gap_report": "差距自查",
+    "skill_recommendations": "学习实践",
+    "interview_checklist": "面试练习",
+}
+
+
+def _new_focus_item(
+    *,
+    item_id: UUID,
+    focus: FocusReference,
+    kind: str,
+    requirement: str,
+    actions: list[str],
+    origin: Literal["report", "requirement"],
+    task_id: UUID | None = None,
+    report_id: UUID | None = None,
+) -> StoredItem:
+    return StoredItem(
+        id=item_id,
+        title=f"{_SECTION_LABELS[kind]} · {requirement}"[:240],
+        instructions="\n".join(actions)[:16000],
+        estimated_minutes=30,
+        priority=2,
+        origin=origin,
+        status="suggested",
+        source_task_id=task_id,
+        source_report_id=report_id,
+        focus=focus,
+    )
+
+
+def _merge_focus_items(session, identity: WorkspaceContext, row, specs: list[dict]) -> dict:
+    """Merge focus-bound suggestions idempotently, keeping user decisions.
+
+    A role requirement is one piece of practice, no matter how many reports
+    restate it. Only the section kind separates the actions.
+    """
+    items = _items(row)
+    additions: list[StoredItem] = []
+    backfilled = 0
+    for spec in specs:
+        focus: FocusReference = spec["focus"]
+        existing = next((item for item in items if item.id == spec["item_id"]), None)
+        if existing is None and spec.get("legacy_key") is not None:
+            # The frozen task owns the recommendation across report revisions.
+            # Recognize old report-based IDs too, including removal tombstones.
+            legacy_key = spec["legacy_key"]
+            existing = next(
+                (
+                    item
+                    for item in items
+                    if item.source_report_id is not None
+                    and item.id == uuid5(item.source_report_id, legacy_key)
+                ),
+                None,
+            )
+        if existing is None:
+            existing = next(
+                (
+                    item
+                    for item in [*items, *additions]
+                    if item.focus is not None
+                    and item.focus.role_id == focus.role_id
+                    and item.focus.requirement_sha256 == focus.requirement_sha256
+                    and item.title.split(" · ")[0] == _SECTION_LABELS[spec["kind"]]
+                ),
+                None,
+            )
+        if existing is not None:
+            if existing.focus is None:
+                upgraded = existing.model_copy(update={"focus": focus})
+                items = [upgraded if item.id == upgraded.id else item for item in items]
+                backfilled += 1
+            continue
+        additions.append(
+            _new_focus_item(
+                item_id=spec["item_id"],
+                focus=focus,
+                kind=spec["kind"],
+                requirement=spec["requirement"],
+                actions=spec["actions"],
+                origin=spec["origin"],
+                task_id=spec.get("task_id"),
+                report_id=spec.get("report_id"),
+            )
+        )
+    saved_items = [*items, *additions]
+    saved_items, collapsed = _collapse_duplicate_focus_items(saved_items)
+    if not additions and not backfilled and not collapsed:
+        return {
+            "view": _view(row, datetime.now(timezone.utc)),
+            "imported_count": 0,
+            "collapsed_count": 0,
+            "saved": False,
+        }
+    row = _save(session, identity, row, saved_items, _availability(row))
+    return {
+        "view": _view(row, datetime.now(timezone.utc)),
+        "imported_count": len(additions),
+        "collapsed_count": collapsed,
+        "saved": True,
+    }
+
+
+def _load_preparation_report(
+    engine, identity, task_id: UUID
+) -> tuple[dict, PreparationReport, UUID]:
     try:
-        report = load_task_report(engine, identity, payload.task_id)
+        report = load_task_report(engine, identity, task_id)
     except ReportError as exc:
         raise ScheduleError("schedule_report_not_found") from exc
     raw = report["body_json"].get("preparation")
@@ -443,80 +569,130 @@ def import_report_actions(
         raise ScheduleError("schedule_report_unsupported")
     preparation = PreparationReport.model_validate_json(json.dumps(raw))
     report_id = UUID(str(report.get("report_id", report.get("id"))))
-    labels = {
-        "gap_report": "差距自查",
-        "skill_recommendations": "学习实践",
-        "interview_checklist": "面试练习",
-    }
+    return report, preparation, report_id
+
+
+def import_report_actions(
+    engine: Engine, identity: WorkspaceContext, payload: ImportReport
+) -> dict:
+    _, preparation, report_id = _load_preparation_report(engine, identity, payload.task_id)
     with workspace_session(engine, identity) as session:
         row = _locked(session, identity, payload.expected_revision)
         role_id = _report_role_id(session, identity, preparation)
-        items = _items(row)
-        prior_report_items = [item for item in items if item.source_task_id == payload.task_id]
-        item_by_id = {item.id: item for item in items}
-        # A role requirement is one piece of practice, no matter how many
-        # reports restate it. Only the section kind separates the actions.
-        item_by_focus = {
-            (item.focus.role_id, item.focus.requirement_sha256, item.title.split(" · ")[0]): item
-            for item in items
-            if item.focus is not None
-        }
-        additions = []
-        backfilled = []
+        specs = []
         for section in preparation.sections:
             for focus in section.items:
                 key = f"{section.kind}:{focus.requirement_line}"
-                item_id = uuid5(payload.task_id, key)
-                focus_reference = FocusReference(
-                    role_id=role_id,
-                    requirement_sha256=requirement_sha256(focus.requirement),
-                )
-                # The frozen task owns the recommendation across report revisions.
-                # Recognize old report-based IDs too, including removal tombstones.
-                existing_item = item_by_id.get(item_id)
-                if existing_item is None:
-                    existing_item = next(
-                        (
-                            item
-                            for item in prior_report_items
-                            if item.source_report_id is not None
-                            and item.id == uuid5(item.source_report_id, key)
+                specs.append(
+                    {
+                        "item_id": uuid5(payload.task_id, key),
+                        "legacy_key": key,
+                        "focus": FocusReference(
+                            role_id=role_id,
+                            requirement_sha256=requirement_sha256(focus.requirement),
                         ),
-                        None,
-                    )
-                if existing_item is None:
-                    existing_item = item_by_focus.get(
-                        (role_id, focus_reference.requirement_sha256, labels[section.kind])
-                    )
-                if existing_item is not None:
-                    if existing_item.focus is None:
-                        upgraded = existing_item.model_copy(update={"focus": focus_reference})
-                        backfilled.append(upgraded)
-                        item_by_id[upgraded.id] = upgraded
-                    continue
-                additions.append(
-                    StoredItem(
-                        id=item_id,
-                        title=f"{labels[section.kind]} · {focus.requirement}"[:240],
-                        instructions="\n".join(focus.actions),
-                        estimated_minutes=30,
-                        priority=2,
-                        origin="report",
-                        status="suggested",
-                        source_task_id=payload.task_id,
-                        source_report_id=report_id,
-                        focus=focus_reference,
-                    )
+                        "kind": section.kind,
+                        "requirement": focus.requirement,
+                        "actions": focus.actions,
+                        "origin": "report",
+                        "task_id": payload.task_id,
+                        "report_id": report_id,
+                    }
                 )
-                item_by_id[additions[-1].id] = additions[-1]
-        saved_items = [item_by_id.get(item.id, item) for item in items]
-        saved_items.extend(additions)
-        saved_items, collapsed = _collapse_duplicate_focus_items(saved_items)
-        if not additions and not backfilled and not collapsed:
-            return {**_view(row, datetime.now(timezone.utc)), "imported_count": 0}
-        row = _save(session, identity, row, saved_items, _availability(row))
+        merged = _merge_focus_items(session, identity, row, specs)
         return {
-            **_view(row, datetime.now(timezone.utc)),
-            "imported_count": len(additions),
-            "collapsed_count": collapsed,
+            **merged["view"],
+            "imported_count": merged["imported_count"],
+            "collapsed_count": merged["collapsed_count"],
+        }
+
+
+def import_report_item(
+    engine: Engine, identity: WorkspaceContext, payload: ImportReportItem
+) -> dict:
+    """Import exactly one requirement of one section; other suggestions stay put."""
+    _, preparation, report_id = _load_preparation_report(engine, identity, payload.task_id)
+    section = next(
+        (value for value in preparation.sections if value.kind == payload.section_kind), None
+    )
+    item = (
+        next(
+            (
+                value
+                for value in section.items
+                if value.requirement_line == payload.requirement_line
+            ),
+            None,
+        )
+        if section is not None
+        else None
+    )
+    if item is None:
+        raise ScheduleError("schedule_report_item_not_found")
+    with workspace_session(engine, identity) as session:
+        row = _locked(session, identity, payload.expected_revision)
+        role_id = _report_role_id(session, identity, preparation)
+        key = f"{payload.section_kind}:{payload.requirement_line}"
+        spec = {
+            "item_id": uuid5(payload.task_id, key),
+            "legacy_key": key,
+            "focus": FocusReference(
+                role_id=role_id,
+                requirement_sha256=requirement_sha256(item.requirement),
+            ),
+            "kind": payload.section_kind,
+            "requirement": item.requirement,
+            "actions": item.actions,
+            "origin": "report",
+            "task_id": payload.task_id,
+            "report_id": report_id,
+        }
+        merged = _merge_focus_items(session, identity, row, [spec])
+        return {
+            **merged["view"],
+            "imported_count": merged["imported_count"],
+            "item_id": str(spec["item_id"]),
+        }
+
+
+def add_requirement_item(
+    engine: Engine, identity: WorkspaceContext, payload: RequirementItem
+) -> dict:
+    """Add one role requirement as a focus-bound schedule item (diagnostics page)."""
+    with workspace_session(engine, identity) as session:
+        row = _locked(session, identity, payload.expected_revision)
+        try:
+            role, profile = load_current_role_profile(session, identity, payload.role_id)
+        except PreparationError as exc:
+            if str(exc) == "role_not_found":
+                raise ScheduleError("schedule_role_not_found") from exc
+            if str(exc) == "profile_not_found":
+                raise ScheduleError("schedule_profile_not_found") from exc
+            raise
+        comparison, _ = compare_profile_requirements(profile, str(role["description"]))
+        requirement = next(
+            (item for item in comparison if item["line"] == payload.requirement_line), None
+        )
+        if requirement is None:
+            raise ScheduleError("schedule_requirement_not_found")
+        text_value = str(requirement["text"])
+        sha = requirement_sha256(text_value)
+        item_id = uuid5(payload.role_id, f"{payload.kind}:{sha}")
+        spec = {
+            "item_id": item_id,
+            "focus": FocusReference(role_id=payload.role_id, requirement_sha256=sha),
+            "kind": payload.kind,
+            "requirement": text_value,
+            "actions": outline_actions(
+                payload.kind,
+                text_value,
+                related=requirement["status"] == "related_background",
+            ),
+            "origin": "requirement",
+        }
+        merged = _merge_focus_items(session, identity, row, [spec])
+        return {
+            **merged["view"],
+            "imported_count": merged["imported_count"],
+            "item_id": str(item_id),
         }

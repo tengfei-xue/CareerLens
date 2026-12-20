@@ -2867,6 +2867,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def catalog_response(
         request,
         limit,
+        page,
+        page_size,
         cursor,
         query,
         status,
@@ -2887,6 +2889,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 engine,
                 identity,
                 limit=limit,
+                page=page,
+                page_size=page_size,
                 cursor=cursor,
                 query=query,
                 status=status,
@@ -2907,6 +2911,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def research_task_index(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
+        page: Annotated[int, Query(ge=1, le=10000)] = 1,
+        page_size: Annotated[int, Query(ge=1, le=100)] = 20,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
         query: Annotated[str, Query(max_length=200)] = "",
         status: Annotated[str | None, Query(max_length=24)] = None,
@@ -2920,6 +2926,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await catalog_response(
             request,
             limit,
+            page,
+            page_size,
             cursor,
             query,
             status,
@@ -2935,6 +2943,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def research_result_index(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
+        page: Annotated[int, Query(ge=1, le=10000)] = 1,
+        page_size: Annotated[int, Query(ge=1, le=100)] = 20,
         cursor: Annotated[str | None, Query(max_length=512)] = None,
         query: Annotated[str, Query(max_length=200)] = "",
         status: Annotated[str | None, Query(max_length=24)] = None,
@@ -2948,6 +2958,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await catalog_response(
             request,
             limit,
+            page,
+            page_size,
             cursor,
             query,
             status,

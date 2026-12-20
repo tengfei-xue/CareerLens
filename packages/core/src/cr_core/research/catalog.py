@@ -212,6 +212,8 @@ def list_task_catalog(
     *,
     results_only: bool = False,
     limit: int = 20,
+    page: int = 1,
+    page_size: int = 20,
     cursor: str | None = None,
     query: str = "",
     status: str | None = None,
@@ -224,6 +226,10 @@ def list_task_catalog(
 ) -> dict:
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ResearchTaskError("invalid_catalog_limit")
+    if type(page) is not int or not 1 <= page <= 10000:
+        raise ResearchTaskError("invalid_catalog_page")
+    if type(page_size) is not int or not 1 <= page_size <= 100:
+        raise ResearchTaskError("invalid_catalog_page_size")
     if not isinstance(query, str) or len(query) > 200:
         raise ResearchTaskError("invalid_catalog_query")
     if status not in {None, *STATUSES}:
@@ -258,10 +264,34 @@ def list_task_catalog(
         "AND t.status IN ('succeeded','partial') AND r.status=t.status" if results_only else ""
     )
     boundary = f"AND ({sort},t.id)<(:at,:last_id)" if position else ""
+    filters_where = f"""
+            WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+              AND t.removed_at IS NULL
+              AND (:query='' OR strpos(lower(t.goal),lower(:query))>0
+                   OR strpos(CAST(t.id AS text),:query)>0)
+              AND (CAST(:status AS text) IS NULL OR t.status=:status)
+              AND (CAST(:role_id AS text) IS NULL
+                   OR r.input_snapshot->'preparation'->>'role_id'=CAST(:role_id AS text))
+              AND (CAST(:task_kind AS text) IS NULL OR ({task_kind_sql})=CAST(:task_kind AS text))
+              AND (CAST(:deliverable AS text) IS NULL OR
+                   coalesce(r.input_snapshot->'preparation'->'deliverables','[]'::jsonb)
+                     @> jsonb_build_array(CAST(:deliverable AS text)))
+              AND (CAST(:date_from AS timestamptz) IS NULL OR {sort}>=:date_from)
+              AND (CAST(:date_to AS timestamptz) IS NULL OR {sort}<:date_to)
+              {completed}
+    """
+    from_sql = """
+            FROM research_tasks t LEFT JOIN research_runs r
+              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id AND r.task_id=t.id
+            LEFT JOIN role_versions rv ON rv.workspace_id=t.workspace_id AND rv.owner_id=t.owner_id
+              AND rv.role_id::text=r.input_snapshot->'preparation'->>'role_id'
+              AND rv.revision::text=r.input_snapshot->'preparation'->>'role_revision'
+            LEFT JOIN research_reports report ON report.workspace_id=t.workspace_id
+              AND report.task_id=t.id AND report.run_id=t.current_run_id
+    """
     params = {
         "workspace": identity.workspace_id,
         "actor": identity.actor_id,
-        "limit": limit + 1,
         "query": query.strip(),
         "status": status,
         "role_id": str(role_id) if role_id is not None else None,
@@ -270,9 +300,19 @@ def list_task_catalog(
         "date_from": lower,
         "date_to": upper,
     }
+    page_mode = position is None and page_size != 20
+    if page_mode:
+        size = page_size
+        offset = (page - 1) * page_size
+    else:
+        size = limit
+        offset = 0
+    params["limit"] = size + 1
+    params["offset"] = offset
     if position:
         params.update(at=position[0], last_id=position[1])
     with workspace_session(engine, identity, read_only=True) as session:
+        total = session.scalar(text(f"SELECT count(*) AS total {from_sql} {filters_where}"), params)
         rows = (
             session.execute(
                 text(f"""
@@ -294,28 +334,8 @@ def list_task_catalog(
                        AND report.id=pub.report_id
                      WHERE pub.workspace_id=t.workspace_id AND pub.task_id=t.id
                        AND pub.run_id=t.current_run_id) AS published_report
-            FROM research_tasks t LEFT JOIN research_runs r
-              ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id AND r.task_id=t.id
-            LEFT JOIN role_versions rv ON rv.workspace_id=t.workspace_id AND rv.owner_id=t.owner_id
-              AND rv.role_id::text=r.input_snapshot->'preparation'->>'role_id'
-              AND rv.revision::text=r.input_snapshot->'preparation'->>'role_revision'
-            LEFT JOIN research_reports report ON report.workspace_id=t.workspace_id
-              AND report.task_id=t.id AND report.run_id=t.current_run_id
-            WHERE t.workspace_id=:workspace AND t.owner_id=:actor
-              AND t.removed_at IS NULL
-              AND (:query='' OR strpos(lower(t.goal),lower(:query))>0
-                   OR strpos(CAST(t.id AS text),:query)>0)
-              AND (CAST(:status AS text) IS NULL OR t.status=:status)
-              AND (CAST(:role_id AS text) IS NULL
-                   OR r.input_snapshot->'preparation'->>'role_id'=CAST(:role_id AS text))
-              AND (CAST(:task_kind AS text) IS NULL OR ({task_kind_sql})=CAST(:task_kind AS text))
-              AND (CAST(:deliverable AS text) IS NULL OR
-                   coalesce(r.input_snapshot->'preparation'->'deliverables','[]'::jsonb)
-                     @> jsonb_build_array(CAST(:deliverable AS text)))
-              AND (CAST(:date_from AS timestamptz) IS NULL OR {sort}>=:date_from)
-              AND (CAST(:date_to AS timestamptz) IS NULL OR {sort}<:date_to)
-              {completed} {boundary}
-            ORDER BY {sort} DESC,t.id DESC LIMIT :limit
+            {from_sql} {filters_where} {boundary}
+            ORDER BY {sort} DESC,t.id DESC LIMIT :limit OFFSET :offset
             """),
                 params,
             )
@@ -323,7 +343,7 @@ def list_task_catalog(
             .all()
         )
     items = []
-    for row in rows[:limit]:
+    for row in rows[:size]:
         model = uses_model_report(
             row.input_schema, row.task_model, row.run_model, row.graph_version
         )
@@ -347,10 +367,12 @@ def list_task_catalog(
         item["generation"] = row.generation
         item["report_available"] = bool(row.published_report if model else row.legacy_report)
         item["report_revision"] = row.report_revision if item["report_available"] else None
+        if results_only and item["completed_at"] is None:
+            item["completed_at"] = item["updated_at"]
         items.append(item)
     next_cursor = None
-    if len(rows) > limit:
-        last = rows[limit - 1]
+    if not page_mode and len(rows) > size:
+        last = rows[size - 1]
         next_cursor = base64.urlsafe_b64encode(
             json.dumps(
                 {
@@ -363,4 +385,11 @@ def list_task_catalog(
                 separators=(",", ":"),
             ).encode()
         ).decode()
-    return {"items": items, "next_cursor": next_cursor}
+    return {
+        "items": items,
+        "next_cursor": next_cursor,
+        "page": page if page_mode else 1,
+        "page_size": size,
+        "total": total,
+        "total_pages": (total + size - 1) // size if size else 0,
+    }

@@ -893,6 +893,22 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             ).scalar_one_or_none()
             or []
         )
+        saved_job_ids = set(
+            session.execute(
+                text("""
+                SELECT provider_job_id FROM (
+                    SELECT DISTINCT ON (role_id)
+                        provider_job_id,discovery_provider,archived
+                    FROM role_versions
+                    WHERE workspace_id=:workspace AND owner_id=:owner
+                    ORDER BY role_id,revision DESC
+                ) latest
+                WHERE NOT archived AND discovery_provider='nowcoder'
+                  AND provider_job_id IS NOT NULL
+                """),
+                {"workspace": identity.workspace_id, "owner": identity.actor_id},
+            ).scalars()
+        )
         if visible_row is not None:
             postings = [
                 posting
@@ -911,6 +927,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             posting
             for posting in postings
             if f"{posting['platform']}:{posting['platform_job_id']}" not in dismissed
+            and str(posting["platform_job_id"]) not in saved_job_ids
         ]
     newest = _run_view(runs[0]) if runs else None
     last_success_run = _run_view(completed_row) if completed_row is not None else None

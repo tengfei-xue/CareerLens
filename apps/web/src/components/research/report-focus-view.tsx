@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../ui/lib/utils";
+import { BTN_PRIMARY } from "../ui/saas-surface";
 import { preparationOutputLabels } from "../../lib/preparation-report";
 import { focusItems, type FocusItem } from "../../lib/report-focus";
 import type { ResearchReport } from "../../lib/research-api";
@@ -75,7 +76,15 @@ function FollowupList({ item }: { item: FocusItem }) {
   );
 }
 
-function FocusDetail({ item, total, onOpenSources }: { item: FocusItem; total: number; onOpenSources: () => void }) {
+function FocusDetail({
+  item, total, onOpenSources, onPrev, onNext,
+}: {
+  item: FocusItem;
+  total: number;
+  onOpenSources: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+}) {
   const background = backgroundLabel(item);
   return (
     <div className="flex min-h-[380px] flex-col justify-between rounded-[14px] bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.06)] sm:p-7">
@@ -117,7 +126,27 @@ function FocusDetail({ item, total, onOpenSources }: { item: FocusItem; total: n
         <FollowupList key={item.line} item={item} />
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-900/[0.06] pt-4">
+      <div className="mt-6 border-t border-slate-900/[0.06] pt-6">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={!onPrev}
+            className={cn("h-[32px] cursor-pointer rounded-lg bg-white px-3 text-[12.5px] font-medium text-[#0f172a] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.11)] transition-colors hover:bg-[#f8fafc] disabled:pointer-events-none disabled:opacity-40", FOCUS_RING)}
+            onClick={() => onPrev?.()}
+          >
+            上一项
+          </button>
+          <span className="text-[12px] tabular-nums text-[#94a3b8]">{item.line} / {total}</span>
+          <button
+            type="button"
+            disabled={!onNext}
+            className={cn(BTN_PRIMARY, "h-[32px] cursor-pointer px-3.5 text-[12.5px] font-medium disabled:pointer-events-none disabled:opacity-40", FOCUS_RING)}
+            onClick={() => onNext?.()}
+          >
+            下一项
+          </button>
+        </div>
+        <div className="mt-4">
         {item.citationIds.length ? (
           <button
             type="button"
@@ -129,7 +158,7 @@ function FocusDetail({ item, total, onOpenSources }: { item: FocusItem; total: n
         ) : (
           <span className="text-[12px] text-[#94a3b8]">这条要求没有绑定参考资料</span>
         )}
-        <span className="text-[12px] tabular-nums text-[#94a3b8]">{item.line} / {total}</span>
+        </div>
       </div>
     </div>
   );
@@ -180,7 +209,13 @@ export default function ReportFocusView({ report, onOpenSources }: { report: Res
         </ul>
       </nav>
       <div className="md:col-span-8">
-        <FocusDetail item={current} total={items.length} onOpenSources={onOpenSources} />
+        <FocusDetail
+          item={current}
+          total={items.length}
+          onOpenSources={onOpenSources}
+          onPrev={index > 0 ? () => setSelected(index - 1) : undefined}
+          onNext={index < items.length - 1 ? () => setSelected(index + 1) : undefined}
+        />
       </div>
     </div>
   );

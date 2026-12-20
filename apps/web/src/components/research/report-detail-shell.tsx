@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
-import { fetchSchedule } from "../../lib/preparation-schedule-api";
+import { fetchSchedule, importReportSchedule } from "../../lib/preparation-schedule-api";
 import { evidenceForClaim } from "../../lib/report-view";
 import { formatReportTime, importedTitles, focusItems } from "../../lib/report-focus";
 import { fetchPreferences, type DisplayTimezone } from "../../lib/preferences-api";
@@ -39,6 +39,7 @@ export default function ReportDetailShell({
   const [tab, setTab] = useState<Tab>("overview");
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
   const [imported, setImported] = useState<ReadonlySet<string>>(() => new Set());
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -57,6 +58,22 @@ export default function ReportDetailShell({
   }, [taskId]);
 
   useEffect(() => reloadImported(), [reloadImported]);
+
+  /* 页头「加入每日安排」和概览的「全部加入」是同一个接口；
+     概览里那个按钮也走它，成功后两边状态一起刷新。 */
+  const addAll = useCallback(async () => {
+    if (adding) return;
+    setAdding(true);
+    try {
+      const current = await fetchSchedule();
+      await importReportSchedule(current.revision, taskId);
+    } catch {
+      /* 失败时页头的按钮会显示原因；这里只负责不假装成功。 */
+    } finally {
+      setAdding(false);
+      reloadImported();
+    }
+  }, [adding, reloadImported, taskId]);
 
   const focusCount = useMemo(
     () => (report.body_json.preparation ? focusItems(report.body_json.preparation).length : 0),
@@ -139,7 +156,13 @@ export default function ReportDetailShell({
         className="min-w-0"
       >
         {tab === "overview" ? (
-          <ReportOverviewView report={report} imported={imported} onOpenFocus={() => setTab("focus")} />
+          <ReportOverviewView
+            report={report}
+            imported={imported}
+            adding={adding}
+            onAddAll={() => void addAll()}
+            onOpenFocus={() => setTab("focus")}
+          />
         ) : null}
         {tab === "focus" ? (
           <ReportFocusView report={report} onOpenSources={() => setTab("sources")} />

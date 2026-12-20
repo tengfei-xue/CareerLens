@@ -13,6 +13,7 @@ from cr_core.diagnostic_persistence import (
     revise_review,
     submit_input,
 )
+from cr_core.diagnostic_snapshots import RecordSnapshot, list_snapshots, record_snapshot
 from cr_core.tenancy import WorkspaceContext
 from fastapi import APIRouter, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, model_validator
@@ -84,6 +85,20 @@ def create_diagnostic_router(
         return await run_in_threadpool(
             list_diagnostic_sessions, engine, identity_for(request), limit=limit, offset=offset
         )
+
+    @router.get("/v1/diagnostics/snapshots")
+    async def read_diagnostic_snapshots(request: Request):
+        require_host(request)
+        return await run_in_threadpool(list_snapshots, engine, identity_for(request))
+
+    @router.post("/v1/diagnostics/snapshots", status_code=201)
+    async def save_diagnostic_snapshot(
+        payload: RecordSnapshot,
+        request: Request,
+        origin: str | None = Header(default=None),
+    ):
+        require_write(request, origin)
+        return await run_in_threadpool(record_snapshot, engine, identity_for(request), payload)
 
     @router.get("/v1/diagnostics/{session_id}")
     async def read_diagnostic(session_id: UUID, request: Request):

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy import select, text
 
 from cr_core.models import ProfileVersion, SourceVersion
+from cr_core.profile_entry import normalize_profile_content
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 PROFILE_SCHEMA = "interview-profile-v1"
@@ -39,7 +40,7 @@ def _view(version: ProfileVersion) -> dict:
         "id": version.id,
         "revision": version.revision,
         "schema_version": version.schema_version,
-        "content": version.content_json,
+        "content": normalize_profile_content(version.content_json, strict=False),
         "content_sha256": version.content_sha256,
         "source_version_id": version.source_version_id,
         "created_at": version.created_at,
@@ -98,7 +99,8 @@ def list_profile_changes(engine, identity: WorkspaceContext, *, limit: int = 8) 
 
 
 def replace_profile(engine, identity: WorkspaceContext, request: ReplaceProfile) -> dict:
-    digest = _digest(request.content)
+    content = normalize_profile_content(request.content)
+    digest = _digest(content)
     with workspace_session(engine, identity) as session:
         # Serialize writes per workspace so first-save and revision checks are atomic.
         session.execute(
@@ -150,7 +152,7 @@ def replace_profile(engine, identity: WorkspaceContext, request: ReplaceProfile)
             owner_id=identity.actor_id,
             revision=revision + 1,
             schema_version=PROFILE_SCHEMA,
-            content_json=request.content,
+            content_json=content,
             content_sha256=digest,
             request_id=request.request_id,
             source_version_id=request.source_version_id,

@@ -12,6 +12,8 @@ import unicodedata
 from typing import Literal
 from uuid import NAMESPACE_URL, uuid5
 
+from cr_core.profile_entry import clean_description, decode_description
+
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_TEXT_CHARS = 60000
 MAX_PAGES = 20
@@ -517,6 +519,8 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
                 _, _, rest = part.partition("\n")
                 if rest.strip():
                     description = rest.strip()
+            cleaned = clean_description(description, entry_kind)
+            decoded = decode_description(cleaned["description"])
             blocks.append(
                 {
                     "id": str(uuid5(NAMESPACE_URL, f"resume:{digest}:{len(blocks)}:{part}")),
@@ -524,7 +528,12 @@ def structure_resume(text: str, digest: str, *, pages: int = 1, blank_pages: int
                     "title": title,
                     "organization": organization,
                     "period": period.group(0)[:80] if period else "",
-                    "description": description,
+                    "description": cleaned["description"],
+                    "format": decoded["format"],
+                    "summary": decoded["summary"],
+                    "tags": decoded["tags"],
+                    "degree": decoded["degree"],
+                    "link": decoded["link"],
                 }
             )
             if len(blocks) > MAX_BLOCKS:

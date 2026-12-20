@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 from cr_core.profile import ReplaceProfile, replace_profile
+from cr_core.profile_entry import ENTRY_FORMATS
 
 
 class ResumeModel(BaseModel):
@@ -31,6 +32,11 @@ class ResumeExperience(ResumeModel):
     organization: str = Field(max_length=160)
     period: str = Field(max_length=80)
     description: str = Field(min_length=1, max_length=2400)
+    format: str = Field(default="paragraph", max_length=16)
+    summary: str = Field(default="", max_length=400)
+    tags: list[str] = Field(default_factory=list, max_length=12)
+    degree: str = Field(default="", max_length=32)
+    link: str = Field(default="", max_length=120)
 
     @field_validator("id", "title", "description")
     @classmethod
@@ -38,6 +44,21 @@ class ResumeExperience(ResumeModel):
         if not value.strip():
             raise ValueError("content is required")
         return value
+
+    @field_validator("format")
+    @classmethod
+    def valid_format(cls, value):
+        if value not in ENTRY_FORMATS:
+            raise ValueError("format must be structured, bullets or paragraph")
+        return value
+
+    @field_validator("tags")
+    @classmethod
+    def valid_tags(cls, value):
+        cleaned = [tag.strip() for tag in value]
+        if any(not tag or len(tag) > 32 for tag in cleaned):
+            raise ValueError("tags must contain 1 to 32 characters")
+        return list(dict.fromkeys(cleaned))
 
 
 class ReviewedProfile(ResumeModel):

@@ -27,6 +27,7 @@ from cr_core.learning_pagination import paginate_learning_items
 from cr_core.learning_refresh import (
     dismissed_learning_urls,
     read_refresh,
+    refresh_learning_now,
     set_learning_dismissal,
     visible_learning_items,
 )
@@ -1725,6 +1726,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "role_revision": context["role"]["revision"],
             "profile_revision": context["profile"]["revision"],
         }
+
+    @app.post("/v1/learning-resources/refresh")
+    async def refresh_learning_resources(
+        request: Request,
+        page: Annotated[int, Query(ge=1, le=10000)] = 1,
+        page_size: Annotated[int, Query(ge=1, le=8)] = 8,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        """Re-run discovery for the owner's current role instead of replaying the last result."""
+        nonlocal next_learning_search
+        require_local_write_origin(request, origin)
+        if learning_search_slots.locked() or time.monotonic() < next_learning_search:
+            response = error(request, 429, "LEARNING_SEARCH_RATE_LIMITED", "Retry search later")
+            response.headers["Retry-After"] = "10"
+            return response
+        next_learning_search = time.monotonic() + 10
+        async with learning_search_slots:
+            return await run_in_threadpool(
+                refresh_learning_now,
+                engine,
+                controlled_identity(request),
+                page=page,
+                page_size=page_size,
+            )
 
     @app.post("/v1/learning-resources/preview")
     async def preview_learning_resource(

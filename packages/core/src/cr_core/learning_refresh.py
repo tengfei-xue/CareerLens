@@ -201,3 +201,68 @@ def read_refresh(engine, identity, *, page: int = 1, page_size: int = 8):
         result.update(pagination)
     status = "unavailable" if failed else "ready" if result else "waiting"
     return {"status": status, "result": result, "new_count": count}
+
+
+def refresh_learning_now(engine, identity, *, page: int = 1, page_size: int = 8):
+    """Re-run discovery against the owner's current role and persist the result.
+
+    Unlike the automatic scheduler this is an explicit user action: it always
+    calls the provider for the current context instead of replaying the last
+    stored result, and it writes the fresh result back so the automatic feed
+    reflects the newly found material.
+    """
+    context = _context(engine, identity)
+    failed = False
+    found = None
+    if context is not None:
+        try:
+            found = search_learning_repositories(context["topic"])
+            failed = found["incomplete"]
+        except LearningDiscoveryError:
+            failed = True
+    with workspace_session(engine, identity) as session:
+        pref = _locked_preferences(session, identity)
+        if pref is None:
+            pref = UserPreference(
+                workspace_id=identity.workspace_id,
+                owner_id=identity.actor_id,
+                revision=1,
+                time_budget_seconds=600,
+                timezone="Asia/Shanghai",
+            )
+            session.add(pref)
+        row = session.get(LearningRefresh, _key(identity))
+        now = session.scalar(func.now())
+        if row is None:
+            row = LearningRefresh(workspace_id=identity.workspace_id, owner_id=identity.actor_id)
+            session.add(row)
+        row.claim_id = None
+        row.failed = failed
+        row.next_due_at = now + (RETRY_INTERVAL if failed else REFRESH_INTERVAL)
+        result = None
+        if found is not None and not failed:
+            payload = {**found, **context}
+            previous = row.result
+            same_topic = previous and all(
+                previous[key] == payload[key] for key in ("role_id", "topic")
+            )
+            urls = {item["url"].casefold() for item in previous["items"]} if same_topic else set()
+            new_urls = [
+                item["url"].lower()
+                for item in payload["items"]
+                if same_topic and item["url"].lower() not in urls
+            ]
+            row.new_count = len(new_urls)
+            row.result = {**payload, "new_urls": new_urls}
+            result = dict(payload)
+    if result is None:
+        return {"status": "unavailable", "result": None, "new_count": 0}
+    new_urls = result.pop("new_urls", None)
+    dismissed = dismissed_learning_urls(engine, identity)
+    items = visible_learning_items(result["items"], dismissed)
+    count = sum(url not in dismissed for url in new_urls) if new_urls is not None else len(items)
+    page_items, pagination = paginate_learning_items(items, page=page, page_size=page_size)
+    saved = active_saved_urls(engine, identity, [item["url"] for item in page_items])
+    result["items"] = [{**item, "saved": item["url"] in saved} for item in page_items]
+    result.update(pagination)
+    return {"status": "ready", "result": result, "new_count": count}

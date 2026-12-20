@@ -57,7 +57,7 @@ const STATUS: Record<string, { label: string; dot: string; group: Group }> = {
 const FILTERS: Array<{ value: "all" | Group; label: string }> = [
   { value: "all", label: "全部状态" },
   { value: "active", label: "进行中" },
-  { value: "completed", label: "已生成/已完成" },
+  { value: "completed", label: "已完成" },
   { value: "draft", label: "草案" },
   { value: "failed", label: "失败" },
 ];

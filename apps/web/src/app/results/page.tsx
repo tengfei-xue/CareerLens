@@ -1,7 +1,5 @@
-import { Suspense } from "react";
-import TaskCatalog from "../../components/research/task-catalog";
-import { LoadingRegion } from "../../components/ui/states";
+import ResultsTable from "../../components/research/results-table";
 
 export default function ResultsPage() {
-  return <Suspense fallback={<LoadingRegion label="报告列表" rows={5} />}><TaskCatalog resultsOnly /></Suspense>;
+  return <ResultsTable />;
 }

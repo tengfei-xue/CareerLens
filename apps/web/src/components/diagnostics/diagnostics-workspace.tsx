@@ -24,15 +24,10 @@ import { cn } from "../ui/lib/utils";
 import { BTN_GHOST, BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
 import { fetchJobIntent, fetchRoles, type JobIntentSuggestion, type RoleRecord } from "../../lib/roles-api";
 import { fetchRoleProfileComparison } from "../../lib/roles-api";
-import { addScheduleItem, changeScheduleItem, fetchSchedule, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
+import { changeScheduleItem, fetchSchedule, importRequirementItem, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
 import { boardColumnOf, readBoard, type BoardColumn } from "../../lib/role-board-store";
-import { practiceTitle } from "../../lib/role-view";
 import {
-  diagnosticGaps,
-  diagnosticsKpis,
-  dimensionLabel,
-  dimensionSummaries,
   nextStepAdvice,
   priorityRoles,
   roleDisplayLabels,
@@ -43,7 +38,7 @@ import {
   type DiagnosticSnapshot,
   type RoleDiagnostic,
 } from "../../lib/diagnostics-aggregate";
-import { appendSnapshot, readSnapshots } from "../../lib/diagnostics-snapshots";
+import { fetchDiagnosticSnapshots, fetchDiagnosticsAggregate, recordDiagnosticSnapshot, requirementForGap, scopedAggregate, snapshotFromAggregate, type DiagnosticsAggregate } from "../../lib/diagnostics-api";
 import { DimensionChart, TrendChart } from "./diagnostic-charts";
 import DiagnosticEvidenceDrawer, { type CellSelection } from "./diagnostic-evidence-drawer";
 import DiagnosticToast, { type DiagnosticToastState } from "./diagnostic-toast";
@@ -85,9 +80,13 @@ export default function DiagnosticsWorkspace() {
   const [intent, setIntent] = useState<JobIntentSuggestion | null>(null);
   const [board, setBoard] = useState<Record<string, BoardColumn>>({});
   const [diagnostics, setDiagnostics] = useState<Record<string, RoleDiagnostic>>({});
+  const [aggregate, setAggregate] = useState<DiagnosticsAggregate | null>(null);
   const [loadingComparisons, setLoadingComparisons] = useState(false);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [scheduleLoaded, setScheduleLoaded] = useState(false);
+  const [snapshotPending, setSnapshotPending] = useState(false);
+  const [snapshotError, setSnapshotError] = useState(false);
 
   const [matrixRoleIds, setMatrixRoleIds] = useState<string[]>([]);
   const [selection, setSelection] = useState<CellSelection | null>(null);
@@ -105,7 +104,7 @@ export default function DiagnosticsWorkspace() {
     setToast({ key: Date.now(), message, undo });
   }, []);
 
-  /* 岗位列表、求职方向与本机看板状态：都是真实数据源，读不到就如实说明。 */
+  /* 岗位列表、求职方向、看板状态与服务端快照分别读取，单项失败不覆盖已有数据。 */
   useEffect(() => {
     let active = true;
     setRolesError(null);
@@ -120,17 +119,19 @@ export default function DiagnosticsWorkspace() {
       setIntent(intentResult.status === "fulfilled" ? intentResult.value : null);
     })();
     setBoard(readBoard());
-    setSnapshots(readSnapshots());
+    void fetchDiagnosticSnapshots().then((items) => { if (active) { setSnapshots(items); setSnapshotError(false); } }).catch(() => { if (active) setSnapshotError(true); });
     return () => { active = false; };
   }, [reloadToken]);
 
-  /* 每个已保存岗位的真实对照结果：后端没有跨岗位聚合接口，这里逐个读回来再在前端聚合。 */
+  /* 跨岗位排行与标准维度取自聚合接口；逐岗位对照仅用于矩阵和证据抽屉。 */
   useEffect(() => {
-    if (!roles?.length) { setDiagnostics({}); return; }
+    if (!roles) return;
+    if (!roles.length) { setDiagnostics({}); setAggregate(null); setLoadingComparisons(false); return; }
     let active = true;
     const controller = new AbortController();
     setLoadingComparisons(true);
     setComparisonError(null);
+    void fetchDiagnosticsAggregate().then((value) => { if (active) setAggregate(value); }).catch(() => { if (active) { setAggregate(null); setComparisonError("跨岗位聚合暂时无法读取，请重试。"); } });
     void (async () => {
       const results = await Promise.allSettled(roles.map((role) => retryAfterSessionRace(() => fetchRoleProfileComparison(role.id))));
       if (!active) return;
@@ -168,9 +169,10 @@ export default function DiagnosticsWorkspace() {
     () => (scope === "all" ? allRoles : allRoles.filter((role) => role.status === scope)),
     [allRoles, scope],
   );
-  const summaries = useMemo(() => dimensionSummaries(scopedRoles), [scopedRoles]);
-  const gaps = useMemo(() => diagnosticGaps(scopedRoles), [scopedRoles]);
-  const kpis = useMemo(() => diagnosticsKpis(scopedRoles), [scopedRoles]);
+  const serverAggregate = useMemo(() => scopedAggregate(aggregate, new Set(scopedRoles.map((role) => role.roleId)), diagnostics), [aggregate, scopedRoles, diagnostics]);
+  const summaries = serverAggregate?.summaries ?? [];
+  const gaps = serverAggregate?.gaps ?? [];
+  const kpis = serverAggregate?.kpis ?? { score: null, roleCount: 0, hits: 0, total: 0, coverage: null };
   const topRoles = useMemo(() => priorityRoles(scopedRoles), [scopedRoles]);
   const highRoiGaps = useMemo(() => gaps.filter((gap) => gap.priority === "high"), [gaps]);
   const shownGaps = useMemo(() => {
@@ -200,33 +202,85 @@ export default function DiagnosticsWorkspace() {
   const delta = useMemo(() => snapshotDelta(latest, previous), [latest, previous]);
   const topPendingGap = useMemo(() => gaps.find((gap) => !addedGapKeys.has(gap.key)) ?? null, [gaps, addedGapKeys]);
 
-  /* 重新运行诊断：重新读取真实对照结果，并把当前范围的结果写成一条本机快照。 */
+  useEffect(() => {
+    if (!gaps.length) return;
+    let active = true;
+    void fetchSchedule().then((schedule) => {
+      if (!active) return;
+      scheduleRef.current = schedule;
+      const keys = new Set<string>();
+      const ids: Record<string, string> = {};
+      for (const item of schedule.items) {
+        if (item.origin !== "requirement" || !item.focus) continue;
+        for (const gap of gaps) if (gap.rowKeys.some((key) => key.startsWith(`${item.focus?.role_id}:`) && gap.text === item.title.replace(/^差距自查 · /, ""))) {
+          keys.add(gap.key); ids[gap.key] = item.id;
+        }
+      }
+      setAddedGapKeys(keys); setAddedItemIds(ids); setScheduleLoaded(true);
+    }).catch(() => { if (active) setScheduleLoaded(true); });
+    return () => { active = false; };
+  }, [gaps]);
+
+  /* 重新运行诊断：读取真实聚合后写入服务端快照。 */
   const rerun = useCallback(() => {
     if (rerunning) return;
     setRerunning(true);
+    setSnapshotPending(true);
+    setAggregate(null);
     setReloadToken((value) => value + 1);
   }, [rerunning]);
 
   useEffect(() => {
-    if (!rerunning || loadingComparisons || !roles) return;
-    setRerunning(false);
-    const ready = scopedRoles.filter((role) => role.comparison === "ready");
-    const scored = ready.filter((role) => role.score !== null);
-    const score = scored.length ? Math.round(scored.reduce((sum, role) => sum + (role.score ?? 0), 0) / scored.length) : null;
-    const next: DiagnosticSnapshot = {
-      id: `${Date.now()}`,
-      at: new Date().toISOString(),
-      score,
-      roles: scopedRoles.length,
-      hits: ready.reduce((sum, role) => sum + role.hits, 0),
-      gaps: ready.reduce((sum, role) => sum + role.gaps, 0),
-      scope: scope === "all" ? "全部目标" : scope,
-    };
-    setSnapshots((current) => appendSnapshot(current, next));
-    setBanner(score === null
-      ? "已完成新一轮跨岗位匹配诊断，当前范围内还没有可对照的岗位要求。"
-      : `已完成新一轮跨岗位匹配诊断（综合匹配度 ${score}%），快照已写入诊断记录。`);
-  }, [rerunning, loadingComparisons, roles, scopedRoles, scope]);
+    if (!rerunning || loadingComparisons || !roles || snapshotError || !aggregate || !snapshotPending) return;
+    setSnapshotPending(false);
+    void recordDiagnosticSnapshot(snapshotFromAggregate(aggregate, scope === "all" ? "全部目标" : scope))
+      .then((items) => {
+        setSnapshots(items);
+        setBanner(aggregate.kpis.score === null
+          ? "已完成新一轮跨岗位匹配诊断，当前范围内还没有可对照的岗位要求。"
+          : `已完成新一轮跨岗位匹配诊断（综合匹配度 ${aggregate.kpis.score}%），快照已保存。`);
+      })
+      .catch(() => showToast("诊断已读取，但快照保存失败，请重试。"))
+      .finally(() => setRerunning(false));
+  }, [rerunning, loadingComparisons, roles, aggregate, scope, showToast, snapshotPending, snapshotError]);
+
+  useEffect(() => {
+    if (rerunning && !loadingComparisons && roles && !snapshotError && !aggregate) {
+      setRerunning(false);
+      showToast("诊断服务暂时不可用，请稍后重试。");
+    }
+  }, [rerunning, loadingComparisons, roles, aggregate, showToast, snapshotError]);
+
+  function syncSchedule(schedule: Schedule) {
+    scheduleRef.current = schedule;
+    const keys = new Set<string>();
+    const ids: Record<string, string> = {};
+    for (const item of schedule.items) {
+      if (item.origin !== "requirement" || !item.focus) continue;
+      for (const gap of gaps) {
+        if (gap.rowKeys.some((key) => {
+          const [roleId, line] = key.split(":");
+          const match = requirementForGap(diagnostics, roleId ?? "", Number(line));
+          return Boolean(match && match.roleId === item.focus?.role_id && gap.text === match.requirement.text);
+        })) {
+          keys.add(gap.key); ids[gap.key] = item.id;
+        }
+      }
+    }
+    setAddedGapKeys(keys); setAddedItemIds(ids);
+  }
+
+  async function addGap(gap: DiagnosticGap): Promise<Schedule | null> {
+    const current = scheduleRef.current ?? await fetchSchedule();
+    let next = current;
+    for (const key of gap.rowKeys) {
+      const [roleId, line] = key.split(":");
+      if (!roleId || !line || !requirementForGap(diagnostics, roleId, Number(line))) continue;
+      next = await importRequirementItem(next.revision, roleId, Number(line));
+    }
+    syncSchedule(next);
+    return next;
+  }
 
   /* 刷新完成横幅 4 秒自动收起；新的横幅出现时重新计时。 */
   useEffect(() => {
@@ -236,33 +290,21 @@ export default function DiagnosticsWorkspace() {
   }, [banner]);
 
   async function addGapToSchedule(gap: DiagnosticGap) {
-    if (busyGapKey) return;
+    if (busyGapKey || !scheduleLoaded) { if (!scheduleLoaded) showToast("正在读取每日安排，请稍后重试。"); return; }
     setBusyGapKey(gap.key);
     try {
-      const schedule = scheduleRef.current ?? await fetchSchedule();
-      scheduleRef.current = schedule;
-      const next = await addScheduleItem(schedule.revision, {
-        id: crypto.randomUUID(),
-        title: practiceTitle(gap.text),
-        estimated_minutes: 30,
-        priority: gap.priority === "high" ? 1 : 2,
-        scheduled_date: schedule.today,
-      });
-      scheduleRef.current = next;
-      const itemId = next.items.at(-1)?.id;
-      if (itemId) setAddedItemIds((current) => ({ ...current, [gap.key]: itemId }));
-      setAddedGapKeys((current) => new Set(current).add(gap.key));
+      const next = await addGap(gap);
+      if (!next) throw new Error("岗位要求未能加入，请重试。");
       showToast(`已将「${gap.dimensionLabel}」加入每日安排`, () => {
-        setAddedItemIds((current) => {
-          const rest = { ...current };
-          delete rest[gap.key];
-          return rest;
-        });
-        setAddedGapKeys((current) => {
-          const next = new Set(current);
-          next.delete(gap.key);
-          return next;
-        });
+        void (async () => {
+          const itemId = next.items.find((item) => item.origin === "requirement" && item.focus && gap.rowKeys.some((key) => key.startsWith(`${item.focus?.role_id}:`) && gap.text === item.title.replace(/^差距自查 · /, "")))?.id;
+          if (!itemId) { showToast("未找到可撤销的练习，请刷新后核对。"); return; }
+          try {
+            const current = scheduleRef.current ?? await fetchSchedule();
+            syncSchedule(await changeScheduleItem(current.revision, itemId, "remove"));
+            showToast("已撤销加入");
+          } catch { showToast("撤销没有成功，请到每日安排核对。"); }
+        })();
       });
     } catch (cause) {
       showToast(cause instanceof ScheduleApiError ? cause.message : "加入每日安排失败，请检查连接后重试。");
@@ -280,17 +322,7 @@ export default function DiagnosticsWorkspace() {
     try {
       const schedule = scheduleRef.current ?? await fetchSchedule();
       const next = await changeScheduleItem(schedule.revision, itemId, "remove");
-      scheduleRef.current = next;
-      setAddedItemIds((current) => {
-        const rest = { ...current };
-        delete rest[gap.key];
-        return rest;
-      });
-      setAddedGapKeys((current) => {
-        const rest = new Set(current);
-        rest.delete(gap.key);
-        return rest;
-      });
+      syncSchedule(next);
       showToast(`已从每日安排移出「${gap.dimensionLabel}」`);
     } catch (cause) {
       showToast(cause instanceof ScheduleApiError ? cause.message : "移出每日安排失败，请检查连接后重试。");
@@ -309,37 +341,18 @@ export default function DiagnosticsWorkspace() {
     if (!pending.length) { showToast("当前暂无高 ROI 待补项"); return; }
     setBusyGapKey("__batch__");
     try {
-      const schedule = scheduleRef.current ?? await fetchSchedule();
-      scheduleRef.current = schedule;
-      let revision = schedule.revision;
-      const itemIds: Record<string, string> = {};
       for (const gap of pending) {
-        const id = crypto.randomUUID();
-        const next = await addScheduleItem(revision, {
-          id,
-          title: practiceTitle(gap.text),
-          estimated_minutes: 30,
-          priority: 1,
-          scheduled_date: schedule.today,
-        });
-        revision = next.revision;
-        scheduleRef.current = next;
-        itemIds[gap.key] = id;
+        await addGap(gap);
       }
-      const keys = pending.map((gap) => gap.key);
-      setAddedItemIds((current) => ({ ...current, ...itemIds }));
-      setAddedGapKeys((current) => new Set([...current, ...keys]));
       showToast(`已一键加入 ${pending.length} 项高 ROI 短板到每日安排`, () => {
-        setAddedItemIds((current) => {
-          const rest = { ...current };
-          keys.forEach((key) => delete rest[key]);
-          return rest;
-        });
-        setAddedGapKeys((current) => {
-          const next = new Set(current);
-          keys.forEach((key) => next.delete(key));
-          return next;
-        });
+        void (async () => {
+          for (const gap of pending) {
+            const itemId = addedItemIds[gap.key];
+            if (!itemId) continue;
+            const current = scheduleRef.current ?? await fetchSchedule();
+            syncSchedule(await changeScheduleItem(current.revision, itemId, "remove"));
+          }
+        })();
       });
     } catch (cause) {
       showToast(cause instanceof ScheduleApiError ? cause.message : "加入每日安排失败，请检查连接后重试。");
@@ -533,7 +546,7 @@ export default function DiagnosticsWorkspace() {
 
       {loadingComparisons && !allRoles.length ? (
         <div className={cn(SURFACE_CARD, "p-10 text-center text-[13px] text-slate-500")} role="status">
-          正在逐个读取岗位的对照结果…
+          正在读取岗位诊断…
         </div>
       ) : !roles?.length ? (
         <div className={cn(SURFACE_CARD, "p-10 text-center")}>
@@ -818,7 +831,7 @@ export default function DiagnosticsWorkspace() {
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
                   <h2 className="m-0 text-[14.5px] font-semibold text-slate-900">综合匹配度变化趋势</h2>
-                  <p className="m-0 mt-0.5 text-[12px] text-slate-500">每次重新运行诊断后写入一条本机快照，追踪准备度变化</p>
+                  <p className="m-0 mt-0.5 text-[12px] text-slate-500">每次重新运行诊断后保存一条快照，追踪准备度变化</p>
                 </div>
                 {snapshots.length > 1 && latest?.score !== null && snapshots[snapshots.length - 1]?.score !== null ? (
                   <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700 ring-1 ring-emerald-600/15 tabular-nums">
@@ -899,7 +912,7 @@ export default function DiagnosticsWorkspace() {
           <div className={cn(SURFACE_CARD, "overflow-hidden")}>
             <div className="flex items-center justify-between border-b border-slate-900/[0.06] px-5 py-3.5">
               <h2 className="m-0 text-[14px] font-semibold text-slate-900">历史诊断快照</h2>
-              <span className="text-[11.5px] text-slate-400">按时间倒序 · 仅保存在此浏览器</span>
+              <span className="text-[11.5px] text-slate-400">按时间倒序 · 已保存到账户</span>
             </div>
             <div className="divide-y divide-slate-900/[0.06]">
               {snapshots.length ? snapshots.map((snapshot, index) => (

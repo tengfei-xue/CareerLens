@@ -243,6 +243,7 @@ export type DiagnosticGap = {
   roleIds: string[];
   roleTitles: string[];
   rowKeys: string[];
+  requirementTexts?: string[];
   priority: "high" | "medium";
   /** 后端给这条短板的单条行动建议；没有就不渲染，前端不生成替代文案。 */
   prepSuggestion?: string;

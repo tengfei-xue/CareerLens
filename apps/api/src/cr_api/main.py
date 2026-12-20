@@ -23,6 +23,7 @@ from cr_core.learning_discovery import (
     read_learning_preview,
     search_learning_repositories,
 )
+from cr_core.learning_pagination import paginate_learning_items
 from cr_core.learning_refresh import (
     dismissed_learning_urls,
     read_refresh,
@@ -332,6 +333,8 @@ class DiscoverLearningResources(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     role_id: UUID = Field(strict=False)
     topic: StrictStr | None = Field(default=None, min_length=1, max_length=32)
+    page: StrictInt = Field(default=1, ge=1, le=10000)
+    page_size: StrictInt = Field(default=8, ge=1, le=8)
 
 
 class LearningPreviewInput(BaseModel):
@@ -1642,9 +1645,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(reviewed_snapshot_status, engine, identity, topic)
 
     @app.get("/v1/learning-resources/automatic")
-    async def read_automatic_learning_resources(request: Request):
+    async def read_automatic_learning_resources(
+        request: Request,
+        page: Annotated[int, Query(ge=1, le=10000)] = 1,
+        page_size: Annotated[int, Query(ge=1, le=8)] = 8,
+    ):
         require_local_host(request)
-        return await run_in_threadpool(read_refresh, engine, controlled_identity(request))
+        return await run_in_threadpool(
+            read_refresh,
+            engine,
+            controlled_identity(request),
+            page=page,
+            page_size=page_size,
+        )
 
     @app.post("/v1/learning-resources/dismissals", status_code=204)
     async def update_learning_dismissal(
@@ -1698,12 +1711,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if items:
             dismissed = await run_in_threadpool(dismissed_learning_urls, engine, identity)
             items = visible_learning_items(items, dismissed)
+        page_items, pagination = paginate_learning_items(
+            items, page=payload.page, page_size=payload.page_size
+        )
         saved = await run_in_threadpool(
-            active_saved_urls, engine, identity, [item["url"] for item in items]
+            active_saved_urls, engine, identity, [item["url"] for item in page_items]
         )
         return {
             **result,
-            "items": [{**item, "saved": item["url"] in saved} for item in items],
+            "items": [{**item, "saved": item["url"] in saved} for item in page_items],
+            **pagination,
             "role_id": payload.role_id,
             "role_revision": context["role"]["revision"],
             "profile_revision": context["profile"]["revision"],

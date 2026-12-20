@@ -11,6 +11,7 @@ from cr_core.learning_discovery import (
     discovery_topics,
     search_learning_repositories,
 )
+from cr_core.learning_pagination import paginate_learning_items
 from cr_core.models import LearningRefresh, UserPreference
 from cr_core.preferences import PreferenceConflict, _locked_preferences
 from cr_core.preparation import PreparationError, get_role_preparation_context
@@ -167,7 +168,7 @@ def refresh(engine, identity):
         return "unavailable" if failed else "ready" if result else "waiting"
 
 
-def read_refresh(engine, identity):
+def read_refresh(engine, identity, *, page: int = 1, page_size: int = 8):
     with workspace_session(engine, identity, read_only=True) as session:
         pref = session.get(UserPreference, _key(identity))
         if pref is None or not pref.learning_auto_enabled:
@@ -194,7 +195,9 @@ def read_refresh(engine, identity):
                 count = sum(url not in dismissed for url in new_urls)
             else:
                 count = max(0, count - (len(result["items"]) - len(items)))
-        saved = active_saved_urls(engine, identity, [item["url"] for item in items])
-        result["items"] = [{**item, "saved": item["url"] in saved} for item in items]
+        page_items, pagination = paginate_learning_items(items, page=page, page_size=page_size)
+        saved = active_saved_urls(engine, identity, [item["url"] for item in page_items])
+        result["items"] = [{**item, "saved": item["url"] in saved} for item in page_items]
+        result.update(pagination)
     status = "unavailable" if failed else "ready" if result else "waiting"
     return {"status": status, "result": result, "new_count": count}

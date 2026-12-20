@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 
+from cr_core.learning_pagination import paginate_learning_items
 from cr_core.models import LearningResult, SavedResource, UserPreference
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -25,6 +26,8 @@ def latest_learning_results(engine, identity: WorkspaceContext, role_id, context
             urls = {item["url"] for item in row.items}
             saved = _saved_urls(session, identity, urls)
             dismissed = _dismissed_urls(session, identity, urls)
+            visible = [item for item in row.items if item["url"].lower() not in dismissed]
+            page_items, pagination = paginate_learning_items(visible)
             results[row.topic] = {
                 "provider": "github-public-repositories",
                 "role_id": row.role_id,
@@ -33,11 +36,8 @@ def latest_learning_results(engine, identity: WorkspaceContext, role_id, context
                 "topic": row.topic,
                 "checked_at": row.checked_at.isoformat(),
                 "incomplete": row.incomplete,
-                "items": [
-                    {**item, "saved": item["url"] in saved}
-                    for item in row.items
-                    if item["url"].lower() not in dismissed
-                ],
+                "items": [{**item, "saved": item["url"] in saved} for item in page_items],
+                **pagination,
             }
         return results
 

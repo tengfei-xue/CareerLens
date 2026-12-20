@@ -42,6 +42,9 @@ export default function AddResourceDrawer({ open, onClose, onAdded }: {
   const asUrl = URL_LINE.test(trimmedContent) ? trimmedContent : null;
   const canSubmit = (Boolean(trimmedContent) || file !== null) && !busy;
   const disabledReason = busy ? "正在保存…" : !trimmedContent && !file ? "请填入链接或笔记内容，或选择一个附件" : null;
+  /* 现有接口一次只落一条内容：选了附件就走上传，文本框里的内容不会另存成一条资料。
+     两者同时填写时必须明说，否则用户以为文本也一起保存了。 */
+  const bothFilled = Boolean(trimmedContent) && file !== null;
 
   async function submit() {
     if (!canSubmit || busyRef.current) return;
@@ -89,7 +92,7 @@ export default function AddResourceDrawer({ open, onClose, onAdded }: {
       footer={
         <>
           <span className="min-w-0 flex-1 text-[12px] leading-[1.5] text-[#64748b]" role="status">
-            {disabledReason ?? error ?? ""}
+            {disabledReason ?? error ?? (bothFilled ? "当前接口每次只保存一种内容，将仅上传所选文件。" : "")}
           </span>
           <button type="button" className={BTN_SECONDARY_SM} disabled={busy} onClick={onClose}>取消</button>
           <button type="button" className={BTN_PRIMARY_SM} disabled={!canSubmit} onClick={() => void submit()}>
@@ -147,7 +150,7 @@ export default function AddResourceDrawer({ open, onClose, onAdded }: {
                 "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]",
               )}
             >
-              + 点击上传文件（PDF、TXT、Markdown，单个不超过 2 MB）
+              + 点击上传文件（PDF / TXT / Markdown，≤ 2MB）
             </button>
           )}
         </div>

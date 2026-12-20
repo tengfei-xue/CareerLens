@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, RefreshCw, Search } from "lucide-react";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import {
@@ -33,6 +33,36 @@ function cleanText(value: string): string {
 }
 function roleLabelOf(role: RoleRecord): string {
   return role.company ? `${role.title} · ${role.company}` : role.title;
+}
+/* 同一行里重复的标签只保留第一次：准备方向与仓库语言常常是同一个词（两次 Java）。 */
+function metaSegments(row: Row): string[] {
+  const parts = [
+    "GitHub",
+    row.topic,
+    row.roleLabel,
+    row.language ?? "未标注语言",
+    `更新 ${row.updatedAt.slice(0, 10)}`,
+  ];
+  const seen = new Set<string>();
+  return parts.filter((part) => {
+    const key = part.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+function RowMeta({ row }: { row: Row }) {
+  const segments = metaSegments(row);
+  return (
+    <div className={ROW_META}>
+      {segments.map((segment, index) => (
+        <Fragment key={segment}>
+          {index > 0 ? <span aria-hidden="true">·</span> : null}
+          <span className={cn(index === segments.length - 1 && "tabular-nums")}>{segment}</span>
+        </Fragment>
+      ))}
+    </div>
+  );
 }
 
 export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: string }) {
@@ -355,15 +385,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
                     {unreadable.has(row.url) ? <span className={TAG_AMBER}>暂不可读</span> : null}
                   </div>
                   <p className={cn(ROW_DESC, "line-clamp-2")}>{cleanText(row.description) || "该仓库暂无简介，可打开原网页了解内容。"}</p>
-                  <div className={ROW_META}>
-                    <span>GitHub</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{row.topic}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{row.roleLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">{row.language ?? "未标注语言"} · 更新 {row.updatedAt.slice(0, 10)}</span>
-                  </div>
+                  <RowMeta row={row} />
                 </div>
                 <div className={ROW_ACTIONS}>
                   <button type="button" className={BTN_TEXT} onClick={() => void openPreview(row)}>预览</button>

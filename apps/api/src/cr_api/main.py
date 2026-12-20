@@ -167,6 +167,7 @@ from cr_core.saved_resources import (
     active_saved_urls,
     attach_saved_file,
     bind_saved_source,
+    create_saved_resource,
     delete_saved_file,
     get_saved_file,
     get_saved_resource,
@@ -328,6 +329,15 @@ class LearningDismissal(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     url: str = Field(max_length=220)
     dismissed: bool
+
+
+class CreateSavedResource(SaveResource):
+    resource_id: UUID = Field(strict=False)
+    file_name: StrictStr | None = Field(default=None, max_length=160)
+    file_content_type: StrictStr | None = Field(default=None, max_length=64)
+    file_content_base64: StrictStr | None = Field(
+        default=None, max_length=4 * ((MAX_RESOURCE_FILE_BYTES + 2) // 3) + 100_000
+    )
 
 
 class DiscoverLearningResources(BaseModel):
@@ -1982,6 +1992,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_write_origin(request, origin)
         return await run_in_threadpool(
             save_resource, engine, controlled_identity(request), resource_id, payload
+        )
+
+    @app.post("/v1/saved-resources")
+    async def create_saved_resource_route(
+        payload: CreateSavedResource,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        file_name = payload.file_name
+        content_type = payload.file_content_type
+        content = None
+        if payload.file_content_base64 is not None:
+            try:
+                content = base64.b64decode(payload.file_content_base64, validate=True)
+            except (ValueError, TypeError):
+                raise SavedResourceError("saved_resource_file_invalid") from None
+        metadata = SaveResource(
+            expected_revision=payload.expected_revision,
+            title=payload.title,
+            url=payload.url,
+            category=payload.category,
+            note=payload.note,
+            tags=payload.tags,
+            source_id=payload.source_id,
+            source_version_id=payload.source_version_id,
+        )
+        return await run_in_threadpool(
+            create_saved_resource,
+            engine,
+            identity,
+            payload.resource_id,
+            metadata,
+            file_name=file_name,
+            content_type=content_type,
+            content=content,
         )
 
     async def collect_saved_file(request: Request, schema: type[SavedFileInput]):

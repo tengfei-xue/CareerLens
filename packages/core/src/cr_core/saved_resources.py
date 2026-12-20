@@ -533,6 +533,75 @@ def save_resource(
         return _view(row)
 
 
+def create_saved_resource(
+    engine,
+    identity: WorkspaceContext,
+    resource_id: UUID,
+    request: SaveResource,
+    *,
+    file_name: str | None = None,
+    content_type: str | None = None,
+    content: bytes | None = None,
+) -> dict:
+    """Create one bookmark from link/note metadata and an optional attachment together.
+
+    A single write keeps the two halves consistent: the file is validated before
+    the row is inserted, and the URL uniqueness/source binding checks match the
+    separate save and attach paths.
+    """
+    if request.expected_revision != 0:
+        raise SavedResourceError("saved_resource_revision_conflict")
+    file_fields: dict = {}
+    if file_name is not None or content_type is not None or content is not None:
+        if file_name is None or content_type is None or content is None:
+            raise SavedResourceError("saved_resource_file_invalid")
+        file_name, content_type = validate_resource_file(file_name, content_type, content)
+        file_fields = {
+            "file_name": file_name,
+            "file_content_type": content_type,
+            "file_size": len(content),
+            "file_sha256": hashlib.sha256(content).hexdigest(),
+            "file_bytes": content,
+            "file_deleted_at": None,
+        }
+    if request.url is None and not request.note and not file_fields:
+        raise SavedResourceError("saved_resource_content_required")
+    fields = request.model_dump(exclude={"expected_revision"})
+    with workspace_session(engine, identity) as session:
+        _lock(session, identity)
+        if session.scalar(
+            select(SavedResource.id).where(*_owned(identity), SavedResource.id == resource_id)
+        ):
+            raise SavedResourceError("saved_resource_revision_conflict")
+        if request.source_version_id is not None and not session.scalar(
+            select(SourceVersion.id).where(
+                SourceVersion.workspace_id == identity.workspace_id,
+                SourceVersion.source_id == request.source_id,
+                SourceVersion.id == request.source_version_id,
+            )
+        ):
+            raise SavedResourceError("saved_resource_source_unavailable")
+        if request.url is not None and session.scalar(
+            select(SavedResource.id).where(
+                *_owned(identity),
+                SavedResource.removed_at.is_(None),
+                SavedResource.url == request.url,
+            )
+        ):
+            raise SavedResourceError("saved_resource_duplicate_url")
+        row = SavedResource(
+            workspace_id=identity.workspace_id,
+            owner_id=identity.actor_id,
+            id=resource_id,
+            revision=1,
+            **fields,
+            **file_fields,
+        )
+        session.add(row)
+        session.flush()
+        return _view(row)
+
+
 def remove_resource(
     engine, identity: WorkspaceContext, resource_id: UUID, expected_revision: int
 ) -> None:

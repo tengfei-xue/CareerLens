@@ -10,6 +10,12 @@ from uuid import UUID
 
 from sqlalchemy import Engine, text
 
+from cr_core.requirement_dimensions import (
+    classify_dimension,
+    dimension_label,
+    is_constraint_requirement,
+    is_soft_skill_requirement,
+)
 from cr_core.sources.keywords import tokenize
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -264,6 +270,25 @@ def _profile_excerpt(text: str) -> str:
     return text.strip()[:160]
 
 
+def _evidence_snippet(text: str, terms: set[str], skills: dict[str, str]) -> str:
+    """Return a bounded excerpt centred on the shared term, not a blind prefix."""
+    stripped = text.strip()
+    lowered = stripped.casefold()
+    positions = [
+        lowered.find(name.casefold()) for name in skills.values() if name.casefold() in lowered
+    ]
+    positions.extend(lowered.find(term.casefold()) for term in terms if term.casefold() in lowered)
+    # A tag-based match may share no single token; fall back to the entry start.
+    start = max(0, min(positions) - 40) if positions else 0
+    return stripped[start : start + 160].strip()
+
+
+def _prep_suggestion(*, related: bool) -> str:
+    if related:
+        return "整理关联经历中自己的职责、技术选择和结果，准备具体例子；文本相关不代表已掌握。"
+    return "个人背景尚未提到此项：补充已有经历；若没有相关经历，再安排学习与实践。"
+
+
 def _recognized_skills(text: str) -> dict[str, str]:
     skills: dict[str, str] = {}
     for match in _SKILL_PATTERN.finditer(text):
@@ -321,6 +346,7 @@ def compare_profile_requirements(
                 else terms and len(terms.intersection(entry_terms)) >= max(1, min(2, len(terms)))
             )
         ]
+        dimension = classify_dimension(text_value, skills.keys())
         core = {
             "line": line_number,
             "text": text_value,
@@ -330,6 +356,14 @@ def compare_profile_requirements(
                 for skill, name in skills.items()
             ],
             "profile_entries": [{"id": entry["id"], "title": entry["title"]} for entry in matches],
+            "dimension": dimension,
+            "dimension_label": dimension_label(dimension),
+            "soft_skill": is_soft_skill_requirement(text_value),
+            "constraint": is_constraint_requirement(text_value, dimension),
+            "evidence_snippet": (
+                _evidence_snippet(matches[0]["text"], terms, skills) if matches else None
+            ),
+            "prep_suggestion": _prep_suggestion(related=bool(matches)),
         }
         core_requirements.append(core)
         if include_details:

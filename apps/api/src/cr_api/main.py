@@ -155,6 +155,7 @@ from cr_core.research.user_interaction import (
 )
 from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
 from cr_core.resume_profile import ConfirmResume, confirm_resume
+from cr_core.role_diagnostics import role_diagnostic_aggregate
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveUserRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
@@ -2345,6 +2346,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_local_host(request)
         return await run_in_threadpool(
             get_role_profile_comparison, engine, controlled_identity(request), role_id
+        )
+
+    @app.get("/v1/diagnostics/aggregate")
+    async def read_role_diagnostic_aggregate(request: Request):
+        require_local_host(request)
+        return await run_in_threadpool(
+            role_diagnostic_aggregate, engine, controlled_identity(request)
         )
 
     @app.get("/v1/roles/{role_id}/preparation-context")

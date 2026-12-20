@@ -105,3 +105,21 @@ export function requirementForGap(diagnostics: Record<string, RoleDiagnostic>, r
   const row = matchRows([requirement], roleId)[0];
   return row ? { roleId, requirement, row } : null;
 }
+
+export function requirementDigestInput(text: string): string {
+  return JSON.stringify({ requirement: text });
+}
+
+export function requirementItemForGap(scheduleItems: Array<{ id: string; origin: string; focus?: { role_id: string; requirement_sha256: string } }>, gap: DiagnosticGap, diagnostics: Record<string, RoleDiagnostic>, digests: ReadonlyMap<string, string>): { id: string } | undefined {
+  for (const key of gap.rowKeys) {
+    const [roleId, line] = key.split(":");
+    const match = requirementForGap(diagnostics, roleId ?? "", Number(line));
+    if (!match) continue;
+    const digest = digests.get(requirementDigestInput(match.requirement.text));
+    if (!digest) continue;
+    const item = scheduleItems.find((item) => item.origin === "requirement" &&
+      item.focus?.role_id === match.roleId && item.focus.requirement_sha256 === digest);
+    if (item) return item;
+  }
+  return undefined;
+}

@@ -38,7 +38,7 @@ import {
   type DiagnosticSnapshot,
   type RoleDiagnostic,
 } from "../../lib/diagnostics-aggregate";
-import { fetchDiagnosticSnapshots, fetchDiagnosticsAggregate, recordDiagnosticSnapshot, requirementForGap, scopedAggregate, snapshotFromAggregate, type DiagnosticsAggregate } from "../../lib/diagnostics-api";
+import { fetchDiagnosticSnapshots, fetchDiagnosticsAggregate, recordDiagnosticSnapshot, requirementDigestInput, requirementForGap, requirementItemForGap, scopedAggregate, snapshotFromAggregate, type DiagnosticsAggregate } from "../../lib/diagnostics-api";
 import { DimensionChart, TrendChart } from "./diagnostic-charts";
 import DiagnosticEvidenceDrawer, { type CellSelection } from "./diagnostic-evidence-drawer";
 import DiagnosticToast, { type DiagnosticToastState } from "./diagnostic-toast";
@@ -99,6 +99,23 @@ export default function DiagnosticsWorkspace() {
   const [toast, setToast] = useState<DiagnosticToastState | null>(null);
   const [rerunning, setRerunning] = useState(false);
   const scheduleRef = useRef<Schedule | null>(null);
+  const requirementDigests = useRef(new Map<string, string>());
+
+  useEffect(() => {
+    const pending: Array<Promise<void>> = [];
+    for (const role of Object.values(diagnostics)) for (const requirement of role.requirements) {
+      const key = requirementDigestInput(requirement.text);
+      if (requirementDigests.current.has(key)) continue;
+      pending.push(crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)).then((value) => {
+        requirementDigests.current.set(key, [...new Uint8Array(value)].map((byte) => byte.toString(16).padStart(2, "0")).join(""));
+      }));
+    }
+    void Promise.all(pending).then(() => {
+      if (scheduleRef.current) syncSchedule(scheduleRef.current);
+    });
+    // syncSchedule reads the same diagnostics captured by this digest calculation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [diagnostics]);
 
   const showToast = useCallback((message: string, undo: (() => void) | null = null) => {
     setToast({ key: Date.now(), message, undo });
@@ -210,16 +227,14 @@ export default function DiagnosticsWorkspace() {
       scheduleRef.current = schedule;
       const keys = new Set<string>();
       const ids: Record<string, string> = {};
-      for (const item of schedule.items) {
-        if (item.origin !== "requirement" || !item.focus) continue;
-        for (const gap of gaps) if (gap.rowKeys.some((key) => key.startsWith(`${item.focus?.role_id}:`) && gap.text === item.title.replace(/^差距自查 · /, ""))) {
-          keys.add(gap.key); ids[gap.key] = item.id;
-        }
+      for (const gap of gaps) {
+        const item = requirementItemForGap(schedule.items, gap, diagnostics, requirementDigests.current);
+        if (item) { keys.add(gap.key); ids[gap.key] = item.id; }
       }
       setAddedGapKeys(keys); setAddedItemIds(ids); setScheduleLoaded(true);
     }).catch(() => { if (active) setScheduleLoaded(true); });
     return () => { active = false; };
-  }, [gaps]);
+  }, [gaps, diagnostics]);
 
   /* 重新运行诊断：读取真实聚合后写入服务端快照。 */
   const rerun = useCallback(() => {
@@ -258,13 +273,8 @@ export default function DiagnosticsWorkspace() {
     for (const item of schedule.items) {
       if (item.origin !== "requirement" || !item.focus) continue;
       for (const gap of gaps) {
-        if (gap.rowKeys.some((key) => {
-          const [roleId, line] = key.split(":");
-          const match = requirementForGap(diagnostics, roleId ?? "", Number(line));
-          return Boolean(match && match.roleId === item.focus?.role_id && gap.text === match.requirement.text);
-        })) {
-          keys.add(gap.key); ids[gap.key] = item.id;
-        }
+        const match = requirementItemForGap([item], gap, diagnostics, requirementDigests.current);
+        if (match) { keys.add(gap.key); ids[gap.key] = match.id; }
       }
     }
     setAddedGapKeys(keys); setAddedItemIds(ids);
@@ -273,9 +283,12 @@ export default function DiagnosticsWorkspace() {
   async function addGap(gap: DiagnosticGap): Promise<Schedule | null> {
     const current = scheduleRef.current ?? await fetchSchedule();
     let next = current;
+    const existing = requirementItemForGap(current.items, gap, diagnostics, requirementDigests.current);
+    if (existing) return current;
     for (const key of gap.rowKeys) {
       const [roleId, line] = key.split(":");
       if (!roleId || !line || !requirementForGap(diagnostics, roleId, Number(line))) continue;
+      if (requirementItemForGap(next.items, { ...gap, rowKeys: [key] }, diagnostics, requirementDigests.current)) continue;
       next = await importRequirementItem(next.revision, roleId, Number(line));
     }
     syncSchedule(next);
@@ -297,7 +310,7 @@ export default function DiagnosticsWorkspace() {
       if (!next) throw new Error("岗位要求未能加入，请重试。");
       showToast(`已将「${gap.dimensionLabel}」加入每日安排`, () => {
         void (async () => {
-          const itemId = next.items.find((item) => item.origin === "requirement" && item.focus && gap.rowKeys.some((key) => key.startsWith(`${item.focus?.role_id}:`) && gap.text === item.title.replace(/^差距自查 · /, "")))?.id;
+          const itemId = requirementItemForGap(next.items, gap, diagnostics, requirementDigests.current)?.id;
           if (!itemId) { showToast("未找到可撤销的练习，请刷新后核对。"); return; }
           try {
             const current = scheduleRef.current ?? await fetchSchedule();
@@ -346,11 +359,16 @@ export default function DiagnosticsWorkspace() {
       }
       showToast(`已一键加入 ${pending.length} 项高 ROI 短板到每日安排`, () => {
         void (async () => {
-          for (const gap of pending) {
-            const itemId = addedItemIds[gap.key];
-            if (!itemId) continue;
-            const current = scheduleRef.current ?? await fetchSchedule();
-            syncSchedule(await changeScheduleItem(current.revision, itemId, "remove"));
+          try {
+            for (const gap of pending) {
+              const current = scheduleRef.current ?? await fetchSchedule();
+              const itemId = requirementItemForGap(current.items, gap, diagnostics, requirementDigests.current)?.id;
+              if (!itemId) continue;
+              syncSchedule(await changeScheduleItem(current.revision, itemId, "remove"));
+            }
+            showToast("已撤销一键加入");
+          } catch {
+            showToast("撤销没有完成，请到每日安排核对。");
           }
         })();
       });

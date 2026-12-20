@@ -217,9 +217,16 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
         setAutomatic(response);
         if (response.result) {
           const role = (roles ?? []).find((item) => item.id === response.result?.role_id);
-          if (role) setFresh((current) => ({ ...current, [`${role.id}|${response.result?.topic}`]: { role, result: response.result! } }));
           setRoleId(response.result.role_id);
           setTopic(response.result.topic);
+          if (role) {
+            /* 新搜索绑定的是最新岗位/背景版本。旧上下文会让结果被版本校验挡住，
+               因此先刷新上下文，再挂入真实新结果；读取失败时明确提示，不隐藏结果。 */
+            void fetchLearningContext(role.id).then((context) => {
+              setContexts((current) => ({ ...current, [role.id]: context }));
+              setFresh((current) => ({ ...current, [`${role.id}|${response.result!.topic}`]: { role, result: response.result! } }));
+            }).catch(() => showToast("资料已重新查找，但列表暂未更新，请点「重新读取」。"));
+          }
           showToast("已重新查找最新公开资料");
         } else {
           showToast(response.status === "unavailable" ? "暂时没有查找到新资料，请稍后重试。" : "当前尚未启用公开资料检索。");

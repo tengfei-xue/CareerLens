@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
 
+from cr_core.research.experience_followups import FOLLOWUP_PREFIX
 from cr_core.sources.keywords import tokenize
 from cr_core.sources.snapshot import Contract
 
@@ -110,6 +112,30 @@ class PreparationReport(Contract):
         ):
             raise ValueError("inconsistent preparation method")
         return self
+
+
+_QUESTION_TAG = re.compile(
+    r"^(?:练习题|练习回答|练习|演练问题|演练题|演练|排练题|彩排问题|自问自答|自问|rehearsal\s*问题)"
+    r"\s*[：:]\s*",
+    re.IGNORECASE,
+)
+_CRITERIA_TAG = re.compile(
+    r"(?:完成标准总检|完成检查|完成标准|完成标志|检验|检查方式|检查结果)\s*(?:是|[：:])\s*"
+)
+
+
+def canonical_action(action: str) -> str:
+    """Normalize provider label variants to one server vocabulary.
+
+    Only the leading question label and completion label are rewritten; the
+    sentence body stays verbatim. The reserved follow-up label is untouched
+    because it is a separate interaction kind, not a practice question.
+    """
+    text = action.strip()
+    if not text or text.startswith(FOLLOWUP_PREFIX):
+        return text
+    text = _QUESTION_TAG.sub("演练题：", text, count=1)
+    return _CRITERIA_TAG.sub("完成标准：", text)
 
 
 def _terms(value: str) -> set[str]:

@@ -425,8 +425,103 @@ def load_task_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) 
     if model_report:
         if task["current_run_id"] is None:
             raise ReportError("report_not_found")
-        return load_published_report(engine, identity, task["current_run_id"])
-    return load_report(engine, identity, task_id)
+        report = load_published_report(engine, identity, task["current_run_id"])
+    else:
+        report = load_report(engine, identity, task_id)
+    return _with_task_context(engine, identity, task_id, report)
+
+
+def _with_task_context(
+    engine: Engine, identity: WorkspaceContext, task_id: UUID, report: dict
+) -> dict:
+    """Attach task metadata, revision history and a deterministic overview.
+
+    The overview is derived only from the saved preparation items; it never
+    invents a judgement beyond counting requirements with related background.
+    """
+    with workspace_session(engine, identity, read_only=True) as session:
+        task = (
+            session.execute(
+                text("""
+                SELECT t.status,t.updated_at,r.finished_at AS completed_at,
+                       rv.title AS role_title,rv.company AS role_company
+                FROM research_tasks t LEFT JOIN research_runs r
+                  ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
+                LEFT JOIN role_versions rv ON rv.workspace_id=t.workspace_id AND rv.owner_id=t.owner_id
+                  AND rv.role_id::text=r.input_snapshot->'preparation'->>'role_id'
+                  AND rv.revision::text=r.input_snapshot->'preparation'->>'role_revision'
+                WHERE t.workspace_id=:workspace AND t.id=:task
+                """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        revisions = (
+            session.execute(
+                text("""
+                SELECT DISTINCT r.revision,r.run_id,r.created_at,
+                       EXISTS (SELECT 1 FROM model_report_publications p
+                         WHERE p.workspace_id=r.workspace_id AND p.report_id=r.id) AS published
+                FROM research_reports r
+                WHERE r.workspace_id=:workspace AND r.task_id=:task
+                ORDER BY r.revision
+                """),
+                {"workspace": identity.workspace_id, "task": task_id},
+            )
+            .mappings()
+            .all()
+        )
+    preparation = report.get("body_json", {}).get("preparation") or {}
+    sections = preparation.get("sections") or []
+    items = [item for section in sections for item in section.get("items", [])]
+    if sections:
+        # Every section covers the same requirement lines; count once.
+        items = sections[0].get("items", []) or []
+    related = [item for item in items if item.get("background_status") == "related_background"]
+    pending = [item for item in items if item.get("background_status") != "related_background"]
+    unknowns = report.get("body_json", {}).get("unknowns") or []
+    overview = {
+        "verdict": (
+            f"{len(items)} 项要求里 {len(related)} 项有对应经历"
+            if items
+            else "本次报告没有可对照的岗位要求"
+        ),
+        "summary": (
+            "已按岗位原文逐条对照个人背景，未做能力测评；「未提到」不代表不会，需结合具体经历判断。"
+            if items
+            else (unknowns[0] if unknowns else "本次报告没有可对照的岗位要求。")
+        ),
+        "strengths": [item["requirement"] for item in related],
+        "risks": [item["requirement"] for item in pending],
+        "requirement_count": len(items),
+        "related_count": len(related),
+    }
+    return {
+        **report,
+        "task": (
+            {
+                "task_id": str(task_id),
+                "status": task["status"],
+                "updated_at": task["updated_at"],
+                "completed_at": task["completed_at"],
+                "role_title": task["role_title"],
+                "role_company": task["role_company"],
+            }
+            if task
+            else None
+        ),
+        "revisions": [
+            {
+                "revision": row["revision"],
+                "run_id": row["run_id"],
+                "created_at": row["created_at"],
+                "published": row["published"],
+            }
+            for row in revisions
+        ],
+        "overview": overview,
+    }
 
 
 def load_published_report(engine: Engine, identity: WorkspaceContext, run_id: UUID) -> dict:

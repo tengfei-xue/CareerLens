@@ -25,6 +25,7 @@ from cr_core.research.preparation_report import (
     PreparationItem,
     PreparationReport,
     PreparationSection,
+    canonical_action,
 )
 from cr_core.research.report import ReportDraft
 from cr_core.sources.keywords import tokenize
@@ -462,13 +463,14 @@ def preparation_report_draft(
                     for key in dict.fromkeys([*generated.evidence_ids, *sorted(item_support)])
                     if key in item_support
                 ]
+                generated_actions = [canonical_action(value) for value in generated.actions]
                 items.append(
                     PreparationItem(
                         requirement_line=focus.line,
                         requirement=focus.role_requirement,
                         background_status=focus.status,
                         related_background=focus.related_background,
-                        actions=[action, *generated.actions[:5]] if action else generated.actions,
+                        actions=([action, *generated_actions[:5]] if action else generated_actions),
                         citation_ids=citation_ids,
                         material_status="model_referenced" if citation_ids else "not_found",
                     )

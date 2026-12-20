@@ -446,6 +446,7 @@ def read_learning_preview(repository: str) -> dict:
         return {
             "repository": repository,
             "blob_sha": data["sha"],
+            "content_kind": "original_readme",
             "markdown": value,
             "source_url": source_url,
         }

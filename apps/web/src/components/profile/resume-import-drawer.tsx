@@ -64,9 +64,9 @@ function StepIndicator({ step }: { step: number }) {
 function structureHint(entry: ResumeEntry): string {
   if (entry.section === "summary") return "职业概况补充";
   if (entry.section === "unassigned") return "待分类，选择保存位置后按内容自动整理";
-  /* 提示按保存时的清洗结果算：用户在这里看到的就是存进去的形态。 */
-  const cleaned = cleanDescription(entry.description, entry.section);
-  const decoded = decodeDescription(cleaned.description);
+  const decoded = entry.format
+    ? { body: entry.description.split("\n"), summary: entry.summary ?? "", format: entry.format, tags: entry.tags ?? [], merged: 0, stack: [] }
+    : decodeDescription(entry.description);
   const body = decoded.body.length;
   const shape = decoded.summary
     ? `已识别为「概述 + ${body} 条要点」`
@@ -74,8 +74,8 @@ function structureHint(entry: ResumeEntry): string {
       ? `已识别为 ${body} 条要点`
       : "识别为自由段落，按原样展示";
   const notes = [
-    cleaned.merged ? `合并 ${cleaned.merged} 处断行` : "",
-    cleaned.stack.length ? `提取 ${cleaned.stack.length} 个技术栈标签` : "",
+    decoded.merged ? `合并 ${decoded.merged} 处断行` : "",
+    decoded.stack.length ? `提取 ${decoded.stack.length} 个技术栈标签` : "",
   ].filter(Boolean);
   return notes.length ? `${shape} · ${notes.join(" · ")}` : shape;
 }

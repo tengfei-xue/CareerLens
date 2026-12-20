@@ -7,6 +7,11 @@ export type ProfileEntry = {
   organization: string;
   period: string;
   description: string;
+  format?: "structured" | "bullets" | "paragraph";
+  summary?: string;
+  tags?: string[];
+  degree?: string;
+  link?: string;
 };
 
 export type PersonalProfile = {
@@ -117,12 +122,19 @@ function stripRepeatedHeader(entry: ProfileEntry): ProfileEntry {
 
 function entry(value: unknown): ProfileEntry {
   const data = record(value);
+  if (data.format !== undefined && !["structured", "bullets", "paragraph"].includes(String(data.format))) throw new Error("经历格式无法识别");
+  if (data.tags !== undefined && (!Array.isArray(data.tags) || data.tags.some((tag) => typeof tag !== "string"))) throw new Error("经历标签无法识别");
   return stripRepeatedHeader(splitLegacyEducation({
     id: text(data.id),
     title: cleanText(text(data.title)),
     organization: cleanText(optionalText(data.organization)),
     period: cleanText(optionalText(data.period)),
     description: cleanText(text(data.description)),
+    ...(data.format !== undefined ? { format: data.format as ProfileEntry["format"] } : {}),
+    ...(data.summary !== undefined ? { summary: cleanText(text(data.summary)) } : {}),
+    ...(data.tags !== undefined ? { tags: (data.tags as string[]).map(cleanText) } : {}),
+    ...(data.degree !== undefined ? { degree: cleanText(text(data.degree)) } : {}),
+    ...(data.link !== undefined ? { link: cleanText(text(data.link)) } : {}),
   }));
 }
 

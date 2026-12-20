@@ -1,22 +1,5 @@
 /* 经历条目的「展示 / 录入」视图模型。
-
-   后端 ProfileEntry 的 schema 只有 id / title / organization / period / description 五个字段，
-   原型里的标签、学历、链接、内容格式与概述后端都不认识。这里不改后端 schema，
-   把这些结构编码成 description 开头的几行可读前缀：
-
-       标签：Java、RabbitMQ
-       学历：本科
-       链接：orasap.cn
-       项目描述：……        ← 仅「概述 + 要点」格式
-       - 要点一             ← 「分条要点」每行以 "- " 开头
-       ……                  ← 「自由段落」原样保留自然段
-
-   后端读到的仍然是一段完整可读正文（岗位匹配、记忆建议都照常消费），
-   起止年月写进 period 字符串（「2026.06 - 2026.09」「2026.09 - 至今」）。
-
-   没有这些前缀的旧数据（简历导入、既有档案）按内容推断格式再展示：
-   有概述前缀就按「概述 + 要点」，多行带条目标记就按「分条要点」，其余按「自由段落」原样展示，
-   不强行拆成圆点，也不丢内容。 */
+   新数据直接使用后端结构化字段；旧版本把结构编码进 description 的记录仍由兼容解析读取。 */
 
 import type { ProfileEntry } from "./profile-api";
 
@@ -414,7 +397,9 @@ export type EntryDraft = {
 };
 
 export function toDraft(entry: ProfileEntry, section: EntrySection): EntryDraft {
-  const decoded = decodeDescription(entry.description);
+  const decoded = entry.format
+    ? { tags: entry.tags ?? [], degree: entry.degree ?? "", link: entry.link ?? "", summary: entry.summary ?? "", body: entry.description.split("\n"), stack: [], merged: 0, format: entry.format }
+    : decodeDescription(entry.description);
   const format = inferFormat(decoded);
   const period = parsePeriod(entry.period);
   const body = format === "paragraph"
@@ -469,7 +454,7 @@ export function composeDescription(draft: EntryDraft, section: EntrySection): st
   if (draft.format === "paragraph") {
     return [...head, draft.body.trim()].filter(Boolean).join("\n");
   }
-  const bullets = draft.body.split("\n").map((line) => stripMark(line)).filter(Boolean).map((line) => `- ${line}`);
+  const bullets = draft.body.split("\n").map((line) => stripMark(line)).filter(Boolean);
   return [...head, ...bullets].join("\n");
 }
 
@@ -483,7 +468,12 @@ export function fromDraft(draft: EntryDraft, section: EntrySection): ProfileEntr
     title: draft.title.trim(),
     organization: draft.organization.trim(),
     period: period.slice(0, 80),
-    description: composeDescription(draft, section),
+    description: draft.body.split("\n").map((line) => stripMark(line)).filter(Boolean).join("\n"),
+    format: draft.format,
+    summary: draft.format === "structured" ? draft.summary.trim() : "",
+    tags: draft.tags,
+    degree: section === "learning" ? draft.degree : "",
+    link: draft.link.trim(),
   };
 }
 
@@ -505,7 +495,9 @@ export type EntryView = {
 };
 
 export function viewEntry(entry: ProfileEntry, section: EntrySection): EntryView {
-  const decoded = decodeDescription(entry.description);
+  const decoded = entry.format
+    ? { tags: entry.tags ?? [], degree: entry.degree ?? "", link: entry.link ?? "", summary: entry.summary ?? "", body: entry.description.split("\n"), stack: [], merged: 0, format: entry.format }
+    : decodeDescription(entry.description);
   const format = inferFormat(decoded);
   const heading = section === "projects" ? "主要工作与成果" : section === "learning" ? "在校表现与荣誉" : "核心工作内容";
   const summaryLabel = section === "projects" ? "项目描述" : section === "learning" ? "在校概述" : "职责概述";

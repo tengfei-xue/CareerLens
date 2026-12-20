@@ -81,9 +81,11 @@ export function stripRedundantDescription(
 }
 
 /** 解析结果按它自己的分类清洗（折行合并、技术栈行搬进标签、首段识别成概述），只在保存前做一次。 */
-function cleanedBody(value: ResumeEntry): string {
-  if (value.section !== "work" && value.section !== "projects" && value.section !== "learning") return value.description.trim();
-  return cleanDescription(stripRedundantDescription(value), value.section).description;
+function cleanedEntry(value: ResumeEntry): ProfileEntry {
+  if (value.section !== "work" && value.section !== "projects" && value.section !== "learning") return value;
+  if (value.format) return value;
+  const decoded = decodeDescription(stripRedundantDescription(value));
+  return { ...value, description: decoded.body.join("\n"), format: decoded.format, summary: decoded.summary, tags: decoded.tags, degree: decoded.degree, link: decoded.link };
 }
 
 /**
@@ -121,7 +123,8 @@ export function duplicateEntryIds(base: PersonalProfile, entries: ResumeEntry[])
       continue;
     }
     if (value.section === "unassigned") continue;
-    const body = cleanedBody(value);
+    const cleaned = cleanedEntry(value);
+    const body = [cleaned.summary, cleaned.description].filter(Boolean).join("\n");
     if (all.some((entry) => entry.id === value.id ||
         normalizedText(entry.title) === normalizedText(value.title) &&
         comparableBody(entry.description) === comparableBody(body))) ids.add(value.id);
@@ -148,7 +151,8 @@ export function mergeResume(base: PersonalProfile, entries: ResumeEntry[], basic
       content.basics.summary = [content.basics.summary, value.description.trim()].filter(Boolean).join("\n\n");
       if (content.basics.summary.length > 1200) return fail("职业概况合计不能超过 1,200 字，请精简或将内容归入相关经历。");
     } else {
-      const description = cleanedBody(value);
+      const cleaned = cleanedEntry(value);
+      const description = cleaned.description;
       if (!value.title.trim() || value.title.length > 160 || description.length > 2400 || value.organization.length > 160 || value.period.length > 80) return fail("请核对经历名称和字数限制。");
       const list = content[value.section];
       const all = [...content.work, ...content.projects, ...content.learning];
@@ -156,7 +160,7 @@ export function mergeResume(base: PersonalProfile, entries: ResumeEntry[], basic
           normalized(entry.title) === normalized(value.title) &&
           comparableBody(entry.description) === comparableBody(description))) { duplicates++; continue; }
       const { id, title, organization, period } = value;
-      list.push({ id, title: title.trim(), organization: organization.trim(), period: period.trim(), description });
+      list.push({ id, title: title.trim(), organization: organization.trim(), period: period.trim(), description, format: cleaned.format, summary: cleaned.summary, tags: cleaned.tags, degree: cleaned.degree, link: cleaned.link });
     }
     added++;
   }

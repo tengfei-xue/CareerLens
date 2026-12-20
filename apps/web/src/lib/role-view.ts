@@ -36,6 +36,7 @@ export type RoleDetailView = {
   company: string | null;
   city: string | null;
   salary: string | null;
+  salaryBucket: string | null;
   sourceName: string;
   /** 抬头副信息：批次、截止、更新时间、来源等真实元数据。 */
   meta: RoleMetaItem[];
@@ -379,6 +380,7 @@ export function savedRoleView(
     company: role.company,
     city: role.location,
     salary: null,
+    salaryBucket: null,
     sourceName,
     meta: metaItems([["发布", shortDate(role.published_at)]]),
     intro: introOf(parts),
@@ -423,7 +425,13 @@ export function discoveryRoleView(
   const text = `${item.duties}\n${item.requirements}`;
   const parts = splitJobDescription(item.duties || item.requirements);
   const tags = skillTags(comparison.state === "ready" ? comparison.requirements : [], text);
-  const facts = roleFacts(`${item.title}\n${text}`);
+  const parsedFacts = roleFacts(`${item.title}\n${text}`);
+  const facts = {
+    experience: item.experience ?? parsedFacts.experience,
+    education: item.education ?? parsedFacts.education,
+    industry: item.industry ?? parsedFacts.industry,
+    scale: item.company_size ?? parsedFacts.scale,
+  };
   return {
     key,
     kind: "discovery",
@@ -433,13 +441,13 @@ export function discoveryRoleView(
     company: item.company,
     city: item.city,
     salary: item.salary,
+    salaryBucket: item.salary_bucket ?? null,
     sourceName: roleDiscoverySourceName(item.platform),
     meta: metaItems([
       ["批次", item.career],
       ["截止", shortDate(item.deliver_end)],
     ]),
-    /* 推荐记录只有职责与要求两段，没有独立简介：不给概述，直接进双栏。 */
-    intro: "",
+    intro: item.summary?.trim() ?? "",
     tags,
     summary: summaryOf(facts, tags),
     experience: facts.experience,

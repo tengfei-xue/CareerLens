@@ -22,11 +22,12 @@ import {
   RoleApiError,
   saveNowcoderRole,
   saveRole,
+  setJobDismissal,
   type JobIntentSuggestion,
   type RoleRecord,
 } from "../../lib/roles-api";
 import { fetchTaskCatalog } from "../../lib/task-catalog";
-import { addScheduleItem, fetchSchedule, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
+import { fetchSchedule, importRequirementItem, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile } from "../../lib/profile-api";
 import { rememberListQuery } from "../../lib/list-return";
@@ -38,7 +39,6 @@ import {
   asSavedRole,
   discoveryRoleView,
   isSoftSkillRequirement,
-  practiceTitle,
   savedRoleView,
   type RoleDetailView,
 } from "../../lib/role-view";
@@ -316,7 +316,7 @@ export default function RolesWorkspace() {
   const filteredSplit = useMemo(() => {
     return splitList
       .filter((view) => !skipped[splitKeyOf(view)])
-      .filter((view) => matchesFilters({ city: view.city, salary: view.salary, text: `${view.title} ${view.duties.join(" ")} ${view.requirements.join(" ")} ${view.paragraphs.join(" ")}` }, filters))
+      .filter((view) => matchesFilters({ city: view.city, salary: view.salary, text: `${view.title} ${view.duties.join(" ")} ${view.requirements.join(" ")} ${view.paragraphs.join(" ")}`, facets: { salary: view.salaryBucket ?? undefined, exp: view.experience ?? undefined, edu: view.education ?? undefined, industry: view.industry ?? undefined, scale: view.scale ?? undefined } }, filters))
       .filter((view) => searchMatches({ title: view.title, company: view.company, text: `${view.duties.join(" ")} ${view.requirements.join(" ")}` }, query))
       .sort((a, b) => (b.rank ?? -1) - (a.rank ?? -1));
   }, [splitList, skipped, filters, query]);
@@ -403,33 +403,43 @@ export default function RolesWorkspace() {
     });
   }
 
-  function skipRole(view: RoleDetailView) {
+  async function skipRole(view: RoleDetailView) {
     const key = splitKeyOf(view);
+    const item = discovery.records.find((record) => record.source_url === view.sourceUrl);
+    if (!item) { showToast("暂时无法跳过这个岗位，请稍后重试。"); return; }
+    try {
+      await setJobDismissal(item.platform_job_id, true);
+    } catch {
+      showToast("跳过没有保存，请检查连接后重试。");
+      return;
+    }
     setSkipped((current) => ({ ...current, [key]: true }));
     showToast(`已跳过「${view.title}」`, () => {
-      setSkipped((current) => {
-        const next = { ...current };
-        delete next[key];
-        return next;
-      });
-      setSelectedKey(key);
-      setToast({ key: Date.now(), message: "已恢复该岗位", undo: null });
+      void setJobDismissal(item.platform_job_id, false).then(() => {
+        setSkipped((current) => {
+          const next = { ...current };
+          delete next[key];
+          return next;
+        });
+        setSelectedKey(key);
+        setToast({ key: Date.now(), message: "已恢复该岗位", undo: null });
+      }).catch(() => showToast("恢复没有保存，请刷新后重试。"));
     });
   }
 
   async function addPractice(rowKey: string, text: string) {
     if (practices[rowKey]?.status === "adding" || practices[rowKey]?.status === "added") return;
+    const [roleId, lineText] = rowKey.split(":");
+    const requirementLine = Number(lineText);
+    if (!roleId || !Number.isInteger(requirementLine) || requirementLine < 1) {
+      setPractices((current) => ({ ...current, [rowKey]: { status: "failed", message: "这条要求尚未关联已保存岗位，请先加入看板。" } }));
+      return;
+    }
     setPractices((current) => ({ ...current, [rowKey]: { status: "adding", message: null } }));
     try {
       const schedule = scheduleRef.current ?? await fetchSchedule();
       scheduleRef.current = schedule;
-      const next = await addScheduleItem(schedule.revision, {
-        id: crypto.randomUUID(),
-        title: practiceTitle(text),
-        estimated_minutes: 30,
-        priority: 2,
-        scheduled_date: schedule.today,
-      });
+      const next = await importRequirementItem(schedule.revision, roleId, requirementLine);
       scheduleRef.current = next;
       setPractices((current) => ({ ...current, [rowKey]: { status: "added", message: null } }));
       showToast("已将这条要求加入每日安排");

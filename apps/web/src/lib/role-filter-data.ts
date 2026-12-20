@@ -46,9 +46,8 @@ export const INDUSTRY_GROUPS: readonly IndustryGroup[] = [
   { group: "政府/非营利组织/其他", items: ["农/林/牧/渔", "非营利组织", "政府/公共事业", "其他行业"] },
 ];
 
-/* 招聘来源没有提供行业与规模字段：这两维只能筛选「有值」的岗位，
-   选中后没有任何岗位能命中时由页面明确说明原因，不假装筛到了什么。 */
-export const UNSUPPORTED_FACETS: readonly RoleFacet[] = ["industry", "scale"];
+/* 后端已提供结构化行业与规模；缺少这些值的岗位不会被假定为命中。 */
+export const UNSUPPORTED_FACETS: readonly RoleFacet[] = [];
 
 export type RoleFilters = {
   city: string;

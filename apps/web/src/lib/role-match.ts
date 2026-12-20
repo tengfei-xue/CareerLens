@@ -5,8 +5,8 @@
    - 城市：岗位记录的 location / 推荐记录的 city，结构化字段。
    - 薪资：推荐记录带 salary 原文（如「10-25K x14」），按 BOSS 分档做区间相交判断；
      已保存岗位没有薪资字段，筛选时视为「未知」，不会命中任何薪资档。
-   - 求职类型 / 工作经验 / 学历要求 / 公司行业 / 公司规模：来源都没有结构化字段，
-     只能按 JD 原文关键词匹配，界面上明确标注，不冒充结构化筛选。 */
+   - 推荐记录的经验、学历、行业、规模优先使用后端结构化字段；
+     缺失时才按 JD 原文关键词匹配，不填补不存在的字段。 */
 
 import type { RoleRequirement } from "./roles-api.ts";
 import { ANY, type RoleFacet, type RoleFilters } from "./role-filter-data.ts";
@@ -136,6 +136,7 @@ export type FilterableRole = {
   city: string | null;
   salary: string | null;
   text: string;
+  facets?: Partial<Record<RoleFacet, string>>;
 };
 
 /* 城市命中按整词比对：推荐记录的 city 是「上海/杭州」这样的多值串，
@@ -149,10 +150,10 @@ export function cityMatches(city: string | null, wanted: string): boolean {
 
 export function matchesFilters(role: FilterableRole, filters: RoleFilters): boolean {
   if (!cityMatches(role.city, filters.city)) return false;
-  if (!salaryMatchesBucket(role.salary, filters.salary)) return false;
+  if (filters.salary !== ANY && role.facets?.salary !== filters.salary && !salaryMatchesBucket(role.salary, filters.salary)) return false;
   const haystack = role.text;
   return (["jobType", "exp", "edu", "industry", "scale"] as const)
-    .every((facet) => textFacetMatches(facet, filters[facet], haystack));
+    .every((facet) => filters[facet] === ANY || role.facets?.[facet] === filters[facet] || textFacetMatches(facet, filters[facet], haystack));
 }
 
 export function searchMatches(role: { title: string; company: string | null; text: string }, query: string): boolean {

@@ -174,6 +174,7 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
     } catch { /* A non-JSON error still retains its HTTP status. */ }
     throw new RoleApiError(response.status, code);
   }
+  if (response.status === 204) return null;
   return response.json();
 }
 
@@ -661,6 +662,15 @@ export type JobPostingRecommendation = {
   company: string | null;
   city: string | null;
   salary: string | null;
+  salary_min?: number | null;
+  salary_max?: number | null;
+  salary_months?: number | null;
+  salary_bucket?: string | null;
+  experience?: string | null;
+  education?: string | null;
+  industry?: string | null;
+  company_size?: string | null;
+  summary?: string | null;
   requirements: string;
   duties: string;
   career: string | null;
@@ -719,6 +729,18 @@ function jobPosting(value: unknown): JobPostingRecommendation {
     throw new Error("岗位来源链接无法识别");
   }
   const posting = data as unknown as JobPostingRecommendation;
+  for (const field of ["salary_min", "salary_max", "salary_months"] as const) {
+    const item = data[field];
+    if (item !== undefined && item !== null && (typeof item !== "number" || !Number.isFinite(item) || item < 0)) {
+      throw new Error("岗位薪资格式无法识别");
+    }
+  }
+  for (const field of ["salary_bucket", "experience", "education", "industry", "company_size", "summary"] as const) {
+    const item = data[field];
+    if (item !== undefined && item !== null && (typeof item !== "string" || item.length > 1200)) {
+      throw new Error("岗位元数据格式无法识别");
+    }
+  }
   const rawReason = data.recommendation_reason;
   if (rawReason === undefined) return posting;
   const reason = typeof rawReason === "object" && rawReason !== null && !Array.isArray(rawReason)
@@ -813,6 +835,15 @@ export async function createJobDiscovery(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ request_id: crypto.randomUUID(), query, city, limit: 30, platform: "nowcoder" }),
   }));
+}
+
+export async function setJobDismissal(platformJobId: number, dismissed: boolean): Promise<void> {
+  if (!Number.isSafeInteger(platformJobId) || platformJobId <= 0) throw new Error("岗位推荐标识无效");
+  await request("/v1/jobs/dismissals", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ platform: "nowcoder", platform_job_id: platformJobId, dismissed }),
+  });
 }
 
 export async function fetchJobDiscoveryRun(id: string): Promise<JobDiscoveryRun> {

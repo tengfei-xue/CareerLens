@@ -1,0 +1,171 @@
+import type { PreparationOutputKind, PreparationReport, PreparationReportItem } from "./preparation-report.ts";
+
+/* 报告详情页把「岗位要求」当作考点来读。接口只给每条要求下的行动文本，
+   追问与接话要点都从这些真实文本里拆出来，不新增任何后端没有的内容。 */
+
+export type Followup = { id: string; question: string; criteria: string | null };
+export type AdviceGroup = { kind: PreparationOutputKind; actions: string[] };
+export type BackgroundTone = "ready" | "gap";
+export type FocusItem = {
+  line: number;
+  requirement: string;
+  backgroundStatus: PreparationReportItem["background_status"];
+  answerStatus?: PreparationReportItem["answer_status"];
+  relatedBackground: { id: string; title: string }[];
+  advice: AdviceGroup[];
+  followups: Followup[];
+  citationIds: string[];
+};
+
+/* 一条要求「有没有底」的统一口径：概览统计与考点列表都按它算，
+   两处各写一套迟早会对不上。 */
+export function backgroundTone(item: Pick<FocusItem, "answerStatus" | "backgroundStatus">): BackgroundTone {
+  if (item.answerStatus === "has_experience") return "ready";
+  if (item.answerStatus) return "gap";
+  return item.backgroundStatus === "related_background" ? "ready" : "gap";
+}
+
+/* 行动文本里的提问前缀。后端按模型输出原样落库，不同批次叫法不一：
+   练习题／演练题／演练问题／排练题／彩排问题／自问／自问自答／经历追问／rehearsal问题。
+   只要命中这一组就按「会被问什么」处理。 */
+const QUESTION_PREFIX =
+  /^(?:练习题|练习|演练问题|演练题|演练|排练题|彩排问题|rehearsal\s*问题|自问自答|自问|经历追问)\s*[：:]\s*/i;
+/* 答到位的要求也有多种写法：完成检查／完成标准／完成标准总检／完成标志／检验／检查方式。
+   「完成检查是能…」这种没有冒号的写法同样要认。 */
+const CRITERIA_SPLIT =
+  /(?:[；;，,。]\s*)?(?:完成标准总检|完成检查|完成标准|完成标志|检验|检查方式|检查结果)\s*(?:是|[：:])\s*/;
+
+/* 拆出「会被问什么」和「怎么接才算答到位」。
+   只认两种形态：带提问前缀的，或整句以问号结尾的。普通建议句一律不当追问，
+   免得把「整理回答提纲」这类待办错标成面试官会问的问题。 */
+export function parseFollowup(action: string): { question: string; criteria: string | null } | null {
+  const text = action.trim();
+  if (!text) return null;
+  const prefixed = QUESTION_PREFIX.test(text);
+  const body = prefixed ? text.replace(QUESTION_PREFIX, "") : text;
+  const parts = body.split(CRITERIA_SPLIT);
+  const question = (parts[0] ?? "").trim();
+  const criteria = parts.length > 1 ? parts.slice(1).join("；").trim() : "";
+  if (!question) return null;
+  /* 「完成检查：…」整句只有标准没有问题，它是建议不是追问。 */
+  if (!prefixed && !criteria && !/[?？]$/.test(question)) return null;
+  return { question, criteria: criteria || null };
+}
+
+/* 同一岗位要求在不同产出物里各有一组行动；按要求合并，行动按产出物分组。 */
+export function focusItems(preparation: PreparationReport): FocusItem[] {
+  const items = new Map<number, FocusItem>();
+  for (const section of preparation.sections) {
+    for (const item of section.items) {
+      let entry = items.get(item.requirement_line);
+      if (!entry) {
+        entry = {
+          line: item.requirement_line,
+          requirement: item.requirement,
+          backgroundStatus: item.background_status,
+          relatedBackground: item.related_background,
+          advice: [],
+          followups: [],
+          citationIds: item.citation_ids,
+          ...(item.answer_status ? { answerStatus: item.answer_status } : {}),
+        };
+        items.set(item.requirement_line, entry);
+      }
+      const plain: string[] = [];
+      for (const [index, action] of item.actions.entries()) {
+        const followup = parseFollowup(action);
+        if (followup) {
+          entry.followups.push({
+            id: `${section.kind}:${item.requirement_line}:${index}`,
+            question: followup.question,
+            criteria: followup.criteria,
+          });
+        } else {
+          plain.push(action);
+        }
+      }
+      if (plain.length) entry.advice.push({ kind: section.kind, actions: plain });
+      entry.citationIds = [...new Set([...entry.citationIds, ...item.citation_ids])];
+    }
+  }
+  return [...items.values()].sort((a, b) => a.line - b.line);
+}
+
+export type OverviewSummary = {
+  requirementCount: number;
+  coveredCount: number;
+  gapCount: number;
+  covered: { line: number; requirement: string }[];
+  gaps: { line: number; requirement: string }[];
+  followupCount: number;
+  actionCount: number;
+};
+
+/* 概览只汇总接口已经给出的事实：每条要求的背景状态和行动条数。
+   后端没有整体结论字段，这里不替它写评价。 */
+export function overviewSummary(preparation: PreparationReport): OverviewSummary {
+  const items = focusItems(preparation);
+  const covered = items.filter((item) => backgroundTone(item) === "ready");
+  const gaps = items.filter((item) => backgroundTone(item) === "gap");
+  return {
+    requirementCount: items.length,
+    coveredCount: covered.length,
+    gapCount: gaps.length,
+    covered: covered.map(({ line, requirement }) => ({ line, requirement })),
+    gaps: gaps.map(({ line, requirement }) => ({ line, requirement })),
+    followupCount: items.reduce((sum, item) => sum + item.followups.length, 0),
+    actionCount: items.reduce((sum, item) =>
+      sum + item.advice.reduce((count, group) => count + group.actions.length, 0) + item.followups.length, 0),
+  };
+}
+
+/* 加入每日安排时后端生成的标题与说明，页面的状态要按同一口径比对。 */
+const SCHEDULE_LABELS: Record<PreparationOutputKind, string> = {
+  gap_report: "差距自查",
+  skill_recommendations: "学习实践",
+  interview_checklist: "面试练习",
+};
+
+export type ActionRow = {
+  key: string;
+  kind: PreparationOutputKind;
+  line: number;
+  title: string;
+  instructions: string;
+  actionCount: number;
+};
+
+export function actionRows(preparation: PreparationReport): ActionRow[] {
+  return preparation.sections.flatMap((section) => section.items.map((item) => ({
+    key: `${section.kind}:${item.requirement_line}`,
+    kind: section.kind,
+    line: item.requirement_line,
+    title: `${SCHEDULE_LABELS[section.kind]} · ${item.requirement}`.slice(0, 240),
+    instructions: item.actions.join("\n"),
+    actionCount: item.actions.length,
+  })));
+}
+
+/* 每日安排里这条建议是否已经在：按后端生成的标题比对，标题被截断到 240 字符。 */
+export function addedTitles(titles: readonly string[]): ReadonlySet<string> {
+  return new Set(titles);
+}
+
+/* 一条建议在每日安排里的状态：只看这份报告导入的条目，
+   别的报告同名的建议不算「已经加过」。 */
+export function importedTitles(items: readonly { source_task_id: string | null; title: string }[], taskId: string): ReadonlySet<string> {
+  return addedTitles(items.filter((item) => item.source_task_id === taskId).map((item) => item.title));
+}
+
+/* 全列统一 YYYY-MM-DD HH:mm，与准备记录、我的报告保持同一种写法。 */
+export function formatReportTime(value: string | null, timezone: string): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
+}

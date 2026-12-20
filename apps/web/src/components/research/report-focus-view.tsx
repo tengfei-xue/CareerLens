@@ -1,0 +1,187 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { cn } from "../ui/lib/utils";
+import { preparationOutputLabels } from "../../lib/preparation-report";
+import { focusItems, type FocusItem } from "../../lib/report-focus";
+import type { ResearchReport } from "../../lib/research-api";
+
+/* 面试重点 Tab：左列考点、右列详情。考点详情只讲「怎么答」，
+   原文摘录一律放到「相关资料」Tab，这里最多留一个安静的来源链接。 */
+
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
+
+function backgroundLabel(item: FocusItem): { label: string; tone: "ready" | "gap" } {
+  if (item.answerStatus === "has_experience") return { label: "已补充经历", tone: "ready" };
+  if (item.answerStatus === "no_experience") return { label: "暂无相关经历", tone: "gap" };
+  if (item.answerStatus === "unsure") return { label: "暂不确定", tone: "gap" };
+  if (item.answerStatus === "skipped") return { label: "已暂时跳过", tone: "gap" };
+  return item.backgroundStatus === "related_background"
+    ? { label: "有关联经历", tone: "ready" }
+    : { label: "待补充", tone: "gap" };
+}
+
+/* 常见追问默认收起成一行问题，点哪条就在原地展开接话要点。 */
+function FollowupList({ item }: { item: FocusItem }) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (!item.followups.length) return null;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-baseline gap-2">
+        <h3 className="m-0 text-[12px] font-semibold text-[#475569]">常见追问</h3>
+        <span className="text-[12px] text-[#94a3b8]">{item.followups.length} 条 · 点开看怎么接</span>
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {item.followups.map((followup) => {
+          const expanded = open === followup.id;
+          return (
+            <li key={followup.id} className="rounded-lg ring-1 ring-slate-900/[0.07]">
+              <button
+                type="button"
+                aria-expanded={expanded}
+                className={cn(
+                  "flex w-full cursor-pointer items-start gap-2 rounded-lg border-0 bg-transparent px-3 py-2 text-left transition-colors hover:bg-[#f8fafc]",
+                  FOCUS_RING,
+                )}
+                onClick={() => setOpen(expanded ? null : followup.id)}
+              >
+                <ChevronDown
+                  className={cn("mt-0.5 size-3.5 shrink-0 text-[#64748b] transition-transform duration-150", expanded && "rotate-180")}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 text-[13.5px] leading-[1.6] text-[#1e293b]">{followup.question}</span>
+              </button>
+              {expanded ? (
+                <div className="px-3 pb-3 pl-8">
+                  {followup.criteria ? (
+                    <p className="m-0 text-[13px] leading-[1.65] text-[#475569]">
+                      <span className="font-medium text-[#0f172a]">接话要点：</span>
+                      {followup.criteria}
+                    </p>
+                  ) : (
+                    <p className="m-0 text-[13px] leading-[1.65] text-[#64748b]">
+                      这次准备没有给出这条追问的接话要点，按上面的核心答法如实回答即可。
+                    </p>
+                  )}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function FocusDetail({ item, total, onOpenSources }: { item: FocusItem; total: number; onOpenSources: () => void }) {
+  const background = backgroundLabel(item);
+  return (
+    <div className="flex min-h-[380px] flex-col justify-between rounded-[14px] bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.06)] sm:p-7">
+      <div className="space-y-5">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#64748b]">
+            <span className="tabular-nums">第 {String(item.line).padStart(2, "0")} 项</span>
+            <span aria-hidden="true">·</span>
+            <span className={cn("font-medium", background.tone === "ready" ? "text-emerald-700" : "text-amber-700")}>
+              {background.label}
+            </span>
+          </div>
+          <h2 className="m-0 text-[18px] leading-[1.45] font-semibold tracking-[-0.015em] text-[#0f172a]">
+            {item.requirement}
+          </h2>
+          {item.relatedBackground.length ? (
+            <p className="m-0 text-[12.5px] leading-[1.6] text-[#64748b]">
+              关联经历：{item.relatedBackground.map((entry) => entry.title).join("、")}
+            </p>
+          ) : null}
+        </div>
+
+        {item.advice.map((group) => (
+          <div key={group.kind} className="space-y-2">
+            <h3 className="m-0 text-[12px] font-semibold text-[#475569]">{preparationOutputLabels[group.kind]}</h3>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {group.actions.map((action, index) => (
+                <li key={index} className="flex gap-2.5 text-[14px] leading-[1.7] text-[#334155]">
+                  <span className="mt-px shrink-0 text-[12px] leading-[1.9] tabular-nums text-[#94a3b8]" aria-hidden="true">
+                    {index + 1}.
+                  </span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{action}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+
+        <FollowupList key={item.line} item={item} />
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-900/[0.06] pt-4">
+        {item.citationIds.length ? (
+          <button
+            type="button"
+            className={cn("cursor-pointer rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-[12px] text-[#64748b] transition-colors hover:bg-[#f8fafc] hover:text-[#0066ff]", FOCUS_RING)}
+            onClick={onOpenSources}
+          >
+            来源：查看 {item.citationIds.length} 条参考资料
+          </button>
+        ) : (
+          <span className="text-[12px] text-[#94a3b8]">这条要求没有绑定参考资料</span>
+        )}
+        <span className="text-[12px] tabular-nums text-[#94a3b8]">{item.line} / {total}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function ReportFocusView({ report, onOpenSources }: { report: ResearchReport; onOpenSources: () => void }) {
+  const items = useMemo(() => (report.body_json.preparation ? focusItems(report.body_json.preparation) : []), [report]);
+  const [selected, setSelected] = useState(0);
+  if (!items.length) {
+    return (
+      <p className="m-0 rounded-[14px] bg-white px-5 py-[52px] text-center text-[13.5px] text-[#64748b] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.06)]">
+        这份报告没有可练的考点。
+      </p>
+    );
+  }
+  const index = Math.min(selected, items.length - 1);
+  const current = items[index]!;
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12">
+      <nav className="rounded-[14px] bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.06)] md:col-span-4" aria-label="考点列表">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {items.map((item, position) => {
+            const active = position === index;
+            const background = backgroundLabel(item);
+            return (
+              <li key={item.line}>
+                <button
+                  type="button"
+                  aria-current={active ? "true" : undefined}
+                  className={cn(
+                    "w-full cursor-pointer rounded-[10px] border px-3.5 py-3 text-left transition-colors",
+                    active
+                      ? "border-[#0066ff]/15 bg-[#f1f6ff]"
+                      : "border-transparent bg-transparent hover:bg-[#f8fafc]",
+                    FOCUS_RING,
+                  )}
+                  onClick={() => setSelected(position)}
+                >
+                  <span className="mb-1 flex items-center gap-2 text-[11px] tabular-nums text-[#94a3b8]">
+                    {String(item.line).padStart(2, "0")}
+                    <span className={background.tone === "ready" ? "text-emerald-700" : "text-amber-700"}>{background.label}</span>
+                  </span>
+                  <span className="line-clamp-2 text-[13.5px] leading-snug font-semibold text-[#0f172a]">{item.requirement}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <div className="md:col-span-8">
+        <FocusDetail item={current} total={items.length} onOpenSources={onOpenSources} />
+      </div>
+    </div>
+  );
+}

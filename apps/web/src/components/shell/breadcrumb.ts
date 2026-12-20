@@ -34,7 +34,7 @@ const SUBPAGE_RULES: SubpageRule[] = [
   { pattern: /^\/research\/history$/, parent: ROOT_CRUMB, label: "准备记录" },
   { pattern: /^\/research\/new$/, parent: ROOT_CRUMB, label: "开始准备" },
   { pattern: /^\/research\/[^/]+\/plan(\/|$)/, parent: RESEARCH_PARENT, label: "准备方案" },
-  { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESULTS_PARENT, label: "面试报告" },
+  { pattern: /^\/research\/[^/]+\/report(\/|$)/, parent: RESULTS_PARENT, label: "准备报告" },
   { pattern: /^\/research\/[^/]+\/recovery(\/|$)/, parent: RESEARCH_PARENT, label: "中断恢复" },
   { pattern: /^\/research\/[^/]+\/sources(\/|$)/, parent: RESULTS_PARENT, label: "引用资料" },
   { pattern: /^\/research\/[^/]+(\/|$)/, parent: RESEARCH_PARENT, label: "进度" },

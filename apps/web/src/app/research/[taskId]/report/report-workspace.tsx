@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import ExperienceFollowups from "../../../../components/research/experience-followups";
 import { flushSync } from "react-dom";
 import Link from "../../../../components/research/task-history-link";
-import ReportView, { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report-view";
+import { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report-view";
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport, fetchResearchStatus } from "../../../../lib/research-api";
 import type { ResearchStatus } from "../../../../lib/research-api";
+import { fetchTaskCatalog, type CatalogItem } from "../../../../lib/task-catalog";
+import { goalSubject } from "../../../../lib/goal-label";
 import { normalizeTaskId } from "../../../../lib/task-session";
 import Icon from "../../../../components/ui/icon";
 import PageHeader from "../../../../components/ui/page-header";
@@ -17,6 +19,7 @@ import { Badge, Button } from "../../../../components/ui/shadcn";
 import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
 import PreviousReportLink from "../../../../components/research/previous-report-link";
+import ReportDetailShell from "../../../../components/research/report-detail-shell";
 
 const FLOW = "mx-auto grid w-full min-w-0 max-w-[1120px] gap-5 *:min-w-0";
 function failureMessage(error: unknown): string {
@@ -50,6 +53,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [taskStatus, setTaskStatus] = useState<ResearchStatus | null>(null);
   const [busy, setBusy] = useState(true);
+  const [meta, setMeta] = useState<CatalogItem | null>(null);
   const [openClaim, setOpenClaim] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState<"markdown" | "print" | null>(null);
 
@@ -68,6 +72,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const load = useCallback(async (id: string) => {
     setBusy(true);
     setError(null);
+    setMeta(null);
     try {
       setReport(await fetchResearchReport(id));
       setTaskStatus(null);
@@ -79,6 +84,20 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
       setBusy(false);
     }
   }, []);
+
+  /* 岗位名、公司、状态与完成时间不在报告接口里，取自任务列表同一行。
+     读不到就退回报告自己的目标句，不因为它拖垮报告正文。 */
+  useEffect(() => {
+    if (!validId) return;
+    let active = true;
+    void fetchTaskCatalog({ limit: 100 })
+      .then((page) => {
+        if (!active) return;
+        setMeta(page.items.find((item) => item.task_id === validId) ?? null);
+      })
+      .catch(() => { if (active) setMeta(null); });
+    return () => { active = false; };
+  }, [validId]);
 
   useEffect(() => {
     if (!validId) {
@@ -101,6 +120,11 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
 
   const claim = report && openClaim ? report.body_json.claims.find((item) => item.id === openClaim) : null;
   const evidence = report && openClaim ? evidenceForClaim(report, openClaim) : [];
+  const preparation = report?.body_json.preparation;
+  const title = meta?.role_title?.trim() || (report ? goalSubject(report.body_json.goal) : "");
+  const company = meta?.role_company?.trim() || null;
+  const updatedAt = meta?.completed_at ?? meta?.updated_at ?? null;
+  const partial = meta?.status === "partial";
 
   return (
     <div className={FLOW}>
@@ -130,14 +154,47 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         </ErrorNotice>
       ) : null}
 
-      {report && !busy ? <ReportView
-        report={report}
-        taskId={validId}
-        onOpenEvidence={setOpenClaim}
-        onExport={setExportFormat}
-        preparationAction={<ReportPlanAction key={validId} taskId={validId} />}
-        secondaryActions={<PreviousReportLink taskId={validId} report={report} />}
-      /> : null}
+      {report && !busy && preparation ? (
+        <ReportDetailShell
+          report={report}
+          taskId={validId}
+          title={title}
+          company={company}
+          updatedAt={updatedAt}
+          partial={partial}
+          recoveryHref={`/research/${validId}/recovery`}
+          actions={(onImported) => (
+            <>
+              <ReportPlanAction key={validId} taskId={validId} compact onImported={onImported} />
+              <PreviousReportLink taskId={validId} report={report} />
+              <Button variant="secondary" size="sm" type="button" onClick={() => setExportFormat("markdown")}>导出</Button>
+              <Button variant="secondary" size="sm" type="button" onClick={() => setExportFormat("print")}>打印</Button>
+            </>
+          )}
+        />
+      ) : null}
+      {report && !busy && preparation && report.body_json.claims.length ? (
+        <section className="min-w-0 rounded-card bg-paper px-6 py-5" aria-labelledby="report-claims-heading">
+          <h2 id="report-claims-heading" className="m-0 text-17 font-(--weight-section) text-ink">资料与引用</h2>
+          <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+            {report.body_json.claims.map((item, index) => (
+              <li key={item.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span className="min-w-0 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
+                  <span className="mr-2 tabular-nums text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
+                  {item.text}
+                </span>
+                <button
+                  type="button"
+                  className="border-0 bg-none px-0 py-1 text-12 font-semibold text-action-text hover:text-action-hover hover:underline"
+                  onClick={() => setOpenClaim(item.id)}
+                >
+                  查看引用出处（{evidenceForClaim(report, item.id).length}）
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}
 
       <ConfirmDialog

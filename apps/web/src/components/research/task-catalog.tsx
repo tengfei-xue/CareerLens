@@ -7,13 +7,12 @@ import { fetchResultCatalog, fetchTaskCatalog, type CatalogItem } from "../../li
 import { catalogLoadFailure } from "../../lib/catalog-load-error";
 import { remainingGoal } from "../../lib/goal-label";
 import { fetchPreferences, formatPreferenceTime, type DisplayTimezone } from "../../lib/preferences-api";
-import { fetchPreparationDrafts, fetchRoles, latestDraftsByRole, RoleApiError, type PreparationDeliverable,
-  type PreparationDraftGroup, type RoleRecord } from "../../lib/roles-api";
+import { fetchRoles, type PreparationDeliverable, type RoleRecord } from "../../lib/roles-api";
 import {
   parseTaskCatalogFilters, taskCatalogHref, taskHrefWithCatalog, type TaskCatalogFilters,
 } from "../../lib/task-history";
 import { rememberListQuery } from "../../lib/list-return";
-import PageHeader, { Surface, SurfaceHead } from "../ui/page-header";
+import PageHeader, { Surface } from "../ui/page-header";
 import { EmptyState, ErrorNotice, LoadingRegion } from "../ui/states";
 import WorkspaceEmpty from "../ui/workspace-empty";
 import StatusLabel from "../ui/status";
@@ -34,49 +33,6 @@ function GoalLine({ goal, title }: { goal: string; title: string }) {
   const text = remainingGoal(goal, title);
   if (!text) return null;
   return <p className="mt-1 mb-0 text-12 leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">{text}</p>;
-}
-
-export function SavedDrafts({ timezone }: { timezone: DisplayTimezone }) {
-  const [drafts, setDrafts] = useState<PreparationDraftGroup[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(null);
-    void fetchPreparationDrafts()
-      .then((items) => { if (active) setDrafts(latestDraftsByRole(items)); })
-      .catch((cause) => {
-        if (!active) return;
-        setError(cause instanceof RoleApiError && cause.status === 401
-          ? "登录后可找回此账号保存的草案。"
-          : "暂时无法读取已保存的草案。");
-      })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [attempt]);
-
-  if (!loading && !error && !drafts.length) return null;
-  return <Surface labelledBy="drafts-heading" className="min-w-0">
-    <SurfaceHead id="drafts-heading" title="还没开始的准备" />
-    {loading ? <LoadingRegion label="正在读取已保存的草案…" /> : null}
-    {!loading && error ? <ErrorNotice actions={
-      <Button variant="secondary" size="sm" type="button"
-        onClick={() => setAttempt((value) => value + 1)}>重试读取草案</Button>
-    }>{error}</ErrorNotice> : null}
-    {!loading && !error && drafts.length ? <ul className="m-0 list-none p-0">
-      {drafts.map((draft) => <li key={draft.id} className="group flex items-center gap-4 border-b border-line-quiet py-2.5 last:border-b-0">
-        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-          <Link className="min-w-0 truncate text-13 font-(--weight-control) text-ink no-underline group-hover:text-action-hover" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>{draft.role_title}</Link>
-          {draft.count > 1 ? <span className="flex-none text-12 tabular-nums text-ink-muted">{draft.count} 份草稿</span> : null}
-        </div>
-        <time className="flex-none text-12 tabular-nums text-ink-muted">{formatPreferenceTime(draft.created_at, timezone)}</time>
-        <Link className="flex-none text-12 font-(--weight-control) text-action-text no-underline hover:text-action-hover hover:underline" href={`/research/new?draftId=${encodeURIComponent(draft.id)}`}>继续准备</Link>
-      </li>)}
-    </ul> : null}
-  </Surface>;
 }
 
 export default function TaskCatalog({ resultsOnly = false }: { resultsOnly?: boolean }) {

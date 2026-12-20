@@ -156,28 +156,6 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
           )}
         />
       ) : null}
-      {report && !busy && preparation && report.body_json.claims.length ? (
-        <section className="min-w-0 rounded-card bg-paper px-6 py-5" aria-labelledby="report-claims-heading">
-          <h2 id="report-claims-heading" className="m-0 text-17 font-(--weight-section) text-ink">资料与引用</h2>
-          <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
-            {report.body_json.claims.map((item, index) => (
-              <li key={item.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <span className="min-w-0 text-13 leading-[1.65] text-ink-secondary [overflow-wrap:anywhere]">
-                  <span className="mr-2 tabular-nums text-12 text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
-                  {item.text}
-                </span>
-                <button
-                  type="button"
-                  className="border-0 bg-none px-0 py-1 text-12 font-semibold text-action-text hover:text-action-hover hover:underline"
-                  onClick={() => setOpenClaim(item.id)}
-                >
-                  查看引用出处（{evidenceForClaim(report, item.id).length}）
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}
 
       <ConfirmDialog

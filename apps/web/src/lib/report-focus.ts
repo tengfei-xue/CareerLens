@@ -159,6 +159,29 @@ export function importedTitles(items: readonly { source_task_id: string | null; 
   return addedTitles(items.filter((item) => item.source_task_id === taskId).map((item) => item.title));
 }
 
+export async function importedActionKeys(
+  items: readonly { source_task_id: string | null; title: string; focus?: { role_id: string; requirement_sha256: string } }[],
+  rows: readonly ActionRow[],
+  roleId: string | undefined,
+): Promise<ReadonlySet<string>> {
+  const keyed = new Set<string>();
+  if (typeof crypto.subtle === "undefined") {
+    for (const row of rows) {
+      if (items.some((item) => item.source_task_id && item.title === row.scheduleTitle)) keyed.add(row.key);
+    }
+    return keyed;
+  }
+  if (roleId) {
+    for (const row of rows) {
+      const encoded = new TextEncoder().encode(JSON.stringify({ requirement: row.title }));
+      const digest = await crypto.subtle.digest("SHA-256", encoded);
+      const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+      if (items.some((item) => item.focus?.role_id === roleId && item.focus.requirement_sha256 === hash && item.title.startsWith(`${SCHEDULE_LABELS[row.kind]} · `))) keyed.add(row.key);
+    }
+  }
+  return keyed;
+}
+
 export function reportSummary(summary: string | undefined): string {
   if (!summary) return "已按岗位原文逐条对照个人背景。";
   const short = summary.replace(/，未做能力测评.*$/, "");

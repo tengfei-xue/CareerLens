@@ -6,7 +6,7 @@ import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
 import { fetchSchedule, importReportItem } from "../../lib/preparation-schedule-api";
 import { evidenceForClaim } from "../../lib/report-view";
-import { formatReportTime, importedTitles, focusItems } from "../../lib/report-focus";
+import { actionRows, formatReportTime, focusItems, importedActionKeys } from "../../lib/report-focus";
 import { fetchPreferences, type DisplayTimezone } from "../../lib/preferences-api";
 import type { ResearchReport } from "../../lib/research-api";
 import ReportOverviewView from "./report-overview-view";
@@ -46,6 +46,7 @@ export default function ReportDetailShell({
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [toast, setToast] = useState("");
+  const rows = useMemo(() => report.body_json.preparation ? actionRows(report.body_json.preparation) : [], [report]);
 
   useEffect(() => {
     let active = true;
@@ -58,10 +59,10 @@ export default function ReportDetailShell({
   const reloadImported = useCallback(() => {
     let active = true;
     void fetchSchedule()
-      .then((schedule) => { if (active) setImported(importedTitles(schedule.items, taskId)); })
+      .then(async (schedule) => { if (active) setImported(await importedActionKeys(schedule.items, rows, report.role_id)); })
       .catch(() => { if (active) setImported(null); });
     return () => { active = false; };
-  }, [taskId]);
+  }, [report.role_id, rows]);
 
   useEffect(() => reloadImported(), [reloadImported]);
 
@@ -75,7 +76,7 @@ export default function ReportDetailShell({
     try {
       const current = await fetchSchedule();
       const saved = await importReportItem(current.revision, taskId, kind, line);
-      setImported(importedTitles(saved.items, taskId));
+      setImported(await importedActionKeys(saved.items, rows, report.role_id));
       setToast(saved.imported_count === 0 ? "这条建议此前已加入。" : "已加入每日安排。");
     } catch (error) {
       setActionError(readableError(error, "暂时无法加入这条建议，请重试。"));
@@ -83,7 +84,7 @@ export default function ReportDetailShell({
       setAdding(false);
       setPendingAction(null);
     }
-  }, [adding, imported, taskId]);
+  }, [adding, imported, report.role_id, rows, taskId]);
 
   useEffect(() => {
     if (!toast) return;

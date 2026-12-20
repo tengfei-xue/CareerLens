@@ -169,6 +169,7 @@ from cr_core.saved_resources import (
     bind_saved_source,
     create_saved_resource,
     delete_saved_file,
+    delete_saved_resources,
     get_saved_file,
     get_saved_resource,
     list_saved_resources,
@@ -338,6 +339,12 @@ class CreateSavedResource(SaveResource):
     file_content_base64: StrictStr | None = Field(
         default=None, max_length=4 * ((MAX_RESOURCE_FILE_BYTES + 2) // 3) + 100_000
     )
+
+
+class BatchDeleteSavedResources(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    ids: list[UUID] = Field(min_length=1, max_length=100)
+    expected_revision: StrictInt = Field(ge=0, le=100000)
 
 
 class DiscoverLearningResources(BaseModel):
@@ -1954,6 +1961,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         category: Annotated[str | None, Query(max_length=48)] = None,
         tag: Annotated[str | None, Query(max_length=32)] = None,
         kind: Literal["link", "note", "file"] | None = None,
+        source: Literal["manual", "discover", "report"] | None = None,
         sort: Literal["updated_desc", "title_asc", "title_desc"] = "updated_desc",
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
         offset: Annotated[int, Query(ge=0, le=10000)] = 0,
@@ -1967,6 +1975,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             category=category,
             tag=tag,
             kind=kind,
+            source=source,
             sort=sort,
             limit=limit,
             offset=offset,
@@ -2153,6 +2162,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             remove_resource, engine, controlled_identity(request), resource_id, revision
         )
         return Response(status_code=204)
+
+    @app.post("/v1/saved-resources/batch-delete", status_code=200)
+    async def batch_delete_saved_resources(
+        payload: BatchDeleteSavedResources,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        removed = await run_in_threadpool(
+            delete_saved_resources,
+            engine,
+            controlled_identity(request),
+            payload.ids,
+            payload.expected_revision,
+        )
+        return {"removed": removed}
 
     @app.post("/v1/profile/parse-resume")
     async def preview_resume(

@@ -113,7 +113,7 @@ _SECTIONS = {
         FROM preparation_schedules WHERE workspace_id=:workspace AND owner_id=:actor
     """,
     "saved_resources": """
-        SELECT id,revision,title,url,category,note,tags,source_id,source_version_id,
+        SELECT id,revision,title,url,category,note,tags,origin,source_id,source_version_id,
                file_name,file_content_type,file_size,file_sha256,file_deleted_at,
                CASE WHEN file_bytes IS NULL THEN NULL ELSE encode(file_bytes,'base64') END AS file_content_base64,
                created_at,updated_at,removed_at FROM saved_resources

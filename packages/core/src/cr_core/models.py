@@ -887,6 +887,7 @@ class SavedResource(Base):
     file_deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     source_id: Mapped[UUID | None]
     source_version_id: Mapped[UUID | None]
+    origin: Mapped[str] = mapped_column(String(16), server_default="manual")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -930,6 +931,10 @@ class SavedResource(Base):
         CheckConstraint(
             "(source_id IS NULL) = (source_version_id IS NULL)",
             name="ck_saved_resources_source_pair",
+        ),
+        CheckConstraint(
+            "origin IN ('manual','discover','report')",
+            name="ck_saved_resources_origin",
         ),
         CheckConstraint(
             "jsonb_typeof(tags) = 'array' AND jsonb_array_length(tags) <= 8",

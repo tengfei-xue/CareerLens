@@ -10,6 +10,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StrictInt,
+    StrictStr,
     ValidationError,
     field_validator,
     model_validator,
@@ -87,6 +88,7 @@ class SaveResource(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=8)
     source_id: UUID | None = Field(default=None, strict=False)
     source_version_id: UUID | None = Field(default=None, strict=False)
+    origin: StrictStr = Field(default="manual")
 
     @field_validator("title", "category")
     @classmethod
@@ -110,6 +112,13 @@ class SaveResource(BaseModel):
         if any(not tag or len(tag) > 32 for tag in cleaned):
             raise ValueError("tags must contain 1 to 32 characters")
         return list(dict.fromkeys(cleaned))
+
+    @field_validator("origin")
+    @classmethod
+    def clean_origin(cls, value: str) -> str:
+        if value not in {"manual", "discover", "report"}:
+            raise ValueError("origin must be manual, discover or report")
+        return value
 
     @model_validator(mode="after")
     def require_content(self):
@@ -135,10 +144,12 @@ def _view(row: SavedResource) -> dict:
             "tags",
             "source_id",
             "source_version_id",
+            "origin",
             "created_at",
             "updated_at",
         )
     }
+    result["source"] = result.pop("origin")
     result.update(
         file_name=row.file_name,
         file_content_type=row.file_content_type,
@@ -164,6 +175,7 @@ def list_saved_resources(
     query: str = "",
     category: str | None = None,
     kind: str | None = None,
+    source: str | None = None,
     tag: str | None = None,
     sort: str = "updated_desc",
     limit: int = 25,
@@ -173,6 +185,7 @@ def list_saved_resources(
         raise SavedResourceError("saved_resource_filter_invalid")
     if (
         kind not in {None, "link", "note", "file"}
+        or source not in {None, "manual", "discover", "report"}
         or sort not in {"updated_desc", "title_asc", "title_desc"}
         or (category is not None and len(category) > 48)
         or (tag is not None and (not tag.strip() or len(tag.strip()) > 32))
@@ -205,6 +218,8 @@ def list_saved_resources(
                 filters.extend((SavedResource.url.is_(None), SavedResource.file_name.is_(None)))
             else:
                 filters.append(SavedResource.file_name.is_not(None))
+        if source is not None:
+            filters.append(SavedResource.origin == source)
         if tag is not None:
             filters.append(SavedResource.tags.contains([tag.strip()]))
         total = session.scalar(select(func.count()).select_from(SavedResource).where(*filters))
@@ -622,3 +637,35 @@ def remove_resource(
         row.updated_at = func.now()
         row.revision += 1
         session.flush()
+
+
+def delete_saved_resources(
+    engine, identity: WorkspaceContext, resource_ids: list[UUID], expected_revision: int
+) -> int:
+    """Remove several bookmarks in one revision, refusing rows that still hold a file."""
+    if not 1 <= len(resource_ids) <= 100:
+        raise SavedResourceError("saved_resource_filter_invalid")
+    if len(set(resource_ids)) != len(resource_ids):
+        raise SavedResourceError("saved_resource_filter_invalid")
+    with workspace_session(engine, identity) as session:
+        _lock(session, identity)
+        rows = session.scalars(
+            select(SavedResource).where(*_owned(identity), SavedResource.id.in_(resource_ids))
+        ).all()
+        if len(rows) != len(resource_ids):
+            raise SavedResourceError("saved_resource_not_found")
+        for row in rows:
+            if row.removed_at is not None and row.revision == expected_revision + 1:
+                continue
+            if row.removed_at is not None or row.revision != expected_revision:
+                raise SavedResourceError("saved_resource_revision_conflict")
+            if row.file_name is not None and row.file_deleted_at is None:
+                raise SavedResourceError("saved_resource_file_must_be_deleted_first")
+        for row in rows:
+            if row.removed_at is not None and row.revision == expected_revision + 1:
+                continue
+            row.removed_at = func.now()
+            row.updated_at = func.now()
+            row.revision += 1
+        session.flush()
+        return len(rows)

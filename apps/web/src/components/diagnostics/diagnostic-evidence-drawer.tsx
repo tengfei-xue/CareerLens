@@ -127,25 +127,36 @@ export default function DiagnosticEvidenceDrawer({
                       {row.text}
                     </div>
                   </div>
-                  {/* 「背景对应证据」：来源链接放在标题行右侧，不塞进证据文本框里。
-                      后端没给具体原文片段时不渲染灰框，只留标题行与来源链接。 */}
+                  {/* 有原文片段才给「背景对应证据」标题；后端没给片段时只留一行来源链接，
+                      不留一个空标题。 */}
                   {row.evidence || row.sources.length ? (
                     <div className="pl-7">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11.5px] font-semibold tracking-wide text-slate-400">
-                          {row.hit ? "背景对应证据" : "当前差距"}
-                        </span>
-                        {row.sources[0] ? (
-                          <Link
-                            href={sourceHref(row.sourceIds[0])}
-                            title={`来源：${row.sources.join("、")}`}
-                            className="inline-flex max-w-[230px] items-center gap-1 text-[11.5px] font-medium text-[#0066ff] no-underline hover:underline"
-                          >
-                            <Link2 className="size-3 shrink-0" />
-                            <span className="truncate">{row.sources[0]}</span>
-                          </Link>
-                        ) : null}
-                      </div>
+                      {row.evidence ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11.5px] font-semibold tracking-wide text-slate-400">
+                            {row.hit ? "背景对应证据" : "当前差距"}
+                          </span>
+                          {row.sources[0] ? (
+                            <Link
+                              href={sourceHref(row.sourceIds[0])}
+                              title={`来源：${row.sources.join("、")}`}
+                              className="inline-flex max-w-[230px] items-center gap-1 text-[11.5px] font-medium text-[#0066ff] no-underline hover:underline"
+                            >
+                              <Link2 className="size-3 shrink-0" />
+                              <span className="truncate">{row.sources[0]}</span>
+                            </Link>
+                          ) : null}
+                        </div>
+                      ) : row.sources[0] ? (
+                        <Link
+                          href={sourceHref(row.sourceIds[0])}
+                          title={`来源：${row.sources.join("、")}`}
+                          className="inline-flex max-w-[260px] items-center gap-1 text-[11.5px] font-medium text-[#0066ff] no-underline hover:underline"
+                        >
+                          <Link2 className="size-3 shrink-0" />
+                          <span className="truncate">来源：{row.sources[0]}</span>
+                        </Link>
+                      ) : null}
                       {row.evidence ? (
                         <div className="mt-1.5 rounded-xl bg-white p-3.5 text-[13px] leading-relaxed text-slate-700 ring-1 ring-slate-900/[0.07] [overflow-wrap:anywhere]">
                           {row.evidence}

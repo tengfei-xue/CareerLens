@@ -268,6 +268,10 @@ export type RoleRequirement = {
   source_line?: number;
   source_text?: string;
   priority?: "required" | "preferred" | "unspecified";
+  /** 后端尚未返回：这条要求对应的背景原文片段。有值才展示，没有就不渲染这一行。 */
+  evidence_snippet?: string;
+  /** 后端尚未返回：针对这条短板的行动建议。有值才展示，前端不生成替代文案。 */
+  prep_suggestion?: string;
 };
 
 export type RoleProfileComparison = {

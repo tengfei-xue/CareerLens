@@ -7,7 +7,6 @@ import {
   Briefcase,
   Check,
   CheckCircle2,
-  ChevronRight,
   ClockArrowUp,
   Flame,
   Gauge,
@@ -25,7 +24,6 @@ import { cn } from "../ui/lib/utils";
 import { BTN_GHOST, BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
 import { fetchJobIntent, fetchRoles, type JobIntentSuggestion, type RoleRecord } from "../../lib/roles-api";
 import { fetchRoleProfileComparison } from "../../lib/roles-api";
-import { fetchDiagnosticSessions, type DiagnosticSummary } from "../../lib/diagnostic-api";
 import { addScheduleItem, changeScheduleItem, fetchSchedule, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
 import { boardColumnOf, readBoard, type BoardColumn } from "../../lib/role-board-store";
@@ -35,7 +33,6 @@ import {
   diagnosticsKpis,
   dimensionLabel,
   dimensionSummaries,
-  gapActionAdvice,
   nextStepAdvice,
   priorityRoles,
   roleDisplayLabels,
@@ -54,20 +51,6 @@ import DiagnosticToast, { type DiagnosticToastState } from "./diagnostic-toast";
 type Tab = "overview" | "matrix" | "history";
 type Scope = "all" | "关注中" | "准备中" | "已就绪";
 type GapFilter = "all" | "high" | "todo" | "added";
-
-/* 单岗位分析记录的状态文案：这一页只做入口，真正的审阅与执行在 /diagnostics/[sessionId]。 */
-const SESSION_STATE_LABEL: Record<DiagnosticSummary["state"], { label: string; className: string }> = {
-  draft: { label: "待审阅", className: "bg-amber-50 text-amber-700 ring-amber-600/20" },
-  reviewed: { label: "已审阅，待确认", className: "bg-amber-50 text-amber-700 ring-amber-600/20" },
-  confirmed: { label: "已确认，待执行", className: "bg-slate-100 text-slate-600 ring-slate-900/[0.06]" },
-  executed: { label: "分析完成", className: "bg-emerald-50 text-emerald-700 ring-emerald-600/15" },
-};
-
-function sessionActionLabel(state: DiagnosticSummary["state"]): string {
-  if (state === "executed") return "查看结果";
-  if (state === "confirmed") return "继续分析";
-  return "继续审阅";
-}
 
 const SCOPES: Array<{ key: Scope; label: string }> = [
   { key: "all", label: "全部目标" },
@@ -112,10 +95,7 @@ export default function DiagnosticsWorkspace() {
   /* 已加入的短板对应每日安排里的哪一条：取消时按 id 真实移除，而不是只改界面。 */
   const [addedItemIds, setAddedItemIds] = useState<Record<string, string>>({});
   const [busyGapKey, setBusyGapKey] = useState<string | null>(null);
-  const [sessionsOpen, setSessionsOpen] = useState(false);
   const [snapshots, setSnapshots] = useState<DiagnosticSnapshot[]>([]);
-  const [sessions, setSessions] = useState<DiagnosticSummary[] | null>(null);
-  const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [toast, setToast] = useState<DiagnosticToastState | null>(null);
   const [rerunning, setRerunning] = useState(false);
@@ -141,21 +121,6 @@ export default function DiagnosticsWorkspace() {
     })();
     setBoard(readBoard());
     setSnapshots(readSnapshots());
-    return () => { active = false; };
-  }, [reloadToken]);
-
-  /* 单岗位分析记录：真实的 /v1/diagnostics 会话列表，入口不能因为这页重做而消失。 */
-  useEffect(() => {
-    let active = true;
-    setSessionsError(null);
-    void (async () => {
-      try {
-        const list = await retryAfterSessionRace(() => fetchDiagnosticSessions(0));
-        if (active) setSessions(list.items);
-      } catch {
-        if (active) { setSessions([]); setSessionsError("暂时无法读取单岗位分析记录。"); }
-      }
-    })();
     return () => { active = false; };
   }, [reloadToken]);
 
@@ -215,16 +180,6 @@ export default function DiagnosticsWorkspace() {
     return gaps;
   }, [gaps, highRoiGaps, gapFilter, addedGapKeys]);
   const remainingGaps = useMemo(() => gaps.filter((gap) => !addedGapKeys.has(gap.key)).length, [gaps, addedGapKeys]);
-  /* 已排入每日安排的条数按维度聚合，柱状图顶部的「待补 · 已排」随之实时变化。 */
-  const scheduledByDimension = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const gap of gaps) {
-      if (!addedGapKeys.has(gap.key)) continue;
-      counts.set(gap.dimension, (counts.get(gap.dimension) ?? 0) + 1);
-    }
-    return counts;
-  }, [gaps, addedGapKeys]);
-
   /* 矩阵默认对比当前范围内有对照结果的岗位。 */
   useEffect(() => {
     setMatrixRoleIds((current) => {
@@ -600,7 +555,7 @@ export default function DiagnosticsWorkspace() {
                   <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-slate-300" />岗位要求占比</span>
                 </div>
               </div>
-              <DimensionChart summaries={summaries} scheduledByDimension={scheduledByDimension} />
+              <DimensionChart summaries={summaries} />
             </div>
 
             <div className={cn(SURFACE_CARD, "flex flex-col p-5 lg:col-span-5")}>
@@ -711,7 +666,10 @@ export default function DiagnosticsWorkspace() {
                         <span className={cn("text-[13.5px] font-semibold", added ? "text-slate-600" : "text-slate-900")}>{gap.text}</span>
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{gap.dimensionLabel}</span>
                       </div>
-                      <p className="m-0 text-[12.5px] leading-relaxed text-slate-600">{gapActionAdvice(gap.dimension)}</p>
+                      {/* 行动建议只走后端的 prep_suggestion；后端没给就不渲染这一行。 */}
+                      {gap.prepSuggestion ? (
+                        <p className="m-0 text-[12.5px] leading-relaxed text-slate-600">{gap.prepSuggestion}</p>
+                      ) : null}
                       <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11.5px] text-slate-500">
                         <span className="tabular-nums">影响 <strong className="text-slate-800">{gap.roleIds.length}/{scopedRoles.length}</strong> 个岗位：</span>
                         {gap.roleIds.map((roleId) => {
@@ -970,54 +928,6 @@ export default function DiagnosticsWorkspace() {
             </div>
           </div>
 
-          {/* 旧版的单岗位分析记录收成一行折叠条：入口不能消失，但不该抢诊断记录页的主视觉。 */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-1 text-[12.5px] text-slate-500">
-            <button
-              type="button"
-              aria-expanded={sessionsOpen}
-              onClick={() => setSessionsOpen((open) => !open)}
-              className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-slate-500 transition-colors hover:text-slate-800"
-            >
-              <ChevronRight className={cn("size-3.5 transition-transform", sessionsOpen && "rotate-90")} aria-hidden="true" />
-              单岗位分析记录{sessions ? `（${sessions.length}）` : ""}
-            </button>
-            <Link href="/diagnostics/new" className="shrink-0 text-[12px] font-medium text-[#0066ff] no-underline hover:underline">分析新岗位 →</Link>
-          </div>
-          {sessionsOpen ? (
-            <div className={cn(SURFACE_CARD, "overflow-hidden")}>
-              {sessionsError ? (
-                <p className="m-0 px-5 py-6 text-center text-[12.5px] text-amber-700" role="alert">{sessionsError}</p>
-              ) : sessions === null ? (
-                <p className="m-0 px-5 py-6 text-center text-[12.5px] text-slate-400" role="status">正在读取单岗位分析记录…</p>
-              ) : sessions.length ? (
-              <div className="divide-y divide-slate-900/[0.06]">
-                {sessions.map((session) => {
-                  const state = SESSION_STATE_LABEL[session.state];
-                  return (
-                    <Link
-                      key={session.session_id}
-                      href={"/diagnostics/" + encodeURIComponent(session.session_id)}
-                      className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 no-underline transition-colors outline-none hover:bg-slate-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0066ff]"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-[13px] font-semibold text-slate-900">{session.title}</div>
-                        <div className="mt-0.5 text-[11.5px] text-slate-400 tabular-nums">
-                          {[session.company, session.location].filter(Boolean).join(" · ") || "公司未填写"} · {TIME.format(new Date(session.updated_at))}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-3">
-                        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium ring-1", state.className)}>{state.label}</span>
-                        <span className="text-[12px] font-medium text-[#0066ff]">{sessionActionLabel(session.state)} →</span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-              ) : (
-                <p className="m-0 px-5 py-6 text-center text-[12.5px] text-slate-400">还没有单岗位分析记录</p>
-              )}
-            </div>
-          ) : null}
         </section>
       )}
 

@@ -184,8 +184,6 @@ export type DimensionSummary = {
   /** 有多少比例的目标岗位要求这个维度。 */
   demand: number | null;
   requirementCount: number;
-  /** 命中要求条数；与 requirementCount 相减就是这个维度还没对上的条数。 */
-  hits: number;
   roleCount: number;
 };
 
@@ -209,10 +207,31 @@ export function dimensionSummaries(roles: readonly RoleDiagnostic[]): DimensionS
       coverage: requirementCount ? Math.round((hits / requirementCount) * 100) : null,
       demand: withComparison.length ? Math.round((roleCount / withComparison.length) * 100) : null,
       requirementCount,
-      hits,
       roleCount,
     };
   }).filter((summary) => summary.requirementCount > 0);
+}
+
+/* 后端将来会直接返回标准化维度；接口位先留好，后端给就原样用，不给才走下面的前端聚合。 */
+export type BackendDimension = {
+  id: string;
+  label: string;
+  short?: string;
+  my_score: number;
+  avg_requirement: number;
+};
+
+export function backendDimensionSummaries(dimensions: readonly BackendDimension[] | null | undefined): DimensionSummary[] | null {
+  if (!dimensions?.length) return null;
+  return dimensions.map((item) => ({
+    dimension: (DIMENSION_BY_ID.has(item.id as DimensionId) ? item.id : "other") as DimensionId,
+    label: item.label,
+    short: item.short ?? item.label,
+    coverage: item.my_score,
+    demand: item.avg_requirement,
+    requirementCount: 0,
+    roleCount: 0,
+  }));
 }
 
 export type DiagnosticGap = {
@@ -225,6 +244,8 @@ export type DiagnosticGap = {
   roleTitles: string[];
   rowKeys: string[];
   priority: "high" | "medium";
+  /** 后端给这条短板的单条行动建议；没有就不渲染，前端不生成替代文案。 */
+  prepSuggestion?: string;
 };
 
 export function gapKeyOf(text: string): string {
@@ -260,6 +281,7 @@ export function diagnosticGaps(roles: readonly RoleDiagnostic[]): DiagnosticGap[
           roleTitles: [role.title],
           rowKeys: [row.key],
           priority: "medium",
+          ...(row.prepSuggestion ? { prepSuggestion: row.prepSuggestion } : {}),
         });
       }
     }
@@ -337,24 +359,10 @@ export function nextStepAdvice(topGap: DiagnosticGap | null): string {
   return `优先补「${topGap.dimensionLabel}」下的这条要求，它同时影响 ${roles} 个目标岗位。`;
 }
 
-/* 短板下方的一句行动建议：按维度给固定模板，不编造项目名、工具或数字。 */
-const GAP_ACTION_BY_DIMENSION: Record<DimensionId, string> = {
-  ai: "整理 1 段 AI / Agent 实践，按「背景 → 方案 → 结果」准备 2 分钟陈述与 1 个追问。",
-  mq: "补一段消息队列实践：讲清选型、可靠性投递与幂等消费，再准备 1 个追问话术。",
-  db: "复盘 1 次数据库或缓存优化，写清索引 / 缓存策略与可量化的前后对比。",
-  dist: "补 1 段并发或分布式实践记录，突出限流、容错与压测数据。",
-  sys: "准备 1 个系统设计或线上排查案例，讲清定位过程、验证方式与最终结论。",
-  backend: "用现有项目复盘语言与框架细节，按「用法 → 原理 → 取舍」准备追问。",
-  other: "把这条要求拆成 2 个可讲的具体例子，补充到我的背景后重新诊断。",
-};
-
-export function gapActionAdvice(dimension: DimensionId): string {
-  return GAP_ACTION_BY_DIMENSION[dimension];
-}
-
 /* 矩阵里的岗位标签：同一家公司有多个岗位时追加区分词，否则表头会出现几个一模一样的公司名。 */
 function titleTokens(title: string): string[] {
-  return title.split(/[\s\-—–/（）()、,，]+/).map((token) => token.trim()).filter(Boolean);
+  /* 只按空白与括号切分：`C++/Java`、`AI/Agent` 里的斜杠是岗位名的一部分，不能当分隔符吃掉。 */
+  return title.split(/[\s（）()、,，]+/).map((token) => token.trim()).filter(Boolean);
 }
 
 /* 岗位名里的通用词对区分没有帮助：去掉后剩下的才是这份岗位的差异。 */

@@ -16,6 +16,8 @@ export type RoleMatchRow = {
   sourceIds: string[];
   /** 背景里的具体原文片段；后端没给就不渲染这一行，不拿通用套话顶替。 */
   evidence: string | null;
+  /** 后端给这条要求的单条行动建议；没有就不渲染，前端不生成替代文案。 */
+  prepSuggestion?: string;
 };
 
 export type ComparisonState = "loading" | "ready" | "failed" | "unavailable";
@@ -127,9 +129,9 @@ export function matchRows(requirements: readonly RoleRequirement[], keyPrefix: s
     }
     /* 证据只取后端给出的背景原文片段：没有就留空，页面不渲染这一行。
        「经历有对应」「个人背景暂无提及」这类判断句不是证据，不能拿来充数。 */
-    const excerpt = item.profile_entries
+    const excerpt = (item.evidence_snippet?.trim() || item.profile_entries
       .map((entry) => entry.excerpt?.trim() ?? "")
-      .find((value) => value.length > 0) ?? null;
+      .find((value) => value.length > 0)) ?? null;
     return {
       key: `${keyPrefix}:${item.line}`,
       line: item.line,
@@ -138,6 +140,8 @@ export function matchRows(requirements: readonly RoleRequirement[], keyPrefix: s
       sources,
       sourceIds,
       evidence: excerpt,
+      /* 后端给的单条行动建议；没有就是 undefined，页面不生成替代文案。 */
+      prepSuggestion: item.prep_suggestion?.trim() || undefined,
     };
   });
 }

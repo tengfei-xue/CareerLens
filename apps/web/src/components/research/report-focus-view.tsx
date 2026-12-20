@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_PRIMARY } from "../ui/saas-surface";
-import { preparationOutputLabels } from "../../lib/preparation-report";
 import { focusItems, type FocusItem } from "../../lib/report-focus";
 import type { ResearchReport } from "../../lib/research-api";
 
@@ -24,7 +23,7 @@ function backgroundLabel(item: FocusItem): { label: string; tone: "ready" | "gap
     : { label: "待补充", tone: "gap" };
 }
 
-/* 常见追问默认收起成一行问题，点哪条就在原地展开接话要点。 */
+/* 常见追问默认收起成一行问题，有检验标准时再按需展开。 */
 function FollowupList({ item }: { item: FocusItem }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!item.followups.length) return null;
@@ -32,7 +31,7 @@ function FollowupList({ item }: { item: FocusItem }) {
     <div className="space-y-2">
       <div className="flex items-baseline gap-2">
         <h3 className="m-0 text-[12px] font-semibold text-[#475569]">常见追问</h3>
-        <span className="text-[12px] text-[#94a3b8]">{item.followups.length} 条 · 点开看怎么接</span>
+        <span className="text-[12px] text-[#94a3b8]">{item.followups.length} 条 · 点开看检验标准</span>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {item.followups.map((followup) => {
@@ -58,14 +57,10 @@ function FollowupList({ item }: { item: FocusItem }) {
                 <div className="px-3 pb-3 pl-8">
                   {followup.criteria ? (
                     <p className="m-0 text-[13px] leading-[1.65] text-[#475569]">
-                      <span className="font-medium text-[#0f172a]">接话要点：</span>
+                      <span className="font-medium text-[#0f172a]">检验标准：</span>
                       {followup.criteria}
                     </p>
-                  ) : (
-                    <p className="m-0 text-[13px] leading-[1.65] text-[#64748b]">
-                      这次准备没有给出这条追问的接话要点，按上面的核心答法如实回答即可。
-                    </p>
-                  )}
+                  ) : null}
                 </div>
               ) : null}
             </li>
@@ -109,7 +104,7 @@ function FocusDetail({
 
         {item.advice.map((group) => (
           <div key={group.kind} className="space-y-2">
-            <h3 className="m-0 text-[12px] font-semibold text-[#475569]">{preparationOutputLabels[group.kind]}</h3>
+            <h3 className="m-0 text-[12px] font-semibold text-[#475569]">练习要点</h3>
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {group.actions.map((action, index) => (
                 <li key={index} className="flex gap-2.5 text-[14px] leading-[1.7] text-[#334155]">
@@ -146,19 +141,15 @@ function FocusDetail({
             下一项
           </button>
         </div>
-        <div className="mt-4">
         {item.citationIds.length ? (
           <button
             type="button"
-            className={cn("cursor-pointer rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-[12px] text-[#64748b] transition-colors hover:bg-[#f8fafc] hover:text-[#0066ff]", FOCUS_RING)}
+            className={cn("mt-4 cursor-pointer rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-[12px] text-[#64748b] transition-colors hover:bg-[#f8fafc] hover:text-[#0066ff]", FOCUS_RING)}
             onClick={onOpenSources}
           >
             来源：查看 {item.citationIds.length} 条参考资料
           </button>
-        ) : (
-          <span className="text-[12px] text-[#94a3b8]">这条要求没有绑定参考资料</span>
-        )}
-        </div>
+        ) : null}
       </div>
     </div>
   );
@@ -189,7 +180,7 @@ export default function ReportFocusView({ report, onOpenSources }: { report: Res
                   type="button"
                   aria-current={active ? "true" : undefined}
                   className={cn(
-                    "w-full cursor-pointer rounded-[10px] border px-3.5 py-3 text-left transition-colors",
+                    "w-full cursor-pointer rounded-[10px] border px-3 py-2.5 text-left transition-colors",
                     active
                       ? "border-[#0066ff]/15 bg-[#f1f6ff]"
                       : "border-transparent bg-transparent hover:bg-[#f8fafc]",
@@ -208,7 +199,7 @@ export default function ReportFocusView({ report, onOpenSources }: { report: Res
           })}
         </ul>
       </nav>
-      <div className="md:col-span-8">
+      <div className="self-start md:sticky md:top-6 md:col-span-8">
         <FocusDetail
           item={current}
           total={items.length}

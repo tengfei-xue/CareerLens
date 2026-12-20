@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowRight, Check } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
-import { actionRows, focusItems } from "../../lib/report-focus";
+import { actionRows, focusItems, reportSummary } from "../../lib/report-focus";
 import type { PreparationOutputKind } from "../../lib/preparation-report";
 import type { ResearchReport } from "../../lib/research-api";
 
@@ -14,25 +15,26 @@ export default function ReportOverviewView({
   report,
   imported,
   adding,
-  onAddAll,
+  pendingAction,
   onAdd,
   actionError,
   onOpenFocus,
 }: {
   report: ResearchReport;
-  imported: ReadonlySet<string>;
+  imported: ReadonlySet<string> | null;
   adding: boolean;
-  onAddAll: () => void;
+  pendingAction: string | null;
   onAdd: (kind: PreparationOutputKind, line: number) => void;
   actionError: string;
   onOpenFocus: () => void;
 }) {
   const preparation = report.body_json.preparation;
+  const [expandedActions, setExpandedActions] = useState(false);
   if (!preparation) return null;
   const summary = report.overview;
   const rows = actionRows(preparation);
   const items = focusItems(preparation);
-  const pendingCount = rows.filter((row) => !imported.has(row.title)).length;
+  const visibleActions = expandedActions ? rows : rows.slice(0, 6);
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
@@ -43,13 +45,13 @@ export default function ReportOverviewView({
             {summary?.verdict ?? `${focusItems(preparation).length} 项岗位要求`}
           </h2>
           <p className="m-0 text-[14px] leading-[1.7] text-[#475569]">
-            {summary?.summary ?? "已按岗位原文逐条对照个人背景。"}
+            {reportSummary(summary?.summary)}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 border-t border-slate-900/[0.06] pt-5 sm:grid-cols-2">
-          <RequirementColumn title="你的优势" tone="ready" items={summary?.strengths ?? []} empty="这份报告没有能对上背景的要求。" />
+        <div className="space-y-5 border-t border-slate-900/[0.06] pt-5">
           <RequirementColumn title="需要多准备" tone="gap" items={summary?.risks ?? []} empty="每条要求都能在背景里找到对应经历。" />
+          <RequirementColumn title="你的优势" tone="ready" items={summary?.strengths ?? []} empty="暂无相关经历。" defaultVisible={3} />
         </div>
 
         <div className="border-t border-slate-900/[0.06] pt-4">
@@ -67,20 +69,14 @@ export default function ReportOverviewView({
       <section className={cn(SURFACE_CARD, "flex min-w-0 flex-col p-6 lg:col-span-5")} aria-labelledby="overview-actions-title">
         <div className="flex items-center justify-between gap-2 border-b border-slate-900/[0.06] pb-4">
           <h2 id="overview-actions-title" className="m-0 text-[14px] font-semibold text-[#0f172a]">建议行动</h2>
-          <button
-            type="button"
-            disabled={adding || pendingCount === 0}
-            className={cn("cursor-pointer rounded-[6px] border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium whitespace-nowrap text-[#0066ff] transition-colors hover:underline disabled:cursor-not-allowed disabled:text-[#94a3b8] disabled:hover:no-underline", FOCUS_RING)}
-            onClick={onAddAll}
-          >
-            {adding ? "正在加入…" : pendingCount === 0 ? "全部已加入" : "全部加入"}
-          </button>
+          <span className="text-[12px] tabular-nums text-[#94a3b8]">{rows.length} 项</span>
         </div>
         {actionError ? <p role="alert" className="m-0 pt-3 text-[12px] leading-relaxed text-red-600">{actionError}</p> : null}
         {rows.length ? (
           <div className="min-w-0 flex-1 divide-y divide-slate-900/[0.05]">
-            {rows.map((row) => {
-              const added = imported.has(row.title);
+            {visibleActions.map((row) => {
+              const added = imported?.has(row.scheduleTitle) ?? false;
+              const pending = pendingAction === row.key;
               return (
                 <div key={row.key} className="flex min-w-0 items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
@@ -88,12 +84,12 @@ export default function ReportOverviewView({
                     <p className="m-0 mt-0.5 text-[12px] text-[#94a3b8]">30 分钟 · {row.actionCount} 条练习要点</p>
                   </div>
                   {added ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium whitespace-nowrap text-emerald-700">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium whitespace-nowrap text-slate-400">
                       <Check className="size-3.5" aria-hidden="true" />
                       已加入
                     </span>
                   ) : (
-                    <button type="button" disabled={adding} onClick={() => onAdd(row.kind, row.line)} className={cn("shrink-0 cursor-pointer border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium whitespace-nowrap text-[#0066ff] hover:underline disabled:cursor-not-allowed disabled:text-[#94a3b8]", FOCUS_RING)}>加入</button>
+                    <button type="button" disabled={adding || imported === null} title={imported === null ? "正在核对每日安排" : undefined} onClick={() => onAdd(row.kind, row.line)} className={cn("shrink-0 cursor-pointer border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium whitespace-nowrap text-[#0066ff] hover:underline disabled:cursor-not-allowed disabled:text-[#94a3b8]", FOCUS_RING)}>{pending ? "加入中…" : "加入"}</button>
                   )}
                 </div>
               );
@@ -102,6 +98,7 @@ export default function ReportOverviewView({
         ) : (
           <p className="m-0 flex-1 py-6 text-[13px] text-[#64748b]">这份报告没有可加入每日安排的建议。</p>
         )}
+        {rows.length > 6 ? <ExpandButton expanded={expandedActions} onClick={() => setExpandedActions((value) => !value)} label={`展开其余 ${rows.length - 6} 项`} /> : null}
       </section>
     </div>
   );
@@ -110,13 +107,16 @@ export default function ReportOverviewView({
 /* 优势与待准备两栏都列岗位要求原文：这是接口真正给出的内容，
    用户能直接对着它判断自己缺哪一块，比一句笼统评价有用。 */
 function RequirementColumn({
-  title, tone, items, empty,
+  title, tone, items, empty, defaultVisible = items.length,
 }: {
   title: string;
   tone: "ready" | "gap";
   items: string[];
   empty: string;
+  defaultVisible?: number;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? items : items.slice(0, defaultVisible);
   return (
     <div className="min-w-0 space-y-2">
       <h3 className="m-0 flex items-center gap-2 text-[12px] font-semibold text-[#0f172a]">
@@ -125,10 +125,10 @@ function RequirementColumn({
         <span className="font-normal tabular-nums text-[#94a3b8]">{items.length}</span>
       </h3>
       {items.length ? (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {items.map((item, index) => (
-            <li key={`${index}-${item}`} className="flex gap-2 text-[13.5px] leading-[1.55] text-[#475569]">
-              <span className="shrink-0 tabular-nums text-[#94a3b8]">{String(index + 1).padStart(2, "0")}</span>
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {visible.map((item, index) => (
+            <li key={`${index}-${item}`} className="flex gap-2.5 text-[13.5px] leading-[1.65] text-[#475569]">
+              <span className="mt-[9px] size-1 shrink-0 rounded-full bg-slate-300" aria-hidden="true" />
               <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
             </li>
           ))}
@@ -136,6 +136,11 @@ function RequirementColumn({
       ) : (
         <p className="m-0 text-[13.5px] leading-[1.6] text-[#94a3b8]">{empty}</p>
       )}
+      {items.length > defaultVisible ? <ExpandButton expanded={expanded} onClick={() => setExpanded((value) => !value)} label={`展开其余 ${items.length - defaultVisible} 项`} /> : null}
     </div>
   );
+}
+
+function ExpandButton({ expanded, onClick, label }: { expanded: boolean; onClick: () => void; label: string }) {
+  return <button type="button" aria-expanded={expanded} onClick={onClick} className={cn("mt-3 flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[12.5px] font-medium text-[#64748b] hover:text-[#0066ff]", FOCUS_RING)}>{expanded ? "收起" : label}<ChevronDown className={cn("size-3.5 transition-transform", expanded && "rotate-180")} aria-hidden="true" /></button>;
 }

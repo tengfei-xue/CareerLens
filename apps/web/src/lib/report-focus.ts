@@ -130,6 +130,7 @@ export type ActionRow = {
   key: string;
   kind: PreparationOutputKind;
   line: number;
+  scheduleTitle: string;
   title: string;
   instructions: string;
   actionCount: number;
@@ -140,7 +141,8 @@ export function actionRows(preparation: PreparationReport): ActionRow[] {
     key: `${section.kind}:${item.requirement_line}`,
     kind: section.kind,
     line: item.requirement_line,
-    title: `${SCHEDULE_LABELS[section.kind]} · ${item.requirement}`.slice(0, 240),
+    scheduleTitle: `${SCHEDULE_LABELS[section.kind]} · ${item.requirement}`.slice(0, 240),
+    title: item.requirement,
     instructions: item.actions.join("\n"),
     actionCount: item.actions.length,
   })));
@@ -155,6 +157,12 @@ export function addedTitles(titles: readonly string[]): ReadonlySet<string> {
    别的报告同名的建议不算「已经加过」。 */
 export function importedTitles(items: readonly { source_task_id: string | null; title: string }[], taskId: string): ReadonlySet<string> {
   return addedTitles(items.filter((item) => item.source_task_id === taskId).map((item) => item.title));
+}
+
+export function reportSummary(summary: string | undefined): string {
+  if (!summary) return "已按岗位原文逐条对照个人背景。";
+  const short = summary.replace(/，未做能力测评.*$/, "");
+  return /[。！？]$/.test(short) ? short : `${short}。`;
 }
 
 /* 全列统一 YYYY-MM-DD HH:mm，与准备记录、我的报告保持同一种写法。 */

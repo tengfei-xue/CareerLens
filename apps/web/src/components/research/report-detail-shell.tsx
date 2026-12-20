@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check } from "lucide-react";
 import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
-import { fetchSchedule, importReportItem, importReportSchedule } from "../../lib/preparation-schedule-api";
+import { fetchSchedule, importReportItem } from "../../lib/preparation-schedule-api";
 import { evidenceForClaim } from "../../lib/report-view";
 import { formatReportTime, importedTitles, focusItems } from "../../lib/report-focus";
 import { fetchPreferences, type DisplayTimezone } from "../../lib/preferences-api";
@@ -40,9 +41,11 @@ export default function ReportDetailShell({
 }: ReportDetailShellProps) {
   const [tab, setTab] = useState<Tab>("overview");
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
-  const [imported, setImported] = useState<ReadonlySet<string>>(() => new Set());
+  const [imported, setImported] = useState<ReadonlySet<string> | null>(null);
   const [adding, setAdding] = useState(false);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
+  const [toast, setToast] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -56,43 +59,37 @@ export default function ReportDetailShell({
     let active = true;
     void fetchSchedule()
       .then((schedule) => { if (active) setImported(importedTitles(schedule.items, taskId)); })
-      .catch(() => { if (active) setImported(new Set()); });
+      .catch(() => { if (active) setImported(null); });
     return () => { active = false; };
   }, [taskId]);
 
   useEffect(() => reloadImported(), [reloadImported]);
 
-  /* 页头「加入每日安排」和概览的「全部加入」是同一个接口；
-     概览里那个按钮也走它，成功后两边状态一起刷新。 */
-  const addAll = useCallback(async () => {
-    if (adding) return;
-    setAdding(true);
-    setActionError("");
-    try {
-      const current = await fetchSchedule();
-      await importReportSchedule(current.revision, taskId);
-    } catch (error) {
-      setActionError(readableError(error, "暂时无法加入每日安排，请重试。"));
-    } finally {
-      setAdding(false);
-      reloadImported();
-    }
-  }, [adding, reloadImported, taskId]);
-
   const addOne = useCallback(async (kind: PreparationOutputKind, line: number) => {
-    if (adding) return;
+    const key = `${kind}:${line}`;
+    if (adding || imported === null) return;
     setAdding(true);
+    setPendingAction(key);
     setActionError("");
+    setToast("");
     try {
       const current = await fetchSchedule();
-      await importReportItem(current.revision, taskId, kind, line);
+      const saved = await importReportItem(current.revision, taskId, kind, line);
+      setImported(importedTitles(saved.items, taskId));
+      setToast(saved.imported_count === 0 ? "这条建议此前已加入。" : "已加入每日安排。");
     } catch (error) {
       setActionError(readableError(error, "暂时无法加入这条建议，请重试。"));
     } finally {
       setAdding(false);
-      reloadImported();
+      setPendingAction(null);
     }
-  }, [adding, reloadImported, taskId]);
+  }, [adding, imported, taskId]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const focusCount = useMemo(
     () => (report.body_json.preparation ? focusItems(report.body_json.preparation).length : 0),
@@ -106,7 +103,7 @@ export default function ReportDetailShell({
   const tabs: { id: Tab; label: string; count: number | null }[] = [
     { id: "overview", label: "概览", count: null },
     { id: "focus", label: "面试重点", count: focusCount },
-    { id: "sources", label: "相关资料", count: sourceCount },
+    ...(sourceCount ? [{ id: "sources" as const, label: "相关资料", count: sourceCount }] : []),
   ];
 
   return (
@@ -179,7 +176,7 @@ export default function ReportDetailShell({
             report={report}
             imported={imported}
             adding={adding}
-            onAddAll={() => void addAll()}
+            pendingAction={pendingAction}
             onAdd={(kind, line) => void addOne(kind, line)}
             actionError={actionError}
             onOpenFocus={() => setTab("focus")}
@@ -190,6 +187,7 @@ export default function ReportDetailShell({
         ) : null}
         {tab === "sources" ? <ReportSourcesView report={report} /> : null}
       </div>
+      {toast ? <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-[90] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl"><Check className="size-4 text-emerald-400" aria-hidden="true" />{toast}</div> : null}
     </div>
   );
 }

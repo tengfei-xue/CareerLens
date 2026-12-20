@@ -9,8 +9,6 @@ export type SavedResource = {
   file_name: string | null; file_content_type: string | null; file_size: number | null;
   file_sha256: string | null; file_deleted_at: string | null; file_available: boolean;
   created_at: string; updated_at: string;
-  /* 来源枚举。后端目前不返回：没有它时前端只提供能由现有字段证明的筛选，
-     不猜测「手动添加 / 发现收藏」之分。 */
   source?: SavedResourceSource;
 };
 export type SavedResourceSource = "manual" | "discover" | "report";
@@ -18,10 +16,10 @@ export type SavedFilePreview = { schema_version: "saved-resource-file-preview-v1
   file_size: number; file_sha256: string; preview_text: string; preview_truncated: boolean };
 export type SaveResourceInput = Omit<SavedResource,
   "id" | "revision" | "created_at" | "updated_at" | "file_name" | "file_content_type" |
-  "file_size" | "file_sha256" | "file_deleted_at" | "file_available"> & { expected_revision: number };
+  "file_size" | "file_sha256" | "file_deleted_at" | "file_available" | "source"> & { expected_revision: number };
 export type ResourcePage = { items: SavedResource[]; total: number; limit: number; offset: number; categories: Array<{ name: string; count: number }> };
 export type ResourceSort = "updated_desc" | "title_asc" | "title_desc";
-export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; sort?: ResourceSort; offset?: number; limit?: number };
+export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; source?: SavedResourceSource; sort?: ResourceSort; offset?: number; limit?: number };
 
 /* 什么都没改就点「保存资料」原来会真的发一次写请求，并提示「资料已保存至我的收藏」。
    用户没改任何东西却被告知保存成功，误以为刚才的输入已经生效。
@@ -109,6 +107,7 @@ export async function fetchSavedResources(filters: ResourceFilters = {}): Promis
   if (filters.query?.trim()) params.set("q", filters.query.trim());
   if (filters.category !== undefined) params.set("category", filters.category);
   if (filters.kind) params.set("kind", filters.kind);
+  if (filters.source) params.set("source", filters.source);
   if (filters.tag?.trim()) params.set("tag", filters.tag.trim());
   if (filters.sort) params.set("sort", filters.sort);
   const data = object(await (await request("/v1/saved-resources?" + params)).json());
@@ -207,6 +206,31 @@ export async function downloadSavedResourceFile(id: string): Promise<{ blob: Blo
 export async function removeResource(id: string, revision: number): Promise<void> {
   if (!UUID.test(id) || !integer(revision, 1, 100000)) throw new Error("收藏版本无效");
   await request("/v1/saved-resources/" + id + "?revision=" + revision, { method: "DELETE" });
+}
+
+export async function createResource(id: string, input: SaveResourceInput, file?: File): Promise<SavedResource> {
+  if (!UUID.test(id)) throw new Error("收藏编号无效");
+  const attachment = file ? {
+    file_name: file.name,
+    file_content_type: { pdf: "application/pdf", txt: "text/plain", md: "text/markdown" }[savedFileFormat(file)],
+    file_content_base64: (await savedFileBody(file)).content_base64,
+  } : {};
+  return resource(await (await request("/v1/saved-resources", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...input, resource_id: id, ...attachment }),
+    signal: file ? AbortSignal.timeout(25000) : undefined,
+  })).json());
+}
+
+export async function removeResources(ids: string[], expectedRevision: number): Promise<number> {
+  if (!ids.length || ids.length > 100 || new Set(ids).size !== ids.length || !ids.every((id) => UUID.test(id)) || !integer(expectedRevision, 0, 100000)) throw new Error("收藏删除参数无效");
+  const response = await request("/v1/saved-resources/batch-delete", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids, expected_revision: expectedRevision }),
+  });
+  const data = object(await response.json());
+  if (!integer(data.deleted, 0, ids.length)) throw new Error("收藏删除结果无法识别");
+  return data.deleted;
 }
 
 export function resourceErrorMessage(cause: unknown): string {

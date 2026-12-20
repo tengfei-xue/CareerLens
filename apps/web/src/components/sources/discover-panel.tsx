@@ -5,7 +5,7 @@ import { ExternalLink, RefreshCw, Search } from "lucide-react";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import {
   discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, fetchLearningPreview,
-  learningErrorMessage, learningResultsMatchContext, LearningApiError, setLearningResourceDismissed,
+  learningErrorMessage, learningResultsMatchContext, LearningApiError, refreshLearningResources, setLearningResourceDismissed,
   type AutomaticLearningResponse, type LearningContext, type LearningPagination, type LearningPreview, type LearningResults,
 } from "../../lib/learning-resources-api";
 import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
@@ -200,26 +200,33 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
   const pagination: LearningPagination | undefined = scopedSets.length === 1 ? scopedSets[0]!.result.pagination : undefined;
   const singleSelection = Boolean(roleId && topic && contexts[roleId]);
 
-  /* 「刷新」：选定具体岗位与方向时调用真实的重新查找接口；其余情况只重新读取
-     当前筛选范围内的结果，不假装做过一次新的检索。 */
+  /* 翻页读取当前岗位与方向的已存结果；刷新调用真实重新查找接口。
+     后端刷新针对账户当前目标岗位，界面据此同步岗位与方向，避免展示与检索范围不一致。 */
   async function refresh(page?: number) {
     if (busy.current) return;
-    if (!singleSelection) {
-      setReload((value) => value + 1);
-      showToast("已重新读取资料列表；选择具体岗位与方向后可重新查找最新公开资料");
-      return;
-    }
     busy.current = true; setSearching(true);
-    const role = (roles ?? []).find((item) => item.id === roleId);
-    if (!role) { busy.current = false; setSearching(false); return; }
     try {
-      /* 只有后端已经返回过分页元数据时才带 page：现有接口对请求体是严格校验，
-         多带一个字段会被拒绝。没拿到元数据之前请求体保持 { role_id, topic }。 */
-      const result = await discoverLearningResources(role.id, topic, undefined, pagination ? page : undefined);
-      setFresh((current) => ({ ...current, [`${role.id}|${topic}`]: { role, result } }));
-      showToast("已重新查找最新公开资料");
+      if (page !== undefined) {
+        if (!singleSelection) throw new Error("请选择具体岗位与方向后翻页。");
+        const role = (roles ?? []).find((item) => item.id === roleId);
+        if (!role) throw new Error("目标岗位不可读取，请重新选择。");
+        const result = await discoverLearningResources(role.id, topic, undefined, page);
+        setFresh((current) => ({ ...current, [`${role.id}|${topic}`]: { role, result } }));
+      } else {
+        const response = await refreshLearningResources(undefined, 1);
+        setAutomatic(response);
+        if (response.result) {
+          const role = (roles ?? []).find((item) => item.id === response.result?.role_id);
+          if (role) setFresh((current) => ({ ...current, [`${role.id}|${response.result?.topic}`]: { role, result: response.result! } }));
+          setRoleId(response.result.role_id);
+          setTopic(response.result.topic);
+          showToast("已重新查找最新公开资料");
+        } else {
+          showToast(response.status === "unavailable" ? "暂时没有查找到新资料，请稍后重试。" : "当前尚未启用公开资料检索。");
+        }
+      }
     } catch (cause) {
-      showToast(learningErrorMessage(cause));
+      showToast(cause instanceof Error && !(cause instanceof LearningApiError) ? cause.message : learningErrorMessage(cause));
     } finally { busy.current = false; setSearching(false); }
   }
 
@@ -346,7 +353,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
             className={cn(BTN_SECONDARY_SM, "h-8")}
             disabled={searching || loading}
             onClick={() => void refresh()}
-            title={singleSelection ? "按当前岗位与方向重新查找最新公开资料" : "重新读取当前筛选范围内的资料"}
+            title="按当前目标岗位重新查找最新公开资料"
           >
             <RefreshCw className={cn("size-3.5", searching && "animate-spin")} aria-hidden="true" />
             {searching ? "正在查找…" : "刷新"}

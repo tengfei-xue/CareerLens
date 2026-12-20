@@ -15,9 +15,7 @@ export type LearningContext = {
   topic_reasons?: Record<string, LearningTopicReason>;
 };
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
-export type LearningPreview = { markdown: string; sourceUrl: string };
-/* 服务端分页元数据。后端目前不返回这组字段：没有它时前端不渲染页码条，也绝不
-   在本地切分页。等后端补上 page / page_size / total / total_pages 后这里直接可用。 */
+export type LearningPreview = { markdown: string; sourceUrl: string; contentKind: "original_readme" };
 export type LearningPagination = { page: number; page_size: number; total: number; total_pages: number };
 export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons" | "recent_results"> & {
   topic: string; checked_at: string; incomplete: boolean; items: LearningResource[]; pagination?: LearningPagination;
@@ -127,8 +125,7 @@ function parseResults(value: unknown, roleId: string): LearningResults {
     topic: row.topic, checked_at: row.checked_at, incomplete: row.incomplete, items, ...(pagination ? { pagination } : {}) };
 }
 
-/* page 只在服务端已经返回过分页元数据时才会被调用方传入；后端当前不接受这个参数，
-   所以没拿到分页元数据之前请求体保持 { role_id, topic } 不变。 */
+/* 页码与每页数量都由服务端处理；不传 page 时沿用接口默认首页。 */
 export async function discoverLearningResources(roleId: string, topic: string, signal?: AbortSignal, page?: number): Promise<LearningResults> {
   if (!UUID.test(roleId) || !text(topic, 32) || !topic.trim()) throw new Error("学习方向无效");
   const row = base(await request("/v1/learning-resources/discover", signal, {
@@ -145,13 +142,18 @@ export async function fetchLearningPreview(roleId: string, topic: string, reposi
   }
   const row = object(await request("/v1/learning-resources/preview", signal, { role_id: roleId, topic, repository }));
   const source = typeof row.source_url === "string" ? URL.parse(row.source_url) : null;
-  if (row.repository !== repository || !text(row.markdown, 128_000) || !row.markdown.trim() ||
+  if (row.repository !== repository || row.content_kind !== "original_readme" || !text(row.markdown, 128_000) || !row.markdown.trim() ||
       typeof row.blob_sha !== "string" || !/^[a-f0-9]{40}$/.test(row.blob_sha) ||
       !source || source.origin !== "https://github.com" || source.username || source.password ||
       source.search || source.hash || !source.pathname.toLowerCase().startsWith(`/${repository.toLowerCase()}/blob/`)) {
     throw new Error("README 格式无法识别");
   }
-  return { markdown: row.markdown, sourceUrl: source.href };
+  return { markdown: row.markdown, sourceUrl: source.href, contentKind: "original_readme" };
+}
+
+export async function refreshLearningResources(signal?: AbortSignal, page = 1): Promise<AutomaticLearningResponse> {
+  if (!Number.isSafeInteger(page) || page < 1) throw new Error("资料页码无效");
+  return parseAutomatic(await request(`/v1/learning-resources/refresh?page=${page}&page_size=8`, signal, undefined, "POST"));
 }
 
 export type PublishedLearningResource = { repository: string; source_id: string; source_version_id: string; reused: boolean };
@@ -219,7 +221,11 @@ export async function setLearningResourceDismissed(url: string, dismissed: boole
 }
 
 export async function fetchAutomaticLearningResources(signal?: AbortSignal): Promise<AutomaticLearningResponse> {
-  const row = object(await request("/v1/learning-resources/automatic", signal));
+  return parseAutomatic(await request("/v1/learning-resources/automatic", signal));
+}
+
+function parseAutomatic(value: unknown): AutomaticLearningResponse {
+  const row = object(value);
   const status = row.status;
   if (!["disabled", "waiting", "ready", "unavailable"].includes(String(status)) ||
       !Number.isSafeInteger(row.new_count) || (row.new_count as number) < 0 || (row.new_count as number) > 8 ||

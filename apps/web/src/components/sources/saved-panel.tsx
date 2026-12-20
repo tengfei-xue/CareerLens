@@ -5,7 +5,7 @@ import { ExternalLink, Search } from "lucide-react";
 import { fetchCitationSources, type CitationSourceGroup } from "../../lib/research-api";
 import { locatorEntries } from "../../lib/report-view";
 import {
-  deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResources, removeResource,
+  deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResources, removeResources,
   resourceErrorMessage, safeResourceUrl, saveResource, type SavedResource,
 } from "../../lib/saved-resources-api";
 import { cn } from "../ui/lib/utils";
@@ -64,13 +64,13 @@ export default function SavedPanel() {
     setLoading(true);
     setListError(null);
     const timer = window.setTimeout(() => {
-      void fetchSavedResources({ query, offset, limit: PAGE_SIZE, sort: "updated_desc" })
+      void fetchSavedResources({ query, source: source === "all" ? undefined : source, offset, limit: PAGE_SIZE, sort: "updated_desc" })
         .then((result) => { if (active) setPage(result); })
         .catch(() => { if (active) setListError("暂时无法读取收藏，请重试。"); })
         .finally(() => { if (active) setLoading(false); });
     }, 180);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query, offset, savedRefresh]);
+  }, [query, source, offset, savedRefresh]);
 
   /* 报告引用汇总：真实的 /v1/research-results/citation-sources。
      它决定哪些收藏条目带「来自报告」标记，以及哪些报告引用资料还没被收藏。 */
@@ -108,14 +108,9 @@ export default function SavedPanel() {
     (row: SavedResource) => row.source === "report" || (row.source_id !== null && row.source_version_id !== null && reportKeys.has(`${row.source_id}|${row.source_version_id}`)),
     [reportKeys],
   );
-  const hasSourceEnum = useMemo(() => (page?.items ?? []).some((row) => row.source !== undefined), [page]);
-
   const savedRows = useMemo(() => {
-    const rows = page?.items ?? [];
-    if (source === "all") return rows;
-    if (source === "report") return rows.filter(fromReport);
-    return rows.filter((row) => row.source === source);
-  }, [page, source, fromReport]);
+    return page?.items ?? [];
+  }, [page]);
 
   const unsavedReportRows = useMemo(() => {
     if (source !== "all" && source !== "report") return [];
@@ -146,34 +141,27 @@ export default function SavedPanel() {
     });
   }
 
-  /* 删除走真实接口。带附件的条目后端要求先删附件再删资料，这里按顺序调用两步，
-     任一步失败都如实报告，不假装成功。 */
+  /* 后端要求先移除仍存在的附件，再通过批量接口一次删除资料。
+     任一步失败都保留弹窗和未删除项，不假装全部成功。 */
   async function confirmDelete() {
     if (!pendingDelete || busy.current) return;
     busy.current = true; setDeleteBusy(true); setDeleteError(null);
-    let removed = 0;
-    let failure: unknown = null;
     try {
       for (const row of pendingDelete) {
-        try {
-          let revision = row.revision;
-          if (row.file_available) {
-            await deleteSavedResourceFile(row.id, revision);
-            revision += 1;
-          }
-          await removeResource(row.id, revision);
-          removed += 1;
-        } catch (cause) { failure = cause; }
+        if (row.file_available) await deleteSavedResourceFile(row.id, row.revision);
       }
+      const removed = await removeResources(pendingDelete.map((row) => row.id), 0);
       if (removed === pendingDelete.length) {
         setPendingDelete(null);
         setSelected(new Set());
         refreshSaved();
         showToast(pendingDelete.length > 1 ? `已删除 ${removed} 项` : "已删除");
       } else {
-        setDeleteError(`已删除 ${removed} 项，其余 ${pendingDelete.length - removed} 项未删除成功。${resourceErrorMessage(failure)}`);
+        setDeleteError(`已删除 ${removed} 项，其余 ${pendingDelete.length - removed} 项未删除成功。`);
         refreshSaved();
       }
+    } catch (cause) {
+      setDeleteError(resourceErrorMessage(cause));
     } finally { busy.current = false; setDeleteBusy(false); }
   }
 
@@ -231,11 +219,11 @@ export default function SavedPanel() {
             className={SELECT}
             value={source}
             aria-label="资料来源"
-            onChange={(event) => setSource(event.target.value as SourceFilter)}
+            onChange={(event) => { setSource(event.target.value as SourceFilter); setOffset(0); }}
           >
             <option value="all">全部来源</option>
-            <option value="manual" disabled={!hasSourceEnum}>手动添加</option>
-            <option value="discover" disabled={!hasSourceEnum}>发现收藏</option>
+            <option value="manual">手动添加</option>
+            <option value="discover">发现收藏</option>
             <option value="report">来自报告</option>
           </select>
           <svg className={SELECT_ARROW} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -255,11 +243,6 @@ export default function SavedPanel() {
         </div>
       </div>
 
-      {!hasSourceEnum && source === "all" ? (
-        <p className="m-0 pt-2.5 text-[12px] text-[#64748b]">
-          后端暂未返回来源分类，目前只能按「来自报告」筛选。
-        </p>
-      ) : null}
       {reportNote ? <p className="m-0 pt-2.5 text-[12px] text-[#64748b]" role="status">{reportNote}</p> : null}
       {listError ? (
         <p className="m-0 py-4 text-[13px] text-[#dc2626]" role="alert">
@@ -452,8 +435,8 @@ export default function SavedPanel() {
         description={
           <>
             {pendingDelete && pendingDelete.length === 1
-              ? <p className="m-0">确定删除「{pendingDelete[0].title}」吗？{pendingDelete[0].file_available ? "这条资料带有附件，删除会先删除附件。" : ""}</p>
-              : <p className="m-0">删除后需要重新添加或收藏。带附件的条目会先删除附件。</p>}
+              ? <p className="m-0">确定删除「{pendingDelete[0].title}」吗？{pendingDelete[0].file_available ? "这条资料的附件也会一并删除。" : ""}</p>
+              : <p className="m-0">删除后需要重新添加或收藏；包含的附件也会一并删除。</p>}
             {deleteError ? <p className="m-0 mt-2 text-[#dc2626]" role="alert">{deleteError}</p> : null}
           </>
         }

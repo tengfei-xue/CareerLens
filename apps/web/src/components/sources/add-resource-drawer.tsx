@@ -3,8 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "../ui/lib/utils";
 import {
-  previewSavedResourceFile, resourceErrorMessage, safeResourceUrl, saveResource,
-  uploadSavedResourceFile, type SavedFilePreview,
+  createResource, resourceErrorMessage, safeResourceUrl,
 } from "../../lib/saved-resources-api";
 import SourcesDrawer from "./sources-dialog";
 import { BTN_PRIMARY_SM, BTN_SECONDARY_SM, BTN_TEXT_DANGER, TEXT_INPUT, TEXTAREA } from "./sources-surface";
@@ -12,11 +11,7 @@ import { BTN_PRIMARY_SM, BTN_SECONDARY_SM, BTN_TEXT_DANGER, TEXT_INPUT, TEXTAREA
 const URL_LINE = /^\s*(https?:\/\/\S+)\s*$/i;
 const FILE_ACCEPT = ".pdf,.txt,.md,application/pdf,text/plain,text/markdown";
 
-/* 统一的添加抽屉：只有标题（选填）、链接或笔记内容、附件（选填）三项。
-   现有接口没有「一次提交混合内容」的入口，这里做最薄的一层映射：
-   - 有附件：走文件上传接口，链接或笔记内容作为这条资料的备注保存；
-   - 无附件：内容是一整行合法链接就存为链接，否则存为笔记。
-   真正的统一接口（title / url_or_note / file 一次提交）已记入后端待办。 */
+/* 统一的添加抽屉：链接／笔记与附件可在一次真实请求中保存。 */
 export default function AddResourceDrawer({ open, onClose, onAdded }: {
   open: boolean;
   onClose: () => void;
@@ -42,9 +37,6 @@ export default function AddResourceDrawer({ open, onClose, onAdded }: {
   const asUrl = URL_LINE.test(trimmedContent) ? trimmedContent : null;
   const canSubmit = (Boolean(trimmedContent) || file !== null) && !busy;
   const disabledReason = busy ? "正在保存…" : !trimmedContent && !file ? "请填入链接或笔记内容，或选择一个附件" : null;
-  /* 现有接口一次只落一条内容：选了附件就走上传，文本框里的内容不会另存成一条资料。
-     两者同时填写时必须明说，否则用户以为文本也一起保存了。 */
-  const bothFilled = Boolean(trimmedContent) && file !== null;
 
   async function submit() {
     if (!canSubmit || busyRef.current) return;
@@ -52,28 +44,16 @@ export default function AddResourceDrawer({ open, onClose, onAdded }: {
     busyRef.current = true; setBusy(true); setError(null);
     const id = crypto.randomUUID();
     try {
-      if (file) {
-        const preview: SavedFilePreview = await previewSavedResourceFile(id, file);
-        await uploadSavedResourceFile(id, file, preview, {
-          expected_revision: 0,
-          title: title.trim() || file.name.slice(0, 160),
-          category: "",
-          note: trimmedContent,
-          tags: [],
-        });
-        onAdded("已添加到我的收藏");
-        return;
-      }
-      await saveResource(id, {
+      await createResource(id, {
         expected_revision: 0,
-        title: title.trim() || (asUrl ? asUrl.slice(0, 160) : trimmedContent.slice(0, 20)),
+        title: title.trim() || (file?.name.slice(0, 160) ?? (asUrl ? asUrl.slice(0, 160) : trimmedContent.slice(0, 20))),
         url: asUrl,
         category: "",
         note: asUrl ? "" : trimmedContent,
         tags: [],
         source_id: null,
         source_version_id: null,
-      });
+      }, file ?? undefined);
       onAdded("已添加到我的收藏");
     } catch (cause) {
       setError(resourceErrorMessage(cause));
@@ -92,7 +72,7 @@ export default function AddResourceDrawer({ open, onClose, onAdded }: {
       footer={
         <>
           <span className="min-w-0 flex-1 text-[12px] leading-[1.5] text-[#64748b]" role="status">
-            {disabledReason ?? error ?? (bothFilled ? "当前接口每次只保存一种内容，将仅上传所选文件。" : "")}
+            {disabledReason ?? error ?? ""}
           </span>
           <button type="button" className={BTN_SECONDARY_SM} disabled={busy} onClick={onClose}>取消</button>
           <button type="button" className={BTN_PRIMARY_SM} disabled={!canSubmit} onClick={() => void submit()}>

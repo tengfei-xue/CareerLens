@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 
+from cr_core.learning_discovery import normalize_learning_url
 from cr_core.learning_pagination import paginate_learning_items
 from cr_core.models import LearningResult, SavedResource, UserPreference
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -26,7 +27,9 @@ def latest_learning_results(engine, identity: WorkspaceContext, role_id, context
             urls = {item["url"] for item in row.items}
             saved = _saved_urls(session, identity, urls)
             dismissed = _dismissed_urls(session, identity, urls)
-            visible = [item for item in row.items if item["url"].lower() not in dismissed]
+            visible = [
+                item for item in row.items if normalize_learning_url(item["url"]) not in dismissed
+            ]
             page_items, pagination = paginate_learning_items(visible)
             results[row.topic] = {
                 "provider": "github-public-repositories",
@@ -101,4 +104,4 @@ def _dismissed_urls(session, identity: WorkspaceContext, urls: set[str]) -> set[
         return set()
     preference = session.get(UserPreference, (identity.workspace_id, identity.actor_id))
     dismissed = {url.lower() for url in preference.learning_dismissed_urls} if preference else set()
-    return dismissed & {url.lower() for url in urls}
+    return dismissed & {normalize_learning_url(url) for url in urls}

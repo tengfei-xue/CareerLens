@@ -18,6 +18,31 @@ HOST = "api.github.com"
 MAX_BYTES = 512_000
 MAX_README_BYTES = 128_000
 REPOSITORY = re.compile(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}")
+
+
+def normalize_learning_url(url: str) -> str:
+    """Canonicalize a public GitHub repository URL for dismissal matching.
+
+    Case, a trailing slash and a ``.git`` suffix are normalized away; anything
+    with a query, fragment or non-github host stays invalid so it is rejected
+    rather than silently stored under a wrong key.
+    """
+    if not isinstance(url, str):
+        raise LearningDiscoveryError("learning_url_invalid")
+    candidate = url.strip()
+    if candidate.endswith("/"):
+        candidate = candidate[:-1]
+    if candidate.lower().endswith(".git"):
+        candidate = candidate[:-4]
+    if not re.fullmatch(
+        r"https://github\.com/[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}", candidate
+    ):
+        raise LearningDiscoveryError("learning_url_invalid")
+    if candidate.rsplit("/", 1)[-1] in {".", ".."}:
+        raise LearningDiscoveryError("learning_url_invalid")
+    return candidate.lower()
+
+
 REQUEST_SECONDS = 12
 DNS_SECONDS = 3
 CONNECT_SECONDS = 3

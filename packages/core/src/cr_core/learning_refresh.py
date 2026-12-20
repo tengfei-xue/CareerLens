@@ -1,6 +1,5 @@
 """Bounded automatic GitHub learning discovery for explicitly opted-in owners."""
 
-import re
 from datetime import timedelta
 from uuid import uuid4
 
@@ -9,6 +8,7 @@ from sqlalchemy import func
 from cr_core.learning_discovery import (
     LearningDiscoveryError,
     discovery_topics,
+    normalize_learning_url,
     search_learning_repositories,
 )
 from cr_core.learning_pagination import paginate_learning_items
@@ -35,11 +35,7 @@ def dismissed_learning_urls(engine, identity):
 
 
 def set_learning_dismissal(engine, identity, url, dismissed):
-    if not re.fullmatch(r"https://github\.com/[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}", url):
-        raise LearningDiscoveryError("learning_url_invalid")
-    if url.rsplit("/", 1)[-1] in {".", ".."}:
-        raise LearningDiscoveryError("learning_url_invalid")
-    url = url.lower()
+    url = normalize_learning_url(url)
     with workspace_session(engine, identity) as session:
         row = _locked_preferences(session, identity)
         urls = set(row.learning_dismissed_urls) if row else set()
@@ -69,7 +65,7 @@ def set_learning_dismissal(engine, identity, url, dismissed):
 
 
 def visible_learning_items(items, dismissed):
-    return [item for item in items if item["url"].lower() not in dismissed]
+    return [item for item in items if normalize_learning_url(item["url"]) not in dismissed]
 
 
 def refresh_due(engine, identity):

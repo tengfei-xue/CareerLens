@@ -16,8 +16,7 @@ import { ErrorNotice, LoadingRegion } from "../ui/states";
 
 /* 准备记录：一张四列对齐的表。任务来自 /v1/research-tasks，未开始的草案来自
    /v1/interview-preparation-plans，两者都是真实记录，按时间倒序合并成一张表。
-   列表接口只给 items + next_cursor，没有 total / total_pages / page，所以这里
-   把所有页读完后按当前筛选显示条数，不渲染翻页按钮。 */
+   任务分页元数据不包含另一来源的草案，所以读完任务后与草案合并，按实际记录计数。 */
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
@@ -350,7 +349,6 @@ export default function HistoryTable() {
         {!loading && !error && rows.length ? (
           <div className="flex items-center justify-between border-t border-slate-900/[0.08] bg-[#fafbfc] px-5 py-3 text-[12.5px] text-[#64748b]">
             <span className="tabular-nums">共 {rows.length} 条记录</span>
-            {/* 接口只返回游标，没有 total / total_pages / page，所以这里不渲染翻页按钮。 */}
           </div>
         ) : null}
       </div>

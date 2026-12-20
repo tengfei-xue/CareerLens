@@ -10,7 +10,8 @@ export type CatalogItem = {
   role_id: string | null; role_title: string | null; role_company: string | null;
   deliverables: PreparationDeliverable[]; generation: number | null; report_revision: number | null;
 };
-export type CatalogPage = { items: CatalogItem[]; next_cursor: string | null };
+export type CatalogPagination = { page: number; page_size: number; total: number; total_pages: number };
+export type CatalogPage = { items: CatalogItem[]; next_cursor: string | null; pagination?: CatalogPagination };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = new Set(["queued", "running", "waiting_user", "paused", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled"]);
 const TASK_KINDS = new Set(["interview_preparation", "profile_report", "source_research"]);
@@ -53,16 +54,18 @@ export async function fetchTaskOverview(signal: AbortSignal): Promise<TaskOvervi
   return data;
 }
 
-export async function fetchTaskCatalog({ resultsOnly = false, limit = 20, cursor, query = "", status = "", roleId,
+export async function fetchTaskCatalog({ resultsOnly = false, limit = 20, cursor, page, query = "", status = "", roleId,
   taskKind, deliverable, dateFrom, dateTo, timezone = "Asia/Shanghai", signal }: {
-  limit?: number;
+  limit?: number; page?: number;
   resultsOnly?: boolean; cursor?: string; query?: string; status?: string; roleId?: string;
   taskKind?: CatalogItem["task_kind"] | ""; deliverable?: PreparationDeliverable | "";
   dateFrom?: string; dateTo?: string; timezone?: string; signal?: AbortSignal;
 } = {}): Promise<CatalogPage> {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid task catalog limit");
+  if (page !== undefined && (!Number.isInteger(page) || page < 1 || cursor)) throw new Error("Invalid task catalog page");
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
+  if (page !== undefined) { params.set("page", String(page)); params.set("page_size", String(limit)); }
   if (query.trim()) params.set("query", query.trim());
   if (status) params.set("status", status);
   if (roleId) params.set("role_id", roleId);
@@ -75,13 +78,14 @@ export async function fetchTaskCatalog({ resultsOnly = false, limit = 20, cursor
     cache: "no-store", credentials: API_CREDENTIALS,
   }, signal ? { signal } : {});
   if (!response.ok) throw new ApiError(response.status);
-  const data: unknown = await response.json();
-  if (!data || typeof data !== "object" || !("items" in data) || !("next_cursor" in data) ||
-      !Array.isArray(data.items) || data.items.length > limit ||
-      (data.next_cursor !== null && (typeof data.next_cursor !== "string" || !data.next_cursor || data.next_cursor.length > 512))) {
+  const raw: unknown = await response.json();
+  if (!raw || typeof raw !== "object" || !("items" in raw) || !("next_cursor" in raw) ||
+      !Array.isArray(raw.items) || raw.items.length > limit ||
+      (raw.next_cursor !== null && (typeof raw.next_cursor !== "string" || !raw.next_cursor || raw.next_cursor.length > 512))) {
     throw new Error("Invalid task catalog");
   }
-  for (const row of data.items) {
+  const data = raw as Record<string, unknown>;
+  for (const row of raw.items) {
     if (!row || typeof row !== "object" || !UUID.test(row.task_id) ||
         typeof row.goal !== "string" || !row.goal.trim() || typeof row.status !== "string" || !STATUSES.has(row.status) ||
         (row.current_run_id !== null && (typeof row.current_run_id !== "string" || !UUID.test(row.current_run_id))) ||
@@ -96,10 +100,22 @@ export async function fetchTaskCatalog({ resultsOnly = false, limit = 20, cursor
       throw new Error("Invalid task catalog item");
     }
   }
-  return data as CatalogPage;
+  const pagination = "page" in data || "page_size" in data || "total" in data || "total_pages" in data;
+  if (pagination && (!Number.isSafeInteger(data.page) || (data.page as number) < 1 ||
+    data.page_size !== limit || !Number.isSafeInteger(data.total) || (data.total as number) < 0 ||
+    !Number.isSafeInteger(data.total_pages) || (data.total_pages as number) < 1 ||
+    (page !== undefined && data.page !== page))) throw new Error("Invalid task catalog pagination");
+  const { page: currentPage, page_size: pageSize, total, total_pages: totalPages } = data;
+  return {
+    ...(raw as CatalogPage),
+    ...(pagination ? { pagination: {
+      page: currentPage as number, page_size: pageSize as number,
+      total: total as number, total_pages: totalPages as number,
+    } } : {}),
+  };
 }
 
-// 报告按岗位合并版本；首屏一次取 100 条，剩余记录由页面自动续载。
+// 报告按岗位合并版本；接口分页只描述报告任务，不等于分组后的岗位数。
 export function fetchResultCatalog(options: Parameters<typeof fetchTaskCatalog>[0] = {}): Promise<CatalogPage> {
   return fetchTaskCatalog({ ...options, limit: 100, resultsOnly: true });
 }

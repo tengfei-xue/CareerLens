@@ -14,8 +14,7 @@ import { ErrorNotice, LoadingRegion } from "../ui/states";
 
 /* 我的报告：按目标岗位归档的四列表格。数据来自 /v1/research-results，
    只保留当前可读的报告；同一岗位的历次报告按时间倒序排成版本，最新一版在主行。
-   列表接口只给 items + next_cursor，没有 page / page_size / total / total_pages，
-   所以这里把游标读完再分组，底栏只报实际分组数，不渲染翻页按钮。 */
+   接口的分页元数据描述报告任务；岗位数由全量版本归组后得出，不能拿任务数冒充。 */
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
@@ -243,7 +242,6 @@ export default function ResultsTable() {
         {!loading && !error && groups.length ? (
           <div className="flex items-center justify-between border-t border-slate-900/[0.08] bg-[#fafbfc] px-5 py-3 text-[12.5px] text-[#64748b]">
             <span className="tabular-nums">共 {groups.length} 个岗位</span>
-            {/* 接口只返回游标，没有 page / page_size / total / total_pages，所以这里不渲染翻页按钮。 */}
           </div>
         ) : null}
       </div>

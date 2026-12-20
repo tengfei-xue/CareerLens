@@ -177,11 +177,13 @@ from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.jobs.automation import ensure_profile_discovery
 from cr_core.sources.jobs.storage import (
     JobDiscoveryError,
+    JobDismissal,
     create_discovery_run,
     get_discovery_run,
     get_job_discovery_snapshot,
     get_nowcoder_comparison,
     save_nowcoder_role,
+    set_job_dismissal,
 )
 from cr_core.sources.library import SourceLibraryError, list_sources
 from cr_core.sources.publication import SnapshotObjects
@@ -2243,6 +2245,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content=result,
             headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
         )
+
+    @app.post("/v1/jobs/dismissals", status_code=204)
+    async def dismiss_current_job(
+        payload: JobDismissal,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        await run_in_threadpool(set_job_dismissal, engine, controlled_identity(request), payload)
+        return Response(status_code=204)
+
+    @app.post("/v1/workspaces/{workspace_id}/jobs/dismissals", status_code=204)
+    async def dismiss_workspace_job(
+        workspace_id: UUID,
+        payload: JobDismissal,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        if workspace_id != identity.workspace_id:
+            return error(request, 404, "WORKSPACE_NOT_FOUND", "Workspace not found")
+        await run_in_threadpool(set_job_dismissal, engine, identity, payload)
+        return Response(status_code=204)
 
     @app.get("/v1/jobs/discovery-runs/{run_id}")
     async def read_current_job_discovery_run(run_id: UUID, request: Request):

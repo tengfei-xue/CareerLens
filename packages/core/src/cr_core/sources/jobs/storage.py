@@ -3,11 +3,15 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime
+from typing import Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import text
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from sqlalchemy import func, text
 from sqlalchemy.engine import Engine
 
+from cr_core.models import UserPreference
+from cr_core.preferences import PreferenceConflict, _locked_preferences
 from cr_core.preparation import compare_profile_requirements, recommendation_reasons
 from cr_core.profile import get_profile
 from cr_core.role_discovery import save_discovered_role
@@ -43,6 +47,44 @@ class JobDiscoveryError(ValueError):
     def __init__(self, code: str):
         self.code = code
         super().__init__(code)
+
+
+class JobDismissal(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    platform: Literal["nowcoder"]
+    platform_job_id: StrictInt = Field(ge=1, le=999_999_999_999)
+    dismissed: bool
+
+
+@personal_data_operation()
+def set_job_dismissal(engine: Engine, identity: WorkspaceContext, payload: JobDismissal) -> None:
+    key = f"{payload.platform}:{payload.platform_job_id}"
+    with workspace_session(engine, identity) as session:
+        row = _locked_preferences(session, identity)
+        dismissed = set(row.job_dismissed) if row else set()
+        if payload.dismissed == (key in dismissed):
+            return
+        if payload.dismissed:
+            if len(dismissed) >= 1000:
+                raise JobDiscoveryError("dismissal_limit")
+            dismissed.add(key)
+        else:
+            dismissed.remove(key)
+        if row is None:
+            row = UserPreference(
+                workspace_id=identity.workspace_id,
+                owner_id=identity.actor_id,
+                revision=1,
+                time_budget_seconds=600,
+                timezone="Asia/Shanghai",
+            )
+            session.add(row)
+        else:
+            if row.revision >= 100001:
+                raise PreferenceConflict("preferences_revision_conflict")
+            row.revision += 1
+            row.updated_at = func.now()
+        row.job_dismissed = sorted(dismissed)
 
 
 def _current_nowcoder_posting(
@@ -841,6 +883,16 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             .mappings()
             .all()
         )
+        dismissed = set(
+            session.execute(
+                text("""
+                SELECT job_dismissed FROM user_preferences
+                WHERE workspace_id=:workspace AND owner_id=:owner
+                """),
+                {"workspace": identity.workspace_id, "owner": identity.actor_id},
+            ).scalar_one_or_none()
+            or []
+        )
         if visible_row is not None:
             postings = [
                 posting
@@ -855,6 +907,11 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             ][:100]
         else:
             postings = []
+        postings = [
+            posting
+            for posting in postings
+            if f"{posting['platform']}:{posting['platform_job_id']}" not in dismissed
+        ]
     newest = _run_view(runs[0]) if runs else None
     last_success_run = _run_view(completed_row) if completed_row is not None else None
     # Keep the timestamp on the same run that produced the visible records;

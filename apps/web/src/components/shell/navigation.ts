@@ -7,7 +7,6 @@ export const NAV_GROUPS = [
   { label: "我的求职", items: [
     // 按“你 → 岗位 → 资料”排列：先是关于你自己的两页，再是关于岗位的两页，最后是资料。
     { href: "/profile", label: "我的背景", icon: "person" },
-    { href: "/memory", label: "我的经历", icon: "layers" },
     { href: "/roles", label: "目标岗位", icon: "briefcase" },
     { href: "/diagnostics", label: "岗位匹配", icon: "target" },
     { href: "/sources", label: "我的资料", icon: "folder" },

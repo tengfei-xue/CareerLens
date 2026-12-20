@@ -19,8 +19,10 @@ const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   /* 首页是"先看今天要做什么"的工作台、我的背景是双栏档案页、目标岗位与岗位匹配是
-     筛选与对照工作台：这四页画布换成自己的浅冷灰，模块靠卡片与留白分段。其余页面不变。 */
+     筛选与对照工作台：这四页画布换成自己的浅冷灰，模块靠卡片与留白分段。其余页面不变。
+     我的资料是白底平面文档流：画布与内容同色，只靠 1px 细线与留白分层，不套卡片。 */
   const isHome = pathname === "/" || pathname === "/profile" || pathname === "/roles" || pathname === "/diagnostics";
+  const isSources = pathname === "/sources" || pathname.startsWith("/sources/");
   const [gate, recheckGate] = useWorkspaceGate();
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
   const [navOpen, setNavOpen] = useState(false);
@@ -168,12 +170,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu compact />
         </header>
 
-        <main className={cn("flex min-h-screen w-full flex-col outline-none focus:outline-none", isHome ? "bg-[#f5f6f8]" : "bg-canvas")} id="workspace-content" tabIndex={-1}>
+        <main className={cn("flex min-h-screen w-full flex-col outline-none focus:outline-none", isHome ? "bg-[#f5f6f8]" : isSources ? "bg-white" : "bg-canvas")} id="workspace-content" tabIndex={-1}>
           <div
             className={cn(
               "mx-auto flex w-full flex-1 flex-col px-(--content-pad) pb-16 pt-10 max-md:px-5 max-md:pb-10 max-md:pt-5",
               isHome
                 ? pathname === "/roles" || pathname === "/diagnostics" ? "max-w-[1260px]" : "max-w-[1200px]"
+                : isSources ? "max-w-[960px] pt-8 pb-[72px]"
                 : "max-w-(--content-max)",
             )}
           >

@@ -9,7 +9,11 @@ export type SavedResource = {
   file_name: string | null; file_content_type: string | null; file_size: number | null;
   file_sha256: string | null; file_deleted_at: string | null; file_available: boolean;
   created_at: string; updated_at: string;
+  /* 来源枚举。后端目前不返回：没有它时前端只提供能由现有字段证明的筛选，
+     不猜测「手动添加 / 发现收藏」之分。 */
+  source?: SavedResourceSource;
 };
+export type SavedResourceSource = "manual" | "discover" | "report";
 export type SavedFilePreview = { schema_version: "saved-resource-file-preview-v1"; file_name: string;
   file_size: number; file_sha256: string; preview_text: string; preview_truncated: boolean };
 export type SaveResourceInput = Omit<SavedResource,
@@ -17,7 +21,7 @@ export type SaveResourceInput = Omit<SavedResource,
   "file_size" | "file_sha256" | "file_deleted_at" | "file_available"> & { expected_revision: number };
 export type ResourcePage = { items: SavedResource[]; total: number; limit: number; offset: number; categories: Array<{ name: string; count: number }> };
 export type ResourceSort = "updated_desc" | "title_asc" | "title_desc";
-export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; sort?: ResourceSort; offset?: number };
+export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; sort?: ResourceSort; offset?: number; limit?: number };
 
 /* 什么都没改就点「保存资料」原来会真的发一次写请求，并提示「资料已保存至我的收藏」。
    用户没改任何东西却被告知保存成功，误以为刚才的输入已经生效。
@@ -50,6 +54,10 @@ export function safeResourceUrl(value: string): boolean {
     return ["https:", "http:"].includes(url.protocol) && Boolean(url.hostname) && !url.username && !url.password;
   } catch { return false; }
 }
+function resourceSource(value: unknown): SavedResourceSource | undefined {
+  return value === "manual" || value === "discover" || value === "report" ? value : undefined;
+}
+
 function resource(value: unknown): SavedResource {
   const d = object(value);
   if (!string(d.id, 36) || !UUID.test(d.id) || !integer(d.revision, 1, 100000) ||
@@ -71,12 +79,14 @@ function resource(value: unknown): SavedResource {
       ![d.created_at, d.updated_at].every((date) => typeof date === "string" && Number.isFinite(Date.parse(date)))) {
     throw new Error("收藏数据格式无法识别");
   }
+  const source = resourceSource(d.source);
   return { id: d.id, revision: d.revision, title: d.title, url: d.url as string | null,
     category: d.category, note: d.note, tags: d.tags as string[], source_id: d.source_id as string | null,
     source_version_id: d.source_version_id as string | null, file_name: d.file_name as string | null,
     file_content_type: d.file_content_type as string | null, file_size: d.file_size as number | null,
     file_sha256: d.file_sha256 as string | null, file_deleted_at: d.file_deleted_at as string | null,
-    file_available: d.file_available as boolean, created_at: d.created_at as string, updated_at: d.updated_at as string };
+    file_available: d.file_available as boolean, created_at: d.created_at as string, updated_at: d.updated_at as string,
+    ...(source ? { source } : {}) };
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
@@ -93,7 +103,9 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 }
 
 export async function fetchSavedResources(filters: ResourceFilters = {}): Promise<ResourcePage> {
-  const params = new URLSearchParams({ limit: "25", offset: String(filters.offset ?? 0) });
+  const limit = filters.limit ?? 25;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error("收藏分页大小无效");
+  const params = new URLSearchParams({ limit: String(limit), offset: String(filters.offset ?? 0) });
   if (filters.query?.trim()) params.set("q", filters.query.trim());
   if (filters.category !== undefined) params.set("category", filters.category);
   if (filters.kind) params.set("kind", filters.kind);

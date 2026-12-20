@@ -16,7 +16,12 @@ export type LearningContext = {
 };
 export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
 export type LearningPreview = { markdown: string; sourceUrl: string };
-export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons" | "recent_results"> & { topic: string; checked_at: string; incomplete: boolean; items: LearningResource[] };
+/* 服务端分页元数据。后端目前不返回这组字段：没有它时前端不渲染页码条，也绝不
+   在本地切分页。等后端补上 page / page_size / total / total_pages 后这里直接可用。 */
+export type LearningPagination = { page: number; page_size: number; total: number; total_pages: number };
+export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons" | "recent_results"> & {
+  topic: string; checked_at: string; incomplete: boolean; items: LearningResource[]; pagination?: LearningPagination;
+};
 export type ReviewedLearningSnapshot = { url: string; source_version_id: string | null };
 export type AutomaticLearningStatus = "disabled" | "waiting" | "ready" | "unavailable";
 export type AutomaticLearningResponse = {
@@ -96,6 +101,13 @@ export async function fetchLearningContext(roleId: string, signal?: AbortSignal)
   return context;
 }
 
+function paginationOf(row: Record<string, unknown>): LearningPagination | undefined {
+  const { page, page_size, total, total_pages } = row;
+  if (![page, page_size, total, total_pages].every((value) => Number.isSafeInteger(value))) return undefined;
+  if ((page as number) < 1 || (page_size as number) < 1 || (total as number) < 0 || (total_pages as number) < 1) return undefined;
+  return { page: page as number, page_size: page_size as number, total: total as number, total_pages: total_pages as number };
+}
+
 function parseResults(value: unknown, roleId: string): LearningResults {
   const row = base(value, roleId);
   if (!text(row.topic, 32) || !row.topic.trim() || !text(row.checked_at, 40) || !Number.isFinite(Date.parse(row.checked_at)) ||
@@ -110,13 +122,18 @@ function parseResults(value: unknown, roleId: string): LearningResults {
     return { title: item.title, url: item.url as string, description: item.description, language: item.language as string | null, updated_at: item.updated_at, saved: item.saved };
   });
   if (new Set(items.map((item) => item.url.toLowerCase())).size !== items.length) throw new Error("资料结果重复");
+  const pagination = paginationOf(row);
   return { provider: "github-public-repositories", role_id: roleId, role_revision: row.role_revision as number, profile_revision: row.profile_revision as number,
-    topic: row.topic, checked_at: row.checked_at, incomplete: row.incomplete, items };
+    topic: row.topic, checked_at: row.checked_at, incomplete: row.incomplete, items, ...(pagination ? { pagination } : {}) };
 }
 
-export async function discoverLearningResources(roleId: string, topic: string, signal?: AbortSignal): Promise<LearningResults> {
+/* page 只在服务端已经返回过分页元数据时才会被调用方传入；后端当前不接受这个参数，
+   所以没拿到分页元数据之前请求体保持 { role_id, topic } 不变。 */
+export async function discoverLearningResources(roleId: string, topic: string, signal?: AbortSignal, page?: number): Promise<LearningResults> {
   if (!UUID.test(roleId) || !text(topic, 32) || !topic.trim()) throw new Error("学习方向无效");
-  const row = base(await request("/v1/learning-resources/discover", signal, { role_id: roleId, topic }), roleId);
+  const row = base(await request("/v1/learning-resources/discover", signal, {
+    role_id: roleId, topic, ...(Number.isSafeInteger(page) && (page as number) >= 1 ? { page } : {}),
+  }), roleId);
   if (row.topic !== topic) throw new Error("检索结果无法识别");
   return parseResults(row, roleId);
 }

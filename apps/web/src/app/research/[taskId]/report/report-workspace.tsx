@@ -8,7 +8,6 @@ import { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport, fetchResearchStatus } from "../../../../lib/research-api";
 import type { ResearchStatus } from "../../../../lib/research-api";
-import { fetchTaskCatalog, type CatalogItem } from "../../../../lib/task-catalog";
 import { goalSubject } from "../../../../lib/goal-label";
 import { normalizeTaskId } from "../../../../lib/task-session";
 import Icon from "../../../../components/ui/icon";
@@ -53,7 +52,6 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [taskStatus, setTaskStatus] = useState<ResearchStatus | null>(null);
   const [busy, setBusy] = useState(true);
-  const [meta, setMeta] = useState<CatalogItem | null>(null);
   const [openClaim, setOpenClaim] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState<"markdown" | "print" | null>(null);
 
@@ -72,7 +70,6 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const load = useCallback(async (id: string) => {
     setBusy(true);
     setError(null);
-    setMeta(null);
     try {
       setReport(await fetchResearchReport(id));
       setTaskStatus(null);
@@ -84,20 +81,6 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
       setBusy(false);
     }
   }, []);
-
-  /* 岗位名、公司、状态与完成时间不在报告接口里，取自任务列表同一行。
-     读不到就退回报告自己的目标句，不因为它拖垮报告正文。 */
-  useEffect(() => {
-    if (!validId) return;
-    let active = true;
-    void fetchTaskCatalog({ limit: 100 })
-      .then((page) => {
-        if (!active) return;
-        setMeta(page.items.find((item) => item.task_id === validId) ?? null);
-      })
-      .catch(() => { if (active) setMeta(null); });
-    return () => { active = false; };
-  }, [validId]);
 
   useEffect(() => {
     if (!validId) {
@@ -121,10 +104,10 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
   const claim = report && openClaim ? report.body_json.claims.find((item) => item.id === openClaim) : null;
   const evidence = report && openClaim ? evidenceForClaim(report, openClaim) : [];
   const preparation = report?.body_json.preparation;
-  const title = meta?.role_title?.trim() || (report ? goalSubject(report.body_json.goal) : "");
-  const company = meta?.role_company?.trim() || null;
-  const updatedAt = meta?.completed_at ?? meta?.updated_at ?? null;
-  const partial = meta?.status === "partial";
+  const title = report?.task?.role_title?.trim() || (report ? goalSubject(report.body_json.goal) : "");
+  const company = report?.task?.role_company?.trim() || null;
+  const updatedAt = report?.task?.completed_at ?? report?.task?.updated_at ?? null;
+  const partial = report?.task?.status === "partial";
 
   return (
     <div className={FLOW}>

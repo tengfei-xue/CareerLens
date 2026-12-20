@@ -5,8 +5,8 @@ import { readFetch } from "./read-retry.ts";
 
 export type Availability = { timezone: DisplayTimezone; start_date: string; target_date: string; daily_minutes: number; weekly_minutes: number; preferred_weekdays: number[] };
 export type FocusReference = { role_id: string; requirement_sha256: string };
-export type ScheduleItem = { id: string; title: string; instructions: string; estimated_minutes: number; priority: number; origin: "manual" | "report"; status: "suggested" | "accepted" | "completed" | "skipped"; scheduled_date: string | null; user_override: boolean; completion_note: string; completed_at: string | null; source_task_id: string | null; source_report_id: string | null; focus?: FocusReference };
-export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; capacity?: { limit: number; used: number; removed: number } };
+export type ScheduleItem = { id: string; title: string; instructions: string; estimated_minutes: number; priority: number; origin: "manual" | "report" | "requirement"; status: "suggested" | "accepted" | "completed" | "skipped"; scheduled_date: string | null; user_override: boolean; completion_note: string; completed_at: string | null; source_task_id: string | null; source_report_id: string | null; focus?: FocusReference };
+export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; item_id?: string; capacity?: { limit: number; used: number; removed: number } };
 export type RoleFocus = { role_id: string; role_revision: number; role_sha256: string; profile_revision: number; profile_sha256: string };
 export type SchedulePreview = { revision: number; today: string; availability: Availability; items: ScheduleItem[]; preview_digest: string; changes: { item_id: string; previous_date: string | null; proposed_date: string | null }[]; unscheduled: { item_id: string; reason: string }[]; conflicts: { day: string; reason: string }[]; focused_item_ids?: string[]; role_focus?: RoleFocus };
 export type ScheduleEdit = { title: string; estimated_minutes: number; priority: number; scheduled_date: string | null };
@@ -39,12 +39,18 @@ function validRoleFocus(v: unknown): v is RoleFocus {
 }
 function validItem(v: unknown): v is ScheduleItem {
   if (!record(v)) return false;
-  return typeof v.id === "string" && UUID.test(v.id) && typeof v.title === "string" && !!v.title.trim() && v.title.length <= 240 && typeof v.instructions === "string" && v.instructions.length <= 16000 && integer(v.estimated_minutes, 15, 480) && integer(v.priority, 1, 3) && ["manual", "report"].includes(v.origin as string) && ["suggested", "accepted", "completed", "skipped"].includes(v.status as string) && (v.scheduled_date === null || validDay(v.scheduled_date)) && typeof v.user_override === "boolean" && typeof v.completion_note === "string" && v.completion_note.length <= 1000 && (v.completed_at === null || typeof v.completed_at === "string" && Number.isFinite(Date.parse(v.completed_at))) && (v.status === "completed") === (v.completed_at !== null) && (v.focus === undefined || validFocusReference(v.focus)) && (v.origin === "manual" ? v.source_task_id === null && v.source_report_id === null && v.focus === undefined : typeof v.source_task_id === "string" && UUID.test(v.source_task_id) && typeof v.source_report_id === "string" && UUID.test(v.source_report_id));
+  const validSource = v.origin === "manual"
+    ? v.source_task_id === null && v.source_report_id === null && v.focus === undefined
+    : v.origin === "report"
+      ? typeof v.source_task_id === "string" && UUID.test(v.source_task_id) && typeof v.source_report_id === "string" && UUID.test(v.source_report_id)
+      : v.source_task_id === null && v.source_report_id === null && validFocusReference(v.focus);
+  return typeof v.id === "string" && UUID.test(v.id) && typeof v.title === "string" && !!v.title.trim() && v.title.length <= 240 && typeof v.instructions === "string" && v.instructions.length <= 16000 && integer(v.estimated_minutes, 15, 480) && integer(v.priority, 1, 3) && ["manual", "report", "requirement"].includes(v.origin as string) && ["suggested", "accepted", "completed", "skipped"].includes(v.status as string) && (v.scheduled_date === null || validDay(v.scheduled_date)) && typeof v.user_override === "boolean" && typeof v.completion_note === "string" && v.completion_note.length <= 1000 && (v.completed_at === null || typeof v.completed_at === "string" && Number.isFinite(Date.parse(v.completed_at))) && (v.status === "completed") === (v.completed_at !== null) && (v.focus === undefined || validFocusReference(v.focus)) && validSource;
 }
 export function parseSchedule(value: unknown): Schedule {
   if (!record(value) || !integer(value.revision, 0, 1000000000) || !(value.availability === null || validAvailability(value.availability)) || !Array.isArray(value.items) || value.items.length > 500 || !value.items.every(validItem) || new Set(value.items.map((i) => i.id)).size !== value.items.length || !validDay(value.today) || !TIMEZONES.some((z) => z.value === value.timezone) || !(value.updated_at === null || typeof value.updated_at === "string" && Number.isFinite(Date.parse(value.updated_at)))) throw new Error("练习计划数据格式无法识别");
   if (value.capacity !== undefined && (!record(value.capacity) || value.capacity.limit !== 500 || !integer(value.capacity.used, 0, 500) || !integer(value.capacity.removed, 0, value.capacity.used) || value.capacity.used - value.capacity.removed !== value.items.length)) throw new Error("练习计划容量数据格式无法识别");
   if (value.imported_count !== undefined && !integer(value.imported_count, 0, value.items.length)) throw new Error("练习计划加入数量无法识别");
+  if (value.item_id !== undefined && (typeof value.item_id !== "string" || !UUID.test(value.item_id) || !value.items.some((item) => item.id === value.item_id))) throw new Error("练习计划加入条目无法识别");
   return value as unknown as Schedule;
 }
 function parsePreview(value: unknown): SchedulePreview {
@@ -89,6 +95,14 @@ export async function applySchedule(preview: SchedulePreview): Promise<Schedule>
 export async function importReportSchedule(revision: number, taskId: string): Promise<Schedule> {
   if (!UUID.test(taskId)) throw new Error("报告标识无效");
   return parseSchedule(await request("/import-report", "POST", { expected_revision: revision, task_id: taskId }));
+}
+export async function importReportItem(revision: number, taskId: string, sectionKind: "gap_report" | "skill_recommendations" | "interview_checklist", requirementLine: number): Promise<Schedule> {
+  if (!UUID.test(taskId) || !integer(requirementLine, 1, 100000)) throw new Error("报告建议标识无效");
+  return parseSchedule(await request("/import-report-item", "POST", { expected_revision: revision, task_id: taskId, section_kind: sectionKind, requirement_line: requirementLine }));
+}
+export async function importRequirementItem(revision: number, roleId: string, requirementLine: number, kind: "gap_report" | "skill_recommendations" | "interview_checklist" = "gap_report"): Promise<Schedule> {
+  if (!UUID.test(roleId) || !integer(requirementLine, 1, 100000)) throw new Error("岗位要求标识无效");
+  return parseSchedule(await request("/requirement-items", "POST", { expected_revision: revision, role_id: roleId, requirement_line: requirementLine, kind }));
 }
 // 首页与准备页共用同一份“本周已排定”口径：跳过已移除、已跳过和早于今天仍未完成的条目，
 // 已完成项按实际完成日期归属。否则同一份计划会在两个页面显示不同分钟数。

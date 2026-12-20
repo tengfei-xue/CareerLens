@@ -20,7 +20,7 @@ type Toast = { key: number; message: string; undo: { itemId: string; label: stri
 
 /* 副信息压成一行纯文本：只说耗时和这条练习的来历，不堆灰底胶囊。 */
 function itemMeta(item: ScheduleItem): string {
-  return `${item.estimated_minutes} 分钟 · ${item.origin === "report" ? "报告建议" : "自己添加"}`;
+  return `${item.estimated_minutes} 分钟 · ${item.origin === "report" ? "报告建议" : item.origin === "requirement" ? "岗位要求" : "自己添加"}`;
 }
 
 /* 一条练习：左侧快速勾选圈，中间左栏是行动句、副信息和可展开的要点，右侧是固定在首行高度的两个操作。
@@ -173,7 +173,7 @@ function PracticeRow({
                   <div className="flex items-center justify-between gap-3 border-t border-slate-900/[0.05] pt-2">
                     {/* 只写这条练习真实带得出来的来源；没有关联岗位信息就不写，不拿示例文案充数。 */}
                     <span className="min-w-0 truncate text-[11.5px] text-slate-400">
-                      {item.origin === "report" ? "来源：报告建议" : "来源：自己添加"}
+                      {item.origin === "report" ? "来源：报告建议" : item.origin === "requirement" ? "来源：岗位要求" : "来源：自己添加"}
                     </span>
                     <Link
                       className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0066ff] no-underline hover:text-[#0052cc]"

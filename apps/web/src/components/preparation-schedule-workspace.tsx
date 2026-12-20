@@ -46,7 +46,7 @@ const statuses = {
 function itemMeta(item: ScheduleItem, withPriority: boolean) {
   const parts = [`${item.estimated_minutes} 分钟`];
   if (withPriority) parts.push(item.priority === 1 ? "优先" : item.priority === 3 ? "稍后" : "常规");
-  if (item.status !== "suggested") parts.push(item.origin === "report" ? "来自报告" : "自己添加");
+  if (item.status !== "suggested") parts.push(item.origin === "report" ? "来自报告" : item.origin === "requirement" ? "岗位要求" : "自己添加");
   if (item.user_override && item.origin === "report") parts.push("已手动调整");
   return parts.join(" · ");
 }

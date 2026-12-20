@@ -65,6 +65,9 @@ export type ReportPublication = {
 
 export type ResearchReport = {
   role_id?: string;
+  task?: { task_id: string; status: string; updated_at: string; completed_at: string | null; role_title: string | null; role_company: string | null } | null;
+  revisions?: Array<{ revision: number; run_id: string; created_at: string; published: boolean }>;
+  overview?: { verdict: string; summary: string; strengths: string[]; risks: string[]; requirement_count: number; related_count: number } | null;
   body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[]; preparation?: PreparationReport };
   interview_expressions?: InterviewExpressions;
   publication?: ReportPublication;
@@ -348,7 +351,28 @@ export async function fetchResearchReport(taskId: string, signal?: AbortSignal):
     ? !["deepseek-strict-preparation-report-v3", "deepseek-strict-preparation-report-v4", "deepseek-strict-preparation-report-v5"].includes(body.adapter) || !publication
     : body.adapter !== "deterministic-copy-v1" || publication)) throw new Error("Invalid preparation adapter");
   const roleId = preparation && string(data.role_id) && UUID.test(data.role_id) ? data.role_id : undefined;
-  return { ...(roleId ? { role_id: roleId } : {}), ...(interviewExpressions ? { interview_expressions: interviewExpressions } : {}), body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
+  let task: ResearchReport["task"] = null;
+  if (data.task !== undefined && data.task !== null) {
+    const value = record(data.task);
+    if (value.task_id !== taskId || !string(value.status) || !TASK_STATUSES.has(value.status) || !string(value.updated_at) || !Number.isFinite(Date.parse(value.updated_at)) || !(value.completed_at === null || string(value.completed_at) && Number.isFinite(Date.parse(value.completed_at))) || !(value.role_title === null || string(value.role_title)) || !(value.role_company === null || string(value.role_company))) throw new Error("Invalid response");
+    task = value as ResearchReport["task"];
+  }
+  const revisions: ResearchReport["revisions"] = [];
+  if (data.revisions !== undefined) {
+    if (!Array.isArray(data.revisions)) throw new Error("Invalid response");
+    for (const raw of data.revisions) {
+      const value = record(raw);
+      if (!Number.isInteger(value.revision) || (value.revision as number) < 1 || !string(value.run_id) || !UUID.test(value.run_id) || !string(value.created_at) || !Number.isFinite(Date.parse(value.created_at)) || typeof value.published !== "boolean") throw new Error("Invalid response");
+      revisions.push({ revision: value.revision as number, run_id: value.run_id, created_at: value.created_at, published: value.published });
+    }
+  }
+  let overview: ResearchReport["overview"] = null;
+  if (data.overview !== undefined && data.overview !== null) {
+    const value = record(data.overview);
+    if (!string(value.verdict) || !string(value.summary) || !Array.isArray(value.strengths) || !value.strengths.every(string) || !Array.isArray(value.risks) || !value.risks.every(string) || !Number.isInteger(value.requirement_count) || (value.requirement_count as number) < 0 || !Number.isInteger(value.related_count) || (value.related_count as number) < 0 || (value.related_count as number) > (value.requirement_count as number)) throw new Error("Invalid response");
+    overview = value as ResearchReport["overview"];
+  }
+  return { task, revisions, overview, ...(roleId ? { role_id: roleId } : {}), ...(interviewExpressions ? { interview_expressions: interviewExpressions } : {}), body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,
     claims, unknowns: body.unknowns, ...(preparation ? { preparation } : {}) }, ...(publication ? { publication } : {}), citations };
 }
 

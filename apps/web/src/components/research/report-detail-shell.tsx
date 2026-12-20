@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
-import { fetchSchedule, importReportSchedule } from "../../lib/preparation-schedule-api";
+import { fetchSchedule, importReportItem, importReportSchedule } from "../../lib/preparation-schedule-api";
 import { evidenceForClaim } from "../../lib/report-view";
 import { formatReportTime, importedTitles, focusItems } from "../../lib/report-focus";
 import { fetchPreferences, type DisplayTimezone } from "../../lib/preferences-api";
@@ -11,6 +11,8 @@ import type { ResearchReport } from "../../lib/research-api";
 import ReportOverviewView from "./report-overview-view";
 import ReportFocusView from "./report-focus-view";
 import ReportSourcesView from "./report-sources-view";
+import type { PreparationOutputKind } from "../../lib/preparation-report";
+import { readableError } from "../../lib/readable-error";
 
 /* 报告详情页的三 Tab 外壳：页头 + 部分完成横幅 + 概览／面试重点／相关资料。
    Tab 栏用 flex-wrap，不给横向滚动：overflow-x-auto 会让容器变成滚动容器，
@@ -40,6 +42,7 @@ export default function ReportDetailShell({
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
   const [imported, setImported] = useState<ReadonlySet<string>>(() => new Set());
   const [adding, setAdding] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -64,11 +67,27 @@ export default function ReportDetailShell({
   const addAll = useCallback(async () => {
     if (adding) return;
     setAdding(true);
+    setActionError("");
     try {
       const current = await fetchSchedule();
       await importReportSchedule(current.revision, taskId);
-    } catch {
-      /* 失败时页头的按钮会显示原因；这里只负责不假装成功。 */
+    } catch (error) {
+      setActionError(readableError(error, "暂时无法加入每日安排，请重试。"));
+    } finally {
+      setAdding(false);
+      reloadImported();
+    }
+  }, [adding, reloadImported, taskId]);
+
+  const addOne = useCallback(async (kind: PreparationOutputKind, line: number) => {
+    if (adding) return;
+    setAdding(true);
+    setActionError("");
+    try {
+      const current = await fetchSchedule();
+      await importReportItem(current.revision, taskId, kind, line);
+    } catch (error) {
+      setActionError(readableError(error, "暂时无法加入这条建议，请重试。"));
     } finally {
       setAdding(false);
       reloadImported();
@@ -161,6 +180,8 @@ export default function ReportDetailShell({
             imported={imported}
             adding={adding}
             onAddAll={() => void addAll()}
+            onAdd={(kind, line) => void addOne(kind, line)}
+            actionError={actionError}
             onOpenFocus={() => setTab("focus")}
           />
         ) : null}

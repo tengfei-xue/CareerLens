@@ -55,6 +55,7 @@ export function parseFollowup(action: string): { question: string; criteria: str
 /* 同一岗位要求在不同产出物里各有一组行动；按要求合并，行动按产出物分组。 */
 export function focusItems(preparation: PreparationReport): FocusItem[] {
   const items = new Map<number, FocusItem>();
+  const followupIds = new Set<string>();
   for (const section of preparation.sections) {
     for (const item of section.items) {
       let entry = items.get(item.requirement_line);
@@ -75,8 +76,11 @@ export function focusItems(preparation: PreparationReport): FocusItem[] {
       for (const [index, action] of item.actions.entries()) {
         const followup = parseFollowup(action);
         if (followup) {
+          const id = `${section.kind}:${item.requirement_line}:${index}`;
+          if (followupIds.has(id)) continue;
+          followupIds.add(id);
           entry.followups.push({
-            id: `${section.kind}:${item.requirement_line}:${index}`,
+            id,
             question: followup.question,
             criteria: followup.criteria,
           });
@@ -136,6 +140,8 @@ export type ActionRow = {
   actionCount: number;
 };
 
+export const ACTION_KIND_LABELS = SCHEDULE_LABELS;
+
 export function actionRows(preparation: PreparationReport): ActionRow[] {
   return preparation.sections.flatMap((section) => section.items.map((item) => ({
     key: `${section.kind}:${item.requirement_line}`,
@@ -163,14 +169,9 @@ export async function importedActionKeys(
   items: readonly { source_task_id: string | null; title: string; focus?: { role_id: string; requirement_sha256: string } }[],
   rows: readonly ActionRow[],
   roleId: string | undefined,
+  taskId?: string,
 ): Promise<ReadonlySet<string>> {
   const keyed = new Set<string>();
-  if (typeof crypto.subtle === "undefined") {
-    for (const row of rows) {
-      if (items.some((item) => item.source_task_id && item.title === row.scheduleTitle)) keyed.add(row.key);
-    }
-    return keyed;
-  }
   if (roleId) {
     for (const row of rows) {
       const encoded = new TextEncoder().encode(JSON.stringify({ requirement: row.title }));
@@ -178,6 +179,11 @@ export async function importedActionKeys(
       const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
       if (items.some((item) => item.focus?.role_id === roleId && item.focus.requirement_sha256 === hash && item.title.startsWith(`${SCHEDULE_LABELS[row.kind]} · `))) keyed.add(row.key);
     }
+  }
+  for (const row of rows) {
+    if (items.some((item) => item.focus === undefined &&
+      (taskId !== undefined ? item.source_task_id === taskId : item.source_task_id !== null) &&
+      item.title === row.scheduleTitle)) keyed.add(row.key);
   }
   return keyed;
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
-import { actionRows, focusItems, reportSummary } from "../../lib/report-focus";
+import { ACTION_KIND_LABELS, actionRows, focusItems, reportSummary } from "../../lib/report-focus";
 import type { PreparationOutputKind } from "../../lib/preparation-report";
 import type { ResearchReport } from "../../lib/research-api";
 
@@ -30,15 +30,23 @@ export default function ReportOverviewView({
 }) {
   const preparation = report.body_json.preparation;
   const [expandedActions, setExpandedActions] = useState(false);
+  const [filter, setFilter] = useState<"all" | PreparationOutputKind>("all");
   if (!preparation) return null;
   const summary = report.overview;
   const rows = actionRows(preparation);
   const items = focusItems(preparation);
-  const visibleActions = expandedActions ? rows : rows.slice(0, 6);
+  const orderedRows = [...rows].sort((left, right) => {
+    const priority = (kind: PreparationOutputKind) => kind === "gap_report" ? 0 : kind === "skill_recommendations" ? 1 : 2;
+    return priority(left.kind) - priority(right.kind) || left.line - right.line;
+  });
+  const filteredRows = filter === "all" ? orderedRows : orderedRows.filter((row) => row.kind === filter);
+  const visibleActions = expandedActions ? filteredRows : filteredRows.slice(0, 6);
+  const importedCount = imported === null ? null : rows.filter((row) => imported.has(row.key)).length;
+  const kinds = [...new Set(rows.map((row) => row.kind))];
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-      <section className={cn(SURFACE_CARD, "min-w-0 space-y-6 p-6 lg:col-span-7")} aria-labelledby="overview-verdict-label">
+      <section className={cn(SURFACE_CARD, "min-w-0 space-y-6 self-start p-6 lg:sticky lg:top-6 lg:col-span-7")} aria-labelledby="overview-verdict-label">
         <div className="space-y-2">
           <div id="overview-verdict-label" className="text-[12px] font-medium text-[#94a3b8]">整体判断</div>
           <h2 className="m-0 text-[18px] leading-[1.4] font-semibold tracking-[-0.015em] text-[#0f172a]">
@@ -69,19 +77,21 @@ export default function ReportOverviewView({
       <section className={cn(SURFACE_CARD, "flex min-w-0 flex-col p-6 lg:col-span-5")} aria-labelledby="overview-actions-title">
         <div className="flex items-center justify-between gap-2 border-b border-slate-900/[0.06] pb-4">
           <h2 id="overview-actions-title" className="m-0 text-[14px] font-semibold text-[#0f172a]">建议行动</h2>
-          <span className="text-[12px] tabular-nums text-[#94a3b8]">{rows.length} 项</span>
+          <span className="text-[12px] tabular-nums text-[#94a3b8]">{importedCount === null ? `${rows.length} 项` : `已加入 ${importedCount} / ${rows.length} 项`}</span>
         </div>
+        {importedCount === rows.length && rows.length ? <p className="m-0 pt-2.5 text-[12px] text-slate-500">全部建议均已加入每日安排。</p> : null}
+        {kinds.length > 1 ? <div className="flex flex-wrap gap-1.5 pt-3" aria-label="建议类型筛选">{(["all", ...kinds] as const).map((kind) => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => { setFilter(kind); setExpandedActions(false); }} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-[12px] font-medium", filter === kind ? "border-blue-100 bg-blue-50 text-[#0066ff]" : "border-slate-200 bg-white text-slate-500 hover:text-slate-800", FOCUS_RING)}>{kind === "all" ? "全部" : ACTION_KIND_LABELS[kind]}</button>)}</div> : null}
         {actionError ? <p role="alert" className="m-0 pt-3 text-[12px] leading-relaxed text-red-600">{actionError}</p> : null}
         {rows.length ? (
           <div className="min-w-0 flex-1 divide-y divide-slate-900/[0.05]">
             {visibleActions.map((row) => {
-              const added = imported?.has(row.scheduleTitle) ?? false;
+              const added = imported?.has(row.key) ?? false;
               const pending = pendingAction === row.key;
               return (
                 <div key={row.key} className="flex min-w-0 items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
                     <p className="m-0 line-clamp-1 text-[13.5px] leading-snug font-medium text-[#0f172a]" title={row.title}>{row.title}</p>
-                    <p className="m-0 mt-0.5 text-[12px] text-[#94a3b8]">30 分钟 · {row.actionCount} 条练习要点</p>
+                    <p className="m-0 mt-0.5 text-[12px] text-[#94a3b8]">{ACTION_KIND_LABELS[row.kind]} · 30 分钟 · {row.actionCount} 条要点</p>
                   </div>
                   {added ? (
                     <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium whitespace-nowrap text-slate-400">
@@ -98,7 +108,7 @@ export default function ReportOverviewView({
         ) : (
           <p className="m-0 flex-1 py-6 text-[13px] text-[#64748b]">这份报告没有可加入每日安排的建议。</p>
         )}
-        {rows.length > 6 ? <ExpandButton expanded={expandedActions} onClick={() => setExpandedActions((value) => !value)} label={`展开其余 ${rows.length - 6} 项`} /> : null}
+        {filteredRows.length > 6 ? <ExpandButton expanded={expandedActions} onClick={() => setExpandedActions((value) => !value)} label={`展开其余 ${filteredRows.length - 6} 项`} /> : null}
       </section>
     </div>
   );

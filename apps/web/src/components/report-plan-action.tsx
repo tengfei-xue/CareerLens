@@ -10,10 +10,12 @@ import { Button } from "./ui/shadcn";
 
 /* compact：报告详情页页头用，与旁边的「导出 / 打印」同一行，按钮按精工 SaaS 主按钮渲染，
    结果说明改为页头下方的独立一行，不把页头撑高。 */
-export default function ReportPlanAction({ taskId, compact = false, onImported }: {
+export default function ReportPlanAction({ taskId, compact = false, onImported, importedTotal = null, legacyImportedTotal = 0 }: {
   taskId: string;
   compact?: boolean;
   onImported?: () => void;
+  importedTotal?: number | null;
+  legacyImportedTotal?: number;
 }) {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -36,7 +38,8 @@ export default function ReportPlanAction({ taskId, compact = false, onImported }
   }
 
   const added = importedCount !== null && importedCount > 0;
-  const label = busy ? "正在加入…" : added ? "已加入每日安排" : importedCount === 0 ? "未新增练习" : "加入每日安排";
+  const total = importedTotal ?? importedCount ?? legacyImportedTotal;
+  const label = busy ? "正在加入…" : total > 0 ? "已加入每日安排" : importedCount === 0 ? "未新增练习" : "加入每日安排";
   if (compact) {
     return (
       <div className="flex min-w-0 flex-col items-end gap-y-1.5">
@@ -48,14 +51,14 @@ export default function ReportPlanAction({ taskId, compact = false, onImported }
         >
           {label}
         </button>
-        {importedCount !== null || error ? (
-          <p role={error ? "alert" : "status"} className={cn("m-0 max-w-[34ch] text-right text-[12px] leading-[1.55]", error ? "text-danger" : added ? "text-success" : "text-ink-secondary")}>
+        {importedCount !== null || total > 0 || error ? (
+          <p role={error ? "alert" : "status"} className={cn("m-0 max-w-[38ch] text-right text-[12px] leading-[1.55] whitespace-nowrap", error ? "text-danger" : "text-ink-secondary")}>
             {error
               ? error
-              : added ? `已加入 ${importedCount} 项练习，待安排时间。` : "本次未新增练习；已有或已移除的建议保留了你的调整。"}
+              : total > 0 ? `当前报告已加入 ${total} 项练习，待安排时间。` : "本次未新增练习；已有或已移除的建议保留了你的调整。"}
             {" "}
-            <Link className="font-medium text-action-text no-underline hover:underline" href={added ? "/preparation?view=pending" : "/preparation?view=all"}>
-              {added ? "去安排练习时间" : "核对每日练习"}
+            <Link className="inline-block font-medium whitespace-nowrap text-action-text no-underline hover:underline" href={total > 0 ? "/preparation?view=pending" : "/preparation?view=all"}>
+              {total > 0 ? "去安排练习时间" : "核对每日练习"}
             </Link>
           </p>
         ) : null}

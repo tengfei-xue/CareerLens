@@ -6,7 +6,7 @@ import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
 import { fetchSchedule, importReportItem } from "../../lib/preparation-schedule-api";
 import { evidenceForClaim } from "../../lib/report-view";
-import { actionRows, formatReportTime, focusItems, importedActionKeys } from "../../lib/report-focus";
+import { actionRows, formatReportTime, focusItems, importedActionKeys, importedTitles } from "../../lib/report-focus";
 import { fetchPreferences, type DisplayTimezone } from "../../lib/preferences-api";
 import type { ResearchReport } from "../../lib/research-api";
 import ReportOverviewView from "./report-overview-view";
@@ -33,7 +33,7 @@ export type ReportDetailShellProps = {
   partial: boolean;
   recoveryHref: string | null;
   /** 页头操作区。传入 onImported，页头的「加入每日安排」成功后概览的已加入标记跟着刷新。 */
-  actions: (onImported: () => void) => React.ReactNode;
+  actions: (onImported: () => void, importedCount: number | null, legacyImportedCount: number) => React.ReactNode;
 };
 
 export default function ReportDetailShell({
@@ -42,6 +42,8 @@ export default function ReportDetailShell({
   const [tab, setTab] = useState<Tab>("overview");
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
   const [imported, setImported] = useState<ReadonlySet<string> | null>(null);
+  const [importedCount, setImportedCount] = useState<number | null>(null);
+  const [legacyImportedCount, setLegacyImportedCount] = useState(0);
   const [adding, setAdding] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
@@ -59,10 +61,16 @@ export default function ReportDetailShell({
   const reloadImported = useCallback(() => {
     let active = true;
     void fetchSchedule()
-      .then(async (schedule) => { if (active) setImported(await importedActionKeys(schedule.items, rows, report.role_id)); })
+      .then(async (schedule) => {
+        if (!active) return;
+        setLegacyImportedCount(importedTitles(schedule.items, taskId).size);
+        const keys = await importedActionKeys(schedule.items, rows, report.role_id, taskId);
+        setImported(keys);
+        setImportedCount(rows.filter((row) => keys.has(row.key)).length);
+      })
       .catch(() => { if (active) setImported(null); });
     return () => { active = false; };
-  }, [report.role_id, rows]);
+  }, [report.role_id, rows, taskId]);
 
   useEffect(() => reloadImported(), [reloadImported]);
 
@@ -76,7 +84,9 @@ export default function ReportDetailShell({
     try {
       const current = await fetchSchedule();
       const saved = await importReportItem(current.revision, taskId, kind, line);
-      setImported(await importedActionKeys(saved.items, rows, report.role_id));
+      const keys = await importedActionKeys(saved.items, rows, report.role_id, taskId);
+      setImported(keys);
+      setImportedCount(rows.filter((row) => keys.has(row.key)).length);
       setToast(saved.imported_count === 0 ? "这条建议此前已加入。" : "已加入每日安排。");
     } catch (error) {
       setActionError(readableError(error, "暂时无法加入这条建议，请重试。"));
@@ -124,7 +134,7 @@ export default function ReportDetailShell({
               <span className="tabular-nums">{formatReportTime(updatedAt, timezone)}</span>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-start gap-2 print:hidden">{actions(reloadImported)}</div>
+          <div className="flex shrink-0 flex-wrap items-start gap-2 print:hidden">{actions(reloadImported, importedCount, legacyImportedCount)}</div>
         </div>
 
         {partial ? (

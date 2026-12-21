@@ -37,12 +37,12 @@ function FollowupList({ item }: { item: FocusItem }) {
         {item.followups.map((followup) => {
           const expanded = open === followup.id;
           return (
-            <li key={followup.id} className="rounded-lg ring-1 ring-slate-900/[0.07]">
+            <li key={followup.id} className="relative isolate rounded-lg bg-white ring-1 ring-slate-900/[0.07]">
               <button
                 type="button"
                 aria-expanded={expanded}
                 className={cn(
-                  "flex w-full cursor-pointer items-start gap-2 rounded-lg border-0 bg-transparent px-3 py-2 text-left transition-colors hover:bg-[#f8fafc]",
+                  "relative z-10 flex w-full cursor-pointer items-start gap-2 rounded-lg border-0 bg-white px-3 py-2 text-left hover:bg-[#f8fafc]",
                   FOCUS_RING,
                 )}
                 onClick={() => setOpen(expanded ? null : followup.id)}
@@ -51,7 +51,7 @@ function FollowupList({ item }: { item: FocusItem }) {
                   className={cn("mt-0.5 size-3.5 shrink-0 text-[#64748b] transition-transform duration-150", expanded && "rotate-180")}
                   aria-hidden="true"
                 />
-                <span className="min-w-0 text-[13.5px] leading-[1.6] text-[#1e293b]">{followup.question}</span>
+                  <span className="min-w-0 flex-1 text-[13.5px] leading-[1.6] text-[#1e293b] [overflow-wrap:anywhere]">{followup.question}</span>
               </button>
               {expanded ? (
                 <div className="px-3 pb-3 pl-8">
@@ -192,14 +192,14 @@ export default function ReportFocusView({ report, onOpenSources }: { report: Res
                     {String(item.line).padStart(2, "0")}
                     <span className={background.tone === "ready" ? "text-emerald-700" : "text-amber-700"}>{background.label}</span>
                   </span>
-                  <span className="line-clamp-2 text-[13.5px] leading-snug font-semibold text-[#0f172a]">{item.requirement}</span>
+                  <span className={cn("line-clamp-2 text-[13.5px] leading-snug", background.tone === "gap" ? "font-semibold text-[#0f172a]" : "font-medium text-[#475569]")}>{item.requirement}</span>
                 </button>
               </li>
             );
           })}
         </ul>
       </nav>
-      <div className="self-start md:sticky md:top-6 md:col-span-8">
+      <div className="self-start md:col-span-8 lg:sticky lg:top-6">
         <FocusDetail
           item={current}
           total={items.length}

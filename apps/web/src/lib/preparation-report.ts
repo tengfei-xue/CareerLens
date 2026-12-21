@@ -8,6 +8,8 @@ export type PreparationReportItem = {
   requirement_line: number; requirement: string;
   /* 后端补齐后优先使用；未返回时前端用展示层摘要兜底。 */
   short_title?: string | null; category?: string | null;
+  /* 后端补齐：这条要求下追问的回答思路，最多 3 条；只有准备清单会给。 */
+  answer_outline?: string[];
   background_status: "related_background" | "not_mentioned";
   related_background: { id: string; title: string }[];
   answer_status?: "has_experience" | "no_experience" | "unsure" | "skipped";
@@ -70,11 +72,19 @@ export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlyS
       };
       const shortTitle = optionalText(item.short_title, "short_title");
       const category = optionalText(item.category, "category");
+      /* 回答思路是可选字段：缺失或不是字符串数组都按「后端没给」处理，
+         不因为一个展示字段让整份报告解析失败。 */
+      const answerOutline = item.answer_outline === undefined || item.answer_outline === null
+        ? [] : Array.isArray(item.answer_outline) && item.answer_outline.length <= 3
+          && item.answer_outline.every((entry) => typeof entry === "string" && entry.trim().length > 0)
+          ? item.answer_outline.map((entry) => (entry as string).trim()) : null;
+      if (answerOutline === null) throw new Error("Invalid preparation answer_outline");
       return { requirement_line: item.requirement_line as number, requirement: item.requirement,
         background_status: item.background_status as PreparationReportItem["background_status"],
         related_background: related, actions: item.actions, citation_ids: item.citation_ids,
         ...(shortTitle ? { short_title: shortTitle } : {}),
         ...(category ? { category } : {}),
+        ...(answerOutline.length ? { answer_outline: answerOutline } : {}),
         ...(item.answer_status !== undefined ? { answer_status: item.answer_status as PreparationReportItem["answer_status"] } : {}),
         material_status: item.material_status as PreparationReportItem["material_status"] };
     });

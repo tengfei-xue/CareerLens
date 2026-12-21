@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { AlertTriangle, Check, Info } from "lucide-react";
 import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
 import { changeScheduleItem, fetchSchedule, importReportItem } from "../../lib/preparation-schedule-api";
@@ -39,6 +39,7 @@ export type ReportDetailShellProps = {
     importedCount: number | null,
     legacyImportedCount: number,
     allImported: boolean,
+    onFailed: (message: string) => void,
   ) => React.ReactNode;
 };
 
@@ -54,10 +55,14 @@ export default function ReportDetailShell({
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [toast, setToast] = useState("");
+  const [toastTone, setToastTone] = useState<"success" | "warning" | "info">("success");
+  /* 后端没能把这条建议加回来的键：按钮置灰并说明原因，不留一个点了没反应的蓝按钮。 */
+  const [blockedKeys, setBlockedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const toastTimer = useRef<number | null>(null);
 
-  const showToast = useCallback((message: string) => {
+  const showToast = useCallback((message: string, tone: "success" | "warning" | "info" = "success") => {
     setToast(message);
+    setToastTone(tone);
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => { setToast(""); toastTimer.current = null; }, 3000);
   }, []);
@@ -102,11 +107,16 @@ export default function ReportDetailShell({
       const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
       setImportedIds(ids);
       setImportedCount(rows.filter((row) => ids.has(row.key)).length);
-      /* 移出过的条目在后端留有墓碑，重新导入不会复活它；
-         这时不能说「此前已加入」，用户会以为状态错了。 */
-      showToast(saved.imported_count === 0 && !ids.has(key)
-        ? "这条建议曾被移出每日安排，暂不支持从报告重新加入；可在每日安排里手动添加。"
-        : saved.imported_count === 0 ? "这条建议此前已加入。" : "已加入每日安排。");
+      /* 后端会把这条报告自己移出的条目复活；只有没能复活才算「没加入成功」，
+         这时不能报成功，也不能留一个点了没反应的蓝色按钮。 */
+      if (ids.has(key)) {
+        showToast(saved.restored_count ? "已重新加入每日安排。" : "已加入每日安排。");
+      } else if (saved.imported_count === 0) {
+        showToast("这条建议此前已加入。", "info");
+      } else {
+        showToast("这条建议没能重新加入每日安排，可在每日安排里手动添加。", "warning");
+        setBlockedKeys((current) => new Set(current).add(key));
+      }
     } catch (error) {
       setActionError(readableError(error, "暂时无法加入这条建议，请重试。"));
     } finally {
@@ -128,6 +138,12 @@ export default function ReportDetailShell({
       const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
       setImportedIds(ids);
       setImportedCount(rows.filter((row) => ids.has(row.key)).length);
+      setBlockedKeys((current) => {
+        if (!current.size) return current;
+        const next = new Set(current);
+        for (const row of rows) if (ids.has(row.key)) next.delete(row.key);
+        return next;
+      });
       showToast("已移出每日安排。");
     } catch (error) {
       setActionError(readableError(error, "暂时无法移出这条建议，请重试。"));
@@ -178,7 +194,7 @@ export default function ReportDetailShell({
               <span className="tabular-nums">{formatReportTime(updatedAt, timezone)}</span>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-start gap-2 print:hidden">{actions(reloadImported, importedCount, legacyImportedCount, allImported)}</div>
+          <div className="flex shrink-0 flex-wrap items-start gap-2 print:hidden">{actions(reloadImported, importedCount, legacyImportedCount, allImported, setActionError)}</div>
         </div>
 
         {partial ? (
@@ -230,6 +246,7 @@ export default function ReportDetailShell({
           <ReportOverviewView
             report={report}
             importedIds={importedIds}
+            blockedKeys={blockedKeys}
             adding={adding}
             pendingAction={pendingAction}
             onAdd={(kind, line) => void addOne(kind, line)}
@@ -243,7 +260,17 @@ export default function ReportDetailShell({
         ) : null}
         {tab === "sources" ? <ReportSourcesView report={report} /> : null}
       </div>
-      {toast ? <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-[90] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl"><Check className="size-4 text-emerald-400" aria-hidden="true" />{toast}</div> : null}
+      {toast ? (
+        <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-[90] flex -translate-x-1/2 items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl">
+          {/* 没办成的事不能配绿勾：那会让用户以为操作成功了。 */}
+          {toastTone === "warning"
+            ? <AlertTriangle className="size-4 shrink-0 text-amber-400" aria-hidden="true" />
+            : toastTone === "info"
+              ? <Info className="size-4 shrink-0 text-slate-300" aria-hidden="true" />
+              : <Check className="size-4 shrink-0 text-emerald-400" aria-hidden="true" />}
+          <span>{toast}</span>
+        </div>
+      ) : null}
     </div>
   );
 }

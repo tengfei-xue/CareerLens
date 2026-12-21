@@ -15,6 +15,7 @@ const PAGE_SIZE = 5;
 export default function ReportOverviewView({
   report,
   importedIds,
+  blockedKeys,
   adding,
   pendingAction,
   onAdd,
@@ -24,6 +25,7 @@ export default function ReportOverviewView({
 }: {
   report: ResearchReport;
   importedIds: ReadonlyMap<string, string> | null;
+  blockedKeys: ReadonlySet<string>;
   adding: boolean;
   pendingAction: string | null;
   onAdd: (kind: PreparationOutputKind, line: number) => void;
@@ -93,6 +95,7 @@ export default function ReportOverviewView({
             {visibleActions.map((row) => {
               const scheduleItemId = importedIds?.get(row.key) ?? null;
               const added = scheduleItemId !== null;
+              const blocked = !added && blockedKeys.has(row.key);
               const pending = pendingAction === row.key;
               const open = openRow === row.key;
               return (
@@ -124,7 +127,15 @@ export default function ReportOverviewView({
                       <span className="hidden group-hover:inline">移出</span>
                     </button>
                   ) : (
-                    <button type="button" disabled={adding || importedIds === null} title={importedIds === null ? "正在核对每日安排" : undefined} onClick={() => onAdd(row.kind, row.line)} className={cn("shrink-0 cursor-pointer border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium whitespace-nowrap text-[#0066ff] hover:underline disabled:cursor-not-allowed disabled:text-[#94a3b8]", FOCUS_RING)}>{pending ? "加入中…" : "加入"}</button>
+                    /* 后端没能把这条加回来时不能继续给一个亮蓝色「加入」：
+                       用户点了只会再失败一次。改成灰底并写明原因。 */
+                    blocked ? (
+                      <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-[12px] font-medium whitespace-nowrap text-slate-500" title="这条建议没能重新加入每日安排，可在每日安排里手动添加。">
+                        暂不可加入
+                      </span>
+                    ) : (
+                      <button type="button" disabled={adding || importedIds === null} title={importedIds === null ? "正在核对每日安排" : undefined} onClick={() => onAdd(row.kind, row.line)} className={cn("shrink-0 cursor-pointer border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium whitespace-nowrap text-[#0066ff] hover:underline disabled:cursor-not-allowed disabled:text-[#94a3b8]", FOCUS_RING)}>{pending ? "加入中…" : "加入"}</button>
+                    )
                   )}
                   </div>
                   {open ? (
@@ -197,7 +208,8 @@ function RequirementColumn({
           {visible.map((item, index) => (
             <li key={`${index}-${item}`} className="flex gap-2.5 text-[13.5px] leading-[1.65] text-[#475569]" title={item}>
               <span className="mt-[9px] size-1 shrink-0 rounded-full bg-slate-300" aria-hidden="true" />
-              <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{item}</span>
+              {/* 整句原样展示：硬截断成「...」又不给展开入口，等于不让用户看全文。 */}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
             </li>
           ))}
         </ul>

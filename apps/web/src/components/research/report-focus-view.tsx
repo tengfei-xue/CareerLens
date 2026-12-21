@@ -13,15 +13,19 @@ import type { ResearchReport } from "../../lib/research-api";
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
 
-/* 常见追问默认收起成一行问题，有检验标准时再按需展开。 */
+/* 常见追问默认收起成一行问题，点开看怎么接才算答到位。
+   「回答思路」是后端按这条要求整体给的，优先用它；没有才退回检验标准。 */
 function FollowupList({ item }: { item: FocusItem }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!item.followups.length) return null;
+  const outline = item.answerOutline;
   return (
     <div className="space-y-2">
       <div className="flex items-baseline gap-2">
         <h3 className="m-0 text-[12px] font-semibold text-[#475569]">常见追问</h3>
-        <span className="text-[12px] text-[#94a3b8]">{item.followups.length} 条 · 点开看检验标准</span>
+        <span className="text-[12px] text-[#94a3b8]">
+          {item.followups.length} 条 · {outline.length ? "点开看回答思路" : "点开看得分点"}
+        </span>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {item.followups.map((followup) => {
@@ -45,9 +49,27 @@ function FollowupList({ item }: { item: FocusItem }) {
               </button>
               {expanded ? (
                 <div className="px-3 pb-3 pl-8">
-                  {followup.criteria ? (
+                  {outline.length ? (
+                    <div className="space-y-1.5">
+                      <p className="m-0 text-[12px] font-medium text-[#64748b]">回答思路</p>
+                      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                        {outline.map((point, index) => (
+                          <li key={index} className="flex gap-2 text-[13px] leading-[1.65] text-[#475569] [overflow-wrap:anywhere]">
+                            <span className="mt-px shrink-0 text-[11px] leading-[1.9] tabular-nums text-[#94a3b8]" aria-hidden="true">{index + 1}.</span>
+                            <span className="min-w-0">{point}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {followup.criteria ? (
+                        <p className="m-0 pt-1 text-[13px] leading-[1.65] text-[#475569]">
+                          <span className="font-medium text-[#0f172a]">得分点：</span>
+                          {followup.criteria}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : followup.criteria ? (
                     <p className="m-0 text-[13px] leading-[1.65] text-[#475569]">
-                      <span className="font-medium text-[#0f172a]">检验标准：</span>
+                      <span className="font-medium text-[#0f172a]">得分点：</span>
                       {followup.criteria}
                     </p>
                   ) : null}

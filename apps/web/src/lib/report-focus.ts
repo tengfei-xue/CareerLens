@@ -14,6 +14,8 @@ export type FocusItem = {
   backgroundStatus: PreparationReportItem["background_status"];
   answerStatus?: PreparationReportItem["answer_status"];
   relatedBackground: { id: string; title: string }[];
+  /* 后端给的回答思路，按要求整体给一条；没有就不渲染。 */
+  answerOutline: string[];
   advice: AdviceGroup[];
   followups: Followup[];
   citationIds: string[];
@@ -67,6 +69,7 @@ export function focusItems(preparation: PreparationReport): FocusItem[] {
           requirement: item.requirement,
           shortTitle: item.short_title ?? null,
           category: item.category ?? null,
+          answerOutline: item.answer_outline ?? [],
           backgroundStatus: item.background_status,
           relatedBackground: item.related_background,
           advice: [],
@@ -78,6 +81,10 @@ export function focusItems(preparation: PreparationReport): FocusItem[] {
       }
       if (entry.shortTitle === null && item.short_title) entry.shortTitle = item.short_title;
       if (entry.category === null && item.category) entry.category = item.category;
+      /* 同一要求在多个产出物里重复出现，回答思路只取第一份非空的。 */
+      if (!entry.answerOutline.length && item.answer_outline?.length) {
+        entry.answerOutline = item.answer_outline;
+      }
       const plain: string[] = [];
       for (const [index, action] of item.actions.entries()) {
         const followup = parseFollowup(action);
@@ -235,19 +242,28 @@ export async function importedActionIds(
   return keyed;
 }
 
-/* 练习要点超过这个长度就拆成「首句动作 + 补充说明」，避免堆成一堵字墙。 */
+/* 练习要点只在自然语义边界拆成「首句动作 + 补充说明」，避免堆成一堵字墙。
+   硬切固定字数会把中文词劈成两半（「…作 / 为算法基础」），比不拆更糟，
+   所以找不到合理断点就整句原样展示。 */
 export const ADVICE_HEAD_MAX = 60;
+/* 冒号也算断点：先讲「做什么」再讲「怎么做」是最常见的写法。 */
+const ADVICE_SENTENCE_BREAK = /[。！？；;：:]/;
+/* 断点前的首句太短就没有拆分的意义，读者反而要多看一次换行。 */
+const ADVICE_HEAD_MIN = 8;
+
 export function splitAdvice(action: string): { head: string; rest: string } {
   const text = action.trim();
   if (text.length <= ADVICE_HEAD_MAX) return { head: text, rest: "" };
-  const cut = text.search(/[。！？；;]/);
-  const head = cut > 0 ? text.slice(0, cut + 1) : text;
-  const rest = cut > 0 ? text.slice(cut + 1).trim() : "";
-  if (!rest) {
-    const first = text.slice(0, ADVICE_HEAD_MAX);
-    return { head: first.trim(), rest: text.slice(ADVICE_HEAD_MAX).trim() };
+  /* 只认句末与冒号边界。断点太靠前（不足一个完整短句）不算数，
+     否则「先做 X。再做 Y」会被拆成一个孤零零的「先做 X。」。 */
+  let cut = -1;
+  for (let index = ADVICE_HEAD_MIN; index < text.length; index += 1) {
+    if (ADVICE_SENTENCE_BREAK.test(text.charAt(index))) { cut = index; break; }
   }
-  return { head, rest };
+  if (cut < 0) return { head: text, rest: "" };
+  const head = text.slice(0, cut + 1);
+  const rest = text.slice(cut + 1).trim();
+  return rest ? { head, rest } : { head: text, rest: "" };
 }
 
 export function reportSummary(summary: string | undefined): string {

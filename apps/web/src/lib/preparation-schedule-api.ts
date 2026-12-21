@@ -6,7 +6,7 @@ import { readFetch } from "./read-retry.ts";
 export type Availability = { timezone: DisplayTimezone; start_date: string; target_date: string; daily_minutes: number; weekly_minutes: number; preferred_weekdays: number[] };
 export type FocusReference = { role_id: string; requirement_sha256: string };
 export type ScheduleItem = { id: string; title: string; instructions: string; estimated_minutes: number; priority: number; origin: "manual" | "report" | "requirement"; status: "suggested" | "accepted" | "completed" | "skipped"; scheduled_date: string | null; user_override: boolean; completion_note: string; completed_at: string | null; source_task_id: string | null; source_report_id: string | null; focus?: FocusReference };
-export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; item_id?: string; capacity?: { limit: number; used: number; removed: number } };
+export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; /* 移出后被本次导入复活的条数；后端没给时按 0 处理。 */ restored_count?: number; item_id?: string; capacity?: { limit: number; used: number; removed: number } };
 export type RoleFocus = { role_id: string; role_revision: number; role_sha256: string; profile_revision: number; profile_sha256: string };
 export type SchedulePreview = { revision: number; today: string; availability: Availability; items: ScheduleItem[]; preview_digest: string; changes: { item_id: string; previous_date: string | null; proposed_date: string | null }[]; unscheduled: { item_id: string; reason: string }[]; conflicts: { day: string; reason: string }[]; focused_item_ids?: string[]; role_focus?: RoleFocus };
 export type ScheduleEdit = { title: string; estimated_minutes: number; priority: number; scheduled_date: string | null };
@@ -50,6 +50,7 @@ export function parseSchedule(value: unknown): Schedule {
   if (!record(value) || !integer(value.revision, 0, 1000000000) || !(value.availability === null || validAvailability(value.availability)) || !Array.isArray(value.items) || value.items.length > 500 || !value.items.every(validItem) || new Set(value.items.map((i) => i.id)).size !== value.items.length || !validDay(value.today) || !TIMEZONES.some((z) => z.value === value.timezone) || !(value.updated_at === null || typeof value.updated_at === "string" && Number.isFinite(Date.parse(value.updated_at)))) throw new Error("练习计划数据格式无法识别");
   if (value.capacity !== undefined && (!record(value.capacity) || value.capacity.limit !== 500 || !integer(value.capacity.used, 0, 500) || !integer(value.capacity.removed, 0, value.capacity.used) || value.capacity.used - value.capacity.removed !== value.items.length)) throw new Error("练习计划容量数据格式无法识别");
   if (value.imported_count !== undefined && !integer(value.imported_count, 0, value.items.length)) throw new Error("练习计划加入数量无法识别");
+  if (value.restored_count !== undefined && !integer(value.restored_count, 0, value.items.length)) throw new Error("练习计划恢复数量无法识别");
   if (value.item_id !== undefined && (typeof value.item_id !== "string" || !UUID.test(value.item_id) || !value.items.some((item) => item.id === value.item_id))) throw new Error("练习计划加入条目无法识别");
   return value as unknown as Schedule;
 }
@@ -99,8 +100,8 @@ export async function importReportSchedule(revision: number, taskId: string): Pr
 export async function importReportItem(revision: number, taskId: string, sectionKind: "gap_report" | "skill_recommendations" | "interview_checklist", requirementLine: number): Promise<Schedule> {
   if (!UUID.test(taskId) || !integer(requirementLine, 1, 100000)) throw new Error("报告建议标识无效");
   const payload = await request("/import-report-item", "POST", { expected_revision: revision, task_id: taskId, section_kind: sectionKind, requirement_line: requirementLine });
-  /* 移出过的条目后端会留墓碑，此时返回的 item_id 指向一条已不在视图里的记录；
-     不去掉它整份计划都解析失败，用户只会看到一句「格式无法识别」。 */
+  /* item_id 必须指向视图里的某一条；后端返回了视图外的 id 时整份计划都解析失败，
+     用户只会看到一句「格式无法识别」，所以这里按视图实际内容丢掉它。 */
   if (record(payload) && typeof payload.item_id === "string" && Array.isArray(payload.items)
     && !payload.items.some((item) => record(item) && item.id === payload.item_id)) {
     const { item_id: _removed, ...rest } = payload;

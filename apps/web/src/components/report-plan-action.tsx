@@ -8,12 +8,14 @@ import { cn } from "./ui/lib/utils";
 import { BTN_PRIMARY } from "./ui/saas-surface";
 import { Button } from "./ui/shadcn";
 
-/* compact：报告详情页页头用，与旁边的「导出 / 打印」同一行，按钮按精工 SaaS 主按钮渲染，
-   结果说明改为页头下方的独立一行，不把页头撑高。 */
-export default function ReportPlanAction({ taskId, compact = false, onImported, importedTotal = null, legacyImportedTotal = 0, allImported = false }: {
+/* compact：报告详情页页头用，与旁边的「导出 / 打印」同一行。
+   页头只留按钮，进度计数由「建议行动」卡片自己展示；失败原因交给页面统一提示，
+   按钮下面不再挂一行说明。 */
+export default function ReportPlanAction({ taskId, compact = false, onImported, onFailed, importedTotal = null, legacyImportedTotal = 0, allImported = false }: {
   taskId: string;
   compact?: boolean;
   onImported?: () => void;
+  onFailed?: (message: string) => void;
   importedTotal?: number | null;
   legacyImportedTotal?: number;
   allImported?: boolean;
@@ -32,7 +34,9 @@ export default function ReportPlanAction({ taskId, compact = false, onImported, 
       setImportedCount(saved.imported_count ?? 0);
       onImported?.();
     } catch (reason) {
-      setError(`${readableError(reason, "暂时无法加入。")} 请先打开每日练习核对；再次加入不会重复添加已有练习。`);
+      const message = `${readableError(reason, "暂时无法加入。")} 请先打开每日练习核对；再次加入不会重复添加已有练习。`;
+      setError(message);
+      onFailed?.(message);
     } finally {
       lock.current = false; setBusy(false);
     }
@@ -43,7 +47,7 @@ export default function ReportPlanAction({ taskId, compact = false, onImported, 
   const label = busy ? "正在加入…" : total > 0 ? "已加入每日安排" : importedCount === 0 ? "未新增练习" : "加入每日安排";
   if (compact) {
     return (
-      <div className="flex min-w-0 flex-col items-end gap-y-1.5">
+      <div className="flex min-w-0 items-center">
         <button
           type="button"
           disabled={busy || importedCount !== null || allImported}
@@ -56,17 +60,6 @@ export default function ReportPlanAction({ taskId, compact = false, onImported, 
         >
           {label}
         </button>
-        {importedCount !== null || total > 0 || error ? (
-          <p role={error ? "alert" : "status"} className={cn("m-0 max-w-[38ch] text-right text-[12px] leading-[1.55] whitespace-nowrap", error ? "text-danger" : "text-ink-secondary")}>
-            {error
-              ? error
-              : total > 0 ? `当前报告已加入 ${total} 项练习，待安排时间。` : "本次未新增练习；已有或已移除的建议保留了你的调整。"}
-            {" "}
-            <Link className="inline-block font-medium whitespace-nowrap text-action-text no-underline hover:underline" href={total > 0 ? "/preparation?view=pending" : "/preparation?view=all"}>
-              {total > 0 ? "去安排练习时间" : "核对每日练习"}
-            </Link>
-          </p>
-        ) : null}
       </div>
     );
   }

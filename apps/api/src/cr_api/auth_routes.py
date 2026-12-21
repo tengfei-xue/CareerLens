@@ -25,7 +25,7 @@ LOGIN_COOKIE = "__Host-cr-login"
 COOKIE_OPTIONS = {"secure": True, "httponly": True, "samesite": "lax", "path": "/"}
 LOCAL_SESSION_COOKIE = "cr-session"
 LOCAL_LOGIN_COOKIE = "cr-login"
-LOCAL_COOKIE_OPTIONS = {"secure": False, "httponly": True, "samesite": "none", "path": "/"}
+LOCAL_COOKIE_OPTIONS = {"secure": False, "httponly": True, "samesite": "lax", "path": "/"}
 AUTH_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
 

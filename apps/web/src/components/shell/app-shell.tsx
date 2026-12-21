@@ -22,6 +22,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
      我的资料是白底平面文档流：画布与内容同色，只靠 1px 细线与留白分层，不套卡片。 */
   const isHome = pathname === "/" || pathname === "/profile" || pathname === "/roles" || pathname === "/diagnostics";
   const isPreparationStart = pathname === "/research/new";
+  const isTaskWorkspace = /^\/research\/[^/]+$/.test(pathname);
   const isSources = pathname === "/sources" || pathname.startsWith("/sources/");
   const [gate, recheckGate] = useWorkspaceGate();
   const breadcrumb = pathname === "/" ? [] : getBreadcrumb(pathname);
@@ -170,11 +171,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu compact />
         </header>
 
-        <main className={cn("flex min-h-screen w-full flex-col outline-none focus:outline-none", isHome || isPreparationStart ? "bg-[#f5f6f8]" : isSources ? "bg-white" : "bg-canvas")} id="workspace-content" tabIndex={-1}>
+        <main className={cn("flex min-h-screen w-full flex-col outline-none focus:outline-none", isHome || isPreparationStart || isTaskWorkspace ? "bg-[#f5f6f8]" : isSources ? "bg-white" : "bg-canvas")} id="workspace-content" tabIndex={-1}>
           <div
             className={cn(
               "mx-auto flex w-full flex-1 flex-col px-(--content-pad) pb-16 pt-10 max-md:px-5 max-md:pb-10 max-md:pt-5",
-              isPreparationStart ? "max-w-[780px] pt-8 pb-16 max-md:pt-5"
+              isPreparationStart || isTaskWorkspace ? "max-w-[780px] pt-8 pb-16 max-md:pt-5"
               : isHome
                 ? pathname === "/roles" || pathname === "/diagnostics" ? "max-w-[1260px]" : "max-w-[1200px]"
                 : isSources ? "max-w-[960px] pt-8 pb-[72px]"

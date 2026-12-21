@@ -1,31 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, ChevronDown, ChevronRight, LoaderCircle, Pause, X } from "lucide-react";
 import Link from "../../../components/research/task-history-link";
-import TaskNotice, { hasTaskNotice } from "../../../lib/task-notice";
-import { fetchTaskProgress, isTerminalStatus } from "../../../lib/task-polling";
-import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
-import { summarizeStatus } from "../../../lib/task-summary";
-import { recordTask } from "../../../lib/task-ledger";
-import { hasPendingTaskQuestions, taskPlanState } from "../../../lib/task-workspace";
-import type { TaskInteraction } from "../../../lib/task-interaction";
-import {
-  ApiError, fetchModelPlan, fetchResearchPlan, fetchResearchStatus,
-  type ModelPlan, type ProfilePlan, type ResearchStatus,
-} from "../../../lib/research-api";
-import Icon from "../../../components/ui/icon";
-import StatusLabel from "../../../components/ui/status";
-import { ErrorNotice } from "../../../components/ui/states";
-import PageHeader, { Panel } from "../../../components/ui/page-header";
-import { Button } from "../../../components/ui/shadcn";
-import TaskActivity from "../../../components/research/task-activity";
-import TaskControls from "../../../components/research/task-controls";
+import PlanEditor from "../../../components/research/plan-editor";
+import PreparationPlanReview from "../../../components/research/preparation-plan-review";
 import TaskQuestions from "../../../components/research/task-questions";
+import TaskRunActions from "../../../components/research/task-run-actions";
+import ModelPublicationRecovery from "../../../components/research/model-recovery";
+import { ErrorNotice } from "../../../components/ui/states";
+import { BTN_PRIMARY } from "../../../components/ui/saas-surface";
+import { cn } from "../../../components/ui/lib/utils";
+import { ApiError, fetchResearchPlan, fetchResearchStatus, fetchTaskActivity, isModelPlan, type ModelPlan, type ProfilePlan, type ResearchStatus } from "../../../lib/research-api";
+import { ACTIVITY_LABELS, type TaskActivityEvent } from "../../../lib/task-activity";
+import { isTerminalStatus } from "../../../lib/task-polling";
+import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
+import { recordTask } from "../../../lib/task-ledger";
+import { taskPlanState } from "../../../lib/task-workspace";
+import { elapsedLabel, milestones, taskExplanation, taskView, timeLabel, type TaskView } from "../../../lib/task-run-view";
+import ModelPlanView from "../../../lib/model-plan-view";
+import type { PreparationPlanReceipt } from "../../../lib/roles-api";
 
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
 const POLL_INTERVAL_MS = 2500;
-const MAX_POLLS = 120;
-const MAX_CONSECUTIVE_FAILURES = 3;
-const FLOW = "flex w-full min-w-0 flex-1 flex-col gap-5 *:min-w-0";
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -36,274 +33,165 @@ function failureMessage(error: unknown): string {
   return "网络连接暂时不可用；请保留任务 ID 后重试。";
 }
 
-type Stage = { key: string; title: string; note?: string; state: "done" | "current" | "blocked" | "failed" | "upcoming" };
+const VIEW_META: Record<TaskView, { label: string; badge: string; dot: string }> = {
+  plan: { label: "待确认方案", badge: "bg-slate-100 text-slate-700", dot: "bg-slate-400" },
+  running: { label: "执行中", badge: "bg-blue-50 text-[#0058db]", dot: "bg-[#0066ff]" },
+  paused: { label: "已暂停", badge: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
+  failed: { label: "执行中断", badge: "bg-rose-50 text-rose-700", dot: "bg-rose-500" },
+  completed: { label: "已完成", badge: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
+};
 
-/* 阶段行只说用户需要知道或需要做的事：状态由右侧词与圆点表达，说明只在
-   它带来额外信息时出现，不重复状态词、不解释系统内部如何推断。 */
-function stagesFor(status: ResearchStatus | null, reportAvailable: boolean, planState: ReturnType<typeof taskPlanState>, questionsPending = false): Stage[] {
-  const value = status?.status ?? "";
-  const confirmed = planState === "confirmed";
-  const queued = questionsPending || ["queued", "running", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled", "paused"].includes(value);
-  const running = ["running", "retry_wait"].includes(value);
-  const failed = value === "failed" || value === "cancelled";
-  return [
-    {
-      key: "plan",
-      title: "计划确认",
-      note: planState === "pending_confirmation" ? "方案已保存，确认后才会执行。" : confirmed ? undefined : planState === "rejected" ? "方案已取消。" : undefined,
-      state: planState === "pending_confirmation" ? "blocked" : confirmed ? "done" : "upcoming",
-    },
-    {
-      key: "queue",
-      title: "开始执行",
-      note: queued ? "已进入执行队列。" : undefined,
-      state: queued ? "done" : "upcoming",
-    },
-    {
-      key: "run",
-      title: "查阅资料与整理内容",
-      note: questionsPending ? "等你补充经历后继续。" : running ? "正在查阅资料并整理内容。" : value === "reconciling" ? "这次结果没有返回，不会生成报告。" : reportAvailable ? undefined : failed ? "执行未完成。" : undefined,
-      state: questionsPending ? "blocked" : running ? "current" : value === "reconciling" ? "blocked" : reportAvailable ? "done" : failed ? "failed" : "upcoming",
-    },
-    {
-      key: "report",
-      title: "整理报告",
-      note: reportAvailable ? (value === "partial" ? "报告已生成，只覆盖可用资料。" : "报告已生成，请到报告页核对。") : failed ? "本次没有生成报告。" : undefined,
-      state: reportAvailable ? "done" : failed ? "failed" : "upcoming",
-    },
-  ];
+function StageBar({ view }: { view: TaskView }) {
+  const active = view === "plan" ? 0 : view === "completed" ? 2 : 1;
+  return <ol className="m-0 flex list-none items-center gap-2 overflow-x-auto border-b border-slate-900/[0.06] px-6 py-3.5 text-[12.5px] sm:gap-4 sm:px-7" aria-label="准备阶段">
+    {["确认方案", "生成报告", "报告就绪"].map((label, index) => {
+      const done = index < active;
+      const current = index === active;
+      const ready = view === "completed" && index === 2;
+      const failed = view === "failed" && index === 1;
+      return <li key={label} className="contents">
+        <div className={cn("inline-flex shrink-0 items-center gap-2", ready ? "font-semibold text-emerald-700" : failed ? "font-semibold text-rose-600" : current ? "font-semibold text-slate-900" : done ? "font-medium text-emerald-600" : "text-slate-400")}>
+          <span className={cn("flex size-5 items-center justify-center rounded-full text-[11px] font-semibold", ready ? "bg-emerald-600 text-white" : failed ? "border border-rose-200 bg-rose-50 text-rose-600" : done ? "bg-emerald-50 text-emerald-600" : current ? "bg-[#0066ff] text-white" : "bg-slate-100 text-slate-400")}>{done ? <Check className="size-3" /> : failed ? "!" : index + 1}</span>
+          <span className="whitespace-nowrap">{label}</span>
+        </div>
+        {index < 2 ? <span className={cn("h-px min-w-5 flex-1", done ? "bg-emerald-200" : "bg-slate-200")} aria-hidden="true" /> : null}
+      </li>;
+    })}
+  </ol>;
+}
+
+function MilestoneIcon({ state }: { state: ReturnType<typeof milestones>[number]["state"] }) {
+  const style = state === "done" ? "bg-emerald-50 text-emerald-600" : state === "active" ? "bg-blue-50 text-[#0066ff]" : state === "paused" ? "bg-amber-50 text-amber-600" : state === "failed" ? "bg-rose-50 text-rose-600" : "border border-slate-200 bg-white";
+  return <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full", style)}>{state === "done" ? <Check className="size-3.5" /> : state === "active" ? <LoaderCircle className="size-3.5 animate-spin" /> : state === "paused" ? <Pause className="size-3" /> : state === "failed" ? <X className="size-3.5" /> : null}</span>;
 }
 
 export default function RunWorkspace({ taskId }: { taskId: string }) {
-  const [status, setStatus] = useState<ResearchStatus | null>(null);
-  const [interaction, setInteraction] = useState<TaskInteraction | null>(null);
-  const [plan, setPlan] = useState<ProfilePlan | ModelPlan | null>(null);
-  const [modelPlan, setModelPlan] = useState<ModelPlan | null>(null);
-  const [planState, setPlanState] = useState<"idle" | "loading" | "available" | "unavailable" | "error">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [pollingPaused, setPollingPaused] = useState(false);
-  const generation = useRef(0);
-  const polls = useRef(0);
-  const looping = useRef(false);
-  const planAttempted = useRef<string | null>(null);
   const validId = normalizeTaskId(taskId);
+  const [status, setStatus] = useState<ResearchStatus | null>(null);
+  const [plan, setPlan] = useState<ProfilePlan | ModelPlan | null>(null);
+  const [events, setEvents] = useState<TaskActivityEvent[]>([]);
+  const [draft, setDraft] = useState<PreparationPlanReceipt | null>(null);
+  const [stale, setStale] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [questionsKey, setQuestionsKey] = useState(0);
+  const generation = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestBusy = useRef(false);
 
-  const poll = useCallback(async (id: string, current: number) => {
-    looping.current = true;
-    let failures = 0;
-    while (generation.current === current && polls.current < MAX_POLLS) {
-      if (document.hidden) {
-        await new Promise((resolve) => window.setTimeout(resolve, 1000));
-        continue;
-      }
-      polls.current += 1;
-      try {
-        const includePlan = planAttempted.current !== id;
-        if (includePlan) setPlanState("loading");
-        const progress = await fetchTaskProgress(id, {
-          loadStatus: fetchResearchStatus,
-          loadPlan: fetchModelPlan,
-          includePlan,
-          includeReport: false,
-        });
-        if (generation.current !== current) return;
-        if (includePlan) planAttempted.current = id;
-        setStatus(progress.status);
-        setError(progress.error ? failureMessage(progress.error) : null);
-        if (progress.plan?.kind === "available") {
-          setModelPlan(progress.plan.plan);
-          setPlanState("available");
-        } else if (progress.plan?.kind === "unavailable") {
-          setModelPlan(null);
-          setPlanState("unavailable");
-        } else if (progress.plan?.kind === "failed") {
-          setModelPlan(null);
-          setPlanState("error");
-        }
-        if (progress.terminal) {
-          setBusy(false);
-          setPollingPaused(false);
-          looping.current = false;
-          return;
-        }
-        failures = 0;
-      } catch (reason) {
-        if (generation.current !== current) return;
-        failures += 1;
-        if (failures >= MAX_CONSECUTIVE_FAILURES) {
-          setError(failureMessage(reason));
-          setBusy(false);
-          looping.current = false;
-          return;
-        }
-      }
-      await new Promise((resolve) => window.setTimeout(resolve, POLL_INTERVAL_MS));
+  const load = useCallback(async (reset = false) => {
+    if (!validId || requestBusy.current) return;
+    const epoch = generation.current;
+    requestBusy.current = true;
+    if (reset) { setLoading(true); setError(null); }
+    try {
+      const [nextStatus, nextPlan, activity] = await Promise.all([
+        fetchResearchStatus(validId), fetchResearchPlan(validId), fetchTaskActivity(validId),
+      ]);
+      if (generation.current !== epoch) return;
+      setStatus(nextStatus);
+      setPlan((current) => current !== null && current.digest === nextPlan.digest && current.task_status === nextPlan.task_status && current.run_id === nextPlan.run_id ? current : nextPlan);
+      setEvents(activity.items);
+      setError(null);
+    } catch (cause) {
+      if (generation.current === epoch) setError(failureMessage(cause));
+    } finally {
+      requestBusy.current = false;
+      if (generation.current === epoch) setLoading(false);
     }
-    if (generation.current === current) {
-      setBusy(false);
-      looping.current = false;
-    }
-  }, []);
-
-  const startPolling = useCallback((id: string) => {
-    const current = ++generation.current;
-    polls.current = 0;
-    setBusy(true);
-    setPollingPaused(document.hidden);
-    void poll(id, current);
-  }, [poll]);
-  const onAnswersContinued = useCallback(() => {
-    if (validId) startPolling(validId);
-  }, [startPolling, validId]);
+  }, [validId]);
 
   useEffect(() => {
-    let active = true;
-    if (!validId) {
-      setBusy(false);
-      setError("链接里的任务编号不完整。请从面试准备列表重新打开这项任务。");
-      return;
-    }
+    if (!validId) { setLoading(false); setError("链接里的任务编号不完整。请从准备记录重新打开这项任务。"); return; }
     saveSessionTaskId(validId);
     recordTask({ taskId: validId, kind: "task", goal: null });
-    void fetchResearchPlan(validId).then((value) => {
-      if (active && value.task_id === validId) setPlan(value);
-    }).catch(() => { if (active) setPlan(null); });
-    startPolling(validId);
-    return () => { active = false; generation.current += 1; };
-  }, [startPolling, validId]);
+    void load(true);
+    return () => { generation.current += 1; if (timer.current) clearTimeout(timer.current); };
+  }, [load, validId]);
 
   useEffect(() => {
-    if (!validId) return;
-    const resume = () => {
-      if (document.hidden || isTerminalStatus(status?.status ?? "")) return;
-      setPollingPaused(false);
-      if (!looping.current) startPolling(validId);
+    if (!status || isTerminalStatus(status.status) || !validId) return;
+    const schedule = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(async () => {
+        if (!document.hidden) await load();
+        schedule();
+      }, POLL_INTERVAL_MS);
     };
-    const onVisibility = () => {
-      if (document.hidden) setPollingPaused(true);
-      else resume();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", resume);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", resume);
-    };
-  }, [pollingPaused, startPolling, status, validId]);
+    schedule();
+    return () => { if (timer.current) clearTimeout(timer.current); };
+  }, [load, status?.status, status?.version, validId]);
 
-  if (!validId) {
-    return (
-      <div className={FLOW}>
-        <PageHeader title="任务进度" />
-        <ErrorNotice title="这个任务链接打不开">{error}</ErrorNotice>
-        <Button variant="secondary" asChild><Link href="/research/history">回到面试准备</Link></Button>
-      </div>
-    );
-  }
+  const onDraftLoaded = useCallback((value: PreparationPlanReceipt | null, backgroundStale: boolean) => {
+    setDraft(value); setStale(backgroundStale);
+  }, []);
+  const onChanged = useCallback(() => { void load(); }, [load]);
+  const onAnswersSaved = useCallback(() => { setQuestionsKey((value) => value + 1); void load(); }, [load]);
 
-  const terminal = status ? isTerminalStatus(status.status) : false;
-  const reportAvailable = terminal && Boolean(status) && (status!.status === "succeeded" || status!.status === "partial");
-  const currentPlan = taskPlanState(validId, plan, modelPlan);
-  const needsDecision = status?.status === "waiting_user" && currentPlan === "pending_confirmation";
-  const questionsPending = hasPendingTaskQuestions(validId, status, interaction);
-  const summary = status ? needsDecision ? { ...summarizeStatus(status.status),
-    headline: "方案等待你确认", detail: "审阅当前方案，明确确认后才会开始执行。" } : questionsPending ? { ...summarizeStatus(status.status),
-      headline: "等待你补充相关经历", detail: "完成下方问题后继续准备；也可以先保存草稿，稍后回来填写。" } : summarizeStatus(status.status) : null;
-  const stages = stagesFor(status, reportAvailable, currentPlan, questionsPending);
-  const scope = (
-    <Panel title="本次准备">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-12">
-        <span className="text-ink-muted">方案</span>
-        <strong className="font-normal text-ink [overflow-wrap:anywhere]">{currentPlan === "unknown" ? "暂未核对" : currentPlan === "pending_confirmation" ? "待确认" : currentPlan === "confirmed" ? "已确认" : "已取消"}</strong>
-        {plan ? <span className="text-ink-muted">本次准备使用 {plan.snapshot.request.source_urls.filter((url) => url.trim()).length} 份资料</span> : null}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 max-md:[&>a]:flex-1 max-md:[&>a]:text-center">
-        {currentPlan !== "unknown" && !needsDecision && !reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action-text text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/plan`}>查看方案</Link> : null}
-        {reportAvailable ? <Link className="inline-flex min-h-7 items-center text-action-text text-12 font-semibold no-underline hover:underline" href={`/research/${validId}/sources`}>查看相关资料</Link> : null}
-      </div>
-    </Panel>
-  );
+  if (!validId) return <ErrorNotice title="这个任务链接打不开">{error}</ErrorNotice>;
 
-  return (
-    <div className={FLOW}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-6 max-md:grid-cols-1 max-md:gap-3">
-        <div>
-          <h1 className="m-0 [overflow-wrap:anywhere] max-md:text-20 text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em]">{summary ? summary.headline : error ? "暂时无法读取任务状态" : "正在读取任务状态…"}</h1>
-          {status ? <p className="mt-2 mb-0 max-w-[70ch] text-14 leading-relaxed text-ink [overflow-wrap:anywhere]">{status.goal}</p> : null}
-          {summary && !reportAvailable && !hasTaskNotice(status) ? <p className="mt-1.5 mb-0 max-w-[62ch] text-13 leading-relaxed text-ink-secondary">{summary.detail}</p> : null}
+  const view = taskView(status, plan);
+  const meta = VIEW_META[view];
+  const explanation = taskExplanation(status);
+  const preparation = plan?.snapshot.preparation;
+  const title = plan?.snapshot.request.job.title || status?.goal || "准备任务";
+  const company = draft?.snapshot.role.company;
+  const reportAvailable = status?.status === "succeeded" || status?.status === "partial";
+  const recoveryVisible = Boolean(status && ["failed", "reconciling", "retry_wait"].includes(status.status));
+  const resumeAvailable = Boolean(status && plan && plan.task_id === status.id && plan.run_id === status.current_run_id && taskPlanState(validId, plan, null) === "confirmed");
+  const currentEvent = events.find((event) => event.run_id === status?.current_run_id && ["paused", "failed", "cancelled", "succeeded", "partial"].includes(event.event_type));
+  const elapsed = elapsedLabel(events, status?.current_run_id ?? null);
+  const footerTime = currentEvent ? `${view === "completed" ? "完成于" : view === "paused" ? "暂停于" : view === "failed" ? "中断于" : "更新于"} ${timeLabel(currentEvent.created_at)}` : null;
+
+  return <div className="flex w-full min-w-0 flex-1 flex-col">
+    <Link href="/research/history" className={cn("mb-6 inline-flex min-h-7 w-fit items-center text-[13px] text-slate-500 no-underline hover:text-slate-900", FOCUS_RING)}>← 返回准备记录</Link>
+    <header className="mb-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="m-0 text-[23px] font-semibold leading-tight tracking-[-0.025em] text-slate-900 [overflow-wrap:anywhere]">{title}</h1>
+        <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium", meta.badge)}><span className={cn("size-1.5 rounded-full", meta.dot)} />{meta.label}</span>
+      </div>
+      <p className="m-0 mt-2 text-[13.5px] leading-relaxed text-slate-500">{[company, plan ? `依据：${plan.snapshot.request.profile.length} 段背景、${plan.snapshot.request.source_urls.filter(Boolean).length} 份资料` : null].filter(Boolean).join(" · ") || "正在核对本次准备依据"}</p>
+    </header>
+
+    {error ? <div className="mb-4"><ErrorNotice title={status ? "状态暂未更新" : "任务暂时打不开"} actions={<button type="button" className={cn("rounded px-2 py-1 text-[#0066ff]", FOCUS_RING)} onClick={() => void load(true)}>重新读取</button>}>{error}</ErrorNotice></div> : null}
+
+    <section className="overflow-hidden rounded-[16px] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.06)]" aria-busy={loading && !status}>
+      <StageBar view={view} />
+      {view === "plan" && preparation ? <>
+        {stale ? <div className="mx-6 mt-6 rounded-xl border border-amber-200/80 bg-amber-50/90 px-4 py-2.5 text-[12.5px] text-amber-900 sm:mx-7">你的个人背景或目标岗位在方案生成后有更新，确认前请通过「修改设置」按最新内容重新生成方案。</div> : null}
+        <div className="p-6 pb-0 sm:p-7 sm:pb-0"><PreparationPlanReview key={`${plan!.task_id}:${plan!.digest}`} initialPlan={plan!} embedded onTrack={onChanged} onAnswersSaved={onAnswersSaved} onDraftLoaded={onDraftLoaded} /></div>
+      </> : view === "plan" && plan && isModelPlan(plan) ? <div className="p-6 sm:p-7"><ModelPlanView plan={plan} /></div>
+      : view === "plan" && plan ? <div className="p-6 sm:p-7"><PlanEditor reviewOnly initialTaskId={validId} onTrack={onChanged} /></div>
+      : status ? <>
+        <div className="space-y-5 p-6 sm:p-7">
+          <div className="space-y-1.5"><h2 className="m-0 text-[17px] font-semibold text-slate-900">{explanation.title}</h2><p className="m-0 text-[13.5px] leading-relaxed text-slate-500">{explanation.detail}</p></div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={explanation.title} aria-valuetext={meta.label}><div className={cn("h-full rounded-full", view === "completed" ? "w-full bg-emerald-500" : view === "running" ? "w-2/5 animate-pulse bg-[#0066ff]" : view === "failed" ? "w-1/3 bg-rose-400" : "w-1/3 bg-amber-400")} /></div>
+          <ol className="m-0 list-none divide-y divide-slate-900/[0.06] overflow-hidden rounded-xl border border-slate-900/[0.07] p-0">{milestones(view).map((item) => <li key={item.title} className="flex items-center gap-3 bg-white px-4 py-3.5"><MilestoneIcon state={item.state} /><div className="min-w-0"><div className={cn("text-[13.5px] font-medium", item.state === "todo" ? "text-slate-400" : "text-slate-900")}>{item.title}</div><div className="mt-0.5 text-[12px] text-slate-500">{item.detail}</div></div></li>)}</ol>
+
+          {status.status === "waiting_user" && !preparation ? <TaskQuestions key={`${validId}:${status.current_run_id}:${questionsKey}`} taskId={validId} runId={status.current_run_id} onContinued={onAnswersSaved} onLoaded={() => {}} /> : null}
+          <div className="flex flex-wrap items-center gap-5 pt-0.5 text-[12.5px] text-slate-500">
+            <button type="button" aria-expanded={planOpen} onClick={() => setPlanOpen((value) => !value)} className={cn("inline-flex cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 hover:text-slate-900", FOCUS_RING)}>{planOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}查看原方案</button>
+            <button type="button" aria-expanded={activityOpen} onClick={() => setActivityOpen((value) => !value)} className={cn("inline-flex cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 hover:text-slate-900", FOCUS_RING)}>{activityOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}查看详细动态</button>
+          </div>
+          {planOpen && plan ? <div className="rounded-xl border border-slate-900/[0.06] bg-[#fafbfc] p-3.5 text-[12.5px] leading-[1.65] text-slate-600">
+            {preparation && draft ? <ul className="m-0 grid list-disc gap-2 pl-5">{draft.snapshot.deliverables.map((item) => <li key={item}>{item === "gap_report" ? "核心岗位要求逐项对照" : item === "skill_recommendations" ? "学习重点与资料建议" : "可加入每日安排的练习清单"}</li>)}</ul> : null}
+            {draft?.snapshot.followup_answers?.length ? <div className={preparation ? "mt-3 border-t border-slate-900/[0.06] pt-3" : ""}><strong className="font-medium text-slate-800">已提交的补充说明</strong><ol className="m-0 mt-2 grid gap-2 pl-5">{draft.snapshot.followup_answers.map((answer) => <li key={answer.line}>{answer.answer}</li>)}</ol></div> : null}
+            <details className="mt-3"><summary className="cursor-pointer text-slate-500">查看研究问题</summary><ul className="mb-0 mt-2 grid list-disc gap-1.5 pl-5">{plan.snapshot.plan.content.research_questions.map((question) => <li key={question}>{question}</li>)}</ul></details>
+          </div> : null}
+          {activityOpen ? <div className="rounded-xl border border-slate-900/[0.06] bg-[#fafbfc] p-3.5">{events.length ? <ol className="m-0 grid list-none gap-1.5 p-0 text-[12px] tabular-nums text-slate-500">{[...events].reverse().map((event) => <li key={event.seq}>{timeLabel(event.created_at)} · {ACTIVITY_LABELS[event.event_type]}</li>)}</ol> : <p className="m-0 text-[12px] text-slate-500">暂无执行动态。</p>}</div> : null}
+          {recoveryVisible ? <div className="border-t border-slate-900/[0.06] pt-1 text-[12.5px] leading-[1.65] text-slate-600 [&_h3]:text-[13.5px] [&_section]:mb-0"><ModelPublicationRecovery taskId={status.id} version={status.version} runId={status.current_run_id} unavailable={false} onRefresh={onChanged} /></div> : null}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2 pt-1 max-md:w-full max-md:pt-0">
-          {status ? <StatusLabel value={status.status} label={questionsPending ? "等待你补充" : undefined} /> : null}
-          {reportAvailable ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/report`}>查看报告</Link></Button> : null}
-          {needsDecision ? <Button asChild className="max-md:flex-1"><Link href={`/research/${validId}/plan`}>去确认方案</Link></Button> : null}
-          {terminal && !reportAvailable ? <Button variant="secondary" asChild className="max-md:flex-1"><Link href={`/research/${validId}/recovery`}>失败与恢复</Link></Button> : null}
+        <div className="flex flex-col justify-between gap-3 border-t border-slate-900/[0.06] bg-[#fafbfc] px-6 py-4 sm:flex-row sm:items-center sm:px-7">
+          <span className="text-[12px] tabular-nums text-slate-400">{[footerTime, elapsed ? `共用时 ${elapsed}` : view === "running" ? "状态自动更新" : null].filter(Boolean).join(" · ")}</span>
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            {view === "failed" ? <Link href="/research/new" className={cn("inline-flex h-9 items-center rounded-lg border border-slate-900/10 bg-white px-4 text-[13px] font-medium text-slate-700 no-underline hover:bg-slate-50", FOCUS_RING)}>重新发起</Link> : null}
+            <TaskRunActions status={status} resumeAvailable={resumeAvailable} onRefresh={onChanged} />
+            {reportAvailable ? <Link href={`/research/${validId}/report`} className={cn(BTN_PRIMARY, "h-10 px-6 text-[13px] font-medium no-underline", FOCUS_RING)}>查看面试报告<ArrowRight className="size-3.5" /></Link> : null}
+          </div>
         </div>
-      </div>
-
-      {error ? <ErrorNotice title="状态读取没有完成">{error}</ErrorNotice> : null}
-      {status ? <TaskNotice status={status} /> : null}
-      {status ? <TaskControls key={validId} status={status} resumeAvailable={plan?.task_id === validId && plan.run_id === status.current_run_id && currentPlan === "confirmed" && !modelPlan} onRefresh={() => startPolling(validId)} /> : null}
-
-      {status && !terminal ? (
-        <div className="flex flex-wrap items-center gap-3 text-12 text-ink-secondary" role="status">
-          {/* 蓝色在本产品里只表示「可以点」。这行说明点不动，圆点用中性色，
-              否则会被当成一个入口。 */}
-          <span className={`h-[7px] w-[7px] flex-none rounded-full bg-ink-muted${busy && !pollingPaused ? " animate-pulse" : ""}`} aria-hidden="true" />
-          {/* 任务在等用户确认或补充时不会自己往前走，这时说「状态会自动更新」是错的，
-              用户会一直盯着一个不会变的页面等。 */}
-          <span>{needsDecision || questionsPending
-            ? "这步在等你处理，处理完才会继续，不需要在这里等待。"
-            : pollingPaused ? "页面回到前台后继续自动刷新。" : busy ? "状态会自动更新" : "已停止自动刷新"}</span>
-          <span className="sr-only">最多 {MAX_POLLS} 次；离开页面不会取消任务。</span>
-          {!busy ? <Button variant="secondary" size="sm" className="ml-auto max-md:ml-0" type="button" onClick={() => startPolling(validId)}>继续查询</Button> : null}
-        </div>
-      ) : null}
-
-      {!status && !busy ? (
-        <Button variant="secondary" type="button" onClick={() => startPolling(validId)}>继续查询</Button>
-      ) : null}
-
-      <div className="grid min-w-0 flex-1 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-4">
-          {status?.status === "waiting_user" && !needsDecision ?
-            <div className="flex-none"><TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId}
-              runId={status.current_run_id} onContinued={onAnswersContinued} onLoaded={setInteraction} /></div> : null}
-          <TaskActivity key={validId} taskId={validId} version={status?.version ?? null} defaultOpen={terminal} />
-        </div>
-
-        <aside className="flex min-w-0 flex-col gap-5">
-          {scope}
-
-          {!terminal ? <section aria-labelledby="stage-heading" className="min-w-0 rounded-card bg-paper p-5">
-            <div className="flex items-baseline justify-between gap-3 pb-1">
-              <h2 id="stage-heading" className="m-0 text-20 font-(--weight-section) leading-[1.3] tracking-[-0.015em] text-ink">执行阶段</h2>
-            </div>
-            <ol className="m-0 flex min-w-0 list-none flex-col p-0">
-              {stages.map((stage) => {
-                const done = stage.state === "done";
-                const active = stage.state === "current";
-                const waiting = stage.state === "blocked";
-                const failed = stage.state === "failed";
-                return (
-                  <li className="grid min-w-0 grid-cols-[8px_minmax(0,1fr)_auto] items-baseline gap-x-2.5 py-2" data-state={stage.state} key={stage.key}>
-                    {/* 等你确认不是出错：红色在本产品里只留给失败。
-                        等你处理用橙点，和页头「等待你确认」的状态标签同一语义。 */}
-                    <span className={`size-1.5 rounded-full ${done ? "bg-success" : active ? "bg-action" : waiting ? "bg-warning" : failed ? "bg-danger" : "bg-line-strong"}`} aria-hidden="true" />
-                    <div className="min-w-0">
-                      <span className="m-0 text-13 leading-[1.5] text-ink">{stage.title}</span>
-                      {stage.note ? <p className="m-0 mt-0.5 text-11 leading-[1.55] text-ink-muted [overflow-wrap:anywhere]">{stage.note}</p> : null}
-                    </div>
-                    <span className="flex-none text-11 text-ink-muted">{done ? "已完成" : active ? "进行中" : waiting ? "待处理" : failed ? "未完成" : "未开始"}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </section> : null}
-          {planState === "error" ? <p className="m-0 py-2 text-12 leading-[1.6] text-ink-muted">方案内容暂时读不到，任务进度不受影响。</p> : null}
-
-        </aside>
-      </div>
-    </div>
-  );
+      </> : <div className="p-7 text-[13px] text-slate-500" role="status">{loading ? "正在读取方案与执行状态…" : "暂时无法读取任务。"}</div>}
+    </section>
+  </div>;
 }

@@ -255,7 +255,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
       if (!mounted.current) return;
       saveSessionProfilePlanId(plan.task_id);
       recordTask({ taskId: plan.task_id, kind: "plan", goal: plan.snapshot.request.goal });
-      router.push(`/research/${encodeURIComponent(plan.task_id)}/plan`);
+      router.push(`/research/${encodeURIComponent(plan.task_id)}`);
     } catch (cause) {
       if (mounted.current) {
         setError(requestMessage(cause));

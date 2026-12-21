@@ -1,0 +1,85 @@
+import type { ModelPlan, ProfilePlan, ResearchStatus } from "./research-api.ts";
+import type { PreparationPlanReceipt } from "./roles-api.ts";
+import type { RolePreparationContext } from "./roles-api.ts";
+import type { TaskActivityEvent } from "./task-activity.ts";
+import { failureLabel } from "./task-notice.ts";
+
+export type TaskView = "plan" | "running" | "paused" | "failed" | "completed";
+
+export function taskView(status: ResearchStatus | null, plan: ProfilePlan | ModelPlan | null): TaskView {
+  if (plan?.snapshot.plan.status === "pending_confirmation") return "plan";
+  if (status?.status === "succeeded" || status?.status === "partial") return "completed";
+  if (status?.status === "paused") return "paused";
+  if (["failed", "cancelled", "reconciling", "retry_wait"].includes(status?.status ?? "")) return "failed";
+  return "running";
+}
+
+export function backgroundIsStale(
+  draft: PreparationPlanReceipt | null,
+  context: RolePreparationContext | null,
+): boolean {
+  if (!draft || !context) return false;
+  return draft.snapshot.role.revision !== context.role.revision ||
+    draft.snapshot.role.sha256 !== context.role.content_sha256 ||
+    draft.snapshot.profile.revision !== context.profile.revision ||
+    draft.snapshot.profile.sha256 !== context.profile.content_sha256 ||
+    draft.snapshot.decisions_sha256 !== context.decisions_sha256;
+}
+
+export type MilestoneState = "done" | "active" | "paused" | "failed" | "todo";
+export type Milestone = { title: string; detail: string; state: MilestoneState };
+
+export function milestones(view: TaskView): Milestone[] {
+  if (view === "completed") return [
+    { title: "核对岗位要求与个人背景", detail: "已完成", state: "done" },
+    { title: "整理面试重点与高频追问", detail: "已完成", state: "done" },
+    { title: "汇总生成准备报告", detail: "已保存至「我的报告」", state: "done" },
+  ];
+  if (view === "failed") return [
+    { title: "核对岗位要求与个人背景", detail: "已确认的方案和内容仍会保留", state: "todo" },
+    { title: "整理面试重点与高频追问", detail: "本次没有完成", state: "failed" },
+    { title: "汇总生成准备报告", detail: "等待前面的步骤完成", state: "todo" },
+  ];
+  if (view === "paused") return [
+      { title: "核对岗位要求与个人背景", detail: "方案与已保存内容仍会保留", state: "paused" },
+    { title: "整理面试重点与高频追问", detail: "已暂停，等待继续", state: "paused" },
+    { title: "汇总生成准备报告", detail: "尚未开始", state: "todo" },
+  ];
+  return [
+    { title: "核对岗位要求与个人背景", detail: "按已确认的方案处理", state: "active" },
+    { title: "整理面试重点与高频追问", detail: "正在查阅资料并整理内容", state: "active" },
+    { title: "汇总生成准备报告", detail: "完成后可在这里查看", state: "todo" },
+  ];
+}
+
+export function taskExplanation(status: ResearchStatus | null): { title: string; detail: string } {
+  if (!status) return { title: "正在读取任务状态", detail: "正在核对已保存的方案与执行记录。" };
+  if (status.status === "succeeded") return { title: "准备报告已生成", detail: "本次准备已完成，可以打开报告核对内容与引用。" };
+  if (status.status === "partial") return { title: "准备报告已生成", detail: "报告只覆盖了本次可用资料，阅读时请先核对未覆盖的内容。" };
+  if (status.status === "paused") return { title: "准备任务已暂停", detail: "已保存的内容会保留。继续后将接着处理尚未完成的步骤。" };
+  if (status.status === "reconciling") return { title: "这次结果尚未返回", detail: "本次不会自动生成报告。原任务记录已保留，可以按相同岗位重新准备。" };
+  if (status.status === "cancelled") return { title: "准备任务已取消", detail: "本次没有生成报告，已保存的方案与记录仍然保留。" };
+  if (status.status === "retry_wait") return { title: "准备任务正在等待恢复", detail: "已保存的内容仍然保留，系统正在等待下一次处理。" };
+  if (status.status === "failed") return {
+    title: "准备任务中断了",
+    detail: `${status.error_code ? failureLabel(status.error_code) : "本次执行未能完成"}。已保存的方案、补充内容与执行记录都会保留${status.retry_available ? "，可以确认后从中断处继续。" : "。"}`,
+  };
+  if (status.status === "queued") return { title: "准备任务已排队", detail: "方案已确认，等待开始查阅资料。本页会自动更新状态。" };
+  return { title: "正在整理面试重点与追问要点", detail: "你可以留在这里等结果，也可以稍后从准备记录回来。" };
+}
+
+export function timeLabel(value: string | null | undefined): string | null {
+  if (!value || !Number.isFinite(Date.parse(value))) return null;
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).format(new Date(value));
+}
+
+export function elapsedLabel(events: readonly TaskActivityEvent[], currentRunId: string | null): string | null {
+  const start = events.find((event) => event.event_type === "running" && event.run_id === currentRunId);
+  const end = events.find((event) => ["succeeded", "partial", "failed", "cancelled", "paused"].includes(event.event_type) && event.run_id === currentRunId);
+  if (!start || !end) return null;
+  const seconds = Math.max(0, Math.round((Date.parse(end.created_at) - Date.parse(start.created_at)) / 1000));
+  return seconds < 60 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分 ${String(seconds % 60).padStart(2, "0")} 秒`;
+}

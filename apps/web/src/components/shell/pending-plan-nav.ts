@@ -8,7 +8,7 @@ export function usePendingPlanNav(taskId: string | undefined, pending: boolean) 
   const setPendingPath = useContext(PendingPlanNav);
   useEffect(() => {
     if (!setPendingPath || !taskId || !pending) return;
-    const path = `/research/${encodeURIComponent(taskId)}/plan`;
+    const path = `/research/${encodeURIComponent(taskId)}`;
     setPendingPath(path);
     return () => setPendingPath((current) => current === path ? null : current);
   }, [taskId, pending, setPendingPath]);

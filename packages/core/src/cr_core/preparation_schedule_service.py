@@ -290,7 +290,9 @@ def change_schedule_item(
                     "completion_note": "",
                 }
             )
-            # Retain identity so importing the same report cannot resurrect a removal.
+            # Retain identity, source binding and focus so the report that owns this
+            # row can bring it back on a later import; a different report of the same
+            # frozen task still recognises the tombstone and leaves the removal alone.
             items = [removed if value.id == item_id else value for value in items]
         else:
             updates = {}
@@ -484,31 +486,45 @@ def _new_focus_item(
     )
 
 
+def _owned_report_item(items: list[StoredItem], spec: dict) -> tuple[StoredItem | None, bool]:
+    """Find the row this report already owns, tombstones included.
+
+    The frozen task owns the recommendation across report revisions, so an old
+    report-based ID is recognised as well as the current task-based one. The
+    second value reports whether the row is bound to the report being imported:
+    only that report may revive a removal, a newer revision of the same task must
+    not undo a decision the reader already made.
+    """
+    legacy_key = spec.get("legacy_key")
+    report_id = spec.get("report_id")
+    for item in items:
+        if item.id != spec["item_id"] and not (
+            legacy_key is not None
+            and item.source_report_id is not None
+            and item.id == uuid5(item.source_report_id, legacy_key)
+        ):
+            continue
+        if report_id is not None and item.source_report_id != report_id:
+            return item, False
+        return item, True
+    return None, False
+
+
 def _merge_focus_items(session, identity: WorkspaceContext, row, specs: list[dict]) -> dict:
     """Merge focus-bound suggestions idempotently, keeping user decisions.
 
     A role requirement is one piece of practice, no matter how many reports
-    restate it. Only the section kind separates the actions.
+    restate it. Only the section kind separates the actions. A removed report
+    suggestion stays a tombstone that the report owning it can bring back, so
+    the add/remove/re-add loop closes without writing a second copy.
     """
     items = _items(row)
     additions: list[StoredItem] = []
     backfilled = 0
+    restored = 0
     for spec in specs:
         focus: FocusReference = spec["focus"]
-        existing = next((item for item in items if item.id == spec["item_id"]), None)
-        if existing is None and spec.get("legacy_key") is not None:
-            # The frozen task owns the recommendation across report revisions.
-            # Recognize old report-based IDs too, including removal tombstones.
-            legacy_key = spec["legacy_key"]
-            existing = next(
-                (
-                    item
-                    for item in items
-                    if item.source_report_id is not None
-                    and item.id == uuid5(item.source_report_id, legacy_key)
-                ),
-                None,
-            )
+        existing, owned_by_report = _owned_report_item(items, spec)
         if existing is None:
             existing = next(
                 (
@@ -522,6 +538,20 @@ def _merge_focus_items(session, identity: WorkspaceContext, row, specs: list[dic
                 None,
             )
         if existing is not None:
+            # Only a report-owned suggestion comes back: a role-requirement row is
+            # re-derived from the role, so its removal is left as it is.
+            if owned_by_report and existing.origin == "report" and existing.status == "removed":
+                updates: dict = {
+                    "status": "suggested",
+                    "completed_at": None,
+                    "completion_note": "",
+                }
+                if existing.focus is None:
+                    updates["focus"] = focus
+                revived = existing.model_copy(update=updates)
+                items = [revived if item.id == revived.id else item for item in items]
+                existing = revived
+                restored += 1
             if existing.focus is None:
                 upgraded = existing.model_copy(update={"focus": focus})
                 items = [upgraded if item.id == upgraded.id else item for item in items]
@@ -541,17 +571,19 @@ def _merge_focus_items(session, identity: WorkspaceContext, row, specs: list[dic
         )
     saved_items = [*items, *additions]
     saved_items, collapsed = _collapse_duplicate_focus_items(saved_items)
-    if not additions and not backfilled and not collapsed:
+    if not additions and not backfilled and not collapsed and not restored:
         return {
             "view": _view(row, datetime.now(timezone.utc)),
             "imported_count": 0,
+            "restored_count": 0,
             "collapsed_count": 0,
             "saved": False,
         }
     row = _save(session, identity, row, saved_items, _availability(row))
     return {
         "view": _view(row, datetime.now(timezone.utc)),
-        "imported_count": len(additions),
+        "imported_count": len(additions) + restored,
+        "restored_count": restored,
         "collapsed_count": collapsed,
         "saved": True,
     }
@@ -603,6 +635,7 @@ def import_report_actions(
         return {
             **merged["view"],
             "imported_count": merged["imported_count"],
+            "restored_count": merged["restored_count"],
             "collapsed_count": merged["collapsed_count"],
         }
 
@@ -651,6 +684,7 @@ def import_report_item(
         return {
             **merged["view"],
             "imported_count": merged["imported_count"],
+            "restored_count": merged["restored_count"],
             "item_id": str(spec["item_id"]),
         }
 

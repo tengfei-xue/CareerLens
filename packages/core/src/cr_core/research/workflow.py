@@ -507,6 +507,40 @@ def _bounded_research_queries(
     return tuple(piece for question in questions for piece in split(question))
 
 
+def _embedding_backend_or_none() -> EmbeddingBackend | None:
+    """Embedding backend when one is configured; None keeps lexical retrieval."""
+    try:
+        return create_embedding_backend()
+    except SourceError:
+        return None
+
+
+def _has_vectors(engine: Engine, identity: WorkspaceContext, source_version_ids) -> bool:
+    """Whether any bounded source version carries chunk embeddings for its model.
+
+    The hybrid search joins on chunk_embeddings, so sources without vectors can
+    only ever be matched lexically. Reports reuse frozen sources whose index
+    may be keyword-only, so hybrid is enabled only when the vectors exist.
+    """
+    if not source_version_ids:
+        return False
+    with workspace_session(engine, identity, read_only=True) as session:
+        return (
+            session.scalar(
+                text(
+                    """
+                    SELECT 1 FROM chunk_embeddings
+                    WHERE workspace_id=:workspace
+                      AND source_version_id = ANY(CAST(:ids AS uuid[]))
+                    LIMIT 1
+                    """
+                ),
+                {"workspace": identity.workspace_id, "ids": list(source_version_ids)},
+            )
+            is not None
+        )
+
+
 def _retrieve_research_evidence(
     engine, identity, questions, backend, *, top_k, source_version_ids, before_query
 ) -> tuple[EvidenceReference, ...]:
@@ -599,7 +633,10 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 preparation_answers = load_preparation_answers(
                     session, identity, lease.run_id, preparation_context
                 )
-        backend = None if preparation else create_embedding_backend()
+        # Preparation reports reuse frozen sources and may not need vectors, but
+        # when an embedding model is configured they still benefit from hybrid
+        # semantic retrieval; without one they fall back to lexical search.
+        backend = _embedding_backend_or_none() if preparation else create_embedding_backend()
         client = storage_client(settings)
         objects = SnapshotObjects(client, settings.s3_bucket)
         source_version_ids = []
@@ -642,6 +679,13 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         source_unknowns = (
             (_source_coverage_unknown(permanent_unavailable),) if permanent_unavailable else ()
         )
+
+        # The hybrid vector join only matches sources that carry embeddings. A
+        # preparation report reuses frozen sources that may be keyword-only, so
+        # drop to lexical retrieval when none of them have vectors; a configured
+        # embedding backend is otherwise used for semantic recall.
+        if backend is not None and not _has_vectors(engine, identity, source_version_ids):
+            backend = None
 
         def retrieve(goal: str):
             return _retrieve_research_evidence(

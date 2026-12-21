@@ -21,7 +21,7 @@ from cr_core.research.preparation_context import (
     load_preparation_context,
     preparation_body,
 )
-from cr_core.research.preparation_report import PreparationReport
+from cr_core.research.preparation_report import PreparationReport, short_title_for
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
 from cr_core.research.user_questions import questions_for_focus
 from cr_core.sources.publication import SnapshotObjects
@@ -481,6 +481,17 @@ def _with_task_context(
     related = [item for item in items if item.get("background_status") == "related_background"]
     pending = [item for item in items if item.get("background_status") != "related_background"]
     unknowns = report.get("body_json", {}).get("unknowns") or []
+
+    def point(item: dict) -> str:
+        # A label stored with the report is used first; older bodies are labelled
+        # the same way instead of falling back to the raw requirement text.
+        return (
+            item.get("short_title")
+            or short_title_for(item.get("requirement", ""))
+            or item.get("requirement")
+            or "此项要求"
+        )
+
     overview = {
         "verdict": (
             f"{len(items)} 项要求里 {len(related)} 项有对应经历"
@@ -488,12 +499,14 @@ def _with_task_context(
             else "本次报告没有可对照的岗位要求"
         ),
         "summary": (
-            "已按岗位原文逐条对照个人背景，未做能力测评；「未提到」不代表不会，需结合具体经历判断。"
+            f"已按岗位原文逐条对照个人背景，共 {len(items)} 项要求，"
+            f"其中 {len(related)} 项在背景里找到对应经历。未做能力测评；"
+            "「未提到」不代表不会，需结合具体经历判断。"
             if items
             else (unknowns[0] if unknowns else "本次报告没有可对照的岗位要求。")
         ),
-        "strengths": [item["requirement"] for item in related],
-        "risks": [item["requirement"] for item in pending],
+        "strengths": [f"「{point(item)}」有对应经历" for item in related],
+        "risks": [f"「{point(item)}」需要补充准备" for item in pending],
         "requirement_count": len(items),
         "related_count": len(related),
     }

@@ -55,6 +55,15 @@ class PreparationFocus(Contract):
 class PreparationItem(Contract):
     requirement_line: int = Field(ge=1)
     requirement: str = Field(min_length=1)
+    # Display labels cut from the requirement itself, so a reader never has to
+    # guess which part of the role text a section is about.
+    short_title: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    category: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    # Answer points for the rehearsal questions of this requirement. Only the
+    # interview checklist carries them; other sections stay without an outline.
+    answer_outline: list[str] = Field(
+        default_factory=list, max_length=3, exclude_if=lambda value: not value
+    )
     background_status: Literal["related_background", "not_mentioned"]
     related_background: list[BackgroundLink]
     actions: list[str] = Field(min_length=1)
@@ -142,6 +151,285 @@ def _terms(value: str) -> set[str]:
     return {term for term in tokenize(value) if len(term) >= 2}
 
 
+# Wording that states a qualification bar rather than a capability. These lines
+# are labelled as they are instead of being filed under a knowledge dimension.
+_CONSTRAINT_RE = re.compile(
+    r"(?:本科|硕士|博士|大专|学历|学位|工作年限|年(?:以上|及以上)|应届|届|证书|资格|年龄|"
+    r"政治|户口|性别|四六级)"
+)
+
+# Knowledge dimensions a reader can group requirements by, most specific first:
+# the first dimension whose keywords appear in the requirement wins, so a
+# requirement about transaction boundaries is not filed under the broader
+# database bucket. ASCII keywords match on word boundaries only, otherwise
+# "Go" would match inside "Golang" and "AI" inside "Tailwind".
+_CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("事务边界", ("事务", "隔离级别", "回滚", "一致性", "事务边界", "acid")),
+    (
+        "缓存与并发",
+        (
+            "缓存",
+            "redis",
+            "memcached",
+            "并发",
+            "多线程",
+            "线程安全",
+            "线程池",
+            "死锁",
+            "锁",
+            "限流",
+            "熔断",
+            "降级",
+            "协程",
+            "高并发",
+            "qps",
+        ),
+    ),
+    (
+        "数据库",
+        (
+            "数据库",
+            "mysql",
+            "postgresql",
+            "oracle",
+            "sql",
+            "索引",
+            "慢查询",
+            "分库分表",
+            "读写分离",
+            "mongodb",
+            "elasticsearch",
+            "hbase",
+            "nosql",
+            "存储引擎",
+            "查询优化",
+        ),
+    ),
+    (
+        "消息与异步",
+        (
+            "kafka",
+            "rocketmq",
+            "rabbitmq",
+            "celery",
+            "消息队列",
+            "消息",
+            "削峰",
+            "死信",
+            "延迟队列",
+            "流处理",
+            "flink",
+        ),
+    ),
+    (
+        "网络与协议",
+        (
+            "网络",
+            "http",
+            "https",
+            "tcp",
+            "udp",
+            "协议",
+            "rpc",
+            "网关",
+            "dns",
+            "负载均衡",
+            "restful",
+            "websocket",
+            "计算机网络",
+        ),
+    ),
+    (
+        "前端与交互",
+        (
+            "前端",
+            "react",
+            "vue",
+            "javascript",
+            "typescript",
+            "css",
+            "html",
+            "组件",
+            "页面",
+            "浏览器",
+            "node",
+            "小程序",
+            "可视化",
+        ),
+    ),
+    (
+        "后端语言与框架",
+        (
+            "java",
+            "golang",
+            "go",
+            "python",
+            "c++",
+            "c#",
+            "rust",
+            "php",
+            "后端",
+            "服务端",
+            "spring",
+            "mybatis",
+            "fastapi",
+            "django",
+            "gin",
+        ),
+    ),
+    (
+        "AI 与智能体",
+        (
+            "ai",
+            "llm",
+            "agent",
+            "rag",
+            "langchain",
+            "langgraph",
+            "大模型",
+            "人工智能",
+            "机器学习",
+            "深度学习",
+            "智能体",
+            "向量",
+            "提示词",
+            "多模态",
+            "pytorch",
+            "tensorflow",
+        ),
+    ),
+    (
+        "系统设计与架构",
+        (
+            "架构",
+            "微服务",
+            "分布式",
+            "系统设计",
+            "高可用",
+            "可扩展",
+            "设计模式",
+            "重构",
+            "容量",
+            "可观测",
+            "性能",
+            "调优",
+            "排查",
+            "故障",
+            "压测",
+            "操作系统",
+        ),
+    ),
+    (
+        "工程与质量",
+        (
+            "测试",
+            "部署",
+            "运维",
+            "监控",
+            "日志",
+            "告警",
+            "版本控制",
+            "git",
+            "敏捷",
+            "文档",
+            "devops",
+            "代码规范",
+        ),
+    ),
+    ("数据结构与算法", ("数据结构", "算法", "复杂度", "排序", "动态规划")),
+)
+_OTHER_CATEGORY = "其他要求"
+
+_SHORT_TITLE_MAX = 12
+_SHORT_TITLE_MIN = 6
+_SHORT_TITLE_SEPARATORS = "、，,/和与及 \t"
+# Requirement-level wording that says how well a skill is wanted, not what the
+# skill is; it carries no information in a short label.
+_LEADING_FILLER = re.compile(
+    r"^(?:熟悉|掌握|了解|精通|熟练|具备|具有|能够|可以|善于|要求|负责|参与|从事|做过|"
+    r"使用|运用|优先|良好|一定|有|会|能)\s*"
+)
+_TRAILING_FILLER = re.compile(r"(?:经验者优先|者优先|及以上|以上)$")
+
+
+def _keyword_matches(text: str, keyword: str) -> bool:
+    if keyword.isascii():
+        return re.search(rf"(?<![A-Za-z0-9]){re.escape(keyword)}(?![A-Za-z0-9])", text) is not None
+    return keyword in text
+
+
+def short_title_for(requirement: str) -> str | None:
+    """Core knowledge point of one requirement as a short display label.
+
+    The label is cut from the requirement itself: requirement-level wording is
+    dropped and an over-long phrase is cut at a phrase boundary. Nothing is
+    invented, and a short phrase is returned as it is rather than padded.
+    """
+    text = re.sub(r"\s+", " ", requirement).strip()
+    for _ in range(3):
+        stripped = _LEADING_FILLER.sub("", text).strip()
+        if stripped == text:
+            break
+        text = stripped
+    # Stripping a requirement-level word can leave a dangling particle behind.
+    text = re.sub(r"^的\s*", "", text)
+    text = _TRAILING_FILLER.sub("", text).strip()
+    if not text:
+        return None
+    if len(text) <= _SHORT_TITLE_MAX:
+        return text
+    boundaries = [
+        index
+        for index, char in enumerate(text[: _SHORT_TITLE_MAX + 1])
+        if char in _SHORT_TITLE_SEPARATORS
+    ]
+    # Prefer a phrase boundary that still carries the point and does not leave a
+    # stray numeral behind; only a phrase with no usable boundary is cut flat,
+    # and that cut is marked as incomplete.
+    for boundary in sorted(boundaries, reverse=True):
+        label = text[:boundary].rstrip(_SHORT_TITLE_SEPARATORS).strip()
+        if len(label) >= _SHORT_TITLE_MIN and not label[-1].isdigit():
+            return label
+    if boundaries:
+        return text[: boundaries[-1]].rstrip(_SHORT_TITLE_SEPARATORS).strip()
+    return f"{text[:_SHORT_TITLE_MAX].rstrip(_SHORT_TITLE_SEPARATORS).strip()}…"
+
+
+def category_for(requirement: str) -> str:
+    """Knowledge dimension of one requirement.
+
+    A qualification bar such as education or years of experience is not a
+    capability, so it is labelled as-is instead of being filed under a
+    knowledge dimension.
+    """
+    if _CONSTRAINT_RE.search(requirement):
+        return _OTHER_CATEGORY
+    lowered = requirement.lower()
+    for label, keywords in _CATEGORY_RULES:
+        if any(_keyword_matches(lowered, keyword) for keyword in keywords):
+            return label
+    return _OTHER_CATEGORY
+
+
+def answer_outline_for(requirement: str, *, related: bool) -> list[str]:
+    """Two to three answer points for the rehearsal questions of one requirement.
+
+    The outline is a skeleton of how to answer, derived from the requirement and
+    the background verdict; it never states an experience the reader does not
+    have.
+    """
+    title = short_title_for(requirement) or requirement
+    return [
+        f"先说明「{title}」要解决的问题与适用场景，再给出自己的处理思路。",
+        (
+            "结合背景里已有的经历或刚完成的练习，讲清做法、技术选择与结果，用一个具体例子支撑。"
+            if related
+            else "背景里还没有对应经历：先讲学习与练习得到的做法，再说明它与真实经历的差距。"
+        ),
+        "最后说明方案取舍、适用边界与验证方式：什么情况下不适用，以及如何确认效果。",
+    ]
+
+
 def outline_actions(
     kind: DeliverableKind,
     requirement: str,
@@ -220,6 +508,13 @@ def build_preparation_report(
                 PreparationItem(
                     requirement_line=item.line,
                     requirement=requirement,
+                    short_title=short_title_for(requirement),
+                    category=category_for(requirement),
+                    answer_outline=(
+                        answer_outline_for(requirement, related=item.status == "related_background")
+                        if kind == "interview_checklist"
+                        else []
+                    ),
                     background_status=item.status,
                     related_background=item.related_background,
                     actions=actions,

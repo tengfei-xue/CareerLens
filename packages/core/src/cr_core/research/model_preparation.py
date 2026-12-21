@@ -25,7 +25,10 @@ from cr_core.research.preparation_report import (
     PreparationItem,
     PreparationReport,
     PreparationSection,
+    answer_outline_for,
     canonical_action,
+    category_for,
+    short_title_for,
 )
 from cr_core.research.report import ReportDraft
 from cr_core.sources.keywords import tokenize
@@ -468,6 +471,17 @@ def preparation_report_draft(
                     PreparationItem(
                         requirement_line=focus.line,
                         requirement=focus.role_requirement,
+                        # Labels stay server-derived from the frozen requirement, so a
+                        # provider cannot rewrite how a requirement is grouped.
+                        short_title=short_title_for(focus.role_requirement),
+                        category=category_for(focus.role_requirement),
+                        answer_outline=(
+                            answer_outline_for(
+                                focus.role_requirement, related=focus.status == "related_background"
+                            )
+                            if section.kind == "interview_checklist"
+                            else []
+                        ),
                         background_status=focus.status,
                         related_background=focus.related_background,
                         actions=([action, *generated_actions[:5]] if action else generated_actions),

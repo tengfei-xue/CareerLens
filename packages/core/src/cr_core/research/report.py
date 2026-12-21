@@ -21,7 +21,11 @@ from cr_core.research.preparation_context import (
     load_preparation_context,
     preparation_body,
 )
-from cr_core.research.preparation_report import PreparationReport, short_title_for
+from cr_core.research.preparation_report import (
+    PreparationReport,
+    fill_missing_labels,
+    short_title_for,
+)
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
 from cr_core.research.user_questions import questions_for_focus
 from cr_core.sources.publication import SnapshotObjects
@@ -481,6 +485,30 @@ def _with_task_context(
     related = [item for item in items if item.get("background_status") == "related_background"]
     pending = [item for item in items if item.get("background_status") != "related_background"]
     unknowns = report.get("body_json", {}).get("unknowns") or []
+
+    # Legacy bodies persisted before the structured labels existed carry no
+    # short_title / category / answer_outline. Derive them on read so the
+    # detail page shows the same structured fields without regenerating the
+    # report. New bodies already carry the labels and are left untouched.
+    if preparation and isinstance(preparation.get("sections"), list):
+        report = dict(report)
+        body = dict(report.get("body_json") or {})
+        filled_preparation = dict(preparation)
+        filled_sections = []
+        for section in preparation["sections"]:
+            if not isinstance(section, dict) or not isinstance(section.get("items"), list):
+                filled_sections.append(section)
+                continue
+            filled_section = dict(section)
+            filled_section["items"] = [
+                fill_missing_labels(item, section.get("kind", ""))
+                for item in section["items"]
+                if isinstance(item, dict)
+            ]
+            filled_sections.append(filled_section)
+        filled_preparation["sections"] = filled_sections
+        body["preparation"] = filled_preparation
+        report["body_json"] = body
 
     def point(item: dict) -> str:
         # A label stored with the report is used first; older bodies are labelled

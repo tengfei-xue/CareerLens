@@ -430,6 +430,27 @@ def answer_outline_for(requirement: str, *, related: bool) -> list[str]:
     ]
 
 
+def fill_missing_labels(item: dict, section_kind: str) -> dict:
+    """Return an item with any absent display label derived from its requirement.
+
+    Reports persisted before these labels existed carry them in neither the
+    stored body nor the read view. Instead of regenerating those reports, the
+    labels are derived on read with the same functions used at build time, so
+    every report — old or new — presents the structured fields identically.
+    """
+    requirement = item.get("requirement") or ""
+    filled = dict(item)
+    if not filled.get("short_title"):
+        filled["short_title"] = short_title_for(requirement)
+    if not filled.get("category"):
+        filled["category"] = category_for(requirement)
+    if section_kind == "interview_checklist" and not filled.get("answer_outline"):
+        filled["answer_outline"] = answer_outline_for(
+            requirement, related=filled.get("background_status") == "related_background"
+        )
+    return filled
+
+
 def outline_actions(
     kind: DeliverableKind,
     requirement: str,

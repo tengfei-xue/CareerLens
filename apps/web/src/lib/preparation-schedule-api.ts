@@ -98,7 +98,15 @@ export async function importReportSchedule(revision: number, taskId: string): Pr
 }
 export async function importReportItem(revision: number, taskId: string, sectionKind: "gap_report" | "skill_recommendations" | "interview_checklist", requirementLine: number): Promise<Schedule> {
   if (!UUID.test(taskId) || !integer(requirementLine, 1, 100000)) throw new Error("报告建议标识无效");
-  return parseSchedule(await request("/import-report-item", "POST", { expected_revision: revision, task_id: taskId, section_kind: sectionKind, requirement_line: requirementLine }));
+  const payload = await request("/import-report-item", "POST", { expected_revision: revision, task_id: taskId, section_kind: sectionKind, requirement_line: requirementLine });
+  /* 移出过的条目后端会留墓碑，此时返回的 item_id 指向一条已不在视图里的记录；
+     不去掉它整份计划都解析失败，用户只会看到一句「格式无法识别」。 */
+  if (record(payload) && typeof payload.item_id === "string" && Array.isArray(payload.items)
+    && !payload.items.some((item) => record(item) && item.id === payload.item_id)) {
+    const { item_id: _removed, ...rest } = payload;
+    return parseSchedule(rest);
+  }
+  return parseSchedule(payload);
 }
 export async function importRequirementItem(revision: number, roleId: string, requirementLine: number, kind: "gap_report" | "skill_recommendations" | "interview_checklist" = "gap_report"): Promise<Schedule> {
   if (!UUID.test(roleId) || !integer(requirementLine, 1, 100000)) throw new Error("岗位要求标识无效");

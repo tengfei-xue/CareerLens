@@ -10,12 +10,13 @@ import { Button } from "./ui/shadcn";
 
 /* compact：报告详情页页头用，与旁边的「导出 / 打印」同一行，按钮按精工 SaaS 主按钮渲染，
    结果说明改为页头下方的独立一行，不把页头撑高。 */
-export default function ReportPlanAction({ taskId, compact = false, onImported, importedTotal = null, legacyImportedTotal = 0 }: {
+export default function ReportPlanAction({ taskId, compact = false, onImported, importedTotal = null, legacyImportedTotal = 0, allImported = false }: {
   taskId: string;
   compact?: boolean;
   onImported?: () => void;
   importedTotal?: number | null;
   legacyImportedTotal?: number;
+  allImported?: boolean;
 }) {
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -45,8 +46,12 @@ export default function ReportPlanAction({ taskId, compact = false, onImported, 
       <div className="flex min-w-0 flex-col items-end gap-y-1.5">
         <button
           type="button"
-          disabled={busy || importedCount !== null}
-          className={cn(BTN_PRIMARY, "h-[33px] px-3.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]")}
+          disabled={busy || importedCount !== null || allImported}
+          className={cn(
+            allImported
+              ? "h-[33px] cursor-default rounded-lg border border-slate-200 bg-slate-100 px-3.5 text-[12.5px] font-medium text-slate-500"
+              : cn(BTN_PRIMARY, "h-[33px] px-3.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]"),
+          )}
           onClick={() => void addActions()}
         >
           {label}

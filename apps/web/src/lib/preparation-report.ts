@@ -6,6 +6,8 @@ export const preparationOutputLabels: Record<PreparationOutputKind, string> = {
 };
 export type PreparationReportItem = {
   requirement_line: number; requirement: string;
+  /* 后端补齐后优先使用；未返回时前端用展示层摘要兜底。 */
+  short_title?: string | null; category?: string | null;
   background_status: "related_background" | "not_mentioned";
   related_background: { id: string; title: string }[];
   answer_status?: "has_experience" | "no_experience" | "unsure" | "skipped";
@@ -61,9 +63,18 @@ export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlyS
         if (!text(link.id) || !text(link.title)) throw new Error("Invalid background link");
         return { id: link.id, title: link.title };
       });
+      const optionalText = (value: unknown, label: string): string | null => {
+        if (value === undefined || value === null) return null;
+        if (typeof value !== "string") throw new Error(`Invalid preparation ${label}`);
+        return value.trim() || null;
+      };
+      const shortTitle = optionalText(item.short_title, "short_title");
+      const category = optionalText(item.category, "category");
       return { requirement_line: item.requirement_line as number, requirement: item.requirement,
         background_status: item.background_status as PreparationReportItem["background_status"],
         related_background: related, actions: item.actions, citation_ids: item.citation_ids,
+        ...(shortTitle ? { short_title: shortTitle } : {}),
+        ...(category ? { category } : {}),
         ...(item.answer_status !== undefined ? { answer_status: item.answer_status as PreparationReportItem["answer_status"] } : {}),
         material_status: item.material_status as PreparationReportItem["material_status"] };
     });

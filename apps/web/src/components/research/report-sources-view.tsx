@@ -45,7 +45,13 @@ export default function ReportSourcesView({ report }: { report: ResearchReport }
   const [file, setFile] = useState<string>("all");
   const visible = file === "all" ? entries : entries.filter((entry) => entry.file === file);
 
-  if (!entries.length) return null;
+  if (!entries.length) {
+    return (
+      <div className="rounded-[14px] bg-white px-6 py-10 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.06)]">
+        <p className="m-0 text-[13.5px] text-[#64748b]">这份报告还没有绑定参考资料。</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

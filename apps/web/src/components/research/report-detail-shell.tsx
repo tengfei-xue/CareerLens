@@ -1,17 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
-import { fetchSchedule, importReportItem } from "../../lib/preparation-schedule-api";
+import { changeScheduleItem, fetchSchedule, importReportItem } from "../../lib/preparation-schedule-api";
 import { evidenceForClaim } from "../../lib/report-view";
-import { actionRows, formatReportTime, focusItems, importedActionKeys, importedTitles } from "../../lib/report-focus";
+import { actionRows, formatReportTime, focusItems, importedActionIds, importedTitles } from "../../lib/report-focus";
 import { fetchPreferences, type DisplayTimezone } from "../../lib/preferences-api";
 import type { ResearchReport } from "../../lib/research-api";
 import ReportOverviewView from "./report-overview-view";
 import ReportFocusView from "./report-focus-view";
 import ReportSourcesView from "./report-sources-view";
+import ReportVersionSelect from "./report-version-select";
 import type { PreparationOutputKind } from "../../lib/preparation-report";
 import { readableError } from "../../lib/readable-error";
 
@@ -33,7 +34,12 @@ export type ReportDetailShellProps = {
   partial: boolean;
   recoveryHref: string | null;
   /** 页头操作区。传入 onImported，页头的「加入每日安排」成功后概览的已加入标记跟着刷新。 */
-  actions: (onImported: () => void, importedCount: number | null, legacyImportedCount: number) => React.ReactNode;
+  actions: (
+    onImported: () => void,
+    importedCount: number | null,
+    legacyImportedCount: number,
+    allImported: boolean,
+  ) => React.ReactNode;
 };
 
 export default function ReportDetailShell({
@@ -41,13 +47,23 @@ export default function ReportDetailShell({
 }: ReportDetailShellProps) {
   const [tab, setTab] = useState<Tab>("overview");
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
-  const [imported, setImported] = useState<ReadonlySet<string> | null>(null);
+  const [importedIds, setImportedIds] = useState<ReadonlyMap<string, string> | null>(null);
   const [importedCount, setImportedCount] = useState<number | null>(null);
   const [legacyImportedCount, setLegacyImportedCount] = useState(0);
   const [adding, setAdding] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const [toast, setToast] = useState("");
+  const toastTimer = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => { setToast(""); toastTimer.current = null; }, 3000);
+  }, []);
+
+  useEffect(() => () => { if (toastTimer.current !== null) window.clearTimeout(toastTimer.current); }, []);
+
   const rows = useMemo(() => report.body_json.preparation ? actionRows(report.body_json.preparation) : [], [report]);
 
   useEffect(() => {
@@ -64,11 +80,11 @@ export default function ReportDetailShell({
       .then(async (schedule) => {
         if (!active) return;
         setLegacyImportedCount(importedTitles(schedule.items, taskId).size);
-        const keys = await importedActionKeys(schedule.items, rows, report.role_id, taskId);
-        setImported(keys);
-        setImportedCount(rows.filter((row) => keys.has(row.key)).length);
+        const ids = await importedActionIds(schedule.items, rows, report.role_id, taskId);
+        setImportedIds(ids);
+        setImportedCount(rows.filter((row) => ids.has(row.key)).length);
       })
-      .catch(() => { if (active) setImported(null); });
+      .catch(() => { if (active) setImportedIds(null); });
     return () => { active = false; };
   }, [report.role_id, rows, taskId]);
 
@@ -76,31 +92,50 @@ export default function ReportDetailShell({
 
   const addOne = useCallback(async (kind: PreparationOutputKind, line: number) => {
     const key = `${kind}:${line}`;
-    if (adding || imported === null) return;
+    if (adding || importedIds === null) return;
     setAdding(true);
     setPendingAction(key);
     setActionError("");
-    setToast("");
     try {
       const current = await fetchSchedule();
       const saved = await importReportItem(current.revision, taskId, kind, line);
-      const keys = await importedActionKeys(saved.items, rows, report.role_id, taskId);
-      setImported(keys);
-      setImportedCount(rows.filter((row) => keys.has(row.key)).length);
-      setToast(saved.imported_count === 0 ? "这条建议此前已加入。" : "已加入每日安排。");
+      const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
+      setImportedIds(ids);
+      setImportedCount(rows.filter((row) => ids.has(row.key)).length);
+      /* 移出过的条目在后端留有墓碑，重新导入不会复活它；
+         这时不能说「此前已加入」，用户会以为状态错了。 */
+      showToast(saved.imported_count === 0 && !ids.has(key)
+        ? "这条建议曾被移出每日安排，暂不支持从报告重新加入；可在每日安排里手动添加。"
+        : saved.imported_count === 0 ? "这条建议此前已加入。" : "已加入每日安排。");
     } catch (error) {
       setActionError(readableError(error, "暂时无法加入这条建议，请重试。"));
     } finally {
       setAdding(false);
       setPendingAction(null);
     }
-  }, [adding, imported, report.role_id, rows, taskId]);
+  }, [adding, importedIds, report.role_id, rows, showToast, taskId]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), 3000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+  /* 报告侧只拿到每日安排条目 id，撤回走既有的按 id 移除接口；
+     后端没有按报告键回退的专用接口。 */
+  const removeOne = useCallback(async (scheduleItemId: string) => {
+    if (adding) return;
+    setAdding(true);
+    setPendingAction(scheduleItemId);
+    setActionError("");
+    try {
+      const current = await fetchSchedule();
+      const saved = await changeScheduleItem(current.revision, scheduleItemId, "remove");
+      const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
+      setImportedIds(ids);
+      setImportedCount(rows.filter((row) => ids.has(row.key)).length);
+      showToast("已移出每日安排。");
+    } catch (error) {
+      setActionError(readableError(error, "暂时无法移出这条建议，请重试。"));
+    } finally {
+      setAdding(false);
+      setPendingAction(null);
+    }
+  }, [adding, report.role_id, rows, showToast, taskId]);
 
   const focusCount = useMemo(
     () => (report.body_json.preparation ? focusItems(report.body_json.preparation).length : 0),
@@ -114,8 +149,9 @@ export default function ReportDetailShell({
   const tabs: { id: Tab; label: string; count: number | null }[] = [
     { id: "overview", label: "概览", count: null },
     { id: "focus", label: "面试重点", count: focusCount },
-    ...(sourceCount ? [{ id: "sources" as const, label: "相关资料", count: sourceCount }] : []),
+    { id: "sources", label: "相关资料", count: sourceCount },
   ];
+  const allImported = importedIds !== null && rows.length > 0 && rows.every((row) => importedIds.has(row.key));
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -131,10 +167,18 @@ export default function ReportDetailShell({
             <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#64748b]">
               {company ? <span className="font-medium text-[#475569]">{company}</span> : null}
               {company ? <span aria-hidden="true" className="text-[#cbd5e1]">·</span> : null}
+              <ReportVersionSelect
+                taskId={taskId}
+                roleId={report.role_id ?? null}
+                title={title}
+                company={company}
+                fallbackRevision={report.revisions?.at(-1)?.revision ?? null}
+              />
+              <span aria-hidden="true" className="text-[#cbd5e1]">·</span>
               <span className="tabular-nums">{formatReportTime(updatedAt, timezone)}</span>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-start gap-2 print:hidden">{actions(reloadImported, importedCount, legacyImportedCount)}</div>
+          <div className="flex shrink-0 flex-wrap items-start gap-2 print:hidden">{actions(reloadImported, importedCount, legacyImportedCount, allImported)}</div>
         </div>
 
         {partial ? (
@@ -185,10 +229,11 @@ export default function ReportDetailShell({
         {tab === "overview" ? (
           <ReportOverviewView
             report={report}
-            imported={imported}
+            importedIds={importedIds}
             adding={adding}
             pendingAction={pendingAction}
             onAdd={(kind, line) => void addOne(kind, line)}
+            onRemove={(scheduleItemId) => void removeOne(scheduleItemId)}
             actionError={actionError}
             onOpenFocus={() => setTab("focus")}
           />

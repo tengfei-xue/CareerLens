@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_PRIMARY } from "../ui/saas-surface";
-import { focusItems, type FocusItem } from "../../lib/report-focus";
+import { focusItems, focusShortTitle, splitAdvice, type FocusItem } from "../../lib/report-focus";
 import type { ResearchReport } from "../../lib/research-api";
 
 /* 面试重点 Tab：左列考点、右列详情。考点详情只讲「怎么答」，
@@ -12,16 +12,6 @@ import type { ResearchReport } from "../../lib/research-api";
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
-
-function backgroundLabel(item: FocusItem): { label: string; tone: "ready" | "gap" } {
-  if (item.answerStatus === "has_experience") return { label: "已补充经历", tone: "ready" };
-  if (item.answerStatus === "no_experience") return { label: "暂无相关经历", tone: "gap" };
-  if (item.answerStatus === "unsure") return { label: "暂不确定", tone: "gap" };
-  if (item.answerStatus === "skipped") return { label: "已暂时跳过", tone: "gap" };
-  return item.backgroundStatus === "related_background"
-    ? { label: "有关联经历", tone: "ready" }
-    : { label: "待补充", tone: "gap" };
-}
 
 /* 常见追问默认收起成一行问题，有检验标准时再按需展开。 */
 function FollowupList({ item }: { item: FocusItem }) {
@@ -80,40 +70,41 @@ function FocusDetail({
   onPrev?: () => void;
   onNext?: () => void;
 }) {
-  const background = backgroundLabel(item);
   return (
     <div className="flex min-h-[380px] flex-col justify-between rounded-[14px] bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.06)] sm:p-7">
       <div className="space-y-5">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#64748b]">
             <span className="tabular-nums">第 {String(item.line).padStart(2, "0")} 项</span>
-            <span aria-hidden="true">·</span>
-            <span className={cn("font-medium", background.tone === "ready" ? "text-emerald-700" : "text-amber-700")}>
-              {background.label}
-            </span>
+            {item.category ? <><span aria-hidden="true">·</span><span className="font-medium">{item.category}</span></> : null}
           </div>
           <h2 className="m-0 text-[18px] leading-[1.45] font-semibold tracking-[-0.015em] text-[#0f172a]">
             {item.requirement}
           </h2>
-          {item.relatedBackground.length ? (
-            <p className="m-0 text-[12.5px] leading-[1.6] text-[#64748b]">
-              关联经历：{item.relatedBackground.map((entry) => entry.title).join("、")}
-            </p>
-          ) : null}
         </div>
 
         {item.advice.map((group) => (
           <div key={group.kind} className="space-y-2">
-            <h3 className="m-0 text-[12px] font-semibold text-[#475569]">练习要点</h3>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {group.actions.map((action, index) => (
-                <li key={index} className="flex gap-2.5 text-[14px] leading-[1.7] text-[#334155]">
-                  <span className="mt-px shrink-0 text-[12px] leading-[1.9] tabular-nums text-[#94a3b8]" aria-hidden="true">
-                    {index + 1}.
-                  </span>
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{action}</span>
-                </li>
-              ))}
+            <h3 className="m-0 text-[12px] font-semibold text-[#475569]">
+              {group.kind === "gap_report" ? "差距自查要点" : group.kind === "interview_checklist" ? "面试练习要点" : "练习要点"}
+            </h3>
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+              {group.actions.map((action, index) => {
+                const { head, rest } = splitAdvice(action);
+                return (
+                  <li key={index} className="rounded-xl border border-slate-900/[0.05] bg-[#fafbfc] px-4 py-3">
+                    <p className="m-0 flex gap-2.5 text-[14px] leading-[1.75] text-[#334155]">
+                      <span className="mt-px shrink-0 text-[12px] leading-[1.95] tabular-nums text-[#94a3b8]" aria-hidden="true">
+                        {index + 1}.
+                      </span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        <span className={cn(rest && "font-semibold text-[#0f172a]")}>{head}</span>
+                        {rest ? <span className="mt-1 block text-[13px] leading-[1.7] text-[#64748b]">{rest}</span> : null}
+                      </span>
+                    </p>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
@@ -173,7 +164,6 @@ export default function ReportFocusView({ report, onOpenSources }: { report: Res
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {items.map((item, position) => {
             const active = position === index;
-            const background = backgroundLabel(item);
             return (
               <li key={item.line}>
                 <button
@@ -190,9 +180,9 @@ export default function ReportFocusView({ report, onOpenSources }: { report: Res
                 >
                   <span className="mb-1 flex items-center gap-2 text-[11px] tabular-nums text-[#94a3b8]">
                     {String(item.line).padStart(2, "0")}
-                    <span className={background.tone === "ready" ? "text-emerald-700" : "text-amber-700"}>{background.label}</span>
+                    {item.category ? <span className="truncate">{item.category}</span> : null}
                   </span>
-                  <span className={cn("line-clamp-2 text-[13.5px] leading-snug", background.tone === "gap" ? "font-semibold text-[#0f172a]" : "font-medium text-[#475569]")}>{item.requirement}</span>
+                  <span className="line-clamp-1 text-[13.5px] leading-snug font-medium text-[#0f172a]" title={item.requirement}>{focusShortTitle(item)}</span>
                 </button>
               </li>
             );

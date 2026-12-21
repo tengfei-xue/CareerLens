@@ -9,6 +9,8 @@ export type BackgroundTone = "ready" | "gap";
 export type FocusItem = {
   line: number;
   requirement: string;
+  shortTitle: string | null;
+  category: string | null;
   backgroundStatus: PreparationReportItem["background_status"];
   answerStatus?: PreparationReportItem["answer_status"];
   relatedBackground: { id: string; title: string }[];
@@ -63,6 +65,8 @@ export function focusItems(preparation: PreparationReport): FocusItem[] {
         entry = {
           line: item.requirement_line,
           requirement: item.requirement,
+          shortTitle: item.short_title ?? null,
+          category: item.category ?? null,
           backgroundStatus: item.background_status,
           relatedBackground: item.related_background,
           advice: [],
@@ -72,6 +76,8 @@ export function focusItems(preparation: PreparationReport): FocusItem[] {
         };
         items.set(item.requirement_line, entry);
       }
+      if (entry.shortTitle === null && item.short_title) entry.shortTitle = item.short_title;
+      if (entry.category === null && item.category) entry.category = item.category;
       const plain: string[] = [];
       for (const [index, action] of item.actions.entries()) {
         const followup = parseFollowup(action);
@@ -93,6 +99,29 @@ export function focusItems(preparation: PreparationReport): FocusItem[] {
     }
   }
   return [...items.values()].sort((a, b) => a.line - b.line);
+}
+
+/* 左栏短标题：后端给了 short_title 就直接用；没给时在展示层取核心短语，
+   完整原文留在右侧详情与 title 提示里。 */
+const CLAUSE_BREAK = /[。！？；;，,、：:\n]/;
+export const SHORT_TITLE_MAX = 18;
+
+export function summarizeRequirement(text: string, max = SHORT_TITLE_MAX): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const clause = clean.split(CLAUSE_BREAK).map((part) => part.trim()).find((part) => part.length > 0) ?? clean;
+  if (clause.length <= max) return clause;
+  let cut = clause.slice(0, max);
+  /* 不要把英文单词从中间切开。 */
+  if (/[A-Za-z0-9]/.test(cut.at(-1) ?? "") && /[A-Za-z0-9]/.test(clause.charAt(max))) {
+    const space = cut.lastIndexOf(" ");
+    if (space >= Math.floor(max / 2)) cut = cut.slice(0, space);
+  }
+  return `${cut.trim()}…`;
+}
+
+export function focusShortTitle(item: Pick<FocusItem, "shortTitle" | "requirement">): string {
+  return item.shortTitle?.trim() || summarizeRequirement(item.requirement);
 }
 
 export type OverviewSummary = {
@@ -165,27 +194,60 @@ export function importedTitles(items: readonly { source_task_id: string | null; 
   return addedTitles(items.filter((item) => item.source_task_id === taskId).map((item) => item.title));
 }
 
+export type ScheduleRef = { id: string; source_task_id: string | null; title: string; focus?: { role_id: string; requirement_sha256: string } };
+
 export async function importedActionKeys(
-  items: readonly { source_task_id: string | null; title: string; focus?: { role_id: string; requirement_sha256: string } }[],
+  items: readonly ScheduleRef[],
   rows: readonly ActionRow[],
   roleId: string | undefined,
   taskId?: string,
 ): Promise<ReadonlySet<string>> {
-  const keyed = new Set<string>();
+  const ids = await importedActionIds(items, rows, roleId, taskId);
+  return new Set(ids.keys());
+}
+
+/* 「已加入」需要能撤回，所以除了 key 还要记下每日安排里那条真实 id。 */
+export async function importedActionIds(
+  items: readonly ScheduleRef[],
+  rows: readonly ActionRow[],
+  roleId: string | undefined,
+  taskId?: string,
+): Promise<ReadonlyMap<string, string>> {
+  const keyed = new Map<string, string>();
   if (roleId) {
     for (const row of rows) {
       const encoded = new TextEncoder().encode(JSON.stringify({ requirement: row.title }));
       const digest = await crypto.subtle.digest("SHA-256", encoded);
       const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
-      if (items.some((item) => item.focus?.role_id === roleId && item.focus.requirement_sha256 === hash && item.title.startsWith(`${SCHEDULE_LABELS[row.kind]} · `))) keyed.add(row.key);
+      const match = items.find((item) => item.focus?.role_id === roleId
+        && item.focus.requirement_sha256 === hash
+        && item.title.startsWith(`${SCHEDULE_LABELS[row.kind]} · `));
+      if (match) keyed.set(row.key, match.id);
     }
   }
   for (const row of rows) {
-    if (items.some((item) => item.focus === undefined &&
-      (taskId !== undefined ? item.source_task_id === taskId : item.source_task_id !== null) &&
-      item.title === row.scheduleTitle)) keyed.add(row.key);
+    if (keyed.has(row.key)) continue;
+    const match = items.find((item) => item.focus === undefined
+      && (taskId !== undefined ? item.source_task_id === taskId : item.source_task_id !== null)
+      && item.title === row.scheduleTitle);
+    if (match) keyed.set(row.key, match.id);
   }
   return keyed;
+}
+
+/* 练习要点超过这个长度就拆成「首句动作 + 补充说明」，避免堆成一堵字墙。 */
+export const ADVICE_HEAD_MAX = 60;
+export function splitAdvice(action: string): { head: string; rest: string } {
+  const text = action.trim();
+  if (text.length <= ADVICE_HEAD_MAX) return { head: text, rest: "" };
+  const cut = text.search(/[。！？；;]/);
+  const head = cut > 0 ? text.slice(0, cut + 1) : text;
+  const rest = cut > 0 ? text.slice(cut + 1).trim() : "";
+  if (!rest) {
+    const first = text.slice(0, ADVICE_HEAD_MAX);
+    return { head: first.trim(), rest: text.slice(ADVICE_HEAD_MAX).trim() };
+  }
+  return { head, rest };
 }
 
 export function reportSummary(summary: string | undefined): string {

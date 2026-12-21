@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Check, ChevronDown } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
 import { ACTION_KIND_LABELS, actionRows, focusItems, reportSummary } from "../../lib/report-focus";
@@ -10,27 +10,31 @@ import type { ResearchReport } from "../../lib/research-api";
 
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
+const PAGE_SIZE = 5;
 
 export default function ReportOverviewView({
   report,
-  imported,
+  importedIds,
   adding,
   pendingAction,
   onAdd,
+  onRemove,
   actionError,
   onOpenFocus,
 }: {
   report: ResearchReport;
-  imported: ReadonlySet<string> | null;
+  importedIds: ReadonlyMap<string, string> | null;
   adding: boolean;
   pendingAction: string | null;
   onAdd: (kind: PreparationOutputKind, line: number) => void;
+  onRemove: (scheduleItemId: string) => void;
   actionError: string;
   onOpenFocus: () => void;
 }) {
   const preparation = report.body_json.preparation;
-  const [expandedActions, setExpandedActions] = useState(false);
   const [filter, setFilter] = useState<"all" | PreparationOutputKind>("all");
+  const [page, setPage] = useState(0);
+  const [openRow, setOpenRow] = useState<string | null>(null);
   if (!preparation) return null;
   const summary = report.overview;
   const rows = actionRows(preparation);
@@ -40,13 +44,15 @@ export default function ReportOverviewView({
     return priority(left.kind) - priority(right.kind) || left.line - right.line;
   });
   const filteredRows = filter === "all" ? orderedRows : orderedRows.filter((row) => row.kind === filter);
-  const visibleActions = expandedActions ? filteredRows : filteredRows.slice(0, 6);
-  const importedCount = imported === null ? null : rows.filter((row) => imported.has(row.key)).length;
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleActions = filteredRows.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE);
+  const importedCount = importedIds === null ? null : rows.filter((row) => importedIds.has(row.key)).length;
   const kinds = [...new Set(rows.map((row) => row.kind))];
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-      <section className={cn(SURFACE_CARD, "min-w-0 space-y-6 self-start p-6 lg:sticky lg:top-6 lg:col-span-7")} aria-labelledby="overview-verdict-label">
+      <section className={cn(SURFACE_CARD, "min-w-0 space-y-6 self-start p-6 lg:col-span-7")} aria-labelledby="overview-verdict-label">
         <div className="space-y-2">
           <div id="overview-verdict-label" className="text-[12px] font-medium text-[#94a3b8]">整体判断</div>
           <h2 className="m-0 text-[18px] leading-[1.4] font-semibold tracking-[-0.015em] text-[#0f172a]">
@@ -57,9 +63,9 @@ export default function ReportOverviewView({
           </p>
         </div>
 
-        <div className="space-y-5 border-t border-slate-900/[0.06] pt-5">
-          <RequirementColumn title="需要多准备" tone="gap" items={summary?.risks ?? []} empty="每条要求都能在背景里找到对应经历。" />
-          <RequirementColumn title="你的优势" tone="ready" items={summary?.strengths ?? []} empty="暂无相关经历。" defaultVisible={3} />
+        <div className="grid grid-cols-1 gap-5 border-t border-slate-900/[0.06] pt-5 md:grid-cols-2">
+          <RequirementColumn title="你的优势" tone="ready" items={summary?.strengths ?? []} empty="这份报告里还没有能直接支撑的经历。" defaultVisible={3} />
+          <RequirementColumn title="需要多准备" tone="gap" items={summary?.risks ?? []} empty="每条要求都能在背景里找到对应经历。" defaultVisible={3} />
         </div>
 
         <div className="border-t border-slate-900/[0.06] pt-4">
@@ -80,27 +86,59 @@ export default function ReportOverviewView({
           <span className="text-[12px] tabular-nums text-[#94a3b8]">{importedCount === null ? `${rows.length} 项` : `已加入 ${importedCount} / ${rows.length} 项`}</span>
         </div>
         {importedCount === rows.length && rows.length ? <p className="m-0 pt-2.5 text-[12px] text-slate-500">全部建议均已加入每日安排。</p> : null}
-        {kinds.length > 1 ? <div className="flex flex-wrap gap-1.5 pt-3" aria-label="建议类型筛选">{(["all", ...kinds] as const).map((kind) => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => { setFilter(kind); setExpandedActions(false); }} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-[12px] font-medium", filter === kind ? "border-blue-100 bg-blue-50 text-[#0066ff]" : "border-slate-200 bg-white text-slate-500 hover:text-slate-800", FOCUS_RING)}>{kind === "all" ? "全部" : ACTION_KIND_LABELS[kind]}</button>)}</div> : null}
+        {kinds.length > 1 ? <div className="flex flex-wrap gap-1.5 pt-3" aria-label="建议类型筛选">{(["all", ...kinds] as const).map((kind) => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => { setFilter(kind); setPage(0); setOpenRow(null); }} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-[12px] font-medium", filter === kind ? "border-blue-100 bg-blue-50 text-[#0066ff]" : "border-slate-200 bg-white text-slate-500 hover:text-slate-800", FOCUS_RING)}>{kind === "all" ? "全部" : ACTION_KIND_LABELS[kind]}</button>)}</div> : null}
         {actionError ? <p role="alert" className="m-0 pt-3 text-[12px] leading-relaxed text-red-600">{actionError}</p> : null}
         {rows.length ? (
           <div className="min-w-0 flex-1 divide-y divide-slate-900/[0.05]">
             {visibleActions.map((row) => {
-              const added = imported?.has(row.key) ?? false;
+              const scheduleItemId = importedIds?.get(row.key) ?? null;
+              const added = scheduleItemId !== null;
               const pending = pendingAction === row.key;
+              const open = openRow === row.key;
               return (
-                <div key={row.key} className="flex min-w-0 items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="m-0 line-clamp-1 text-[13.5px] leading-snug font-medium text-[#0f172a]" title={row.title}>{row.title}</p>
-                    <p className="m-0 mt-0.5 text-[12px] text-[#94a3b8]">{ACTION_KIND_LABELS[row.kind]} · 30 分钟 · {row.actionCount} 条要点</p>
-                  </div>
+                <div key={row.key} className="min-w-0 py-3">
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      className={cn("group min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left", FOCUS_RING)}
+                      onClick={() => setOpenRow(open ? null : row.key)}
+                    >
+                      <span className={cn("block text-[13.5px] leading-snug font-medium text-[#0f172a]", open ? "" : "line-clamp-1")}>{row.title}</span>
+                      <span className="mt-0.5 flex items-center gap-1 text-[12px] text-[#94a3b8]">
+                        {ACTION_KIND_LABELS[row.kind]} · 30 分钟 · {row.actionCount} 条要点
+                        <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
+                      </span>
+                    </button>
                   {added ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium whitespace-nowrap text-slate-400">
-                      <Check className="size-3.5" aria-hidden="true" />
-                      已加入
-                    </span>
+                    <button
+                      type="button"
+                      disabled={adding}
+                      title="点击移出每日安排"
+                      className={cn("group inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-emerald-600/20 bg-emerald-50/70 px-2 py-1 text-[12px] font-medium whitespace-nowrap text-emerald-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60", FOCUS_RING)}
+                      onClick={() => onRemove(scheduleItemId)}
+                    >
+                      <Check className="size-3.5 group-hover:hidden" aria-hidden="true" />
+                      <Undo2 className="hidden size-3.5 group-hover:block" aria-hidden="true" />
+                      <span className="group-hover:hidden">已加入</span>
+                      <span className="hidden group-hover:inline">移出</span>
+                    </button>
                   ) : (
-                    <button type="button" disabled={adding || imported === null} title={imported === null ? "正在核对每日安排" : undefined} onClick={() => onAdd(row.kind, row.line)} className={cn("shrink-0 cursor-pointer border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium whitespace-nowrap text-[#0066ff] hover:underline disabled:cursor-not-allowed disabled:text-[#94a3b8]", FOCUS_RING)}>{pending ? "加入中…" : "加入"}</button>
+                    <button type="button" disabled={adding || importedIds === null} title={importedIds === null ? "正在核对每日安排" : undefined} onClick={() => onAdd(row.kind, row.line)} className={cn("shrink-0 cursor-pointer border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium whitespace-nowrap text-[#0066ff] hover:underline disabled:cursor-not-allowed disabled:text-[#94a3b8]", FOCUS_RING)}>{pending ? "加入中…" : "加入"}</button>
                   )}
+                  </div>
+                  {open ? (
+                    <div className="mt-2.5 rounded-xl bg-[#fafbfc] px-3.5 py-3 ring-1 ring-slate-900/[0.05]">
+                      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                        {row.instructions.split("\n").map((action, index) => (
+                          <li key={index} className="flex gap-2 text-[12.5px] leading-[1.65] text-[#475569] [overflow-wrap:anywhere]">
+                            <span className="mt-px shrink-0 text-[11px] leading-[1.85] tabular-nums text-[#94a3b8]" aria-hidden="true">{index + 1}.</span>
+                            <span className="min-w-0">{action}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -108,7 +146,27 @@ export default function ReportOverviewView({
         ) : (
           <p className="m-0 flex-1 py-6 text-[13px] text-[#64748b]">这份报告没有可加入每日安排的建议。</p>
         )}
-        {filteredRows.length > 6 ? <ExpandButton expanded={expandedActions} onClick={() => setExpandedActions((value) => !value)} label={`展开其余 ${filteredRows.length - 6} 项`} /> : null}
+        {pageCount > 1 ? (
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-900/[0.06] pt-3">
+            <button
+              type="button"
+              disabled={currentPage === 0}
+              className={cn("inline-flex h-[28px] cursor-pointer items-center gap-1 rounded-md bg-white px-2 text-[12px] font-medium text-[#475569] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.11)] hover:bg-[#f8fafc] disabled:pointer-events-none disabled:opacity-40", FOCUS_RING)}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              <ChevronLeft className="size-3.5" aria-hidden="true" />上一页
+            </button>
+            <span className="text-[12px] tabular-nums text-[#94a3b8]">{currentPage + 1} / {pageCount}</span>
+            <button
+              type="button"
+              disabled={currentPage >= pageCount - 1}
+              className={cn("inline-flex h-[28px] cursor-pointer items-center gap-1 rounded-md bg-white px-2 text-[12px] font-medium text-[#475569] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.11)] hover:bg-[#f8fafc] disabled:pointer-events-none disabled:opacity-40", FOCUS_RING)}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              下一页<ChevronRight className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
       </section>
     </div>
   );
@@ -137,9 +195,9 @@ function RequirementColumn({
       {items.length ? (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
           {visible.map((item, index) => (
-            <li key={`${index}-${item}`} className="flex gap-2.5 text-[13.5px] leading-[1.65] text-[#475569]">
+            <li key={`${index}-${item}`} className="flex gap-2.5 text-[13.5px] leading-[1.65] text-[#475569]" title={item}>
               <span className="mt-[9px] size-1 shrink-0 rounded-full bg-slate-300" aria-hidden="true" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
+              <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{item}</span>
             </li>
           ))}
         </ul>

@@ -1,10 +1,9 @@
 import type { PreparationDeliverable } from "./roles-api.ts";
 
-export type PreparationPreset = "all" | "gap" | "deep" | "sprint";
+export type PreparationPreset = "all" | "deep" | "sprint";
 
 export const PREPARATION_PRESETS: Array<{ id: PreparationPreset; label: string }> = [
   { id: "all", label: "全面准备" },
-  { id: "gap", label: "攻克薄弱项" },
   { id: "deep", label: "一面深挖项目" },
   { id: "sprint", label: "考前冲刺" },
 ];

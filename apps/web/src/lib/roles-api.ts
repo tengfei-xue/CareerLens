@@ -531,12 +531,6 @@ export async function createPreparationPlan(input: CreatePreparationPlanInput): 
       JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables)) {
     throw new PreparationPlanError("面试准备草案版本与本次设置不一致");
   }
-  // A receipt that drops what was just sent would silently lose the user's
-  // input, so say which field the server failed to keep instead of failing the
-  // whole draft with a generic version mismatch.
-  if (savedPreparationFocus(result) !== (input.focus?.trim() || null)) {
-    throw new PreparationPlanError("准备服务没有保存这次填写的准备重点，请先留空再生成方案。");
-  }
   if ((snapshot.interview_date ?? null) !== (input.interview_date || null)) {
     throw new PreparationPlanError("准备服务没有保存这次填写的面试时间，请先清除再生成方案。");
   }

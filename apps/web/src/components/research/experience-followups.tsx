@@ -55,7 +55,16 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
       };
       const key = JSON.stringify(request);
       if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
-      const draft = await createPreparationPlan({ ...request, request_id: attempt.current.id });
+      let draft;
+      try {
+        draft = await createPreparationPlan({ ...request, request_id: attempt.current.id });
+      } catch (cause) {
+        // A reused request id the server already bound to other settings can
+        // never succeed, so one fresh id keeps the retry from dead-ending.
+        if (!(cause instanceof RoleApiError && cause.code === "PREPARATION_REQUEST_ID_CONFLICT")) throw cause;
+        attempt.current = { key, id: crypto.randomUUID() };
+        draft = await createPreparationPlan({ ...request, request_id: attempt.current.id });
+      }
       router.push(`/research/new?draftId=${encodeURIComponent(draft.id)}`);
     } catch (cause) {
       setError(cause instanceof RoleApiError && cause.status === 409

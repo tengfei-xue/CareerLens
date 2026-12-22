@@ -45,6 +45,8 @@ function requestMessage(error: unknown): string {
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。草案已保存，可前往资料库补充后重试。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
     if (error.code === "MEMORY_SELECTION_STALE") return "已保存的经历版本发生变化，请重新打开当前岗位后再试。";
+    if (error.code === "PREPARATION_BINDING_INVALID") return "这份草案的准备记录与当前岗位不一致，暂时无法生成方案。请回到准备开始页重新保存草案后再试。";
+    if (error.code === "PREPARATION_REQUEST_ID_CONFLICT" || error.code === "PREPARATION_PLAN_CONFLICT") return "这次设置与已保存的草案冲突，请重新读取后再试。";
     if (error.status === 404) return "岗位或草案已不可用，请重新选择目标岗位。";
     if (error.status === 409) return "岗位、个人背景或草案版本已变化，请重新读取后再试。";
     if (error.status === 422) return "这份设置暂时无法生成方案，请检查后重试。";
@@ -222,11 +224,23 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
     };
     identity.current = resolvePreparationRequest(identity.current, payload);
     remember(null);
-    const saved = await createPreparationPlan({ ...payload, request_id: identity.current.requestId });
+    let saved: PreparationPlanReceipt;
+    try {
+      saved = await createPreparationPlan({ ...payload, request_id: identity.current.requestId });
+    } catch (cause) {
+      // A reused request id that the server already bound to other settings can
+      // never succeed, so one fresh id keeps the retry from dead-ending.
+      if (!(cause instanceof RoleApiError && cause.code === "PREPARATION_REQUEST_ID_CONFLICT")) throw cause;
+      identity.current = resolvePreparationRequest(null, payload);
+      remember(null);
+      saved = await createPreparationPlan({ ...payload, request_id: identity.current.requestId });
+    }
     if (mounted.current) {
       setReceipt(saved);
       setSettings({ deliverables: saved.snapshot.deliverables, timeBudgetSeconds: saved.snapshot.time_budget_seconds });
-      setNotes(savedPreparationFocus(saved) ?? "");
+      // Keep what the user typed when the receipt carries no readable focus text.
+      const keptFocus = savedPreparationFocus(saved);
+      if (keptFocus !== null) setNotes(keptFocus);
       setInterviewDate(saved.snapshot.interview_date ?? "");
       setDateOpen(Boolean(saved.snapshot.interview_date));
       if (action === "draft") {

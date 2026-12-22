@@ -21,7 +21,7 @@ import {
 import { ApiError, convertPreparationPlan } from "../../../lib/research-api";
 import {
   createPreparationPlan, fetchPreparationDrafts, fetchPreparationPlan, fetchRolePreparationContext, fetchRoles,
-  preparationMemoryReferences, RoleApiError, type CreatePreparationPlanInput, type PreparationDraftSummary,
+  preparationMemoryReferences, PreparationPlanError, RoleApiError, type CreatePreparationPlanInput, type PreparationDraftSummary,
   type PreparationPlanReceipt, type RolePreparationContext, type RoleRecord,
 } from "../../../lib/roles-api";
 import type { MemoryReference } from "../../../lib/memory-api";
@@ -36,6 +36,9 @@ function roleInitial(role: Pick<RoleRecord, "title" | "company"> | PreparationPl
 }
 
 function requestMessage(error: unknown): string {
+  // Locally detected mismatches already carry a specific, user-facing reason;
+  // showing the connection fallback for them sent people looking at the wrong thing.
+  if (error instanceof PreparationPlanError) return error.message;
   if (error instanceof RoleApiError || error instanceof ApiError) {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，草案已保存。请稍后重试生成方案。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。草案已保存，可前往资料库补充后重试。";

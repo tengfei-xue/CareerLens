@@ -78,6 +78,9 @@ export class RoleApiError extends Error {
   }
 }
 
+/** A locally detected mismatch between what was sent and what came back. */
+export class PreparationPlanError extends Error {}
+
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("岗位数据格式无法识别");
   return value as Record<string, unknown>;
@@ -484,7 +487,8 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
         (item.excerpt === null || typeof item.excerpt === "string" &&
           [...item.excerpt].length <= 1000 && item.excerpt.includes(item.statement));
     }))) throw new Error("我的经历版本无法识别");
-  if (snapshot.focus !== undefined && !nonempty(snapshot.focus, 1000)) {
+  if (snapshot.focus !== undefined &&
+      (typeof snapshot.focus !== "string" || !nonempty(snapshot.focus, 1000))) {
     throw new Error("准备重点格式无法识别");
   }
   if (snapshot.interview_date !== undefined &&
@@ -506,10 +510,17 @@ export async function createPreparationPlan(input: CreatePreparationPlanInput): 
       snapshot.followup_task_id !== input.followup_task_id ||
       JSON.stringify((snapshot.followup_answers ?? []).map(({ line, answer }) => ({ line, answer }))) !== JSON.stringify(input.followup_answers ?? []) ||
       JSON.stringify(preparationMemoryReferences(snapshot.memory_selection)) !== JSON.stringify((input.memory_references ?? []).map(({ id, revision }) => ({ id, revision }))) ||
-      JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables) ||
-      (snapshot.focus ?? null) !== (input.focus?.trim() || null) ||
-      (snapshot.interview_date ?? null) !== (input.interview_date || null)) {
-    throw new Error("面试准备草案版本与本次设置不一致");
+      JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables)) {
+    throw new PreparationPlanError("面试准备草案版本与本次设置不一致");
+  }
+  // A receipt that drops what was just sent would silently lose the user's
+  // input, so say which field the server failed to keep instead of failing the
+  // whole draft with a generic version mismatch.
+  if ((snapshot.focus ?? null) !== (input.focus?.trim() || null)) {
+    throw new PreparationPlanError("准备服务没有保存这次填写的准备重点，请先留空再生成方案。");
+  }
+  if ((snapshot.interview_date ?? null) !== (input.interview_date || null)) {
+    throw new PreparationPlanError("准备服务没有保存这次填写的面试时间，请先清除再生成方案。");
   }
   return result;
 }

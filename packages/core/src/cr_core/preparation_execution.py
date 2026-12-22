@@ -435,8 +435,13 @@ def convert_preparation_plan(
                 saved["role"]["description"],
                 capacity=12 - len(memory) - len(supplements),
             )
+            goal = f"围绕 {saved['role']['title']} 整理本次面试准备内容"
+            if saved.get("focus"):
+                goal += f"；本次重点：{saved['focus']}"
+            if saved.get("interview_date"):
+                goal += f"；面试日期：{saved['interview_date']}"
             request = ProfileInput(
-                goal=f"围绕 {saved['role']['title']} 整理本次面试准备内容",
+                goal=goal,
                 profile=[*supplements, *facts, *memory],
                 job={"title": saved["role"]["title"], "text": saved["role"]["description"]},
                 source_urls=urls,

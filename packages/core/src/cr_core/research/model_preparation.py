@@ -311,7 +311,7 @@ def preparation_input(context: PreparationContext) -> dict:
         context.focus
     ):
         raise GenerationError("model_input_invalid", outcome="not_sent")
-    return {
+    value = {
         "deliverables": context.binding.deliverables,
         "time_budget_seconds": context.binding.time_budget_seconds,
         "requirements": [
@@ -324,6 +324,11 @@ def preparation_input(context: PreparationContext) -> dict:
             for item in context.focus
         ],
     }
+    if context.focus_note is not None:
+        value["focus"] = context.focus_note
+    if context.interview_date is not None:
+        value["interview_date"] = context.interview_date
+    return value
 
 
 def preparation_report_draft(

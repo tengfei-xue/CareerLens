@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import date
 from dataclasses import dataclass, field
 
 from sqlalchemy import text
@@ -30,6 +31,8 @@ class PreparationContext:
     binding: PreparationBinding
     focus: tuple[PreparationFocus, ...]
     self_reports: dict[int, UserAnswer] = field(default_factory=dict)
+    focus_note: str | None = None
+    interview_date: str | None = None
 
 
 def load_preparation_context(session, identity, plan: PlanSnapshot) -> PreparationContext:
@@ -66,6 +69,16 @@ def load_preparation_context(session, identity, plan: PlanSnapshot) -> Preparati
             == plan.request.job.text
         )
         focus = tuple(PreparationFocus.model_validate(item) for item in saved["preparation_focus"])
+        focus_note = saved.get("focus")
+        interview_date = saved.get("interview_date")
+        if focus_note is not None and (
+            not isinstance(focus_note, str) or not focus_note.strip() or len(focus_note) > 1000
+        ):
+            raise ValueError("invalid preparation focus")
+        if interview_date is not None:
+            if not isinstance(interview_date, str):
+                raise ValueError("invalid interview date")
+            date.fromisoformat(interview_date)
     except (KeyError, TypeError, ValueError):
         raise ResearchTaskError("preparation_binding_invalid") from None
     if not valid or not focus:
@@ -86,7 +99,7 @@ def load_preparation_context(session, identity, plan: PlanSnapshot) -> Preparati
             )
     except (KeyError, TypeError, ValueError):
         raise ResearchTaskError("preparation_binding_invalid") from None
-    return PreparationContext(binding, focus, reports)
+    return PreparationContext(binding, focus, reports, focus_note, interview_date)
 
 
 def load_preparation_answers(

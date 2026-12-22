@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import date
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -61,6 +62,20 @@ class CreatePreparationPlan(BaseModel):
     memory_references: list[FactReference] = Field(default_factory=list, max_length=5)
     followup_task_id: UUID | None = Field(default=None, strict=False)
     followup_answers: list[ExperienceFollowupAnswer] = Field(default_factory=list, max_length=2)
+    focus: str | None = Field(default=None, max_length=1000)
+    interview_date: date | None = Field(default=None, strict=False)
+
+    @field_validator("focus", mode="before")
+    @classmethod
+    def normalize_focus(cls, value):
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @field_validator("interview_date", mode="before")
+    @classmethod
+    def normalize_interview_date(cls, value):
+        return None if value == "" else value
 
     @model_validator(mode="after")
     def validate_choices(self):
@@ -106,6 +121,8 @@ def _snapshot(
     *,
     comparison: dict,
     decisions: dict | None,
+    focus: str | None = None,
+    interview_date: date | None = None,
 ) -> dict:
     focus = [
         {
@@ -142,6 +159,10 @@ def _snapshot(
             "interpretation": comparison["interpretation"],
         },
     }
+    if focus is not None:
+        snapshot["focus"] = focus
+    if interview_date is not None:
+        snapshot["interview_date"] = interview_date.isoformat()
 
     if decisions is not None:
         snapshot["schema_version"] = "interview-preparation-plan-v2"
@@ -326,6 +347,9 @@ def create_preparation_plan(
                 != (str(request.followup_task_id) if request.followup_task_id else None)
                 or snapshot.get("followup_answers", [])
                 != [answer.model_dump() for answer in request.followup_answers]
+                or snapshot.get("focus") != request.focus
+                or snapshot.get("interview_date")
+                != (request.interview_date.isoformat() if request.interview_date else None)
             ):
                 raise PreparationPlanError("preparation_request_id_conflict")
             return _view(existing, snapshot)
@@ -380,6 +404,8 @@ def create_preparation_plan(
             request.time_budget_seconds,
             comparison=comparison,
             decisions=overlay if request.decisions_sha256 is not None else None,
+            focus=request.focus,
+            interview_date=request.interview_date,
         )
         if request.followup_task_id is not None:
             questions = _followup_questions(session, identity, request)

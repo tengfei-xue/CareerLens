@@ -1,4 +1,4 @@
-import type { PreparationDeliverable, RoleRequirement } from "./roles-api.ts";
+import type { PreparationDeliverable } from "./roles-api.ts";
 
 export type PreparationPreset = "all" | "gap" | "deep" | "sprint";
 
@@ -18,14 +18,6 @@ export function presetSettings(preset: PreparationPreset): {
   if (preset === "deep") return { deliverables: ["interview_checklist"], timeBudgetSeconds: 1200 };
   if (preset === "sprint") return { deliverables: ["gap_report", "interview_checklist"], timeBudgetSeconds: 600 };
   return { deliverables: ALL_OUTPUTS, timeBudgetSeconds: 1200 };
-}
-
-export function gapFocus(requirements: readonly RoleRequirement[]): string {
-  const gaps = requirements
-    .filter((item) => item.status === "not_mentioned" && !item.soft_skill && !item.constraint)
-    .map((item) => item.text.trim().replace(/[；;，,。.!！?？]+$/u, ""))
-    .filter(Boolean);
-  return gaps.length ? `重点帮我攻克：${gaps.join("；")}。` : "";
 }
 
 export function filterPreparationRoles<T extends { title: string; company: string | null }>(

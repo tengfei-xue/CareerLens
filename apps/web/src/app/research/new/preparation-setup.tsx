@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, Check, CheckCircle2, ChevronDown, CircleAlert, FileClock, Search,
+  ArrowRight, Calendar, Check, CheckCircle2, ChevronDown, CircleAlert, FileClock, Search,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../../components/ui/shadcn/dialog";
 import { BTN_GHOST, BTN_PRIMARY, SAAS_INPUT } from "../../../components/ui/saas-surface";
@@ -29,6 +29,7 @@ import { recordTask } from "../../../lib/task-ledger";
 import { saveSessionProfilePlanId } from "../../../lib/task-session";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
+const PLACEHOLDER = "留空则按岗位要求全面准备；也可以写下你的顾虑，例如：重点帮我演练高并发缓存一致性、或下周二一面更偏项目深挖…";
 
 function roleInitial(role: Pick<RoleRecord, "title" | "company"> | PreparationPlanReceipt["snapshot"]["role"]): string {
   return Array.from(role.company?.trim() || role.title.trim())[0] ?? "岗";
@@ -60,6 +61,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
   const [preset, setPreset] = useState<PreparationPreset>("all");
   const [settings, setSettings] = useState(() => presetSettings("all"));
   const [memory, setMemory] = useState<MemoryReference[]>([]);
+  const [notes, setNotes] = useState("");
+  const [interviewDate, setInterviewDate] = useState("");
+  const [dateOpen, setDateOpen] = useState(false);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [roleQuery, setRoleQuery] = useState("");
   const [profileCount, setProfileCount] = useState<number | null>(null);
@@ -106,6 +110,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
         setSettings({ deliverables: saved.snapshot.deliverables, timeBudgetSeconds: saved.snapshot.time_budget_seconds });
         setMemory(preparationMemoryReferences(saved.snapshot.memory_selection));
         setPreset("all");
+        setNotes(saved.snapshot.focus ?? "");
+        setInterviewDate(saved.snapshot.interview_date ?? "");
+        setDateOpen(Boolean(saved.snapshot.interview_date));
       } else {
         const local = selectedId ? readSetupDraft(selectedId) : null;
         if (local && !newDraft) {
@@ -118,6 +125,11 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
           identity.current = null;
         }
         if (newDraft) clearSetupDraft();
+      }
+      if (!saved) {
+        setNotes("");
+        setInterviewDate("");
+        setDateOpen(false);
       }
       if (selectedId) {
         try {
@@ -201,6 +213,8 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
       deliverables: settings.deliverables, time_budget_seconds: settings.timeBudgetSeconds,
       ...(context.decisions_sha256 ? { decisions_sha256: context.decisions_sha256 } : {}),
       ...(memory.length ? { memory_references: memory } : {}),
+      ...(notes.trim() ? { focus: notes.trim() } : {}),
+      ...(interviewDate ? { interview_date: interviewDate } : {}),
     };
     identity.current = resolvePreparationRequest(identity.current, payload);
     remember(null);
@@ -208,6 +222,9 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
     if (mounted.current) {
       setReceipt(saved);
       setSettings({ deliverables: saved.snapshot.deliverables, timeBudgetSeconds: saved.snapshot.time_budget_seconds });
+      setNotes(saved.snapshot.focus ?? "");
+      setInterviewDate(saved.snapshot.interview_date ?? "");
+      setDateOpen(Boolean(saved.snapshot.interview_date));
       if (action === "draft") {
         setPreset("all");
       }
@@ -321,11 +338,23 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
 
         <div className="border-t border-slate-900/[0.06]" />
         <div className="space-y-4 p-6 sm:p-7">
-          <span className="block text-[13px] font-semibold text-slate-900">这次想重点准备什么</span>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <label htmlFor="focus-input" className="text-[13px] font-semibold text-slate-900">这次想重点准备什么 <span className="ml-1 font-normal text-slate-400">选填</span></label>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {PREPARATION_PRESETS.map((item) => (
               <button key={item.id} type="button" aria-pressed={preset === item.id} disabled={!role || busyAction !== null} onClick={() => selectPreset(item.id)} className={cn("h-8 cursor-pointer rounded-full border px-3 text-[12.5px] font-medium whitespace-nowrap transition-[background,border-color,color] disabled:cursor-not-allowed disabled:opacity-45", preset === item.id ? "border-[#0066ff]/35 bg-[#eff6ff] font-semibold text-[#0058db]" : "border-slate-900/10 bg-white text-slate-600 hover:border-slate-900/[0.22] hover:bg-[#f8fafc] hover:text-slate-900", FOCUS_RING)}>{item.label}</button>
             ))}
+          </div>
+          <textarea id="focus-input" value={notes} maxLength={1000} onChange={(event) => { setNotes(event.target.value); if (receipt) setReceipt(null); setError(null); }} placeholder={PLACEHOLDER} className={cn(SAAS_INPUT, "min-h-[98px] resize-y rounded-xl px-[15px] py-[13px] text-[14px] leading-[1.65]")} />
+          <div className="flex flex-wrap items-center gap-3 pt-1 text-[13px]">
+            <span className="inline-flex items-center gap-1.5 text-slate-500"><Calendar className="size-3.5 text-slate-400" aria-hidden="true" />面试时间<span className="font-normal text-slate-400">选填</span></span>
+            {!dateOpen ? <button type="button" onClick={() => setDateOpen(true)} className={cn("cursor-pointer rounded border-0 bg-transparent px-1 py-1 text-[12.5px] font-medium text-[#0066ff] hover:underline", FOCUS_RING)}>暂未确定，点击设定</button> : (
+              <span className="inline-flex items-center gap-2">
+                <input type="date" aria-label="面试时间" value={interviewDate} onChange={(event) => { setInterviewDate(event.target.value); if (receipt) setReceipt(null); setError(null); }} className={cn(SAAS_INPUT, "h-8 w-auto rounded-lg px-2.5 text-[12.5px] tabular-nums")} />
+                <button type="button" onClick={() => { setInterviewDate(""); setDateOpen(false); if (receipt) setReceipt(null); setError(null); }} className={cn("cursor-pointer rounded border-0 bg-transparent px-1 py-1 text-[12px] text-slate-400 hover:text-slate-700", FOCUS_RING)}>清除</button>
+              </span>
+            )}
           </div>
           {receipt?.snapshot.followup_answers?.length ? <p className="m-0 rounded-lg bg-slate-50 px-3 py-2 text-[12px] leading-[1.6] text-slate-600">已保留这份草案中的 {receipt.snapshot.followup_answers.length} 条经历补充。</p> : null}
         </div>

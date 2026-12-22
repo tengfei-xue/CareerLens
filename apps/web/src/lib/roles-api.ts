@@ -335,6 +335,8 @@ export type CreatePreparationPlanInput = {
   memory_references?: MemoryReference[];
   followup_task_id?: string;
   followup_answers?: Array<{ line: number; answer: string }>;
+  focus?: string;
+  interview_date?: string;
 };
 
 export type PreparationMemoryCopy = MemoryReference & ProfileFact;
@@ -358,6 +360,8 @@ export type PreparationPlanReceipt = {
     followup_task_id?: string;
     followup_answers?: Array<{ line: number; answer: string }>;
     followup_questions?: Array<{ line: number; prompt: string }>;
+    focus?: string;
+    interview_date?: string;
     generation: { kind: "deterministic_saved_text_comparison"; external_processing: false; interpretation: "not_mentioned_means_unknown" };
   };
   digest: string;
@@ -373,6 +377,7 @@ export type PreparationDraftGroup = PreparationDraftSummary & { count: number };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256 = /^[a-f0-9]{64}$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DELIVERABLES = new Set(["gap_report", "skill_recommendations", "interview_checklist"]);
 
 export function preparationMemoryReferences(values: PreparationMemoryCopy[] = []): MemoryReference[] {
@@ -479,6 +484,13 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
         (item.excerpt === null || typeof item.excerpt === "string" &&
           [...item.excerpt].length <= 1000 && item.excerpt.includes(item.statement));
     }))) throw new Error("我的经历版本无法识别");
+  if (snapshot.focus !== undefined && !nonempty(snapshot.focus, 1000)) {
+    throw new Error("准备重点格式无法识别");
+  }
+  if (snapshot.interview_date !== undefined &&
+      (typeof snapshot.interview_date !== "string" || !ISO_DATE.test(snapshot.interview_date))) {
+    throw new Error("面试时间格式无法识别");
+  }
   return data as unknown as PreparationPlanReceipt;
 }
 
@@ -494,7 +506,9 @@ export async function createPreparationPlan(input: CreatePreparationPlanInput): 
       snapshot.followup_task_id !== input.followup_task_id ||
       JSON.stringify((snapshot.followup_answers ?? []).map(({ line, answer }) => ({ line, answer }))) !== JSON.stringify(input.followup_answers ?? []) ||
       JSON.stringify(preparationMemoryReferences(snapshot.memory_selection)) !== JSON.stringify((input.memory_references ?? []).map(({ id, revision }) => ({ id, revision }))) ||
-      JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables)) {
+      JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables) ||
+      (snapshot.focus ?? null) !== (input.focus?.trim() || null) ||
+      (snapshot.interview_date ?? null) !== (input.interview_date || null)) {
     throw new Error("面试准备草案版本与本次设置不一致");
   }
   return result;

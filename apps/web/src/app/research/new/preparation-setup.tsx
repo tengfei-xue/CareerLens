@@ -21,7 +21,8 @@ import {
 import { ApiError, convertPreparationPlan } from "../../../lib/research-api";
 import {
   createPreparationPlan, fetchPreparationDrafts, fetchPreparationPlan, fetchRolePreparationContext, fetchRoles,
-  preparationMemoryReferences, PreparationPlanError, RoleApiError, type CreatePreparationPlanInput, type PreparationDraftSummary,
+  preparationMemoryReferences, PreparationPlanError, RoleApiError, savedPreparationFocus,
+  type CreatePreparationPlanInput, type PreparationDraftSummary,
   type PreparationPlanReceipt, type RolePreparationContext, type RoleRecord,
 } from "../../../lib/roles-api";
 import type { MemoryReference } from "../../../lib/memory-api";
@@ -113,7 +114,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
         setSettings({ deliverables: saved.snapshot.deliverables, timeBudgetSeconds: saved.snapshot.time_budget_seconds });
         setMemory(preparationMemoryReferences(saved.snapshot.memory_selection));
         setPreset("all");
-        setNotes(saved.snapshot.focus ?? "");
+        setNotes(savedPreparationFocus(saved) ?? "");
         setInterviewDate(saved.snapshot.interview_date ?? "");
         setDateOpen(Boolean(saved.snapshot.interview_date));
       } else {
@@ -225,7 +226,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
     if (mounted.current) {
       setReceipt(saved);
       setSettings({ deliverables: saved.snapshot.deliverables, timeBudgetSeconds: saved.snapshot.time_budget_seconds });
-      setNotes(saved.snapshot.focus ?? "");
+      setNotes(savedPreparationFocus(saved) ?? "");
       setInterviewDate(saved.snapshot.interview_date ?? "");
       setDateOpen(Boolean(saved.snapshot.interview_date));
       if (action === "draft") {

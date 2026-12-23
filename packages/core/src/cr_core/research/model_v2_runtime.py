@@ -138,17 +138,55 @@ def _identity_model_api_key(
     return SecretStr(value) if value else None
 
 
+def _byok_target(
+    engine: Engine, identity: WorkspaceContext, config: dict[str, Any]
+) -> dict[str, Any] | None:
+    if config.get("provider") != "custom":
+        return None
+    from cr_core.config import get_settings
+    from cr_core.model_provider_settings import active_model_provider
+
+    try:
+        target = active_model_provider(engine, identity, get_settings())
+    except ValueError:
+        target = None
+    if target is None:
+        raise GenerationError("model_provider_unavailable", outcome="not_sent")
+    return target
+
+
 def _generation_config(
-    config: dict[str, Any], *, api_key: SecretStr | None = None
+    config: dict[str, Any],
+    *,
+    api_key: SecretStr | None = None,
+    runtime_target: dict[str, Any] | None = None,
 ) -> GenerationConfig:
     # Network access is granted only by an explicit, user-confirmed consent that
     # the durable binding already validated. Consent stays False unless the user
     # opted in; the transport independently re-checks allow_network and the key.
     allow_network = config["allow_network"] is True
+    endpoint_url = None
+    if runtime_target is not None and allow_network:
+        from cr_core.model_provider_probe import (
+            ModelProviderProbeError,
+            validate_provider_base_url,
+        )
+
+        try:
+            base_url = validate_provider_base_url(runtime_target["base_url"])
+        except ModelProviderProbeError:
+            raise GenerationError("model_provider_unavailable", outcome="not_sent") from None
+        endpoint_url = (
+            base_url
+            if base_url.endswith("/chat/completions")
+            else base_url.rstrip("/") + "/chat/completions"
+        )
     return GenerationConfig(
         allow_network=allow_network,
         api_key=(api_key or _model_api_key(config["provider"])) if allow_network else None,
-        model=config["model"],
+        model=runtime_target["model"] if runtime_target is not None else config["model"],
+        route_model=config["model"] if runtime_target is not None else None,
+        endpoint_url=endpoint_url,
         max_tokens=config["max_tokens"],
         max_request_bytes=config["max_request_bytes"],
         max_response_bytes=config["max_response_bytes"],
@@ -438,13 +476,19 @@ def _prepare(
         BATCH_ANSWER_ADAPTER,
     }:
         raise GenerationError("model_config_mismatch", outcome="not_sent")
+    runtime_target = None
+    api_key = None
+    if config.get("allow_network") is True:
+        runtime_target = _byok_target(engine, identity, config)
+        api_key = (
+            SecretStr(runtime_target["api_key"])
+            if runtime_target is not None
+            else _identity_model_api_key(engine, identity, config["provider"])
+        )
     generation_config = _generation_config(
         config,
-        api_key=(
-            _identity_model_api_key(engine, identity, config["provider"])
-            if config.get("allow_network") is True
-            else None
-        ),
+        api_key=api_key,
+        runtime_target=runtime_target,
     )
     budget = _generation_budget(snapshot)
     if adapter in {PREPARATION_ADAPTER, ANSWER_ADAPTER, BATCH_ANSWER_ADAPTER}:

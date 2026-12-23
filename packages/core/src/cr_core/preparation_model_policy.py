@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from cr_core.config import Settings
+from cr_core.model_provider_settings import active_model_provider
 from cr_core.research.model_planning import ConsentConfig, ModelQuota
 from cr_core.research.model_plans import ModelPlanError
 from cr_core.research.model_providers import active_route
@@ -112,3 +113,36 @@ def load_preparation_model_policy(
         return policy
     except (OSError, ValueError):
         raise ModelPlanError("preparation_model_unavailable") from None
+
+
+def load_effective_preparation_model_policy(
+    engine, identity: WorkspaceContext, settings: Settings
+) -> PreparationModelPolicy | None:
+    """Use the user's enabled BYOK route for new plans; keep platform fallback unchanged."""
+    base = load_preparation_model_policy(settings, identity)
+    if base is None:
+        return None
+    if settings.model_credential_key is None:
+        return base
+    try:
+        target = active_model_provider(engine, identity, settings)
+    except ValueError:
+        raise ModelPlanError("preparation_model_unavailable") from None
+    if target is None:
+        return base
+    try:
+        config = ConsentConfig.model_validate(
+            {
+                **base.config.model_dump(),
+                "provider": "custom",
+                "model": "byok-openai-compatible",
+                "thinking": "disabled",
+            }
+        )
+    except ValueError:
+        raise ModelPlanError("preparation_model_unavailable") from None
+    return PreparationModelPolicy(
+        account_id=base.account_id,
+        config=config,
+        quota=base.quota,
+    )

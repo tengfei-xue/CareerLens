@@ -47,7 +47,11 @@ class GenerationConfig(Contract):
     # Only the real HTTP transport uses these. Construction never reads a key.
     allow_network: bool = False
     api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
-    model: Literal[MODELS] = MODEL  # type: ignore[valid-type]
+    model: str = Field(default=MODEL, min_length=1, max_length=200)
+    # BYOK requests keep the reviewed ledger route separate from the model name
+    # sent to the user's OpenAI-compatible endpoint.
+    route_model: Literal[MODELS] | None = None  # type: ignore[valid-type]
+    endpoint_url: str | None = Field(default=None, max_length=2048)
     max_tokens: int = Field(default=2048, ge=1, le=65536)
     max_request_bytes: int = Field(default=65_536, ge=1024, le=131_072)
     max_response_bytes: int = Field(default=262_144, ge=1024, le=262_144)
@@ -60,14 +64,28 @@ class GenerationConfig(Contract):
     io_timeout: float = Field(default=10.0, gt=0, le=480)
     total_timeout: float = Field(default=30.0, gt=0, le=600)
 
+    @model_validator(mode="after")
+    def require_reviewed_route(self):
+        route = route_for_model(self.route_model or self.model)
+        if route is None:
+            raise ValueError("model_config_invalid")
+        if route.provider == "custom":
+            if self.allow_network and (self.route_model is None or self.endpoint_url is None):
+                raise ValueError("model_config_invalid")
+        elif self.route_model is not None or self.endpoint_url is not None:
+            raise ValueError("model_config_invalid")
+        return self
+
     def tool_options(self) -> dict:
-        route = route_for_model(self.model)
+        route = route_for_model(self.route_model or self.model)
         if route is None:
             raise GenerationError("model_config_invalid", outcome="not_sent")
-        return {
+        options = {
             "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
-            "thinking": route.wire_thinking,
         }
+        if route.provider != "custom":
+            options["thinking"] = route.wire_thinking
+        return options
 
 
 class GenerationBudget(Contract):

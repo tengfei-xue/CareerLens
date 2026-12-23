@@ -63,6 +63,16 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         thinking="disabled",
         key_env="QINIU_API_KEY",
     ),
+    # The ledger records this reviewed route. The user's selected provider,
+    # model, base URL, and encrypted key are resolved only at execution time.
+    ChatModelRoute(
+        provider="custom",
+        model="byok-openai-compatible",
+        endpoint_id="byok-openai-compatible-chat-completions",
+        url="https://byok.invalid/v1/chat/completions",
+        thinking="disabled",
+        key_env=None,
+    ),
 )
 
 # New plans are admitted only for this provider unless CR_CHAT_MODEL_PROVIDER says otherwise.

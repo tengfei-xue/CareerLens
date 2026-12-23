@@ -60,7 +60,9 @@ class DeepSeekHTTPTransport:
             pool=min(config.connect_timeout, config.total_timeout),
         )
         stage = "before_headers"
-        provider, endpoint = _route(config.model)
+        provider, endpoint = _route(config.route_model or config.model)
+        if config.endpoint_url is not None:
+            endpoint = config.endpoint_url
         failure: GenerationError | asyncio.CancelledError
         try:
             async with asyncio.timeout(config.total_timeout):

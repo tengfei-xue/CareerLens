@@ -113,7 +113,7 @@ from cr_core.preparation_execution import (
     PreparationSourceMissing,
     convert_preparation_plan,
 )
-from cr_core.preparation_model_policy import load_preparation_model_policy
+from cr_core.preparation_model_policy import load_effective_preparation_model_policy
 from cr_core.preparation_plans import (
     CreatePreparationPlan,
     PreparationDraftSummary,
@@ -2924,7 +2924,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         identity = controlled_identity(request)
-        policy = await run_in_threadpool(load_preparation_model_policy, settings, identity)
+        policy = await run_in_threadpool(
+            load_effective_preparation_model_policy, engine, identity, settings
+        )
         if policy is None:
             raise ModelPlanError("preparation_model_unavailable")
         options = {
@@ -3020,7 +3022,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         identity = controlled_identity(request)
         policy = None
         if payload.decision == "confirmed":
-            policy = await run_in_threadpool(load_preparation_model_policy, settings, identity)
+            policy = await run_in_threadpool(
+                load_effective_preparation_model_policy, engine, identity, settings
+            )
             if policy is None:
                 raise ModelPlanError("preparation_model_unavailable")
         return await run_in_threadpool(
@@ -3045,7 +3049,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         identity = controlled_identity(request)
 
         def load_policy():
-            return load_preparation_model_policy(settings, identity)
+            return load_effective_preparation_model_policy(engine, identity, settings)
 
         return await run_in_threadpool(
             revise_research_plan,
@@ -3068,7 +3072,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         identity = controlled_identity(request)
 
         def load_policy():
-            return load_preparation_model_policy(settings, identity)
+            return load_effective_preparation_model_policy(engine, identity, settings)
 
         return await run_in_threadpool(
             decide_research_plan,
@@ -3537,7 +3541,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         identity = controlled_identity(request)
         try:
             model_policy = await run_in_threadpool(
-                load_preparation_model_policy, settings, identity
+                load_effective_preparation_model_policy, engine, identity, settings
             )
         except ModelPlanError:
             model_policy = None

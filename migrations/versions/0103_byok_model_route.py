@@ -33,9 +33,6 @@ _ADAPTER_ARRAY = (
     "('deepseek-strict-preparation-report-v5'::character varying)::text]))"
 )
 _EXECUTOR = "cr_model_ledger_executor"
-# 0100-0102 do not change the model-ledger contract, so this readiness marker
-# still names the last revision that did.
-_PREVIOUS_LEDGER_REVISION = "0099_preparation_item_labels"
 
 
 def _pair(prefix: str, route: dict[str, str]) -> str:
@@ -168,9 +165,9 @@ def upgrade():
     )
 
     consent_ready = _function(connection, "public.cr_model_consent_ready()")
-    if consent_ready.count(_PREVIOUS_LEDGER_REVISION) == 1:
+    if consent_ready.count(down_revision) == 1:
         connection.exec_driver_sql(
-            consent_ready.replace(_PREVIOUS_LEDGER_REVISION, revision),
+            consent_ready.replace(down_revision, revision),
             execution_options={"no_parameters": True},
         )
     elif consent_ready.count(revision) != 1:

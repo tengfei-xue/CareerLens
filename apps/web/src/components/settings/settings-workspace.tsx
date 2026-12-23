@@ -174,10 +174,16 @@ function ModelSettings() {
         active_model: draftActive,
         expected_revision: current.revision,
       });
-      setView((previous) => previous && {
+      /* 启用一家会自动停用其他家，左侧状态点必须以后端为准，所以保存后重新读一次列表。 */
+      let refreshed: ModelProvidersView | null = null;
+      try { refreshed = await fetchModelProviders(); }
+      catch { /* 读不回最新列表时，按后端「启用即停用其他」的约定在本地同步。 */ }
+      setView((previous) => refreshed ?? (previous && {
         ...previous,
-        providers: previous.providers.map((item) => (item.provider === saved.provider ? saved : item)),
-      });
+        providers: previous.providers.map((item) => (
+          item.provider === saved.provider ? saved : saved.enabled ? { ...item, enabled: false } : item
+        )),
+      }));
       setDraftKey(""); setShowKey(false);
       setNotice(`${saved.label} 配置已保存。`);
     } catch (cause) {

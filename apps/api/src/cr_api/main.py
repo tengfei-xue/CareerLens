@@ -51,6 +51,19 @@ from cr_core.model_credentials import (
     model_credential_status,
     save_model_credential,
 )
+from cr_core.model_provider_probe import (
+    ModelProviderProbeError,
+    ProbeModelProvider,
+    list_model_provider_models,
+    probe_model_provider,
+)
+from cr_core.model_provider_settings import (
+    ModelProviderError,
+    SaveModelProvider,
+    get_model_providers,
+    remove_model_provider_key,
+    save_model_provider,
+)
 from cr_core.operations import get_operations_access, get_operations_snapshot
 from cr_core.personal_authorizations import (
     AuthorizationError,
@@ -1592,6 +1605,135 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         except ModelCredentialError as exc:
             return model_credential_failure(request, exc)
+
+    def model_provider_failure(request: Request, exc: ModelProviderError):
+        messages = {
+            "model_provider_unavailable": (404, "模型服务商不存在"),
+            "model_provider_revision_conflict": (409, "模型服务商配置已被其他位置更新"),
+            "model_api_key_invalid": (422, "API Key 格式无效"),
+            "model_provider_base_url_required": (422, "请填写服务商 API 地址"),
+            "model_provider_active_model_required": (422, "请选择当前模型"),
+            "model_provider_key_required": (422, "请填写 API Key"),
+            "model_platform_key_not_supported": (422, "平台默认模型不接受自定义密钥"),
+            "model_platform_probe_not_supported": (422, "平台默认模型由部署环境管理"),
+            "model_base_url_invalid": (422, "API 地址格式无效"),
+            "model_base_url_blocked": (422, "API 地址不能指向内网或本机"),
+            "model_provider_network_error": (422, "无法解析服务商域名"),
+            "model_credential_key_unavailable": (503, "服务端尚未配置模型密钥加密密钥"),
+            "model_credential_key_invalid": (503, "服务端模型密钥加密配置无效"),
+            "model_credential_unreadable": (503, "已保存的模型密钥无法解密"),
+        }
+        status, message = messages.get(exc.code, (422, "模型服务商配置无效"))
+        return error(request, status, exc.code.upper(), message)
+
+    @app.get("/v1/settings/model-providers")
+    async def read_model_providers(request: Request):
+        require_local_host(request)
+        try:
+            return await run_in_threadpool(
+                get_model_providers, engine, controlled_identity(request), settings
+            )
+        except ModelProviderError as exc:
+            return model_provider_failure(request, exc)
+
+    @app.put("/v1/settings/model-providers/{provider}")
+    async def put_model_provider(
+        provider: str,
+        payload: SaveModelProvider,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            return await run_in_threadpool(
+                save_model_provider,
+                engine,
+                controlled_identity(request),
+                settings,
+                provider,
+                payload,
+            )
+        except ModelProviderError as exc:
+            return model_provider_failure(request, exc)
+
+    @app.delete("/v1/settings/model-providers/{provider}/api-key")
+    async def delete_model_provider_key(
+        provider: str,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            return await run_in_threadpool(
+                remove_model_provider_key,
+                engine,
+                controlled_identity(request),
+                settings,
+                provider,
+            )
+        except ModelProviderError as exc:
+            return model_provider_failure(request, exc)
+
+    @app.post("/v1/settings/model-providers/{provider}/test")
+    async def test_model_provider(
+        provider: str,
+        request: Request,
+        payload: ProbeModelProvider | None = None,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            outcome = await run_in_threadpool(
+                probe_model_provider,
+                engine,
+                controlled_identity(request),
+                settings,
+                provider,
+                payload or ProbeModelProvider(),
+            )
+            return outcome.public()
+        except ModelProviderError as exc:
+            return model_provider_failure(request, exc)
+
+    async def read_or_refresh_provider_models(
+        provider: str,
+        request: Request,
+        payload: ProbeModelProvider,
+    ):
+        try:
+            models = await run_in_threadpool(
+                list_model_provider_models,
+                engine,
+                controlled_identity(request),
+                settings,
+                provider,
+                payload,
+            )
+            return {"provider": provider, "models": models}
+        except ModelProviderError as exc:
+            return model_provider_failure(request, exc)
+        except ModelProviderProbeError as exc:
+            status = 504 if exc.code == "model_provider_timeout" else 502
+            return error(request, status, exc.code.upper(), exc.message)
+
+    @app.get("/v1/settings/model-providers/{provider}/models")
+    async def read_model_provider_models(provider: str, request: Request):
+        require_local_host(request)
+        return await read_or_refresh_provider_models(
+            provider, request, ProbeModelProvider()
+        )
+
+    @app.post("/v1/settings/model-providers/{provider}/models")
+    async def refresh_model_provider_models(
+        provider: str,
+        request: Request,
+        payload: ProbeModelProvider | None = None,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        return await read_or_refresh_provider_models(
+            provider, request, payload or ProbeModelProvider()
+        )
 
     @app.get("/v1/task-reminders")
     async def read_task_reminders(request: Request):

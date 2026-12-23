@@ -129,12 +129,24 @@ def save_model_credential(
     api_key: str,
 ) -> dict:
     provider = _provider(settings)
+    return save_provider_credential(engine, identity, settings, provider, api_key)
+
+
+def save_provider_credential(
+    engine: Engine,
+    identity: WorkspaceContext,
+    settings: Settings,
+    provider: str,
+    api_key: str,
+) -> dict:
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", provider):
+        raise ModelCredentialError("model_provider_unavailable")
     validated = validate_model_api_key(api_key)
     ciphertext = _encrypt(settings, identity, provider, validated)
     with workspace_session(engine, identity) as session:
         session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"{identity.workspace_id}:{identity.actor_id}:model-credential"},
+            {"key": f"{identity.workspace_id}:{identity.actor_id}:model-credential:{provider}"},
         )
         row = (
             session.execute(
@@ -163,6 +175,15 @@ def save_model_credential(
 
 def delete_model_credential(engine: Engine, identity: WorkspaceContext, settings: Settings) -> dict:
     provider = _provider(settings)
+    delete_provider_credential(engine, identity, provider)
+    return model_credential_status(engine, identity, settings)
+
+
+def delete_provider_credential(
+    engine: Engine,
+    identity: WorkspaceContext,
+    provider: str,
+) -> None:
     with workspace_session(engine, identity) as session:
         session.execute(
             text(
@@ -175,7 +196,6 @@ def delete_model_credential(engine: Engine, identity: WorkspaceContext, settings
                 "provider": provider,
             },
         )
-    return model_credential_status(engine, identity, settings)
 
 
 def load_model_credential(
@@ -202,11 +222,32 @@ def load_model_credential(
     return _decrypt(settings, identity, provider, row["ciphertext"])
 
 
+def load_provider_credential(
+    engine: Engine,
+    identity: WorkspaceContext,
+    settings: Settings,
+    provider: str,
+) -> str | None:
+    return load_model_credential(engine, identity, settings, provider)
+
+
+def model_api_key_masked(api_key: str | None) -> str | None:
+    if not api_key:
+        return None
+    if len(api_key) >= 12:
+        return f"{api_key[:3]}••••{api_key[-4:]}"
+    return "••••••••"
+
+
 __all__ = [
     "ModelCredentialError",
     "delete_model_credential",
+    "delete_provider_credential",
     "load_model_credential",
+    "load_provider_credential",
+    "model_api_key_masked",
     "model_credential_status",
     "save_model_credential",
+    "save_provider_credential",
     "validate_model_api_key",
 ]

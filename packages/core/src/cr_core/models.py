@@ -868,6 +868,32 @@ class UserModelCredential(Base):
     )
 
 
+class UserModelProviderSetting(Base):
+    __tablename__ = "user_model_provider_settings"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(Text, primary_key=True)
+    enabled: Mapped[bool] = mapped_column(server_default=text("false"))
+    base_url: Mapped[str | None] = mapped_column(Text)
+    models: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    active_model: Mapped[str | None] = mapped_column(Text)
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_model_provider_settings_owner",
+        ),
+        CheckConstraint(
+            "provider IN ('platform','deepseek','openai','qwen','zhipu','custom')",
+            name="ck_model_provider_settings_provider",
+        ),
+        CheckConstraint("revision BETWEEN 1 AND 1000000000", name="ck_model_provider_settings_revision"),
+    )
+
+
 class SavedResource(Base):
     __tablename__ = "saved_resources"
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)

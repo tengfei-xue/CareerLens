@@ -42,6 +42,13 @@ class Settings(BaseSettings):
     chat_model_provider: str = Field(default="qiniu", min_length=1, max_length=32)
     role_parse_rate_limit: int = Field(default=10, ge=1, le=1000)
     role_parse_rate_window_seconds: int = Field(default=60, ge=1, le=3600)
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: SecretStr | None = None
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
 
 
 @lru_cache

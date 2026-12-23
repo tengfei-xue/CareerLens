@@ -103,6 +103,14 @@ _SECTIONS = {
         WHERE workspace_id=:workspace AND owner_id=:actor
         ORDER BY provider
     """,
+    "account_settings": """
+        SELECT display_name,email,avatar_content_type,avatar_sha256,revision,
+               CASE WHEN avatar_bytes IS NULL THEN NULL
+                    ELSE encode(avatar_bytes,'base64') END AS avatar_content_base64,
+               created_at,updated_at
+        FROM user_account_settings
+        WHERE workspace_id=:workspace AND owner_id=:actor
+    """,
     "learning_refresh": """
         SELECT next_due_at, result, failed, new_count FROM learning_refreshes
         WHERE workspace_id=:workspace AND owner_id=:actor

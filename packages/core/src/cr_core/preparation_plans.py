@@ -13,8 +13,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from cr_core.memory.service import FactReference, select_fact_copies
-from cr_core.preparation import compare_role_to_profile
 from cr_core.preferences import preparation_context_privacy
+from cr_core.preparation import compare_role_to_profile
 from cr_core.requirement_decisions import decision_overlay
 from cr_core.research.experience_followups import followup_prompt
 from cr_core.tenancy import WorkspaceContext, workspace_session

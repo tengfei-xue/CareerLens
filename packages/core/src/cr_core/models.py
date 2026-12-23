@@ -904,6 +904,31 @@ class UserModelProviderSetting(Base):
     )
 
 
+class UserAccountSetting(Base):
+    __tablename__ = "user_account_settings"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    display_name: Mapped[str | None] = mapped_column(Text)
+    avatar_bytes: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    avatar_content_type: Mapped[str | None] = mapped_column(String(32))
+    avatar_sha256: Mapped[str | None] = mapped_column(String(64))
+    email: Mapped[str | None] = mapped_column(Text)
+    pending_email: Mapped[str | None] = mapped_column(Text)
+    email_code_sha256: Mapped[str | None] = mapped_column(String(64))
+    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revision: Mapped[int] = mapped_column(Integer, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_user_account_settings_owner",
+        ),
+        CheckConstraint("revision BETWEEN 1 AND 1000000000", name="ck_user_account_settings_revision"),
+    )
+
+
 class SavedResource(Base):
     __tablename__ = "saved_resources"
     workspace_id: Mapped[UUID] = mapped_column(primary_key=True)

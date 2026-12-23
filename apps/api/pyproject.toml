@@ -8,6 +8,7 @@ dependencies = [
     "fastapi==0.146.0",
     "httpx==0.28.1",
     "pyjwt[crypto]==2.12.1",
+    "python-multipart==0.0.20",
     "uvicorn==0.54.0",
 ]
 

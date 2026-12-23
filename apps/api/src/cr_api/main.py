@@ -13,6 +13,23 @@ from uuid import UUID, uuid4
 
 import httpx
 from cr_core.access_audit import list_access_events, record_access_decision
+from cr_core.account_settings import (
+    MAX_AVATAR_BYTES,
+    AccountSettingsError,
+    ChangePassword,
+    RequestEmailChange,
+    SaveAccountProfile,
+    VerifyEmailChange,
+    clear_research_history,
+    delete_account,
+    delete_account_avatar,
+    get_account_avatar,
+    get_account_settings,
+    request_email_change,
+    save_account_avatar,
+    save_account_profile,
+    verify_email_change,
+)
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine, database_health
 from cr_core.job_intent import derive_job_intent
@@ -212,7 +229,7 @@ from cr_core.tenancy import (
     workspace_session,
 )
 from cr_core.worker_presence import read_worker_presence
-from fastapi import APIRouter, FastAPI, Header, Path, Query, Request
+from fastapi import APIRouter, FastAPI, File, Header, Path, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import (
@@ -325,6 +342,11 @@ class OperationsAccess(BaseModel):
 class SaveModelCredential(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     api_key: SecretStr = Field(min_length=8, max_length=512)
+
+
+class ConfirmAccountDeletion(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    confirmation: Literal["DELETE"]
 
 
 class ParseRoleUrl(BaseModel):
@@ -1734,6 +1756,207 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await read_or_refresh_provider_models(
             provider, request, payload or ProbeModelProvider()
         )
+
+    def account_settings_failure(request: Request, exc: AccountSettingsError):
+        messages = {
+            "account_revision_conflict": (409, "账户设置已在其他位置更新"),
+            "avatar_size_invalid": (413, "头像文件必须小于 2 MB"),
+            "avatar_type_invalid": (422, "头像仅支持 JPEG、PNG 或 WebP 图片"),
+            "email_service_not_configured": (503, "当前部署尚未配置发信服务，无法更换邮箱"),
+            "email_delivery_failed": (502, "验证码邮件发送失败，请稍后重试"),
+            "email_verification_invalid": (422, "邮箱验证码无效或已过期"),
+            "tasks_must_stop": (409, "仍有任务正在运行，请先停止或等待任务结束"),
+            "model_request_in_flight": (409, "仍有模型请求尚未结束，请稍后重试"),
+            "model_usage_requires_reconciliation": (409, "仍有模型用量等待核对，请稍后重试"),
+            "linked_sources_require_ownership_review": (409, "存在共享资料关联，需先解除关联"),
+            "background_work_must_finish": (409, "仍有后台任务尚未结束，请稍后重试"),
+            "linked_records_require_ownership_review": (409, "存在需要核对的关联记录"),
+            "account_operation_busy": (409, "数据正在被其他操作使用，请稍后重试"),
+            "account_operation_unavailable": (503, "账户数据操作暂不可用"),
+            "account_access_denied": (403, "当前账户无权执行该操作"),
+        }
+        status, message = messages.get(exc.code, (422, "账户设置操作未完成"))
+        return error(request, status, exc.code.upper(), message)
+
+    def account_settings_view(value: dict) -> dict:
+        return {
+            **value,
+            "auth_method": "oidc" if oidc_enabled else "controlled_local",
+            "password_change_available": False,
+        }
+
+    @app.get("/v1/settings/account")
+    async def read_account_settings(request: Request):
+        require_local_host(request)
+        try:
+            value = await run_in_threadpool(
+                get_account_settings, engine, controlled_identity(request)
+            )
+            return account_settings_view(value)
+        except AccountSettingsError as exc:
+            return account_settings_failure(request, exc)
+
+    @app.put("/v1/settings/account")
+    async def put_account_settings(
+        payload: SaveAccountProfile,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            value = await run_in_threadpool(
+                save_account_profile, engine, controlled_identity(request), payload
+            )
+            return account_settings_view(value)
+        except AccountSettingsError as exc:
+            return account_settings_failure(request, exc)
+
+    @app.post("/v1/settings/account/avatar")
+    async def put_account_avatar(
+        request: Request,
+        file: UploadFile = File(...),
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        content = await file.read(MAX_AVATAR_BYTES + 1)
+        try:
+            value = await run_in_threadpool(
+                save_account_avatar,
+                engine,
+                controlled_identity(request),
+                file.content_type or "",
+                content,
+            )
+            return account_settings_view(value)
+        except AccountSettingsError as exc:
+            return account_settings_failure(request, exc)
+
+    @app.get("/v1/settings/account/avatar")
+    async def read_account_avatar(request: Request):
+        require_local_host(request)
+        avatar = await run_in_threadpool(
+            get_account_avatar, engine, controlled_identity(request)
+        )
+        if avatar is None:
+            return error(request, 404, "ACCOUNT_AVATAR_NOT_FOUND", "尚未上传头像")
+        return Response(
+            content=avatar["content"],
+            media_type=avatar["content_type"],
+            headers={
+                "Cache-Control": "private, no-store",
+                "ETag": f'"{avatar["sha256"]}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
+    @app.delete("/v1/settings/account/avatar")
+    async def remove_account_avatar(
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            value = await run_in_threadpool(
+                delete_account_avatar, engine, controlled_identity(request)
+            )
+            return account_settings_view(value)
+        except AccountSettingsError as exc:
+            return account_settings_failure(request, exc)
+
+    @app.post("/v1/settings/account/email/change")
+    async def start_email_change(
+        payload: RequestEmailChange,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            value = await run_in_threadpool(
+                request_email_change,
+                engine,
+                controlled_identity(request),
+                settings,
+                payload.email,
+            )
+            return account_settings_view(value)
+        except AccountSettingsError as exc:
+            return account_settings_failure(request, exc)
+
+    @app.post("/v1/settings/account/email/verify")
+    async def finish_email_change(
+        payload: VerifyEmailChange,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            value = await run_in_threadpool(
+                verify_email_change,
+                engine,
+                controlled_identity(request),
+                payload.email,
+                payload.code,
+            )
+            return account_settings_view(value)
+        except AccountSettingsError as exc:
+            return account_settings_failure(request, exc)
+
+    @app.post("/v1/settings/account/password")
+    async def change_account_password(
+        payload: ChangePassword,
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        controlled_identity(request)
+        code = (
+            "PASSWORD_MANAGED_BY_IDENTITY_PROVIDER"
+            if oidc_enabled
+            else "PASSWORD_LOGIN_NOT_CONFIGURED"
+        )
+        return error(
+            request,
+            409,
+            code,
+            "当前登录密码由组织身份服务管理，请在该服务中修改"
+            if oidc_enabled
+            else "当前部署使用受控本机身份，没有独立的登录密码",
+        )
+
+    @app.post("/v1/settings/privacy/clear-history")
+    async def clear_account_research_history(
+        request: Request,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        try:
+            return await run_in_threadpool(
+                clear_research_history, engine, controlled_identity(request)
+            )
+        except AccountSettingsError as exc:
+            return account_settings_failure(request, exc)
+
+    @app.delete("/v1/settings/account")
+    async def remove_account(
+        request: Request,
+        payload: ConfirmAccountDeletion | None = None,
+        origin: Annotated[str | None, Header()] = None,
+    ):
+        require_local_write_origin(request, origin)
+        identity = controlled_identity(request)
+        try:
+            result = await run_in_threadpool(delete_account, engine, identity)
+        except AccountSettingsError as exc:
+            return account_settings_failure(request, exc)
+        response = JSONResponse(content=result)
+        if oidc_enabled:
+            token = request.cookies.get(session_cookie, "")
+            try:
+                await sessions.revoke_session(token)
+            except RedisError:
+                logger.warning("account session token cleanup deferred to revoked membership")
+            response.delete_cookie(session_cookie, **cookie_options)
+        return response
 
     @app.get("/v1/task-reminders")
     async def read_task_reminders(request: Request):

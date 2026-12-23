@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Info } from "lucide-react";
 import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
-import { changeScheduleItem, fetchSchedule, importReportItem } from "../../lib/preparation-schedule-api";
+import { changeScheduleItem, fetchSchedule, importReportItem, importReportSchedule } from "../../lib/preparation-schedule-api";
 import { evidenceForClaim } from "../../lib/report-view";
-import { actionRows, formatReportTime, focusItems, importedActionIds, importedTitles } from "../../lib/report-focus";
+import { actionRows, formatReportTime, focusItems, importedActionIds } from "../../lib/report-focus";
 import { fetchPreferences, type DisplayTimezone } from "../../lib/preferences-api";
 import type { ResearchReport } from "../../lib/research-api";
 import ReportOverviewView from "./report-overview-view";
@@ -33,14 +33,14 @@ export type ReportDetailShellProps = {
   updatedAt: string | null;
   partial: boolean;
   recoveryHref: string | null;
-  /** 页头操作区。传入 onImported，页头的「加入每日安排」成功后概览的已加入标记跟着刷新。 */
-  actions: (
-    onImported: () => void,
-    importedCount: number | null,
-    legacyImportedCount: number,
-    allImported: boolean,
-    onFailed: (message: string) => void,
-  ) => React.ReactNode;
+  /** 页头操作区。计数与操作来自同一份每日安排状态，三个 Tab 共用。 */
+  actions: (state: {
+    joinedCount: number | null;
+    totalCount: number;
+    busy: boolean;
+    onImportRemaining: () => Promise<boolean>;
+    onRemoveAll: () => Promise<boolean>;
+  }) => React.ReactNode;
 };
 
 export default function ReportDetailShell({
@@ -49,8 +49,6 @@ export default function ReportDetailShell({
   const [tab, setTab] = useState<Tab>("overview");
   const [timezone, setTimezone] = useState<DisplayTimezone>("Asia/Shanghai");
   const [importedIds, setImportedIds] = useState<ReadonlyMap<string, string> | null>(null);
-  const [importedCount, setImportedCount] = useState<number | null>(null);
-  const [legacyImportedCount, setLegacyImportedCount] = useState(0);
   const [adding, setAdding] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
@@ -77,23 +75,26 @@ export default function ReportDetailShell({
     return () => { active = false; };
   }, []);
 
-  /* 已加入每日安排只影响概览里每条建议的状态标记；
-     读不到就整块按「待加入」显示，不影响其他 Tab。 */
+  /* 页头计数和概览每条建议的状态共用这一份 importedIds，不另存计数副本，
+     避免切换 Tab 或重新拉取时按钮状态与列表不一致。 */
   const reloadImported = useCallback(() => {
     let active = true;
     void fetchSchedule()
       .then(async (schedule) => {
         if (!active) return;
-        setLegacyImportedCount(importedTitles(schedule.items, taskId).size);
         const ids = await importedActionIds(schedule.items, rows, report.role_id, taskId);
-        setImportedIds(ids);
-        setImportedCount(rows.filter((row) => ids.has(row.key)).length);
+        if (active) setImportedIds(ids);
       })
       .catch(() => { if (active) setImportedIds(null); });
     return () => { active = false; };
   }, [report.role_id, rows, taskId]);
 
   useEffect(() => reloadImported(), [reloadImported]);
+
+  const joinedCount = useMemo(
+    () => importedIds === null ? null : rows.filter((row) => importedIds.has(row.key)).length,
+    [importedIds, rows],
+  );
 
   const addOne = useCallback(async (kind: PreparationOutputKind, line: number) => {
     const key = `${kind}:${line}`;
@@ -106,7 +107,6 @@ export default function ReportDetailShell({
       const saved = await importReportItem(current.revision, taskId, kind, line);
       const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
       setImportedIds(ids);
-      setImportedCount(rows.filter((row) => ids.has(row.key)).length);
       /* 后端会把这条报告自己移出的条目复活；只有没能复活才算「没加入成功」，
          这时不能报成功，也不能留一个点了没反应的蓝色按钮。 */
       if (ids.has(key)) {
@@ -137,7 +137,6 @@ export default function ReportDetailShell({
       const saved = await changeScheduleItem(current.revision, scheduleItemId, "remove");
       const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
       setImportedIds(ids);
-      setImportedCount(rows.filter((row) => ids.has(row.key)).length);
       setBlockedKeys((current) => {
         if (!current.size) return current;
         const next = new Set(current);
@@ -147,6 +146,94 @@ export default function ReportDetailShell({
       showToast("已移出每日安排。");
     } catch (error) {
       setActionError(readableError(error, "暂时无法移出这条建议，请重试。"));
+    } finally {
+      setAdding(false);
+      setPendingAction(null);
+    }
+  }, [adding, report.role_id, rows, showToast, taskId]);
+
+  /* 页头「加入剩余 N 项」：复用整份导入接口，后端按报告建议去重合并，只补未在
+     每日安排里的条目。只有全部补齐才按成功提示，否则如实报告剩余数量。 */
+  const importRemaining = useCallback(async (): Promise<boolean> => {
+    if (adding) return false;
+    setAdding(true);
+    setPendingAction("all");
+    setActionError("");
+    try {
+      const current = await fetchSchedule();
+      const saved = await importReportSchedule(current.revision, taskId);
+      const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
+      setImportedIds(ids);
+      setBlockedKeys((current) => {
+        if (!current.size) return current;
+        const next = new Set([...current].filter((key) => !ids.has(key)));
+        return next.size === current.size ? current : next;
+      });
+      const remaining = rows.filter((row) => !ids.has(row.key)).length;
+      if (remaining === 0) {
+        showToast("已加入每日安排。");
+        return true;
+      }
+      const message = `还有 ${remaining} 项未能加入每日安排，请稍后重试或在每日安排里手动添加。`;
+      setActionError(message);
+      showToast(message, "warning");
+      return false;
+    } catch (error) {
+      const message = readableError(error, "暂时无法加入每日安排，请重试。");
+      setActionError(message);
+      showToast(message, "warning");
+      return false;
+    } finally {
+      setAdding(false);
+      setPendingAction(null);
+    }
+  }, [adding, report.role_id, rows, showToast, taskId]);
+
+  /* 页头「已全部加入」确认后的批量回退：现有接口一次移除一条，按最新 revision
+     顺序调用；中途失败时用最后一份真实计划刷新计数，不把部分移除当成完成。 */
+  const removeAll = useCallback(async (): Promise<boolean> => {
+    if (adding) return false;
+    setAdding(true);
+    setPendingAction("all");
+    setActionError("");
+    try {
+      let saved = await fetchSchedule();
+      const imported = await importedActionIds(saved.items, rows, report.role_id, taskId);
+      const scheduleIds = [...new Set(rows.flatMap((row) => {
+        const itemId = imported.get(row.key);
+        return itemId ? [itemId] : [];
+      }))];
+      let failure: unknown = null;
+      let removed = 0;
+      for (const itemId of scheduleIds) {
+        try {
+          saved = await changeScheduleItem(saved.revision, itemId, "remove");
+          removed += 1;
+        } catch (error) {
+          failure = error;
+          break;
+        }
+      }
+      const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
+      setImportedIds(ids);
+      if (failure !== null) {
+        const message = readableError(failure, "暂时无法移出全部练习，请重试。");
+        setActionError(message);
+        showToast(message, "warning");
+        return false;
+      }
+      setBlockedKeys(new Set());
+      if (!scheduleIds.length) {
+        showToast("当前没有已加入的练习。", "info");
+        return true;
+      }
+      showToast(`已从每日安排移出 ${removed} 项。`);
+      return true;
+    } catch (error) {
+      const message = readableError(error, "暂时无法移出全部练习，请重试。");
+      setActionError(message);
+      showToast(message, "warning");
+      return false;
     } finally {
       setAdding(false);
       setPendingAction(null);
@@ -167,8 +254,6 @@ export default function ReportDetailShell({
     { id: "focus", label: "面试重点", count: focusCount },
     { id: "sources", label: "相关资料", count: sourceCount },
   ];
-  const allImported = importedIds !== null && rows.length > 0 && rows.every((row) => importedIds.has(row.key));
-
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header className="flex min-w-0 flex-col gap-4">
@@ -194,7 +279,9 @@ export default function ReportDetailShell({
               <span className="tabular-nums">{formatReportTime(updatedAt, timezone)}</span>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-start gap-2 print:hidden">{actions(reloadImported, importedCount, legacyImportedCount, allImported, setActionError)}</div>
+          <div className="flex shrink-0 flex-wrap items-start gap-2 print:hidden">
+            {actions({ joinedCount, totalCount: rows.length, busy: adding, onImportRemaining: importRemaining, onRemoveAll: removeAll })}
+          </div>
         </div>
 
         {partial ? (

@@ -146,9 +146,16 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
           updatedAt={updatedAt}
           partial={partial}
           recoveryHref={`/research/${validId}/recovery`}
-          actions={(onImported, importedCount, legacyImportedCount, allImported, onFailed) => (
+          actions={({ joinedCount, totalCount, busy, onImportRemaining, onRemoveAll }) => (
             <>
-              <ReportPlanAction key={validId} taskId={validId} compact onImported={onImported} onFailed={onFailed} importedTotal={importedCount} legacyImportedTotal={legacyImportedCount} allImported={allImported} />
+              <ReportPlanAction
+                key={validId}
+                joinedCount={joinedCount}
+                totalCount={totalCount}
+                busy={busy}
+                onImportRemaining={onImportRemaining}
+                onRemoveAll={onRemoveAll}
+              />
               <PreviousReportLink taskId={validId} report={report} />
               <Button variant="secondary" size="sm" type="button" onClick={() => setExportFormat("markdown")}>导出</Button>
               <Button variant="secondary" size="sm" type="button" onClick={() => setExportFormat("print")}>打印</Button>

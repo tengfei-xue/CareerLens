@@ -97,7 +97,7 @@ function ModelSettings() {
     busy.current = true; setLoading(true); setError(null);
     try { setView(await fetchModelProviders()); }
     catch (cause) {
-      setError(cause instanceof ModelProviderApiError ? cause.message : "暂时无法读取模型服务商配置，请检查服务连接后重试。");
+      setError(providerErrorMessage(cause, "暂时无法读取模型服务商配置，请检查服务连接后重试。"));
     } finally { busy.current = false; setLoading(false); }
   }, []);
 
@@ -128,7 +128,7 @@ function ModelSettings() {
       });
       setProbe(outcome);
     } catch (cause) {
-      setProbeError(cause instanceof ModelProviderApiError ? cause.message : "检测未完成，请检查服务连接后重试。");
+      setProbeError(providerErrorMessage(cause, "检测未完成，请检查服务连接后重试。"));
     } finally { setProbing(false); }
   }
 
@@ -144,7 +144,7 @@ function ModelSettings() {
       setDraftActive((previous) => previous ?? models[0] ?? null);
       setNotice(`已获取 ${models.length} 个可用模型，保存后生效。`);
     } catch (cause) {
-      setProbeError(cause instanceof ModelProviderApiError ? cause.message : "模型列表获取未完成，请检查服务连接后重试。");
+      setProbeError(providerErrorMessage(cause, "模型列表获取未完成，请检查服务连接后重试。"));
     } finally { setFetchingModels(false); }
   }
 
@@ -187,7 +187,7 @@ function ModelSettings() {
       setDraftKey(""); setShowKey(false);
       setNotice(`${saved.label} 配置已保存。`);
     } catch (cause) {
-      setProbeError(cause instanceof ModelProviderApiError ? cause.message : "保存未完成，请检查服务连接后重试。");
+      setProbeError(providerErrorMessage(cause, "保存未完成，请检查服务连接后重试。"));
     } finally { setSaving(false); }
   }
 
@@ -610,11 +610,22 @@ const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/;
 const EMAIL_CODE_PATTERN = /^[0-9]{6}$/;
 const CLOSE_ICON = "cursor-pointer rounded-lg border-0 bg-transparent p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed";
 
-/* 后端已把错误码翻成人话，直接透出；只有网络层失败才用兜底文案。 */
+/* 后端只对可操作的业务错误给了人话；服务端故障、请求校验与网关拦截的 message 是
+   内部细节，一律回落到前端自己的提示，不能原样显示给用户。 */
 function accountErrorMessage(cause: unknown, fallback: string): string {
   if (cause instanceof AccountSettingsApiError) {
-    /* 请求校验失败与网关拦截的 message 是内部细节，不适合原样显示给用户。 */
-    if (cause.code === "INVALID_REQUEST" || cause.code === "HTTP_ERROR") return fallback;
+    if (cause.status >= 500 || cause.status === 0 ||
+        cause.code === "INVALID_REQUEST" || cause.code === "HTTP_ERROR") return fallback;
+    return cause.message;
+  }
+  if (cause instanceof Error && cause.name === "TimeoutError") return "请求超时，请检查连接后重试。";
+  return fallback;
+}
+
+function providerErrorMessage(cause: unknown, fallback: string): string {
+  if (cause instanceof ModelProviderApiError) {
+    if (cause.status >= 500 || cause.status === 0 ||
+        cause.code === "INVALID_REQUEST" || cause.code === "HTTP_ERROR") return fallback;
     return cause.message;
   }
   if (cause instanceof Error && cause.name === "TimeoutError") return "请求超时，请检查连接后重试。";

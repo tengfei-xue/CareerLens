@@ -9,6 +9,7 @@ import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Engine, text
@@ -20,6 +21,24 @@ from cr_core.tenancy import WorkspaceContext, require_application_role, workspac
 MAX_AVATAR_BYTES = 2 * 1024 * 1024
 EMAIL_CODE_TTL = timedelta(minutes=10)
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$")
+_AVATAR_KIND_BY_MIME = {
+    "image/jpeg": "jpeg",
+    "image/jpg": "jpeg",
+    "image/pjpeg": "jpeg",
+    "image/png": "png",
+    "image/webp": "webp",
+}
+_AVATAR_KIND_BY_EXTENSION = {
+    ".jpg": "jpeg",
+    ".jpeg": "jpeg",
+    ".png": "png",
+    ".webp": "webp",
+}
+_AVATAR_MIME_BY_KIND = {
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+}
 
 
 class AccountSettingsError(ValueError):
@@ -175,20 +194,40 @@ def save_account_profile(
     return get_account_settings(engine, identity)
 
 
-def _validate_avatar(content_type: str, content: bytes) -> str:
+def _validate_avatar(
+    content_type: str, content: bytes, *, filename: str | None = None
+) -> str:
     if not content or len(content) > MAX_AVATAR_BYTES:
         raise AccountSettingsError("avatar_size_invalid")
-    if content_type == "image/png" and content.startswith(b"\x89PNG\r\n\x1a\n"):
-        return content_type
-    if content_type == "image/jpeg" and content.startswith(b"\xff\xd8\xff"):
-        return content_type
+    mime = (content_type or "").partition(";")[0].strip().lower()
+    mime_kind = _AVATAR_KIND_BY_MIME.get(mime)
+    if mime and mime_kind is None:
+        raise AccountSettingsError("avatar_type_invalid")
+
+    extension_kind = None
+    if filename is not None:
+        extension_kind = _AVATAR_KIND_BY_EXTENSION.get(Path(filename).suffix.lower())
+        if extension_kind is None:
+            raise AccountSettingsError("avatar_type_invalid")
+
+    kind = mime_kind or extension_kind
     if (
-        content_type == "image/webp"
+        kind is None
+        or (mime_kind is not None and extension_kind is not None and mime_kind != extension_kind)
+    ):
+        raise AccountSettingsError("avatar_type_invalid")
+
+    if kind == "jpeg" and content.startswith(b"\xff\xd8\xff"):
+        return _AVATAR_MIME_BY_KIND[kind]
+    if kind == "png" and content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return _AVATAR_MIME_BY_KIND[kind]
+    if (
+        kind == "webp"
         and len(content) >= 12
         and content[:4] == b"RIFF"
         and content[8:12] == b"WEBP"
     ):
-        return content_type
+        return _AVATAR_MIME_BY_KIND[kind]
     raise AccountSettingsError("avatar_type_invalid")
 
 
@@ -198,9 +237,10 @@ def save_account_avatar(
     content_type: str,
     content: bytes,
     *,
+    filename: str | None = None,
     expected_revision: int | None = None,
 ) -> dict:
-    normalized_type = _validate_avatar(content_type, content)
+    normalized_type = _validate_avatar(content_type, content, filename=filename)
     digest = hashlib.sha256(content).hexdigest()
     with workspace_session(engine, identity) as session:
         row = _locked_account(session, identity)

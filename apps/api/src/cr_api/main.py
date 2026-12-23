@@ -1904,6 +1904,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 controlled_identity(request),
                 file.content_type or "",
                 content,
+                filename=file.filename or "",
             )
             return account_settings_view(value)
         except AccountSettingsError as exc:

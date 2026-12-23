@@ -295,6 +295,17 @@ def email_service_configured(settings: Settings) -> bool:
     return bool(settings.smtp_host.strip() and settings.smtp_from.strip())
 
 
+def account_settings_capabilities(
+    settings: Settings, *, oidc_enabled: bool
+) -> dict[str, bool | str]:
+    password_change_mode = "oidc_managed" if oidc_enabled else "not_configured"
+    return {
+        "email_verification_available": email_service_configured(settings),
+        "password_change_mode": password_change_mode,
+        "password_change_available": password_change_mode == "local",
+    }
+
+
 def _send_email_code(settings: Settings, recipient: str, code: str) -> None:
     message = EmailMessage()
     message["Subject"] = "CareerLens 邮箱验证码"
@@ -498,6 +509,7 @@ __all__ = [
     "RequestEmailChange",
     "SaveAccountProfile",
     "VerifyEmailChange",
+    "account_settings_capabilities",
     "clear_research_history",
     "delete_account",
     "delete_account_avatar",

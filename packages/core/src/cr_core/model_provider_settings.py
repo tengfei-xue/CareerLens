@@ -42,8 +42,9 @@ _MODEL = re.compile(r"^[\x21-\x7e]{1,200}$")
 
 
 class ModelProviderError(ValueError):
-    def __init__(self, code: str):
+    def __init__(self, code: str, message: str | None = None):
         self.code = code
+        self.message = message
         super().__init__(code)
 
 
@@ -64,20 +65,20 @@ class SaveModelProvider(BaseModel):
     def validate_models(cls, values: list[str]) -> list[str]:
         normalized = list(dict.fromkeys(value.strip() for value in values))
         if any(not _MODEL.fullmatch(value) for value in normalized):
-            raise ValueError("invalid model identifier")
+            raise ValueError("model_provider_model_invalid")
         return normalized
 
     @field_validator("active_model")
     @classmethod
     def validate_active_model(cls, value: str | None) -> str | None:
         if value is not None and not _MODEL.fullmatch(value):
-            raise ValueError("invalid active model")
+            raise ValueError("model_provider_active_model_invalid")
         return value
 
     @model_validator(mode="after")
     def require_active_model_in_list(self):
         if self.active_model is not None and self.models and self.active_model not in self.models:
-            raise ValueError("active model must be present in models")
+            raise ValueError("model_provider_active_model_not_in_list")
         return self
 
 
@@ -155,8 +156,17 @@ def get_model_providers(
             .mappings()
             .all()
         }
-    providers = [_provider_view(engine, identity, settings, provider, rows.get(provider)) for provider in PROVIDERS]
-    active = next((item["provider"] for item in providers if item["enabled"]), "platform")
+    active = next(
+        (provider for provider in PROVIDERS if rows.get(provider, {}).get("enabled")),
+        "platform",
+    )
+    providers = [
+        _provider_view(engine, identity, settings, provider, rows.get(provider))
+        for provider in PROVIDERS
+    ]
+    for item in providers:
+        if item["provider"] == "platform":
+            item["enabled"] = active == "platform"
     return {
         "providers": providers,
         "active_provider": active,
@@ -174,6 +184,12 @@ def save_model_provider(
     selected = _require_provider(provider)
     if selected == "platform" and payload.api_key is not None:
         raise ModelProviderError("model_platform_key_not_supported")
+    from cr_core.model_provider_probe import (
+        ModelProviderProbeError,
+        ProbeModelProvider,
+        list_model_provider_models,
+        validate_provider_base_url,
+    )
 
     with workspace_session(engine, identity, read_only=True) as session:
         current = (
@@ -216,13 +232,8 @@ def save_model_provider(
     if base_url is None:
         base_url = PROVIDER_DEFAULTS[selected]["base_url"]
     if base_url is not None:
-        from cr_core.model_provider_probe import (
-            ModelProviderProbeError,
-            validate_provider_base_url,
-        )
-
         try:
-            base_url = validate_provider_base_url(base_url, resolve_dns=False)
+            base_url = validate_provider_base_url(base_url)
         except ModelProviderProbeError as exc:
             raise ModelProviderError(exc.code) from None
     models = list(payload.models)
@@ -230,10 +241,30 @@ def save_model_provider(
     if payload.enabled:
         if selected != "platform" and not base_url:
             raise ModelProviderError("model_provider_base_url_required")
-        if selected != "platform" and not active_model:
-            raise ModelProviderError("model_provider_active_model_required")
         if selected != "platform" and not (supplied_key or existing_key):
             raise ModelProviderError("model_provider_key_required")
+        if selected != "platform" and not active_model:
+            if models:
+                active_model = models[0]
+            else:
+                try:
+                    models = list_model_provider_models(
+                        engine,
+                        identity,
+                        settings,
+                        selected,
+                        ProbeModelProvider(
+                            base_url=base_url,
+                            api_key=SecretStr(supplied_key or existing_key or ""),
+                        ),
+                    )
+                except ModelProviderProbeError as exc:
+                    raise ModelProviderError(
+                        "model_provider_models_unavailable", exc.message
+                    ) from None
+                if not models:
+                    raise ModelProviderError("model_provider_models_unavailable")
+                active_model = models[0]
         if active_model and not models:
             models = [active_model]
         if active_model is None and selected == "platform":

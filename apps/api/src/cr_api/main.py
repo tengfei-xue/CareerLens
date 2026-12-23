@@ -20,6 +20,7 @@ from cr_core.account_settings import (
     RequestEmailChange,
     SaveAccountProfile,
     VerifyEmailChange,
+    account_settings_capabilities,
     clear_research_history,
     delete_account,
     delete_account_avatar,
@@ -780,8 +781,69 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_credentials=oidc_enabled,
         )
 
+    validation_labels = {
+        "base_url": "API 地址",
+        "api_key": "API Key",
+        "models": "模型列表",
+        "active_model": "当前模型",
+        "enabled": "启用状态",
+        "expected_revision": "配置版本",
+        "provider": "服务商",
+        "display_name": "显示昵称",
+        "email": "邮箱",
+        "code": "验证码",
+        "current_password": "当前密码",
+        "new_password": "新密码",
+        "time_budget_seconds": "每日时间预算",
+        "timezone": "时区",
+        "feedback_tone": "反馈语气",
+        "daily_minutes": "每日准备时长",
+        "preferred_days": "准备日",
+        "global_note": "全局备注",
+        "notify_report_done": "报告完成通知",
+        "notify_overdue": "逾期提醒",
+        "use_personal_background": "使用个人背景",
+        "use_saved_sources": "使用已保存资料",
+    }
+
+    def validation_error_message(exc: RequestValidationError) -> str:
+        messages: list[str] = []
+        for item in exc.errors():
+            location = item.get("loc") or ()
+            field = next(
+                (str(part) for part in reversed(location) if not isinstance(part, int)),
+                "",
+            )
+            label = validation_labels.get(field, field or "请求参数")
+            validator = str((item.get("ctx") or {}).get("error", ""))
+            if validator == "model_provider_active_model_not_in_list":
+                message = "当前模型必须位于模型列表中，请先获取模型列表并重新选择"
+            elif validator == "model_provider_model_invalid":
+                message = "模型 ID 只能包含可见 ASCII 字符，且长度不超过 200"
+            elif validator == "model_provider_active_model_invalid":
+                message = "当前模型 ID 格式无效"
+            elif item.get("type") == "missing":
+                message = f"缺少必填字段：{label}"
+            elif item.get("type") == "extra_forbidden":
+                message = f"请求包含不支持的字段：{field or label}"
+            elif item.get("type") in {"string_too_short", "too_short"}:
+                message = f"{label}不能为空或长度不足"
+            elif item.get("type") in {"string_too_long", "too_long"}:
+                message = f"{label}过长"
+            else:
+                message = f"{label}格式无效"
+            if message not in messages:
+                messages.append(message)
+        return "；".join(messages) or "请求参数校验失败，请检查填写内容"
+
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
+        if request.url.path.startswith("/v1/settings/model-providers"):
+            return error(request, 422, "MODEL_PROVIDER_INVALID", validation_error_message(exc))
+        if request.url.path.startswith("/v1/settings/account"):
+            return error(request, 422, "ACCOUNT_SETTINGS_INVALID", validation_error_message(exc))
+        if request.url.path == "/v1/preferences":
+            return error(request, 422, "PREFERENCES_INVALID", validation_error_message(exc))
         # Only location and type: custom validator messages may echo the input value.
         details = [
             {
@@ -1634,7 +1696,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "model_provider_revision_conflict": (409, "模型服务商配置已被其他位置更新"),
             "model_api_key_invalid": (422, "API Key 格式无效"),
             "model_provider_base_url_required": (422, "请填写服务商 API 地址"),
-            "model_provider_active_model_required": (422, "请选择当前模型"),
+            "model_provider_active_model_required": (422, "请先获取模型列表并选择当前模型"),
+            "model_provider_models_unavailable": (
+                422,
+                "暂时无法获取可用模型，请稍后重试或手动填写模型",
+            ),
             "model_provider_key_required": (422, "请填写 API Key"),
             "model_platform_key_not_supported": (422, "平台默认模型不接受自定义密钥"),
             "model_platform_probe_not_supported": (422, "平台默认模型由部署环境管理"),
@@ -1646,7 +1712,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "model_credential_unreadable": (503, "已保存的模型密钥无法解密"),
         }
         status, message = messages.get(exc.code, (422, "模型服务商配置无效"))
+        if exc.message:
+            message = exc.message
         return error(request, status, exc.code.upper(), message)
+
+    def model_provider_probe_failure(request: Request, exc: ModelProviderProbeError):
+        if exc.code in {"model_base_url_invalid", "model_base_url_blocked"}:
+            status = 422
+        elif exc.code == "model_provider_timeout":
+            status = 504
+        else:
+            status = 502
+        return error(request, status, exc.code.upper(), exc.message)
 
     @app.get("/v1/settings/model-providers")
     async def read_model_providers(request: Request):
@@ -1716,6 +1793,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return outcome.public()
         except ModelProviderError as exc:
             return model_provider_failure(request, exc)
+        except ModelProviderProbeError as exc:
+            return model_provider_probe_failure(request, exc)
 
     async def read_or_refresh_provider_models(
         provider: str,
@@ -1735,8 +1814,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ModelProviderError as exc:
             return model_provider_failure(request, exc)
         except ModelProviderProbeError as exc:
-            status = 504 if exc.code == "model_provider_timeout" else 502
-            return error(request, status, exc.code.upper(), exc.message)
+            return model_provider_probe_failure(request, exc)
 
     @app.get("/v1/settings/model-providers/{provider}/models")
     async def read_model_provider_models(provider: str, request: Request):
@@ -1782,7 +1860,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             **value,
             "auth_method": "oidc" if oidc_enabled else "controlled_local",
-            "password_change_available": False,
+            **account_settings_capabilities(settings, oidc_enabled=oidc_enabled),
         }
 
     @app.get("/v1/settings/account")

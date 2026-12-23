@@ -4,6 +4,9 @@ export const MODEL_ROUTES = [
   { provider: "deepseek", model: "deepseek-flash", endpoint_id: "deepseek-beta-chat-completions", label: "DeepSeek" },
   { provider: "zhipu", model: "glm-5.3-flash", endpoint_id: "zhipu-paas-chat-completions", label: "智谱" },
   { provider: "qiniu", model: "deepseek/deepseek-v4.1-flash-1017", endpoint_id: "qiniu-openai-chat-completions", label: "七牛云" },
+  // 用户在「设置 · 模型配置」里启用的自有服务：台账只记这条受审计路由，
+  // 具体服务商、模型、地址与密钥在执行时才解析，不会写进方案。
+  { provider: "custom", model: "byok-openai-compatible", endpoint_id: "byok-openai-compatible-chat-completions", label: "自定义服务" },
 ] as const;
 
 type RegisteredRoute = (typeof MODEL_ROUTES)[number];

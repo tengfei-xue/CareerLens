@@ -124,7 +124,7 @@ def _snapshot(
     focus: str | None = None,
     interview_date: date | None = None,
 ) -> dict:
-    focus = [
+    preparation_focus_items = [
         {
             "line": item["line"],
             "role_requirement": item["text"],
@@ -150,7 +150,7 @@ def _snapshot(
             "revision": profile["revision"],
             "sha256": profile["content_sha256"],
         },
-        "preparation_focus": focus,
+        "preparation_focus": preparation_focus_items,
         "deliverables": deliverables,
         "time_budget_seconds": time_budget_seconds,
         "generation": {
@@ -167,7 +167,7 @@ def _snapshot(
     if decisions is not None:
         snapshot["schema_version"] = "interview-preparation-plan-v2"
         snapshot["decisions_sha256"] = decisions["sha256"]
-        for item, decision in zip(focus, decisions["items"], strict=True):
+        for item, decision in zip(preparation_focus_items, decisions["items"], strict=True):
             if decision["is_current"]:
                 item["self_report_status"] = decision["status"]
                 if decision["status"] in {"has_experience", "no_experience"}:

@@ -45,6 +45,8 @@ const HAIRLINE = "border-slate-900/[0.06]";
 const DIVIDE = "divide-slate-900/[0.06]";
 const INPUT = cn(SAAS_INPUT, "border-slate-900/[0.12]");
 const DANGER_LINK = "cursor-pointer rounded-lg border-0 bg-transparent px-2.5 py-1.5 font-medium text-red-600/80 transition-colors duration-[140ms] hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50";
+/* 细滚动条：Firefox 走 scrollbar-width，Chromium 走伪元素；默认的粗灰条会压在圆角边缘上。 */
+const THIN_SCROLL = "[scrollbar-width:thin] [scrollbar-color:rgba(15,23,42,0.16)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-900/15";
 
 const WEEKDAYS = [
   { value: 1, label: "一" }, { value: 2, label: "二" }, { value: 3, label: "三" },
@@ -252,7 +254,7 @@ function ModelSettings() {
 
   return (
     <section className={cn(CARD, "overflow-hidden")}>
-      <div className="grid min-h-[420px] grid-cols-1 md:grid-cols-[196px_minmax(0,1fr)]">
+      <div className="grid min-h-[420px] grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)]">
         <div className={cn("space-y-1 border-b bg-[#fafbfc] p-3 md:border-b-0 md:border-r", HAIRLINE)}>
           <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-slate-400">服务商</div>
           <div className="px-2.5 pb-1.5 text-[11px] leading-[1.5] text-slate-400">「使用中」表示当前全局生效的服务商。</div>
@@ -287,7 +289,7 @@ function ModelSettings() {
                   {isPlatform
                     ? "免配置开箱即用，由系统自动选择稳定模型。"
                     : current.provider === "custom"
-                      ? "支持任意 OpenAI 兼容接口（/v1 结尾）。"
+                      ? "支持任意 OpenAI 兼容接口地址。"
                       : "使用你自己的 API Key，生成报告时优先调用。"}
                 </p>
               </div>
@@ -416,7 +418,7 @@ function ModelSettings() {
                   ) : null}
 
                   {draftModels.length ? (
-                    <>
+                    <div className="space-y-2.5">
                       {draftModels.length >= 6 ? (
                         <input
                           type="search"
@@ -427,7 +429,7 @@ function ModelSettings() {
                           className={cn(INPUT, "h-9 text-[12.5px]")}
                         />
                       ) : null}
-                      <div className={cn("max-h-[240px] divide-y overflow-y-auto rounded-xl border", DIVIDE, HAIRLINE)}>
+                      <div className={cn("max-h-[260px] divide-y overflow-y-auto rounded-xl border", DIVIDE, HAIRLINE, THIN_SCROLL)}>
                         {visibleModels.length ? visibleModels.map((model) => {
                         const active = draftActive === model;
                         return (
@@ -456,7 +458,7 @@ function ModelSettings() {
                           <p className="m-0 bg-white px-3.5 py-3 text-[12.5px] text-slate-400">没有匹配「{modelQuery.trim()}」的模型。</p>
                         )}
                       </div>
-                    </>
+                    </div>
                   ) : (
                     <div className={cn("rounded-xl border border-dashed bg-[#fafbfc] px-3.5 py-3 text-[12.5px] text-slate-400", HAIRLINE)}>
                       暂无模型，点击右上「获取模型列表」或在下方手动添加。
@@ -623,7 +625,7 @@ function PreferenceSettings() {
           </div>
         </div>
 
-        <div className={cn("grid grid-cols-1 gap-6 border-t pt-6 lg:grid-cols-[minmax(0,1fr)_auto]", HAIRLINE)}>
+        <div className={cn("grid grid-cols-1 gap-6 border-t pt-6 sm:grid-cols-2", HAIRLINE)}>
           <div className="space-y-2.5">
             <span className={LABEL}>每日练习目标</span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -671,16 +673,17 @@ function PreferenceSettings() {
           />
         </div>
 
-        <div className={cn("divide-y border-t pt-2", DIVIDE, HAIRLINE)}>
-          <div className="flex items-center justify-between gap-4 py-4">
-            <div className="max-w-[440px]">
+        {/* 宽屏下两条提醒并排：每条只在几百像素内左右对齐，不让开关和文案隔着半个屏幕。 */}
+        <div className={cn("grid grid-cols-1 divide-y border-t pt-4 md:grid-cols-2 md:gap-x-10 md:divide-y-0", DIVIDE, HAIRLINE)}>
+          <div className="flex items-center justify-between gap-6 pb-4 md:pb-0">
+            <div className="min-w-0">
               <div className="text-[13.5px] font-medium text-slate-900">报告生成完成提醒</div>
               <div className={cn(HINT, "mt-0.5")}>后台任务跑完后在页面内提示你查看。</div>
             </div>
             <Toggle checked={draft.notify_report_done} onChange={(next) => change({ notify_report_done: next })} label="切换报告完成提醒" />
           </div>
-          <div className="flex items-center justify-between gap-4 pb-1 pt-4">
-            <div className="max-w-[440px]">
+          <div className="flex items-center justify-between gap-6 pt-4 md:pt-0">
+            <div className="min-w-0">
               <div className="text-[13.5px] font-medium text-slate-900">逾期练习轻提醒</div>
               <div className={cn(HINT, "mt-0.5")}>在「每日安排」中标出过期的待完成项。</div>
             </div>
@@ -1453,7 +1456,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
 
 export default function SettingsWorkspace({ tab }: { tab: SettingsTab }) {
   return (
-    <div className="mx-auto w-full max-w-[760px] px-5 pb-16 pt-9 sm:px-8">
+    <div className="mx-auto w-full max-w-[1040px] px-6 pb-16 pt-9 sm:px-8">
       <header className="space-y-1">
         <h1 className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.025em] text-slate-900">设置</h1>
         <p className="m-0 text-[14px] text-slate-500">管理你的模型服务、准备偏好与账户。</p>

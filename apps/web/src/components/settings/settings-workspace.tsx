@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Plus, RefreshCw, X,
@@ -9,6 +9,9 @@ import { BTN_PRIMARY, SAAS_INPUT } from "../ui/saas-surface";
 import { cn } from "../ui/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/shadcn/dialog";
 import { useConfirm } from "../ui/use-confirm";
+import {
+  UnsavedGuardProvider, useGuardRequest, useUnsavedGuard, useUnsavedGuardHost,
+} from "./unsaved-guard";
 import { endAccountSession } from "../../lib/account-session";
 import { resetWorkspaceAccess } from "../../lib/workspace-access";
 import { personalExportErrorMessage, requestPersonalExport, savePersonalExport } from "../../lib/privacy-api";
@@ -45,6 +48,8 @@ const HAIRLINE = "border-slate-900/[0.06]";
 const DIVIDE = "divide-slate-900/[0.06]";
 const INPUT = cn(SAAS_INPUT, "border-slate-900/[0.12]");
 const DANGER_LINK = "cursor-pointer rounded-lg border-0 bg-transparent px-2.5 py-1.5 font-medium text-red-600/80 transition-colors duration-[140ms] hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50";
+/* 无改动时的保存按钮：中性灰，不用「发淡的蓝块」。 */
+const BTN_SAVE_IDLE = "bg-none bg-slate-100 text-slate-400 shadow-none ring-1 ring-inset ring-slate-900/[0.06] hover:translate-y-0 hover:bg-slate-100 disabled:opacity-100";
 /* 细滚动条：Firefox 走 scrollbar-width，Chromium 走伪元素；默认的粗灰条会压在圆角边缘上。 */
 const THIN_SCROLL = "[scrollbar-width:thin] [scrollbar-color:rgba(15,23,42,0.16)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-900/15";
 
@@ -55,6 +60,19 @@ const WEEKDAYS = [
 ] as const;
 
 export type SettingsTab = "model" | "prefs" | "account";
+
+function SaveButton({ idle, busy, onClick }: { idle: boolean; busy: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy || idle}
+      className={cn(BTN_PRIMARY, "h-9 shrink-0 px-5 text-[13px] font-medium", idle && BTN_SAVE_IDLE)}
+    >
+      {busy ? "正在保存…" : "保存"}
+    </button>
+  );
+}
 
 function Toggle({ checked, onChange, label, disabled }: {
   checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean;
@@ -147,6 +165,19 @@ function ModelSettings() {
 
   const isPlatform = selected === "platform";
 
+  /* 草稿回退到后端最后一次读到的状态；还原后不留「已保存」也不留错误。 */
+  const revert = useCallback(() => {
+    if (!current) return;
+    setDraftKey(""); setShowKey(false);
+    setDraftUrl(current.base_url ?? "");
+    setEditingUrl(current.provider === "custom");
+    setDraftModels([...current.models]);
+    setDraftActive(current.active_model);
+    setDraftEnabled(current.enabled);
+    setNewModel(""); setModelQuery("");
+    setProbe(null); setProbeError(null); setModelsError(null); setSaveError(null); setSavedNotice(null);
+  }, [current]);
+
   /* 只有真正改了东西才允许保存；只展开地址、只切显隐都不算改动。 */
   const dirty = current ? (
     draftKey.trim() !== "" ||
@@ -203,8 +234,8 @@ function ModelSettings() {
     markEdited();
   }
 
-  async function save() {
-    if (!current || saving || !dirty) return;
+  async function save(): Promise<boolean> {
+    if (!current || saving || !dirty) return false;
     setSaving(true); clearFeedback();
     try {
       const saved = await saveModelProvider(selected, {
@@ -227,11 +258,16 @@ function ModelSettings() {
         )),
       }));
       setDraftKey(""); setShowKey(false);
-      flashSaved(`${saved.label} 配置已保存。`);
+      flashSaved("模型配置已保存");
+      return true;
     } catch (cause) {
       setSaveError(providerErrorMessage(cause, "保存未完成，请检查服务连接后重试。"));
+      return false;
     } finally { setSaving(false); }
   }
+
+  useUnsavedGuard({ dirty, save, revert });
+  const guardRequest = useGuardRequest();
 
   if (loading) {
     return (
@@ -262,7 +298,7 @@ function ModelSettings() {
             <button
               key={item.provider}
               type="button"
-              onClick={() => setSelected(item.provider)}
+              onClick={() => guardRequest(() => setSelected(item.provider))}
               className={cn(
                 "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border-0 bg-transparent px-3 py-[9px] text-left text-[13px] font-medium text-slate-600 transition-colors duration-[120ms] hover:bg-slate-900/[0.04] hover:text-slate-900",
                 item.provider === selected && "bg-[#eff6ff] font-semibold text-[#0058db]",
@@ -498,9 +534,12 @@ function ModelSettings() {
                 {dirty ? "有未保存的改动，保存后对后续新生成的报告生效。" : "修改仅影响后续新生成的报告。"}
               </span>
             )}
-            <button type="button" onClick={() => void save()} disabled={saving || !dirty} className={cn(BTN_PRIMARY, "h-9 shrink-0 px-5 text-[13px] font-medium")}>
-              {saving ? "正在保存…" : "保存"}
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {dirty ? (
+                <button type="button" onClick={revert} disabled={saving} className={cn(BTN_SECONDARY, "h-9 px-4 text-[13px]")}>还原</button>
+              ) : null}
+              <SaveButton idle={!dirty} busy={saving} onClick={() => void save()} />
+            </div>
           </div>
         </div>
       </div>
@@ -559,8 +598,8 @@ function PreferenceSettings() {
     setNotice(null);
   }
 
-  async function save() {
-    if (!saved || saving || busy.current || !dirty) return;
+  async function save(): Promise<boolean> {
+    if (!saved || saving || busy.current || !dirty) return false;
     busy.current = true; setSaving(true); setError(null); setNotice(null);
     try {
       const result = await savePreferences(
@@ -569,12 +608,14 @@ function PreferenceSettings() {
         saved.reminders, saved.learning_updates, draft,
       );
       setSaved(result); setDraft({ ...result.preparation, preferred_days: [...result.preparation.preferred_days] });
-      flashSaved("准备偏好已保存");
+      flashSaved("偏好设置已保存");
+      return true;
     } catch (cause) {
       const collided = cause instanceof PreferencesApiError && cause.status === 409;
       setError(collided
         ? "准备偏好已在其他位置更新。你的选择已保留，请先重新读取最新设置，再确认修改。"
         : "偏好保存未完成，已保留你的选择。请检查连接后重试。");
+      return false;
     } finally { busy.current = false; setSaving(false); }
   }
 
@@ -586,6 +627,17 @@ function PreferenceSettings() {
     draft.notify_overdue !== saved.preparation.notify_overdue ||
     [...draft.preferred_days].sort().join() !== [...saved.preparation.preferred_days].sort().join()
   ) : false;
+
+  /* 还原到后端最后一次读到的偏好；不动正在显示的错误以外的任何状态。 */
+  const revert = useCallback(() => {
+    setSaved((value) => {
+      if (value) setDraft({ ...value.preparation, preferred_days: [...value.preparation.preferred_days] });
+      return value;
+    });
+    setNotice(null); setError(null);
+  }, []);
+
+  useUnsavedGuard({ dirty, save, revert });
 
   if (loading) {
     return (
@@ -693,12 +745,21 @@ function PreferenceSettings() {
       </div>
 
       <div className={cn("flex items-center justify-end gap-3 border-t bg-[#fafbfc] px-6 py-4 sm:px-7", HAIRLINE)}>
-        {error ? <span className="mr-auto text-[12px] text-rose-600" role="alert">{error}</span> : null}
-        {!error && notice ? <span className="mr-auto text-[12px] text-emerald-700" role="status">{notice}</span> : null}
-        {!error && !notice && dirty ? <span className="mr-auto text-[12px] text-slate-400">有未保存的改动。</span> : null}
-        <button type="button" onClick={() => void save()} disabled={saving || !dirty} className={cn(BTN_PRIMARY, "h-9 shrink-0 px-5 text-[13px] font-medium")}>
-          {saving ? "正在保存…" : "保存"}
-        </button>
+        {error ? (
+          <span className="mr-auto flex min-w-0 items-start gap-1 text-[12px] leading-[1.5] text-rose-600" role="alert">
+            <AlertCircle className="mt-[1px] size-3.5 shrink-0" aria-hidden="true" />{error}
+          </span>
+        ) : notice ? (
+          <span className="mr-auto flex min-w-0 items-center gap-1 text-[12px] text-emerald-700" role="status">
+            <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{notice}
+          </span>
+        ) : dirty ? (
+          <span className="mr-auto text-[12px] text-slate-400">有未保存的改动。</span>
+        ) : null}
+        {dirty ? (
+          <button type="button" onClick={revert} disabled={saving} className={cn(BTN_SECONDARY, "h-9 px-4 text-[13px]")}>还原</button>
+        ) : null}
+        <SaveButton idle={!dirty} busy={saving} onClick={() => void save()} />
       </div>
     </section>
   );
@@ -871,6 +932,9 @@ function AccountSettingsPanel() {
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [privacyNotice, setPrivacyNotice] = useState<string | null>(null);
   const [privacyActionError, setPrivacyActionError] = useState<string | null>(null);
+  const [nameNotice, setNameNotice] = useState<string | null>(null);
+  const nameTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (nameTimer.current) window.clearTimeout(nameTimer.current); }, []);
   const [exporting, setExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
@@ -948,20 +1012,33 @@ function AccountSettingsPanel() {
     } finally { setUploadingAvatar(false); }
   }
 
-  async function saveName() {
-    if (!account || savingName) return;
+  async function saveName(): Promise<boolean> {
+    if (!account || savingName) return false;
     const value = nameDraft.trim();
-    if (!value || value.length > 80) { setAccountActionError("昵称需在 1 到 80 个字符之间。"); return; }
-    setSavingName(true); setAccountActionError(null); setAccountNotice(null);
+    if (!value || value.length > 80) { setAccountActionError("昵称需在 1 到 80 个字符之间。"); return false; }
+    setSavingName(true); setAccountActionError(null); setNameNotice(null);
     try {
       const next = await saveAccountProfile(value, account.revision);
-      setAccount(next); setNameDraft(next.display_name); setAccountNotice("昵称已保存");
+      setAccount(next); setNameDraft(next.display_name);
+      if (nameTimer.current) window.clearTimeout(nameTimer.current);
+      setNameNotice("昵称已保存");
+      nameTimer.current = window.setTimeout(() => setNameNotice(null), 3000);
+      return true;
     } catch (cause) {
       setAccountActionError(accountErrorMessage(cause, "昵称保存未完成，请重试。"));
       /* 版本冲突后旧 revision 再也存不进去，必须给一条重新读取的出路。 */
       if (cause instanceof AccountSettingsApiError && cause.status === 409) setAccountConflict(true);
+      return false;
     } finally { setSavingName(false); }
   }
+
+  const nameDirty = account !== null && nameDraft.trim() !== account.display_name;
+  const revertName = useCallback(() => {
+    setNameDraft(account?.display_name ?? "");
+    setAccountActionError(null); setAccountConflict(false); setNameNotice(null);
+  }, [account]);
+
+  useUnsavedGuard({ dirty: nameDirty, save: saveName, revert: revertName });
 
   async function updatePrivacy(next: ContextPrivacyPreferences) {
     if (!preference || savingPrivacy) return;
@@ -1132,18 +1209,21 @@ function AccountSettingsPanel() {
                       type="text"
                       value={nameDraft}
                       maxLength={80}
-                      onChange={(event) => { setNameDraft(event.target.value); setAccountNotice(null); setAccountActionError(null); setAccountConflict(false); }}
+                      onChange={(event) => { setNameDraft(event.target.value); setNameNotice(null); setAccountActionError(null); setAccountConflict(false); }}
                       className={cn(INPUT, "h-9 sm:w-[260px]")}
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void saveName()}
-                    disabled={savingName || nameDraft.trim() === account.display_name}
-                    className={cn(BTN_PRIMARY, "h-9 shrink-0 self-start px-4 text-[13px] font-medium sm:self-end")}
-                  >
-                    {savingName ? "正在保存…" : "保存"}
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2 self-start sm:self-end">
+                    {nameNotice ? (
+                      <span className="flex items-center gap-1 text-[12px] text-emerald-700" role="status">
+                        <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{nameNotice}
+                      </span>
+                    ) : null}
+                    {nameDirty ? (
+                      <button type="button" onClick={revertName} disabled={savingName} className={cn(BTN_SECONDARY, "h-9 px-4 text-[13px]")}>还原</button>
+                    ) : null}
+                    <SaveButton idle={!nameDirty} busy={savingName} onClick={() => void saveName()} />
+                  </div>
                 </div>
 
                 {/* 只有后端明确说「本机密码可改」才渲染整行；托管或未配置密码时不给占位解释。 */}
@@ -1181,7 +1261,11 @@ function AccountSettingsPanel() {
               ) : null}
             </p>
           ) : null}
-          {accountNotice ? <p className="m-0 text-[12.5px] text-emerald-700" role="status">{accountNotice}</p> : null}
+          {accountNotice ? (
+            <p className="m-0 flex items-center gap-1 text-[12.5px] text-emerald-700" role="status">
+              <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{accountNotice}
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -1289,8 +1373,12 @@ const TABS: { id: SettingsTab; label: string }[] = [
 ];
 
 export default function SettingsWorkspace({ tab }: { tab: SettingsTab }) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const guard = useUnsavedGuardHost(rootRef);
+  const router = useRouter();
+
   return (
-    <div className="mx-auto w-full max-w-[1040px] px-6 pb-16 pt-9 sm:px-8">
+    <div ref={rootRef} className="mx-auto w-full max-w-[1040px] px-6 pb-16 pt-9 sm:px-8">
       <header className="space-y-1">
         <h1 className="m-0 text-[24px] font-semibold leading-tight tracking-[-0.025em] text-slate-900">设置</h1>
         <p className="m-0 text-[14px] text-slate-500">管理你的模型服务、准备偏好与账户。</p>
@@ -1298,10 +1386,16 @@ export default function SettingsWorkspace({ tab }: { tab: SettingsTab }) {
 
       <nav className="mt-6 flex flex-wrap items-center gap-7 border-b border-slate-900/[0.08]" aria-label="设置分类">
         {TABS.map((item) => (
-          <Link
+          <a
             key={item.id}
-            href={{ pathname: "/settings", query: { tab: item.id } }}
+            href={`/settings?tab=${item.id}`}
             aria-current={item.id === tab ? "page" : undefined}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              event.preventDefault();
+              if (item.id === tab) return;
+              guard.request(() => router.push(`/settings?tab=${item.id}`));
+            }}
             className={cn(
               "-mb-px cursor-pointer border-0 border-b-2 bg-transparent pb-3 pt-2.5 text-[13.5px] font-medium whitespace-nowrap no-underline transition-colors duration-[130ms]",
               item.id === tab
@@ -1310,15 +1404,18 @@ export default function SettingsWorkspace({ tab }: { tab: SettingsTab }) {
             )}
           >
             {item.label}
-          </Link>
+          </a>
         ))}
       </nav>
 
       <div className="mt-5">
-        {tab === "model" ? <ModelSettings /> : null}
-        {tab === "prefs" ? <PreferenceSettings /> : null}
-        {tab === "account" ? <AccountSettingsPanel /> : null}
+        <UnsavedGuardProvider value={guard.api}>
+          {tab === "model" ? <ModelSettings /> : null}
+          {tab === "prefs" ? <PreferenceSettings /> : null}
+          {tab === "account" ? <AccountSettingsPanel /> : null}
+        </UnsavedGuardProvider>
       </div>
+      {guard.dialog}
     </div>
   );
 }

@@ -1200,7 +1200,8 @@ function AccountSettingsPanel() {
                 ) : null}
               </div>
 
-              <div className={cn("divide-y border-t", DIVIDE, HAIRLINE)}>
+              {/* 宽屏下昵称与密码并排：左栏放输入与保存，右栏放密码行，不让按钮贴着卡片最右沿。 */}
+              <div className={cn("grid grid-cols-1 gap-x-10 border-t md:grid-cols-2", HAIRLINE)}>
                 <div className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-end">
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <label htmlFor="account-name" className="text-[12.5px] text-slate-500">显示昵称</label>
@@ -1228,7 +1229,7 @@ function AccountSettingsPanel() {
 
                 {/* 只有后端明确说「本机密码可改」才渲染整行；托管或未配置密码时不给占位解释。 */}
                 {account.password_change_mode === "local" ? (
-                  <div className="flex items-center justify-between gap-4 py-4">
+                  <div className="flex items-center justify-between gap-4 border-t py-4 md:border-t-0">
                     <div className="min-w-0">
                       <div className="text-[12.5px] text-slate-500">登录密码</div>
                       <p className="m-0 mt-0.5 text-[13.5px] font-medium text-slate-900">已设置</p>
@@ -1270,19 +1271,20 @@ function AccountSettingsPanel() {
       </section>
 
       <section className={cn(CARD, "overflow-hidden")}>
-        <div className={cn("divide-y p-6 sm:p-7", DIVIDE)}>
+        <div className="p-6 sm:p-7">
           {preferenceLoading ? (
             <p className="m-0 flex items-center gap-2 text-[13px] text-slate-500" role="status">
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />正在读取隐私偏好…
             </p>
           ) : preferenceError || !preference ? (
-            <div className="pb-4">
+            <div>
               <p className="m-0 text-[13px] text-rose-600" role="alert">{preferenceError ?? "隐私偏好暂不可用。"}</p>
               <button type="button" onClick={() => void loadPreference()} className={cn(BTN_SECONDARY, "mt-3 h-9 px-4")}>重新读取</button>
             </div>
           ) : (
-            <>
-              <div className="flex items-center justify-between gap-4 pb-4">
+            /* 宽屏下两个开关并排：每条只在半栏内左右对齐，不让开关和文案隔着半个屏幕。 */
+            <div className="grid grid-cols-1 gap-x-10 gap-y-4 md:grid-cols-2">
+              <div className="flex items-center justify-between gap-6">
                 <div>
                   <div className="text-[13.5px] font-medium text-slate-900">自动使用个人背景与经历</div>
                   <div className={cn(HINT, "mt-0.5")}>关闭后新报告仅基于岗位 JD 生成。</div>
@@ -1294,7 +1296,7 @@ function AccountSettingsPanel() {
                   disabled={savingPrivacy}
                 />
               </div>
-              <div className="flex items-center justify-between gap-4 py-4">
+              <div className="flex items-center justify-between gap-6">
                 <div>
                   <div className="text-[13.5px] font-medium text-slate-900">自动引用已收藏资料</div>
                   <div className={cn(HINT, "mt-0.5")}>生成方案与报告时优先检索你的收藏资料。</div>
@@ -1307,13 +1309,17 @@ function AccountSettingsPanel() {
                 />
               </div>
               {privacyActionError ? (
-                <p className="m-0 py-4 text-[12.5px] leading-[1.6] text-rose-600" role="alert">{privacyActionError}</p>
+                <p className="m-0 text-[12.5px] leading-[1.6] text-rose-600 md:col-span-2" role="alert">{privacyActionError}</p>
               ) : null}
-              {privacyNotice ? <p className="m-0 py-4 text-[12.5px] text-emerald-700" role="status">{privacyNotice}</p> : null}
-            </>
+              {privacyNotice ? (
+                <p className="m-0 flex items-center gap-1 text-[12.5px] text-emerald-700 md:col-span-2" role="status">
+                  <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{privacyNotice}
+                </p>
+              ) : null}
+            </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
+          <div className={cn("mt-4 flex flex-wrap items-center justify-between gap-4 border-t pt-4", HAIRLINE)}>
             <div>
               <div className="text-[13.5px] font-medium text-slate-900">导出全部数据</div>
               <div className={cn(HINT, "mt-0.5")}>打包下载你的背景、岗位、报告与每日安排（JSON）。</div>

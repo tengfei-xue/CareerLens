@@ -77,22 +77,24 @@ export default function ReportOverviewView({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-5 border-t border-slate-900/[0.06] pt-5 md:grid-cols-2">
-          <RequirementColumn
-            title="你的优势"
-            tone="ready"
-            items={(overview?.strengths ?? []).map(cleanOverviewItem)}
-            empty={overview ? "本次报告没有列出额外优势。" : "结构化概览生成后显示在这里。"}
-            defaultVisible={3}
-          />
-          <RequirementColumn
-            title="需要多准备"
-            tone="gap"
-            items={(overview?.risks ?? []).map(cleanOverviewItem)}
-            empty={overview ? "本次报告没有列出额外短板。" : "结构化概览生成后显示在这里。"}
-            defaultVisible={3}
-          />
-        </div>
+        {overview && (
+          <div className="grid grid-cols-1 gap-5 border-t border-slate-900/[0.06] pt-5 md:grid-cols-2">
+            <RequirementColumn
+              title="你的优势"
+              tone="ready"
+              items={(overview?.strengths ?? []).map(cleanOverviewItem)}
+              empty={overview ? "本次报告没有列出额外优势。" : "结构化概览生成后显示在这里。"}
+              defaultVisible={3}
+            />
+            <RequirementColumn
+              title="需要多准备"
+              tone="gap"
+              items={(overview?.risks ?? []).map(cleanOverviewItem)}
+              empty={overview ? "本次报告没有列出额外短板。" : "结构化概览生成后显示在这里。"}
+              defaultVisible={3}
+            />
+          </div>
+        )}
 
         <div className="border-t border-slate-900/[0.06] pt-4">
           <button

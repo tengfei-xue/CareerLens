@@ -12,6 +12,8 @@ export type AccountSettings = {
   email: string | null;
   pending_email: string | null;
   email_verification_pending: boolean;
+  /* 后端尚未返回发信能力；缺失表示未知，前端不得据此禁用或放行。 */
+  email_verification_available?: boolean;
   revision: number;
   updated_at: string | null;
   auth_method: AuthMethod;
@@ -80,6 +82,9 @@ function parseAccount(value: unknown): AccountSettings {
     email: typeof value.email === "string" ? value.email : null,
     pending_email: typeof value.pending_email === "string" ? value.pending_email : null,
     email_verification_pending: value.email_verification_pending === true,
+    ...(typeof value.email_verification_available === "boolean"
+      ? { email_verification_available: value.email_verification_available }
+      : {}),
     revision: value.revision as number,
     updated_at: typeof value.updated_at === "string" ? value.updated_at : null,
     auth_method: value.auth_method,

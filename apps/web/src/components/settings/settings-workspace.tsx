@@ -41,7 +41,10 @@ const TOGGLE_ON = "bg-[#0066ff] after:translate-x-4";
 const LABEL = "text-[13.5px] font-semibold text-slate-900";
 const HINT = "text-[12.5px] leading-[1.6] text-slate-500";
 const HAIRLINE = "border-slate-900/[0.06]";
-const DANGER_LINK = "cursor-pointer rounded-lg border-0 bg-transparent px-2.5 py-1.5 font-medium text-red-600 transition-colors duration-[140ms] hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50";
+/* divide-y 只给宽度，颜色退回 currentColor（近黑）；必须显式配 divide-* 才不会出黑线。 */
+const DIVIDE = "divide-slate-900/[0.06]";
+const INPUT = cn(SAAS_INPUT, "border-slate-900/[0.12]");
+const DANGER_LINK = "cursor-pointer rounded-lg border-0 bg-transparent px-2.5 py-1.5 font-medium text-red-600/80 transition-colors duration-[140ms] hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50";
 
 const WEEKDAYS = [
   { value: 1, label: "一" }, { value: 2, label: "二" }, { value: 3, label: "三" },
@@ -83,14 +86,20 @@ function ModelSettings() {
   const [draftActive, setDraftActive] = useState<string | null>(null);
   const [draftEnabled, setDraftEnabled] = useState(false);
   const [newModel, setNewModel] = useState("");
+  const [modelQuery, setModelQuery] = useState("");
 
   const [probing, setProbing] = useState(false);
   const [probe, setProbe] = useState<ProbeOutcome | null>(null);
   const [probeError, setProbeError] = useState<string | null>(null);
   const [fetchingModels, setFetchingModels] = useState(false);
+  const [modelsError, setModelsError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const busy = useRef(false);
+  const noticeTimer = useRef<number | null>(null);
+
+  useEffect(() => () => { if (noticeTimer.current) window.clearTimeout(noticeTimer.current); }, []);
 
   const load = useCallback(async () => {
     if (busy.current) return;
@@ -105,6 +114,23 @@ function ModelSettings() {
 
   const current: ModelProvider | null = view?.providers.find((item) => item.provider === selected) ?? null;
 
+  /* 检测、获取模型、保存共用一条反馈通道：任何一次操作开始前都清掉上一条，
+     避免「连接成功」和「保存失败」同时挂在页面上。 */
+  function clearFeedback() {
+    setProbe(null); setProbeError(null); setModelsError(null); setSaveError(null); setSavedNotice(null);
+  }
+
+  /* 改动草稿后不能再挂着「已保存」，否则和未保存改动自相矛盾。 */
+  function markEdited() {
+    setSavedNotice(null); setSaveError(null);
+  }
+
+  function flashSaved(text: string) {
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    setSavedNotice(text);
+    noticeTimer.current = window.setTimeout(() => setSavedNotice(null), 3000);
+  }
+
   useEffect(() => {
     if (!current) return;
     setDraftKey(""); setShowKey(false);
@@ -113,14 +139,28 @@ function ModelSettings() {
     setDraftModels([...current.models]);
     setDraftActive(current.active_model);
     setDraftEnabled(current.enabled);
-    setNewModel(""); setProbe(null); setProbeError(null); setNotice(null);
+    setNewModel(""); setModelQuery("");
+    setProbe(null); setProbeError(null); setModelsError(null); setSaveError(null);
   }, [current?.provider, current?.revision]);
 
   const isPlatform = selected === "platform";
 
+  /* 只有真正改了东西才允许保存；只展开地址、只切显隐都不算改动。 */
+  const dirty = current ? (
+    draftKey.trim() !== "" ||
+    draftEnabled !== current.enabled ||
+    draftUrl.trim() !== (current.base_url ?? "").trim() ||
+    draftModels.length !== current.models.length ||
+    [...draftModels].sort().join("\n") !== [...current.models].sort().join("\n") ||
+    draftActive !== current.active_model
+  ) : false;
+
+  const query = modelQuery.trim().toLowerCase();
+  const visibleModels = query ? draftModels.filter((model) => model.toLowerCase().includes(query)) : draftModels;
+
   async function runProbe() {
     if (probing || isPlatform) return;
-    setProbing(true); setProbe(null); setProbeError(null);
+    setProbing(true); clearFeedback();
     try {
       const outcome = await testModelProvider(selected, {
         ...(draftUrl.trim() ? { base_url: draftUrl.trim() } : {}),
@@ -134,7 +174,7 @@ function ModelSettings() {
 
   async function loadModels() {
     if (fetchingModels || isPlatform) return;
-    setFetchingModels(true); setProbeError(null);
+    setFetchingModels(true); clearFeedback();
     try {
       const models = await fetchProviderModels(selected, {
         ...(draftUrl.trim() ? { base_url: draftUrl.trim() } : {}),
@@ -142,9 +182,9 @@ function ModelSettings() {
       });
       setDraftModels((previous) => Array.from(new Set([...previous, ...models])));
       setDraftActive((previous) => previous ?? models[0] ?? null);
-      setNotice(`已获取 ${models.length} 个可用模型，保存后生效。`);
+      markEdited();
     } catch (cause) {
-      setProbeError(providerErrorMessage(cause, "模型列表获取未完成，请检查服务连接后重试。"));
+      setModelsError(providerErrorMessage(cause, "模型列表获取未完成，请检查服务连接后重试。"));
     } finally { setFetchingModels(false); }
   }
 
@@ -152,18 +192,18 @@ function ModelSettings() {
     const value = newModel.trim();
     if (!value || !/^[\x21-\x7e]{1,200}$/.test(value)) return;
     setDraftModels((previous) => (previous.includes(value) ? previous : [...previous, value]));
-    setDraftActive(value); setNewModel(""); setNotice(null);
+    setDraftActive(value); setNewModel(""); markEdited();
   }
 
   function removeModel(model: string) {
     setDraftModels((previous) => previous.filter((item) => item !== model));
     setDraftActive((previous) => (previous === model ? null : previous));
-    setNotice(null);
+    markEdited();
   }
 
   async function save() {
-    if (!current || saving) return;
-    setSaving(true); setNotice(null); setProbeError(null);
+    if (!current || saving || !dirty) return;
+    setSaving(true); clearFeedback();
     try {
       const saved = await saveModelProvider(selected, {
         enabled: draftEnabled,
@@ -185,9 +225,9 @@ function ModelSettings() {
         )),
       }));
       setDraftKey(""); setShowKey(false);
-      setNotice(`${saved.label} 配置已保存。`);
+      flashSaved(`${saved.label} 配置已保存。`);
     } catch (cause) {
-      setProbeError(providerErrorMessage(cause, "保存未完成，请检查服务连接后重试。"));
+      setSaveError(providerErrorMessage(cause, "保存未完成，请检查服务连接后重试。"));
     } finally { setSaving(false); }
   }
 
@@ -215,6 +255,7 @@ function ModelSettings() {
       <div className="grid min-h-[420px] grid-cols-1 md:grid-cols-[196px_minmax(0,1fr)]">
         <div className={cn("space-y-1 border-b bg-[#fafbfc] p-3 md:border-b-0 md:border-r", HAIRLINE)}>
           <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-slate-400">服务商</div>
+          <div className="px-2.5 pb-1.5 text-[11px] leading-[1.5] text-slate-400">「使用中」表示当前全局生效的服务商。</div>
           {view.providers.map((item) => (
             <button
               key={item.provider}
@@ -226,10 +267,13 @@ function ModelSettings() {
               )}
             >
               <span className="truncate">{item.label}</span>
-              <span
-                className={cn("size-2 shrink-0 rounded-full", item.enabled ? "bg-emerald-500" : "bg-slate-200")}
-                title={item.enabled ? "已启用" : "未启用"}
-              />
+              {/* 绿点只表示「当前全局生效」，与右栏的启用开关不是一回事。 */}
+              {item.provider === view.active_provider ? (
+                <span className="flex shrink-0 items-center gap-1.5" title="当前全局生效的服务商">
+                  <span className="text-[10.5px] font-medium text-emerald-700">使用中</span>
+                  <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
+                </span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -247,11 +291,14 @@ function ModelSettings() {
                       : "使用你自己的 API Key，生成报告时优先调用。"}
                 </p>
               </div>
-              <Toggle
-                checked={draftEnabled}
-                onChange={(next) => { setDraftEnabled(next); setNotice(null); }}
-                label={`启用或停用${current.label}`}
-              />
+              <div className="flex shrink-0 items-center gap-2.5">
+                <span className="text-[12px] text-slate-500">设为默认</span>
+                <Toggle
+                  checked={draftEnabled}
+                  onChange={(next) => { setDraftEnabled(next); markEdited(); }}
+                  label={`把${current.label}设为默认服务商`}
+                />
+              </div>
             </div>
 
             {isPlatform ? (
@@ -272,9 +319,9 @@ function ModelSettings() {
                         type={showKey ? "text" : "password"}
                         value={draftKey}
                         autoComplete="off"
-                        onChange={(event) => { setDraftKey(event.target.value); setProbe(null); setProbeError(null); setNotice(null); }}
+                        onChange={(event) => { setDraftKey(event.target.value); markEdited(); setProbe(null); setProbeError(null); }}
                         placeholder={current.has_api_key ? (current.api_key_masked ?? "已保存密钥，留空则保持不变") : "输入 API Key（如 sk-...）"}
-                        className={cn(SAAS_INPUT, "h-10 pr-10 font-mono text-[13px]")}
+                        className={cn(INPUT, "h-10 pr-10 font-mono text-[13px]")}
                       />
                       <button
                         type="button"
@@ -289,6 +336,7 @@ function ModelSettings() {
                       type="button"
                       onClick={() => void runProbe()}
                       disabled={probing}
+                      title="验证密钥与接口连通性，不会改动已保存的配置"
                       className={cn(BTN_SECONDARY, "h-10 shrink-0 px-4")}
                     >
                       {probing ? <><Loader2 className="size-3.5 animate-spin" aria-hidden="true" />检测中</> : "检测"}
@@ -335,9 +383,9 @@ function ModelSettings() {
                       id="provider-url"
                       type="url"
                       value={draftUrl}
-                      onChange={(event) => { setDraftUrl(event.target.value); setNotice(null); }}
+                      onChange={(event) => { setDraftUrl(event.target.value); markEdited(); }}
                       placeholder="https://api.example.com/v1"
-                      className={cn(SAAS_INPUT, "h-10 font-mono text-[13px]")}
+                      className={cn(INPUT, "h-10 font-mono text-[13px]")}
                     />
                   ) : (
                     <div className={cn("truncate rounded-lg border bg-[#fafbfc] px-3 py-2 font-mono text-[12.5px] text-slate-500", HAIRLINE)}>
@@ -353,28 +401,46 @@ function ModelSettings() {
                       type="button"
                       onClick={() => void loadModels()}
                       disabled={fetchingModels}
+                      title="向上游刷新可用模型，追加到下方列表"
                       className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[12.5px] font-medium text-[#0066ff] hover:underline disabled:pointer-events-none disabled:opacity-45"
                     >
                       <RefreshCw className={cn("size-3.5", fetchingModels && "animate-spin")} aria-hidden="true" />
                       {fetchingModels ? "获取中…" : "获取模型列表"}
                     </button>
                   </div>
+                  <p className="m-0 text-[11.5px] text-slate-400">「检测」只验证密钥与连通性；「获取模型列表」才会刷新可用模型。</p>
+                  {modelsError ? (
+                    <p className="m-0 flex items-center gap-1 text-[12px] text-rose-600" role="alert">
+                      <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />{modelsError}
+                    </p>
+                  ) : null}
 
                   {draftModels.length ? (
-                    <div className={cn("divide-y overflow-hidden rounded-xl border", HAIRLINE)}>
-                      {draftModels.map((model) => {
+                    <>
+                      {draftModels.length >= 6 ? (
+                        <input
+                          type="search"
+                          value={modelQuery}
+                          onChange={(event) => setModelQuery(event.target.value)}
+                          placeholder="筛选模型…"
+                          aria-label="筛选模型"
+                          className={cn(INPUT, "h-9 text-[12.5px]")}
+                        />
+                      ) : null}
+                      <div className={cn("max-h-[240px] divide-y overflow-y-auto rounded-xl border", DIVIDE, HAIRLINE)}>
+                        {visibleModels.length ? visibleModels.map((model) => {
                         const active = draftActive === model;
                         return (
                           <div key={model} className="flex items-center justify-between gap-2 bg-white px-3.5 py-2.5">
                             <button
                               type="button"
-                              onClick={() => { setDraftActive(model); setNotice(null); }}
+                              onClick={() => { setDraftActive(model); markEdited(); }}
                               className="flex min-w-0 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left"
                             >
                               <span className={cn("flex size-3.5 shrink-0 items-center justify-center rounded-full border", active ? "border-[#0066ff]" : "border-slate-300")}>
                                 {active ? <span className="size-2 rounded-full bg-[#0066ff]" /> : null}
                               </span>
-                              <span className={cn("truncate font-mono text-[13px]", active ? "font-semibold text-slate-900" : "text-slate-600")}>{model}</span>
+                              <span className={cn("truncate font-mono text-[12.5px]", active ? "font-medium text-slate-900" : "text-slate-600")}>{model}</span>
                             </button>
                             <button
                               type="button"
@@ -386,10 +452,13 @@ function ModelSettings() {
                             </button>
                           </div>
                         );
-                      })}
-                    </div>
+                        }) : (
+                          <p className="m-0 bg-white px-3.5 py-3 text-[12.5px] text-slate-400">没有匹配「{modelQuery.trim()}」的模型。</p>
+                        )}
+                      </div>
+                    </>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-[#fafbfc] px-3.5 py-3 text-[12.5px] text-slate-400">
+                    <div className={cn("rounded-xl border border-dashed bg-[#fafbfc] px-3.5 py-3 text-[12.5px] text-slate-400", HAIRLINE)}>
                       暂无模型，点击右上「获取模型列表」或在下方手动添加。
                     </div>
                   )}
@@ -402,7 +471,7 @@ function ModelSettings() {
                       onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addManualModel(); } }}
                       placeholder="手动添加模型 ID…"
                       aria-label="手动添加模型 ID"
-                      className={cn(SAAS_INPUT, "h-9 font-mono text-[12.5px]")}
+                      className={cn(INPUT, "h-9 font-mono text-[12.5px]")}
                     />
                     <button type="button" onClick={addManualModel} className={cn(BTN_SECONDARY, "h-9 shrink-0 px-3.5 text-[12.5px]")}>
                       <Plus className="size-3.5" aria-hidden="true" />添加
@@ -413,11 +482,21 @@ function ModelSettings() {
             )}
           </div>
 
-          <div className={cn("flex items-center justify-between gap-3 border-t pt-4", HAIRLINE)}>
-            <span className="text-[12px] text-slate-400">
-              {notice ?? "修改仅影响后续新生成的报告。"}
-            </span>
-            <button type="button" onClick={() => void save()} disabled={saving} className={cn(BTN_PRIMARY, "h-9 px-5 text-[13px] font-medium")}>
+          <div className={cn("-mx-6 -mb-6 flex items-center justify-between gap-3 border-t bg-[#fafbfc] px-6 py-4", HAIRLINE)}>
+            {saveError ? (
+              <span className="flex min-w-0 items-start gap-1 text-[12px] leading-[1.5] text-rose-600" role="alert">
+                <AlertCircle className="mt-[1px] size-3.5 shrink-0" aria-hidden="true" />{saveError}
+              </span>
+            ) : savedNotice ? (
+              <span className="flex min-w-0 items-center gap-1 text-[12px] text-emerald-700" role="status">
+                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{savedNotice}
+              </span>
+            ) : (
+              <span className="text-[12px] text-slate-400">
+                {dirty ? "有未保存的改动，保存后对后续新生成的报告生效。" : "修改仅影响后续新生成的报告。"}
+              </span>
+            )}
+            <button type="button" onClick={() => void save()} disabled={saving || !dirty} className={cn(BTN_PRIMARY, "h-9 shrink-0 px-5 text-[13px] font-medium")}>
               {saving ? "正在保存…" : "保存"}
             </button>
           </div>
@@ -437,6 +516,16 @@ function PreferenceSettings() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const busy = useRef(false);
+  const noticeTimer = useRef<number | null>(null);
+
+  useEffect(() => () => { if (noticeTimer.current) window.clearTimeout(noticeTimer.current); }, []);
+
+  /* 保存成功只提示几秒就消退，不把「已保存」长期挂在底栏。 */
+  function flashSaved(text: string) {
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    setNotice(text);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 3000);
+  }
 
   const load = useCallback(async () => {
     if (busy.current) return;
@@ -469,7 +558,7 @@ function PreferenceSettings() {
   }
 
   async function save() {
-    if (!saved || saving || busy.current) return;
+    if (!saved || saving || busy.current || !dirty) return;
     busy.current = true; setSaving(true); setError(null); setNotice(null);
     try {
       const result = await savePreferences(
@@ -478,7 +567,7 @@ function PreferenceSettings() {
         saved.reminders, saved.learning_updates, draft,
       );
       setSaved(result); setDraft({ ...result.preparation, preferred_days: [...result.preparation.preferred_days] });
-      setNotice("准备偏好已保存");
+      flashSaved("准备偏好已保存");
     } catch (cause) {
       const collided = cause instanceof PreferencesApiError && cause.status === 409;
       setError(collided
@@ -486,6 +575,15 @@ function PreferenceSettings() {
         : "偏好保存未完成，已保留你的选择。请检查连接后重试。");
     } finally { busy.current = false; setSaving(false); }
   }
+
+  const dirty = saved ? (
+    draft.feedback_tone !== saved.preparation.feedback_tone ||
+    draft.daily_minutes !== saved.preparation.daily_minutes ||
+    draft.global_note !== saved.preparation.global_note ||
+    draft.notify_report_done !== saved.preparation.notify_report_done ||
+    draft.notify_overdue !== saved.preparation.notify_overdue ||
+    [...draft.preferred_days].sort().join() !== [...saved.preparation.preferred_days].sort().join()
+  ) : false;
 
   if (loading) {
     return (
@@ -525,16 +623,16 @@ function PreferenceSettings() {
           </div>
         </div>
 
-        <div className={cn("grid grid-cols-1 gap-6 border-t pt-6 sm:grid-cols-2", HAIRLINE)}>
+        <div className={cn("grid grid-cols-1 gap-6 border-t pt-6 lg:grid-cols-[minmax(0,1fr)_auto]", HAIRLINE)}>
           <div className="space-y-2.5">
             <span className={LABEL}>每日练习目标</span>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {DAILY_MINUTES.map((minutes) => (
                 <button
                   key={minutes}
                   type="button"
                   onClick={() => change({ daily_minutes: minutes as DailyMinutes })}
-                  className={cn(CHIP, "tabular-nums", draft.daily_minutes === minutes && CHIP_ACTIVE)}
+                  className={cn(CHIP, "shrink-0 whitespace-nowrap px-3 tabular-nums", draft.daily_minutes === minutes && CHIP_ACTIVE)}
                 >
                   {minutes} 分钟
                 </button>
@@ -569,20 +667,20 @@ function PreferenceSettings() {
             maxLength={2000}
             onChange={(event) => change({ global_note: event.target.value })}
             placeholder="例如：追问尽量结合我做过的 Java 高并发项目，减少空泛八股。"
-            className="min-h-[82px] w-full resize-y rounded-[10px] border border-slate-900/[0.14] bg-white px-[13px] py-2.5 text-[13.5px] leading-[1.6] text-slate-900 outline-none transition-[border-color,box-shadow] duration-[140ms] placeholder:text-slate-400 focus:border-[#0066ff] focus:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]"
+            className={cn(INPUT, "min-h-[82px] resize-none px-[13px] py-2.5 leading-[1.6]")}
           />
         </div>
 
-        <div className={cn("divide-y border-t pt-2", HAIRLINE)}>
+        <div className={cn("divide-y border-t pt-2", DIVIDE, HAIRLINE)}>
           <div className="flex items-center justify-between gap-4 py-4">
-            <div>
+            <div className="max-w-[440px]">
               <div className="text-[13.5px] font-medium text-slate-900">报告生成完成提醒</div>
               <div className={cn(HINT, "mt-0.5")}>后台任务跑完后在页面内提示你查看。</div>
             </div>
             <Toggle checked={draft.notify_report_done} onChange={(next) => change({ notify_report_done: next })} label="切换报告完成提醒" />
           </div>
           <div className="flex items-center justify-between gap-4 pb-1 pt-4">
-            <div>
+            <div className="max-w-[440px]">
               <div className="text-[13.5px] font-medium text-slate-900">逾期练习轻提醒</div>
               <div className={cn(HINT, "mt-0.5")}>在「每日安排」中标出过期的待完成项。</div>
             </div>
@@ -594,7 +692,8 @@ function PreferenceSettings() {
       <div className={cn("flex items-center justify-end gap-3 border-t bg-[#fafbfc] px-6 py-4 sm:px-7", HAIRLINE)}>
         {error ? <span className="mr-auto text-[12px] text-rose-600" role="alert">{error}</span> : null}
         {!error && notice ? <span className="mr-auto text-[12px] text-emerald-700" role="status">{notice}</span> : null}
-        <button type="button" onClick={() => void save()} disabled={saving} className={cn(BTN_PRIMARY, "h-9 px-5 text-[13px] font-medium")}>
+        {!error && !notice && dirty ? <span className="mr-auto text-[12px] text-slate-400">有未保存的改动。</span> : null}
+        <button type="button" onClick={() => void save()} disabled={saving || !dirty} className={cn(BTN_PRIMARY, "h-9 shrink-0 px-5 text-[13px] font-medium")}>
           {saving ? "正在保存…" : "保存"}
         </button>
       </div>
@@ -632,10 +731,11 @@ function providerErrorMessage(cause: unknown, fallback: string): string {
   return fallback;
 }
 
-function EmailDialog({ account, onClose, onUpdated }: {
+function EmailDialog({ account, onClose, onUpdated, onUnavailable }: {
   account: AccountSettings;
   onClose: () => void;
   onUpdated: (next: AccountSettings, notice: string) => void;
+  onUnavailable: () => void;
 }) {
   const pending = account.email_verification_pending && account.pending_email ? account.pending_email : null;
   const [email, setEmail] = useState(pending ?? account.email ?? "");
@@ -658,6 +758,9 @@ function EmailDialog({ account, onClose, onUpdated }: {
       setReceipt(result.message);
       setStep("verify");
     } catch (cause) {
+      if (cause instanceof AccountSettingsApiError && cause.code === "EMAIL_SERVICE_NOT_CONFIGURED") {
+        onUnavailable();
+      }
       setError(accountErrorMessage(cause, "验证码发送未完成，请重试。"));
     } finally { setBusy(false); }
   }
@@ -681,11 +784,13 @@ function EmailDialog({ account, onClose, onUpdated }: {
       <DialogContent className="max-w-[440px] gap-4 rounded-2xl p-6" showCloseButton={false}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <DialogTitle className="text-[16px] text-slate-900">更换邮箱</DialogTitle>
+            <DialogTitle className="text-[16px] text-slate-900">{account.email ? "更换邮箱" : "绑定邮箱"}</DialogTitle>
             <DialogDescription className="mt-0.5 text-[12.5px] text-slate-500">
-              {step === "request"
-                ? "新邮箱会收到 6 位验证码，验证通过后才正式绑定。"
-                : receipt ?? `验证码已发送至 ${sentTo}。`}
+              {account.email_verification_available === false
+                ? "当前部署未配置邮件发信服务，暂不支持绑定或更换邮箱。"
+                : step === "request"
+                  ? "新邮箱会收到 6 位验证码，验证通过后才正式绑定。"
+                  : receipt ?? `验证码已发送至 ${sentTo}。`}
             </DialogDescription>
           </div>
           <button type="button" aria-label="关闭" disabled={busy} onClick={onClose} className={CLOSE_ICON}>
@@ -703,7 +808,7 @@ function EmailDialog({ account, onClose, onUpdated }: {
               autoComplete="email"
               onChange={(event) => { setEmail(event.target.value); setError(null); }}
               placeholder="name@example.com"
-              className={cn(SAAS_INPUT, "h-10")}
+              className={cn(INPUT, "h-10")}
             />
           </div>
         ) : (
@@ -717,7 +822,7 @@ function EmailDialog({ account, onClose, onUpdated }: {
               value={code}
               onChange={(event) => { setCode(event.target.value); setError(null); }}
               placeholder="6 位数字"
-              className={cn(SAAS_INPUT, "h-10 font-mono tracking-[0.2em]")}
+              className={cn(INPUT, "h-10 font-mono tracking-[0.2em]")}
             />
             <button
               type="button"
@@ -735,7 +840,12 @@ function EmailDialog({ account, onClose, onUpdated }: {
         <div className="flex items-center justify-end gap-2.5">
           <button type="button" onClick={onClose} disabled={busy} className={cn(BTN_SECONDARY, "h-9 px-4")}>取消</button>
           {step === "request" ? (
-            <button type="button" onClick={() => void send()} disabled={busy} className={cn(BTN_PRIMARY, "h-9 px-4 text-[13px] font-medium")}>
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={busy || account.email_verification_available === false}
+              className={cn(BTN_PRIMARY, "h-9 px-4 text-[13px] font-medium")}
+            >
               {busy ? "正在发送…" : "发送验证码"}
             </button>
           ) : (
@@ -755,7 +865,8 @@ function PasswordDialog({ onClose, onUpdated }: {
 }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [show, setShow] = useState(false);
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNext, setShowNext] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -789,33 +900,43 @@ function PasswordDialog({ onClose, onUpdated }: {
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label htmlFor="account-current-password" className="text-[12.5px] font-medium text-slate-700">当前密码</label>
-            <input
-              id="account-current-password"
-              type={show ? "text" : "password"}
-              value={current}
-              autoComplete="current-password"
-              onChange={(event) => { setCurrent(event.target.value); setError(null); }}
-              className={cn(SAAS_INPUT, "h-10")}
-            />
+            <div className="relative">
+              <input
+                id="account-current-password"
+                type={showCurrent ? "text" : "password"}
+                value={current}
+                autoComplete="current-password"
+                onChange={(event) => { setCurrent(event.target.value); setError(null); }}
+                className={cn(INPUT, "h-10 pr-10")}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrent((value) => !value)}
+                aria-label={showCurrent ? "隐藏当前密码" : "显示当前密码"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-1 text-slate-400 hover:text-slate-700"
+              >
+                {showCurrent ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+              </button>
+            </div>
           </div>
           <div className="space-y-1.5">
             <label htmlFor="account-new-password" className="text-[12.5px] font-medium text-slate-700">新密码</label>
             <div className="relative">
               <input
                 id="account-new-password"
-                type={show ? "text" : "password"}
+                type={showNext ? "text" : "password"}
                 value={next}
                 autoComplete="new-password"
                 onChange={(event) => { setNext(event.target.value); setError(null); }}
-                className={cn(SAAS_INPUT, "h-10 pr-10")}
+                className={cn(INPUT, "h-10 pr-10")}
               />
               <button
                 type="button"
-                onClick={() => setShow((value) => !value)}
-                aria-label={show ? "隐藏密码" : "显示密码"}
+                onClick={() => setShowNext((value) => !value)}
+                aria-label={showNext ? "隐藏新密码" : "显示新密码"}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-1 text-slate-400 hover:text-slate-700"
               >
-                {show ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                {showNext ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
               </button>
             </div>
           </div>
@@ -850,9 +971,12 @@ function AccountSettingsPanel() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [accountActionError, setAccountActionError] = useState<string | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
+  /* 后端明确拒绝过发信（EMAIL_SERVICE_NOT_CONFIGURED）后记住，避免再让用户填一遍。 */
+  const [emailRefused, setEmailRefused] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -877,6 +1001,7 @@ function AccountSettingsPanel() {
   const accountBusy = useRef(false);
   const preferenceBusy = useRef(false);
   const oidc = account?.auth_method === "oidc";
+  const emailUnavailable = account?.email_verification_available === false || emailRefused;
 
   const loadAccount = useCallback(async () => {
     if (accountBusy.current) return;
@@ -931,15 +1056,16 @@ function AccountSettingsPanel() {
 
   async function uploadAvatar(file: File) {
     if (uploadingAvatar) return;
-    if (!AVATAR_TYPES.includes(file.type)) { setAccountActionError("头像仅支持 JPEG、PNG 或 WebP 图片。"); return; }
-    if (file.size > AVATAR_MAX_BYTES) { setAccountActionError("头像文件必须小于 2 MB。"); return; }
-    setUploadingAvatar(true); setAccountActionError(null); setAccountNotice(null);
+    /* 头像校验错误贴在头像下方，不占用整张卡片的底部提示区。 */
+    if (!AVATAR_TYPES.includes(file.type)) { setAvatarError("头像仅支持 JPEG、PNG 或 WebP 图片。"); return; }
+    if (file.size > AVATAR_MAX_BYTES) { setAvatarError("头像文件必须小于 2 MB。"); return; }
+    setUploadingAvatar(true); setAvatarError(null); setAccountActionError(null); setAccountNotice(null);
     try {
       setAccount(await uploadAccountAvatar(file));
       setAvatarVersion((value) => value + 1);
       setAccountNotice("头像已更新");
     } catch (cause) {
-      setAccountActionError(accountErrorMessage(cause, "头像上传未完成，请重试。"));
+      setAvatarError(accountErrorMessage(cause, "头像上传未完成，请重试。"));
     } finally { setUploadingAvatar(false); }
   }
 
@@ -1073,21 +1199,23 @@ function AccountSettingsPanel() {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => fileInput.current?.click()}
-                    disabled={uploadingAvatar}
-                    aria-label="更换头像"
-                    className="group relative grid size-12 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full border-0 bg-slate-200 text-[16px] font-semibold text-slate-700 disabled:cursor-not-allowed"
-                  >
-                    {avatarUrl
-                      ? <img src={avatarUrl} alt="" className="size-full object-cover" />
-                      : <span aria-hidden="true">{initial}</span>}
-                    <span className="absolute inset-0 grid place-items-center bg-slate-900/45 text-[10.5px] font-medium text-white opacity-0 transition-opacity duration-[140ms] group-hover:opacity-100">
-                      {uploadingAvatar ? "上传中" : "更换"}
-                    </span>
-                  </button>
+                <div className="flex min-w-0 items-start gap-4">
+                  <div className="shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => fileInput.current?.click()}
+                      disabled={uploadingAvatar}
+                      aria-label="更换头像"
+                      className="group relative grid size-12 cursor-pointer place-items-center overflow-hidden rounded-full border-0 bg-slate-200 text-[16px] font-semibold text-slate-700 disabled:cursor-not-allowed"
+                    >
+                      {avatarUrl
+                        ? <img src={avatarUrl} alt="" className="size-full object-cover" />
+                        : <span aria-hidden="true">{initial}</span>}
+                      <span className="absolute inset-0 grid place-items-center bg-slate-900/45 text-[10.5px] font-medium text-white opacity-0 transition-opacity duration-[140ms] group-hover:opacity-100">
+                        {uploadingAvatar ? "上传中" : "更换"}
+                      </span>
+                    </button>
+                  </div>
                   <input
                     ref={fileInput}
                     type="file"
@@ -1102,19 +1230,23 @@ function AccountSettingsPanel() {
                   <div className="min-w-0">
                     <div className="truncate text-[15.5px] font-semibold text-slate-900">{account.display_name || "未设置昵称"}</div>
                     <div className={cn(HINT, "mt-0.5 truncate")}>{account.email ?? "未绑定邮箱"}</div>
+                    <div className="mt-0.5 text-[11.5px] text-slate-400">点击头像更换 · 支持 JPG / PNG / WebP</div>
+                    {avatarError ? (
+                      <p className="m-0 mt-1 text-[12px] leading-[1.5] text-rose-600" role="alert">{avatarError}</p>
+                    ) : null}
                   </div>
                 </div>
-                <button type="button" onClick={() => void signOut()} disabled={signingOut || !oidc} className={cn(BTN_SECONDARY, "h-9 px-4")}>
-                  {signingOut ? "正在退出…" : "退出登录"}
-                </button>
+                {/* 本机身份没有可退出的会话：直接隐藏按钮，不留一行占位解释。 */}
+                {oidc ? (
+                  <button type="button" onClick={() => void signOut()} disabled={signingOut} className={cn(BTN_SECONDARY, "h-9 px-4")}>
+                    {signingOut ? "正在退出…" : "退出登录"}
+                  </button>
+                ) : null}
               </div>
-              {oidc ? null : (
-                <p className="m-0 text-[12px] leading-[1.6] text-slate-400">当前为本机身份，没有可退出的登录会话。</p>
-              )}
 
-              <div className={cn("divide-y border-t", HAIRLINE)}>
-                <div className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
-                  <div className="min-w-0">
+              <div className={cn("divide-y border-t", DIVIDE, HAIRLINE)}>
+                <div className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-end">
+                  <div className="flex min-w-0 flex-col gap-1.5">
                     <label htmlFor="account-name" className="text-[12.5px] text-slate-500">显示昵称</label>
                     <input
                       id="account-name"
@@ -1122,14 +1254,14 @@ function AccountSettingsPanel() {
                       value={nameDraft}
                       maxLength={80}
                       onChange={(event) => { setNameDraft(event.target.value); setAccountNotice(null); setAccountActionError(null); setAccountConflict(false); }}
-                      className={cn(SAAS_INPUT, "mt-1.5 h-9 sm:w-[260px]")}
+                      className={cn(INPUT, "h-9 sm:w-[260px]")}
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => void saveName()}
                     disabled={savingName || nameDraft.trim() === account.display_name}
-                    className={cn(BTN_PRIMARY, "h-9 shrink-0 px-4 text-[13px] font-medium self-start sm:self-end")}
+                    className={cn(BTN_PRIMARY, "h-9 shrink-0 self-start px-4 text-[13px] font-medium sm:self-end")}
                   >
                     {savingName ? "正在保存…" : "保存"}
                   </button>
@@ -1142,8 +1274,21 @@ function AccountSettingsPanel() {
                     {account.email_verification_pending && account.pending_email ? (
                       <p className="m-0 mt-0.5 text-[12px] leading-[1.6] text-amber-700">待验证：{account.pending_email}</p>
                     ) : null}
+                    {emailUnavailable ? (
+                      <p className="m-0 mt-0.5 text-[12px] leading-[1.6] text-slate-400">
+                        当前部署未配置邮件发信服务，暂不支持绑定或更换邮箱。
+                      </p>
+                    ) : null}
                   </div>
-                  <button type="button" onClick={() => setEmailOpen(true)} className={cn(BTN_SECONDARY, "h-8 shrink-0 px-3 text-[12.5px]")}>更换</button>
+                  <button
+                    type="button"
+                    onClick={() => setEmailOpen(true)}
+                    disabled={emailUnavailable}
+                    title={emailUnavailable ? "当前部署未配置邮件发信服务" : undefined}
+                    className={cn(BTN_SECONDARY, "h-8 shrink-0 px-3 text-[12.5px]")}
+                  >
+                    {account.email ? "更换" : "绑定邮箱"}
+                  </button>
                 </div>
 
                 <div className="flex items-center justify-between gap-4 pt-4">
@@ -1158,13 +1303,16 @@ function AccountSettingsPanel() {
                         : oidc ? "请在组织身份服务中修改密码。" : "当前部署使用受控本机身份，没有独立的登录密码。"}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setPasswordOpen(true)}
-                    className={cn(BTN_SECONDARY, "h-8 shrink-0 px-3 text-[12.5px]")}
-                  >
-                    修改密码
-                  </button>
+                  {/* 后端未开放改密时不放一个点了必被拒的按钮。 */}
+                  {account.password_change_available ? (
+                    <button
+                      type="button"
+                      onClick={() => setPasswordOpen(true)}
+                      className={cn(BTN_SECONDARY, "h-8 shrink-0 px-3 text-[12.5px]")}
+                    >
+                      修改密码
+                    </button>
+                  ) : null}
                 </div>
               </div>
             </>
@@ -1189,7 +1337,7 @@ function AccountSettingsPanel() {
       </section>
 
       <section className={cn(CARD, "overflow-hidden")}>
-        <div className={cn("divide-y p-6 sm:p-7", HAIRLINE)}>
+        <div className={cn("divide-y p-6 sm:p-7", DIVIDE)}>
           {preferenceLoading ? (
             <p className="m-0 flex items-center gap-2 text-[13px] text-slate-500" role="status">
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />正在读取隐私偏好…
@@ -1249,16 +1397,24 @@ function AccountSettingsPanel() {
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center gap-5 px-1 pt-1 text-[13px]">
-        <button type="button" onClick={() => void clearHistory()} disabled={clearing || deleting} className={DANGER_LINK}>
-          {clearing ? "正在清空…" : "清空历史记录与报告"}
-        </button>
-        <button type="button" onClick={() => void removeAccount()} disabled={deleting || clearing} className={DANGER_LINK}>
-          {deleting ? "正在注销…" : "注销账户"}
-        </button>
-      </div>
-      {dangerError ? <p className="m-0 px-1 text-[12.5px] leading-[1.6] text-rose-600" role="alert">{dangerError}</p> : null}
-      {dangerNotice ? <p className="m-0 px-1 text-[12.5px] leading-[1.6] text-emerald-700" role="status">{dangerNotice}</p> : null}
+      <section className={cn(CARD, "px-6 py-4 sm:px-7")}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-medium text-slate-900">危险操作</div>
+            <div className={cn(HINT, "mt-0.5")}>清空会删除报告、准备记录与每日安排；注销会永久删除账户与全部数据。</div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 text-[13px]">
+            <button type="button" onClick={() => void clearHistory()} disabled={clearing || deleting} className={DANGER_LINK}>
+              {clearing ? "正在清空…" : "清空历史记录与报告"}
+            </button>
+            <button type="button" onClick={() => void removeAccount()} disabled={deleting || clearing} className={DANGER_LINK}>
+              {deleting ? "正在注销…" : "注销账户"}
+            </button>
+          </div>
+        </div>
+        {dangerError ? <p className="m-0 mt-3 text-[12.5px] leading-[1.6] text-rose-600" role="alert">{dangerError}</p> : null}
+        {dangerNotice ? <p className="m-0 mt-3 text-[12.5px] leading-[1.6] text-emerald-700" role="status">{dangerNotice}</p> : null}
+      </section>
 
       {confirmDialog}
       {passwordOpen ? (
@@ -1275,6 +1431,7 @@ function AccountSettingsPanel() {
         <EmailDialog
           account={account}
           onClose={() => setEmailOpen(false)}
+          onUnavailable={() => { setEmailRefused(true); setEmailOpen(false); }}
           onUpdated={(next, notice) => {
             setAccount(next);
             setAccountActionError(null);

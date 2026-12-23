@@ -15,8 +15,45 @@ export type TaskReminderPreferences = { questions: boolean; results: boolean; in
 export type TaskReminderKind = keyof TaskReminderPreferences;
 export type LearningUpdatePreferences = { enabled: boolean; notify_new: boolean };
 export type TaskReminder = { task_id: string; goal: string; updated_at: string; kind: TaskReminderKind };
+
+/* 准备节奏与提醒：后端 0101 起随 /v1/preferences 一起返回。旧服务不返回这些
+   字段时按可选读取，缺失即回落到服务端默认值，页面照常可用。 */
+export const FEEDBACK_TONES = [
+  { value: "direct", label: "简洁直接（推荐）" },
+  { value: "strict", label: "严格面试官" },
+  { value: "warm", label: "循序鼓励" },
+] as const;
+export type FeedbackTone = (typeof FEEDBACK_TONES)[number]["value"];
+export const DAILY_MINUTES = [15, 30, 45, 60] as const;
+export type DailyMinutes = (typeof DAILY_MINUTES)[number];
+export type PreparationPreferences = {
+  feedback_tone: FeedbackTone;
+  daily_minutes: DailyMinutes;
+  preferred_days: number[];
+  global_note: string;
+  notify_report_done: boolean;
+  notify_overdue: boolean;
+};
+export type ContextPrivacyPreferences = {
+  use_personal_background: boolean;
+  use_saved_sources: boolean;
+};
+export const DEFAULT_PREPARATION: PreparationPreferences = {
+  feedback_tone: "direct",
+  daily_minutes: 30,
+  preferred_days: [1, 2, 3, 4, 5],
+  global_note: "",
+  notify_report_done: false,
+  notify_overdue: false,
+};
+export const DEFAULT_CONTEXT_PRIVACY: ContextPrivacyPreferences = {
+  use_personal_background: true,
+  use_saved_sources: true,
+};
+
 export type Preferences = PreferenceValues & {
   revision: number; updated_at: string | null; reminders: TaskReminderPreferences; learning_updates: LearningUpdatePreferences;
+  preparation: PreparationPreferences; privacy: ContextPrivacyPreferences;
 };
 export const DEFAULT_PREFERENCES: PreferenceValues = { time_budget_seconds: 600, timezone: "Asia/Shanghai" };
 export const DEFAULT_REMINDERS: TaskReminderPreferences = { questions: false, results: false, interrupted: false };
@@ -50,18 +87,40 @@ function validLearningUpdates(value: unknown): value is LearningUpdatePreference
   return typeof d.enabled === "boolean" && typeof d.notify_new === "boolean" &&
     (d.enabled || !d.notify_new);
 }
+function validPreparation(value: unknown): value is PreparationPreferences {
+  if (!value || typeof value !== "object") return false;
+  const d = value as Record<string, unknown>;
+  return FEEDBACK_TONES.some((tone) => tone.value === d.feedback_tone) &&
+    (DAILY_MINUTES as readonly number[]).includes(d.daily_minutes as number) &&
+    Array.isArray(d.preferred_days) &&
+    d.preferred_days.length >= 1 && d.preferred_days.length <= 7 &&
+    d.preferred_days.every((day) => Number.isInteger(day) && (day as number) >= 1 && (day as number) <= 7) &&
+    new Set(d.preferred_days).size === d.preferred_days.length &&
+    typeof d.global_note === "string" && d.global_note.length <= 2000 &&
+    typeof d.notify_report_done === "boolean" && typeof d.notify_overdue === "boolean";
+}
+function validContextPrivacy(value: unknown): value is ContextPrivacyPreferences {
+  if (!value || typeof value !== "object") return false;
+  const d = value as Record<string, unknown>;
+  return typeof d.use_personal_background === "boolean" && typeof d.use_saved_sources === "boolean";
+}
 function parse(value: unknown): Preferences {
   const d = value as Preferences;
   const reminders = d.reminders === undefined ? DEFAULT_REMINDERS : d.reminders;
   const learningUpdates = d.learning_updates === undefined ? DEFAULT_LEARNING_UPDATES : d.learning_updates;
+  const preparation = d.preparation === undefined ? DEFAULT_PREPARATION : d.preparation;
+  const privacy = d.privacy === undefined ? DEFAULT_CONTEXT_PRIVACY : d.privacy;
   if (!validValues(value) || !Number.isSafeInteger(d.revision) || d.revision < 0 || d.revision > 100001 ||
       !(d.updated_at === null && d.revision === 0 || d.revision > 0 && typeof d.updated_at === "string" &&
-        validTimestamp(d.updated_at)) || !validReminders(reminders) || !validLearningUpdates(learningUpdates)) {
+        validTimestamp(d.updated_at)) || !validReminders(reminders) || !validLearningUpdates(learningUpdates) ||
+      !validPreparation(preparation) || !validContextPrivacy(privacy)) {
     throw new Error("偏好数据格式无法识别");
   }
   return {
     revision: d.revision, time_budget_seconds: d.time_budget_seconds, timezone: d.timezone, updated_at: d.updated_at,
     reminders: { ...reminders }, learning_updates: { ...learningUpdates },
+    preparation: { ...preparation, preferred_days: [...preparation.preferred_days] },
+    privacy: { ...privacy },
   };
 }
 async function request(init?: RequestInit): Promise<Preferences> {
@@ -75,9 +134,13 @@ export function savePreferences(
   values: PreferenceValues,
   reminders?: TaskReminderPreferences,
   learningUpdates?: LearningUpdatePreferences,
+  preparation?: PreparationPreferences,
+  privacy?: ContextPrivacyPreferences,
 ): Promise<Preferences> {
   if (!validValues(values) || (reminders !== undefined && !validReminders(reminders)) ||
       (learningUpdates !== undefined && !validLearningUpdates(learningUpdates)) ||
+      (preparation !== undefined && !validPreparation(preparation)) ||
+      (privacy !== undefined && !validContextPrivacy(privacy)) ||
       !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || expectedRevision > 100000) {
     return Promise.reject(new Error("偏好内容无效"));
   }
@@ -88,6 +151,18 @@ export function savePreferences(
       ...(learningUpdates ? { learning_updates: {
         enabled: learningUpdates.enabled, notify_new: learningUpdates.notify_new,
       } } : {}),
+      ...(preparation ? {
+        feedback_tone: preparation.feedback_tone,
+        daily_minutes: preparation.daily_minutes,
+        preferred_days: [...preparation.preferred_days].sort((left, right) => left - right),
+        global_note: preparation.global_note.trim() ? preparation.global_note.trim() : null,
+        notify_report_done: preparation.notify_report_done,
+        notify_overdue: preparation.notify_overdue,
+      } : {}),
+      ...(privacy ? {
+        use_personal_background: privacy.use_personal_background,
+        use_saved_sources: privacy.use_saved_sources,
+      } : {}),
     }) });
 }
 function parseTaskReminders(value: unknown): TaskReminder[] {

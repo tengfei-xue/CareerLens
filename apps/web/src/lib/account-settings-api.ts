@@ -4,6 +4,8 @@ import { sessionFetch } from "./session-fetch.ts";
 
 export type AuthMethod = "oidc" | "controlled_local";
 
+export type PasswordChangeMode = "oidc_managed" | "not_configured" | "local";
+
 /* 后端对读、昵称、头像、邮箱各接口都回传同一份视图：auth_method 由部署决定，
    password_change_available 由服务端给出。 */
 export type AccountSettings = {
@@ -17,6 +19,8 @@ export type AccountSettings = {
   revision: number;
   updated_at: string | null;
   auth_method: AuthMethod;
+  /* 后端给出改密能力口径；缺失表示未知，前端只在明确为 local 时才渲染改密入口。 */
+  password_change_mode?: PasswordChangeMode;
   password_change_available: boolean;
 };
 
@@ -88,6 +92,10 @@ function parseAccount(value: unknown): AccountSettings {
     revision: value.revision as number,
     updated_at: typeof value.updated_at === "string" ? value.updated_at : null,
     auth_method: value.auth_method,
+    ...(value.password_change_mode === "oidc_managed" || value.password_change_mode === "not_configured" ||
+        value.password_change_mode === "local"
+      ? { password_change_mode: value.password_change_mode }
+      : {}),
     password_change_available: value.password_change_available === true,
   };
 }

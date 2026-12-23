@@ -26,8 +26,8 @@ import {
 } from "../../lib/model-providers-api";
 import {
   AccountSettingsApiError, changeAccountPassword, clearResearchHistory, deleteAccount,
-  fetchAccountAvatarBlob, fetchAccountSettings, requestEmailChange, saveAccountProfile,
-  uploadAccountAvatar, verifyEmailChange, type AccountSettings,
+  fetchAccountAvatarBlob, fetchAccountSettings, saveAccountProfile,
+  uploadAccountAvatar, type AccountSettings,
 } from "../../lib/account-settings-api";
 
 const CARD = "rounded-[16px] bg-white shadow-[0_2px_6px_rgba(15,23,42,0.03),0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.06)]";
@@ -706,10 +706,17 @@ function PreferenceSettings() {
 
 /* ───────────────────────── 账户与隐私 ───────────────────────── */
 
-const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
+/* 浏览器报出的 MIME 不统一（Windows 上 JPG 常是 image/pjpeg，部分系统干脆为空），
+   所以扩展名也放行，真实类型由后端按文件头判断。 */
+const AVATAR_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/jpg,image/png,image/webp";
+const AVATAR_TYPES = new Set(["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp"]);
+const AVATAR_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"];
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/;
-const EMAIL_CODE_PATTERN = /^[0-9]{6}$/;
+function isAvatarImage(file: File): boolean {
+  if (file.type) return AVATAR_TYPES.has(file.type.toLowerCase());
+  const name = file.name.toLowerCase();
+  return AVATAR_EXTENSIONS.some((extension) => name.endsWith(extension));
+}
 const CLOSE_ICON = "cursor-pointer rounded-lg border-0 bg-transparent p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed";
 
 /* 后端只对可操作的业务错误给了人话；服务端故障、请求校验与网关拦截的 message 是
@@ -734,133 +741,6 @@ function providerErrorMessage(cause: unknown, fallback: string): string {
   return fallback;
 }
 
-function EmailDialog({ account, onClose, onUpdated, onUnavailable }: {
-  account: AccountSettings;
-  onClose: () => void;
-  onUpdated: (next: AccountSettings, notice: string) => void;
-  onUnavailable: () => void;
-}) {
-  const pending = account.email_verification_pending && account.pending_email ? account.pending_email : null;
-  const [email, setEmail] = useState(pending ?? account.email ?? "");
-  const [code, setCode] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(pending);
-  const [receipt, setReceipt] = useState<string | null>(null);
-  const [step, setStep] = useState<"request" | "verify">(pending ? "verify" : "request");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function send() {
-    const value = email.trim();
-    if (!EMAIL_PATTERN.test(value)) { setError("请输入格式正确的邮箱地址。"); return; }
-    if (value === account.email) { setError("这就是当前绑定的邮箱。"); return; }
-    setBusy(true); setError(null);
-    try {
-      const result = await requestEmailChange(value);
-      onUpdated(result, "");
-      setSentTo(result.pending_email ?? value);
-      setReceipt(result.message);
-      setStep("verify");
-    } catch (cause) {
-      if (cause instanceof AccountSettingsApiError && cause.code === "EMAIL_SERVICE_NOT_CONFIGURED") {
-        onUnavailable();
-      }
-      setError(accountErrorMessage(cause, "验证码发送未完成，请重试。"));
-    } finally { setBusy(false); }
-  }
-
-  async function verify() {
-    const value = code.trim();
-    if (!sentTo) return;
-    if (!EMAIL_CODE_PATTERN.test(value)) { setError("请输入邮件里的 6 位数字验证码。"); return; }
-    setBusy(true); setError(null);
-    try {
-      const result = await verifyEmailChange(sentTo, value);
-      onUpdated(result, `邮箱已更新为 ${result.email ?? sentTo}`);
-      onClose();
-    } catch (cause) {
-      setError(accountErrorMessage(cause, "验证未完成，请重试。"));
-    } finally { setBusy(false); }
-  }
-
-  return (
-    <Dialog open onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
-      <DialogContent className="max-w-[440px] gap-4 rounded-2xl p-6" showCloseButton={false}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <DialogTitle className="text-[16px] text-slate-900">{account.email ? "更换邮箱" : "绑定邮箱"}</DialogTitle>
-            <DialogDescription className="mt-0.5 text-[12.5px] text-slate-500">
-              {account.email_verification_available === false
-                ? "当前部署未配置邮件发信服务，暂不支持绑定或更换邮箱。"
-                : step === "request"
-                  ? "新邮箱会收到 6 位验证码，验证通过后才正式绑定。"
-                  : receipt ?? `验证码已发送至 ${sentTo}。`}
-            </DialogDescription>
-          </div>
-          <button type="button" aria-label="关闭" disabled={busy} onClick={onClose} className={CLOSE_ICON}>
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {step === "request" ? (
-          <div className="space-y-1.5">
-            <label htmlFor="account-email" className="text-[12.5px] font-medium text-slate-700">新邮箱</label>
-            <input
-              id="account-email"
-              type="email"
-              value={email}
-              autoComplete="email"
-              onChange={(event) => { setEmail(event.target.value); setError(null); }}
-              placeholder="name@example.com"
-              className={cn(INPUT, "h-10")}
-            />
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            <label htmlFor="account-email-code" className="text-[12.5px] font-medium text-slate-700">验证码</label>
-            <input
-              id="account-email-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={code}
-              onChange={(event) => { setCode(event.target.value); setError(null); }}
-              placeholder="6 位数字"
-              className={cn(INPUT, "h-10 font-mono tracking-[0.2em]")}
-            />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => { setStep("request"); setCode(""); setError(null); }}
-              className="cursor-pointer border-0 bg-transparent p-0 text-[12px] text-[#0066ff] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              换个邮箱重新发送
-            </button>
-          </div>
-        )}
-
-        {error ? <p className="m-0 text-[12.5px] leading-[1.6] text-rose-600" role="alert">{error}</p> : null}
-
-        <div className="flex items-center justify-end gap-2.5">
-          <button type="button" onClick={onClose} disabled={busy} className={cn(BTN_SECONDARY, "h-9 px-4")}>取消</button>
-          {step === "request" ? (
-            <button
-              type="button"
-              onClick={() => void send()}
-              disabled={busy || account.email_verification_available === false}
-              className={cn(BTN_PRIMARY, "h-9 px-4 text-[13px] font-medium")}
-            >
-              {busy ? "正在发送…" : "发送验证码"}
-            </button>
-          ) : (
-            <button type="button" onClick={() => void verify()} disabled={busy} className={cn(BTN_PRIMARY, "h-9 px-4 text-[13px] font-medium")}>
-              {busy ? "正在验证…" : "验证并绑定"}
-            </button>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function PasswordDialog({ onClose, onUpdated }: {
   onClose: () => void;
@@ -977,9 +857,6 @@ function AccountSettingsPanel() {
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [accountActionError, setAccountActionError] = useState<string | null>(null);
-  const [emailOpen, setEmailOpen] = useState(false);
-  /* 后端明确拒绝过发信（EMAIL_SERVICE_NOT_CONFIGURED）后记住，避免再让用户填一遍。 */
-  const [emailRefused, setEmailRefused] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -1004,7 +881,6 @@ function AccountSettingsPanel() {
   const accountBusy = useRef(false);
   const preferenceBusy = useRef(false);
   const oidc = account?.auth_method === "oidc";
-  const emailUnavailable = account?.email_verification_available === false || emailRefused;
 
   const loadAccount = useCallback(async () => {
     if (accountBusy.current) return;
@@ -1060,7 +936,7 @@ function AccountSettingsPanel() {
   async function uploadAvatar(file: File) {
     if (uploadingAvatar) return;
     /* 头像校验错误贴在头像下方，不占用整张卡片的底部提示区。 */
-    if (!AVATAR_TYPES.includes(file.type)) { setAvatarError("头像仅支持 JPEG、PNG 或 WebP 图片。"); return; }
+    if (!isAvatarImage(file)) { setAvatarError("头像仅支持 JPEG、PNG 或 WebP 图片。"); return; }
     if (file.size > AVATAR_MAX_BYTES) { setAvatarError("头像文件必须小于 2 MB。"); return; }
     setUploadingAvatar(true); setAvatarError(null); setAccountActionError(null); setAccountNotice(null);
     try {
@@ -1222,7 +1098,7 @@ function AccountSettingsPanel() {
                   <input
                     ref={fileInput}
                     type="file"
-                    accept={AVATAR_TYPES.join(",")}
+                    accept={AVATAR_ACCEPT}
                     className="sr-only"
                     onChange={(event) => {
                       const file = event.target.files?.[0];
@@ -1232,7 +1108,7 @@ function AccountSettingsPanel() {
                   />
                   <div className="min-w-0">
                     <div className="truncate text-[15.5px] font-semibold text-slate-900">{account.display_name || "未设置昵称"}</div>
-                    <div className={cn(HINT, "mt-0.5 truncate")}>{account.email ?? "未绑定邮箱"}</div>
+                    {account.email ? <div className={cn(HINT, "mt-0.5 truncate")}>{account.email}</div> : null}
                     <div className="mt-0.5 text-[11.5px] text-slate-400">点击头像更换 · 支持 JPG / PNG / WebP</div>
                     {avatarError ? (
                       <p className="m-0 mt-1 text-[12px] leading-[1.5] text-rose-600" role="alert">{avatarError}</p>
@@ -1270,44 +1146,14 @@ function AccountSettingsPanel() {
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 py-4">
-                  <div className="min-w-0">
-                    <div className="text-[12.5px] text-slate-500">绑定邮箱</div>
-                    <p className="m-0 mt-0.5 truncate text-[13.5px] font-medium text-slate-900">{account.email ?? "未绑定邮箱"}</p>
-                    {account.email_verification_pending && account.pending_email ? (
-                      <p className="m-0 mt-0.5 text-[12px] leading-[1.6] text-amber-700">待验证：{account.pending_email}</p>
-                    ) : null}
-                    {emailUnavailable ? (
-                      <p className="m-0 mt-0.5 text-[12px] leading-[1.6] text-slate-400">
-                        当前部署未配置邮件发信服务，暂不支持绑定或更换邮箱。
-                      </p>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setEmailOpen(true)}
-                    disabled={emailUnavailable}
-                    title={emailUnavailable ? "当前部署未配置邮件发信服务" : undefined}
-                    className={cn(BTN_SECONDARY, "h-8 shrink-0 px-3 text-[12.5px]")}
-                  >
-                    {account.email ? "更换" : "绑定邮箱"}
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between gap-4 pt-4">
-                  <div className="min-w-0">
-                    <div className="text-[12.5px] text-slate-500">登录密码</div>
-                    <p className="m-0 mt-0.5 text-[13.5px] font-medium text-slate-900">
-                      {account.password_change_available ? "已设置" : oidc ? "由组织身份服务管理" : "本部署未设置登录密码"}
-                    </p>
-                    <p className="m-0 mt-0.5 text-[12px] leading-[1.6] text-slate-400">
-                      {account.password_change_available
-                        ? "可在此修改登录密码。"
-                        : oidc ? "请在组织身份服务中修改密码。" : "当前部署使用受控本机身份，没有独立的登录密码。"}
-                    </p>
-                  </div>
-                  {/* 后端未开放改密时不放一个点了必被拒的按钮。 */}
-                  {account.password_change_available ? (
+                {/* 只有后端明确说「本机密码可改」才渲染整行；托管或未配置密码时不给占位解释。 */}
+                {account.password_change_mode === "local" ? (
+                  <div className="flex items-center justify-between gap-4 py-4">
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] text-slate-500">登录密码</div>
+                      <p className="m-0 mt-0.5 text-[13.5px] font-medium text-slate-900">已设置</p>
+                      <p className="m-0 mt-0.5 text-[12px] leading-[1.6] text-slate-400">可在此修改登录密码。</p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setPasswordOpen(true)}
@@ -1315,8 +1161,8 @@ function AccountSettingsPanel() {
                     >
                       修改密码
                     </button>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
               </div>
             </>
           )}
@@ -1427,18 +1273,6 @@ function AccountSettingsPanel() {
             setAccount(next);
             setAccountActionError(null);
             setAccountNotice(notice);
-          }}
-        />
-      ) : null}
-      {emailOpen && account ? (
-        <EmailDialog
-          account={account}
-          onClose={() => setEmailOpen(false)}
-          onUnavailable={() => { setEmailRefused(true); setEmailOpen(false); }}
-          onUpdated={(next, notice) => {
-            setAccount(next);
-            setAccountActionError(null);
-            setAccountNotice(notice || null);
           }}
         />
       ) : null}

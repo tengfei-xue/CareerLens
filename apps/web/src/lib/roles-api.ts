@@ -347,6 +347,9 @@ export type PreparationMemoryCopy = MemoryReference & ProfileFact;
 export type PreparationPlanReceipt = {
   id: string;
   created_at: string;
+  /* 6bdeb313–521f198a 之间写出的历史草案把岗位要求数组误存进了 snapshot.focus；
+     读到这种旧草案时置为 true，前端会按未保存草案重新生成，而不是复用坏快照。 */
+  legacy_focus?: true;
   snapshot: {
     schema_version: "interview-preparation-plan-v1" | "interview-preparation-plan-v2";
     decisions_sha256?: string;
@@ -363,12 +366,7 @@ export type PreparationPlanReceipt = {
     followup_task_id?: string;
     followup_answers?: Array<{ line: number; answer: string }>;
     followup_questions?: Array<{ line: number; prompt: string }>;
-    /**
-     * Deliberately untyped: the backend overwrites its `focus` parameter with
-     * the role requirement list, so this field can hold an array. Read it with
-     * `savedPreparationFocus` instead of trusting it to be text.
-     */
-    focus?: unknown;
+    focus?: string;
     interview_date?: string;
     generation: { kind: "deterministic_saved_text_comparison"; external_processing: false; interpretation: "not_mentioned_means_unknown" };
   };
@@ -492,8 +490,12 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
         (item.excerpt === null || typeof item.excerpt === "string" &&
           [...item.excerpt].length <= 1000 && item.excerpt.includes(item.statement));
     }))) throw new Error("我的经历版本无法识别");
-  if (snapshot.focus !== undefined &&
-      (typeof snapshot.focus === "string" && !nonempty(snapshot.focus, 1000))) {
+  /* 6bdeb313 到 521f198a 之间线上写出的历史草案把岗位要求数组误存进了 focus。
+     这些旧草案按「没有填写重点」处理，保证仍可打开并重新保存。 */
+  if (snapshot.focus !== undefined && typeof snapshot.focus !== "string") {
+    delete snapshot.focus;
+    data.legacy_focus = true;
+  } else if (snapshot.focus !== undefined && !nonempty(snapshot.focus, 1000)) {
     throw new Error("准备重点格式无法识别");
   }
   if (snapshot.interview_date !== undefined &&
@@ -501,19 +503,6 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
     throw new Error("面试时间格式无法识别");
   }
   return data as unknown as PreparationPlanReceipt;
-}
-
-/**
- * The focus text the server actually kept, or null when it kept none.
- *
- * The backend currently overwrites its `focus` parameter with the role
- * requirement list, so a receipt can carry an array in this field. Reading it
- * as text here keeps every other part of the receipt usable instead of failing
- * the whole draft.
- */
-export function savedPreparationFocus(receipt: PreparationPlanReceipt): string | null {
-  const focus: unknown = receipt.snapshot.focus;
-  return typeof focus === "string" ? focus : null;
 }
 
 export async function createPreparationPlan(input: CreatePreparationPlanInput): Promise<PreparationPlanReceipt> {
@@ -533,6 +522,9 @@ export async function createPreparationPlan(input: CreatePreparationPlanInput): 
   }
   if ((snapshot.interview_date ?? null) !== (input.interview_date || null)) {
     throw new PreparationPlanError("准备服务没有保存这次填写的面试时间，请先清除再生成方案。");
+  }
+  if ((snapshot.focus ?? null) !== (input.focus ?? null)) {
+    throw new PreparationPlanError("准备服务没有保存这次填写的准备重点，请重试。");
   }
   return result;
 }

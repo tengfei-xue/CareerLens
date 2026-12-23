@@ -51,6 +51,8 @@ export default function ExperienceFollowups({ taskId, report }: { taskId: string
         ...(context.decisions_sha256 ? { decisions_sha256: context.decisions_sha256 } : {}),
         deliverables: original.snapshot.deliverables,
         time_budget_seconds: original.snapshot.time_budget_seconds,
+        ...(original.snapshot.focus ? { focus: original.snapshot.focus } : {}),
+        ...(original.snapshot.interview_date ? { interview_date: original.snapshot.interview_date } : {}),
         followup_task_id: taskId, followup_answers: selected,
       };
       const key = JSON.stringify(request);

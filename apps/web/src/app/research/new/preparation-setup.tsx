@@ -21,7 +21,7 @@ import {
 import { ApiError, convertPreparationPlan } from "../../../lib/research-api";
 import {
   createPreparationPlan, fetchPreparationDrafts, fetchPreparationPlan, fetchRolePreparationContext, fetchRoles,
-  preparationMemoryReferences, PreparationPlanError, RoleApiError, savedPreparationFocus,
+  preparationMemoryReferences, PreparationPlanError, RoleApiError,
   type CreatePreparationPlanInput, type PreparationDraftSummary,
   type PreparationPlanReceipt, type RolePreparationContext, type RoleRecord,
 } from "../../../lib/roles-api";
@@ -107,18 +107,35 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
       setRoles(activeRoles);
       setDrafts(draftList);
       let saved: PreparationPlanReceipt | null = null;
-      if (draftId && !newDraft) saved = await fetchPreparationPlan(draftId);
-      const selectedId = saved?.snapshot.role.id ?? roleId ?? (activeRoles.length === 1 ? activeRoles[0]!.id : null);
-      if (roleId && saved && saved.snapshot.role.id !== roleId) throw new Error("草案岗位不一致");
+      let legacy: PreparationPlanReceipt | null = null;
+      if (draftId && !newDraft) {
+        const draft = await fetchPreparationPlan(draftId);
+        if (draft.legacy_focus) legacy = draft;
+        else saved = draft;
+      }
+      const loaded = saved ?? legacy;
+      const selectedId = loaded?.snapshot.role.id ?? roleId ?? (activeRoles.length === 1 ? activeRoles[0]!.id : null);
+      if (roleId && loaded && loaded.snapshot.role.id !== roleId) throw new Error("草案岗位不一致");
       if (!mounted.current) return;
       setReceipt(saved);
       if (saved) {
         setSettings({ deliverables: saved.snapshot.deliverables, timeBudgetSeconds: saved.snapshot.time_budget_seconds });
         setMemory(preparationMemoryReferences(saved.snapshot.memory_selection));
         setPreset("all");
-        setNotes(savedPreparationFocus(saved) ?? "");
+        setNotes(saved.snapshot.focus ?? "");
         setInterviewDate(saved.snapshot.interview_date ?? "");
         setDateOpen(Boolean(saved.snapshot.interview_date));
+      } else if (legacy) {
+        /* 历史草案的 focus 是误存的岗位要求数组，已丢失用户输入，不能原样复用；
+           其余字段仍可信，保留后在下次保存时生成一份干净的草案。 */
+        setSettings({ deliverables: legacy.snapshot.deliverables, timeBudgetSeconds: legacy.snapshot.time_budget_seconds });
+        setMemory(preparationMemoryReferences(legacy.snapshot.memory_selection));
+        identity.current = null;
+        setPreset("all");
+        setNotes("");
+        setInterviewDate(legacy.snapshot.interview_date ?? "");
+        setDateOpen(Boolean(legacy.snapshot.interview_date));
+        showToast("这份历史草案的准备重点未能保存，请重新填写后再次保存。");
       } else {
         const local = selectedId ? readSetupDraft(selectedId) : null;
         if (local && !newDraft) {
@@ -132,7 +149,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
         }
         if (newDraft) clearSetupDraft();
       }
-      if (!saved) {
+      if (!saved && !legacy) {
         setNotes("");
         setInterviewDate("");
         setDateOpen(false);
@@ -157,7 +174,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
     } finally {
       if (mounted.current) setLoading(false);
     }
-  }, [draftId, newDraft, roleId]);
+  }, [draftId, newDraft, roleId, showToast]);
 
   useEffect(() => {
     mounted.current = true;
@@ -189,7 +206,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
   ));
   const unmetCount = context?.comparison.summary.not_mentioned_count ??
     receipt?.snapshot.preparation_focus.filter((item) => item.status === "not_mentioned").length ?? null;
-  const latestDraft = drafts.find((item) => item.id !== receipt?.id) ?? null;
+  const latestDraft = drafts.find((item) => item.id !== receipt?.id && item.id !== draftId) ?? null;
   const latestDraftRole = latestDraft ? roles.find((item) => item.title === latestDraft.role_title) : null;
   const visibleRoles = filterPreparationRoles(roles, roleQuery);
   const disabled = loading || busyAction !== null || !role || !context || profileMissing || stale;
@@ -238,9 +255,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
     if (mounted.current) {
       setReceipt(saved);
       setSettings({ deliverables: saved.snapshot.deliverables, timeBudgetSeconds: saved.snapshot.time_budget_seconds });
-      // Keep what the user typed when the receipt carries no readable focus text.
-      const keptFocus = savedPreparationFocus(saved);
-      if (keptFocus !== null) setNotes(keptFocus);
+      if (saved.snapshot.focus !== undefined) setNotes(saved.snapshot.focus);
       setInterviewDate(saved.snapshot.interview_date ?? "");
       setDateOpen(Boolean(saved.snapshot.interview_date));
       if (action === "draft") {

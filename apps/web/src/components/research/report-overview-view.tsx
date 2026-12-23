@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
-import { ACTION_KIND_LABELS, actionRows, focusItems, reportSummary } from "../../lib/report-focus";
+import { ACTION_KIND_LABELS, actionRows, focusItems } from "../../lib/report-focus";
 import type { PreparationOutputKind } from "../../lib/preparation-report";
 import type { ResearchReport } from "../../lib/research-api";
 
@@ -38,7 +39,10 @@ export default function ReportOverviewView({
   const [page, setPage] = useState(0);
   const [openRow, setOpenRow] = useState<string | null>(null);
   if (!preparation) return null;
-  const summary = report.overview;
+  const overview = report.overview;
+  const regenerateHref = report.role_id
+    ? `/research/new?roleId=${encodeURIComponent(report.role_id)}&new=1`
+    : "/research/new";
   const rows = actionRows(preparation);
   const items = focusItems(preparation);
   const orderedRows = [...rows].sort((left, right) => {
@@ -57,17 +61,37 @@ export default function ReportOverviewView({
       <section className={cn(SURFACE_CARD, "min-w-0 space-y-6 self-start p-6 lg:col-span-7")} aria-labelledby="overview-verdict-label">
         <div className="space-y-2">
           <div id="overview-verdict-label" className="text-[12px] font-medium text-[#94a3b8]">整体判断</div>
-          <h2 className="m-0 text-[18px] leading-[1.4] font-semibold tracking-[-0.015em] text-[#0f172a]">
-            {summary?.verdict ?? `${focusItems(preparation).length} 项岗位要求`}
-          </h2>
-          <p className="m-0 text-[14px] leading-[1.7] text-[#475569]">
-            {reportSummary(summary?.summary)}
-          </p>
+          {overview ? (
+            <>
+              <h2 className="m-0 text-[18px] leading-[1.4] font-semibold tracking-[-0.015em] text-[#0f172a]">{overview.verdict}</h2>
+              <p className="m-0 text-[14px] leading-[1.7] text-[#475569]">{overview.summary}</p>
+            </>
+          ) : (
+            <div className="space-y-2">
+              <h2 className="m-0 text-[18px] leading-[1.4] font-semibold tracking-[-0.015em] text-[#0f172a]">这份报告还没有结构化整体判断</h2>
+              <p className="m-0 text-[14px] leading-[1.7] text-[#475569]">按当前标准重新生成后，这里会给出面试官视角的一句话判断和两行准备摘要。</p>
+              <Link href={regenerateHref} className="inline-flex items-center gap-1 text-[13px] font-medium text-[#0066ff] hover:underline">
+                重新生成报告<ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-5 border-t border-slate-900/[0.06] pt-5 md:grid-cols-2">
-          <RequirementColumn title="你的优势" tone="ready" items={summary?.strengths ?? []} empty="这份报告里还没有能直接支撑的经历。" defaultVisible={3} />
-          <RequirementColumn title="需要多准备" tone="gap" items={summary?.risks ?? []} empty="每条要求都能在背景里找到对应经历。" defaultVisible={3} />
+          <RequirementColumn
+            title="你的优势"
+            tone="ready"
+            items={overview?.strengths ?? []}
+            empty={overview ? "本次报告没有列出额外优势。" : "结构化概览生成后显示在这里。"}
+            defaultVisible={3}
+          />
+          <RequirementColumn
+            title="需要多准备"
+            tone="gap"
+            items={overview?.risks ?? []}
+            empty={overview ? "本次报告没有列出额外短板。" : "结构化概览生成后显示在这里。"}
+            defaultVisible={3}
+          />
         </div>
 
         <div className="border-t border-slate-900/[0.06] pt-4">

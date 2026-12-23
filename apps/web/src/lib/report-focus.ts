@@ -1,10 +1,14 @@
-import type { PreparationOutputKind, PreparationReport, PreparationReportItem } from "./preparation-report.ts";
+import type {
+  PreparationOutputKind,
+  PreparationReport,
+  PreparationReportItem,
+} from "./preparation-report.ts";
 
-/* 报告详情页把「岗位要求」当作考点来读。接口只给每条要求下的行动文本，
-   追问与接话要点都从这些真实文本里拆出来，不新增任何后端没有的内容。 */
+/* 新版报告把岗位要求聚合为 4–8 个知识点，追问、回答思路与得分点都由模型给出；
+   旧报告缺少这些字段时只展示原始要求与行动文本，不再用正则或模板补字段。 */
 
-export type Followup = { id: string; question: string; criteria: string | null };
-export type AdviceGroup = { kind: PreparationOutputKind; actions: string[] };
+export type Followup = { id: string; question: string; criteria: string | null; outline: string[] };
+export type AdviceGroup = { kind: PreparationOutputKind | "focus"; actions: string[] };
 export type BackgroundTone = "ready" | "gap";
 export type FocusItem = {
   line: number;
@@ -14,7 +18,6 @@ export type FocusItem = {
   backgroundStatus: PreparationReportItem["background_status"];
   answerStatus?: PreparationReportItem["answer_status"];
   relatedBackground: { id: string; title: string }[];
-  /* 后端给的回答思路，按要求整体给一条；没有就不渲染。 */
   answerOutline: string[];
   advice: AdviceGroup[];
   followups: Followup[];
@@ -29,37 +32,39 @@ export function backgroundTone(item: Pick<FocusItem, "answerStatus" | "backgroun
   return item.backgroundStatus === "related_background" ? "ready" : "gap";
 }
 
-/* 行动文本里的提问前缀。后端按模型输出原样落库，不同批次叫法不一：
-   练习题／演练题／演练问题／排练题／彩排问题／自问／自问自答／经历追问／rehearsal问题。
-   只要命中这一组就按「会被问什么」处理。 */
-const QUESTION_PREFIX =
-  /^(?:练习题|练习|演练问题|演练题|演练|排练题|彩排问题|rehearsal\s*问题|自问自答|自问|经历追问)\s*[：:]\s*/i;
-/* 答到位的要求也有多种写法：完成检查／完成标准／完成标准总检／完成标志／检验／检查方式。
-   「完成检查是能…」这种没有冒号的写法同样要认。 */
-const CRITERIA_SPLIT =
-  /(?:[；;，,。]\s*)?(?:完成标准总检|完成检查|完成标准|完成标志|检验|检查方式|检查结果)\s*(?:是|[：:])\s*/;
-
-/* 拆出「会被问什么」和「怎么接才算答到位」。
-   只认两种形态：带提问前缀的，或整句以问号结尾的。普通建议句一律不当追问，
-   免得把「整理回答提纲」这类待办错标成面试官会问的问题。 */
-export function parseFollowup(action: string): { question: string; criteria: string | null } | null {
-  const text = action.trim();
-  if (!text) return null;
-  const prefixed = QUESTION_PREFIX.test(text);
-  const body = prefixed ? text.replace(QUESTION_PREFIX, "") : text;
-  const parts = body.split(CRITERIA_SPLIT);
-  const question = (parts[0] ?? "").trim();
-  const criteria = parts.length > 1 ? parts.slice(1).join("；").trim() : "";
-  if (!question) return null;
-  /* 「完成检查：…」整句只有标准没有问题，它是建议不是追问。 */
-  if (!prefixed && !criteria && !/[?？]$/.test(question)) return null;
-  return { question, criteria: criteria || null };
-}
-
-/* 同一岗位要求在不同产出物里各有一组行动；按要求合并，行动按产出物分组。 */
+/* 新版优先读取模型聚合出的知识点；旧报告回退到逐条岗位要求的原始文本。 */
 export function focusItems(preparation: PreparationReport): FocusItem[] {
+  if (preparation.focus_points?.length) {
+    const requirementByLine = new Map<number, string>();
+    for (const section of preparation.sections) {
+      for (const item of section.items) {
+        if (!requirementByLine.has(item.requirement_line)) {
+          requirementByLine.set(item.requirement_line, item.requirement);
+        }
+      }
+    }
+    return preparation.focus_points.map((point, index) => ({
+      line: index + 1,
+      requirement: point.requirement_lines
+        .map((line) => requirementByLine.get(line))
+        .filter((value): value is string => Boolean(value))
+        .join("\n") || point.short_title,
+      shortTitle: point.short_title,
+      category: point.category,
+      answerOutline: [],
+      backgroundStatus: point.background_status,
+      relatedBackground: point.related_background,
+      advice: [{ kind: "focus", actions: point.action_steps }],
+      followups: point.follow_ups.map((followUp, position) => ({
+        id: `${point.key}:${position}`,
+        question: followUp.question,
+        criteria: followUp.rubric,
+        outline: followUp.answer_outline,
+      })),
+      citationIds: point.citation_ids,
+    }));
+  }
   const items = new Map<number, FocusItem>();
-  const followupIds = new Set<string>();
   for (const section of preparation.sections) {
     for (const item of section.items) {
       let entry = items.get(item.requirement_line);
@@ -85,50 +90,16 @@ export function focusItems(preparation: PreparationReport): FocusItem[] {
       if (!entry.answerOutline.length && item.answer_outline?.length) {
         entry.answerOutline = item.answer_outline;
       }
-      const plain: string[] = [];
-      for (const [index, action] of item.actions.entries()) {
-        const followup = parseFollowup(action);
-        if (followup) {
-          const id = `${section.kind}:${item.requirement_line}:${index}`;
-          if (followupIds.has(id)) continue;
-          followupIds.add(id);
-          entry.followups.push({
-            id,
-            question: followup.question,
-            criteria: followup.criteria,
-          });
-        } else {
-          plain.push(action);
-        }
-      }
-      if (plain.length) entry.advice.push({ kind: section.kind, actions: plain });
+      entry.advice.push({ kind: section.kind, actions: item.actions });
       entry.citationIds = [...new Set([...entry.citationIds, ...item.citation_ids])];
     }
   }
   return [...items.values()].sort((a, b) => a.line - b.line);
 }
 
-/* 左栏短标题：后端给了 short_title 就直接用；没给时在展示层取核心短语，
-   完整原文留在右侧详情与 title 提示里。 */
-const CLAUSE_BREAK = /[。！？；;，,、：:\n]/;
-export const SHORT_TITLE_MAX = 18;
-
-export function summarizeRequirement(text: string, max = SHORT_TITLE_MAX): string {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (!clean) return "";
-  const clause = clean.split(CLAUSE_BREAK).map((part) => part.trim()).find((part) => part.length > 0) ?? clean;
-  if (clause.length <= max) return clause;
-  let cut = clause.slice(0, max);
-  /* 不要把英文单词从中间切开。 */
-  if (/[A-Za-z0-9]/.test(cut.at(-1) ?? "") && /[A-Za-z0-9]/.test(clause.charAt(max))) {
-    const space = cut.lastIndexOf(" ");
-    if (space >= Math.floor(max / 2)) cut = cut.slice(0, space);
-  }
-  return `${cut.trim()}…`;
-}
-
+/* 左栏短标题只用模型给的 short_title；旧报告回退到干净的原始要求文本。 */
 export function focusShortTitle(item: Pick<FocusItem, "shortTitle" | "requirement">): string {
-  return item.shortTitle?.trim() || summarizeRequirement(item.requirement);
+  return item.shortTitle?.trim() || item.requirement.replace(/\s+/g, " ").trim();
 }
 
 export type OverviewSummary = {
@@ -172,6 +143,7 @@ export type ActionRow = {
   line: number;
   scheduleTitle: string;
   title: string;
+  requirement: string;
   instructions: string;
   actionCount: number;
 };
@@ -184,7 +156,8 @@ export function actionRows(preparation: PreparationReport): ActionRow[] {
     kind: section.kind,
     line: item.requirement_line,
     scheduleTitle: `${SCHEDULE_LABELS[section.kind]} · ${item.requirement}`.slice(0, 240),
-    title: item.requirement,
+    title: item.short_title ?? item.requirement,
+    requirement: item.requirement,
     instructions: item.actions.join("\n"),
     actionCount: item.actions.length,
   })));
@@ -223,7 +196,7 @@ export async function importedActionIds(
   const keyed = new Map<string, string>();
   if (roleId) {
     for (const row of rows) {
-      const encoded = new TextEncoder().encode(JSON.stringify({ requirement: row.title }));
+      const encoded = new TextEncoder().encode(JSON.stringify({ requirement: row.requirement }));
       const digest = await crypto.subtle.digest("SHA-256", encoded);
       const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
       const match = items.find((item) => item.focus?.role_id === roleId
@@ -264,12 +237,6 @@ export function splitAdvice(action: string): { head: string; rest: string } {
   const head = text.slice(0, cut + 1);
   const rest = text.slice(cut + 1).trim();
   return rest ? { head, rest } : { head: text, rest: "" };
-}
-
-export function reportSummary(summary: string | undefined): string {
-  if (!summary) return "已按岗位原文逐条对照个人背景。";
-  const short = summary.replace(/，未做能力测评.*$/, "");
-  return /[。！？]$/.test(short) ? short : `${short}。`;
 }
 
 /* 全列统一 YYYY-MM-DD HH:mm，与准备记录、我的报告保持同一种写法。 */

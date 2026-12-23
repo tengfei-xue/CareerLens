@@ -21,11 +21,7 @@ from cr_core.research.preparation_context import (
     load_preparation_context,
     preparation_body,
 )
-from cr_core.research.preparation_report import (
-    PreparationReport,
-    fill_missing_labels,
-    short_title_for,
-)
+from cr_core.research.preparation_report import PreparationReport
 from cr_core.research.tasks import FencedRunError, ResearchTaskError, RunLease
 from cr_core.research.user_questions import questions_for_focus
 from cr_core.sources.publication import SnapshotObjects
@@ -438,11 +434,7 @@ def load_task_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) 
 def _with_task_context(
     engine: Engine, identity: WorkspaceContext, task_id: UUID, report: dict
 ) -> dict:
-    """Attach task metadata, revision history and a deterministic overview.
-
-    The overview is derived only from the saved preparation items; it never
-    invents a judgement beyond counting requirements with related background.
-    """
+    """Attach task metadata, revision history and a stored model overview."""
     with workspace_session(engine, identity, read_only=True) as session:
         task = (
             session.execute(
@@ -476,68 +468,11 @@ def _with_task_context(
             .mappings()
             .all()
         )
-    preparation = report.get("body_json", {}).get("preparation") or {}
-    sections = preparation.get("sections") or []
-    items = [item for section in sections for item in section.get("items", [])]
-    if sections:
-        # Every section covers the same requirement lines; count once.
-        items = sections[0].get("items", []) or []
-    related = [item for item in items if item.get("background_status") == "related_background"]
-    pending = [item for item in items if item.get("background_status") != "related_background"]
-    unknowns = report.get("body_json", {}).get("unknowns") or []
-
-    # Legacy bodies persisted before the structured labels existed carry no
-    # short_title / category / answer_outline. Derive them on read so the
-    # detail page shows the same structured fields without regenerating the
-    # report. New bodies already carry the labels and are left untouched.
-    if preparation and isinstance(preparation.get("sections"), list):
-        report = dict(report)
-        body = dict(report.get("body_json") or {})
-        filled_preparation = dict(preparation)
-        filled_sections = []
-        for section in preparation["sections"]:
-            if not isinstance(section, dict) or not isinstance(section.get("items"), list):
-                filled_sections.append(section)
-                continue
-            filled_section = dict(section)
-            filled_section["items"] = [
-                fill_missing_labels(item, section.get("kind", ""))
-                for item in section["items"]
-                if isinstance(item, dict)
-            ]
-            filled_sections.append(filled_section)
-        filled_preparation["sections"] = filled_sections
-        body["preparation"] = filled_preparation
-        report["body_json"] = body
-
-    def point(item: dict) -> str:
-        # A label stored with the report is used first; older bodies are labelled
-        # the same way instead of falling back to the raw requirement text.
-        return (
-            item.get("short_title")
-            or short_title_for(item.get("requirement", ""))
-            or item.get("requirement")
-            or "此项要求"
-        )
-
-    overview = {
-        "verdict": (
-            f"{len(items)} 项要求里 {len(related)} 项有对应经历"
-            if items
-            else "本次报告没有可对照的岗位要求"
-        ),
-        "summary": (
-            f"已按岗位原文逐条对照个人背景，共 {len(items)} 项要求，"
-            f"其中 {len(related)} 项在背景里找到对应经历。未做能力测评；"
-            "「未提到」不代表不会，需结合具体经历判断。"
-            if items
-            else (unknowns[0] if unknowns else "本次报告没有可对照的岗位要求。")
-        ),
-        "strengths": [f"「{point(item)}」有对应经历" for item in related],
-        "risks": [f"「{point(item)}」需要补充准备" for item in pending],
-        "requirement_count": len(items),
-        "related_count": len(related),
-    }
+    preparation = (report.get("body_json") or {}).get("preparation") or {}
+    stored_overview = preparation.get("overview")
+    # Older reports carry no model-authored overview. Never rebuild one from
+    # requirement counts or JD text; the detail page asks for regeneration.
+    overview = stored_overview if isinstance(stored_overview, dict) else None
     return {
         **report,
         "task": (

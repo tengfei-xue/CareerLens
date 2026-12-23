@@ -18,13 +18,13 @@ const FOCUS_RING =
 function FollowupList({ item }: { item: FocusItem }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!item.followups.length) return null;
-  const outline = item.answerOutline;
+  const hasOutline = item.followups.some((followup) => followup.outline.length > 0);
   return (
     <div className="space-y-2">
       <div className="flex items-baseline gap-2">
         <h3 className="m-0 text-[12px] font-semibold text-[#475569]">常见追问</h3>
         <span className="text-[12px] text-[#94a3b8]">
-          {item.followups.length} 条 · {outline.length ? "点开看回答思路" : "点开看得分点"}
+          {item.followups.length} 条 · {hasOutline ? "点开看回答思路" : "点开看得分点"}
         </span>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -49,11 +49,11 @@ function FollowupList({ item }: { item: FocusItem }) {
               </button>
               {expanded ? (
                 <div className="px-3 pb-3 pl-8">
-                  {outline.length ? (
+                  {followup.outline.length ? (
                     <div className="space-y-1.5">
                       <p className="m-0 text-[12px] font-medium text-[#64748b]">回答思路</p>
                       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                        {outline.map((point, index) => (
+                        {followup.outline.map((point, index) => (
                           <li key={index} className="flex gap-2 text-[13px] leading-[1.65] text-[#475569] [overflow-wrap:anywhere]">
                             <span className="mt-px shrink-0 text-[11px] leading-[1.9] tabular-nums text-[#94a3b8]" aria-hidden="true">{index + 1}.</span>
                             <span className="min-w-0">{point}</span>
@@ -101,14 +101,19 @@ function FocusDetail({
             {item.category ? <><span aria-hidden="true">·</span><span className="font-medium">{item.category}</span></> : null}
           </div>
           <h2 className="m-0 text-[18px] leading-[1.45] font-semibold tracking-[-0.015em] text-[#0f172a]">
-            {item.requirement}
+            {focusShortTitle(item)}
           </h2>
+          {item.shortTitle ? (
+            <p className="m-0 text-[12.5px] leading-[1.65] whitespace-pre-line text-[#64748b]">
+              对应岗位要求：{item.requirement}
+            </p>
+          ) : null}
         </div>
 
         {item.advice.map((group) => (
           <div key={group.kind} className="space-y-2">
             <h3 className="m-0 text-[12px] font-semibold text-[#475569]">
-              {group.kind === "gap_report" ? "差距自查要点" : group.kind === "interview_checklist" ? "面试练习要点" : "练习要点"}
+              {group.kind === "gap_report" ? "差距自查要点" : group.kind === "interview_checklist" ? "面试练习要点" : group.kind === "focus" ? "练习要点" : "练习要点"}
             </h3>
             <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
               {group.actions.map((action, index) => {

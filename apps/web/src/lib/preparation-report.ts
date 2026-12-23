@@ -6,9 +6,8 @@ export const preparationOutputLabels: Record<PreparationOutputKind, string> = {
 };
 export type PreparationReportItem = {
   requirement_line: number; requirement: string;
-  /* 后端补齐后优先使用；未返回时前端用展示层摘要兜底。 */
+  /* 模型给出的考点标签；旧报告没有就按原始要求展示。 */
   short_title?: string | null; category?: string | null;
-  /* 后端补齐：这条要求下追问的回答思路，最多 3 条；只有准备清单会给。 */
   answer_outline?: string[];
   background_status: "related_background" | "not_mentioned";
   related_background: { id: string; title: string }[];
@@ -16,12 +15,36 @@ export type PreparationReportItem = {
   actions: string[]; citation_ids: string[];
   material_status: "keyword_related" | "model_referenced" | "not_found";
 };
+export type PreparationOverview = {
+  verdict: string; summary: string; strengths: string[]; risks: string[];
+};
+export type PreparationFollowUp = {
+  question: string; answer_outline: string[]; rubric: string;
+};
+export type PreparationFocusPoint = {
+  key: string; category: string; short_title: string;
+  requirement_lines: number[];
+  background_status: "related_background" | "not_mentioned";
+  related_background: { id: string; title: string }[];
+  action_steps: string[];
+  follow_ups: PreparationFollowUp[];
+  citation_ids: string[];
+  material_status: "keyword_related" | "model_referenced" | "not_found";
+};
+export type SuggestedAction = {
+  focus_key: string; title: string;
+  kind: "gap_check" | "interview_practice";
+  estimated_minutes: 15 | 20 | 30;
+};
 export type PreparationReport = {
   schema_version: "interview-preparation-report-v1";
   method: "local-requirement-outline-v1" | "model-requirement-actions-v1";
   draft_id: string; draft_digest: string;
   sections: { kind: PreparationOutputKind; items: PreparationReportItem[] }[];
   limitations: string[];
+  overview?: PreparationOverview;
+  focus_points?: PreparationFocusPoint[];
+  suggested_actions?: SuggestedAction[];
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -95,6 +118,97 @@ export function parsePreparationReport(value: unknown, verifiedChunks: ReadonlyS
     expectedLines = signature;
     return { kind: section.kind as PreparationOutputKind, items };
   });
+  const optionalOverview = (value: unknown): PreparationOverview | undefined => {
+    if (value === undefined || value === null) return undefined;
+    const overview = record(value);
+    if (!text(overview.verdict) || !text(overview.summary) ||
+        !texts(overview.strengths) || !texts(overview.risks) ||
+        overview.strengths.length > 4 || overview.risks.length > 4) {
+      throw new Error("Invalid preparation overview");
+    }
+    return { verdict: overview.verdict, summary: overview.summary, strengths: overview.strengths, risks: overview.risks };
+  };
+  const citations = (value: unknown): string[] => {
+    if (!texts(value) || new Set(value).size !== value.length ||
+        !value.every((id) => uuid.test(id) && verifiedChunks.has(id))) {
+      throw new Error("Invalid preparation citations");
+    }
+    return value;
+  };
+  const optionalFocusPoints = (value: unknown): PreparationFocusPoint[] | undefined => {
+    if (value === undefined || value === null) return undefined;
+    if (!Array.isArray(value) || value.length > 8) throw new Error("Invalid preparation focus points");
+    const points = value.map((rawPoint): PreparationFocusPoint => {
+      const point = record(rawPoint);
+      if (!text(point.key) || !text(point.category) || !text(point.short_title) ||
+          !Array.isArray(point.requirement_lines) || !point.requirement_lines.length ||
+          !point.requirement_lines.every((line) => Number.isSafeInteger(line) && (line as number) > 0) ||
+          !["related_background", "not_mentioned"].includes(String(point.background_status)) ||
+          !Array.isArray(point.related_background) || !texts(point.action_steps) || !point.action_steps.length ||
+          !Array.isArray(point.follow_ups) || !point.follow_ups.length ||
+          !["keyword_related", "model_referenced", "not_found"].includes(String(point.material_status))) {
+        throw new Error("Invalid preparation focus point");
+      }
+      const related = point.related_background.map((rawLink) => {
+        const link = record(rawLink);
+        if (!text(link.id) || !text(link.title)) throw new Error("Invalid background link");
+        return { id: link.id, title: link.title };
+      });
+      const focusCitations = point.citation_ids === undefined ? [] : citations(point.citation_ids);
+      if ((focusCitations.length > 0) !== (point.material_status !== "not_found") ||
+          (related.length > 0) !== (point.background_status === "related_background")) {
+        throw new Error("Inconsistent preparation focus point");
+      }
+      const followUps = point.follow_ups.map((rawFollowUp): PreparationFollowUp => {
+        const followUp = record(rawFollowUp);
+        if (!text(followUp.question) || !texts(followUp.answer_outline) || !followUp.answer_outline.length ||
+            followUp.answer_outline.length > 3 || !text(followUp.rubric)) {
+          throw new Error("Invalid preparation follow up");
+        }
+        return { question: followUp.question, answer_outline: followUp.answer_outline, rubric: followUp.rubric };
+      });
+      return {
+        key: point.key, category: point.category, short_title: point.short_title,
+        requirement_lines: point.requirement_lines as number[],
+        background_status: point.background_status as PreparationFocusPoint["background_status"],
+        related_background: related, action_steps: point.action_steps, follow_ups: followUps,
+        citation_ids: focusCitations,
+        material_status: point.material_status as PreparationFocusPoint["material_status"],
+      };
+    });
+    if (new Set(points.map((point) => point.key)).size !== points.length) {
+      throw new Error("Duplicate preparation focus point keys");
+    }
+    return points;
+  };
+  const optionalSuggestedActions = (value: unknown, focusPoints: PreparationFocusPoint[] | undefined) => {
+    if (value === undefined || value === null) return undefined;
+    if (!Array.isArray(value) || value.length > 12) throw new Error("Invalid suggested actions");
+    const keys = new Set(focusPoints?.map((point) => point.key) ?? []);
+    const titles = new Set<string>();
+    const actions = value.map((rawAction): SuggestedAction => {
+      const action = record(rawAction);
+      if (!text(action.focus_key) || !keys.has(action.focus_key) || !text(action.title) ||
+          !["gap_check", "interview_practice"].includes(String(action.kind)) ||
+          ![15, 20, 30].includes(action.estimated_minutes as number) ||
+          titles.has(action.title.trim())) {
+        throw new Error("Invalid suggested action");
+      }
+      titles.add(action.title.trim());
+      return {
+        focus_key: action.focus_key, title: action.title,
+        kind: action.kind as SuggestedAction["kind"],
+        estimated_minutes: action.estimated_minutes as SuggestedAction["estimated_minutes"],
+      };
+    });
+    return actions;
+  };
+  const overview = optionalOverview(data.overview);
+  const focusPoints = optionalFocusPoints(data.focus_points);
+  const suggestedActions = optionalSuggestedActions(data.suggested_actions, focusPoints);
   return { schema_version: data.schema_version, method: data.method, draft_id: data.draft_id,
-    draft_digest: data.draft_digest, sections, limitations: data.limitations };
+    draft_digest: data.draft_digest, sections, limitations: data.limitations,
+    ...(overview ? { overview } : {}),
+    ...(focusPoints?.length ? { focus_points: focusPoints } : {}),
+    ...(suggestedActions?.length ? { suggested_actions: suggestedActions } : {}) };
 }

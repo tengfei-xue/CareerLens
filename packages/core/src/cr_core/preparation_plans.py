@@ -130,7 +130,12 @@ def _snapshot(
             "role_requirement": item["text"],
             "status": item["status"],
             "related_background": [
-                {"id": entry["id"], "title": entry["title"]} for entry in item["profile_entries"]
+                {
+                    "id": entry["id"],
+                    "title": entry["title"],
+                    **({"excerpt": entry["excerpt"]} if entry.get("excerpt") else {}),
+                }
+                for entry in item["profile_entries"]
             ],
         }
         for item in comparison["requirements"]

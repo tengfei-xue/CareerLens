@@ -18,6 +18,9 @@ DeliverableKind = Literal["gap_report", "skill_recommendations", "interview_chec
 class BackgroundLink(Contract):
     id: str = Field(min_length=1)
     title: str = Field(min_length=1)
+    excerpt: str | None = Field(
+        default=None, max_length=160, exclude_if=lambda value: value is None
+    )
 
 
 class PreparationFocus(Contract):
@@ -91,6 +94,49 @@ class PreparationSection(Contract):
     items: list[PreparationItem] = Field(min_length=1)
 
 
+class PreparationOverview(Contract):
+    verdict: str = Field(min_length=1, max_length=80)
+    summary: str = Field(min_length=1, max_length=240)
+    strengths: list[str] = Field(default_factory=list, max_length=4)
+    risks: list[str] = Field(default_factory=list, max_length=4)
+
+
+class PreparationFollowUp(Contract):
+    question: str = Field(min_length=1, max_length=240)
+    answer_outline: list[str] = Field(min_length=1, max_length=3)
+    rubric: str = Field(min_length=1, max_length=240)
+
+
+class PreparationFocusPoint(Contract):
+    key: str = Field(min_length=1, max_length=60)
+    category: str = Field(min_length=1, max_length=24)
+    short_title: str = Field(min_length=1, max_length=120)
+    requirement_lines: list[int] = Field(min_length=1, max_length=20)
+    background_status: Literal["related_background", "not_mentioned"]
+    related_background: list[BackgroundLink] = Field(default_factory=list)
+    action_steps: list[str] = Field(min_length=1, max_length=6)
+    follow_ups: list[PreparationFollowUp] = Field(min_length=1, max_length=4)
+    citation_ids: list[UUID] = Field(default_factory=list)
+    material_status: Literal["keyword_related", "model_referenced", "not_found"]
+
+    @model_validator(mode="after")
+    def consistent_focus_point(self):
+        if len(self.requirement_lines) != len(set(self.requirement_lines)):
+            raise ValueError("duplicate focus point requirement lines")
+        if bool(self.citation_ids) != (self.material_status != "not_found"):
+            raise ValueError("inconsistent focus point material links")
+        if len(self.citation_ids) != len(set(self.citation_ids)):
+            raise ValueError("duplicate focus point material links")
+        return self
+
+
+class SuggestedAction(Contract):
+    focus_key: str = Field(min_length=1, max_length=60)
+    title: str = Field(min_length=1, max_length=120)
+    kind: Literal["gap_check", "interview_practice"]
+    estimated_minutes: Literal[15, 20, 30]
+
+
 class PreparationReport(Contract):
     schema_version: Literal["interview-preparation-report-v1"] = "interview-preparation-report-v1"
     method: Literal["local-requirement-outline-v1", "model-requirement-actions-v1"] = (
@@ -100,6 +146,15 @@ class PreparationReport(Contract):
     draft_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     sections: list[PreparationSection] = Field(min_length=1, max_length=3)
     limitations: list[str] = Field(min_length=1)
+    overview: PreparationOverview | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    focus_points: list[PreparationFocusPoint] = Field(
+        default_factory=list, max_length=8, exclude_if=lambda value: not value
+    )
+    suggested_actions: list[SuggestedAction] = Field(
+        default_factory=list, max_length=12, exclude_if=lambda value: not value
+    )
 
     @model_validator(mode="after")
     def unique_sections(self):
@@ -120,6 +175,11 @@ class PreparationReport(Contract):
             for item in section.items
         ):
             raise ValueError("inconsistent preparation method")
+        focus_keys = [point.key for point in self.focus_points]
+        if len(focus_keys) != len(set(focus_keys)):
+            raise ValueError("duplicate focus point keys")
+        if any(action.focus_key not in focus_keys for action in self.suggested_actions):
+            raise ValueError("suggested action references an unknown focus point")
         return self
 
 

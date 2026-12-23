@@ -67,7 +67,7 @@ export type ResearchReport = {
   role_id?: string;
   task?: { task_id: string; status: string; updated_at: string; completed_at: string | null; role_title: string | null; role_company: string | null } | null;
   revisions?: Array<{ revision: number; run_id: string; created_at: string; published: boolean }>;
-  overview?: { verdict: string; summary: string; strengths: string[]; risks: string[]; requirement_count: number; related_count: number } | null;
+  overview?: { verdict: string; summary: string; strengths: string[]; risks: string[] } | null;
   body_json: { schema_version: typeof REPORT_SCHEMA_VERSION; adapter: string; goal: string; claims: Claim[]; unknowns: string[]; preparation?: PreparationReport };
   interview_expressions?: InterviewExpressions;
   publication?: ReportPublication;
@@ -369,7 +369,7 @@ export async function fetchResearchReport(taskId: string, signal?: AbortSignal):
   let overview: ResearchReport["overview"] = null;
   if (data.overview !== undefined && data.overview !== null) {
     const value = record(data.overview);
-    if (!string(value.verdict) || !string(value.summary) || !Array.isArray(value.strengths) || !value.strengths.every(string) || !Array.isArray(value.risks) || !value.risks.every(string) || !Number.isInteger(value.requirement_count) || (value.requirement_count as number) < 0 || !Number.isInteger(value.related_count) || (value.related_count as number) < 0 || (value.related_count as number) > (value.requirement_count as number)) throw new Error("Invalid response");
+    if (!string(value.verdict) || !string(value.summary) || !Array.isArray(value.strengths) || !value.strengths.every(string) || !Array.isArray(value.risks) || !value.risks.every(string)) throw new Error("Invalid response");
     overview = value as ResearchReport["overview"];
   }
   return { task, revisions, overview, ...(roleId ? { role_id: roleId } : {}), ...(interviewExpressions ? { interview_expressions: interviewExpressions } : {}), body_json: { schema_version: REPORT_SCHEMA_VERSION, adapter: body.adapter, goal: body.goal,

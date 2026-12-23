@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { API_CREDENTIALS, API_ORIGIN } from "../../lib/api-credentials";
+import { redirectToLogin } from "../../lib/login-redirect";
 import { OperationsApiError } from "../../lib/operations-api";
 import { subscribeSessionExpired } from "../../lib/session-fetch";
 import { confirmWorkspaceAccess, readWorkspaceAccess, resetWorkspaceAccess } from "../../lib/workspace-access";
@@ -23,7 +24,7 @@ export function useWorkspaceGate(): [GateState, () => void] {
     void confirmWorkspaceAccess()
       .then(() => setState("signed_in"))
       .catch((error: unknown) => {
-        if (error instanceof OperationsApiError && error.status === 401) setState("signed_out");
+        if (error instanceof OperationsApiError && error.status === 401) { setState("signed_out"); redirectToLogin(); }
         else if (error instanceof OperationsApiError && error.status === 403) setState("signed_in");
         // 已经画出来的页面不因为一次网络抖动被整片换成报错；只有后端明确说未登录才切回去。
         else setState(known ? "signed_in" : "error");

@@ -663,6 +663,16 @@ class UserPreference(Base):
     )
     diagnostic_snapshots: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     job_dismissed: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    feedback_tone: Mapped[str] = mapped_column(String(16), server_default="direct")
+    daily_minutes: Mapped[int] = mapped_column(Integer, server_default="30")
+    preferred_days: Mapped[list[int]] = mapped_column(
+        JSONB, server_default=text("'[1,2,3,4,5]'::jsonb")
+    )
+    global_note: Mapped[str | None] = mapped_column(Text)
+    notify_report_done: Mapped[bool] = mapped_column(server_default=text("false"))
+    notify_overdue: Mapped[bool] = mapped_column(server_default=text("false"))
+    use_personal_background: Mapped[bool] = mapped_column(server_default=text("true"))
+    use_saved_sources: Mapped[bool] = mapped_column(server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (

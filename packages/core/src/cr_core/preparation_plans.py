@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 from cr_core.memory.service import FactReference, select_fact_copies
 from cr_core.preparation import compare_role_to_profile
+from cr_core.preferences import preparation_context_privacy
 from cr_core.requirement_decisions import decision_overlay
 from cr_core.research.experience_followups import followup_prompt
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -123,6 +124,7 @@ def _snapshot(
     decisions: dict | None,
     focus: str | None = None,
     interview_date: date | None = None,
+    privacy: dict[str, bool] | None = None,
 ) -> dict:
     preparation_focus_items = [
         {
@@ -168,6 +170,13 @@ def _snapshot(
         snapshot["focus"] = focus
     if interview_date is not None:
         snapshot["interview_date"] = interview_date.isoformat()
+    snapshot["privacy"] = privacy or {
+        "use_personal_background": True,
+        "use_saved_sources": True,
+    }
+    if snapshot["privacy"]["use_personal_background"] is False:
+        for item in preparation_focus_items:
+            item["related_background"] = []
 
     if decisions is not None:
         snapshot["schema_version"] = "interview-preparation-plan-v2"
@@ -347,7 +356,12 @@ def create_preparation_plan(
                 or snapshot.get("decisions_sha256") != request.decisions_sha256
                 or snapshot["deliverables"] != request.deliverables
                 or snapshot["time_budget_seconds"] != request.time_budget_seconds
-                or preparation_memory_references(snapshot) != request.memory_references
+                or preparation_memory_references(snapshot)
+                != (
+                    []
+                    if snapshot.get("privacy", {}).get("use_personal_background", True) is False
+                    else request.memory_references
+                )
                 or snapshot.get("followup_task_id")
                 != (str(request.followup_task_id) if request.followup_task_id else None)
                 or snapshot.get("followup_answers", [])
@@ -402,6 +416,7 @@ def create_preparation_plan(
         comparison = compare_role_to_profile(dict(profile), dict(role), include_details=True)
         overlay = decision_overlay(session, identity, comparison)
         require_current_decisions(request.decisions_sha256, overlay)
+        privacy = preparation_context_privacy(session, identity)
         snapshot = _snapshot(
             role,
             profile,
@@ -411,6 +426,7 @@ def create_preparation_plan(
             decisions=overlay if request.decisions_sha256 is not None else None,
             focus=request.focus,
             interview_date=request.interview_date,
+            privacy=privacy,
         )
         if request.followup_task_id is not None:
             questions = _followup_questions(session, identity, request)
@@ -427,7 +443,7 @@ def create_preparation_plan(
                 if item["line"] in answered:
                     item["self_report_status"] = "has_experience"
                     item["skip_background_question"] = True
-        if request.memory_references:
+        if request.memory_references and privacy["use_personal_background"]:
             copies = select_fact_copies(session, identity, request.memory_references, lock=True)
             snapshot["memory_selection"] = [
                 {**reference.model_dump(mode="json"), **copy}

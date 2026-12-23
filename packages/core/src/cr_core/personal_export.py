@@ -91,9 +91,17 @@ _SECTIONS = {
         SELECT revision,time_budget_seconds,timezone,memory_reuse_enabled,
                remind_questions,remind_results,remind_interrupted,learning_auto_enabled,
                learning_notify_new,learning_dismissed_urls,diagnostic_snapshots,job_dismissed,
+               feedback_tone,daily_minutes,preferred_days,global_note,notify_report_done,
+               notify_overdue,use_personal_background,use_saved_sources,
                created_at,updated_at
         FROM user_preferences
         WHERE workspace_id=:workspace AND owner_id=:actor
+    """,
+    "model_provider_settings": """
+        SELECT provider,enabled,base_url,models,active_model,revision,created_at,updated_at
+        FROM user_model_provider_settings
+        WHERE workspace_id=:workspace AND owner_id=:actor
+        ORDER BY provider
     """,
     "learning_refresh": """
         SELECT next_due_at, result, failed, new_count FROM learning_refreshes

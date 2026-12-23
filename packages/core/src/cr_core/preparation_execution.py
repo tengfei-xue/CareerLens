@@ -385,6 +385,9 @@ def convert_preparation_plan(
         if _digest(profile["content_json"]) != row["profile_sha256"]:
             raise PreparationPlanError("preparation_snapshot_corrupt")
         saved = draft["snapshot"]
+        privacy = saved.get("privacy", {})
+        use_personal_background = privacy.get("use_personal_background", True) is not False
+        use_saved_sources = privacy.get("use_saved_sources", True) is not False
         comparison = compare_role_to_profile(
             {
                 "content": profile["content_json"],
@@ -404,7 +407,7 @@ def convert_preparation_plan(
         )
         memory = []
         references = preparation_memory_references(saved)
-        if references:
+        if references and use_personal_background:
             if not memory_enabled:
                 raise MemoryError("memory_reuse_disabled")
             memory = select_fact_copies(session, identity, references, lock=True)
@@ -413,9 +416,12 @@ def convert_preparation_plan(
                 for reference, copy in zip(references, memory, strict=True)
             ] != saved["memory_selection"]:
                 raise MemoryError("memory_selection_stale")
-        urls, versions = _select_sources(
-            session, identity, saved["role"], allow_fallback=allow_source_fallback
-        )
+        if use_saved_sources:
+            urls, versions = _select_sources(
+                session, identity, saved["role"], allow_fallback=allow_source_fallback
+            )
+        else:
+            urls, versions = [], []
         supplements = [
             {
                 "statement": f"岗位要求第 {answer['line']} 项的经历补充：{answer['answer']}",
@@ -430,11 +436,14 @@ def convert_preparation_plan(
             )
         ]
         try:
-            facts, total_fragments = _profile_facts(
-                profile["content_json"],
-                saved["role"]["description"],
-                capacity=12 - len(memory) - len(supplements),
-            )
+            if use_personal_background:
+                facts, total_fragments = _profile_facts(
+                    profile["content_json"],
+                    saved["role"]["description"],
+                    capacity=12 - len(memory) - len(supplements),
+                )
+            else:
+                facts, total_fragments = [], 0
             goal = f"围绕 {saved['role']['title']} 整理本次面试准备内容"
             if saved.get("focus"):
                 goal += f"；本次重点：{saved['focus']}"

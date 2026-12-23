@@ -239,6 +239,32 @@ export function splitAdvice(action: string): { head: string; rest: string } {
   return rest ? { head, rest } : { head: text, rest: "" };
 }
 
+/* 概览副文案不再出现「未提到」这类旧口径：保留模型给出的真实结论，
+   去掉能力测评免责声明；没有可展示内容时用中性说明兜底。 */
+export function cleanOverviewSummary(summary: string | undefined): string {
+  if (!summary?.trim()) return "按岗位要求逐条对照个人背景；结果仅供参考，请结合实际经历判断。";
+  const short = summary
+    .trim()
+    .replace(/[，。；;\s]*未做能力测评[\s\S]*$/u, "")
+    .replace(/[「『“"]?未提到[」』”"]?\s*不代表不会[^。！？]*[。！？]?/gu, "")
+    .replace(/未提到/gu, "尚未体现")
+    .trim();
+  if (!short) return "按岗位要求逐条对照个人背景；结果仅供参考，请结合实际经历判断。";
+  return /[。！？]$/.test(short) ? short : `${short}。`;
+}
+
+/* 优势与待准备两栏只保留要点本身：去掉后端可能附带的「有对应经历」
+   「需要补充准备」这类重复后缀，以及末尾多余的分号、逗号。 */
+export function cleanOverviewItem(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return trimmed;
+  const quoted = /^[「『“"]([^」』”"]+)[」』”"]\s*(?:有对应经历|需要补充准备)\s*[；;，,、。.!！]*$/u.exec(trimmed);
+  const text = quoted
+    ? quoted[1]!
+    : trimmed.replace(/\s*(?:有对应经历|需要补充准备)\s*[；;，,、。.!！]*$/u, "");
+  return text.replace(/[；;，,、\s]+$/u, "").trim() || trimmed;
+}
+
 /* 全列统一 YYYY-MM-DD HH:mm，与准备记录、我的报告保持同一种写法。 */
 export function formatReportTime(value: string | null, timezone: string): string {
   if (!value) return "—";

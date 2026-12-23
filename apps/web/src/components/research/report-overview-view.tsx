@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
-import { ACTION_KIND_LABELS, actionRows, focusItems } from "../../lib/report-focus";
+import { ACTION_KIND_LABELS, actionRows, cleanOverviewItem, cleanOverviewSummary, focusItems } from "../../lib/report-focus";
 import type { PreparationOutputKind } from "../../lib/preparation-report";
 import type { ResearchReport } from "../../lib/research-api";
 
@@ -64,7 +64,7 @@ export default function ReportOverviewView({
           {overview ? (
             <>
               <h2 className="m-0 text-[18px] leading-[1.4] font-semibold tracking-[-0.015em] text-[#0f172a]">{overview.verdict}</h2>
-              <p className="m-0 text-[14px] leading-[1.7] text-[#475569]">{overview.summary}</p>
+              <p className="m-0 text-[14px] leading-[1.7] text-[#475569]">{cleanOverviewSummary(overview.summary)}</p>
             </>
           ) : (
             <div className="space-y-2">
@@ -81,14 +81,14 @@ export default function ReportOverviewView({
           <RequirementColumn
             title="你的优势"
             tone="ready"
-            items={overview?.strengths ?? []}
+            items={(overview?.strengths ?? []).map(cleanOverviewItem)}
             empty={overview ? "本次报告没有列出额外优势。" : "结构化概览生成后显示在这里。"}
             defaultVisible={3}
           />
           <RequirementColumn
             title="需要多准备"
             tone="gap"
-            items={overview?.risks ?? []}
+            items={(overview?.risks ?? []).map(cleanOverviewItem)}
             empty={overview ? "本次报告没有列出额外短板。" : "结构化概览生成后显示在这里。"}
             defaultVisible={3}
           />

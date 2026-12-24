@@ -72,7 +72,8 @@ PREPARATION_SYSTEM_PROMPT = (
     "verifiable output), `follow_ups` (2-3 items: `question` a real spoken interviewer "
     "follow-up; `answer_outline` 2-3 sentences tailored to that exact question, following "
     "'answer first -> key tradeoff/principle -> close with a concrete scenario'; never reuse "
-    "generic boilerplate like '先说明「XX」要解决的问题与适用场景'; `rubric` one sentence "
+    "generic boilerplate like '先说明「XX」要解决的问题与适用场景'; keep each sentence "
+    "concise and under 120 Chinese characters; `rubric` one sentence "
     "stating what answer passes), and `evidence_ids` only from the supplied evidence list. "
     "The top-level `suggested_actions` aligns with focus points: each item has `focus_key`, a "
     "distinct short `title` (no two items may share the same title), `kind` ('gap_check' or "
@@ -86,7 +87,8 @@ PREPARATION_SYSTEM_PROMPT = (
     "completion checks), plus `short_title` (6-14 characters, noun phrase) and `category` "
     "(2-6 characters) for that requirement. For interview_checklist items, also provide "
     "`answer_outline` with 2-3 tailored sentences answering that requirement's rehearsal "
-    "question; leave it empty for the other two sections. "
+    "question, each sentence concise and under 120 Chinese characters; leave it empty for "
+    "the other two sections. "
     "MANDATORY COUNTS BEFORE CALLING THE TOOL: if there are N supplied requirements, EVERY "
     "deliverable section must contain exactly N items and the set of its requirement_line "
     "values must equal all supplied requirement_line numbers exactly once. Never skip a "
@@ -111,7 +113,7 @@ class ModelPreparationOverview(Contract):
 
 class ModelPreparationFollowUp(Contract):
     question: str = Field(min_length=4, max_length=200)
-    answer_outline: list[Annotated[str, Field(min_length=8, max_length=240)]] = Field(
+    answer_outline: list[Annotated[str, Field(min_length=8, max_length=600)]] = Field(
         min_length=2, max_length=3
     )
     rubric: str = Field(min_length=4, max_length=160)
@@ -146,7 +148,7 @@ class ModelPreparationItem(Contract):
     evidence_ids: list[Annotated[str, Field(pattern=r"^e[1-9][0-9]?$")]] = Field(max_length=20)
     short_title: str = Field(min_length=2, max_length=24)
     category: str = Field(min_length=1, max_length=12)
-    answer_outline: list[Annotated[str, Field(min_length=8, max_length=240)]] = Field(
+    answer_outline: list[Annotated[str, Field(min_length=8, max_length=600)]] = Field(
         default_factory=list, max_length=3
     )
 

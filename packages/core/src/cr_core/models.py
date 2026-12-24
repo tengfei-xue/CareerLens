@@ -901,6 +901,43 @@ class UserModelProviderSetting(Base):
             name="ck_model_provider_settings_provider",
         ),
         CheckConstraint("revision BETWEEN 1 AND 1000000000", name="ck_model_provider_settings_revision"),
+        Index(
+            "uq_model_provider_settings_enabled",
+            "workspace_id",
+            "owner_id",
+            unique=True,
+            postgresql_where=text("enabled"),
+        ),
+    )
+
+
+class LocalAuthCredential(Base):
+    __tablename__ = "local_auth_credentials"
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column()
+    username: Mapped[str] = mapped_column(Text)
+    password_hash: Mapped[str] = mapped_column(Text)
+    recovery_code_hash: Mapped[str] = mapped_column(String(64))
+    auth_version: Mapped[int] = mapped_column(Integer, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            name="fk_local_auth_membership",
+        ),
+        CheckConstraint(
+            "username=lower(username) AND username ~ '^[a-z][a-z0-9_.-]{2,31}$'",
+            name="ck_local_auth_username",
+        ),
+        CheckConstraint(
+            r"password_hash ~ '^scrypt\$16384\$8\$1\$[A-Za-z0-9_-]{22}\$[0-9a-f]{64}$'",
+            name="ck_local_auth_password_hash",
+        ),
+        CheckConstraint("recovery_code_hash ~ '^[0-9a-f]{64}$'", name="ck_local_auth_recovery_hash"),
+        CheckConstraint("auth_version BETWEEN 1 AND 1000000000", name="ck_local_auth_version"),
+        Index("uq_local_auth_username", "username", unique=True),
     )
 
 

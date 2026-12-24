@@ -233,12 +233,22 @@ function ModelSettings() {
     markEdited();
   }
 
-  async function save(): Promise<boolean> {
-    if (!current || saving || !dirty) return false;
+  async function persist(enabledOverride?: boolean, successToast = "模型配置已保存"): Promise<boolean> {
+    if (!current || saving) return false;
+    const enabled = enabledOverride ?? draftEnabled;
+    /* 开关变化先 setState 再立即保存，这次调用拿到的还是旧闭包，所以按目标值单独判断改动。 */
+    const changed = enabled !== current.enabled || (
+      draftKey.trim() !== "" ||
+      draftUrl.trim() !== (current.base_url ?? "").trim() ||
+      draftModels.length !== current.models.length ||
+      [...draftModels].sort().join("\n") !== [...current.models].sort().join("\n") ||
+      draftActive !== current.active_model
+    );
+    if (!changed) return false;
     setSaving(true); clearFeedback();
     try {
       const saved = await saveModelProvider(selected, {
-        enabled: draftEnabled,
+        enabled,
         base_url: isPlatform ? null : (draftUrl.trim() || null),
         /* 空串是后端约定的「保留已存密钥」哨兵，只在用户真的填了新密钥时才带值。 */
         ...(draftKey.trim() ? { api_key: draftKey.trim() } : {}),
@@ -257,12 +267,24 @@ function ModelSettings() {
         )),
       }));
       setDraftKey(""); setShowKey(false);
-      showToast("模型配置已保存");
+      showToast(successToast);
       return true;
     } catch (cause) {
       setSaveError(providerErrorMessage(cause, "保存未完成，请检查服务连接后重试。"));
       return false;
     } finally { setSaving(false); }
+  }
+
+  function save(): Promise<boolean> {
+    return persist();
+  }
+
+  /* 「设为默认」不是第二个需要再点保存的草稿：切换开关就直接保存并生效，
+     保存成功后以服务端返回的 active_provider 为准刷新左侧「使用中」。 */
+  function toggleDefault(next: boolean) {
+    if (!current || saving) return;
+    setDraftEnabled(next); markEdited();
+    void persist(next, next ? `已将「${current.label}」设为默认服务商` : `已停用「${current.label}」，回退到平台默认`);
   }
 
   useUnsavedGuard({ dirty, save, revert });
@@ -332,7 +354,8 @@ function ModelSettings() {
                 <span className="text-[12px] text-slate-500">设为默认</span>
                 <Toggle
                   checked={draftEnabled}
-                  onChange={(next) => { setDraftEnabled(next); markEdited(); }}
+                  onChange={toggleDefault}
+                  disabled={saving}
                   label={`把${current.label}设为默认服务商`}
                 />
               </div>

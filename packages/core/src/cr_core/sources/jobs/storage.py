@@ -182,18 +182,18 @@ def _run_view(row) -> dict:
     return result
 
 
-def _upsert_job_posting(session, identity: WorkspaceContext, record) -> None:
+def _upsert_job_posting(session, identity: WorkspaceContext, record, run_id) -> None:
     session.execute(
         text("""
         INSERT INTO job_postings
             (id,workspace_id,owner_id,platform,platform_job_id,title,company,city,salary,
              salary_min,salary_max,salary_months,salary_bucket,experience,education,industry,
              company_size,summary,requirements,duties,career,source_url,fetched_at,deliver_end,
-             status,updated_at)
+             status,updated_at,discovery_run_id)
         VALUES (:id,:workspace,:owner,:platform,:platform_job_id,:title,:company,:city,
                 :salary,:salary_min,:salary_max,:salary_months,:salary_bucket,:experience,
                 :education,:industry,:company_size,:summary,:requirements,:duties,:career,
-                :source_url,:fetched_at,:deliver_end,:status,transaction_timestamp())
+                :source_url,:fetched_at,:deliver_end,:status,transaction_timestamp(),:run_id)
         ON CONFLICT (workspace_id,owner_id,platform,platform_job_id) DO UPDATE SET
             title=EXCLUDED.title,company=EXCLUDED.company,city=EXCLUDED.city,
             salary=EXCLUDED.salary,salary_min=EXCLUDED.salary_min,
@@ -204,7 +204,8 @@ def _upsert_job_posting(session, identity: WorkspaceContext, record) -> None:
             requirements=EXCLUDED.requirements,duties=EXCLUDED.duties,
             career=EXCLUDED.career,source_url=EXCLUDED.source_url,
             fetched_at=EXCLUDED.fetched_at,deliver_end=EXCLUDED.deliver_end,
-            status=EXCLUDED.status,updated_at=EXCLUDED.updated_at
+            status=EXCLUDED.status,discovery_run_id=EXCLUDED.discovery_run_id,
+            updated_at=EXCLUDED.updated_at
         """),
         {
             "id": uuid4(),
@@ -232,6 +233,7 @@ def _upsert_job_posting(session, identity: WorkspaceContext, record) -> None:
             "fetched_at": record.fetched_at,
             "deliver_end": record.deliver_end,
             "status": record.status.value,
+            "run_id": run_id,
         },
     )
 
@@ -680,7 +682,7 @@ def record_discovered_job(
         ).first()
         if active is None:
             return False
-        _upsert_job_posting(session, identity, record)
+        _upsert_job_posting(session, identity, record, run_id)
         session.execute(
             text("""
             UPDATE job_discovery_runs
@@ -764,7 +766,7 @@ def complete_discovery_run(
         for record in batch.records:
             if record.platform != "nowcoder" or record.fetched_at.tzinfo is None:
                 raise JobDiscoveryError("invalid_result")
-            _upsert_job_posting(session, identity, record)
+            _upsert_job_posting(session, identity, record, run_id)
         row = (
             session.execute(
                 text("""
@@ -891,7 +893,8 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
                 text("""
             SELECT platform,platform_job_id,title,company,city,salary,requirements,duties,career,
                 salary_min,salary_max,salary_months,salary_bucket,experience,education,industry,
-                company_size,summary,source_url,fetched_at,deliver_end,status,created_at,updated_at
+                company_size,summary,source_url,fetched_at,deliver_end,status,created_at,updated_at,
+                discovery_run_id
             FROM job_postings WHERE workspace_id=:workspace AND owner_id=:owner AND platform='nowcoder'
               AND (deliver_end IS NULL OR deliver_end>transaction_timestamp())
             ORDER BY fetched_at DESC,platform_job_id
@@ -902,11 +905,10 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             .all()
         )
         if visible_row is not None:
-            visible_since = visible_row["started_at"] or visible_row["created_at"]
             postings = [
                 posting
                 for posting in postings
-                if posting["fetched_at"] is not None and posting["fetched_at"] >= visible_since
+                if posting["discovery_run_id"] == visible_row["id"]
             ]
         dismissed = set(
             session.execute(

@@ -495,6 +495,7 @@ class JobPosting(Base):
     career: Mapped[str | None] = mapped_column(String(120))
     source_url: Mapped[str] = mapped_column(Text)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    discovery_run_id: Mapped[UUID | None] = mapped_column(nullable=True)
     deliver_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -839,6 +839,7 @@ class NowcoderJobAdapter:
             for variant in variants:
                 if len(bucket) >= target_per_group:
                     break
+                found_for_variant = False
 
                 async def fetch_page(page: int) -> tuple[list[object], int]:
                     fields = {
@@ -885,10 +886,13 @@ class NowcoderJobAdapter:
                         skipped += 1
                     elif len(bucket) < target_per_group:
                         bucket.append(record)
+                        found_for_variant = True
                     if progress is not None:
                         progress(scanned, skipped)
                     if len(bucket) >= target_per_group:
                         break
+                if found_for_variant:
+                    break
 
         selected: list[JobRecord] = []
         selected_ids: set[int] = set()

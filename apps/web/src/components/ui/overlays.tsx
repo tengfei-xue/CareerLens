@@ -80,8 +80,8 @@ export default function SideDrawer({
                 {title}
               </SheetTitle>
               {caption ? (
-                <SheetDescription className="mt-1 text-12 leading-[1.55]">
-                  {caption}
+                <SheetDescription asChild className="mt-1 text-12 leading-[1.55]">
+                  <div>{caption}</div>
                 </SheetDescription>
               ) : null}
             </div>

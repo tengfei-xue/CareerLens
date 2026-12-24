@@ -99,6 +99,11 @@ def _context(engine, identity):
     }
 
 
+def refresh_context_available(engine, identity) -> bool:
+    """Explicit refresh only works when a role, a saved profile and a topic all exist."""
+    return _context(engine, identity) is not None
+
+
 def _claim(engine, identity):
     with workspace_session(engine, identity) as session:
         pref = _locked_preferences(session, identity)

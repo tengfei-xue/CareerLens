@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import logging
+import math
 import re
 import time
 from contextlib import asynccontextmanager
@@ -45,6 +46,7 @@ from cr_core.learning_pagination import paginate_learning_items
 from cr_core.learning_refresh import (
     dismissed_learning_urls,
     read_refresh,
+    refresh_context_available,
     refresh_learning_now,
     set_learning_dismissal,
     visible_learning_items,
@@ -711,9 +713,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     operations_slots = asyncio.Semaphore(2)
     learning_search_slots = asyncio.Semaphore(2)
     preparation_source_slots = asyncio.Semaphore(1)
-    next_learning_search = 0.0
     next_learning_preview = 0.0
     next_learning_publish = 0.0
+    learning_search_cooldowns: dict[tuple[str, str], float] = {}
+
+    def learning_search_retry_after(identity: WorkspaceContext) -> int:
+        """Per-owner cooldown: one account's refresh must never throttle another account."""
+        now = time.monotonic()
+        key = (str(identity.workspace_id), str(identity.actor_id))
+        remaining = learning_search_cooldowns.get(key, 0.0) - now
+        if remaining <= 0:
+            learning_search_cooldowns.pop(key, None)
+            return 0
+        if len(learning_search_cooldowns) > 2048:
+            for stale in [item for item, until in learning_search_cooldowns.items() if until <= now]:
+                learning_search_cooldowns.pop(stale, None)
+        return max(1, math.ceil(remaining))
+
+    def mark_learning_search(identity: WorkspaceContext, seconds: float) -> None:
+        learning_search_cooldowns[(str(identity.workspace_id), str(identity.actor_id))] = time.monotonic() + seconds
     identity_mode = (
         "oidc" if oidc_enabled else "local" if local_auth_enabled else "controlled_local"
     )
@@ -2302,7 +2320,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request,
         origin: Annotated[str | None, Header()] = None,
     ):
-        nonlocal next_learning_search
         require_local_write_origin(request, origin)
         identity = controlled_identity(request)
         context = await run_in_threadpool(
@@ -2312,13 +2329,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         topic = payload.topic or next(iter(topics), None)
         if topic is None or topic not in topics:
             raise LearningDiscoveryError("learning_topic_invalid")
-        # Anonymous provider quota: no unbounded queue and at most one new request/10s
-        # per API process. Multiple replicas still share GitHub's upstream quota.
-        if learning_search_slots.locked() or time.monotonic() < next_learning_search:
-            response = error(request, 429, "LEARNING_SEARCH_RATE_LIMITED", "Retry search later")
-            response.headers["Retry-After"] = "10"
+        # Anonymous provider quota: one new search per owner every 10s; the concurrency
+        # semaphore protects the shared upstream without letting one account block another.
+        retry_after = learning_search_retry_after(identity)
+        if retry_after or learning_search_slots.locked():
+            code = "LEARNING_SEARCH_RATE_LIMITED" if retry_after else "LEARNING_SEARCH_BUSY"
+            response = error(request, 429, code, "Retry search later")
+            response.headers["Retry-After"] = str(retry_after or 2)
             return response
-        next_learning_search = time.monotonic() + 10
+        mark_learning_search(identity, 10)
         async with learning_search_slots:
             result = await run_in_threadpool(search_learning_repositories, topic)
         result = {
@@ -2355,18 +2374,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         """Re-run discovery for the owner's current role instead of replaying the last result."""
-        nonlocal next_learning_search
         require_local_write_origin(request, origin)
-        if learning_search_slots.locked() or time.monotonic() < next_learning_search:
-            response = error(request, 429, "LEARNING_SEARCH_RATE_LIMITED", "Retry search later")
-            response.headers["Retry-After"] = "10"
+        identity = controlled_identity(request)
+        if not await run_in_threadpool(refresh_context_available, engine, identity):
+            response = error(
+                request,
+                409,
+                "LEARNING_CONTEXT_MISSING",
+                "Complete your background and add a target role first",
+            )
             return response
-        next_learning_search = time.monotonic() + 10
+        retry_after = learning_search_retry_after(identity)
+        if retry_after or learning_search_slots.locked():
+            code = "LEARNING_SEARCH_RATE_LIMITED" if retry_after else "LEARNING_SEARCH_BUSY"
+            response = error(request, 429, code, "Retry search later")
+            response.headers["Retry-After"] = str(retry_after or 2)
+            return response
+        mark_learning_search(identity, 10)
         async with learning_search_slots:
             return await run_in_threadpool(
                 refresh_learning_now,
                 engine,
-                controlled_identity(request),
+                identity,
                 page=page,
                 page_size=page_size,
             )

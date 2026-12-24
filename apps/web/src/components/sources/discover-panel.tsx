@@ -359,9 +359,11 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
           <button
             type="button"
             className={cn(BTN_SECONDARY_SM, "h-8")}
-            disabled={searching || loading}
+            disabled={searching || loading || (roles !== null && topics.length === 0)}
             onClick={() => void refresh()}
-            title="按当前目标岗位重新查找最新公开资料"
+            title={roles !== null && topics.length === 0
+              ? "先完善个人背景并准备目标岗位，产生可检索的技术方向后才能查找资料"
+              : "按当前目标岗位重新查找最新公开资料"}
           >
             <RefreshCw className={cn("size-3.5", searching && "animate-spin")} aria-hidden="true" />
             {searching ? "正在查找…" : "刷新"}
@@ -427,7 +429,13 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
         ) : (
           <div className={EMPTY}>
             <p className="m-0">
-              {query.trim() || roleId || topic ? "没有匹配的资料" : "还没有查找过公开资料。选择一个岗位与方向后点「刷新」开始查找。"}
+              {query.trim() || roleId || topic
+                ? "没有匹配的资料"
+                : !loading && roles !== null && topics.length === 0
+                  ? roles.length === 0
+                    ? "还没有目标岗位，先在「目标岗位」添加一个岗位，再回来查找资料。"
+                    : "当前岗位还没有可检索的技术方向。先在「我的背景」补充技能与经历，再回来点「刷新」。"
+                  : "还没有查找过公开资料。点「刷新」按你的目标岗位与准备方向开始查找。"}
             </p>
           </div>
         )

@@ -258,7 +258,9 @@ export function learningResultsMatchContext(
 }
 export function learningErrorMessage(cause: unknown): string {
   if (cause instanceof LearningApiError) {
-    if (cause.status === 429) return "检索过于频繁或来源额度暂时用完，请稍后重试。";
+    if (cause.code === "LEARNING_SEARCH_BUSY") return "正在查找资料，请稍候片刻再刷新。";
+    if (cause.status === 429) return "刚刚已查找过资料，请约 10 秒后再试。";
+    if (cause.code === "LEARNING_CONTEXT_MISSING") return "请先完善个人背景，并至少添加一个目标岗位，再查找资料。";
     if (cause.status === 409) return "请先完善并保存个人背景，再查找适合你的资料。";
     if (cause.status === 404) return "目标岗位已归档或不可读取，请重新选择岗位。";
     if (cause.status === 422) return "岗位要求已更新，请重新选择准备方向。";

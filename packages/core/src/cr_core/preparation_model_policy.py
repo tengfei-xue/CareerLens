@@ -147,10 +147,10 @@ def load_template_preparation_model_policy(
         raise ModelPlanError("preparation_model_unavailable") from None
 
 
-def _ensure_byok_model_account(
-    engine, identity: WorkspaceContext, settings: Settings, template: tuple
+def _ensure_model_account(
+    engine, identity: WorkspaceContext, template: tuple, function_name: str
 ) -> UUID | None:
-    """Provision or reuse the caller's BYOK account via the reviewed SQL entry point."""
+    """Provision or reuse the caller's reviewed model account through a SQL entry point."""
     from cr_core.tenancy import workspace_session
 
     template_workspace = template[1]
@@ -158,9 +158,7 @@ def _ensure_byok_model_account(
     try:
         with workspace_session(engine, identity) as session:
             return session.execute(
-                text(
-                    "SELECT public.cr_ensure_byok_model_account(:template_workspace,:template_account)"
-                ),
+                text(f"SELECT public.{function_name}(:template_workspace,:template_account)"),
                 {
                     "template_workspace": template_workspace,
                     "template_account": template_account,
@@ -175,34 +173,50 @@ def load_effective_preparation_model_policy(
 ) -> PreparationModelPolicy | None:
     """Use the user's enabled BYOK route for new plans; keep platform fallback unchanged."""
     base = load_preparation_model_policy(settings, identity)
-    if settings.model_credential_key is None:
-        return base
-    try:
-        target = active_model_provider(engine, identity, settings)
-    except ValueError:
-        raise ModelPlanError("preparation_model_unavailable") from None
-    if target is None or target["provider"] != "custom":
+    target = None
+    if settings.model_credential_key is not None:
+        try:
+            target = active_model_provider(engine, identity, settings)
+        except ValueError:
+            raise ModelPlanError("preparation_model_unavailable") from None
+    if target is not None and target["provider"] == "custom":
+        template = load_template_preparation_model_policy(settings)
+        if template is None:
+            return base
+        account_id = _ensure_model_account(
+            engine, identity, template, "cr_ensure_byok_model_account"
+        )
+        if account_id is None:
+            return base
+        route = route_for("custom", "byok-openai-compatible")
+        try:
+            config = ConsentConfig.model_validate(
+                {
+                    **template[0].config.model_dump(),
+                    "provider": "custom",
+                    "model": "byok-openai-compatible",
+                    "thinking": route.thinking,
+                }
+            )
+        except ValueError:
+            raise ModelPlanError("preparation_model_unavailable") from None
+        return PreparationModelPolicy(
+            account_id=account_id,
+            config=config,
+            quota=template[0].quota,
+        )
+    if base is not None:
         return base
     template = load_template_preparation_model_policy(settings)
     if template is None:
-        return base
-    account_id = _ensure_byok_model_account(engine, identity, settings, template)
+        return None
+    account_id = _ensure_model_account(
+        engine, identity, template, "cr_ensure_platform_model_account"
+    )
     if account_id is None:
-        return base
-    route = route_for("custom", "byok-openai-compatible")
-    try:
-        config = ConsentConfig.model_validate(
-            {
-                **template[0].config.model_dump(),
-                "provider": "custom",
-                "model": "byok-openai-compatible",
-                "thinking": route.thinking,
-            }
-        )
-    except ValueError:
-        raise ModelPlanError("preparation_model_unavailable") from None
+        return None
     return PreparationModelPolicy(
         account_id=account_id,
-        config=config,
+        config=template[0].config,
         quota=template[0].quota,
     )

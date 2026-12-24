@@ -148,7 +148,16 @@ export default function DiagnosticsWorkspace() {
     const controller = new AbortController();
     setLoadingComparisons(true);
     setComparisonError(null);
-    void fetchDiagnosticsAggregate().then((value) => { if (active) setAggregate(value); }).catch(() => { if (active) { setAggregate(null); setComparisonError("跨岗位聚合暂时无法读取，请重试。"); } });
+    void fetchDiagnosticsAggregate().then((value) => { if (active) setAggregate(value); }).catch(() => {
+      if (!active) return;
+      setAggregate(null);
+      setComparisonError("跨岗位聚合暂时无法读取，请重试。");
+      if (rerunning) {
+        setRerunning(false);
+        setSnapshotPending(false);
+        showToast("诊断服务暂时不可用，请稍后重试。");
+      }
+    });
     void (async () => {
       const results = await Promise.allSettled(roles.map((role) => retryAfterSessionRace(() => fetchRoleProfileComparison(role.id))));
       if (!active) return;
@@ -241,6 +250,7 @@ export default function DiagnosticsWorkspace() {
     if (rerunning) return;
     setRerunning(true);
     setSnapshotPending(true);
+    setLoadingComparisons(true);
     setAggregate(null);
     setReloadToken((value) => value + 1);
   }, [rerunning]);
@@ -258,13 +268,6 @@ export default function DiagnosticsWorkspace() {
       .catch(() => showToast("诊断已读取，但快照保存失败，请重试。"))
       .finally(() => setRerunning(false));
   }, [rerunning, loadingComparisons, roles, aggregate, scope, showToast, snapshotPending, snapshotError]);
-
-  useEffect(() => {
-    if (rerunning && !loadingComparisons && roles && !snapshotError && !aggregate) {
-      setRerunning(false);
-      showToast("诊断服务暂时不可用，请稍后重试。");
-    }
-  }, [rerunning, loadingComparisons, roles, aggregate, showToast, snapshotError]);
 
   function syncSchedule(schedule: Schedule) {
     scheduleRef.current = schedule;

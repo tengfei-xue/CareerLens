@@ -922,6 +922,10 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             )
             if run_postings or has_run_batches:
                 postings = run_postings
+        postings = [
+            {key: value for key, value in posting.items() if key != "discovery_run_id"}
+            for posting in postings
+        ]
         dismissed = set(
             session.execute(
                 text("""

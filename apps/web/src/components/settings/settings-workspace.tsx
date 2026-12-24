@@ -749,14 +749,6 @@ function PreferenceSettings() {
 /* 浏览器报出的 MIME 不统一（Windows 上 JPG 常是 image/pjpeg，部分系统干脆为空），
    所以扩展名也放行，真实类型由后端按文件头判断。 */
 const AVATAR_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/jpg,image/png,image/webp";
-const AVATAR_TYPES = new Set(["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp"]);
-const AVATAR_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"];
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-function isAvatarImage(file: File): boolean {
-  if (file.type) return AVATAR_TYPES.has(file.type.toLowerCase());
-  const name = file.name.toLowerCase();
-  return AVATAR_EXTENSIONS.some((extension) => name.endsWith(extension));
-}
 const CLOSE_ICON = "cursor-pointer rounded-lg border-0 bg-transparent p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed";
 
 /* 后端只对可操作的业务错误给了人话；服务端故障、请求校验与网关拦截的 message 是
@@ -974,9 +966,6 @@ function AccountSettingsPanel() {
 
   async function uploadAvatar(file: File) {
     if (uploadingAvatar) return;
-    /* 头像校验错误贴在头像下方，不占用整张卡片的底部提示区。 */
-    if (!isAvatarImage(file)) { setAvatarError("头像仅支持 JPEG、PNG 或 WebP 图片。"); return; }
-    if (file.size > AVATAR_MAX_BYTES) { setAvatarError("头像文件必须小于 2 MB。"); return; }
     setUploadingAvatar(true); setAvatarError(null); setAccountActionError(null);
     try {
       setAccount(await uploadAccountAvatar(file));
@@ -1249,7 +1238,7 @@ function AccountSettingsPanel() {
           ) : (
             /* 宽屏下两个开关并排：每条只在半栏内左右对齐，不让开关和文案隔着半个屏幕。 */
             <div className="grid grid-cols-1 gap-x-10 gap-y-4 md:grid-cols-2">
-              <div className="flex items-center justify-between gap-6">
+              <div className={cn("flex items-center justify-between gap-6 pb-4 md:border-r md:pb-0 md:pr-8", HAIRLINE)}>
                 <div>
                   <div className="text-[13.5px] font-medium text-slate-900">自动使用个人背景与经历</div>
                   <div className={cn(HINT, "mt-0.5")}>关闭后新报告仅基于岗位 JD 生成。</div>
@@ -1261,7 +1250,7 @@ function AccountSettingsPanel() {
                   disabled={savingPrivacy}
                 />
               </div>
-              <div className="flex items-center justify-between gap-6">
+              <div className="flex items-center justify-between gap-6 pt-4 md:pt-0">
                 <div>
                   <div className="text-[13.5px] font-medium text-slate-900">自动引用已收藏资料</div>
                   <div className={cn(HINT, "mt-0.5")}>生成方案与报告时优先检索你的收藏资料。</div>

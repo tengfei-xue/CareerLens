@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID, uuid4
@@ -428,7 +429,84 @@ def load_task_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) 
         report = load_published_report(engine, identity, task["current_run_id"])
     else:
         report = load_report(engine, identity, task_id)
-    return _with_task_context(engine, identity, task_id, report)
+    return _with_task_context(
+        engine, identity, task_id, _reconcile_preparation_citations(report)
+    )
+
+
+def _reconcile_preparation_citations(report: dict) -> dict:
+    """Drop preparation references that no published claim verifies.
+
+    Old reports could expose sealed excerpts in preparation blocks even though
+    the report gates never published them as claims. Readers must not see
+    citations that cannot be opened, and the read path must not invent
+    replacements: unresolved ids are removed and the target becomes
+    ``not_found``.
+    """
+
+    body = report.get("body_json")
+    if not isinstance(body, dict):
+        return report
+    preparation = body.get("preparation")
+    if not isinstance(preparation, dict):
+        return report
+    verified: set[str] = set()
+    claims = body.get("claims")
+    citations = report.get("citations")
+    if not isinstance(claims, list) or not isinstance(citations, list):
+        return report
+    claim_chunks: dict[str, set[str]] = {}
+    for claim in claims:
+        if (
+            isinstance(claim, dict)
+            and claim.get("type") == "fact"
+            and claim.get("review_status") == "verified"
+            and isinstance(claim.get("id"), str)
+            and isinstance(claim.get("citation_ids"), list)
+        ):
+            claim_chunks[claim["id"]] = {
+                item for item in claim["citation_ids"] if isinstance(item, str)
+            }
+    for citation in citations:
+        if not isinstance(citation, dict):
+            continue
+        chunk_id = str(citation.get("chunk_id"))
+        if chunk_id in claim_chunks.get(str(citation.get("claim_id")), set()):
+            verified.add(chunk_id)
+
+    def reconcile(target: dict) -> None:
+        ids = target.get("citation_ids")
+        if not isinstance(ids, list):
+            return
+        kept = list(
+            dict.fromkeys(
+                item for item in ids if isinstance(item, str) and item in verified
+            )
+        )
+        if kept == ids:
+            return
+        target["citation_ids"] = kept
+        if not kept:
+            target["material_status"] = "not_found"
+        elif target.get("material_status") not in {"keyword_related", "model_referenced"}:
+            target["material_status"] = "model_referenced"
+
+    cleaned = deepcopy(preparation)
+    sections = cleaned.get("sections")
+    if isinstance(sections, list):
+        for section in sections:
+            if isinstance(section, dict) and isinstance(section.get("items"), list):
+                for item in section["items"]:
+                    if isinstance(item, dict):
+                        reconcile(item)
+    focus_points = cleaned.get("focus_points")
+    if isinstance(focus_points, list):
+        for point in focus_points:
+            if isinstance(point, dict):
+                reconcile(point)
+    if cleaned == preparation:
+        return report
+    return {**report, "body_json": {**body, "preparation": cleaned}}
 
 
 def _with_task_context(

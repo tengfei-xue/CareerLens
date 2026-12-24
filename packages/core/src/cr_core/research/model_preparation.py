@@ -597,6 +597,12 @@ def preparation_report_draft(
     # unclassified exception that the runtime reports as an unknown result.
     try:
         draft = report_draft(prepared, base_result, restore_quote)
+        # Preparation references point at report material a reader can verify.
+        # A focus point may cite a sealed excerpt the model selected, but that
+        # excerpt is only published when it survived the report claim gates.
+        published_chunks = {
+            ref.chunk_id for claim in draft.claims for ref in claim.citations
+        }
         sections = []
         for section in result.sections:
             items = []
@@ -609,7 +615,7 @@ def preparation_report_draft(
                 citation_ids = [
                     allowed[key].chunk_id
                     for key in dict.fromkeys([*generated.evidence_ids, *sorted(item_support)])
-                    if key in item_support
+                    if key in item_support and allowed[key].chunk_id in published_chunks
                 ]
                 generated_actions = [canonical_action(value) for value in generated.actions]
                 items.append(
@@ -643,7 +649,11 @@ def preparation_report_draft(
                 )
             ]
             citation_ids = list(
-                dict.fromkeys(allowed[key].chunk_id for key in supported_keys)
+                dict.fromkeys(
+                    allowed[key].chunk_id
+                    for key in supported_keys
+                    if allowed[key].chunk_id in published_chunks
+                )
             )
             links = []
             seen_links: set[str] = set()

@@ -1,7 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import { readFetch } from "./read-retry.ts";
 const STATUSES = new Set(["queued", "running", "waiting_user", "paused", "retry_wait", "reconciling", "succeeded", "partial", "failed", "cancelled"]);
-type IdentityMode = "controlled_local" | "oidc";
+type IdentityMode = "controlled_local" | "local" | "oidc";
 export type OperationsAccess = { allowed: boolean; scope: "current_workspace"; identity_mode: IdentityMode };
 export type OperationsSnapshot = {
   schema_version: "cr-operations-v1"; scope: "current_workspace"; identity_mode: IdentityMode;
@@ -22,7 +22,7 @@ function object(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 function identityMode(value: unknown): value is IdentityMode {
-  return value === "controlled_local" || value === "oidc";
+  return value === "controlled_local" || value === "local" || value === "oidc";
 }
 function count(value: unknown): value is number { return Number.isSafeInteger(value) && Number(value) >= 0; }
 function date(value: unknown): value is string {

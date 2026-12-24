@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogOut, Settings2, Shield, UserRound } from "lucide-react";
-import { API_CREDENTIALS, API_ORIGIN } from "../../lib/api-credentials";
+import { API_CREDENTIALS } from "../../lib/api-credentials";
 import { endAccountSession } from "../../lib/account-session";
 import { fetchAccountAvatarBlob, fetchAccountSettings } from "../../lib/account-settings-api";
 import { OperationsApiError } from "../../lib/operations-api";
@@ -82,7 +82,7 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
     /* 内容区已经有一个实心的登录主按钮；侧栏这个是同一个动作的入口，
        不能再占一个主按钮层级，否则页面上同时出现两个“最重要的事”。 */
     <Button asChild variant="link" className="w-full justify-start px-2 text-13">
-      <a href={API_ORIGIN + "/auth/login"}>登录</a>
+      <a href="/auth">登录</a>
     </Button>
   );
   const canLogout = oidc && (state === "allowed" || state === "denied" || state === "unassigned");

@@ -18,6 +18,7 @@ const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
+  if (pathname === "/auth") return <>{children}</>;
   /* 首页、我的背景、目标岗位、岗位匹配与开始准备使用浅冷灰画布。
      我的资料是白底平面文档流：画布与内容同色，只靠 1px 细线与留白分层，不套卡片。 */
   const isHome = pathname === "/" || pathname === "/profile" || pathname === "/roles" || pathname === "/diagnostics";

@@ -16,7 +16,9 @@ function isAccess(value: unknown): value is OperationsAccess {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<OperationsAccess>;
   return typeof candidate.allowed === "boolean" && candidate.scope === "current_workspace"
-    && (candidate.identity_mode === "controlled_local" || candidate.identity_mode === "oidc");
+    && (candidate.identity_mode === "controlled_local"
+      || candidate.identity_mode === "local"
+      || candidate.identity_mode === "oidc");
 }
 
 function readSession(): Entry | null {

@@ -1,5 +1,3 @@
-import { API_ORIGIN } from "./api-credentials.ts";
-
 /* 后端回 401 LOGIN_REQUIRED 说明会话已经没了：这时页面上的任何入口都只会继续
    报 401，把浏览器交给登录入口比让用户对着一行英文报错猜原因更快。
    登录完会回到首页；如果回来后仍然 401（比如浏览器没带上会话 Cookie），
@@ -23,5 +21,5 @@ export function redirectToLogin(): void {
   if (typeof window === "undefined" || redirectedRecently()) return;
   try { window.sessionStorage.setItem(RECENT_KEY, String(Date.now())); }
   catch { if (redirecting) return; redirecting = true; }
-  window.location.replace(API_ORIGIN + "/auth/login");
+  window.location.replace("/auth");
 }

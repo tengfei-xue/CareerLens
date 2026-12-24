@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { API_CREDENTIALS, API_ORIGIN } from "../../lib/api-credentials";
+import { API_CREDENTIALS } from "../../lib/api-credentials";
 import { redirectToLogin } from "../../lib/login-redirect";
 import { OperationsApiError } from "../../lib/operations-api";
 import { subscribeSessionExpired } from "../../lib/session-fetch";
@@ -44,7 +44,7 @@ export function SignedOutPanel() {
       <h1 className="m-0 text-balance text-30 font-(--weight-title) leading-[1.18] tracking-[-0.03em] text-ink">把岗位要求变成可练习的面试准备</h1>
       <p className="m-0 mt-3 max-w-[46ch] text-14 leading-[1.7] text-ink-secondary">导入简历、选择目标岗位，系统会对照岗位要求整理重点，并为每条结论保留资料出处。</p>
       <Button size="lg" className="mt-7" asChild>
-        <a href={API_ORIGIN + "/auth/login"}>登录或创建账户</a>
+        <a href="/auth">登录或创建账户</a>
       </Button>
       <p className="m-0 mt-4 text-12 leading-[1.6] text-ink-muted">首次使用新用户名会自动创建独立工作区。</p>
     </div>

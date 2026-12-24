@@ -905,11 +905,23 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             .all()
         )
         if visible_row is not None:
-            postings = [
+            run_postings = [
                 posting
                 for posting in postings
                 if posting["discovery_run_id"] == visible_row["id"]
             ]
+            has_run_batches = session.scalar(
+                text("""
+                SELECT EXISTS (
+                    SELECT 1 FROM job_postings
+                    WHERE workspace_id=:workspace AND owner_id=:owner
+                      AND discovery_run_id IS NOT NULL
+                )
+                """),
+                {"workspace": identity.workspace_id, "owner": identity.actor_id},
+            )
+            if run_postings or has_run_batches:
+                postings = run_postings
         dismissed = set(
             session.execute(
                 text("""

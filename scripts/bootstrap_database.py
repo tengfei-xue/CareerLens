@@ -209,6 +209,26 @@ def bootstrap(settings):
             """)
             ):
                 raise RuntimeError("Existing local auth executor has incompatible privileges")
+            if not conn.scalar(text("SELECT 1 FROM pg_roles WHERE rolname='cr_byok_provisioner'")):
+                conn.exec_driver_sql(
+                    "CREATE ROLE cr_byok_provisioner NOLOGIN NOINHERIT NOSUPERUSER "
+                    "NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS"
+                )
+            if not conn.scalar(
+                text("""
+                SELECT NOT rolcanlogin AND NOT rolinherit AND NOT rolsuper
+                    AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
+                    AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
+                    AND NOT EXISTS (SELECT 1 FROM pg_database WHERE datdba=r.oid)
+                    AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspowner=r.oid)
+                    AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner=r.oid)
+                    AND NOT EXISTS (SELECT 1 FROM pg_namespace
+                        WHERE oid<>pg_my_temp_schema() AND has_schema_privilege(r.oid,oid,'CREATE'))
+                    AND NOT has_database_privilege(r.oid,current_database(),'CREATE')
+                FROM pg_roles r WHERE rolname='cr_byok_provisioner'
+            """)
+            ):
+                raise RuntimeError("Existing byok provisioner has incompatible privileges")
         check = create_engine(app_url, hide_parameters=True)
         try:
             with check.connect() as conn:

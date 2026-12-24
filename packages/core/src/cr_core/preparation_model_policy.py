@@ -5,12 +5,13 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from sqlalchemy import text
 
 from cr_core.config import Settings
 from cr_core.model_provider_settings import active_model_provider
 from cr_core.research.model_planning import ConsentConfig, ModelQuota
 from cr_core.research.model_plans import ModelPlanError
-from cr_core.research.model_providers import active_route
+from cr_core.research.model_providers import active_route, route_for
 from cr_core.research.preparation_adapter import ADAPTER_VERSION, preparation_artifact_hashes
 from cr_core.research.preparation_answer_adapter import ADAPTER_VERSION as ANSWER_ADAPTER_VERSION
 from cr_core.research.preparation_answer_adapter import answer_artifact_hashes
@@ -65,17 +66,42 @@ _MAX_REGISTRY_BYTES = 1024 * 1024
 PREPARATION_MAX_REQUESTS = 1
 
 
+def _validate_policy(policy: PreparationModelPolicy, settings: Settings) -> None:
+    active = active_route(settings.chat_model_provider)
+    if (policy.config.provider, policy.config.model) != (active.provider, active.model):
+        raise ValueError("policy_provider_retired")
+    if policy.config.max_requests != PREPARATION_MAX_REQUESTS:
+        raise ValueError("policy_requests_invalid")
+    artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)
+    if artifact_hashes is None:
+        raise ValueError("policy_artifacts_changed")
+    candidates = [artifact_hashes()]
+    if policy.config.adapter_version == BATCH_ADAPTER_VERSION:
+        candidates = list(answer_batch_artifact_candidates())
+    if not any(
+        all(getattr(policy.config, key) == digest for key, digest in candidate.items())
+        for candidate in candidates
+    ):
+        raise ValueError("policy_artifacts_changed")
+
+
+def _read_policy_document(settings: Settings):
+    if settings.preparation_model_policy_file is None:
+        return None
+    with Path(settings.preparation_model_policy_file).open("rb") as source:
+        content = source.read(_MAX_REGISTRY_BYTES + 1)
+    if len(content) > _MAX_REGISTRY_BYTES:
+        raise ValueError("policy_too_large")
+    return _POLICY_FILE.validate_json(content)
+
+
 def load_preparation_model_policy(
     settings: Settings, identity: WorkspaceContext | None = None
 ) -> PreparationModelPolicy | None:
-    if settings.preparation_model_policy_file is None:
-        return None
     try:
-        with Path(settings.preparation_model_policy_file).open("rb") as source:
-            content = source.read(_MAX_REGISTRY_BYTES + 1)
-        if len(content) > _MAX_REGISTRY_BYTES:
-            raise ValueError("policy_too_large")
-        loaded = _POLICY_FILE.validate_json(content)
+        loaded = _read_policy_document(settings)
+        if loaded is None:
+            return None
         if isinstance(loaded, PreparationModelRegistry):
             if identity is None:
                 raise ValueError("policy_identity_required")
@@ -91,28 +117,57 @@ def load_preparation_model_policy(
             if policy is None:
                 return None
         else:
-            if len(content) > _MAX_SINGLE_POLICY_BYTES:
+            if Path(settings.preparation_model_policy_file).stat().st_size > (
+                _MAX_SINGLE_POLICY_BYTES
+            ):
                 raise ValueError("policy_too_large")
             policy = loaded
-        active = active_route(settings.chat_model_provider)
-        if (policy.config.provider, policy.config.model) != (active.provider, active.model):
-            raise ValueError("policy_provider_retired")
-        if policy.config.max_requests != PREPARATION_MAX_REQUESTS:
-            raise ValueError("policy_requests_invalid")
-        artifact_hashes = PREPARATION_ADAPTER_ARTIFACTS.get(policy.config.adapter_version)
-        if artifact_hashes is None:
-            raise ValueError("policy_artifacts_changed")
-        candidates = [artifact_hashes()]
-        if policy.config.adapter_version == BATCH_ADAPTER_VERSION:
-            candidates = list(answer_batch_artifact_candidates())
-        if not any(
-            all(getattr(policy.config, key) == digest for key, digest in candidate.items())
-            for candidate in candidates
-        ):
-            raise ValueError("policy_artifacts_changed")
+        _validate_policy(policy, settings)
         return policy
     except (OSError, ValueError):
         raise ModelPlanError("preparation_model_unavailable") from None
+
+
+def load_template_preparation_model_policy(
+    settings: Settings,
+) -> tuple[PreparationModelPolicy, UUID] | None:
+    """Return the reviewed template policy and its template workspace for BYOK cloning.
+
+    Only a registry document carries a template binding. A single-policy file has no
+    separate template workspace to clone pricing from, so it returns None.
+    """
+    try:
+        loaded = _read_policy_document(settings)
+        if not isinstance(loaded, PreparationModelRegistry) or not loaded.entries:
+            return None
+        template = loaded.entries[0]
+        _validate_policy(template.policy, settings)
+        return template.policy, template.workspace_id
+    except (OSError, ValueError):
+        raise ModelPlanError("preparation_model_unavailable") from None
+
+
+def _ensure_byok_model_account(
+    engine, identity: WorkspaceContext, settings: Settings, template: tuple
+) -> UUID | None:
+    """Provision or reuse the caller's BYOK account via the reviewed SQL entry point."""
+    from cr_core.tenancy import workspace_session
+
+    template_workspace = template[1]
+    template_account = template[0].account_id
+    try:
+        with workspace_session(engine, identity) as session:
+            return session.execute(
+                text(
+                    "SELECT public.cr_ensure_byok_model_account(:template_workspace,:template_account)"
+                ),
+                {
+                    "template_workspace": template_workspace,
+                    "template_account": template_account,
+                },
+            ).scalar_one_or_none()
+    except Exception:
+        return None
 
 
 def load_effective_preparation_model_policy(
@@ -120,29 +175,34 @@ def load_effective_preparation_model_policy(
 ) -> PreparationModelPolicy | None:
     """Use the user's enabled BYOK route for new plans; keep platform fallback unchanged."""
     base = load_preparation_model_policy(settings, identity)
-    if base is None:
-        return None
     if settings.model_credential_key is None:
         return base
     try:
         target = active_model_provider(engine, identity, settings)
     except ValueError:
         raise ModelPlanError("preparation_model_unavailable") from None
-    if target is None:
+    if target is None or target["provider"] != "custom":
         return base
+    template = load_template_preparation_model_policy(settings)
+    if template is None:
+        return base
+    account_id = _ensure_byok_model_account(engine, identity, settings, template)
+    if account_id is None:
+        return base
+    route = route_for("custom", "byok-openai-compatible")
     try:
         config = ConsentConfig.model_validate(
             {
-                **base.config.model_dump(),
+                **template[0].config.model_dump(),
                 "provider": "custom",
                 "model": "byok-openai-compatible",
-                "thinking": "disabled",
+                "thinking": route.thinking,
             }
         )
     except ValueError:
         raise ModelPlanError("preparation_model_unavailable") from None
     return PreparationModelPolicy(
-        account_id=base.account_id,
+        account_id=account_id,
         config=config,
-        quota=base.quota,
+        quota=template[0].quota,
     )

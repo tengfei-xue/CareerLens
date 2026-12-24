@@ -134,12 +134,21 @@ export default function RolesWorkspace() {
   const saveIdentities = useRef(new Map<string, string>());
   const { confirm, dialog: confirmDialog } = useConfirm();
 
-  const discoveryTarget = intent?.status === "confirmed" ? intent.target ?? "" : "";
+  const confirmedTarget = intent?.status === "confirmed" ? intent.target ?? "" : "";
+  const discoveryTarget = confirmedTarget
+    && filters.exp === "在校生"
+    && !/实习|在校/.test(confirmedTarget)
+    ? `${confirmedTarget} 实习生`
+    : confirmedTarget
+      && filters.exp === "应届生"
+      && !/校招|校园招聘|应届/.test(confirmedTarget)
+      ? `${confirmedTarget} 校招`
+      : confirmedTarget;
   const jobCity = profile?.basics.job_city?.trim() ?? "";
   const discovery = useJobDiscovery({
     enabled: intentReady && Boolean(discoveryTarget),
     target: discoveryTarget,
-    city: jobCity,
+    city: filters.city !== "全国" ? filters.city : jobCity,
   });
   const comparisons = useRoleComparisons();
 

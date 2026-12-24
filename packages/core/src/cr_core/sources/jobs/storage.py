@@ -16,7 +16,7 @@ from cr_core.preparation import compare_profile_requirements, recommendation_rea
 from cr_core.profile import get_profile
 from cr_core.role_discovery import save_discovered_role
 from cr_core.sources.jobs.model import DiscoveryBatch
-from cr_core.sources.jobs.nowcoder import matches_job_search
+from cr_core.sources.jobs.nowcoder import matches_job_search, requested_experience
 from cr_core.tenancy import WorkspaceContext, personal_data_operation, workspace_session
 
 _LEASE_SECONDS = 1500
@@ -910,6 +910,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             ).scalars()
         )
         if visible_row is not None:
+            wanted_experience = requested_experience(visible_row["query"])
             postings = [
                 posting
                 for posting in postings
@@ -919,6 +920,11 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
                     posting["city"],
                     visible_row["query"],
                     visible_row["city"],
+                )
+                and (
+                    wanted_experience is None
+                    or posting["experience"] is None
+                    or posting["experience"] == wanted_experience
                 )
             ][:100]
         else:

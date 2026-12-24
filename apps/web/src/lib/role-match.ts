@@ -148,12 +148,37 @@ export function cityMatches(city: string | null, wanted: string): boolean {
     .some((part) => part === wanted || part.startsWith(wanted));
 }
 
+const INDUSTRY_ALIASES: Record<string, readonly string[]> = {
+  "电子商务": ["电商"],
+  "互联网": ["互联网综合"],
+  "文化艺术/娱乐": ["文娱内容"],
+  "在线教育": ["教育"],
+  "汽车研发/制造": ["汽车制造业"],
+};
+
+function structuredFacetMatches(facet: RoleFacet, actual: string, wanted: string): boolean {
+  if (facet !== "industry") return actual === wanted;
+  const value = actual.trim();
+  return value === wanted
+    || value.includes(wanted)
+    || wanted.includes(value)
+    || (INDUSTRY_ALIASES[wanted] ?? []).includes(value);
+}
+
 export function matchesFilters(role: FilterableRole, filters: RoleFilters): boolean {
   if (!cityMatches(role.city, filters.city)) return false;
-  if (filters.salary !== ANY && role.facets?.salary !== filters.salary && !salaryMatchesBucket(role.salary, filters.salary)) return false;
+  if (filters.salary !== ANY) {
+    const structured = role.facets?.salary;
+    if (structured ? structured !== filters.salary : !salaryMatchesBucket(role.salary, filters.salary)) return false;
+  }
   const haystack = role.text;
-  return (["jobType", "exp", "edu", "industry", "scale"] as const)
-    .every((facet) => filters[facet] === ANY || role.facets?.[facet] === filters[facet] || textFacetMatches(facet, filters[facet], haystack));
+  return (["jobType", "exp", "edu", "industry", "scale"] as const).every((facet) => {
+    if (filters[facet] === ANY) return true;
+    const structured = role.facets?.[facet];
+    return structured
+      ? structuredFacetMatches(facet, structured, filters[facet])
+      : textFacetMatches(facet, filters[facet], haystack);
+  });
 }
 
 const ALL_FACETS: readonly RoleFacet[] = ["jobType", "salary", "exp", "edu", "industry", "scale"];

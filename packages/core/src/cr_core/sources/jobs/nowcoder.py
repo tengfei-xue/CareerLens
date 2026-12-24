@@ -298,6 +298,9 @@ def _salary_bucket(low: int | None) -> str | None:
 
 
 def _salary(detail: dict) -> str | None:
+    low, high, _months = _salary_values(detail)
+    if detail.get("salaryType") == 1 and low is not None and high is not None:
+        return f"{low:g}-{high:g}元/天"
     shown = _plain_text(detail.get("salaryShow"), 120)
     if shown:
         compact = re.sub(r"\s+", "", shown)
@@ -336,16 +339,49 @@ def _job_metadata(detail: dict, requirements: str, duties: str) -> dict:
     text = f"{requirements}\n{duties}"
     normalized = re.sub(r"\s+", " ", text)
     industry_match = _INDUSTRY_RE.search(text)
+    daily_salary = detail.get("salaryType") == 1
     salary_min, salary_max, salary_months = _salary_values(detail)
+    if daily_salary:
+        salary_min, salary_max, salary_months = None, None, None
+
+    company = detail.get("recommendInternCompany")
+    company = company if isinstance(company, dict) else {}
+    industries = company.get("industryTagNameList")
+    structured_industry = next(
+        (
+            value
+            for value in (industries if isinstance(industries, list) else [])
+            if isinstance(value, str) and value.strip() and value.strip() != "未知"
+        ),
+        None,
+    )
+    person_scales = company.get("personScales")
+    structured_size = (
+        person_scales.strip()
+        if isinstance(person_scales, str)
+        and person_scales.strip()
+        and not any(value in person_scales for value in ("未知", "暂无"))
+        else None
+    )
+    education_by_level = {5000: "本科", 6000: "硕士"}
+    structured_education = education_by_level.get(detail.get("eduLevel"))
+    recruit_type = detail.get("recruitType")
+    structured_experience = {1: "应届生", 2: "在校生"}.get(
+        int(recruit_type)
+        if isinstance(recruit_type, (int, str)) and str(recruit_type).isdigit()
+        else None
+    )
     return {
         "salary_min": salary_min,
         "salary_max": salary_max,
         "salary_months": salary_months,
         "salary_bucket": _salary_bucket(salary_min),
-        "experience": _first_match(normalized, _EXPERIENCE_RULES),
-        "education": _first_match(normalized, _EDUCATION_RULES),
-        "industry": industry_match.group(1).strip() if industry_match else None,
-        "company_size": _first_match(normalized, _COMPANY_SIZE_RULES),
+        "experience": structured_experience or _first_match(normalized, _EXPERIENCE_RULES),
+        "education": structured_education or _first_match(normalized, _EDUCATION_RULES),
+        "industry": structured_industry
+        or (industry_match.group(1).strip() if industry_match else None),
+        "company_size": structured_size
+        or _first_match(normalized, _COMPANY_SIZE_RULES),
         "summary": _job_summary(duties),
     }
 
@@ -651,6 +687,18 @@ def _search_variants(query: str) -> list[tuple[str, list[str]]]:
     return result
 
 
+def requested_experience(query: str) -> str | None:
+    if re.search(r"实习|在校", query):
+        return "在校生"
+    if re.search(r"校招|校园招聘|应届", query):
+        return "应届生"
+    return None
+
+
+def _recruit_type(query: str) -> str:
+    return "2" if requested_experience(query) == "在校生" else "1"
+
+
 class NowcoderJobAdapter:
     def __init__(
         self,
@@ -764,6 +812,7 @@ class NowcoderJobAdapter:
         skip_job_ids: set[int] | None,
     ) -> DiscoveryBatch:
         groups = _search_variants(query)
+        recruit_type = _recruit_type(query)
         page_size = min(MAX_LISTING_PAGE_SIZE, max(20, limit * 2))
         city_parts = [
             part.strip() for part in _CITY_SPLIT_RE.split(city or "") if part.strip()
@@ -794,7 +843,7 @@ class NowcoderJobAdapter:
                         "query": variant,
                         "random": "false",
                         "recommend": "false",
-                        "recruitType": "1",
+                        "recruitType": recruit_type,
                         "salaryType": "2",
                         "pageSize": str(page_size),
                         "requestFrom": "1",

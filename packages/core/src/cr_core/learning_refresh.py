@@ -82,26 +82,47 @@ def _context(engine, identity):
     roles = list_roles(engine, identity)
     if not roles:
         return None
-    try:
-        current = get_role_preparation_context(engine, identity, roles[0]["id"])
-    except PreparationError as exc:
-        if exc.code not in {"role_not_found", "profile_not_found"}:
+    for role in roles:
+        try:
+            current = get_role_preparation_context(engine, identity, role["id"])
+        except PreparationError as exc:
+            if exc.code == "role_not_found":
+                continue
+            if exc.code == "profile_not_found":
+                return None
             raise
-        return None
-    topics = discovery_topics(current)
-    if not topics:
-        return None
-    return {
-        "role_id": str(current["role"]["id"]),
-        "role_revision": current["role"]["revision"],
-        "profile_revision": current["profile"]["revision"],
-        "topic": topics[0],
-    }
+        topics = discovery_topics(current)
+        if topics:
+            return {
+                "role_id": str(current["role"]["id"]),
+                "role_revision": current["role"]["revision"],
+                "profile_revision": current["profile"]["revision"],
+                "topic": topics[0],
+            }
+    return None
+
+
+def refresh_context_status(engine, identity) -> str:
+    roles = list_roles(engine, identity)
+    if not roles:
+        return "role_missing"
+    for role in roles:
+        try:
+            current = get_role_preparation_context(engine, identity, role["id"])
+        except PreparationError as exc:
+            if exc.code == "role_not_found":
+                continue
+            if exc.code == "profile_not_found":
+                return "profile_missing"
+            raise
+        if discovery_topics(current):
+            return "available"
+    return "topic_missing"
 
 
 def refresh_context_available(engine, identity) -> bool:
     """Explicit refresh only works when a role, a saved profile and a topic all exist."""
-    return _context(engine, identity) is not None
+    return refresh_context_status(engine, identity) == "available"
 
 
 def _claim(engine, identity):

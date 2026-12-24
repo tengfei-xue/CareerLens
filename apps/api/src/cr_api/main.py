@@ -46,7 +46,7 @@ from cr_core.learning_pagination import paginate_learning_items
 from cr_core.learning_refresh import (
     dismissed_learning_urls,
     read_refresh,
-    refresh_context_available,
+    refresh_context_status,
     refresh_learning_now,
     set_learning_dismissal,
     visible_learning_items,
@@ -2376,14 +2376,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Re-run discovery for the owner's current role instead of replaying the last result."""
         require_local_write_origin(request, origin)
         identity = controlled_identity(request)
-        if not await run_in_threadpool(refresh_context_available, engine, identity):
-            response = error(
-                request,
-                409,
-                "LEARNING_CONTEXT_MISSING",
-                "Complete your background and add a target role first",
-            )
-            return response
+        context_status = await run_in_threadpool(refresh_context_status, engine, identity)
+        if context_status != "available":
+            failures = {
+                "profile_missing": (
+                    "LEARNING_PROFILE_MISSING",
+                    "Complete and save your background before refreshing learning resources",
+                ),
+                "role_missing": (
+                    "LEARNING_ROLE_MISSING",
+                    "Add a target role before refreshing learning resources",
+                ),
+                "topic_missing": (
+                    "LEARNING_TOPIC_MISSING",
+                    "The target role has no recognized technical topic for learning discovery",
+                ),
+            }
+            code, detail = failures[context_status]
+            return error(request, 409, code, detail)
         retry_after = learning_search_retry_after(identity)
         if retry_after or learning_search_slots.locked():
             code = "LEARNING_SEARCH_RATE_LIMITED" if retry_after else "LEARNING_SEARCH_BUSY"

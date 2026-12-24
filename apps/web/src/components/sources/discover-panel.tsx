@@ -362,7 +362,9 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
             disabled={searching || loading || (roles !== null && topics.length === 0)}
             onClick={() => void refresh()}
             title={roles !== null && topics.length === 0
-              ? "先完善个人背景并准备目标岗位，产生可检索的技术方向后才能查找资料"
+              ? roles.length === 0
+                ? "先添加目标岗位，再查找资料"
+                : "当前岗位要求里还没有识别到可检索的技术方向"
               : "按当前目标岗位重新查找最新公开资料"}
           >
             <RefreshCw className={cn("size-3.5", searching && "animate-spin")} aria-hidden="true" />
@@ -434,7 +436,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
                 : !loading && roles !== null && topics.length === 0
                   ? roles.length === 0
                     ? "还没有目标岗位，先在「目标岗位」添加一个岗位，再回来查找资料。"
-                    : "当前岗位还没有可检索的技术方向。先在「我的背景」补充技能与经历，再回来点「刷新」。"
+                    : "当前目标岗位的要求里还没有识别到可检索的技术方向，请补充 JD 里的技术栈后再回来查找。"
                   : "还没有查找过公开资料。点「刷新」按你的目标岗位与准备方向开始查找。"}
             </p>
           </div>

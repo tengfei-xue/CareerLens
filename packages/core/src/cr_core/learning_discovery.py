@@ -166,20 +166,31 @@ def discovery_topic_reasons(context: dict) -> dict[str, dict[str, str]]:
 
     ordered = sorted(requirements, key=priority)
     result = {}
-    for row in ordered:
+
+    def collect(text: str, background_status: str) -> None:
         for topic in TOPICS:
             if topic not in result and re.search(
                 r"(?<![A-Za-z0-9_])" + re.escape(topic) + r"(?![A-Za-z0-9_])",
-                row["text"],
+                text,
                 re.IGNORECASE,
             ):
-                result[topic] = {
-                    "background_status": (
-                        "not_mentioned" if row["status"] == "not_mentioned" else "mentioned"
-                    ),
-                }
+                result[topic] = {"background_status": background_status}
                 if len(result) == 6:
-                    return result
+                    return
+
+    title = (context.get("role") or {}).get("title")
+    if isinstance(title, str):
+        collect(title, "not_mentioned")
+        if len(result) == 6:
+            return result
+
+    for row in ordered:
+        collect(
+            row["text"],
+            "not_mentioned" if row["status"] == "not_mentioned" else "mentioned",
+        )
+        if len(result) == 6:
+            return result
     return result
 
 

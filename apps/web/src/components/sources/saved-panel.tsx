@@ -200,6 +200,7 @@ export default function SavedPanel() {
       await saveResource(crypto.randomUUID(), {
         expected_revision: 0, title: row.title.slice(0, 160), url: row.link, category: "", note: "", tags: [],
         source_id: row.sourceId, source_version_id: row.versionId,
+        origin: "report",
       });
       refreshSaved();
       showToast("已加入我的收藏");

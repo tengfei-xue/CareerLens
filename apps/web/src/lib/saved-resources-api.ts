@@ -16,7 +16,10 @@ export type SavedFilePreview = { schema_version: "saved-resource-file-preview-v1
   file_size: number; file_sha256: string; preview_text: string; preview_truncated: boolean };
 export type SaveResourceInput = Omit<SavedResource,
   "id" | "revision" | "created_at" | "updated_at" | "file_name" | "file_content_type" |
-  "file_size" | "file_sha256" | "file_deleted_at" | "file_available" | "source"> & { expected_revision: number };
+  "file_size" | "file_sha256" | "file_deleted_at" | "file_available" | "source"> & {
+    expected_revision: number;
+    origin?: SavedResourceSource;
+  };
 export type ResourcePage = { items: SavedResource[]; total: number; limit: number; offset: number; categories: Array<{ name: string; count: number }> };
 export type ResourceSort = "updated_desc" | "title_asc" | "title_desc";
 export type ResourceFilters = { query?: string; category?: string; kind?: "link" | "note" | "file"; tag?: string; source?: SavedResourceSource; sort?: ResourceSort; offset?: number; limit?: number };

@@ -250,6 +250,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
       await saveResource(id, {
         expected_revision: 0, title: row.title.slice(0, 160), url: row.url, category: "开源资料",
         note: row.description, tags: [row.topic], source_id: null, source_version_id: null,
+        origin: "discover",
       });
       markSaved(row.url);
       refreshSaved();

@@ -600,7 +600,9 @@ def decode_report(
         if message.get("refusal"):
             raise ValueError()
         failure_stage = "message_content"
-        if message.get("content") not in (None, ""):
+        if message.get("content") not in (None, "") and not (
+            shape_tolerance and choice.get("finish_reason") == "tool_calls"
+        ):
             raise ValueError()
         failure_stage = "finish_reason"
         finish_reason = choice["finish_reason"]

@@ -60,14 +60,15 @@ PREPARATION_SYSTEM_PROMPT = (
     "most likely to be probed or lacking evidence in the resume; when only 1-2 real gaps exist, "
     "write only those and do not pad. Use `background_excerpts` as the candidate's actual "
     "evidence; include a number or outcome only when it appears there. "
-    "The top-level `focus_points` aggregates the role into 4-8 core knowledge points (merge or "
-    "ignore generic JD lines such as '编写文档' or '根据项目要求'; fewer points are fine for a "
-    "very short JD). Each focus point has: `key` (short slug), `category` (a real 2-6 character "
+    "The top-level `focus_points` aggregates the role into 4-8 core knowledge points. Merge or "
+    "ignore generic JD lines such as '编写文档' or '根据项目要求' here; not every supplied "
+    "requirement_line must appear in a focus point. Each focus point has: `key` (short slug), "
+    "`category` (a real 2-6 character "
     "domain label such as 缓存与并发 / 事务边界 / MySQL 调优 / 计算机基础 / 系统设计; do not "
     "invent labels), `short_title` (a 6-14 character noun phrase naming the knowledge point, no "
-    "trailing punctuation, never a truncated sentence), `requirement_lines` (every supplied "
-    "requirement_line must appear in exactly one focus point; do not split one JD line across "
-    "points), `action_steps` (2-3 items, each 25-55 Chinese characters, specific action + "
+    "trailing punctuation, never a truncated sentence), `requirement_lines` (only supplied "
+    "lines that support this knowledge point; every listed line must be valid, and one line "
+    "may support more than one point), `action_steps` (2-3 items, each 25-55 Chinese characters, specific action + "
     "verifiable output), `follow_ups` (2-3 items: `question` a real spoken interviewer "
     "follow-up; `answer_outline` 2-3 sentences tailored to that exact question, following "
     "'answer first -> key tradeoff/principle -> close with a concrete scenario'; never reuse "
@@ -76,11 +77,21 @@ PREPARATION_SYSTEM_PROMPT = (
     "The top-level `suggested_actions` aligns with focus points: each item has `focus_key`, a "
     "distinct short `title` (no two items may share the same title), `kind` ('gap_check' or "
     "'interview_practice'), and `estimated_minutes` (15, 20 or 30). "
-    "For each deliverable section item, provide `actions` (concrete, personalized exercise or "
-    "self-check steps with verifiable output; gap_report for clarifying/practicing, "
-    "skill_recommendations for a practical exercise + result check, interview_checklist for "
-    "rehearsal questions + completion checks), plus `short_title` (6-14 characters, noun "
-    "phrase) and `category` (2-6 characters) for that requirement. "
+    "Before submitting, verify that every focus point has 2-3 distinct follow_ups; the "
+    "interview value comes from covering multiple plausible probes, so one follow_up is "
+    "incomplete and should be expanded before calling the tool. "
+    "For each deliverable section item, provide `actions` (1-2 concise, personalized actions "
+    "with verifiable output; gap_report for clarifying/practicing, skill_recommendations for "
+    "a practical exercise + result check, interview_checklist for rehearsal questions + "
+    "completion checks), plus `short_title` (6-14 characters, noun phrase) and `category` "
+    "(2-6 characters) for that requirement. "
+    "MANDATORY COUNTS BEFORE CALLING THE TOOL: if there are N supplied requirements, EVERY "
+    "deliverable section must contain exactly N items and the set of its requirement_line "
+    "values must equal all supplied requirement_line numbers exactly once. Never skip a "
+    "generic requirement in any section. This complete-section rule does not apply to the "
+    "aggregated focus_points: they may omit generic rows. Count the lines in every section and "
+    "verify completeness before submitting; a missing or duplicate section line rejects the "
+    "whole report. "
     "Relate advice to the supplied background only; never invent experience, mastery scores or "
     "hiring outcomes. Missing background means not mentioned, never inability. Respect the "
     "time budget. Cite relevant material using only provided evidence_id values, or use an "
@@ -112,7 +123,7 @@ class ModelPreparationFocusPoint(Contract):
     action_steps: list[Annotated[str, Field(min_length=8, max_length=240)]] = Field(
         min_length=2, max_length=3
     )
-    follow_ups: list[ModelPreparationFollowUp] = Field(min_length=2, max_length=3)
+    follow_ups: list[ModelPreparationFollowUp] = Field(min_length=1, max_length=3)
     evidence_ids: list[Annotated[str, Field(pattern=r"^e[1-9][0-9]?$")]] = Field(
         default_factory=list, max_length=20
     )
@@ -443,7 +454,7 @@ def preparation_report_draft(
             raise ValueError()
         stage = "preparation_requirement_order"
         if any(
-            [item.requirement_line for item in section.items] != lines
+            sorted(item.requirement_line for item in section.items) != sorted(lines)
             for section in result.sections
         ):
             raise ValueError()
@@ -471,7 +482,6 @@ def preparation_report_draft(
                         raise ValueError()
         stage = "preparation_focus_points"
         focus_keys: set[str] = set()
-        covered_lines: set[int] = set()
         for point in result.focus_points:
             if point.key in focus_keys or len(set(point.evidence_ids)) != len(
                 point.evidence_ids
@@ -479,17 +489,14 @@ def preparation_report_draft(
                 raise ValueError()
             focus_keys.add(point.key)
             if any(
-                line not in focus_by_line or line in covered_lines
+                line not in focus_by_line
                 for line in point.requirement_lines
             ):
                 raise ValueError()
-            covered_lines.update(point.requirement_lines)
             for key in point.evidence_ids:
                 ref = allowed.get(key)
                 if ref is None or ref.source_version_id not in context.binding.source_version_ids:
                     raise ValueError()
-        if covered_lines != set(lines):
-            raise ValueError()
         stage = "preparation_suggested_actions"
         seen_action_titles: set[str] = set()
         for action in result.suggested_actions:
@@ -586,7 +593,10 @@ def preparation_report_draft(
         sections = []
         for section in result.sections:
             items = []
-            for generated, focus in zip(section.items, context.focus, strict=True):
+            ordered_items = sorted(
+                section.items, key=lambda item: lines.index(item.requirement_line)
+            )
+            for generated, focus in zip(ordered_items, context.focus, strict=True):
                 action = focus.self_report_action() if focus.line not in answered_lines else None
                 item_support = supported_by_line.get(focus.line, set())
                 citation_ids = [

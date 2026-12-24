@@ -85,6 +85,19 @@ def _validate_policy(policy: PreparationModelPolicy, settings: Settings) -> None
         raise ValueError("policy_artifacts_changed")
 
 
+def _bounded_policy(policy: PreparationModelPolicy) -> PreparationModelPolicy:
+    route = route_for(policy.config.provider, policy.config.model)
+    if route is None or policy.config.max_tokens <= route.max_output_tokens:
+        return policy
+    config = policy.config.model_copy(
+        update={
+            "max_tokens": route.max_output_tokens,
+            "max_output_tokens": route.max_output_tokens,
+        }
+    )
+    return policy.model_copy(update={"config": config})
+
+
 def _read_policy_document(settings: Settings):
     if settings.preparation_model_policy_file is None:
         return None
@@ -123,7 +136,7 @@ def load_preparation_model_policy(
                 raise ValueError("policy_too_large")
             policy = loaded
         _validate_policy(policy, settings)
-        return policy
+        return _bounded_policy(policy)
     except (OSError, ValueError):
         raise ModelPlanError("preparation_model_unavailable") from None
 
@@ -142,7 +155,7 @@ def load_template_preparation_model_policy(
             return None
         template = loaded.entries[0]
         _validate_policy(template.policy, settings)
-        return template.policy, template.workspace_id
+        return _bounded_policy(template.policy), template.workspace_id
     except (OSError, ValueError):
         raise ModelPlanError("preparation_model_unavailable") from None
 

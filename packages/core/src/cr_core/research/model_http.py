@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
 import ssl
 
 import httpx
@@ -12,6 +14,50 @@ from cr_core.research.generation import GenerationConfig, GenerationError
 from cr_core.research.model_providers import route_for_model
 
 logger = logging.getLogger(__name__)
+
+
+def _http_error_category(body: bytes) -> str:
+    try:
+        payload = json.loads(body.decode("utf-8"))
+        error = payload.get("error", payload) if isinstance(payload, dict) else {}
+        values = (
+            error.get(key)
+            for key in ("code", "type", "param", "message")
+            if isinstance(error, dict)
+        )
+        diagnostic = " ".join(str(value) for value in values if value is not None).casefold()
+        if isinstance(error, dict):
+            safe_fields = {
+                key: (
+                    value[:64]
+                    if isinstance(value, str)
+                    and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,64}", value)
+                    else None
+                )
+                for key in ("code", "type", "param")
+                for value in (error.get(key),)
+            }
+            logger.warning(
+                "model_http_rejected status=400 code=%s type=%s param=%s",
+                safe_fields["code"],
+                safe_fields["type"],
+                safe_fields["param"],
+            )
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+        diagnostic = ""
+    if any(term in diagnostic for term in ("context length", "context_length", "too long")):
+        return "context_length"
+    if "max_tokens" in diagnostic or "max tokens" in diagnostic:
+        return "max_tokens"
+    if any(term in diagnostic for term in ("quota", "balance", "billing")):
+        return "account"
+    if any(term in diagnostic for term in ("content filter", "content_filter", "safety")):
+        return "content_filter"
+    if any(term in diagnostic for term in ("model not found", "model_not_found", "unsupported model")):
+        return "model"
+    if any(term in diagnostic for term in ("invalid", "parameter", "request")):
+        return "invalid_request"
+    return "other"
 
 
 def _route(model: str) -> tuple[str, str]:
@@ -87,10 +133,28 @@ class DeepSeekHTTPTransport:
                     ) as response:
                         stage = "response_body"
                         if response.status_code != 200:
-                            # Do not read/echo an error body or follow Location.
+                            # Only reduce bounded structured fields to a fixed category. The
+                            # provider body is never retained, logged, or returned.
+                            status = response.status_code
+                            if status == 400:
+                                body = bytearray()
+                                async for chunk in response.aiter_raw(chunk_size=512):
+                                    if len(body) + len(chunk) > 4096:
+                                        break
+                                    body.extend(chunk)
+                                failure_stage = (
+                                    f"model_http_400_{_http_error_category(bytes(body))}"
+                                )
+                            elif status in {401, 403, 404, 408, 409, 413, 422, 429}:
+                                failure_stage = f"model_http_{status}"
+                            elif status >= 500:
+                                failure_stage = "model_http_5xx"
+                            else:
+                                failure_stage = "model_http_other"
                             raise GenerationError(
                                 "model_http_error",
-                                outcome="unknown" if response.status_code >= 500 else "rejected",
+                                outcome="unknown" if status >= 500 else "rejected",
+                                safe_failure_stage=failure_stage,
                             )
                         if (
                             response.headers.get("Content-Encoding", "identity").lower()
@@ -117,7 +181,12 @@ class DeepSeekHTTPTransport:
                             data.extend(chunk)
                         return bytes(data)
         except GenerationError as exc:
-            failure = GenerationError(exc.code, outcome=exc.outcome)
+            failure = GenerationError(
+                exc.code,
+                outcome=exc.outcome,
+                safe_failure_stage=exc.safe_failure_stage,
+                safe_failure_value=exc.safe_failure_value,
+            )
         except TimeoutError:
             # `asyncio.timeout` converts its own expiry into TimeoutError. It
             # must be classified as a deadline, not as an external cancel:

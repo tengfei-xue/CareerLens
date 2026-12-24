@@ -351,6 +351,25 @@ _SCHEMA_FIELDS = frozenset(
         "requirement_line",
         "actions",
         "evidence_ids",
+        "overview",
+        "verdict",
+        "summary",
+        "strengths",
+        "risks",
+        "focus_points",
+        "key",
+        "category",
+        "short_title",
+        "requirement_lines",
+        "action_steps",
+        "follow_ups",
+        "question",
+        "answer_outline",
+        "rubric",
+        "suggested_actions",
+        "focus_key",
+        "title",
+        "estimated_minutes",
     }
 )
 _EXTRA_FIELD = "<extra>"
@@ -441,7 +460,14 @@ def _schema_fingerprint(error: ValidationError) -> str:
         f"{_schema_location(detail['loc'])}:{_SAFE_TYPE.sub('?', str(detail['type']))[:40]}"
         for detail in details
     ]
-    return f"{len(details)}|" + "|".join(parts)[:512]
+    prefix = f"{len(details)}|"
+    kept: list[str] = []
+    for part in parts:
+        candidate = prefix + "|".join([*kept, part])
+        if len(candidate) > 512:
+            break
+        kept.append(part)
+    return prefix + "|".join(kept)
 
 
 def report_tool_schema(*, report_type: type[ModelReport] = ModelReport) -> dict:

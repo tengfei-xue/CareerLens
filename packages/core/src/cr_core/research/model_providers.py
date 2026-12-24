@@ -29,6 +29,9 @@ class ChatModelRoute:
     url: str
     thinking: Thinking
     key_env: str | None
+    # Conservative output budget accepted together with a full preparation
+    # payload. Provider model metadata can overstate the usable gateway limit.
+    max_output_tokens: int
     # Preparation-only routes never accepted the historical profile payload.
     preparation_only: bool = True
 
@@ -45,6 +48,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         url="https://api.deepseek.com/beta/chat/completions",
         thinking="disabled",
         key_env=None,
+        max_output_tokens=8192,
         preparation_only=False,
     ),
     ChatModelRoute(
@@ -54,6 +58,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         url="https://open.bigmodel.cn/api/paas/v4/chat/completions",
         thinking="medium",
         key_env="ZHIPU_API_KEY",
+        max_output_tokens=65536,
     ),
     ChatModelRoute(
         provider="qiniu",
@@ -62,6 +67,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         url="https://api.qnaigc.com/v1/chat/completions",
         thinking="disabled",
         key_env="QINIU_API_KEY",
+        max_output_tokens=7000,
     ),
     # The ledger records this reviewed route. The user's selected provider,
     # model, base URL, and encrypted key are resolved only at execution time.
@@ -72,6 +78,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         url="https://byok.invalid/v1/chat/completions",
         thinking="disabled",
         key_env=None,
+        max_output_tokens=65536,
     ),
 )
 

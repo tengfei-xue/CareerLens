@@ -12,7 +12,7 @@ ENTRY_FORMATS = {"structured", "bullets", "paragraph"}
 ENTRY_LIMITS = {"tag": 32, "tags": 12, "summary": 400, "link": 120}
 
 SUMMARY_HEAD = re.compile(
-    r"^(?:项目描述|职责概述|职责背景|工作职责|主要职责|核心职责|岗位职责|项目背景|背景概述|"
+    r"^(?:项目描述|职责描述|职责概述|职责背景|工作职责|主要职责|核心职责|岗位职责|项目背景|背景概述|"
     r"项目简介|在校概述|简介)\s*[：:]\s*(.*)$"
 )
 BULLET_HEAD = re.compile(
@@ -519,7 +519,35 @@ def normalize_entry(entry: dict, section: str, *, strict: bool = True) -> dict:
         normalized.setdefault("tags", [])
         normalized.setdefault("degree", "")
         normalized.setdefault("link", "")
-        body = description
+        embedded = [
+            row
+            for row in description.split("\n")
+            if row.strip()
+            and (
+                SUMMARY_HEAD.match(row.strip())
+                or TAGS_HEAD.match(row.strip())
+                or DEGREE_HEAD.match(row.strip())
+                or LINK_HEAD.match(row.strip())
+                or STACK_HEAD.match(row.strip())
+                or BULLET_HEAD.match(row.strip())
+                or BULLET_HEADING.match(row.strip())
+            )
+        ]
+        if embedded:
+            decoded = decode_description(description)
+            body = "\n".join(decoded["body"])
+            if not str(normalized["summary"]).strip():
+                normalized["summary"] = decoded["summary"]
+            normalized["tags"] = [
+                *normalized["tags"],
+                *(tag for tag in decoded["tags"] if tag not in normalized["tags"]),
+            ]
+            if not str(normalized["degree"]).strip():
+                normalized["degree"] = decoded["degree"]
+            if not str(normalized["link"]).strip():
+                normalized["link"] = decoded["link"]
+        else:
+            body = description
     else:
         decoded = decode_description(description)
         normalized["format"] = decoded["format"]

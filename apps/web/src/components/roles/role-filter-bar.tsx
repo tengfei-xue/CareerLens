@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookmarkPlus, Check, ChevronDown, MapPin, X } from "lucide-react";
+import { Check, ChevronDown, MapPin, X } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { SURFACE_CARD } from "../ui/saas-surface";
 import { CITY_GROUPS, CITY_TABS, HOT_CITIES, cityTabLetters, type CityTabKey } from "../../lib/role-city-data";
@@ -11,7 +11,6 @@ import {
   FACET_OPTIONS,
   FACET_ORDER,
   INDUSTRY_GROUPS,
-  UNSUPPORTED_FACETS,
   activeFilterCount,
   facetTriggerLabel,
   type RoleFacet,
@@ -49,9 +48,10 @@ function OptionButton({ label, hint, selected, onSelect, wrap }: {
   );
 }
 
-function FacetPopover({ facet, value, onChange }: {
+function FacetPopover({ facet, value, unavailable, onChange }: {
   facet: RoleFacet;
   value: string;
+  unavailable: boolean;
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -90,7 +90,6 @@ function FacetPopover({ facet, value, onChange }: {
   }, [open]);
 
   const active = value !== ANY;
-  const unsupported = UNSUPPORTED_FACETS.includes(facet);
   return (
     <div className="relative" ref={wrap}>
       <button
@@ -98,10 +97,18 @@ function FacetPopover({ facet, value, onChange }: {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={toggle}
-        className={cn(TRIGGER, (open || active) && TRIGGER_OPEN)}
+        disabled={unavailable}
+        title={unavailable ? "当前推荐来源没有提供这一维数据，暂不能按它筛选" : undefined}
+        className={cn(
+          TRIGGER,
+          (open || active) && TRIGGER_OPEN,
+          unavailable && "cursor-not-allowed opacity-45 hover:border-slate-900/[0.08] hover:bg-[#f8fafc] hover:text-slate-700",
+        )}
       >
         <span>{facetTriggerLabel(facet, value)}</span>
-        <ChevronDown className={cn("size-3.5 opacity-60 transition-transform duration-150", open && "rotate-180")} />
+        {unavailable
+          ? <span className="text-[10.5px] font-normal text-slate-400">暂无数据</span>
+          : <ChevronDown className={cn("size-3.5 opacity-60 transition-transform duration-150", open && "rotate-180")} />}
       </button>
       {open ? (
         facet === "industry" ? (
@@ -145,7 +152,6 @@ function FacetPopover({ facet, value, onChange }: {
                 </div>
               ))}
             </div>
-            {unsupported ? <FacetNote /> : null}
           </div>
         ) : (
           <div
@@ -163,20 +169,10 @@ function FacetPopover({ facet, value, onChange }: {
                 onSelect={() => { onChange(option); setOpen(false); }}
               />
             ))}
-            {unsupported ? <FacetNote /> : null}
           </div>
         )
       ) : null}
     </div>
-  );
-}
-
-/* 行业与规模在招聘来源里没有结构化字段：命中只来自 JD 原文关键词，弹层里说清楚。 */
-function FacetNote() {
-  return (
-    <p className="m-0 mt-2 border-t border-slate-900/[0.06] px-2.5 pt-2 text-[11px] leading-normal text-slate-400">
-      来源没有提供这一维的结构化字段，按 JD 原文关键词匹配。
-    </p>
   );
 }
 
@@ -285,16 +281,14 @@ export function CityModal({ open, value, onPick, onClose }: {
 /* 7 维筛选条只在「发现与对照」展示；看板视图由页面决定不渲染它。 */
 export default function RoleFilterBar({
   filters,
-  preferenceSaved,
+  unavailableFacets,
   onChange,
   onReset,
-  onSavePreference,
 }: {
   filters: RoleFilters;
-  preferenceSaved: boolean;
+  unavailableFacets: readonly RoleFacet[];
   onChange: (next: RoleFilters) => void;
   onReset: () => void;
-  onSavePreference: () => void;
 }) {
   const [cityOpen, setCityOpen] = useState(false);
   const activeCount = activeFilterCount(filters);
@@ -312,20 +306,16 @@ export default function RoleFilterBar({
           <span>{filters.city}</span>
         </button>
         {FACET_ORDER.map((facet) => (
-          <FacetPopover key={facet} facet={facet} value={filters[facet]} onChange={(value) => set(facet, value)} />
+          <FacetPopover
+            key={facet}
+            facet={facet}
+            value={filters[facet]}
+            unavailable={unavailableFacets.includes(facet)}
+            onChange={(value) => set(facet, value)}
+          />
         ))}
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        {activeCount > 0 && !preferenceSaved ? (
-          <button
-            type="button"
-            onClick={onSavePreference}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-blue-50/70 px-2.5 text-[12px] font-medium text-[#0066ff] transition-colors hover:bg-blue-50"
-          >
-            <BookmarkPlus className="size-3.5" />
-            保存为偏好
-          </button>
-        ) : null}
         <button
           type="button"
           onClick={onReset}

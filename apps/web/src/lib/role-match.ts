@@ -9,7 +9,7 @@
      缺失时才按 JD 原文关键词匹配，不填补不存在的字段。 */
 
 import type { RoleRequirement } from "./roles-api.ts";
-import { ANY, type RoleFacet, type RoleFilters } from "./role-filter-data.ts";
+import { ANY, FACET_OPTIONS, INDUSTRY_GROUPS, type RoleFacet, type RoleFilters } from "./role-filter-data.ts";
 
 export function requirementHits(item: RoleRequirement): boolean {
   return item.status === "related_background";
@@ -154,6 +154,27 @@ export function matchesFilters(role: FilterableRole, filters: RoleFilters): bool
   const haystack = role.text;
   return (["jobType", "exp", "edu", "industry", "scale"] as const)
     .every((facet) => filters[facet] === ANY || role.facets?.[facet] === filters[facet] || textFacetMatches(facet, filters[facet], haystack));
+}
+
+const ALL_FACETS: readonly RoleFacet[] = ["jobType", "salary", "exp", "edu", "industry", "scale"];
+
+/* 当前岗位数据里某一维是否真有可筛选依据：来源给了结构化字段，或 JD 原文能命中至少一个选项。
+   没有依据的维度（例如牛客推荐没有公司行业/规模）选了也只会得到 0 条，界面必须禁用而不是让用户白筛。 */
+export function facetCoverage(roles: readonly FilterableRole[]): Record<RoleFacet, boolean> {
+  const optionsOf = (facet: RoleFacet): readonly string[] =>
+    facet === "industry"
+      ? INDUSTRY_GROUPS.flatMap((group) => group.items)
+      : facet === "salary"
+        ? FACET_OPTIONS.salary.filter((option) => option !== ANY)
+        : FACET_OPTIONS[facet].filter((option) => option !== ANY);
+  return Object.fromEntries(ALL_FACETS.map((facet) => {
+    const structured = roles.some((role) => Boolean(role.facets?.[facet]));
+    const textual = optionsOf(facet).some((option) =>
+      roles.some((role) => facet === "salary"
+        ? salaryMatchesBucket(role.salary, option)
+        : textFacetMatches(facet, option, role.text)));
+    return [facet, structured || textual];
+  })) as Record<RoleFacet, boolean>;
 }
 
 export function searchMatches(role: { title: string; company: string | null; text: string }, query: string): boolean {

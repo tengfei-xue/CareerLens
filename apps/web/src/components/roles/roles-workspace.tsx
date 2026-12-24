@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  Check,
   Columns2,
   Kanban,
   Link2,
@@ -32,8 +31,8 @@ import { retryAfterSessionRace } from "../../lib/session-retry";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile } from "../../lib/profile-api";
 import { rememberListQuery } from "../../lib/list-return";
 import { compareSelectionSearch, MIN_COMPARE_ROLES } from "../../lib/compare-selection";
-import { DEFAULT_FILTERS, UNSUPPORTED_FACETS, type RoleFilters } from "../../lib/role-filter-data";
-import { matchesFilters, searchMatches } from "../../lib/role-match";
+import { DEFAULT_FILTERS, FACET_ORDER, facetTriggerLabel, type RoleFilters } from "../../lib/role-filter-data";
+import { facetCoverage, matchesFilters, searchMatches, type FilterableRole } from "../../lib/role-match";
 import { boardColumnOf, readBoard, writeBoard, type BoardColumn } from "../../lib/role-board-store";
 import {
   asSavedRole,
@@ -72,6 +71,22 @@ function splitKeyOf(role: RoleDetailView): string {
   return role.sourceUrl ?? role.key;
 }
 
+/* 列表筛选与维度覆盖判断共用同一份可筛选视图，避免两处口径不一致。 */
+function filterableOf(view: RoleDetailView): FilterableRole {
+  return {
+    city: view.city,
+    salary: view.salary,
+    text: `${view.title} ${view.duties.join(" ")} ${view.requirements.join(" ")} ${view.paragraphs.join(" ")}`,
+    facets: {
+      salary: view.salaryBucket ?? undefined,
+      exp: view.experience ?? undefined,
+      edu: view.education ?? undefined,
+      industry: view.industry ?? undefined,
+      scale: view.scale ?? undefined,
+    },
+  };
+}
+
 /* 保存成功的推荐岗位立刻进前端状态：接口返回的已保存记录先挂在这里，
    不等岗位列表重新拉取，右栏按钮、左栏徽标与看板计数马上同步。 */
 type SavedOverride = { record: RoleRecord; discoveryKey: string };
@@ -82,7 +97,6 @@ export default function RolesWorkspace() {
   const [view, setView] = useState<View>(viewParam === "saved" || viewParam === "pipeline" ? "pipeline" : "split");
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<RoleFilters>(DEFAULT_FILTERS);
-  const [preferenceSaved, setPreferenceSaved] = useState(false);
 
   const [roles, setRoles] = useState<RoleRecord[] | null>(null);
   const [rolesError, setRolesError] = useState<string | null>(null);
@@ -316,10 +330,32 @@ export default function RolesWorkspace() {
   const filteredSplit = useMemo(() => {
     return splitList
       .filter((view) => !skipped[splitKeyOf(view)])
-      .filter((view) => matchesFilters({ city: view.city, salary: view.salary, text: `${view.title} ${view.duties.join(" ")} ${view.requirements.join(" ")} ${view.paragraphs.join(" ")}`, facets: { salary: view.salaryBucket ?? undefined, exp: view.experience ?? undefined, edu: view.education ?? undefined, industry: view.industry ?? undefined, scale: view.scale ?? undefined } }, filters))
+      .filter((view) => matchesFilters(filterableOf(view), filters))
       .filter((view) => searchMatches({ title: view.title, company: view.company, text: `${view.duties.join(" ")} ${view.requirements.join(" ")}` }, query))
       .sort((a, b) => (b.rank ?? -1) - (a.rank ?? -1));
   }, [splitList, skipped, filters, query]);
+
+  /* 当前这轮岗位里没有数据依据的筛选维度：禁用而不是让用户选完后得到空列表。 */
+  const unavailableFacets = useMemo(() => {
+    const coverage = facetCoverage(splitList.map(filterableOf));
+    return FACET_ORDER.filter((facet) => !coverage[facet]);
+  }, [splitList]);
+
+  /* 空结果时把现有岗位的城市分布说清楚，避免「筛了几个条件岗位就没了」的困惑。 */
+  const citySummary = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const view of splitList) {
+      for (const city of new Set((view.city ?? "").split(/[/、,，·\s]+/).map((part) => part.trim()).filter(Boolean))) {
+        counts.set(city, (counts.get(city) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([city, count]) => `${city} ${count}`).join(" · ");
+  }, [splitList]);
+
+  const activeFilterText = useMemo(() => [
+    filters.city !== "全国" ? filters.city : null,
+    ...FACET_ORDER.map((facet) => filters[facet] !== "不限" ? facetTriggerLabel(facet, filters[facet]) : null),
+  ].filter(Boolean).join(" · "), [filters]);
 
   /* 查找完成后提示条 4 秒自动收起；进行中或失败时一直保留。 */
   useEffect(() => {
@@ -697,13 +733,9 @@ export default function RolesWorkspace() {
       {view === "split" ? (
         <RoleFilterBar
           filters={filters}
-          preferenceSaved={preferenceSaved}
-          onChange={(next) => { setFilters(next); setPreferenceSaved(false); }}
-          onReset={() => { setFilters(DEFAULT_FILTERS); setQuery(""); setPreferenceSaved(false); }}
-          onSavePreference={() => {
-            setPreferenceSaved(true);
-            showToast("已保存为长期推荐偏好，后续将按此条件自动发现岗位");
-          }}
+          unavailableFacets={unavailableFacets}
+          onChange={setFilters}
+          onReset={() => { setFilters(DEFAULT_FILTERS); setQuery(""); }}
         />
       ) : null}
 
@@ -714,12 +746,6 @@ export default function RolesWorkspace() {
               <span>
                 共 <span className="font-semibold text-slate-700 tabular-nums">{filteredSplit.length}</span> 个岗位 · 按匹配度排序
               </span>
-              {preferenceSaved ? (
-                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700">
-                  <Check className="size-3" />
-                  已设为长期偏好
-                </span>
-              ) : null}
             </div>
             <div className="max-h-[720px] divide-y divide-slate-900/[0.06] overflow-y-auto">
               {filteredSplit.length ? filteredSplit.map((view) => (
@@ -736,12 +762,20 @@ export default function RolesWorkspace() {
                   <p className="m-0 text-[13px] font-medium text-slate-700">
                     {discovery.phase === "loading" || discovery.phase === "running"
                       ? "正在查找岗位…"
-                      : filtersActive ? "没有符合筛选条件的岗位" : "当前方向还没有匹配岗位"}
+                      : filtersActive ? "没有同时满足所选条件的岗位" : "当前方向还没有匹配岗位"}
                   </p>
                   {filtersActive ? (
-                    <button type="button" onClick={() => { setFilters(DEFAULT_FILTERS); setQuery(""); }} className="cursor-pointer border-0 bg-transparent p-0 text-[12px] font-medium text-[#0066ff] hover:underline">
-                      清空筛选条件
-                    </button>
+                    <>
+                      <p className="m-0 text-[12px] text-slate-500">当前条件：{activeFilterText}</p>
+                      {citySummary ? (
+                        <p className="m-0 text-[12px] leading-relaxed text-slate-400">
+                          现有 {splitList.length} 个推荐岗位分布：{citySummary}。可以清空筛选，或点右上角「刷新推荐」按你的求职方向重新查找。
+                        </p>
+                      ) : null}
+                      <button type="button" onClick={() => { setFilters(DEFAULT_FILTERS); setQuery(""); }} className="cursor-pointer border-0 bg-transparent p-0 text-[12px] font-medium text-[#0066ff] hover:underline">
+                        清空筛选条件
+                      </button>
+                    </>
                   ) : (
                     <button type="button" onClick={() => { setPasteError(null); setPasteOpen(true); }} className="cursor-pointer border-0 bg-transparent p-0 text-[12px] font-medium text-[#0066ff] hover:underline">
                       粘贴招聘链接添加岗位
@@ -750,11 +784,6 @@ export default function RolesWorkspace() {
                 </div>
               )}
             </div>
-            {filtersActive && UNSUPPORTED_FACETS.some((facet) => filters[facet] !== "不限") ? (
-              <p className="m-0 border-t border-slate-900/[0.06] px-4 py-2 text-[11px] leading-normal text-slate-400">
-                行业与规模在招聘来源里没有结构化字段，命中只来自 JD 原文关键词。
-              </p>
-            ) : null}
           </div>
 
           <div className="min-w-0 lg:sticky lg:top-5 lg:col-span-7">

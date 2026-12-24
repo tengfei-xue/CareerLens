@@ -150,7 +150,10 @@ export default function SavedPanel() {
       for (const row of pendingDelete) {
         if (row.file_available) await deleteSavedResourceFile(row.id, row.revision);
       }
-      const removed = await removeResources(pendingDelete.map((row) => row.id), 0);
+      const removed = await removeResources(pendingDelete.map((row) => ({
+        id: row.id,
+        revision: row.revision + (row.file_available ? 1 : 0),
+      })));
       if (removed === pendingDelete.length) {
         setPendingDelete(null);
         setSelected(new Set());

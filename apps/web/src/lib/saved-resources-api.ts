@@ -225,15 +225,25 @@ export async function createResource(id: string, input: SaveResourceInput, file?
   })).json());
 }
 
-export async function removeResources(ids: string[], expectedRevision: number): Promise<number> {
-  if (!ids.length || ids.length > 100 || new Set(ids).size !== ids.length || !ids.every((id) => UUID.test(id)) || !integer(expectedRevision, 0, 100000)) throw new Error("收藏删除参数无效");
-  const response = await request("/v1/saved-resources/batch-delete", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids, expected_revision: expectedRevision }),
-  });
-  const data = object(await response.json());
-  if (!integer(data.deleted, 0, ids.length)) throw new Error("收藏删除结果无法识别");
-  return data.deleted;
+export async function removeResources(items: Array<{ id: string; revision: number }>): Promise<number> {
+  if (!items.length || items.length > 100 ||
+      new Set(items.map((item) => item.id)).size !== items.length ||
+      !items.every((item) => UUID.test(item.id) && integer(item.revision, 1, 100000))) {
+    throw new Error("收藏删除参数无效");
+  }
+  const groups = new Map<number, string[]>();
+  for (const item of items) groups.set(item.revision, [...(groups.get(item.revision) ?? []), item.id]);
+  let removed = 0;
+  for (const [expectedRevision, ids] of groups) {
+    const response = await request("/v1/saved-resources/batch-delete", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids, expected_revision: expectedRevision }),
+    });
+    const data = object(await response.json());
+    if (!integer(data.removed, 0, ids.length)) throw new Error("收藏删除结果无法识别");
+    removed += data.removed;
+  }
+  return removed;
 }
 
 export function resourceErrorMessage(cause: unknown): string {

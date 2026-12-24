@@ -112,7 +112,10 @@ def validate_provider_base_url(value: str, *, resolve_dns: bool = True) -> str:
     netloc = normalized_host
     if port is not None:
         netloc = f"{netloc}:{port}"
-    return urlunsplit((parsed.scheme, netloc, parsed.path.rstrip("/"), "", ""))
+    path = parsed.path.rstrip("/")
+    if not path:
+        path = "/v1"
+    return urlunsplit((parsed.scheme, netloc, path, "", ""))
 
 
 def _saved_provider(

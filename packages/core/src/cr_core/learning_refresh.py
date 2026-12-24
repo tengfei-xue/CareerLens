@@ -8,6 +8,7 @@ from sqlalchemy import func
 from cr_core.learning_discovery import (
     LearningDiscoveryError,
     discovery_topics,
+    learning_search_page,
     normalize_learning_url,
     search_learning_repositories,
 )
@@ -78,11 +79,13 @@ def refresh_due(engine, identity):
         return row is None or row.next_due_at <= session.scalar(func.now())
 
 
-def _context(engine, identity):
+def _context(engine, identity, *, role_id=None, topic=None):
     roles = list_roles(engine, identity)
     if not roles:
         return None
     for role in roles:
+        if role_id is not None and str(role["id"]) != str(role_id):
+            continue
         try:
             current = get_role_preparation_context(engine, identity, role["id"])
         except PreparationError as exc:
@@ -92,21 +95,23 @@ def _context(engine, identity):
                 return None
             raise
         topics = discovery_topics(current)
-        if topics:
+        if topics and (topic is None or topic in topics):
             return {
                 "role_id": str(current["role"]["id"]),
                 "role_revision": current["role"]["revision"],
                 "profile_revision": current["profile"]["revision"],
-                "topic": topics[0],
+                "topic": topic if topic is not None else topics[0],
             }
     return None
 
 
-def refresh_context_status(engine, identity) -> str:
+def refresh_context_status(engine, identity, *, role_id=None, topic=None) -> str:
     roles = list_roles(engine, identity)
     if not roles:
         return "role_missing"
     for role in roles:
+        if role_id is not None and str(role["id"]) != str(role_id):
+            continue
         try:
             current = get_role_preparation_context(engine, identity, role["id"])
         except PreparationError as exc:
@@ -115,7 +120,8 @@ def refresh_context_status(engine, identity) -> str:
             if exc.code == "profile_not_found":
                 return "profile_missing"
             raise
-        if discovery_topics(current):
+        topics = discovery_topics(current)
+        if topics and (topic is None or topic in topics):
             return "available"
     return "topic_missing"
 
@@ -153,6 +159,8 @@ def refresh(engine, identity):
         try:
             found = search_learning_repositories(context["topic"])
             failed = found["incomplete"]
+            search_page = found.pop("_search_page", 1)
+            search_pages = found.pop("_search_pages", 1)
             if not failed:
                 result = {**found, **context}
         except LearningDiscoveryError:
@@ -187,7 +195,12 @@ def refresh(engine, identity):
                 if same_topic and item["url"].lower() not in urls
             ]
             row.new_count = len(new_urls)
-            row.result = {**result, "new_urls": new_urls}
+            row.result = {
+                **result,
+                "new_urls": new_urls,
+                "_search_page": search_page,
+                "_search_pages": search_pages,
+            }
         return "unavailable" if failed else "ready" if result else "waiting"
 
 
@@ -212,6 +225,8 @@ def read_refresh(engine, identity, *, page: int = 1, page_size: int = 8):
     if result:
         result = dict(result)
         new_urls = result.pop("new_urls", None)
+        result.pop("_search_page", None)
+        result.pop("_search_pages", None)
         items = visible_learning_items(result["items"], dismissed)
         if count and dismissed:
             if new_urls is not None:
@@ -226,7 +241,15 @@ def read_refresh(engine, identity, *, page: int = 1, page_size: int = 8):
     return {"status": status, "result": result, "new_count": count}
 
 
-def refresh_learning_now(engine, identity, *, page: int = 1, page_size: int = 8):
+def refresh_learning_now(
+    engine,
+    identity,
+    *,
+    role_id=None,
+    topic=None,
+    page: int = 1,
+    page_size: int = 8,
+):
     """Re-run discovery against the owner's current role and persist the result.
 
     Unlike the automatic scheduler this is an explicit user action: it always
@@ -234,13 +257,29 @@ def refresh_learning_now(engine, identity, *, page: int = 1, page_size: int = 8)
     stored result, and it writes the fresh result back so the automatic feed
     reflects the newly found material.
     """
-    context = _context(engine, identity)
+    context = _context(engine, identity, role_id=role_id, topic=topic)
     failed = False
     found = None
+    requested_page = 1
+    search_page = 1
+    search_pages = 1
     if context is not None:
+        with workspace_session(engine, identity, read_only=True) as session:
+            previous_row = session.get(LearningRefresh, _key(identity))
+            previous = previous_row.result if previous_row is not None else None
+        if previous and all(previous.get(key) == context[key] for key in ("role_id", "topic")):
+            requested_page = int(previous.get("_search_page", 1))
+            previous_pages = max(1, int(previous.get("_search_pages", 1)))
+            if requested_page >= previous_pages:
+                requested_page = 1
+            else:
+                requested_page += 1
         try:
-            found = search_learning_repositories(context["topic"])
+            with learning_search_page(requested_page):
+                found = search_learning_repositories(context["topic"])
             failed = found["incomplete"]
+            search_page = found.pop("_search_page", requested_page)
+            search_pages = found.pop("_search_pages", 1)
         except LearningDiscoveryError:
             failed = True
     with workspace_session(engine, identity) as session:
@@ -276,7 +315,12 @@ def refresh_learning_now(engine, identity, *, page: int = 1, page_size: int = 8)
                 if same_topic and item["url"].lower() not in urls
             ]
             row.new_count = len(new_urls)
-            row.result = {**payload, "new_urls": new_urls}
+            row.result = {
+                **payload,
+                "new_urls": new_urls,
+                "_search_page": search_page,
+                "_search_pages": search_pages,
+            }
             result = dict(payload)
     if result is None:
         return {"status": "unavailable", "result": None, "new_count": 0}

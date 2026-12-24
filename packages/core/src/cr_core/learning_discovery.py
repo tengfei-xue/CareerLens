@@ -8,6 +8,8 @@ import socket
 import ssl
 import threading
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from urllib.parse import urlencode, urlsplit
 
@@ -18,6 +20,7 @@ HOST = "api.github.com"
 MAX_BYTES = 512_000
 MAX_README_BYTES = 128_000
 REPOSITORY = re.compile(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}")
+_SEARCH_PAGE_CONTEXT: ContextVar[int] = ContextVar("learning_search_page", default=1)
 
 
 def normalize_learning_url(url: str) -> str:
@@ -243,12 +246,13 @@ def _connect_addresses(addresses: tuple[str, ...]) -> socket.socket:
 
 def _read_search(topic: str) -> bytes:
     language = _TOPIC_LANGUAGES.get(topic)
+    page = _SEARCH_PAGE_CONTEXT.get()
     target = "/search/repositories?" + urlencode(
         {
             "q": f"{topic} in:name,description archived:false fork:false stars:>500"
             + (f" language:{language}" if language else ""),
             "per_page": _SEARCH_PAGE,
-            "page": 1,
+            "page": page,
             "sort": "stars",
             "order": "desc",
         }
@@ -329,6 +333,7 @@ def _read_github_json(target: str) -> bytes:
 def search_learning_repositories(topic: str) -> dict:
     if topic not in TOPICS:
         raise LearningDiscoveryError("learning_topic_invalid")
+    page = _SEARCH_PAGE_CONTEXT.get()
     try:
         document = json.loads(_read_search(topic))
         if (
@@ -336,8 +341,21 @@ def search_learning_repositories(topic: str) -> dict:
             or not isinstance(document.get("items"), list)
             or len(document["items"]) > _SEARCH_PAGE
             or type(document.get("incomplete_results")) is not bool
+            or (
+                document.get("total_count") is not None
+                and (
+                    type(document["total_count"]) is not int
+                    or document["total_count"] < 0
+                )
+            )
         ):
             raise ValueError()
+        search_pages = 1
+        if document.get("total_count") is not None:
+            search_pages = min(
+                1000 // _SEARCH_PAGE,
+                max(1, (document["total_count"] + _SEARCH_PAGE - 1) // _SEARCH_PAGE),
+            )
         ranked = []
         seen = set()
         for row in document["items"]:
@@ -400,11 +418,24 @@ def search_learning_repositories(topic: str) -> dict:
             "checked_at": datetime.now(UTC).isoformat(),
             "incomplete": document["incomplete_results"],
             "items": items,
+            "_search_page": page,
+            "_search_pages": search_pages,
         }
     except LearningDiscoveryError:
         raise
     except (ValueError, TypeError, RecursionError, UnicodeError):
         raise LearningDiscoveryError("learning_search_invalid_response") from None
+
+
+@contextmanager
+def learning_search_page(page: int):
+    if type(page) is not int or page < 1:
+        raise LearningDiscoveryError("learning_search_invalid_response")
+    token = _SEARCH_PAGE_CONTEXT.set(page)
+    try:
+        yield
+    finally:
+        _SEARCH_PAGE_CONTEXT.reset(token)
 
 
 def read_learning_preview(repository: str) -> dict:

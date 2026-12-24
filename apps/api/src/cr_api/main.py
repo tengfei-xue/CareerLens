@@ -2371,12 +2371,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: Request,
         page: Annotated[int, Query(ge=1, le=10000)] = 1,
         page_size: Annotated[int, Query(ge=1, le=8)] = 8,
+        role_id: UUID | None = None,
+        topic: Annotated[str | None, Query(min_length=1, max_length=32)] = None,
         origin: Annotated[str | None, Header()] = None,
     ):
         """Re-run discovery for the owner's current role instead of replaying the last result."""
         require_local_write_origin(request, origin)
         identity = controlled_identity(request)
-        context_status = await run_in_threadpool(refresh_context_status, engine, identity)
+        if role_id is None and topic is None:
+            context_status = await run_in_threadpool(refresh_context_status, engine, identity)
+        else:
+            context_status = await run_in_threadpool(
+                refresh_context_status,
+                engine,
+                identity,
+                role_id=role_id,
+                topic=topic,
+            )
         if context_status != "available":
             failures = {
                 "profile_missing": (
@@ -2402,10 +2413,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return response
         mark_learning_search(identity, 10)
         async with learning_search_slots:
+            selection = (
+                {"role_id": role_id, "topic": topic}
+                if role_id is not None or topic is not None
+                else {}
+            )
             return await run_in_threadpool(
                 refresh_learning_now,
                 engine,
                 identity,
+                **selection,
                 page=page,
                 page_size=page_size,
             )

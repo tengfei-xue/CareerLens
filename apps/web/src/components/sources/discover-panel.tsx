@@ -213,7 +213,12 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
         const result = await discoverLearningResources(role.id, topic, undefined, page);
         setFresh((current) => ({ ...current, [`${role.id}|${topic}`]: { role, result } }));
       } else {
-        const response = await refreshLearningResources(undefined, 1);
+        const response = await refreshLearningResources(
+          undefined,
+          1,
+          singleSelection ? roleId : undefined,
+          singleSelection ? topic : undefined,
+        );
         setAutomatic(response);
         if (response.result) {
           const role = (roles ?? []).find((item) => item.id === response.result?.role_id);

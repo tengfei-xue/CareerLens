@@ -151,9 +151,22 @@ export async function fetchLearningPreview(roleId: string, topic: string, reposi
   return { markdown: row.markdown, sourceUrl: source.href, contentKind: "original_readme" };
 }
 
-export async function refreshLearningResources(signal?: AbortSignal, page = 1): Promise<AutomaticLearningResponse> {
+export async function refreshLearningResources(
+  signal?: AbortSignal,
+  page = 1,
+  roleId?: string,
+  topic?: string,
+): Promise<AutomaticLearningResponse> {
   if (!Number.isSafeInteger(page) || page < 1) throw new Error("资料页码无效");
-  return parseAutomatic(await request(`/v1/learning-resources/refresh?page=${page}&page_size=8`, signal, undefined, "POST"));
+  const selected = roleId && topic
+    ? `&role_id=${encodeURIComponent(roleId)}&topic=${encodeURIComponent(topic)}`
+    : "";
+  return parseAutomatic(await request(
+    `/v1/learning-resources/refresh?page=${page}&page_size=8${selected}`,
+    signal,
+    undefined,
+    "POST",
+  ));
 }
 
 export type PublishedLearningResource = { repository: string; source_id: string; source_version_id: string; reused: boolean };

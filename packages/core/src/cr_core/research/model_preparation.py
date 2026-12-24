@@ -84,7 +84,9 @@ PREPARATION_SYSTEM_PROMPT = (
     "with verifiable output; gap_report for clarifying/practicing, skill_recommendations for "
     "a practical exercise + result check, interview_checklist for rehearsal questions + "
     "completion checks), plus `short_title` (6-14 characters, noun phrase) and `category` "
-    "(2-6 characters) for that requirement. "
+    "(2-6 characters) for that requirement. For interview_checklist items, also provide "
+    "`answer_outline` with 2-3 tailored sentences answering that requirement's rehearsal "
+    "question; leave it empty for the other two sections. "
     "MANDATORY COUNTS BEFORE CALLING THE TOOL: if there are N supplied requirements, EVERY "
     "deliverable section must contain exactly N items and the set of its requirement_line "
     "values must equal all supplied requirement_line numbers exactly once. Never skip a "
@@ -137,25 +139,30 @@ class ModelSuggestedAction(Contract):
 
 
 class ModelPreparationItem(Contract):
-    @model_validator(mode="before")
-    @classmethod
-    def _default_optional_labels(cls, value):
-        if isinstance(value, dict):
-            return {"short_title": None, "category": None, **value}
-        return value
-
     requirement_line: int = Field(ge=1)
     actions: list[Annotated[str, Field(min_length=1, max_length=2000)]] = Field(
         min_length=1, max_length=6
     )
     evidence_ids: list[Annotated[str, Field(pattern=r"^e[1-9][0-9]?$")]] = Field(max_length=20)
-    short_title: str | None = Field(min_length=2, max_length=24)
-    category: str | None = Field(min_length=1, max_length=12)
+    short_title: str = Field(min_length=2, max_length=24)
+    category: str = Field(min_length=1, max_length=12)
+    answer_outline: list[Annotated[str, Field(min_length=8, max_length=240)]] = Field(
+        default_factory=list, max_length=3
+    )
 
 
 class ModelPreparationSection(Contract):
     kind: DeliverableKind
     items: list[ModelPreparationItem] = Field(min_length=1, max_length=20)
+
+    @model_validator(mode="after")
+    def check_answer_outlines(self):
+        for item in self.items:
+            if self.kind == "interview_checklist" and not 2 <= len(item.answer_outline) <= 3:
+                raise ValueError("checklist_answer_outline_invalid")
+            if self.kind != "interview_checklist" and item.answer_outline:
+                raise ValueError("unexpected_answer_outline")
+        return self
 
 
 class ModelPreparationReport(ModelReport):
@@ -611,6 +618,7 @@ def preparation_report_draft(
                         requirement=focus.role_requirement,
                         short_title=generated.short_title,
                         category=generated.category,
+                        answer_outline=list(generated.answer_outline),
                         background_status=focus.status,
                         related_background=focus.related_background,
                         actions=([action, *generated_actions[:5]] if action else generated_actions),

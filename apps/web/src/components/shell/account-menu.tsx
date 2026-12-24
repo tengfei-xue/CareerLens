@@ -5,6 +5,7 @@ import { API_CREDENTIALS, API_ORIGIN } from "../../lib/api-credentials";
 import { endAccountSession } from "../../lib/account-session";
 import { OperationsApiError } from "../../lib/operations-api";
 import { confirmWorkspaceAccess, resetWorkspaceAccess } from "../../lib/workspace-access";
+import { subscribeAccountChanged } from "../../lib/account-events";
 import Icon from "../ui/icon";
 import { Button } from "../ui/shadcn";
 
@@ -28,6 +29,8 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
   useEffect(() => {
     if (oidc) check();
   }, [check]);
+  /* 设置页改完昵称或头像后重新确认一次，侧栏账户显示跟着刷新。 */
+  useEffect(() => subscribeAccountChanged(() => { check(); }), [check]);
   async function logout() {
     if (logoutActive.current) return;
     logoutActive.current = true;

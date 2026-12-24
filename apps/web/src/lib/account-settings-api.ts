@@ -6,7 +6,7 @@ export type AuthMethod = "oidc" | "controlled_local";
 
 export type PasswordChangeMode = "oidc_managed" | "not_configured" | "local";
 
-/* 后端对读、昵称、头像、邮箱各接口都回传同一份视图：auth_method 由部署决定，
+/* 后端对读、昵称、头像各接口都回传同一份视图：auth_method 由部署决定，
    password_change_available 由服务端给出。 */
 export type AccountSettings = {
   display_name: string;
@@ -14,8 +14,6 @@ export type AccountSettings = {
   email: string | null;
   pending_email: string | null;
   email_verification_pending: boolean;
-  /* 后端尚未返回发信能力；缺失表示未知，前端不得据此禁用或放行。 */
-  email_verification_available?: boolean;
   revision: number;
   updated_at: string | null;
   auth_method: AuthMethod;
@@ -86,9 +84,6 @@ function parseAccount(value: unknown): AccountSettings {
     email: typeof value.email === "string" ? value.email : null,
     pending_email: typeof value.pending_email === "string" ? value.pending_email : null,
     email_verification_pending: value.email_verification_pending === true,
-    ...(typeof value.email_verification_available === "boolean"
-      ? { email_verification_available: value.email_verification_available }
-      : {}),
     revision: value.revision as number,
     updated_at: typeof value.updated_at === "string" ? value.updated_at : null,
     auth_method: value.auth_method,
@@ -132,32 +127,6 @@ export async function fetchAccountAvatarBlob(): Promise<Blob | null> {
   if (response.status === 404) return null;
   if (!response.ok) throw await fail(response);
   return response.blob();
-}
-
-/* 第一步只发验证码：返回的是账户视图加一句回执话术，验证码本身只进邮件。 */
-export async function requestEmailChange(email: string): Promise<AccountSettings & { message: string }> {
-  const response = await send("/v1/settings/account/email/change", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  const data: unknown = await response.json();
-  if (!object(data) || typeof data.message !== "string" || !data.message.trim()) {
-    throw new AccountSettingsApiError(0, "INVALID_EMAIL_RECEIPT", "验证码发送结果格式无法识别");
-  }
-  return {
-    ...parseAccount(data),
-    message: data.message,
-  };
-}
-
-export async function verifyEmailChange(email: string, code: string): Promise<AccountSettings> {
-  const response = await send("/v1/settings/account/email/verify", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, code }),
-  });
-  return parseAccount(await response.json());
 }
 
 /* 后端目前对两种登录方式都明确拒绝改密码（409 并给出原因），前端如实展示原因；

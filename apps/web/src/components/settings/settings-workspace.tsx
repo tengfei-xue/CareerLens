@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Plus, RefreshCw, X,
 } from "lucide-react";
@@ -12,6 +12,8 @@ import { useConfirm } from "../ui/use-confirm";
 import {
   UnsavedGuardProvider, useGuardRequest, useUnsavedGuard, useUnsavedGuardHost,
 } from "./unsaved-guard";
+import SettingsToast, { type SettingsToastState } from "./settings-toast";
+import { notifyAccountChanged } from "../../lib/account-events";
 import { endAccountSession } from "../../lib/account-session";
 import { resetWorkspaceAccess } from "../../lib/workspace-access";
 import { personalExportErrorMessage, requestPersonalExport, savePersonalExport } from "../../lib/privacy-api";
@@ -46,7 +48,9 @@ const HINT = "text-[12.5px] leading-[1.6] text-slate-500";
 const HAIRLINE = "border-slate-900/[0.06]";
 /* divide-y 只给宽度，颜色退回 currentColor（近黑）；必须显式配 divide-* 才不会出黑线。 */
 const DIVIDE = "divide-slate-900/[0.06]";
-const INPUT = cn(SAAS_INPUT, "border-slate-900/[0.12]");
+/* SAAS_INPUT 不带水平内边距，每个输入框必须自己补上，否则文字贴着左边框。 */
+/* SAAS_INPUT 不带水平内边距；统一在这里补上，否则输入的文字会贴着左边框。 */
+const INPUT = cn(SAAS_INPUT, "border-slate-900/[0.12]", "px-3");
 const DANGER_LINK = "cursor-pointer rounded-lg border-0 bg-transparent px-2.5 py-1.5 font-medium text-red-600/80 transition-colors duration-[140ms] hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50";
 /* 无改动时的保存按钮：中性灰，不用「发淡的蓝块」。 */
 const BTN_SAVE_IDLE = "bg-none bg-slate-100 text-slate-400 shadow-none ring-1 ring-inset ring-slate-900/[0.06] hover:translate-y-0 hover:bg-slate-100 disabled:opacity-100";
@@ -73,6 +77,10 @@ function SaveButton({ idle, busy, onClick }: { idle: boolean; busy: boolean; onC
     </button>
   );
 }
+
+/* 三个面板共用一条保存反馈通道：Toast 挂在壳上，滚到哪里都看得见。 */
+const SettingsToastContext = createContext<(message: string) => void>(() => {});
+function useSettingsToast() { return useContext(SettingsToastContext); }
 
 function Toggle({ checked, onChange, label, disabled }: {
   checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean;
@@ -115,11 +123,8 @@ function ModelSettings() {
   const [modelsError, setModelsError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const busy = useRef(false);
-  const noticeTimer = useRef<number | null>(null);
-
-  useEffect(() => () => { if (noticeTimer.current) window.clearTimeout(noticeTimer.current); }, []);
+  const showToast = useSettingsToast();
 
   const load = useCallback(async () => {
     if (busy.current) return;
@@ -137,18 +142,12 @@ function ModelSettings() {
   /* 检测、获取模型、保存共用一条反馈通道：任何一次操作开始前都清掉上一条，
      避免「连接成功」和「保存失败」同时挂在页面上。 */
   function clearFeedback() {
-    setProbe(null); setProbeError(null); setModelsError(null); setSaveError(null); setSavedNotice(null);
+    setProbe(null); setProbeError(null); setModelsError(null); setSaveError(null);
   }
 
-  /* 改动草稿后不能再挂着「已保存」，否则和未保存改动自相矛盾。 */
+  /* 改动草稿后不能再挂着保存失败，否则和未保存改动自相矛盾。 */
   function markEdited() {
-    setSavedNotice(null); setSaveError(null);
-  }
-
-  function flashSaved(text: string) {
-    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
-    setSavedNotice(text);
-    noticeTimer.current = window.setTimeout(() => setSavedNotice(null), 3000);
+    setSaveError(null);
   }
 
   useEffect(() => {
@@ -175,7 +174,7 @@ function ModelSettings() {
     setDraftActive(current.active_model);
     setDraftEnabled(current.enabled);
     setNewModel(""); setModelQuery("");
-    setProbe(null); setProbeError(null); setModelsError(null); setSaveError(null); setSavedNotice(null);
+    setProbe(null); setProbeError(null); setModelsError(null); setSaveError(null);
   }, [current]);
 
   /* 只有真正改了东西才允许保存；只展开地址、只切显隐都不算改动。 */
@@ -258,7 +257,7 @@ function ModelSettings() {
         )),
       }));
       setDraftKey(""); setShowKey(false);
-      flashSaved("模型配置已保存");
+      showToast("模型配置已保存");
       return true;
     } catch (cause) {
       setSaveError(providerErrorMessage(cause, "保存未完成，请检查服务连接后重试。"));
@@ -293,7 +292,7 @@ function ModelSettings() {
       <div className="grid min-h-[420px] grid-cols-1 md:grid-cols-[224px_minmax(0,1fr)]">
         <div className={cn("space-y-1 border-b bg-[#fafbfc] p-3 md:border-b-0 md:border-r", HAIRLINE)}>
           <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-slate-400">服务商</div>
-          <div className="px-2.5 pb-1.5 text-[11px] leading-[1.5] text-slate-400">「使用中」表示当前全局生效的服务商。</div>
+          <div className="px-2.5 pb-1.5 text-[11px] leading-[1.5] whitespace-nowrap text-slate-400">「使用中」为当前全局生效</div>
           {view.providers.map((item) => (
             <button
               key={item.provider}
@@ -454,7 +453,7 @@ function ModelSettings() {
                   ) : null}
 
                   {draftModels.length ? (
-                    <div className="space-y-2.5">
+                    <div className="mt-2 space-y-2.5">
                       {draftModels.length >= 6 ? (
                         <input
                           type="search"
@@ -525,14 +524,10 @@ function ModelSettings() {
               <span className="flex min-w-0 items-start gap-1 text-[12px] leading-[1.5] text-rose-600" role="alert">
                 <AlertCircle className="mt-[1px] size-3.5 shrink-0" aria-hidden="true" />{saveError}
               </span>
-            ) : savedNotice ? (
-              <span className="flex min-w-0 items-center gap-1 text-[12px] text-emerald-700" role="status">
-                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{savedNotice}
-              </span>
+            ) : dirty ? (
+              <span className="text-[12px] text-slate-400">有未保存的改动</span>
             ) : (
-              <span className="text-[12px] text-slate-400">
-                {dirty ? "有未保存的改动，保存后对后续新生成的报告生效。" : "修改仅影响后续新生成的报告。"}
-              </span>
+              <span className="text-[12px] text-slate-400">修改仅影响后续新生成的报告。</span>
             )}
             <div className="flex shrink-0 items-center gap-2">
               {dirty ? (
@@ -555,18 +550,8 @@ function PreferenceSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const busy = useRef(false);
-  const noticeTimer = useRef<number | null>(null);
-
-  useEffect(() => () => { if (noticeTimer.current) window.clearTimeout(noticeTimer.current); }, []);
-
-  /* 保存成功只提示几秒就消退，不把「已保存」长期挂在底栏。 */
-  function flashSaved(text: string) {
-    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
-    setNotice(text);
-    noticeTimer.current = window.setTimeout(() => setNotice(null), 3000);
-  }
+  const showToast = useSettingsToast();
 
   const load = useCallback(async () => {
     if (busy.current) return;
@@ -574,7 +559,6 @@ function PreferenceSettings() {
     try {
       const value = await fetchPreferences();
       setSaved(value); setDraft({ ...value.preparation, preferred_days: [...value.preparation.preferred_days] });
-      setNotice(null);
     } catch {
       setError("暂时无法读取准备偏好。请重新读取后再保存，避免覆盖已有设置。");
     } finally { busy.current = false; setLoading(false); }
@@ -583,7 +567,7 @@ function PreferenceSettings() {
   useEffect(() => { void load(); }, [load]);
 
   function change(values: Partial<PreparationPreferences>) {
-    setDraft((previous) => ({ ...previous, ...values })); setNotice(null);
+    setDraft((previous) => ({ ...previous, ...values }));
   }
 
   function toggleDay(day: number) {
@@ -595,12 +579,11 @@ function PreferenceSettings() {
       /* 后端要求至少一天：不让用户把练习日清空成无法保存的状态。 */
       return next.length ? { ...previous, preferred_days: next } : previous;
     });
-    setNotice(null);
   }
 
   async function save(): Promise<boolean> {
     if (!saved || saving || busy.current || !dirty) return false;
-    busy.current = true; setSaving(true); setError(null); setNotice(null);
+    busy.current = true; setSaving(true); setError(null);
     try {
       const result = await savePreferences(
         saved.revision,
@@ -608,7 +591,7 @@ function PreferenceSettings() {
         saved.reminders, saved.learning_updates, draft,
       );
       setSaved(result); setDraft({ ...result.preparation, preferred_days: [...result.preparation.preferred_days] });
-      flashSaved("偏好设置已保存");
+      showToast("偏好设置已保存");
       return true;
     } catch (cause) {
       const collided = cause instanceof PreferencesApiError && cause.status === 409;
@@ -634,7 +617,7 @@ function PreferenceSettings() {
       if (value) setDraft({ ...value.preparation, preferred_days: [...value.preparation.preferred_days] });
       return value;
     });
-    setNotice(null); setError(null);
+    setError(null);
   }, []);
 
   useUnsavedGuard({ dirty, save, revert });
@@ -725,9 +708,9 @@ function PreferenceSettings() {
           />
         </div>
 
-        {/* 宽屏下两条提醒并排：每条只在几百像素内左右对齐，不让开关和文案隔着半个屏幕。 */}
+        {/* 宽屏下两条提醒并排：左列加竖分隔线与右侧拉开距离，避免两行读起来串行。 */}
         <div className={cn("grid grid-cols-1 divide-y border-t pt-4 md:grid-cols-2 md:gap-x-10 md:divide-y-0", DIVIDE, HAIRLINE)}>
-          <div className="flex items-center justify-between gap-6 pb-4 md:pb-0">
+          <div className={cn("flex items-center justify-between gap-6 pb-4 md:border-r md:pb-0 md:pr-8", HAIRLINE)}>
             <div className="min-w-0">
               <div className="text-[13.5px] font-medium text-slate-900">报告生成完成提醒</div>
               <div className={cn(HINT, "mt-0.5")}>后台任务跑完后在页面内提示你查看。</div>
@@ -749,12 +732,8 @@ function PreferenceSettings() {
           <span className="mr-auto flex min-w-0 items-start gap-1 text-[12px] leading-[1.5] text-rose-600" role="alert">
             <AlertCircle className="mt-[1px] size-3.5 shrink-0" aria-hidden="true" />{error}
           </span>
-        ) : notice ? (
-          <span className="mr-auto flex min-w-0 items-center gap-1 text-[12px] text-emerald-700" role="status">
-            <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{notice}
-          </span>
         ) : dirty ? (
-          <span className="mr-auto text-[12px] text-slate-400">有未保存的改动。</span>
+          <span className="mr-auto text-[12px] text-slate-400">有未保存的改动</span>
         ) : null}
         {dirty ? (
           <button type="button" onClick={revert} disabled={saving} className={cn(BTN_SECONDARY, "h-9 px-4 text-[13px]")}>还原</button>
@@ -916,7 +895,6 @@ function AccountSettingsPanel() {
   const [avatarVersion, setAvatarVersion] = useState(0);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
-  const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [accountActionError, setAccountActionError] = useState<string | null>(null);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -930,14 +908,11 @@ function AccountSettingsPanel() {
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
   const [privacy, setPrivacy] = useState<ContextPrivacyPreferences>(DEFAULT_CONTEXT_PRIVACY);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
-  const [privacyNotice, setPrivacyNotice] = useState<string | null>(null);
   const [privacyActionError, setPrivacyActionError] = useState<string | null>(null);
-  const [nameNotice, setNameNotice] = useState<string | null>(null);
-  const nameTimer = useRef<number | null>(null);
-  useEffect(() => () => { if (nameTimer.current) window.clearTimeout(nameTimer.current); }, []);
   const [exporting, setExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
+  const showToast = useSettingsToast();
 
   const fileInput = useRef<HTMLInputElement | null>(null);
   const avatarObjectUrl = useRef<string | null>(null);
@@ -1002,11 +977,12 @@ function AccountSettingsPanel() {
     /* 头像校验错误贴在头像下方，不占用整张卡片的底部提示区。 */
     if (!isAvatarImage(file)) { setAvatarError("头像仅支持 JPEG、PNG 或 WebP 图片。"); return; }
     if (file.size > AVATAR_MAX_BYTES) { setAvatarError("头像文件必须小于 2 MB。"); return; }
-    setUploadingAvatar(true); setAvatarError(null); setAccountActionError(null); setAccountNotice(null);
+    setUploadingAvatar(true); setAvatarError(null); setAccountActionError(null);
     try {
       setAccount(await uploadAccountAvatar(file));
       setAvatarVersion((value) => value + 1);
-      setAccountNotice("头像已更新");
+      showToast("头像已更新");
+      notifyAccountChanged();
     } catch (cause) {
       setAvatarError(accountErrorMessage(cause, "头像上传未完成，请重试。"));
     } finally { setUploadingAvatar(false); }
@@ -1016,13 +992,12 @@ function AccountSettingsPanel() {
     if (!account || savingName) return false;
     const value = nameDraft.trim();
     if (!value || value.length > 80) { setAccountActionError("昵称需在 1 到 80 个字符之间。"); return false; }
-    setSavingName(true); setAccountActionError(null); setNameNotice(null);
+    setSavingName(true); setAccountActionError(null);
     try {
       const next = await saveAccountProfile(value, account.revision);
       setAccount(next); setNameDraft(next.display_name);
-      if (nameTimer.current) window.clearTimeout(nameTimer.current);
-      setNameNotice("昵称已保存");
-      nameTimer.current = window.setTimeout(() => setNameNotice(null), 3000);
+      showToast("昵称已保存");
+      notifyAccountChanged();
       return true;
     } catch (cause) {
       setAccountActionError(accountErrorMessage(cause, "昵称保存未完成，请重试。"));
@@ -1035,21 +1010,21 @@ function AccountSettingsPanel() {
   const nameDirty = account !== null && nameDraft.trim() !== account.display_name;
   const revertName = useCallback(() => {
     setNameDraft(account?.display_name ?? "");
-    setAccountActionError(null); setAccountConflict(false); setNameNotice(null);
+    setAccountActionError(null); setAccountConflict(false);
   }, [account]);
 
   useUnsavedGuard({ dirty: nameDirty, save: saveName, revert: revertName });
 
   async function updatePrivacy(next: ContextPrivacyPreferences) {
     if (!preference || savingPrivacy) return;
-    setSavingPrivacy(true); setPrivacyActionError(null); setPrivacyNotice(null);
+    setSavingPrivacy(true); setPrivacyActionError(null);
     try {
       const result = await savePreferences(
         preference.revision,
         { time_budget_seconds: preference.time_budget_seconds, timezone: preference.timezone },
         preference.reminders, preference.learning_updates, undefined, next,
       );
-      setPreference(result); setPrivacy({ ...result.privacy }); setPrivacyNotice("已保存");
+      setPreference(result); setPrivacy({ ...result.privacy }); showToast("已保存");
     } catch (cause) {
       const collided = cause instanceof PreferencesApiError && cause.status === 409;
       setPrivacy({ ...preference.privacy });
@@ -1210,16 +1185,11 @@ function AccountSettingsPanel() {
                       type="text"
                       value={nameDraft}
                       maxLength={80}
-                      onChange={(event) => { setNameDraft(event.target.value); setNameNotice(null); setAccountActionError(null); setAccountConflict(false); }}
+                      onChange={(event) => { setNameDraft(event.target.value); setAccountActionError(null); setAccountConflict(false); }}
                       className={cn(INPUT, "h-9 sm:w-[260px]")}
                     />
                   </div>
-                  <div className="flex shrink-0 items-center gap-2 self-start sm:self-end">
-                    {nameNotice ? (
-                      <span className="flex items-center gap-1 text-[12px] text-emerald-700" role="status">
-                        <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{nameNotice}
-                      </span>
-                    ) : null}
+                  <div className="flex shrink-0 items-center gap-3 self-start sm:self-end">
                     {nameDirty ? (
                       <button type="button" onClick={revertName} disabled={savingName} className={cn(BTN_SECONDARY, "h-9 px-4 text-[13px]")}>还原</button>
                     ) : null}
@@ -1260,11 +1230,6 @@ function AccountSettingsPanel() {
                   重新读取
                 </button>
               ) : null}
-            </p>
-          ) : null}
-          {accountNotice ? (
-            <p className="m-0 flex items-center gap-1 text-[12.5px] text-emerald-700" role="status">
-              <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{accountNotice}
             </p>
           ) : null}
         </div>
@@ -1310,11 +1275,6 @@ function AccountSettingsPanel() {
               </div>
               {privacyActionError ? (
                 <p className="m-0 text-[12.5px] leading-[1.6] text-rose-600 md:col-span-2" role="alert">{privacyActionError}</p>
-              ) : null}
-              {privacyNotice ? (
-                <p className="m-0 flex items-center gap-1 text-[12.5px] text-emerald-700 md:col-span-2" role="status">
-                  <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />{privacyNotice}
-                </p>
               ) : null}
             </div>
           )}
@@ -1362,7 +1322,8 @@ function AccountSettingsPanel() {
           onUpdated={(next, notice) => {
             setAccount(next);
             setAccountActionError(null);
-            setAccountNotice(notice);
+            showToast(notice);
+            notifyAccountChanged();
           }}
         />
       ) : null}
@@ -1382,6 +1343,14 @@ export default function SettingsWorkspace({ tab }: { tab: SettingsTab }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const guard = useUnsavedGuardHost(rootRef);
   const router = useRouter();
+  const [toast, setToast] = useState<SettingsToastState | null>(null);
+  const toastKey = useRef(0);
+  /* 新提示顶掉旧提示：换 key 让同一个文案也能重新计时。 */
+  const showToast = useCallback((message: string) => {
+    toastKey.current += 1;
+    setToast({ key: toastKey.current, message });
+  }, []);
+  const dismissToast = useCallback(() => setToast(null), []);
 
   return (
     <div ref={rootRef} className="mx-auto w-full max-w-[1040px] px-6 pb-16 pt-9 sm:px-8">
@@ -1415,13 +1384,17 @@ export default function SettingsWorkspace({ tab }: { tab: SettingsTab }) {
       </nav>
 
       <div className="mt-5">
-        <UnsavedGuardProvider value={guard.api}>
-          {tab === "model" ? <ModelSettings /> : null}
-          {tab === "prefs" ? <PreferenceSettings /> : null}
-          {tab === "account" ? <AccountSettingsPanel /> : null}
-        </UnsavedGuardProvider>
+        <SettingsToastContext.Provider value={showToast}>
+          <UnsavedGuardProvider value={guard.api}>
+            {tab === "model" ? <ModelSettings /> : null}
+            {tab === "prefs" ? <PreferenceSettings /> : null}
+            {tab === "account" ? <AccountSettingsPanel /> : null}
+          </UnsavedGuardProvider>
+        </SettingsToastContext.Provider>
       </div>
       {guard.dialog}
+      <SettingsToast toast={toast} onDismiss={dismissToast} />
     </div>
   );
 }
+

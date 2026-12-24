@@ -524,7 +524,7 @@ def _merge_focus_items(session, identity: WorkspaceContext, row, specs: list[dic
     restored = 0
     for spec in specs:
         focus: FocusReference = spec["focus"]
-        existing, owned_by_report = _owned_report_item(items, spec)
+        existing, _ = _owned_report_item(items, spec)
         if existing is None:
             existing = next(
                 (
@@ -538,16 +538,11 @@ def _merge_focus_items(session, identity: WorkspaceContext, row, specs: list[dic
                 None,
             )
         if existing is not None:
-            # An explicit click on a role requirement is a new add decision, so it
-            # revives its own tombstone. Report batches only revive the row owned by
-            # the report being imported; they must not undo a removal made elsewhere.
-            restore_explicit = existing.status == "removed" and spec["origin"] == "requirement"
-            restore_report = (
-                existing.status == "removed"
-                and existing.origin == "report"
-                and owned_by_report
-            )
-            if restore_explicit or restore_report:
+            # Importing this section requirement is an explicit new add decision,
+            # including when the same focus-bound practice was originally created
+            # from diagnostics or another report revision. Revive that tombstone
+            # instead of reporting it as already joined or creating a duplicate.
+            if existing.status == "removed":
                 updates: dict = {
                     "status": "suggested",
                     "completed_at": None,

@@ -600,31 +600,50 @@ def decode_report(
         if message.get("refusal"):
             raise ValueError()
         failure_stage = "message_content"
+        content_json = None
+        tools = tool = arguments = None
         if message.get("content") not in (None, "") and not (
-            shape_tolerance and choice.get("finish_reason") == "tool_calls"
+            shape_tolerance
+            and choice.get("finish_reason") in {"tool_calls", "stop"}
         ):
             raise ValueError()
         failure_stage = "finish_reason"
         finish_reason = choice["finish_reason"]
         if finish_reason != "tool_calls":
-            safe_failure_value = (
-                finish_reason if finish_reason in {"length", "stop", "content_filter"} else "other"
-            )
-            raise ValueError()
-        failure_stage = "assistant_role"
-        if message.get("role") != "assistant":
-            raise ValueError()
-        failure_stage = "tool_call"
-        tools = message["tool_calls"]
-        if not isinstance(tools, list) or len(tools) != 1:
-            raise ValueError()
-        tool = tools[0]
-        if tool["type"] != "function" or tool["function"]["name"] != TOOL_NAME:
-            raise ValueError()
-        arguments = tool["function"]["arguments"]
-        failure_stage = "tool_arguments"
-        if not isinstance(arguments, str):
-            raise ValueError()
+            content = message.get("content")
+            if (
+                shape_tolerance
+                and finish_reason == "stop"
+                and isinstance(content, str)
+                and content.lstrip().startswith("{")
+            ):
+                content_json = content
+                finish_reason = "tool_calls"
+            else:
+                safe_failure_value = (
+                    finish_reason
+                    if finish_reason in {"length", "stop", "content_filter"}
+                    else "other"
+                )
+                raise ValueError()
+        if content_json is not None:
+            failure_stage = "tool_arguments_json"
+            arguments = content_json
+        else:
+            failure_stage = "assistant_role"
+            if message.get("role") != "assistant":
+                raise ValueError()
+            failure_stage = "tool_call"
+            tools = message["tool_calls"]
+            if not isinstance(tools, list) or len(tools) != 1:
+                raise ValueError()
+            tool = tools[0]
+            if tool["type"] != "function" or tool["function"]["name"] != TOOL_NAME:
+                raise ValueError()
+            arguments = tool["function"]["arguments"]
+            failure_stage = "tool_arguments"
+            if not isinstance(arguments, str):
+                raise ValueError()
         # Parse before Pydantic to reject duplicate keys and NaN rather than normalize.
         failure_stage = "tool_arguments_json"
         try:
@@ -663,7 +682,8 @@ def decode_report(
     except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
         # Drop every provider-derived value before raising so a traceback or a
         # locals dump can only ever show the stable code, never response content.
-        response = body = choices = choice = message = tools = tool = arguments = None
+        response = body = choices = choice = message = content = content_json = None
+        tools = tool = arguments = None
         finish_reason = parsed_arguments = result = None
         raise GenerationError(
             "model_output_rejected",

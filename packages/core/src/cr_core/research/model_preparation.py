@@ -160,8 +160,6 @@ class ModelPreparationSection(Contract):
         for item in self.items:
             if self.kind == "interview_checklist" and not 2 <= len(item.answer_outline) <= 3:
                 raise ValueError("checklist_answer_outline_invalid")
-            if self.kind != "interview_checklist" and item.answer_outline:
-                raise ValueError("unexpected_answer_outline")
         return self
 
 
@@ -618,7 +616,11 @@ def preparation_report_draft(
                         requirement=focus.role_requirement,
                         short_title=generated.short_title,
                         category=generated.category,
-                        answer_outline=list(generated.answer_outline),
+                        answer_outline=(
+                            list(generated.answer_outline)
+                            if section.kind == "interview_checklist"
+                            else []
+                        ),
                         background_status=focus.status,
                         related_background=focus.related_background,
                         actions=([action, *generated_actions[:5]] if action else generated_actions),

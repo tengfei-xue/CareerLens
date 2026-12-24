@@ -326,9 +326,15 @@ def email_service_configured(settings: Settings) -> bool:
 
 
 def account_settings_capabilities(
-    settings: Settings, *, oidc_enabled: bool
+    settings: Settings, *, oidc_enabled: bool, local_auth_enabled: bool = False
 ) -> dict[str, bool | str]:
-    password_change_mode = "oidc_managed" if oidc_enabled else "not_configured"
+    password_change_mode = (
+        "oidc_managed"
+        if oidc_enabled
+        else "local"
+        if local_auth_enabled
+        else "not_configured"
+    )
     return {
         "email_verification_available": email_service_configured(settings),
         "password_change_mode": password_change_mode,

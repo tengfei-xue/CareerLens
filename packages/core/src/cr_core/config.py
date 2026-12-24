@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     oidc_allow_insecure_loopback: bool = False
     web_origin: str = ""
     oidc_memberships: list[tuple[UUID, UUID]] = Field(default_factory=list, max_length=32)
+    local_auth_enabled: bool = False
+    local_auth_secret: SecretStr | None = None
+    local_auth_allow_insecure_loopback: bool = False
     local_research_api_enabled: bool = False
     diagnostic_api_enabled: bool = False
     memory_api_enabled: bool = False

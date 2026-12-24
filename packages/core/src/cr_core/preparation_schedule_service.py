@@ -538,9 +538,16 @@ def _merge_focus_items(session, identity: WorkspaceContext, row, specs: list[dic
                 None,
             )
         if existing is not None:
-            # Only a report-owned suggestion comes back: a role-requirement row is
-            # re-derived from the role, so its removal is left as it is.
-            if owned_by_report and existing.origin == "report" and existing.status == "removed":
+            # An explicit click on a role requirement is a new add decision, so it
+            # revives its own tombstone. Report batches only revive the row owned by
+            # the report being imported; they must not undo a removal made elsewhere.
+            restore_explicit = existing.status == "removed" and spec["origin"] == "requirement"
+            restore_report = (
+                existing.status == "removed"
+                and existing.origin == "report"
+                and owned_by_report
+            )
+            if restore_explicit or restore_report:
                 updates: dict = {
                     "status": "suggested",
                     "completed_at": None,
@@ -728,5 +735,6 @@ def add_requirement_item(
         return {
             **merged["view"],
             "imported_count": merged["imported_count"],
+            "restored_count": merged["restored_count"],
             "item_id": str(item_id),
         }

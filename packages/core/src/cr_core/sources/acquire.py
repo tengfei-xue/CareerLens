@@ -6,8 +6,10 @@ allowed hostname. No second DNS resolution can redirect the connection elsewhere
 
 from __future__ import annotations
 
+import base64
 import http.client
 import ipaddress
+import os
 import re
 import socket
 import ssl
@@ -27,6 +29,7 @@ from cr_core.sources.snapshot import (
 )
 
 HOST = "raw.githubusercontent.com"
+SOURCE_PROXY_ENV = "CR_SOURCE_PROXY"
 FASTAPI_REPOSITORY = ("fastapi", "fastapi")
 GITHUB_REPOSITORY = re.compile(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 # Keep the existing LangGraph contract. New sources require review at the file and commit level.
@@ -152,10 +155,76 @@ def resolve_public_addresses(host: str) -> tuple[str, ...]:
     return addresses
 
 
-def _open_connection(address: str, config: AcquisitionConfig) -> http.client.HTTPSConnection:
+def _source_proxy() -> tuple[str, int, dict[str, str]] | None:
+    """Operator-configured HTTP CONNECT proxy for hosts the local network cannot reach."""
+    value = os.environ.get(SOURCE_PROXY_ENV, "").strip()
+    if not value:
+        return None
+    if any(character in value for character in "\r\n\t "):
+        raise SourceError("source_proxy_invalid")
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        raise SourceError("source_proxy_invalid") from None
+    if (
+        parsed.scheme != "http"
+        or not parsed.hostname
+        or port is None
+        or not 1 <= port <= 65535
+        or parsed.path not in {"", "/"}
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise SourceError("source_proxy_invalid")
+    headers = {}
+    if parsed.username is not None:
+        credentials = f"{unquote(parsed.username)}:{unquote(parsed.password or '')}"
+        headers["Proxy-Authorization"] = "Basic " + base64.b64encode(
+            credentials.encode("utf-8")
+        ).decode("ascii")
+    return parsed.hostname, port, headers
+
+
+def _proxy_tunnel(
+    proxy: tuple[str, int, dict[str, str]], config: AcquisitionConfig
+) -> socket.socket:
+    host, port, headers = proxy
+    raw_socket = socket.create_connection((host, port), timeout=config.connect_timeout)
+    try:
+        raw_socket.settimeout(config.connect_timeout)
+        request = [f"CONNECT {HOST}:443 HTTP/1.1", f"Host: {HOST}:443"]
+        request.extend(f"{name}: {value}" for name, value in headers.items())
+        raw_socket.sendall(("\r\n".join(request) + "\r\n\r\n").encode("ascii"))
+        response = bytearray()
+        while b"\r\n\r\n" not in response:
+            if len(response) >= 16_384:
+                raise OSError("proxy response too large")
+            block = raw_socket.recv(1)
+            if not block:
+                raise OSError("proxy closed the tunnel")
+            response.extend(block)
+        status = bytes(response).split(b"\r\n", 1)[0].split(b" ")
+        if len(status) < 2 or status[1] != b"200":
+            raise OSError("proxy refused the tunnel")
+        return raw_socket
+    except BaseException:
+        raw_socket.close()
+        raise
+
+
+def _open_connection(
+    address: str,
+    config: AcquisitionConfig,
+    proxy: tuple[str, int, dict[str, str]] | None = None,
+) -> http.client.HTTPSConnection:
     connection = http.client.HTTPSConnection(HOST, timeout=config.connect_timeout)
     # A numeric address never re-resolves HOST. TLS verifies HOST using system trust roots.
-    raw_socket = socket.create_connection((address, 443), timeout=config.connect_timeout)
+    raw_socket = (
+        _proxy_tunnel(proxy, config)
+        if proxy is not None
+        else socket.create_connection((address, 443), timeout=config.connect_timeout)
+    )
     try:
         connection.sock = ssl.create_default_context().wrap_socket(raw_socket, server_hostname=HOST)
         connection.sock.settimeout(config.read_timeout)
@@ -165,8 +234,17 @@ def _open_connection(address: str, config: AcquisitionConfig) -> http.client.HTT
         raise
 
 
-def _read_once(url: str, address: str, config: AcquisitionConfig) -> bytes:
-    connection = _open_connection(address, config)
+def _read_once(
+    url: str,
+    address: str,
+    config: AcquisitionConfig,
+    proxy: tuple[str, int, dict[str, str]] | None = None,
+) -> bytes:
+    connection = (
+        _open_connection(address, config)
+        if proxy is None
+        else _open_connection(address, config, proxy)
+    )
     response = None
     tls_socket = connection.sock
     try:
@@ -236,10 +314,16 @@ def acquire_markdown(url: str, config: AcquisitionConfig | None = None) -> Snaps
     config = config or AcquisitionConfig(version=version)
     if config.version != version:
         raise SourceError("unsupported_acquisition_config")
+    proxy = _source_proxy()
     for attempt in range(config.max_attempts):
-        addresses = resolve_public_addresses(HOST)
+        addresses = ("proxy",) if proxy is not None else resolve_public_addresses(HOST)
         try:
-            raw = _read_once(url, addresses[attempt % len(addresses)], config)
+            address = addresses[attempt % len(addresses)]
+            raw = (
+                _read_once(url, address, config)
+                if proxy is None
+                else _read_once(url, address, config, proxy)
+            )
         except ssl.SSLError:
             raise SourceError("tls_failure") from None
         except (TimeoutError, ConnectionError, http.client.IncompleteRead) as exc:

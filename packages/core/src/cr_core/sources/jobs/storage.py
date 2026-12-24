@@ -594,7 +594,7 @@ def claim_discovery_run(
                 attempts=attempts+1,started_at=coalesce(started_at,transaction_timestamp()),
                 error_code=NULL,updated_at=transaction_timestamp()
             WHERE workspace_id=:workspace AND owner_id=:owner AND id=:id AND status='queued'
-            RETURNING id,platform,query,city,result_limit,attempts
+            RETURNING id,platform,query,city,result_limit,attempts,created_at
             """),
                 {
                     "worker": lease_owner,
@@ -607,7 +607,29 @@ def claim_discovery_run(
             .mappings()
             .first()
         )
-        return dict(row) if row is not None else None
+        if row is None:
+            return None
+        result = dict(row)
+        result["refresh_ordinal"] = session.scalar(
+            text("""
+            SELECT count(*) FROM job_discovery_runs
+            WHERE workspace_id=:workspace AND owner_id=:owner AND platform=:platform
+              AND query=:query AND city IS NOT DISTINCT FROM :city
+              AND result_limit=:limit AND status IN ('succeeded','partial')
+              AND (created_at,id)<(:created_at,:id)
+            """),
+            {
+                "workspace": identity.workspace_id,
+                "owner": identity.actor_id,
+                "platform": row["platform"],
+                "query": row["query"],
+                "city": row["city"],
+                "limit": row["result_limit"],
+                "created_at": row["created_at"],
+                "id": row["id"],
+            },
+        )
+        return result
 
 
 @personal_data_operation()
@@ -864,10 +886,6 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             None,
         )
         visible_row = streaming_row or completed_row
-        # Keep every still-active posting that matches the latest usable search.
-        # A follow-up scan usually revisits only part of the sitemap; filtering
-        # by that scan's timestamp hid jobs found by earlier scans even though
-        # they were still open and matched the same direction and city.
         postings = (
             session.execute(
                 text("""
@@ -883,6 +901,13 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
             .mappings()
             .all()
         )
+        if visible_row is not None:
+            visible_since = visible_row["started_at"] or visible_row["created_at"]
+            postings = [
+                posting
+                for posting in postings
+                if posting["fetched_at"] is not None and posting["fetched_at"] >= visible_since
+            ]
         dismissed = set(
             session.execute(
                 text("""

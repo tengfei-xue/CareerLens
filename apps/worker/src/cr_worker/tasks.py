@@ -160,6 +160,7 @@ def discover_jobs(self, payload: dict) -> dict:
                 run["query"],
                 run["city"],
                 run["result_limit"],
+                refresh_index=run.get("refresh_ordinal", 0),
             )
         )
         result = complete_discovery_run(engine(), identity, run_id, lease_owner, batch)

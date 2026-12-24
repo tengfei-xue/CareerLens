@@ -770,6 +770,7 @@ class NowcoderJobAdapter:
         city: str | None,
         limit: int,
         *,
+        refresh_index: int = 0,
         progress: Callable[[int, int], None] | None = None,
         recorded: Callable[[JobRecord], None] | None = None,
         skip_job_ids: set[int] | None = None,
@@ -781,6 +782,8 @@ class NowcoderJobAdapter:
             or type(limit) is not int
             or not 1 <= limit <= MAX_RESULTS
             or (city is not None and (not isinstance(city, str) or len(city) > 120))
+            or type(refresh_index) is not int
+            or refresh_index < 0
         ):
             raise ValueError("invalid discovery query")
         if self._listing_fetcher is not None or self._fetcher is None:
@@ -788,6 +791,7 @@ class NowcoderJobAdapter:
                 query,
                 city,
                 limit,
+                refresh_index=refresh_index,
                 progress=progress,
                 recorded=recorded,
                 skip_job_ids=skip_job_ids,
@@ -807,18 +811,21 @@ class NowcoderJobAdapter:
         city: str | None,
         limit: int,
         *,
+        refresh_index: int,
         progress: Callable[[int, int], None] | None,
         recorded: Callable[[JobRecord], None] | None,
         skip_job_ids: set[int] | None,
     ) -> DiscoveryBatch:
         groups = _search_variants(query)
         recruit_type = _recruit_type(query)
-        page_size = min(MAX_LISTING_PAGE_SIZE, max(20, limit * 2))
         city_parts = [
             part.strip() for part in _CITY_SPLIT_RE.split(city or "") if part.strip()
         ]
         request_city = city_parts[0] if len(city_parts) == 1 else ""
         target_per_group = max(1, (limit + len(groups) - 1) // len(groups))
+        # Each explicit refresh is a bounded page, not the whole matching pool.
+        # Page size is capped so the next refresh can move to new postings.
+        page_size = min(MAX_LISTING_PAGE_SIZE, max(1, min(target_per_group, 15)))
         fetched_at = datetime.now(UTC)
         known = skip_job_ids or set()
         evaluated: set[int] = set()
@@ -832,10 +839,8 @@ class NowcoderJobAdapter:
             for variant in variants:
                 if len(bucket) >= target_per_group:
                     break
-                found_for_variant = False
-                page = 1
-                total_page = 1
-                while page <= total_page and page <= MAX_LISTING_PAGES:
+
+                async def fetch_page(page: int) -> tuple[list[object], int]:
                     fields = {
                         "careerJobId": "",
                         "jobCity": request_city,
@@ -850,41 +855,40 @@ class NowcoderJobAdapter:
                         "order": "0",
                         "pageSource": "5001",
                     }
-                    items, total_page = _listing_page(await self._fetch_listing(fields))
-                    for item in items:
-                        record = _listing_record(item, fetched_at)
-                        if record is None:
-                            scanned += 1
-                            skipped += 1
-                            if progress is not None:
-                                progress(scanned, skipped)
-                            continue
-                        job_id = record.platform_job_id
-                        if job_id in evaluated or job_id in known:
-                            continue
-                        evaluated.add(job_id)
+                    return _listing_page(await self._fetch_listing(fields))
+
+                first_items, total_page = await fetch_page(1)
+                usable_pages = max(1, min(total_page, MAX_LISTING_PAGES))
+                selected_page = refresh_index % usable_pages + 1
+                items = first_items if selected_page == 1 else (await fetch_page(selected_page))[0]
+                if total_page > usable_pages:
+                    truncated = True
+                for item in items:
+                    record = _listing_record(item, fetched_at)
+                    if record is None:
                         scanned += 1
-                        if (
-                            record.status is JobStatus.EXPIRED
-                            or not matches_job_search(
-                                record.title, record.career, record.city, query, city
-                            )
-                        ):
-                            skipped += 1
-                        elif len(bucket) < target_per_group:
-                            bucket.append(record)
-                            found_for_variant = True
+                        skipped += 1
                         if progress is not None:
                             progress(scanned, skipped)
-                        if len(bucket) >= target_per_group:
-                            break
+                        continue
+                    job_id = record.platform_job_id
+                    if job_id in evaluated or job_id in known:
+                        continue
+                    evaluated.add(job_id)
+                    scanned += 1
+                    if (
+                        record.status is JobStatus.EXPIRED
+                        or not matches_job_search(
+                            record.title, record.career, record.city, query, city
+                        )
+                    ):
+                        skipped += 1
+                    elif len(bucket) < target_per_group:
+                        bucket.append(record)
+                    if progress is not None:
+                        progress(scanned, skipped)
                     if len(bucket) >= target_per_group:
                         break
-                    if page == MAX_LISTING_PAGES and total_page > MAX_LISTING_PAGES:
-                        truncated = True
-                    page += 1
-                if found_for_variant:
-                    break
 
         selected: list[JobRecord] = []
         selected_ids: set[int] = set()

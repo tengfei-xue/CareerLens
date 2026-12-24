@@ -122,6 +122,32 @@ export function useJobDiscovery({ enabled, target, city }: {
       setMessage("查找已完成，推荐列表已更新");
     }
 
+    async function startCurrentSearch() {
+      const started = await createJobDiscovery(target, searchCity);
+      if (!isActive()) return;
+      setRun(started);
+      setPhase("running");
+      setMessage(runningMessage(started));
+      settle(await poll(started.id));
+    }
+
+    async function finishExistingAndRefreshIfStale(existing: JobDiscoveryRun) {
+      const outcome = await poll(existing.id);
+      if (outcome !== "finished" || !isActive()) {
+        settle(outcome);
+        return;
+      }
+      const refreshed = await fetchJobDiscovery();
+      if (!isActive()) return;
+      const nextPlatform = refreshed.platforms.find((item) => item.platform === "nowcoder") ?? null;
+      const finished = nextPlatform?.latest_run ?? null;
+      if (finished?.query === target && finished.city === searchCity) {
+        settle(outcome);
+        return;
+      }
+      await startCurrentSearch();
+    }
+
     async function load() {
       setPhase("loading");
       setMessage("正在读取岗位推荐...");
@@ -136,7 +162,7 @@ export function useJobDiscovery({ enabled, target, city }: {
         const latest = current?.latest_run ?? null;
         setRun(latest);
         if (inProgress(latest) && latest) {
-          settle(await poll(latest.id));
+          await finishExistingAndRefreshIfStale(latest);
           return;
         }
         const previousSuccess = current?.last_success_run ?? null;
@@ -151,12 +177,7 @@ export function useJobDiscovery({ enabled, target, city }: {
           if (latest?.status === "failed") setError(discoveryFailure(latest.error_code));
           return;
         }
-        const started = await createJobDiscovery(target, searchCity);
-        if (!isActive()) return;
-        setRun(started);
-        setPhase("running");
-        setMessage(runningMessage(started));
-        settle(await poll(started.id));
+        await startCurrentSearch();
       } catch (cause) {
         if (!isActive()) return;
         if (cause instanceof RoleApiError && cause.code === "DISCOVERY_IN_PROGRESS") {
@@ -170,7 +191,7 @@ export function useJobDiscovery({ enabled, target, city }: {
             const latest = current?.latest_run ?? null;
             setRun(latest);
             if (inProgress(latest) && latest) {
-              settle(await poll(latest.id));
+              await finishExistingAndRefreshIfStale(latest);
               return;
             }
           } catch { /* 读不到进行中的查找时，按下面的通用错误处理。 */ }

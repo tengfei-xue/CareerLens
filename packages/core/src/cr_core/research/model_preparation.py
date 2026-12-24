@@ -125,7 +125,7 @@ class ModelPreparationFocusPoint(Contract):
     action_steps: list[Annotated[str, Field(min_length=8, max_length=240)]] = Field(
         min_length=2, max_length=3
     )
-    follow_ups: list[ModelPreparationFollowUp] = Field(min_length=1, max_length=3)
+    follow_ups: list[ModelPreparationFollowUp] = Field(min_length=2, max_length=3)
     evidence_ids: list[Annotated[str, Field(pattern=r"^e[1-9][0-9]?$")]] = Field(
         default_factory=list, max_length=20
     )

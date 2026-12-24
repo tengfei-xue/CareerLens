@@ -1838,8 +1838,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def account_settings_failure(request: Request, exc: AccountSettingsError):
         messages = {
             "account_revision_conflict": (409, "账户设置已在其他位置更新"),
-            "avatar_size_invalid": (413, "头像文件必须小于 2 MB"),
-            "avatar_type_invalid": (422, "头像仅支持 JPEG、PNG 或 WebP 图片"),
+            "avatar_size_invalid": (413, "头像文件过大，不能超过 5 MB"),
+            "avatar_type_invalid": (
+                422,
+                "无法识别为图片，请上传 JPG、PNG、WebP、BMP 或 GIF 图片",
+            ),
             "email_service_not_configured": (503, "当前部署尚未配置发信服务，无法更换邮箱"),
             "email_delivery_failed": (502, "验证码邮件发送失败，请稍后重试"),
             "email_verification_invalid": (422, "邮箱验证码无效或已过期"),
@@ -1902,9 +1905,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 save_account_avatar,
                 engine,
                 controlled_identity(request),
-                file.content_type or "",
                 content,
-                filename=file.filename or "",
             )
             return account_settings_view(value)
         except AccountSettingsError as exc:

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import io
 import re
 import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
-from pathlib import Path
 
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
@@ -18,27 +19,10 @@ from sqlalchemy.exc import DBAPIError
 from cr_core.config import Settings
 from cr_core.tenancy import WorkspaceContext, require_application_role, workspace_session
 
-MAX_AVATAR_BYTES = 2 * 1024 * 1024
+MAX_AVATAR_BYTES = 5 * 1024 * 1024
+AVATAR_CONTENT_TYPE = "image/jpeg"
 EMAIL_CODE_TTL = timedelta(minutes=10)
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$")
-_AVATAR_KIND_BY_MIME = {
-    "image/jpeg": "jpeg",
-    "image/jpg": "jpeg",
-    "image/pjpeg": "jpeg",
-    "image/png": "png",
-    "image/webp": "webp",
-}
-_AVATAR_KIND_BY_EXTENSION = {
-    ".jpg": "jpeg",
-    ".jpeg": "jpeg",
-    ".png": "png",
-    ".webp": "webp",
-}
-_AVATAR_MIME_BY_KIND = {
-    "jpeg": "image/jpeg",
-    "png": "image/png",
-    "webp": "image/webp",
-}
 
 
 class AccountSettingsError(ValueError):
@@ -194,54 +178,60 @@ def save_account_profile(
     return get_account_settings(engine, identity)
 
 
+def _normalize_avatar(content: bytes) -> bytes:
+    if not content:
+        raise AccountSettingsError("avatar_type_invalid")
+    if len(content) > MAX_AVATAR_BYTES:
+        raise AccountSettingsError("avatar_size_invalid")
+
+    try:
+        with Image.open(io.BytesIO(content)) as source:
+            source.verify()
+        with Image.open(io.BytesIO(content)) as source:
+            source.seek(0)
+            source.load()
+            image = ImageOps.exif_transpose(source)
+            if image.mode in {"RGBA", "LA"} or (
+                image.mode == "P" and "transparency" in image.info
+            ):
+                rgba = image.convert("RGBA")
+                background = Image.new("RGB", rgba.size, (255, 255, 255))
+                background.paste(rgba, mask=rgba.getchannel("A"))
+                rgb = background
+            else:
+                rgb = image.convert("RGB")
+            output = io.BytesIO()
+            rgb.save(output, format="JPEG", quality=90, optimize=True)
+            normalized = output.getvalue()
+    except (
+        Image.DecompressionBombError,
+        OSError,
+        SyntaxError,
+        UnidentifiedImageError,
+        ValueError,
+    ):
+        raise AccountSettingsError("avatar_type_invalid") from None
+    if len(normalized) > MAX_AVATAR_BYTES:
+        raise AccountSettingsError("avatar_size_invalid")
+    return normalized
+
+
 def _validate_avatar(
     content_type: str, content: bytes, *, filename: str | None = None
 ) -> str:
-    if not content or len(content) > MAX_AVATAR_BYTES:
-        raise AccountSettingsError("avatar_size_invalid")
-    mime = (content_type or "").partition(";")[0].strip().lower()
-    mime_kind = _AVATAR_KIND_BY_MIME.get(mime)
-    if mime and mime_kind is None:
-        raise AccountSettingsError("avatar_type_invalid")
-
-    extension_kind = None
-    if filename is not None:
-        extension_kind = _AVATAR_KIND_BY_EXTENSION.get(Path(filename).suffix.lower())
-        if extension_kind is None:
-            raise AccountSettingsError("avatar_type_invalid")
-
-    kind = mime_kind or extension_kind
-    if (
-        kind is None
-        or (mime_kind is not None and extension_kind is not None and mime_kind != extension_kind)
-    ):
-        raise AccountSettingsError("avatar_type_invalid")
-
-    if kind == "jpeg" and content.startswith(b"\xff\xd8\xff"):
-        return _AVATAR_MIME_BY_KIND[kind]
-    if kind == "png" and content.startswith(b"\x89PNG\r\n\x1a\n"):
-        return _AVATAR_MIME_BY_KIND[kind]
-    if (
-        kind == "webp"
-        and len(content) >= 12
-        and content[:4] == b"RIFF"
-        and content[8:12] == b"WEBP"
-    ):
-        return _AVATAR_MIME_BY_KIND[kind]
-    raise AccountSettingsError("avatar_type_invalid")
+    _normalize_avatar(content)
+    return AVATAR_CONTENT_TYPE
 
 
 def save_account_avatar(
     engine: Engine,
     identity: WorkspaceContext,
-    content_type: str,
     content: bytes,
     *,
-    filename: str | None = None,
     expected_revision: int | None = None,
 ) -> dict:
-    normalized_type = _validate_avatar(content_type, content, filename=filename)
-    digest = hashlib.sha256(content).hexdigest()
+    normalized = _normalize_avatar(content)
+    digest = hashlib.sha256(normalized).hexdigest()
     with workspace_session(engine, identity) as session:
         row = _locked_account(session, identity)
         revision = row["revision"] if row is not None else 0
@@ -262,8 +252,8 @@ def save_account_avatar(
                 {
                     "workspace": identity.workspace_id,
                     "actor": identity.actor_id,
-                    "content": content,
-                    "content_type": normalized_type,
+                    "content": normalized,
+                    "content_type": AVATAR_CONTENT_TYPE,
                     "sha256": digest,
                 },
             )
@@ -280,8 +270,8 @@ def save_account_avatar(
                 {
                     "workspace": identity.workspace_id,
                     "actor": identity.actor_id,
-                    "content": content,
-                    "content_type": normalized_type,
+                    "content": normalized,
+                    "content_type": AVATAR_CONTENT_TYPE,
                     "sha256": digest,
                 },
             )

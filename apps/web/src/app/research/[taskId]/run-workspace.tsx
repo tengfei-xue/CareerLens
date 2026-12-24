@@ -79,12 +79,11 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const [questionsKey, setQuestionsKey] = useState(0);
   const generation = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const requestBusy = useRef(false);
 
   const load = useCallback(async (reset = false) => {
-    if (!validId || requestBusy.current) return;
-    const epoch = generation.current;
-    requestBusy.current = true;
+    if (!validId) return;
+    const epoch = generation.current + 1;
+    generation.current = epoch;
     if (reset) { setLoading(true); setError(null); }
     try {
       const [nextStatus, nextPlan, activity] = await Promise.all([
@@ -98,7 +97,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     } catch (cause) {
       if (generation.current === epoch) setError(failureMessage(cause));
     } finally {
-      requestBusy.current = false;
       if (generation.current === epoch) setLoading(false);
     }
   }, [validId]);

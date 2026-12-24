@@ -67,7 +67,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         url="https://api.qnaigc.com/v1/chat/completions",
         thinking="disabled",
         key_env="QINIU_API_KEY",
-        max_output_tokens=7000,
+        max_output_tokens=16384,
     ),
     # The ledger records this reviewed route. The user's selected provider,
     # model, base URL, and encrypted key are resolved only at execution time.

@@ -2,7 +2,7 @@ import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import { readFetch } from "./read-retry.ts";
 import { sessionFetch } from "./session-fetch.ts";
 
-export type AuthMethod = "oidc" | "controlled_local";
+export type AuthMethod = "oidc" | "local" | "controlled_local";
 
 export type PasswordChangeMode = "oidc_managed" | "not_configured" | "local";
 
@@ -75,7 +75,7 @@ async function send(path: string, init: RequestInit, timeoutMs = 20000): Promise
 function parseAccount(value: unknown): AccountSettings {
   if (!object(value) || typeof value.display_name !== "string" ||
       typeof value.has_avatar !== "boolean" || !Number.isSafeInteger(value.revision) ||
-      (value.auth_method !== "oidc" && value.auth_method !== "controlled_local")) {
+      (value.auth_method !== "oidc" && value.auth_method !== "local" && value.auth_method !== "controlled_local")) {
     throw new AccountSettingsApiError(0, "INVALID_ACCOUNT", "账户设置数据格式无法识别");
   }
   return {

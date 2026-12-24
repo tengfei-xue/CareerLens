@@ -12,6 +12,7 @@ from cr_core.learning_discovery import (
     search_learning_repositories,
 )
 from cr_core.learning_pagination import paginate_learning_items
+from cr_core.learning_results import save_learning_result
 from cr_core.models import LearningRefresh, UserPreference
 from cr_core.preferences import PreferenceConflict, _locked_preferences
 from cr_core.preparation import PreparationError, get_role_preparation_context
@@ -253,6 +254,7 @@ def refresh_learning_now(engine, identity, *, page: int = 1, page_size: int = 8)
             result = dict(payload)
     if result is None:
         return {"status": "unavailable", "result": None, "new_count": 0}
+    save_learning_result(engine, identity, result)
     new_urls = result.pop("new_urls", None)
     dismissed = dismissed_learning_urls(engine, identity)
     items = visible_learning_items(result["items"], dismissed)

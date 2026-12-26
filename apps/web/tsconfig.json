@@ -1,28 +1,28 @@
 {
   "compilerOptions": {
-    // 使用 ES2017 语言目标，并加载现代浏览器 API 类型定义。
+    // 编译目标与浏览器 API
     "target": "ES2017",
     "lib": ["dom", "dom.iterable", "esnext"],
-    // 不将 JavaScript 文件纳入检查，启用严格类型检查且不输出 JavaScript。
+    // 仅检查 TypeScript，严格模式，不输出
     "allowJs": false,
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
-    // 使用 ES 模块，并由打包器解析包导出路径。
+    // ES 模块与打包器解析
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
-    // 支持导入 JSON、按文件独立编译以及 React JSX 转换。
+    // JSON、独立模块与 React JSX
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
     "allowImportingTsExtensions": true,
-    // 缓存类型检查状态，并加载 Next.js TypeScript 插件。
+    // 增量缓存与 Next.js 类型插件
     "incremental": true,
     "plugins": [{ "name": "next" }]
   },
-  // 包含应用 TypeScript 文件及 Next.js 在开发和构建时生成的路由类型。
+  // 源码与 Next.js 生成的路由类型
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
-  // 通过依赖包声明检查第三方类型，不在此处重新编译依赖。
+  // 不重新检查依赖包
   "exclude": ["node_modules"]
 }

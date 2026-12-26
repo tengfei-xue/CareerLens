@@ -1,271 +1,186 @@
-# 固定 Compose 项目名称，用于归组本地容器和卷。
+# Compose 应用栈
 name: cr-s1
 
-# API 相关任务和 Worker 共用的镜像及必需连接设置。
+# API、Worker 和迁移共用配置
 x-python: &python
-  # API、迁移和 Worker 容器共用的镜像标签与构建上下文。
   image: cr-s1-python:local
   build:
-    # 从仓库根目录构建，以便读取工作区包和数据库迁移文件。
     context: ..
-    # 使用固定版本的 Python 应用镜像构建定义。
     dockerfile: infra/Dockerfile.python
   environment: &app-env
-    # 凭据和服务地址从仓库根目录下被忽略的 .env 文件加载。
-    # 应用数据库 PostgreSQL 连接地址。
+    # 共享应用配置（来自根目录 .env）
     database_url: postgresql://cr_app:${app_database_password:?configure dedicated app credentials}@postgres:5432/cr_local
-    # API 和 Worker 使用的 Redis 连接地址。
     redis_url: redis://:${redis_password:?run dev.py init}@redis:6379/0
-    # 容器可访问的 S3 兼容存储服务地址。
     s3_endpoint: ${s3_endpoint_internal:?configure existing server MinIO endpoint}
-    # 应用专用存储桶的 Access Key。
     s3_access_key: ${s3_access_key:?configure dedicated storage credentials}
-    # 应用专用存储桶的 Secret Key。
     s3_secret_key: ${s3_secret_key:?configure dedicated storage credentials}
-    # 应用使用的对象存储桶名称。
     s3_bucket: ${s3_bucket:?configure existing CR bucket}
-    # S3 请求签名区域，默认使用 us-east-1。
     s3_region: ${s3_region:-us-east-1}
-    # 限制应用数据库连接等待 PostgreSQL 建立连接的时长。
     database_connect_timeout_seconds: ${database_connect_timeout_seconds:-3}
-    # Worker 抓取获准来源时可选使用的 CONNECT 代理。
     source_proxy: ${source_proxy:-}
-    # 每个 workspace 和 actor 的岗位解析请求次数上限。
     role_parse_rate_limit: ${role_parse_rate_limit:-10}
-    # 岗位解析请求限流滑动窗口时长，单位为秒。
     role_parse_rate_window_seconds: ${role_parse_rate_window_seconds:-60}
-  # 将容器信号转发给容器内的应用进程。
+  # 转发容器信号
   init: true
-  # 在 Docker Desktop 和 Linux Docker 主机上解析 host.docker.internal。
   extra_hosts: ["host.docker.internal:host-gateway"]
 
 services:
-  # 本地 PostgreSQL 和 pgvector 服务，数据保存在被忽略的 .local 目录。
+  # PostgreSQL + pgvector
   postgres:
-    # PostgreSQL 16 与 pgvector 0.8.2 镜像，通过镜像仓库摘要固定版本。
     image: pgvector/pgvector:0.8.2-pg16@sha256:00ba258a66dac104fd5171074a0084462a64a1369d8513f3d0a634e2f24d15bc
     environment:
-      # 这些大写名称是 PostgreSQL 官方镜像要求的容器内部变量，主机 .env 中的配置名为小写。
-      # PostgreSQL 镜像初始化时创建的管理员角色和数据库。
+      # PostgreSQL 镜像专用变量（大写）
       POSTGRES_USER: cr_local
       POSTGRES_DB: cr_local
-      # 由 scripts/dev.py init 生成的密码。
       POSTGRES_PASSWORD: ${postgres_password:?run dev.py init}
-      # 主机连接和本地连接均要求使用 SCRAM 身份验证。
+      # SCRAM 身份验证
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
-    # 仅将容器端口映射到主机 loopback 的 55433 端口。
     ports: ["127.0.0.1:55433:5432"]
-    # 将本地数据库文件持久化到 Git 不跟踪的目录。
     volumes: ["../.local/volumes/postgres:/var/lib/postgresql/data"]
     healthcheck:
-      # 等待配置的本地数据库能够接受连接。
       test: ["CMD-SHELL", "pg_isready -U cr_local -d cr_local"]
-      # 每 5 秒探测一次，单次超时 3 秒，最多重试 20 次。
       interval: 5s
       timeout: 3s
       retries: 20
 
   redis:
-    # 本地 Redis 使用密码保护并作为 Celery Broker，数据保存在 .local 目录。
-    # Redis 镜像通过镜像仓库摘要固定版本。
+    # Redis（Celery Broker）
     image: redis:7.4.2-alpine@sha256:02419de7eddf55aa5bcf49efb74e88fa8d931b4d77c07eff8a6b2144472b6952
     environment:
-      # 将生成的密码提供给 Redis 服务和健康检查客户端。
       redis_password: ${redis_password:?run dev.py init}
-      # Redis CLI 健康检查读取的认证密码。
+      # 健康检查认证密码
       REDISCLI_AUTH: ${redis_password:?run dev.py init}
-    # 启用追加式持久化，并要求客户端提供配置的密码。
     command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$redis_password"']
-    # Redis 仅映射到主机 loopback 的 56379 端口。
     ports: ["127.0.0.1:56379:6379"]
-    # 将本地 Redis 数据目录持久化到 .local 目录。
     volumes: ["../.local/volumes/redis:/data"]
     healthcheck:
-      # 健康检查通过 REDISCLI_AUTH 环境变量提供 Redis 密码。
       test: ["CMD", "redis-cli", "ping"]
-      # 每 5 秒探测一次，单次超时 3 秒，最多重试 20 次。
       interval: 5s
       timeout: 3s
       retries: 20
 
   migrate:
-    # 在 API 和 Worker 服务启动前执行 Alembic 数据库迁移。
+    # 启动前数据库迁移
     <<: *python
     environment:
       <<: *app-env
-      # 仅在初始化数据库结构时使用具备迁移权限的连接地址。
+      # 迁移专用连接
       migration_database_url: postgresql://cr_local:${postgres_password:?run dev.py init}@postgres:5432/cr_local
-    # 执行项目的数据库迁移初始化入口脚本。
     command: ["python", "scripts/bootstrap_database.py"]
-    # 等待 PostgreSQL 健康检查通过后再执行迁移。
     depends_on:
       postgres: {condition: service_healthy}
 
   storage-init:
-    # 在 API 启动前检查已配置的 S3 兼容存储桶。
+    # 启动前存储检查
     <<: *python
-    # 执行存储连接和存储桶检查。
     command: ["python", "scripts/runtime_checks.py", "check-storage"]
 
   api:
     <<: *python
     environment:
       <<: *app-env
-      # API 运行环境，默认使用 local。
       environment: ${environment:-local}
-      # 是否启用本地 loopback 研究 API。
       local_research_api_enabled: ${local_research_api_enabled:-false}
-      # 是否启用诊断 API。
       diagnostic_api_enabled: ${diagnostic_api_enabled:-false}
-      # 是否启用记忆 API。
       memory_api_enabled: ${memory_api_enabled:-false}
-      # 本地研究模式使用的 workspace UUID。
       research_workspace_id: ${research_workspace_id:-}
-      # 本地研究模式使用的 actor UUID。
       research_actor_id: ${research_actor_id:-}
-      # OIDC 身份提供方 issuer 地址。
       oidc_issuer: ${oidc_issuer:-}
-      # OIDC 客户端 ID。
       oidc_client_id: ${oidc_client_id:-}
-      # OIDC 客户端密钥，属于敏感配置。
       oidc_client_secret: ${oidc_client_secret:-}
-      # OIDC 授权端点地址。
       oidc_authorization_endpoint: ${oidc_authorization_endpoint:-}
-      # OIDC 令牌端点地址。
       oidc_token_endpoint: ${oidc_token_endpoint:-}
-      # OIDC 公钥集合 JWKS 地址。
       oidc_jwks_uri: ${oidc_jwks_uri:-}
-      # OIDC 登录完成后由身份提供方回调的 API 地址。
       oidc_redirect_uri: ${oidc_redirect_uri:-}
-      # 是否允许本地 OIDC 使用 loopback HTTP，生产环境必须关闭。
       oidc_allow_insecure_loopback: ${oidc_allow_insecure_loopback:-false}
-      # API 允许访问的 Web 来源地址。
       web_origin: ${web_origin:-}
-      # OIDC 用户到 workspace/actor UUID 的 JSON 映射列表。
       oidc_memberships: ${oidc_memberships:-[]}
-      # 是否启用本地账号认证，不能与 OIDC 同时启用。
       local_auth_enabled: ${local_auth_enabled:-false}
-      # 本地账号认证签名密钥，属于敏感配置。
       local_auth_secret: ${local_auth_secret:-}
-      # 是否允许本地账号认证使用 loopback HTTP，生产环境必须关闭。
       local_auth_allow_insecure_loopback: ${local_auth_allow_insecure_loopback:-false}
-      # 外发 SMTP 服务器主机名，留空时邮件服务处于未配置状态。
       smtp_host: ${smtp_host:-}
-      # 外发 SMTP 服务器端口。
       smtp_port: ${smtp_port:-587}
-      # SMTP 登录用户名，服务商要求时填写。
       smtp_username: ${smtp_username:-}
-      # SMTP 登录密码，属于敏感配置。
       smtp_password: ${smtp_password:-}
-      # SMTP 服务商允许使用的发件人地址。
       smtp_from: ${smtp_from:-}
-      # 是否通过 STARTTLS 升级 SMTP 连接。
       smtp_starttls: ${smtp_starttls:-true}
-      # 是否从连接建立时启用隐式 TLS。
       smtp_ssl: ${smtp_ssl:-false}
-    # API 仅映射到主机 loopback 的 8000 端口。
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
-      # 等待数据库迁移完成且外部存储校验成功后再启动 API。
       migrate: {condition: service_completed_successfully}
       storage-init: {condition: service_completed_successfully}
     healthcheck:
-      # 就绪检查包含数据库迁移和存储检查。
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
-      # 每 5 秒探测一次，单次超时 6 秒，最多重试 20 次。
       interval: 5s
       timeout: 6s
       retries: 20
 
   worker:
-    # 通用研究任务队列，队列和并发数由服务启动命令设置。
+    # 通用研究队列
     <<: *python
-    # 使用 4 个 Worker 进程消费通用研究任务。
     command: ["celery", "-A", "cr_worker.app:app", "worker", "--loglevel=WARNING", "--concurrency=4", "--hostname=cr-worker@%h", "--without-gossip", "--without-mingle"]
     depends_on:
-      # 数据库迁移完成前不启动任务消费者。
       migrate: {condition: service_completed_successfully}
-      # 等待本地 Broker 的身份验证健康检查通过。
       redis: {condition: service_healthy}
     healthcheck:
-      # 向当前指定的 Worker 节点发送 Celery ping 并等待响应。
       test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination cr-worker@$$HOSTNAME --timeout 5"]
-      # 每 15 秒探测一次，单次超时 10 秒，最多重试 10 次。
       interval: 15s
       timeout: 10s
       retries: 10
 
   job-discovery-worker:
-    # 将职位发现任务隔离到独立队列和线程池。
+    # 岗位发现专用队列
     <<: *python
-    # 在隔离的线程队列中消费职位发现任务。
     command: ["celery", "-A", "cr_worker.app:app", "worker", "--queues=cr-job-discovery", "--loglevel=WARNING", "--pool=threads", "--concurrency=4", "--hostname=cr-job-discovery@%h", "--without-gossip", "--without-mingle"]
     depends_on:
-      # 数据库迁移完成前不启动任务消费者。
       migrate: {condition: service_completed_successfully}
-      # 等待本地 Broker 的身份验证健康检查通过。
       redis: {condition: service_healthy}
     healthcheck:
-      # 向当前指定的 Worker 节点发送 Celery ping 并等待响应。
       test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination=cr-job-discovery@$$HOSTNAME --timeout 5"]
-      # 每 15 秒探测一次，单次超时 10 秒，最多重试 10 次。
       interval: 15s
       timeout: 10s
       retries: 10
 
   dispatcher:
+    # Outbox 到 Celery 的调度器
     <<: *python
     environment:
       <<: *app-env
-      # Dispatcher 单组 workspace UUID，供单身份模式使用。
       dispatcher_workspace_id: ${dispatcher_workspace_id:-}
-      # Dispatcher 单组 actor UUID，供单身份模式使用。
       dispatcher_actor_id: ${dispatcher_actor_id:-}
-      # 多组 Dispatcher 目标，格式为逗号分隔的 workspace UUID:actor UUID。
       dispatcher_targets: ${dispatcher_targets:-}
-      # 启用后通过数据库函数读取当前存在待处理任务的 workspace 目标。
       dispatcher_dynamic_targets: ${dispatcher_dynamic_targets:-true}
-      # 控制是否执行有上限的过期研究投递恢复。
       research_delivery_recovery_enabled: ${research_delivery_recovery_enabled:-false}
-    # 轮询数据库 Outbox，并将排队任务发布到 Celery。
     command: ["python", "-m", "cr_worker.dispatcher"]
     depends_on:
-      # Dispatcher 依赖已迁移的数据库表和健康的 Redis Broker。
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
 
   web:
-    # 本地 Compose 使用的 Web 镜像标签。
+    # Web 前端
     image: cr-s1-web:local
     build:
-      # 从 Web 应用目录构建镜像。
       context: ../apps/web
       args:
-        # 这些值会在 Next.js 构建时写入浏览器端代码。
+        # 浏览器公开变量（构建时写入）
         next_public_api_origin: ${next_public_api_origin:-}
         next_public_auth_mode: ${next_public_auth_mode:-}
         next_public_allow_insecure_loopback: ${next_public_allow_insecure_loopback:-}
     environment:
-      # Web 服务进行就绪检查时访问的内部 API 地址。
       api_origin: http://api:8000
-    # Web 服务仅映射到主机 loopback 的 3000 端口。
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
-      # 等待 API 就绪检查端点返回成功后再启动 Web。
       api: {condition: service_healthy}
     healthcheck:
-      # 检查 Web 进程的本地健康路由。
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
-      # 每 10 秒探测一次，单次超时 5 秒，最多重试 20 次。
       interval: 10s
       timeout: 5s
       retries: 20
 
 networks:
-  # Compose 网络使用的固定本地子网，请核对是否与主机或 VPN 路由冲突。
+  # 固定本地子网，需避开主机或 VPN 路由
   default:
     ipam:
       config:
-        # 此 Compose 项目使用的固定子网和网关地址。
         - subnet: 192.168.203.0/24
           gateway: 192.168.203.1

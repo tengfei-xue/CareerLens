@@ -1,58 +1,52 @@
 [project]
-# 共享配置、持久化、工作流和基础设施契约包的元数据。
 name = "cr-core"
-# Python 发行包版本。
 version = "0.1.0"
-# 面向开发者的包用途说明。
 description = "Shared CR configuration, persistence and infrastructure contracts"
-# 支持的 Python 解释器版本系列。
+# Python 3.13
 requires-python = "==3.13.*"
-# 运行时依赖。每个固定版本旁均说明它在本包中的用途。
 dependencies = [
-  # 访问外部服务商和来源地址时使用的 HTTP 客户端。
+  # HTTP 客户端
   "httpx==0.28.1",
-  # 本地 ONNX 推理运行时，用于离线生成文本向量。
+  # ONNX 推理
   "onnxruntime==1.31.0",
-  # 固定版本本地向量模型使用的分词运行时。
+  # 分词
   "tokenizers==0.23.3",
-  # 模型推理使用的数值数组和向量归一化能力。
+  # 数值计算
   "numpy==2.5.4",
-  # 来源文本处理时使用的中文分词库。
+  # 中文分词
   "jieba==0.42.1",
-  # 数据校验模型和应用配置定义。
+  # 数据校验
   "pydantic==2.14.1",
-  # 加载并校验由环境变量提供的应用设置。
+  # 环境配置
   "pydantic-settings==2.16.0",
-  # 加密保存的用户模型凭据。
+  # 凭据加密
   "cryptography==50.0.2",
-  # 关系型数据持久化和连接管理。
+  # ORM
   "sqlalchemy==2.1.5",
-  # 版本化数据库结构迁移。
+  # 数据库迁移
   "alembic==1.20.0",
-  # 支持二进制发行和连接池的 PostgreSQL 驱动。
+  # PostgreSQL 驱动
   "psycopg[binary,pool]==3.3.6",
-  # PostgreSQL 连接池实现。
+  # PostgreSQL 连接池
   "psycopg-pool==3.3.3",
-  # PostgreSQL 向量列和向量查询支持。
+  # 向量列与查询
   "pgvector==0.5.1",
-  # 研究 Agent 图工作流编排。
+  # 工作流编排
   "langgraph==1.2.16",
-  # 图工作流持久状态和检查点接口。
+  # 工作流状态
   "langgraph-checkpoint==4.3.0",
-  # 将图工作流检查点持久化到 PostgreSQL。
+  # PostgreSQL 检查点
   "langgraph-checkpoint-postgres==3.2.0",
-  # Broker 和请求限流操作使用的 Redis 客户端。
+  # Redis 客户端
   "redis==6.4.0",
-  # S3 兼容对象存储客户端。
+  # S3 客户端
   "boto3==1.43.115",
-  # 导入 PDF 文档时提取文本。
+  # PDF 解析
   "pypdf==7.1.0",
-  # 解析受支持文档上传内容中的图像。
+  # 图像处理
   "pillow==13.0.0",
 ]
 
 [build-system]
-# 使用 Hatchling 为工作区和容器安装构建此发行包。
 requires = ["hatchling==1.32.4"]
-# Hatchling 提供的 PEP 517 构建后端。
 build-backend = "hatchling.build"

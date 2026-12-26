@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# Shared Compose command prefix for local services and the ignored .env file.
+# 本地 Compose 命令前缀
 COMPOSE = [
     "docker",
     "compose",
@@ -32,12 +32,12 @@ def run(args, cwd=ROOT):
 
 
 def initialize():
-    # Preserve an existing developer configuration; never overwrite it implicitly.
+    # 保留已有配置
     target = ROOT / ".env"
     if target.exists():
         print("Existing .env preserved.")
         return
-    # Generate independent 24-byte random secrets for PostgreSQL and Redis.
+    # 生成本地随机数据库和 Redis 凭据
     db, app_db, redis = (secrets.token_hex(24) for _ in range(3))
     values = {
         "postgres_password": db,
@@ -89,7 +89,7 @@ def main():
     )
     args = parser.parse_args()
     compose = list(COMPOSE)
-    # Compose overlays are opt-in and append to the default service definition.
+    # 按需追加 Compose overlay
     if args.offline:
         compose += ["-f", str(ROOT / "infra/compose.offline.yaml")]
     if args.external_storage:

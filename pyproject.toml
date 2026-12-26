@@ -1,41 +1,38 @@
 [project]
-# Python 工作区元数据，根项目聚合本地发行包。
 name = "cr-workspace"
 version = "0.1.0"
-# 运行环境限定为 Python 3.13 系列。
+# Python 3.13
 requires-python = "==3.13.*"
-# 将三个本地工作区发行包作为根项目依赖一起安装。
+# 工作区发行包
 dependencies = ["cr-core", "cr-api", "cr-worker"]
 
 [tool.uv]
-# 不把工作区根目录构建为可安装发行包。
+# 不构建根包
 package = false
-# 解析工作区依赖时沿用 S0 已核验的共享传递依赖版本。
+# 固定共享依赖版本
 constraint-dependencies = [
   "httpcore2==2.14.0", "httpx2==2.14.0", "jsonpatch==1.35",
   "jsonpointer==3.3", "uuid-utils==0.17.1",
 ]
 
 [tool.uv.workspace]
-# 此 Python 工作区包含的本地发行包目录。
+# 工作区成员
 members = ["packages/core", "apps/api", "apps/worker"]
 
 [tool.uv.sources]
-# 从当前检出目录解析这些包，不从包索引下载。
+# 本地工作区包
 cr-core = { workspace = true }
 cr-api = { workspace = true }
 cr-worker = { workspace = true }
 
 [dependency-groups]
-# 测试运行器、HTTP 测试客户端以及 Python lint 和格式化工具。
+# 开发与测试工具
 dev = ["pytest==9.1.1", "httpx==0.28.1", "ruff==0.17.1"]
 
 [tool.pytest.ini_options]
-# 从本地 tests 目录收集测试。
 testpaths = ["tests"]
-# 测试结束时简要汇总跳过和失败的用例。
 addopts = "-ra"
-# 标记需要基础设施、模型文件或显式网络许可的测试。
+# 自定义测试标记
 markers = [
   "integration: requires the dedicated S1 infrastructure",
   "local_model: requires explicitly configured verified local model files; never downloads",
@@ -43,12 +40,10 @@ markers = [
 ]
 
 [tool.ruff]
-# 按 Python 3.13 语法检查，单行长度上限为 100 个字符。
+# Python 3.13，100 列
 target-version = "py313"
 line-length = 100
-# 将 lint 和格式检查范围限制为 Python 源码、测试、脚本和迁移文件。
 include = ["apps/**/*.py", "packages/**/*.py", "tests/**/*.py", "scripts/**/*.py", "migrations/**/*.py"]
 
 [tool.ruff.lint]
-# 启用指定的语法、未定义名称和导入顺序规则。
 select = ["E4", "E7", "E9", "F", "I"]

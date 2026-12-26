@@ -1,6 +1,5 @@
-# 在 S4 运行时 overlay 中启用过期研究投递任务恢复扫描。
+# 启用过期投递恢复
 services:
   dispatcher:
     environment:
-      # 是否启用过期研究投递任务恢复扫描。
       research_delivery_recovery_enabled: "true"

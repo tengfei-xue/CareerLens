@@ -1,20 +1,15 @@
-# 此配置不会启动 MinIO 容器。请在被忽略的 .env 中设置 s3_endpoint_internal。
+# 复用外部 S3 服务（不启动 MinIO）
 x-storage-env: &storage-env
-  # 复用已有的 S3 兼容存储服务，此 overlay 不会启动 MinIO。
   s3_endpoint: ${s3_endpoint_internal:?configure existing S3 endpoint}
 
 services:
   api:
     environment: *storage-env
-    # 允许容器解析由主机提供的存储服务地址。
     extra_hosts: ["host.docker.internal:host-gateway"]
   worker:
     environment: *storage-env
-    # 允许容器解析由主机提供的存储服务地址。
     extra_hosts: ["host.docker.internal:host-gateway"]
   storage-init:
-    # 在 API 启动前校验存储服务。
     command: ["python", "scripts/runtime_checks.py", "check-storage"]
     environment: *storage-env
-    # 允许容器解析由主机提供的存储服务地址。
     extra_hosts: ["host.docker.internal:host-gateway"]

@@ -1,4 +1,4 @@
-# 将本地凭据和前端生成产物排除在 Web 构建上下文之外。
+# Web 构建上下文排除项
 node_modules
 .next
 .env*

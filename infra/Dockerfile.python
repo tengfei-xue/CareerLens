@@ -1,17 +1,23 @@
+# Pinned Python base image for the API, workers and migrations.
 FROM python:3.13.2-slim-bookworm@sha256:6b3223eb4d93718828223966ad316909c39813dee3ee9395204940500792b740
+# Avoid bytecode writes, unbuffer logs, copy dependency links and omit development packages.
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_NO_DEV=1
 WORKDIR /app
+# Pin uv in the image so uv.lock is installed consistently.
 RUN pip install --no-cache-dir uv==0.11.14
 COPY --chmod=0644 pyproject.toml uv.lock .python-version ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
+# Install the locked production workspace without editable source links.
 RUN uv sync --locked --no-dev --no-editable
 COPY --chmod=0644 alembic.ini memory-alembic.ini diagnostic-alembic.ini ./
 COPY migrations ./migrations
 COPY scripts ./scripts
+# Use a fixed unprivileged account to run application processes.
 RUN chmod -R a+rX migrations scripts && \
     groupadd --gid 10001 cr && useradd --uid 10001 --gid cr --no-create-home cr
 ENV PATH="/app/.venv/bin:$PATH"
+# Keep the container process unprivileged.
 USER 10001:10001
 CMD ["uvicorn", "cr_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

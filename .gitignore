@@ -1,7 +1,9 @@
+# Python environments, bytecode and test/lint caches.
 .venv/
 **/__pycache__/
 .pytest_cache/
 .ruff_cache/
+# Real environment files and other local secrets. Keep the public example tracked.
 .env
 .env.*
 !.env.example
@@ -10,6 +12,7 @@
 spikes/s0/.local-test-*/
 
 # S1 generated artifacts and private inputs
+# Installed dependencies and generated frontend/build output.
 node_modules/
 .next/
 .next-stale-*/
@@ -23,6 +26,7 @@ coverage/
 *.local
 *.pem
 *.key
+# Private inputs and sensitive local fixtures.
 private/
 user-data/
 tests/sensitive/
@@ -40,7 +44,7 @@ docs/validation/web-refactor/_*
 output/
 apps/web/output/
 
-# 本机开发资料
+# 本机开发文档、测试、AI 辅助规则及验收材料。
 /docs/
 /design/
 /tests/

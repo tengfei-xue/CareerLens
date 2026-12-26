@@ -1,7 +1,9 @@
+# Offline variant. Its local image tag is verified through infra/images.lock.json.
 FROM node:24.21.0-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json .npmrc ./
+# npm dependencies must exist in the supplied local cache.
 COPY npm-cache /npm-cache
 RUN npm ci --offline --cache /npm-cache
 COPY . .
@@ -9,10 +11,12 @@ ARG NEXT_PUBLIC_API_ORIGIN
 ARG NEXT_PUBLIC_CR_AUTH_MODE
 RUN npm run build
 
+# Runtime stage uses the standalone Next.js server output.
 FROM node:24.21.0-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+# Run the Web server without root privileges.
 USER node
 CMD ["node", "server.js"]

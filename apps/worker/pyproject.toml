@@ -1,13 +1,24 @@
 [project]
+# Installable Celery worker entry-point package metadata.
 name = "cr-worker"
+# Project distribution version.
 version = "0.1.0"
+# Human-readable package purpose.
 description = "CR Celery process entry point"
+# Supported Python interpreter series.
 requires-python = "==3.13.*"
-dependencies = ["cr-core", "celery[redis]==5.6.3"]
+# Shared domain package.
+dependencies = ["cr-core",
+  # Background task runner with Redis broker support.
+  "celery[redis]==5.6.3"
+]
 
 [tool.uv.sources]
+# Resolve shared domain logic from the local workspace.
 cr-core = { workspace = true }
 
 [build-system]
+# Hatchling builds this package for the workspace and container image.
 requires = ["hatchling==1.32.4"]
+# Hatchling's PEP 517 build backend.
 build-backend = "hatchling.build"

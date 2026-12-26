@@ -1,20 +1,33 @@
 [project]
+# Installable FastAPI application package metadata.
 name = "cr-api"
+# Project distribution version.
 version = "0.1.0"
+# Human-readable package purpose.
 description = "CR FastAPI transport layer"
+# Supported Python interpreter series.
 requires-python = "==3.13.*"
+# Shared domain package used by API routes and services.
 dependencies = [
     "cr-core",
+    # FastAPI request routing and validation integration.
     "fastapi==0.146.0",
+    # HTTP client used by identity-provider integrations.
     "httpx==0.28.1",
+    # JWT and cryptographic verification for OIDC sessions.
     "pyjwt[crypto]==2.12.1",
+    # Parse uploaded multipart/form-data requests.
     "python-multipart==0.0.20",
+    # Serve the application through ASGI.
     "uvicorn==0.54.0",
 ]
 
 [tool.uv.sources]
+# Resolve shared domain logic from the local workspace.
 cr-core = { workspace = true }
 
 [build-system]
+# Hatchling builds this package for the workspace and container image.
 requires = ["hatchling==1.32.4"]
+# Hatchling's PEP 517 build backend.
 build-backend = "hatchling.build"

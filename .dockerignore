@@ -1,3 +1,4 @@
+# Exclude Git metadata, local credentials and generated Python files from image build context.
 .git
 .idea
 .local

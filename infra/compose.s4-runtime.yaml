@@ -1,3 +1,4 @@
+# Enables the recovery scan for expired research deliveries in the S4 runtime overlay.
 services:
   dispatcher:
     environment:

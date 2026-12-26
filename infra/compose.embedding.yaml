@@ -4,7 +4,9 @@
 services:
   worker:
     environment:
+      # Select the remote Jina backend or local ONNX backend.
       CR_EMBEDDING_PROVIDER: ${CR_EMBEDDING_PROVIDER:?set CR_EMBEDDING_PROVIDER (jina or local)}
+      # Provider key and optional preset overrides. Blank values retain provider defaults.
       CR_EMBEDDING_API_KEY: ${CR_EMBEDDING_API_KEY:-}
       JINA_API_KEY: ${JINA_API_KEY:-}
       CR_EMBEDDING_MODEL: ${CR_EMBEDDING_MODEL:-}

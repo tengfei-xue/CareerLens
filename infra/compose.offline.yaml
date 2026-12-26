@@ -2,9 +2,11 @@
 # docker load does not retain registry RepoDigests; tags here refer to verified local image IDs.
 services:
   postgres:
+    # Use the previously verified local image tag without registry pulls.
     image: pgvector/pgvector:0.8.2-pg16
     pull_policy: never
   redis:
+    # Use the previously verified local image tag without registry pulls.
     image: redis:7.4.2-alpine
     pull_policy: never
   api:

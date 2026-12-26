@@ -1,10 +1,14 @@
 [project]
+# Workspace metadata; the root aggregates local distributions.
 name = "cr-workspace"
 version = "0.1.0"
+# Keep runtime packages on the Python 3.13 series.
 requires-python = "==3.13.*"
+# Install the three local workspace distributions together.
 dependencies = ["cr-core", "cr-api", "cr-worker"]
 
 [tool.uv]
+# Do not build the workspace root as an installable package.
 package = false
 # Retain S0's verified shared transitive versions when resolving the new workspace.
 constraint-dependencies = [
@@ -13,19 +17,25 @@ constraint-dependencies = [
 ]
 
 [tool.uv.workspace]
+# Local Python distributions included in this workspace.
 members = ["packages/core", "apps/api", "apps/worker"]
 
 [tool.uv.sources]
+# Resolve these packages from this checkout rather than a package index.
 cr-core = { workspace = true }
 cr-api = { workspace = true }
 cr-worker = { workspace = true }
 
 [dependency-groups]
+# Test runner, HTTP test client and Python lint/format tools.
 dev = ["pytest==9.1.1", "httpx==0.28.1", "ruff==0.17.1"]
 
 [tool.pytest.ini_options]
+# Collect tests from the local tests directory.
 testpaths = ["tests"]
+# Include short summaries for skipped and failed tests.
 addopts = "-ra"
+# Mark tests that need infrastructure, model files or explicit network opt-in.
 markers = [
   "integration: requires the dedicated S1 infrastructure",
   "local_model: requires explicitly configured verified local model files; never downloads",
@@ -33,9 +43,12 @@ markers = [
 ]
 
 [tool.ruff]
+# Lint Python 3.13 syntax and cap lines at 100 characters.
 target-version = "py313"
 line-length = 100
+# Restrict lint and format checks to Python code, tests, scripts and migrations.
 include = ["apps/**/*.py", "packages/**/*.py", "tests/**/*.py", "scripts/**/*.py", "migrations/**/*.py"]
 
 [tool.ruff.lint]
+# Enable selected syntax, undefined-name and import-order rules.
 select = ["E4", "E7", "E9", "F", "I"]

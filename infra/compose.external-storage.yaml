@@ -1,15 +1,20 @@
 # No MinIO container is started. Configure CR_S3_ENDPOINT_INTERNAL in ignored .env.
 x-storage-env: &storage-env
+  # Reuse an existing S3-compatible service; this overlay does not start MinIO.
   CR_S3_ENDPOINT: ${CR_S3_ENDPOINT_INTERNAL:?configure existing S3 endpoint}
 
 services:
   api:
     environment: *storage-env
+    # Allow the container to resolve a host-provided storage service.
     extra_hosts: ["host.docker.internal:host-gateway"]
   worker:
     environment: *storage-env
+    # Allow the container to resolve a host-provided storage service.
     extra_hosts: ["host.docker.internal:host-gateway"]
   storage-init:
+    # Validate storage before API startup.
     command: ["python", "scripts/runtime_checks.py", "check-storage"]
     environment: *storage-env
+    # Allow the container to resolve a host-provided storage service.
     extra_hosts: ["host.docker.internal:host-gateway"]

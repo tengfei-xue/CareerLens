@@ -5,9 +5,13 @@
 services:
   api:
     environment:
+      # Select one provider route registered in the application.
       CR_CHAT_MODEL_PROVIDER: ${CR_CHAT_MODEL_PROVIDER:-qiniu}
+      # Shared secret required to decrypt per-user API keys.
       CR_MODEL_CREDENTIAL_KEY: ${CR_MODEL_CREDENTIAL_KEY:?set CR_MODEL_CREDENTIAL_KEY}
+      # Container path of the mounted, protected model policy.
       CR_PREPARATION_MODEL_POLICY_FILE: /run/secrets/cr-preparation-model-policy.json
+    # Mount the policy read-only; the host path is supplied in the ignored .env.
     volumes:
       - type: bind
         source: ${CR_PREPARATION_MODEL_POLICY_HOST_PATH:?set the protected chat model policy path}
@@ -18,7 +22,9 @@ services:
 
   worker:
     environment:
+      # Keep provider selection and per-user credential decryption aligned with the API.
       CR_CHAT_MODEL_PROVIDER: ${CR_CHAT_MODEL_PROVIDER:-qiniu}
       CR_MODEL_CREDENTIAL_KEY: ${CR_MODEL_CREDENTIAL_KEY:?set CR_MODEL_CREDENTIAL_KEY}
+      # Optional server-side fallback credentials. User-configured encrypted keys take precedence.
       QINIU_API_KEY: ${QINIU_API_KEY:-}
       ZHIPU_API_KEY: ${ZHIPU_API_KEY:-}

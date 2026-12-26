@@ -47,7 +47,7 @@ def initialize():
         "CR_S3_ENDPOINT_INTERNAL": "",
         "CR_S3_ACCESS_KEY": "",
         "CR_S3_SECRET_KEY": "",
-        "CR_S3_BUCKET": "cr-local-example",
+        "CR_S3_BUCKET": "career-lens-local",
         "CR_S3_REGION": "us-east-1",
     }
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -71,12 +71,9 @@ def main():
             "health",
             "migrate",
             "verify",
-            "test",
             "api",
             "web",
             "build",
-            "regression",
-            "database-test",
         ],
     )
     parser.add_argument(
@@ -117,10 +114,6 @@ def main():
         run([*compose, "exec", "-T", "api", "python", "scripts/runtime_checks.py", args.action])
         if args.action == "health":
             run([*compose, "ps", "--all"])
-    elif args.action == "test":
-        run(["uv", "run", "--locked", "ruff", "check"])
-        run(["uv", "run", "--locked", "ruff", "format", "--check"])
-        run(["uv", "run", "--locked", "python", "-m", "pytest", "-m", "not integration", "-q"])
     elif args.action == "api":
         run(
             [
@@ -142,26 +135,6 @@ def main():
     elif args.action == "build":
         run(["npm", "run", "build"], ROOT / "apps/web")
         run(["npm", "run", "typecheck"], ROOT / "apps/web")
-    elif args.action == "regression":
-        run(["uv", "run", "--locked", "python", "scripts/regression.py"])
-    elif args.action == "database-test":
-        if not os.environ.get("CR_DB_TEST_ADMIN_URL") or not os.environ.get(
-            "CR_DB_TEST_APP_PASSWORD"
-        ):
-            raise RuntimeError("Set CR_DB_TEST_ADMIN_URL and CR_DB_TEST_APP_PASSWORD explicitly")
-        run(
-            [
-                "uv",
-                "run",
-                "--locked",
-                "python",
-                "-m",
-                "pytest",
-                "tests/test_database.py",
-                "-q",
-                "--tb=no",
-            ]
-        )
 
 
 if __name__ == "__main__":

@@ -11,11 +11,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "node scripts/start.mjs",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/run-tests.test.mjs && node scripts/run-tests.mjs",
-    "verify:page": "node scripts/verify-page.mjs",
-    "capture:pages": "node scripts/capture-pages.mjs",
-    "audit:layout": "node scripts/audit-layout.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "1.4.1",

@@ -82,7 +82,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
     ),
 )
 
-# New plans are admitted only for this provider unless CR_CHAT_MODEL_PROVIDER says otherwise.
+# New plans are admitted only for this provider unless CHAT_MODEL_PROVIDER says otherwise.
 DEFAULT_CHAT_PROVIDER = "qiniu"
 
 _BY_PAIR = {(route.provider, route.model): route for route in CHAT_MODEL_ROUTES}

@@ -8,7 +8,7 @@ COPY npm-cache /npm-cache
 RUN npm ci --offline --cache /npm-cache
 COPY . .
 ARG NEXT_PUBLIC_API_ORIGIN
-ARG NEXT_PUBLIC_CR_AUTH_MODE
+ARG NEXT_PUBLIC_AUTH_MODE
 RUN npm run build
 
 # 运行阶段使用 Next.js standalone 服务端产物。

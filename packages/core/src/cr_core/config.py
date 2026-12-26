@@ -7,10 +7,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # 从本地 .env 读取 CR_ 前缀配置，并忽略无关环境变量。
+    # 从本地 .env 读取配置，并忽略无关环境变量。
     model_config = SettingsConfigDict(
-        # 将配置字段映射到 CR_* 环境变量，并加载本地开发配置文件。
-        env_prefix="CR_",
+        # 按配置字段名称读取环境变量，并加载本地开发配置文件。
+        env_prefix="",
         env_file=".env",
         # 忽略无关进程变量，并在校验错误中隐藏输入值。
         extra="ignore",

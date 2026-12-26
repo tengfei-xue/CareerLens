@@ -3,4 +3,4 @@ services:
   dispatcher:
     environment:
       # 是否启用过期研究投递任务恢复扫描。
-      CR_RESEARCH_DELIVERY_RECOVERY_ENABLED: "true"
+      RESEARCH_DELIVERY_RECOVERY_ENABLED: "true"

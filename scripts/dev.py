@@ -40,18 +40,18 @@ def initialize():
     # Generate independent 24-byte random secrets for PostgreSQL and Redis.
     db, app_db, redis = (secrets.token_hex(24) for _ in range(3))
     values = {
-        "CR_POSTGRES_PASSWORD": db,
-        "CR_APP_DATABASE_PASSWORD": app_db,
-        "CR_REDIS_PASSWORD": redis,
-        "CR_DATABASE_URL": f"postgresql://cr_app:{app_db}@127.0.0.1:55433/cr_local",
-        "CR_MIGRATION_DATABASE_URL": f"postgresql://cr_local:{db}@127.0.0.1:55433/cr_local",
-        "CR_REDIS_URL": f"redis://:{redis}@127.0.0.1:56379/0",
-        "CR_S3_ENDPOINT": "",
-        "CR_S3_ENDPOINT_INTERNAL": "",
-        "CR_S3_ACCESS_KEY": "",
-        "CR_S3_SECRET_KEY": "",
-        "CR_S3_BUCKET": "career-lens-local",
-        "CR_S3_REGION": "us-east-1",
+        "POSTGRES_PASSWORD": db,
+        "APP_DATABASE_PASSWORD": app_db,
+        "REDIS_PASSWORD": redis,
+        "DATABASE_URL": f"postgresql://cr_app:{app_db}@127.0.0.1:55433/cr_local",
+        "MIGRATION_DATABASE_URL": f"postgresql://cr_local:{db}@127.0.0.1:55433/cr_local",
+        "REDIS_URL": f"redis://:{redis}@127.0.0.1:56379/0",
+        "S3_ENDPOINT": "",
+        "S3_ENDPOINT_INTERNAL": "",
+        "S3_ACCESS_KEY": "",
+        "S3_SECRET_KEY": "",
+        "S3_BUCKET": "career-lens-local",
+        "S3_REGION": "us-east-1",
     }
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:

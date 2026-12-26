@@ -8,6 +8,6 @@ const nextConfig: NextConfig = {
   // 隐藏页面界面中的开发状态指示器。
   devIndicators: false,
   // 可选的独立构建目录，主要用于本地验证构建。
-  ...(process.env.CR_NEXT_DIST_DIR ? { distDir: process.env.CR_NEXT_DIST_DIR } : {}),
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
 };
 export default nextConfig;

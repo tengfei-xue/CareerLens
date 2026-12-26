@@ -9,7 +9,7 @@ BASELINE_REVISION = "0109_job_discovery_batch"
 def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: int = 5) -> Engine:
     url = make_url(settings.database_url.get_secret_value())
     if url.get_backend_name() != "postgresql":
-        raise ValueError("CR_DATABASE_URL must target PostgreSQL")
+        raise ValueError("DATABASE_URL must target PostgreSQL")
     url = url.set(drivername="postgresql+psycopg")
     return create_engine(
         url,
@@ -26,7 +26,7 @@ def create_db_engine(settings: Settings, *, pool_size: int = 5, max_overflow: in
 
 def create_migration_engine(settings: Settings) -> Engine:
     if settings.migration_database_url is None:
-        raise RuntimeError("Migrations require explicit CR_MIGRATION_DATABASE_URL")
+        raise RuntimeError("Migrations require explicit MIGRATION_DATABASE_URL")
     return create_db_engine(
         settings.model_copy(update={"database_url": settings.migration_database_url})
     )

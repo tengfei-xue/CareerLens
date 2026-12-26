@@ -13,27 +13,27 @@ x-python: &python
   environment: &app-env
     # 凭据和服务地址从仓库根目录下被忽略的 .env 文件加载。
     # 应用数据库 PostgreSQL 连接地址。
-    CR_DATABASE_URL: postgresql://cr_app:${CR_APP_DATABASE_PASSWORD:?configure dedicated app credentials}@postgres:5432/cr_local
+    DATABASE_URL: postgresql://cr_app:${APP_DATABASE_PASSWORD:?configure dedicated app credentials}@postgres:5432/cr_local
     # API 和 Worker 使用的 Redis 连接地址。
-    CR_REDIS_URL: redis://:${CR_REDIS_PASSWORD:?run dev.py init}@redis:6379/0
+    REDIS_URL: redis://:${REDIS_PASSWORD:?run dev.py init}@redis:6379/0
     # 容器可访问的 S3 兼容存储服务地址。
-    CR_S3_ENDPOINT: ${CR_S3_ENDPOINT_INTERNAL:?configure existing server MinIO endpoint}
+    S3_ENDPOINT: ${S3_ENDPOINT_INTERNAL:?configure existing server MinIO endpoint}
     # 应用专用存储桶的 Access Key。
-    CR_S3_ACCESS_KEY: ${CR_S3_ACCESS_KEY:?configure dedicated storage credentials}
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:?configure dedicated storage credentials}
     # 应用专用存储桶的 Secret Key。
-    CR_S3_SECRET_KEY: ${CR_S3_SECRET_KEY:?configure dedicated storage credentials}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:?configure dedicated storage credentials}
     # 应用使用的对象存储桶名称。
-    CR_S3_BUCKET: ${CR_S3_BUCKET:?configure existing CR bucket}
+    S3_BUCKET: ${S3_BUCKET:?configure existing CR bucket}
     # S3 请求签名区域，默认使用 us-east-1。
-    CR_S3_REGION: ${CR_S3_REGION:-us-east-1}
+    S3_REGION: ${S3_REGION:-us-east-1}
     # 限制应用数据库连接等待 PostgreSQL 建立连接的时长。
-    CR_DATABASE_CONNECT_TIMEOUT_SECONDS: ${CR_DATABASE_CONNECT_TIMEOUT_SECONDS:-3}
+    DATABASE_CONNECT_TIMEOUT_SECONDS: ${DATABASE_CONNECT_TIMEOUT_SECONDS:-3}
     # Worker 抓取获准来源时可选使用的 CONNECT 代理。
-    CR_SOURCE_PROXY: ${CR_SOURCE_PROXY:-}
+    SOURCE_PROXY: ${SOURCE_PROXY:-}
     # 每个 workspace 和 actor 的岗位解析请求次数上限。
-    CR_ROLE_PARSE_RATE_LIMIT: ${CR_ROLE_PARSE_RATE_LIMIT:-10}
+    ROLE_PARSE_RATE_LIMIT: ${ROLE_PARSE_RATE_LIMIT:-10}
     # 岗位解析请求限流滑动窗口时长，单位为秒。
-    CR_ROLE_PARSE_RATE_WINDOW_SECONDS: ${CR_ROLE_PARSE_RATE_WINDOW_SECONDS:-60}
+    ROLE_PARSE_RATE_WINDOW_SECONDS: ${ROLE_PARSE_RATE_WINDOW_SECONDS:-60}
   # 将容器信号转发给容器内的应用进程。
   init: true
   # 在 Docker Desktop 和 Linux Docker 主机上解析 host.docker.internal。
@@ -49,7 +49,7 @@ services:
       POSTGRES_USER: cr_local
       POSTGRES_DB: cr_local
       # 由 scripts/dev.py init 生成的密码。
-      POSTGRES_PASSWORD: ${CR_POSTGRES_PASSWORD:?run dev.py init}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run dev.py init}
       # 主机连接和本地连接均要求使用 SCRAM 身份验证。
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
     # 仅将容器端口映射到主机 loopback 的 55433 端口。
@@ -70,11 +70,11 @@ services:
     image: redis:7.4.2-alpine@sha256:02419de7eddf55aa5bcf49efb74e88fa8d931b4d77c07eff8a6b2144472b6952
     environment:
       # 将生成的密码提供给 Redis 服务和健康检查客户端。
-      CR_REDIS_PASSWORD: ${CR_REDIS_PASSWORD:?run dev.py init}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?run dev.py init}
       # Redis CLI 健康检查读取的认证密码。
-      REDISCLI_AUTH: ${CR_REDIS_PASSWORD:?run dev.py init}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?run dev.py init}
     # 启用追加式持久化，并要求客户端提供配置的密码。
-    command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$CR_REDIS_PASSWORD"']
+    command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
     # Redis 仅映射到主机 loopback 的 56379 端口。
     ports: ["127.0.0.1:56379:6379"]
     # 将本地 Redis 数据目录持久化到 .local 目录。
@@ -93,7 +93,7 @@ services:
     environment:
       <<: *app-env
       # 仅在初始化数据库结构时使用具备迁移权限的连接地址。
-      CR_MIGRATION_DATABASE_URL: postgresql://cr_local:${CR_POSTGRES_PASSWORD:?run dev.py init}@postgres:5432/cr_local
+      MIGRATION_DATABASE_URL: postgresql://cr_local:${POSTGRES_PASSWORD:?run dev.py init}@postgres:5432/cr_local
     # 执行项目的数据库迁移初始化入口脚本。
     command: ["python", "scripts/bootstrap_database.py"]
     # 等待 PostgreSQL 健康检查通过后再执行迁移。
@@ -111,57 +111,57 @@ services:
     environment:
       <<: *app-env
       # API 运行环境，默认使用 local。
-      CR_ENVIRONMENT: ${CR_ENVIRONMENT:-local}
+      ENVIRONMENT: ${ENVIRONMENT:-local}
       # 是否启用本地 loopback 研究 API。
-      CR_LOCAL_RESEARCH_API_ENABLED: ${CR_LOCAL_RESEARCH_API_ENABLED:-false}
+      LOCAL_RESEARCH_API_ENABLED: ${LOCAL_RESEARCH_API_ENABLED:-false}
       # 是否启用诊断 API。
-      CR_DIAGNOSTIC_API_ENABLED: ${CR_DIAGNOSTIC_API_ENABLED:-false}
+      DIAGNOSTIC_API_ENABLED: ${DIAGNOSTIC_API_ENABLED:-false}
       # 是否启用记忆 API。
-      CR_MEMORY_API_ENABLED: ${CR_MEMORY_API_ENABLED:-false}
+      MEMORY_API_ENABLED: ${MEMORY_API_ENABLED:-false}
       # 本地研究模式使用的 workspace UUID。
-      CR_RESEARCH_WORKSPACE_ID: ${CR_RESEARCH_WORKSPACE_ID:-}
+      RESEARCH_WORKSPACE_ID: ${RESEARCH_WORKSPACE_ID:-}
       # 本地研究模式使用的 actor UUID。
-      CR_RESEARCH_ACTOR_ID: ${CR_RESEARCH_ACTOR_ID:-}
+      RESEARCH_ACTOR_ID: ${RESEARCH_ACTOR_ID:-}
       # OIDC 身份提供方 issuer 地址。
-      CR_OIDC_ISSUER: ${CR_OIDC_ISSUER:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
       # OIDC 客户端 ID。
-      CR_OIDC_CLIENT_ID: ${CR_OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       # OIDC 客户端密钥，属于敏感配置。
-      CR_OIDC_CLIENT_SECRET: ${CR_OIDC_CLIENT_SECRET:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       # OIDC 授权端点地址。
-      CR_OIDC_AUTHORIZATION_ENDPOINT: ${CR_OIDC_AUTHORIZATION_ENDPOINT:-}
+      OIDC_AUTHORIZATION_ENDPOINT: ${OIDC_AUTHORIZATION_ENDPOINT:-}
       # OIDC 令牌端点地址。
-      CR_OIDC_TOKEN_ENDPOINT: ${CR_OIDC_TOKEN_ENDPOINT:-}
+      OIDC_TOKEN_ENDPOINT: ${OIDC_TOKEN_ENDPOINT:-}
       # OIDC 公钥集合 JWKS 地址。
-      CR_OIDC_JWKS_URI: ${CR_OIDC_JWKS_URI:-}
+      OIDC_JWKS_URI: ${OIDC_JWKS_URI:-}
       # OIDC 登录完成后由身份提供方回调的 API 地址。
-      CR_OIDC_REDIRECT_URI: ${CR_OIDC_REDIRECT_URI:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
       # 是否允许本地 OIDC 使用 loopback HTTP，生产环境必须关闭。
-      CR_OIDC_ALLOW_INSECURE_LOOPBACK: ${CR_OIDC_ALLOW_INSECURE_LOOPBACK:-false}
+      OIDC_ALLOW_INSECURE_LOOPBACK: ${OIDC_ALLOW_INSECURE_LOOPBACK:-false}
       # API 允许访问的 Web 来源地址。
-      CR_WEB_ORIGIN: ${CR_WEB_ORIGIN:-}
+      WEB_ORIGIN: ${WEB_ORIGIN:-}
       # OIDC 用户到 workspace/actor UUID 的 JSON 映射列表。
-      CR_OIDC_MEMBERSHIPS: ${CR_OIDC_MEMBERSHIPS:-[]}
+      OIDC_MEMBERSHIPS: ${OIDC_MEMBERSHIPS:-[]}
       # 是否启用本地账号认证，不能与 OIDC 同时启用。
-      CR_LOCAL_AUTH_ENABLED: ${CR_LOCAL_AUTH_ENABLED:-false}
+      LOCAL_AUTH_ENABLED: ${LOCAL_AUTH_ENABLED:-false}
       # 本地账号认证签名密钥，属于敏感配置。
-      CR_LOCAL_AUTH_SECRET: ${CR_LOCAL_AUTH_SECRET:-}
+      LOCAL_AUTH_SECRET: ${LOCAL_AUTH_SECRET:-}
       # 是否允许本地账号认证使用 loopback HTTP，生产环境必须关闭。
-      CR_LOCAL_AUTH_ALLOW_INSECURE_LOOPBACK: ${CR_LOCAL_AUTH_ALLOW_INSECURE_LOOPBACK:-false}
+      LOCAL_AUTH_ALLOW_INSECURE_LOOPBACK: ${LOCAL_AUTH_ALLOW_INSECURE_LOOPBACK:-false}
       # 外发 SMTP 服务器主机名，留空时邮件服务处于未配置状态。
-      CR_SMTP_HOST: ${CR_SMTP_HOST:-}
+      SMTP_HOST: ${SMTP_HOST:-}
       # 外发 SMTP 服务器端口。
-      CR_SMTP_PORT: ${CR_SMTP_PORT:-587}
+      SMTP_PORT: ${SMTP_PORT:-587}
       # SMTP 登录用户名，服务商要求时填写。
-      CR_SMTP_USERNAME: ${CR_SMTP_USERNAME:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
       # SMTP 登录密码，属于敏感配置。
-      CR_SMTP_PASSWORD: ${CR_SMTP_PASSWORD:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       # SMTP 服务商允许使用的发件人地址。
-      CR_SMTP_FROM: ${CR_SMTP_FROM:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       # 是否通过 STARTTLS 升级 SMTP 连接。
-      CR_SMTP_STARTTLS: ${CR_SMTP_STARTTLS:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       # 是否从连接建立时启用隐式 TLS。
-      CR_SMTP_SSL: ${CR_SMTP_SSL:-false}
+      SMTP_SSL: ${SMTP_SSL:-false}
     # API 仅映射到主机 loopback 的 8000 端口。
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
@@ -217,15 +217,15 @@ services:
     environment:
       <<: *app-env
       # Dispatcher 单组 workspace UUID，供单身份模式使用。
-      CR_DISPATCHER_WORKSPACE_ID: ${CR_DISPATCHER_WORKSPACE_ID:-}
+      DISPATCHER_WORKSPACE_ID: ${DISPATCHER_WORKSPACE_ID:-}
       # Dispatcher 单组 actor UUID，供单身份模式使用。
-      CR_DISPATCHER_ACTOR_ID: ${CR_DISPATCHER_ACTOR_ID:-}
+      DISPATCHER_ACTOR_ID: ${DISPATCHER_ACTOR_ID:-}
       # 多组 Dispatcher 目标，格式为逗号分隔的 workspace UUID:actor UUID。
-      CR_DISPATCHER_TARGETS: ${CR_DISPATCHER_TARGETS:-}
+      DISPATCHER_TARGETS: ${DISPATCHER_TARGETS:-}
       # 启用后通过数据库函数读取当前存在待处理任务的 workspace 目标。
-      CR_DISPATCHER_DYNAMIC_TARGETS: ${CR_DISPATCHER_DYNAMIC_TARGETS:-true}
+      DISPATCHER_DYNAMIC_TARGETS: ${DISPATCHER_DYNAMIC_TARGETS:-true}
       # 控制是否执行有上限的过期研究投递恢复。
-      CR_RESEARCH_DELIVERY_RECOVERY_ENABLED: ${CR_RESEARCH_DELIVERY_RECOVERY_ENABLED:-false}
+      RESEARCH_DELIVERY_RECOVERY_ENABLED: ${RESEARCH_DELIVERY_RECOVERY_ENABLED:-false}
     # 轮询数据库 Outbox，并将排队任务发布到 Celery。
     command: ["python", "-m", "cr_worker.dispatcher"]
     depends_on:
@@ -242,11 +242,11 @@ services:
       args:
         # 这些值会在 Next.js 构建时写入浏览器端代码。
         NEXT_PUBLIC_API_ORIGIN: ${NEXT_PUBLIC_API_ORIGIN:-}
-        NEXT_PUBLIC_CR_AUTH_MODE: ${NEXT_PUBLIC_CR_AUTH_MODE:-}
-        NEXT_PUBLIC_CR_ALLOW_INSECURE_LOOPBACK: ${NEXT_PUBLIC_CR_ALLOW_INSECURE_LOOPBACK:-}
+        NEXT_PUBLIC_AUTH_MODE: ${NEXT_PUBLIC_AUTH_MODE:-}
+        NEXT_PUBLIC_ALLOW_INSECURE_LOOPBACK: ${NEXT_PUBLIC_ALLOW_INSECURE_LOOPBACK:-}
     environment:
       # Web 服务进行就绪检查时访问的内部 API 地址。
-      CR_API_ORIGIN: http://api:8000
+      API_ORIGIN: http://api:8000
     # Web 服务仅映射到主机 loopback 的 3000 端口。
     ports: ["127.0.0.1:3000:3000"]
     depends_on:

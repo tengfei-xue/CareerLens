@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--embedding-model-dir",
         type=Path,
-        help="本地模型目录；未指定时按 CR_EMBEDDING_PROVIDER 选择",
+        help="本地模型目录；未指定时按 EMBEDDING_PROVIDER 选择",
     )
     parser.add_argument(
         "--keyword-only",
@@ -42,8 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     engine = client = None
     try:
         identity = WorkspaceContext(
-            UUID(os.environ["CR_IMPORT_WORKSPACE_ID"]),
-            UUID(os.environ["CR_IMPORT_ACTOR_ID"]),
+            UUID(os.environ["IMPORT_WORKSPACE_ID"]),
+            UUID(os.environ["IMPORT_ACTOR_ID"]),
         )
         settings = get_settings()
         engine = create_db_engine(settings)

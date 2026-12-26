@@ -18,9 +18,9 @@ def bootstrap(settings):
         drivername="postgresql+psycopg"
     )
     if app_url.username != "cr_app" or not app_url.password:
-        raise RuntimeError("CR_DATABASE_URL must contain a dedicated cr_app login")
+        raise RuntimeError("DATABASE_URL must contain a dedicated cr_app login")
     if settings.migration_database_url is None:
-        raise RuntimeError("Set CR_MIGRATION_DATABASE_URL to the dedicated CR administrator")
+        raise RuntimeError("Set MIGRATION_DATABASE_URL to the dedicated CR administrator")
     admin_url = make_url(settings.migration_database_url.get_secret_value())
     if admin_url.database in {None, "postgres", "template0", "template1"}:
         raise RuntimeError("Use a dedicated CR database, not a PostgreSQL maintenance database")

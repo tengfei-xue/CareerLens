@@ -29,8 +29,8 @@ from cr_core.tenancy import WorkspaceContext
 def _identity() -> WorkspaceContext:
     try:
         return WorkspaceContext(
-            UUID(os.environ["CR_RESEARCH_WORKSPACE_ID"]),
-            UUID(os.environ["CR_RESEARCH_ACTOR_ID"]),
+            UUID(os.environ["RESEARCH_WORKSPACE_ID"]),
+            UUID(os.environ["RESEARCH_ACTOR_ID"]),
         )
     except (KeyError, ValueError):
         raise DiagnosticPersistenceError("controlled_identity_required") from None

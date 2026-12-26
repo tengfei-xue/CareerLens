@@ -6,7 +6,7 @@
 
 - .env.example 是可公开模板，每个变量旁说明用途、默认值或填写条件。
 - 根目录 .env 是本机实际配置文件，包含凭据时不要提交。脚本会在 Docker Compose 中显式加载它。
-- packages/core/src/cr_core/config.py 定义 API 和 Worker 共用的 CR_ 环境变量、默认值和校验范围。
+- packages/core/src/cr_core/config.py 定义 API 和 Worker 共用的环境变量、默认值和校验范围。
 - infra/compose*.yaml 决定每个变量是否传入容器。仅仅写入 .env 不代表变量会自动进入容器。
 - apps/web/.env 配置由 Next.js 在 apps/web 目录读取；Compose 浏览器端 NEXT_PUBLIC_* 值是在镜像构建时传入。
 
@@ -17,7 +17,7 @@
 | 对象存储 | Compose 启动 API、Worker 和 storage-init 都要求 S3 兼容服务、桶及受限凭据。代码没有启动 MinIO。 | 提供可达的主机端点和容器端点、专用桶名、受限 access key/secret key。实际值填本机 .env。 |
 | Dispatcher 身份 | dispatcher_identity 在启动时要求 workspace UUID 和 actor UUID；动态发现目标开启也不会跳过这项初始身份校验。 | 告知要用于后台任务的有效 workspace/actor UUID，或确定应如何调整启动逻辑。 |
 | 登录方式 | 代码支持 OIDC 与本地账号两种 Web 会话模式，不能同时开启。生产环境需安全的 HTTPS/OIDC 配置。 | 选择登录方式。若选 OIDC，需提供 issuer、client ID、authorization/token/JWKS 端点、准确回调 URL，以及服务商要求的 client secret。 |
-| Chat 模型 | 当前路由名为 qiniu、zhipu。每用户密钥使用 CR_MODEL_CREDENTIAL_KEY 加密，服务端 fallback key 可选。 | 选择 provider，决定是否提供服务端 fallback key，并生成一个稳定的 32-byte URL-safe base64 加密密钥。 |
+| Chat 模型 | 当前路由名为 qiniu、zhipu。每用户密钥使用 MODEL_CREDENTIAL_KEY 加密，服务端 fallback key 可选。 | 选择 provider，决定是否提供服务端 fallback key，并生成一个稳定的 32-byte URL-safe base64 加密密钥。 |
 | Embedding | Jina 远程模式需要 Jina API key；本地模式要求本地 ONNX 模型文件。改变模型或维度会登记新模型并要求重新发布来源。 | 选择远程或本地模式。若要在 Compose 中用本地模式，需要确定主机模型目录并补充只读卷挂载，当前 Compose 没有该挂载。 |
 | Chat 模型策略文件 | 使用 infra/compose.chat-model.yaml 时，要求一个宿主机策略 JSON 文件，并以只读方式挂入容器。 | 确定是否使用该 overlay，以及策略文件所在路径和文件内容。 |
 | SMTP | host/from 为空时，功能返回显式的邮件服务未配置结果。 | 若需要验证邮箱变更通知，补齐 SMTP host、端口、账号、密码、发件地址和 TLS 模式。 |

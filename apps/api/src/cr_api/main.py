@@ -571,12 +571,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     local_auth_secret = b""
     if local_auth_enabled:
         if not settings.web_origin:
-            raise ValueError("Local authentication requires CR_WEB_ORIGIN")
+            raise ValueError("Local authentication requires WEB_ORIGIN")
         if settings.local_auth_secret is None:
-            raise ValueError("Local authentication requires CR_LOCAL_AUTH_SECRET")
+            raise ValueError("Local authentication requires LOCAL_AUTH_SECRET")
         local_auth_secret = settings.local_auth_secret.get_secret_value().encode("utf-8")
         if len(local_auth_secret) < 32:
-            raise ValueError("CR_LOCAL_AUTH_SECRET must contain at least 32 bytes")
+            raise ValueError("LOCAL_AUTH_SECRET must contain at least 32 bytes")
     engine = create_db_engine(settings)
     memory_engine = (
         create_db_engine(settings, pool_size=1, max_overflow=0)

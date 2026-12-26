@@ -40,26 +40,23 @@ docs/validation/web-refactor/_*
 output/
 apps/web/output/
 
-# 本机开发文档与测试，保留在本地，不进入公开提交
+# 本机开发资料
 /docs/
 /design/
 /tests/
 /spikes/
-/AGENTS.md
-/apps/web/AGENTS.md
-/CLAUDE.md
-/CR-PersonalAgent-v1.0-FINAL-ACCEPTANCE.md
-/.github/workflows/integration.yml
-/.github/workflows/s4-4a-ci.yml
+**/AGENTS.md
+**/CLAUDE.md
+/*FINAL-ACCEPTANCE*
+/.github/workflows/
 **/*.test.*
 **/*.spec.*
-/apps/web/.s3-*-acceptance.template.mjs
+/apps/web/*acceptance*template*
 /apps/web/scripts/*
 !/apps/web/scripts/start.mjs
-/scripts/check_handoff.py
-/scripts/ci_gate.py
-/scripts/dev_oidc_provider.py
-/scripts/execution_policy.py
-/scripts/prepare_offline.py
-/scripts/regression.py
-/scripts/test_services.ps1
+/scripts/*
+!/scripts/bootstrap_database.py
+!/scripts/dev.py
+!/scripts/runtime_checks.py
+!/scripts/update_model_policy_hashes.py
+!/scripts/verify_images.py

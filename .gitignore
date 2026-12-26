@@ -39,3 +39,27 @@ apps/web/.tmp-verify/
 docs/validation/web-refactor/_*
 output/
 apps/web/output/
+
+# 本机开发文档与测试，保留在本地，不进入公开提交
+/docs/
+/design/
+/tests/
+/spikes/
+/AGENTS.md
+/apps/web/AGENTS.md
+/CLAUDE.md
+/CR-PersonalAgent-v1.0-FINAL-ACCEPTANCE.md
+/.github/workflows/integration.yml
+/.github/workflows/s4-4a-ci.yml
+**/*.test.*
+**/*.spec.*
+/apps/web/.s3-*-acceptance.template.mjs
+/apps/web/scripts/*
+!/apps/web/scripts/start.mjs
+/scripts/check_handoff.py
+/scripts/ci_gate.py
+/scripts/dev_oidc_provider.py
+/scripts/execution_policy.py
+/scripts/prepare_offline.py
+/scripts/regression.py
+/scripts/test_services.ps1

@@ -1,20 +1,20 @@
-# Chat 模型 overlay。通过 CHAT_MODEL_PROVIDER 选择服务商，取值必须
+# Chat 模型 overlay。通过 chat_model_provider 选择服务商，取值必须
 # 是 cr_core.research.model_providers.CHAT_MODEL_ROUTES 中注册的路由名称。每个路由的
 # key_env 仍作为服务端备用密钥环境变量。加密保存的用户密钥使用同一个
-# MODEL_CREDENTIAL_KEY，API 和 Worker 中必须保持一致。
+# model_credential_key，API 和 Worker 中必须保持一致。
 services:
   api:
     environment:
       # 选择应用代码中已注册的一个模型服务商路由。
-      CHAT_MODEL_PROVIDER: ${CHAT_MODEL_PROVIDER:-qiniu}
+      chat_model_provider: ${chat_model_provider:-qiniu}
       # 解密用户 API Key 所需的共享密钥。
-      MODEL_CREDENTIAL_KEY: ${MODEL_CREDENTIAL_KEY:?set MODEL_CREDENTIAL_KEY}
+      model_credential_key: ${model_credential_key:?set model_credential_key}
       # 已挂载的受保护模型策略文件在容器中的路径。
-      PREPARATION_MODEL_POLICY_FILE: /run/secrets/cr-preparation-model-policy.json
+      preparation_model_policy_file: /run/secrets/cr-preparation-model-policy.json
     # 以只读方式挂载策略文件，主机路径从被忽略的 .env 读取。
     volumes:
       - type: bind
-        source: ${PREPARATION_MODEL_POLICY_HOST_PATH:?set the protected chat model policy path}
+        source: ${preparation_model_policy_host_path:?set the protected chat model policy path}
         target: /run/secrets/cr-preparation-model-policy.json
         read_only: true
         bind:
@@ -23,10 +23,10 @@ services:
   worker:
     environment:
       # Worker 的服务商选择和用户凭据解密配置必须与 API 保持一致。
-      CHAT_MODEL_PROVIDER: ${CHAT_MODEL_PROVIDER:-qiniu}
+      chat_model_provider: ${chat_model_provider:-qiniu}
       # 与 API 共用的用户模型密钥解密密钥。
-      MODEL_CREDENTIAL_KEY: ${MODEL_CREDENTIAL_KEY:?set MODEL_CREDENTIAL_KEY}
+      model_credential_key: ${model_credential_key:?set model_credential_key}
       # Qiniu 服务端备用 API Key，属于敏感配置。
-      QINIU_API_KEY: ${QINIU_API_KEY:-}
+      qiniu_api_key: ${qiniu_api_key:-}
       # Zhipu 服务端备用 API Key，属于敏感配置。
-      ZHIPU_API_KEY: ${ZHIPU_API_KEY:-}
+      zhipu_api_key: ${zhipu_api_key:-}

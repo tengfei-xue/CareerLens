@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     hybrid.add_argument("query")
     hybrid.add_argument("--top-k", type=int, default=10)
     hybrid.add_argument(
-        "--model-dir", type=Path, help="本地模型目录；默认按 EMBEDDING_PROVIDER 选择"
+        "--model-dir", type=Path, help="本地模型目录；默认按 embedding_provider 选择"
     )
     evidence = commands.add_parser("evidence")
     evidence.add_argument("reference", type=Path)
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     engine = client = None
     try:
         identity = WorkspaceContext(
-            UUID(os.environ["IMPORT_WORKSPACE_ID"]), UUID(os.environ["IMPORT_ACTOR_ID"])
+            UUID(os.environ["import_workspace_id"]), UUID(os.environ["import_actor_id"])
         )
         settings = get_settings()
         engine = create_db_engine(settings)

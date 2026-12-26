@@ -58,7 +58,7 @@ REMOTE_PRESETS: dict[str, RemoteEmbeddingPreset] = {
         max_tokens=8192,
         batch_size=8,
         adapter_version="jina-embeddings-v1",
-        key_env="JINA_API_KEY",
+        key_env="jina_api_key",
         wire_params={"embedding_type": "float"},
         passage_params={"task": "retrieval.passage", "normalized": True, "truncate": False},
         query_params={"task": "retrieval.query", "normalized": True, "truncate": False},
@@ -202,7 +202,7 @@ class RemoteEmbedding:
         key = (
             api_key
             if api_key is not None
-            else os.environ.get("EMBEDDING_API_KEY") or os.environ.get(preset.key_env)
+            else os.environ.get("embedding_api_key") or os.environ.get(preset.key_env)
         )
         if not key or not key.isascii() or not key.isprintable() or len(key) > 4096:
             raise SourceError("embedding_credentials_missing")
@@ -474,15 +474,15 @@ def _optional_env(name: str) -> str | None:
 
 def remote_embedding_from_env(provider: str) -> RemoteEmbedding:
     """Remote backend for `provider`; EMBEDDING_* variables override its preset."""
-    dimension = _optional_env("EMBEDDING_DIMENSION")
+    dimension = _optional_env("embedding_dimension")
     if dimension is not None and not dimension.isdigit():
         raise SourceError("embedding_dimension_invalid")
     return RemoteEmbedding(
         provider,
-        model=_optional_env("EMBEDDING_MODEL"),
+        model=_optional_env("embedding_model"),
         dimension=int(dimension) if dimension is not None else None,
-        endpoint=_optional_env("EMBEDDING_ENDPOINT"),
-        proxy=_optional_env("EMBEDDING_PROXY"),
+        endpoint=_optional_env("embedding_endpoint"),
+        proxy=_optional_env("embedding_proxy"),
     )
 
 
@@ -493,20 +493,20 @@ def create_embedding_backend(
 
     An explicit provider is used as-is. Without one, an explicit `model_dir` means the
     local model; otherwise the default remote provider is used when its key is set,
-    then `RESEARCH_MODEL_DIR`, and finally `model_unavailable`.
+    then `research_model_dir`, and finally `model_unavailable`.
     """
-    configured = (provider or _optional_env("EMBEDDING_PROVIDER") or "").strip().lower()
+    configured = (provider or _optional_env("embedding_provider") or "").strip().lower()
     if configured and configured != LOCAL_PROVIDER and configured not in REMOTE_PRESETS:
         raise SourceError("embedding_provider_invalid")
     if configured in REMOTE_PRESETS:
         return remote_embedding_from_env(configured)
     if not configured and model_dir is None:
         preset = REMOTE_PRESETS[DEFAULT_PROVIDER]
-        if _optional_env("EMBEDDING_API_KEY") or _optional_env(preset.key_env):
+        if _optional_env("embedding_api_key") or _optional_env(preset.key_env):
             return remote_embedding_from_env(DEFAULT_PROVIDER)
     local_dir = model_dir or (
-        Path(os.environ["RESEARCH_MODEL_DIR"])
-        if os.environ.get("RESEARCH_MODEL_DIR")
+        Path(os.environ["research_model_dir"])
+        if os.environ.get("research_model_dir")
         else None
     )
     if local_dir is not None:

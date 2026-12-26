@@ -5,16 +5,16 @@ services:
   worker:
     environment:
       # 选择远程 Jina 服务或本地 ONNX 后端。
-      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:?set EMBEDDING_PROVIDER (jina or local)}
+      embedding_provider: ${embedding_provider:?set embedding_provider (jina or local)}
       # 向量服务 API Key 覆盖值，留空时使用所选服务商的密钥。
-      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      embedding_api_key: ${embedding_api_key:-}
       # Jina 远程向量服务 API Key，属于敏感配置。
-      JINA_API_KEY: ${JINA_API_KEY:-}
+      jina_api_key: ${jina_api_key:-}
       # 可选的向量模型名称覆盖值，留空时使用服务商预设。
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      embedding_model: ${embedding_model:-}
       # 可选的输出向量维度覆盖值。
-      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-}
+      embedding_dimension: ${embedding_dimension:-}
       # 可选的远程向量 API 地址覆盖值，代码要求 HTTPS。
-      EMBEDDING_ENDPOINT: ${EMBEDDING_ENDPOINT:-}
+      embedding_endpoint: ${embedding_endpoint:-}
       # 远程向量 API 调用可选使用的 HTTP(S) 代理。
-      EMBEDDING_PROXY: ${EMBEDDING_PROXY:-}
+      embedding_proxy: ${embedding_proxy:-}

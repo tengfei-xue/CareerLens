@@ -7,9 +7,9 @@ COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
 # 浏览器可见的构建参数会写入生成的 Web 资源包。
-ARG NEXT_PUBLIC_API_ORIGIN
-ARG NEXT_PUBLIC_AUTH_MODE
-ARG NEXT_PUBLIC_ALLOW_INSECURE_LOOPBACK
+ARG next_public_api_origin
+ARG next_public_auth_mode
+ARG next_public_allow_insecure_loopback
 RUN npm run build
 
 # 运行阶段只包含 Next.js standalone 产物和静态资源。

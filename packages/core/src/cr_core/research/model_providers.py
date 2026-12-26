@@ -57,7 +57,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         endpoint_id="zhipu-paas-chat-completions",
         url="https://open.bigmodel.cn/api/paas/v4/chat/completions",
         thinking="medium",
-        key_env="ZHIPU_API_KEY",
+        key_env="zhipu_api_key",
         max_output_tokens=65536,
     ),
     ChatModelRoute(
@@ -66,7 +66,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         endpoint_id="qiniu-openai-chat-completions",
         url="https://api.qnaigc.com/v1/chat/completions",
         thinking="disabled",
-        key_env="QINIU_API_KEY",
+        key_env="qiniu_api_key",
         max_output_tokens=16384,
     ),
     # The ledger records this reviewed route. The user's selected provider,
@@ -82,7 +82,7 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
     ),
 )
 
-# New plans are admitted only for this provider unless CHAT_MODEL_PROVIDER says otherwise.
+# New plans are admitted only for this provider unless chat_model_provider says otherwise.
 DEFAULT_CHAT_PROVIDER = "qiniu"
 
 _BY_PAIR = {(route.provider, route.model): route for route in CHAT_MODEL_ROUTES}

@@ -7,11 +7,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # 从本地 .env 读取配置，并忽略无关环境变量。
+    # 从本地 .env 读取小写配置，并忽略无关环境变量。
     model_config = SettingsConfigDict(
         # 按配置字段名称读取环境变量，并加载本地开发配置文件。
         env_prefix="",
         env_file=".env",
+        case_sensitive=True,
         # 忽略无关进程变量，并在校验错误中隐藏输入值。
         extra="ignore",
         hide_input_in_errors=True,

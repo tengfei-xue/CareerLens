@@ -31,8 +31,8 @@ POLL_INTERVAL_SECONDS = 0.5
 ERROR_RETRY_SECONDS = 5
 RECOVERY_SCAN_INTERVAL_SECONDS = 15
 RECOVERY_SCAN_LIMIT = 20
-RECOVERY_ENABLED_ENV = "RESEARCH_DELIVERY_RECOVERY_ENABLED"
-DYNAMIC_TARGETS_ENV = "DISPATCHER_DYNAMIC_TARGETS"
+RECOVERY_ENABLED_ENV = "research_delivery_recovery_enabled"
+DYNAMIC_TARGETS_ENV = "dispatcher_dynamic_targets"
 TARGET_REFRESH_SECONDS = 1
 TARGET_LIMIT = 200
 
@@ -47,8 +47,8 @@ def recovery_enabled() -> bool:
 def dispatcher_identity() -> WorkspaceContext:
     try:
         return WorkspaceContext(
-            UUID(os.environ["DISPATCHER_WORKSPACE_ID"]),
-            UUID(os.environ["DISPATCHER_ACTOR_ID"]),
+            UUID(os.environ["dispatcher_workspace_id"]),
+            UUID(os.environ["dispatcher_actor_id"]),
         )
     except (KeyError, ValueError):
         raise RuntimeError("Dispatcher workspace and actor configuration is required") from None
@@ -56,7 +56,7 @@ def dispatcher_identity() -> WorkspaceContext:
 
 def dispatcher_identities() -> tuple[WorkspaceContext, ...]:
     """Parse the server-owned owner targets used for dispatch and recovery."""
-    raw = os.getenv("DISPATCHER_TARGETS", "").strip()
+    raw = os.getenv("dispatcher_targets", "").strip()
     if not raw:
         return (dispatcher_identity(),)
     targets = []
@@ -65,9 +65,9 @@ def dispatcher_identities() -> tuple[WorkspaceContext, ...]:
             workspace, actor = value.strip().split(":", 1)
             targets.append(WorkspaceContext(UUID(workspace), UUID(actor)))
     except (ValueError, TypeError):
-        raise RuntimeError("DISPATCHER_TARGETS must contain workspace:actor pairs") from None
+        raise RuntimeError("dispatcher_targets must contain workspace:actor pairs") from None
     if not targets or len(set(targets)) != len(targets):
-        raise RuntimeError("DISPATCHER_TARGETS must contain unique targets")
+        raise RuntimeError("dispatcher_targets must contain unique targets")
     return tuple(targets)
 
 

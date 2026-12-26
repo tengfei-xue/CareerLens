@@ -1,7 +1,7 @@
-# 此配置不会启动 MinIO 容器。请在被忽略的 .env 中设置 S3_ENDPOINT_INTERNAL。
+# 此配置不会启动 MinIO 容器。请在被忽略的 .env 中设置 s3_endpoint_internal。
 x-storage-env: &storage-env
   # 复用已有的 S3 兼容存储服务，此 overlay 不会启动 MinIO。
-  S3_ENDPOINT: ${S3_ENDPOINT_INTERNAL:?configure existing S3 endpoint}
+  s3_endpoint: ${s3_endpoint_internal:?configure existing S3 endpoint}
 
 services:
   api:

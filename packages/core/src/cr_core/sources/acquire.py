@@ -29,7 +29,7 @@ from cr_core.sources.snapshot import (
 )
 
 HOST = "raw.githubusercontent.com"
-SOURCE_PROXY_ENV = "SOURCE_PROXY"
+SOURCE_PROXY_ENV = "source_proxy"
 FASTAPI_REPOSITORY = ("fastapi", "fastapi")
 GITHUB_REPOSITORY = re.compile(r"[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}")
 # Keep the existing LangGraph contract. New sources require review at the file and commit level.

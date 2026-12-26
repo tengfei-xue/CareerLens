@@ -1,8 +1,8 @@
 // The controlled loopback API uses non-credentialed CORS. Session-based deployments opt in at build time.
-const authMode = process.env.NEXT_PUBLIC_AUTH_MODE;
+const authMode = process.env.next_public_auth_mode;
 const sessionAuth = authMode === "oidc" || authMode === "local";
-const configured = process.env.NEXT_PUBLIC_API_ORIGIN?.trim();
-const allowInsecureLoopback = process.env.NEXT_PUBLIC_ALLOW_INSECURE_LOOPBACK === "1";
+const configured = process.env.next_public_api_origin?.trim();
+const allowInsecureLoopback = process.env.next_public_allow_insecure_loopback === "1";
 
 function isLoopback(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1";
@@ -10,14 +10,14 @@ function isLoopback(hostname: string): boolean {
 
 function apiOrigin(): string {
   if (!configured && !sessionAuth) return "http://127.0.0.1:8000";
-  if (!configured) throw new Error("NEXT_PUBLIC_API_ORIGIN is required for session authentication");
+  if (!configured) throw new Error("next_public_api_origin is required for session authentication");
   const url = new URL(configured);
   const insecureLoopback = url.protocol === "http:" && isLoopback(url.hostname) && (!sessionAuth || allowInsecureLoopback);
   if (
     (url.protocol !== "https:" && !insecureLoopback) ||
     url.username || url.password || url.href !== url.origin + "/"
   ) {
-    throw new Error("NEXT_PUBLIC_API_ORIGIN must be a valid origin (HTTPS for session authentication)");
+    throw new Error("next_public_api_origin must be a valid origin (HTTPS for session authentication)");
   }
   return url.origin;
 }

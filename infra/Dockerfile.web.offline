@@ -7,8 +7,8 @@ COPY package.json package-lock.json .npmrc ./
 COPY npm-cache /npm-cache
 RUN npm ci --offline --cache /npm-cache
 COPY . .
-ARG NEXT_PUBLIC_API_ORIGIN
-ARG NEXT_PUBLIC_AUTH_MODE
+ARG next_public_api_origin
+ARG next_public_auth_mode
 RUN npm run build
 
 # 运行阶段使用 Next.js standalone 服务端产物。

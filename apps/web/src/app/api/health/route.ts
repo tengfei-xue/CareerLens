@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const upstream = await fetch(
-      `${process.env.API_ORIGIN ?? "http://127.0.0.1:8000"}/health/ready`,
+      `${process.env.api_origin ?? "http://127.0.0.1:8000"}/health/ready`,
       { cache: "no-store", signal: AbortSignal.timeout(5000) },
     );
     const body = await upstream.json();

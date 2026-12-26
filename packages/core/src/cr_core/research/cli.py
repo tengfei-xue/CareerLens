@@ -29,8 +29,8 @@ from cr_core.tenancy import WorkspaceContext
 def _identity() -> WorkspaceContext:
     try:
         return WorkspaceContext(
-            UUID(os.environ["RESEARCH_WORKSPACE_ID"]),
-            UUID(os.environ["RESEARCH_ACTOR_ID"]),
+            UUID(os.environ["research_workspace_id"]),
+            UUID(os.environ["research_actor_id"]),
         )
     except (KeyError, ValueError):
         raise ResearchTaskError("controlled_identity_required") from None

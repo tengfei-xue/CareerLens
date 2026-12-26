@@ -1,58 +1,58 @@
 [project]
-# Shared configuration, persistence, workflow and infrastructure-contract package metadata.
+# 共享配置、持久化、工作流和基础设施契约包的元数据。
 name = "cr-core"
-# Project distribution version.
+# Python 发行包版本。
 version = "0.1.0"
-# Human-readable package purpose.
+# 面向开发者的包用途说明。
 description = "Shared CR configuration, persistence and infrastructure contracts"
-# Supported Python interpreter series.
+# 支持的 Python 解释器版本系列。
 requires-python = "==3.13.*"
-# Runtime dependencies. Each pin is annotated with its role in this package.
+# 运行时依赖。每个固定版本旁均说明它在本包中的用途。
 dependencies = [
-  # HTTP transport for external providers and source endpoints.
+  # 访问外部服务商和来源地址时使用的 HTTP 客户端。
   "httpx==0.28.1",
-  # Local ONNX inference runtime for offline embeddings.
+  # 本地 ONNX 推理运行时，用于离线生成文本向量。
   "onnxruntime==1.31.0",
-  # Tokenizer runtime used by the pinned local embedding model.
+  # 固定版本本地向量模型使用的分词运行时。
   "tokenizers==0.23.3",
-  # Numeric arrays and vector normalization for model inference.
+  # 模型推理使用的数值数组和向量归一化能力。
   "numpy==2.5.4",
-  # Chinese text segmentation used in source processing.
+  # 来源文本处理时使用的中文分词库。
   "jieba==0.42.1",
-  # Data validation models and application settings.
+  # 数据校验模型和应用配置定义。
   "pydantic==2.14.1",
-  # Load and validate environment-backed application settings.
+  # 加载并校验由环境变量提供的应用设置。
   "pydantic-settings==2.16.0",
-  # Encryption for stored user model credentials.
+  # 加密保存的用户模型凭据。
   "cryptography==50.0.2",
-  # Relational persistence and connection management.
+  # 关系型数据持久化和连接管理。
   "sqlalchemy==2.1.5",
-  # Versioned database schema migrations.
+  # 版本化数据库结构迁移。
   "alembic==1.20.0",
-  # PostgreSQL driver with binary distribution and pooling support.
+  # 支持二进制发行和连接池的 PostgreSQL 驱动。
   "psycopg[binary,pool]==3.3.6",
-  # Explicit PostgreSQL connection-pool package.
+  # PostgreSQL 连接池实现。
   "psycopg-pool==3.3.3",
-  # PostgreSQL vector columns and queries.
+  # PostgreSQL 向量列和向量查询支持。
   "pgvector==0.5.1",
-  # Research agent graph orchestration.
+  # 研究 Agent 图工作流编排。
   "langgraph==1.2.16",
-  # Durable graph state/checkpoint interfaces.
+  # 图工作流持久状态和检查点接口。
   "langgraph-checkpoint==4.3.0",
-  # PostgreSQL-backed graph checkpoint persistence.
+  # 将图工作流检查点持久化到 PostgreSQL。
   "langgraph-checkpoint-postgres==3.2.0",
-  # Redis client for broker and rate-limit operations.
+  # Broker 和请求限流操作使用的 Redis 客户端。
   "redis==6.4.0",
-  # S3-compatible object storage client.
+  # S3 兼容对象存储客户端。
   "boto3==1.43.115",
-  # PDF text extraction for imported documents.
+  # 导入 PDF 文档时提取文本。
   "pypdf==7.1.0",
-  # Image decoding for supported document uploads.
+  # 解析受支持文档上传内容中的图像。
   "pillow==13.0.0",
 ]
 
 [build-system]
-# Hatchling builds this package for workspace and container installation.
+# 使用 Hatchling 为工作区和容器安装构建此发行包。
 requires = ["hatchling==1.32.4"]
-# Hatchling's PEP 517 build backend.
+# Hatchling 提供的 PEP 517 构建后端。
 build-backend = "hatchling.build"

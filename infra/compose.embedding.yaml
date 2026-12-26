@@ -1,15 +1,20 @@
-# Embedding backend for the research worker. Provider, model and dimension are
-# configuration only: the database accepts any registered dimension (migration 0092).
-# Changing them registers a new embedding model; re-publish sources to index them.
+# 研究 Worker 使用的文本向量后端。服务商、模型和维度属于
+# 可配置项，数据库接受任意已登记的维度（迁移 0092）。
+# 修改后会登记新向量模型，需要重新发布来源以建立索引。
 services:
   worker:
     environment:
-      # Select the remote Jina backend or local ONNX backend.
+      # 选择远程 Jina 服务或本地 ONNX 后端。
       CR_EMBEDDING_PROVIDER: ${CR_EMBEDDING_PROVIDER:?set CR_EMBEDDING_PROVIDER (jina or local)}
-      # Provider key and optional preset overrides. Blank values retain provider defaults.
+      # 向量服务 API Key 覆盖值，留空时使用所选服务商的密钥。
       CR_EMBEDDING_API_KEY: ${CR_EMBEDDING_API_KEY:-}
+      # Jina 远程向量服务 API Key，属于敏感配置。
       JINA_API_KEY: ${JINA_API_KEY:-}
+      # 可选的向量模型名称覆盖值，留空时使用服务商预设。
       CR_EMBEDDING_MODEL: ${CR_EMBEDDING_MODEL:-}
+      # 可选的输出向量维度覆盖值。
       CR_EMBEDDING_DIMENSION: ${CR_EMBEDDING_DIMENSION:-}
+      # 可选的远程向量 API 地址覆盖值，代码要求 HTTPS。
       CR_EMBEDDING_ENDPOINT: ${CR_EMBEDDING_ENDPOINT:-}
+      # 远程向量 API 调用可选使用的 HTTP(S) 代理。
       CR_EMBEDDING_PROXY: ${CR_EMBEDDING_PROXY:-}

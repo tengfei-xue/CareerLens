@@ -1,41 +1,41 @@
 [project]
-# Workspace metadata; the root aggregates local distributions.
+# Python 工作区元数据，根项目聚合本地发行包。
 name = "cr-workspace"
 version = "0.1.0"
-# Keep runtime packages on the Python 3.13 series.
+# 运行环境限定为 Python 3.13 系列。
 requires-python = "==3.13.*"
-# Install the three local workspace distributions together.
+# 将三个本地工作区发行包作为根项目依赖一起安装。
 dependencies = ["cr-core", "cr-api", "cr-worker"]
 
 [tool.uv]
-# Do not build the workspace root as an installable package.
+# 不把工作区根目录构建为可安装发行包。
 package = false
-# Retain S0's verified shared transitive versions when resolving the new workspace.
+# 解析工作区依赖时沿用 S0 已核验的共享传递依赖版本。
 constraint-dependencies = [
   "httpcore2==2.14.0", "httpx2==2.14.0", "jsonpatch==1.35",
   "jsonpointer==3.3", "uuid-utils==0.17.1",
 ]
 
 [tool.uv.workspace]
-# Local Python distributions included in this workspace.
+# 此 Python 工作区包含的本地发行包目录。
 members = ["packages/core", "apps/api", "apps/worker"]
 
 [tool.uv.sources]
-# Resolve these packages from this checkout rather than a package index.
+# 从当前检出目录解析这些包，不从包索引下载。
 cr-core = { workspace = true }
 cr-api = { workspace = true }
 cr-worker = { workspace = true }
 
 [dependency-groups]
-# Test runner, HTTP test client and Python lint/format tools.
+# 测试运行器、HTTP 测试客户端以及 Python lint 和格式化工具。
 dev = ["pytest==9.1.1", "httpx==0.28.1", "ruff==0.17.1"]
 
 [tool.pytest.ini_options]
-# Collect tests from the local tests directory.
+# 从本地 tests 目录收集测试。
 testpaths = ["tests"]
-# Include short summaries for skipped and failed tests.
+# 测试结束时简要汇总跳过和失败的用例。
 addopts = "-ra"
-# Mark tests that need infrastructure, model files or explicit network opt-in.
+# 标记需要基础设施、模型文件或显式网络许可的测试。
 markers = [
   "integration: requires the dedicated S1 infrastructure",
   "local_model: requires explicitly configured verified local model files; never downloads",
@@ -43,12 +43,12 @@ markers = [
 ]
 
 [tool.ruff]
-# Lint Python 3.13 syntax and cap lines at 100 characters.
+# 按 Python 3.13 语法检查，单行长度上限为 100 个字符。
 target-version = "py313"
 line-length = 100
-# Restrict lint and format checks to Python code, tests, scripts and migrations.
+# 将 lint 和格式检查范围限制为 Python 源码、测试、脚本和迁移文件。
 include = ["apps/**/*.py", "packages/**/*.py", "tests/**/*.py", "scripts/**/*.py", "migrations/**/*.py"]
 
 [tool.ruff.lint]
-# Enable selected syntax, undefined-name and import-order rules.
+# 启用指定的语法、未定义名称和导入顺序规则。
 select = ["E4", "E7", "E9", "F", "I"]

@@ -1,5 +1,6 @@
-# Enables the recovery scan for expired research deliveries in the S4 runtime overlay.
+# 在 S4 运行时 overlay 中启用过期研究投递任务恢复扫描。
 services:
   dispatcher:
     environment:
+      # 是否启用过期研究投递任务恢复扫描。
       CR_RESEARCH_DELIVERY_RECOVERY_ENABLED: "true"

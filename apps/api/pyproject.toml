@@ -1,33 +1,33 @@
 [project]
-# Installable FastAPI application package metadata.
+# 可安装 FastAPI 应用包的元数据。
 name = "cr-api"
-# Project distribution version.
+# Python 发行包版本。
 version = "0.1.0"
-# Human-readable package purpose.
+# 面向开发者的包用途说明。
 description = "CR FastAPI transport layer"
-# Supported Python interpreter series.
+# 支持的 Python 解释器版本系列。
 requires-python = "==3.13.*"
-# Shared domain package used by API routes and services.
+# API 路由和服务使用的共享领域逻辑包。
 dependencies = [
     "cr-core",
-    # FastAPI request routing and validation integration.
+    # FastAPI 请求路由和参数校验框架。
     "fastapi==0.146.0",
-    # HTTP client used by identity-provider integrations.
+    # 身份提供方集成使用的 HTTP 客户端。
     "httpx==0.28.1",
-    # JWT and cryptographic verification for OIDC sessions.
+    # OIDC 会话使用的 JWT 和密码学验证库。
     "pyjwt[crypto]==2.12.1",
-    # Parse uploaded multipart/form-data requests.
+    # 解析上传请求中的 multipart/form-data 数据。
     "python-multipart==0.0.20",
-    # Serve the application through ASGI.
+    # 通过 ASGI 协议运行应用。
     "uvicorn==0.54.0",
 ]
 
 [tool.uv.sources]
-# Resolve shared domain logic from the local workspace.
+# 从本地工作区解析共享领域逻辑包。
 cr-core = { workspace = true }
 
 [build-system]
-# Hatchling builds this package for the workspace and container image.
+# 使用 Hatchling 为工作区和容器镜像构建此发行包。
 requires = ["hatchling==1.32.4"]
-# Hatchling's PEP 517 build backend.
+# Hatchling 提供的 PEP 517 构建后端。
 build-backend = "hatchling.build"

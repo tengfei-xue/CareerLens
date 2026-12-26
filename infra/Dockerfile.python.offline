@@ -1,17 +1,17 @@
-# Prepare /wheels and requirements.txt from uv.lock on a connected machine.
-# Local image tags must be verified against infra/images.lock.json before this build.
-# Offline build uses the same Python series; image digest is verified separately.
+# 在可联网机器上根据 uv.lock 准备 /wheels 和 requirements.txt。
+# 构建前需依据 infra/images.lock.json 核验本地镜像标签。
+# 离线构建使用相同 Python 系列，镜像摘要需另行核验。
 FROM python:3.13.2-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy
 WORKDIR /app
-# Wheels and generated requirements must be prepared before an offline build.
+# 离线构建前必须准备好 wheel 文件和生成的依赖清单。
 COPY wheels /wheels
 RUN pip install --no-index --find-links=/wheels uv==0.11.14
 COPY --chmod=0644 pyproject.toml uv.lock .python-version requirements.txt ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
-# Install only from the local wheelhouse; hashes are checked against requirements.txt.
+# 只从本地 wheel 仓库安装，并根据 requirements.txt 校验文件哈希。
 RUN uv venv && \
     uv pip install --no-index --find-links=/wheels setuptools==84.2.1 && \
     uv pip install --no-index --find-links=/wheels --no-build-isolation-package jieba --require-hashes -r requirements.txt && \
@@ -23,6 +23,6 @@ COPY scripts ./scripts
 RUN chmod -R a+rX migrations scripts && \
     groupadd --gid 10001 cr && useradd --uid 10001 --gid cr --no-create-home cr
 ENV PATH="/app/.venv/bin:$PATH"
-# Run the API as the same unprivileged account as the online image.
+# 与联网镜像一致，使用非特权账号运行 API。
 USER 10001:10001
 CMD ["uvicorn", "cr_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

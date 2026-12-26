@@ -50,7 +50,7 @@ shadcn CLI 使用严格 JSON，不能写注释。
 
 | 字段 | 当前值含义 |
 | --- | --- |
-|  | shadcn 配置 schema URL。 |
+| $schema | shadcn 配置 schema URL，用于描述此配置文件的结构。 |
 | style、rsc、tsx | 组件样式方案，以及 React Server Components 和 TSX 开关。 |
 | tailwind.config | 空字符串表示不使用独立 Tailwind config 文件。 |
 | tailwind.css | Tailwind CSS 入口文件。 |

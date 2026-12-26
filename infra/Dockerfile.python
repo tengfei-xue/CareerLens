@@ -1,23 +1,23 @@
-# Pinned Python base image for the API, workers and migrations.
+# API、Worker 和数据库迁移共用的固定版本 Python 基础镜像。
 FROM python:3.13.2-slim-bookworm@sha256:6b3223eb4d93718828223966ad316909c39813dee3ee9395204940500792b740
-# Avoid bytecode writes, unbuffer logs, copy dependency links and omit development packages.
+# 禁止写入字节码、关闭日志缓冲、复制依赖文件并排除开发依赖。
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_NO_DEV=1
 WORKDIR /app
-# Pin uv in the image so uv.lock is installed consistently.
+# 固定镜像内 uv 版本，以便按 uv.lock 安装依赖。
 RUN pip install --no-cache-dir uv==0.11.14
 COPY --chmod=0644 pyproject.toml uv.lock .python-version ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
-# Install the locked production workspace without editable source links.
+# 按 lock 文件安装生产工作区依赖，不使用可编辑源码链接。
 RUN uv sync --locked --no-dev --no-editable
 COPY --chmod=0644 alembic.ini memory-alembic.ini diagnostic-alembic.ini ./
 COPY migrations ./migrations
 COPY scripts ./scripts
-# Use a fixed unprivileged account to run application processes.
+# 创建固定的非特权账号运行应用进程。
 RUN chmod -R a+rX migrations scripts && \
     groupadd --gid 10001 cr && useradd --uid 10001 --gid cr --no-create-home cr
 ENV PATH="/app/.venv/bin:$PATH"
-# Keep the container process unprivileged.
+# 容器进程以非特权身份运行。
 USER 10001:10001
 CMD ["uvicorn", "cr_api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

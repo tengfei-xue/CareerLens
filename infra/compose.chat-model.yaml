@@ -1,17 +1,17 @@
-# Chat model overlay. The provider is chosen by CR_CHAT_MODEL_PROVIDER, which must
-# name a route in cr_core.research.model_providers.CHAT_MODEL_ROUTES; each route's
-# key_env remains a server-side fallback. Encrypted per-user keys use the same
-# CR_MODEL_CREDENTIAL_KEY in API and worker.
+# Chat 模型 overlay。通过 CR_CHAT_MODEL_PROVIDER 选择服务商，取值必须
+# 是 cr_core.research.model_providers.CHAT_MODEL_ROUTES 中注册的路由名称。每个路由的
+# key_env 仍作为服务端备用密钥环境变量。加密保存的用户密钥使用同一个
+# CR_MODEL_CREDENTIAL_KEY，API 和 Worker 中必须保持一致。
 services:
   api:
     environment:
-      # Select one provider route registered in the application.
+      # 选择应用代码中已注册的一个模型服务商路由。
       CR_CHAT_MODEL_PROVIDER: ${CR_CHAT_MODEL_PROVIDER:-qiniu}
-      # Shared secret required to decrypt per-user API keys.
+      # 解密用户 API Key 所需的共享密钥。
       CR_MODEL_CREDENTIAL_KEY: ${CR_MODEL_CREDENTIAL_KEY:?set CR_MODEL_CREDENTIAL_KEY}
-      # Container path of the mounted, protected model policy.
+      # 已挂载的受保护模型策略文件在容器中的路径。
       CR_PREPARATION_MODEL_POLICY_FILE: /run/secrets/cr-preparation-model-policy.json
-    # Mount the policy read-only; the host path is supplied in the ignored .env.
+    # 以只读方式挂载策略文件，主机路径从被忽略的 .env 读取。
     volumes:
       - type: bind
         source: ${CR_PREPARATION_MODEL_POLICY_HOST_PATH:?set the protected chat model policy path}
@@ -22,9 +22,11 @@ services:
 
   worker:
     environment:
-      # Keep provider selection and per-user credential decryption aligned with the API.
+      # Worker 的服务商选择和用户凭据解密配置必须与 API 保持一致。
       CR_CHAT_MODEL_PROVIDER: ${CR_CHAT_MODEL_PROVIDER:-qiniu}
+      # 与 API 共用的用户模型密钥解密密钥。
       CR_MODEL_CREDENTIAL_KEY: ${CR_MODEL_CREDENTIAL_KEY:?set CR_MODEL_CREDENTIAL_KEY}
-      # Optional server-side fallback credentials. User-configured encrypted keys take precedence.
+      # Qiniu 服务端备用 API Key，属于敏感配置。
       QINIU_API_KEY: ${QINIU_API_KEY:-}
+      # Zhipu 服务端备用 API Key，属于敏感配置。
       ZHIPU_API_KEY: ${ZHIPU_API_KEY:-}

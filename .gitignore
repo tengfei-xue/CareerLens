@@ -1,9 +1,9 @@
-# Python environments, bytecode and test/lint caches.
+# 忽略 Python 虚拟环境、字节码以及测试和 lint 缓存。
 .venv/
 **/__pycache__/
 .pytest_cache/
 .ruff_cache/
-# Real environment files and other local secrets. Keep the public example tracked.
+# 忽略本机环境文件和其他本地密钥，同时保留公开模板文件。
 .env
 .env.*
 !.env.example
@@ -11,8 +11,8 @@
 *.egg-info/
 spikes/s0/.local-test-*/
 
-# S1 generated artifacts and private inputs
-# Installed dependencies and generated frontend/build output.
+# 忽略 S1 生成产物和私有输入文件。
+# 忽略已安装依赖以及前端和构建生成文件。
 node_modules/
 .next/
 .next-stale-*/
@@ -26,7 +26,7 @@ coverage/
 *.local
 *.pem
 *.key
-# Private inputs and sensitive local fixtures.
+# 忽略私有输入和含敏感信息的本地测试数据。
 private/
 user-data/
 tests/sensitive/

@@ -1,6 +1,6 @@
 const config = {
   plugins: {
-    // Compile Tailwind CSS v4 directives during the PostCSS build.
+    // 在 PostCSS 构建期间编译 Tailwind CSS v4 指令。
     "@tailwindcss/postcss": {},
   },
 };

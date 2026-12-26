@@ -1,24 +1,24 @@
 [project]
-# Installable Celery worker entry-point package metadata.
+# 可安装 Celery Worker 入口包的元数据。
 name = "cr-worker"
-# Project distribution version.
+# Python 发行包版本。
 version = "0.1.0"
-# Human-readable package purpose.
+# 面向开发者的包用途说明。
 description = "CR Celery process entry point"
-# Supported Python interpreter series.
+# 支持的 Python 解释器版本系列。
 requires-python = "==3.13.*"
-# Shared domain package.
+# 共享领域逻辑包。
 dependencies = ["cr-core",
-  # Background task runner with Redis broker support.
+  # 使用 Redis Broker 的后台任务执行框架。
   "celery[redis]==5.6.3"
 ]
 
 [tool.uv.sources]
-# Resolve shared domain logic from the local workspace.
+# 从本地工作区解析共享领域逻辑包。
 cr-core = { workspace = true }
 
 [build-system]
-# Hatchling builds this package for the workspace and container image.
+# 使用 Hatchling 为工作区和容器镜像构建此发行包。
 requires = ["hatchling==1.32.4"]
-# Hatchling's PEP 517 build backend.
+# Hatchling 提供的 PEP 517 构建后端。
 build-backend = "hatchling.build"

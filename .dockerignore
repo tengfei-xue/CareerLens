@@ -1,4 +1,4 @@
-# Exclude Git metadata, local credentials and generated Python files from image build context.
+# 排除 Git 元数据、本机凭据和 Python 生成文件，避免进入镜像构建上下文。
 .git
 .idea
 .local

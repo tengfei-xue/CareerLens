@@ -7,88 +7,94 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # Read CR_-prefixed values from the local .env; silently ignore unrelated environment keys.
+    # 从本地 .env 读取 CR_ 前缀配置，并忽略无关环境变量。
     model_config = SettingsConfigDict(
-        # Map fields to CR_* variables and load the local development file.
+        # 将配置字段映射到 CR_* 环境变量，并加载本地开发配置文件。
         env_prefix="CR_",
         env_file=".env",
-        # Ignore unrelated process variables and hide submitted values in validation errors.
+        # 忽略无关进程变量，并在校验错误中隐藏输入值。
         extra="ignore",
         hide_input_in_errors=True,
     )
 
-    # Required PostgreSQL URL for the main application database.
+    # 主应用数据库必需的 PostgreSQL 连接地址。
     database_url: SecretStr
-    # Optional elevated URL used only for schema and role migrations.
+    # 可选的高权限数据库地址，仅用于结构和角色迁移。
     migration_database_url: SecretStr | None = None
-    # Bound PostgreSQL connection establishment time in seconds.
+    # PostgreSQL 建立连接的最长等待秒数。
     database_connect_timeout_seconds: int = Field(default=3, ge=1, le=30)
-    # Required Redis URL used by application and worker processes.
+    # 应用和 Worker 进程必需的 Redis 连接地址。
     redis_url: SecretStr
-    # S3-compatible storage service endpoint.
+    # S3 兼容对象存储服务地址。
     s3_endpoint: str
-    # Access credentials for the configured storage bucket.
+    # 已配置存储桶的访问凭据。
     s3_access_key: SecretStr
     s3_secret_key: SecretStr
-    # Application bucket name, validated against S3 naming constraints.
+    # 应用存储桶名称，并按 S3 命名规则校验。
     s3_bucket: str = Field(default="career-lens-local", pattern=r"^[a-z0-9][a-z0-9-]{2,62}$")
-    # S3 signing region.
+    # S3 请求签名使用的区域名称。
     s3_region: str = "us-east-1"
-    # Selects local or production security behavior.
+    # 选择本地或生产环境的安全行为。
     environment: Literal["local", "production"] = "local"
-    # OIDC provider issuer, client and discovery endpoint values.
+    # OIDC 身份提供方签发者地址。
     oidc_issuer: str = ""
+    # OIDC 客户端 ID。
     oidc_client_id: str = ""
+    # OIDC 客户端密钥，属于敏感配置。
     oidc_client_secret: SecretStr = SecretStr("")
+    # OIDC 授权端点地址。
     oidc_authorization_endpoint: str = ""
+    # OIDC 令牌端点地址。
     oidc_token_endpoint: str = ""
+    # OIDC 公钥集合 JWKS 地址。
     oidc_jwks_uri: str = ""
-    # Exact API callback registered with the OIDC provider.
+    # 在 OIDC 身份提供方登记的 API 回调地址。
     oidc_redirect_uri: str = ""
-    # Local-only HTTP exception for OIDC callback testing. Rejected in production.
+    # 仅供本地测试 OIDC 回调用的 HTTP 例外，生产环境会拒绝。
     oidc_allow_insecure_loopback: bool = False
-    # Browser origin allowed for authenticated API requests.
+    # 认证 API 请求允许的浏览器来源地址。
     web_origin: str = ""
-    # Optional list of provisioned workspace UUID and actor UUID pairs.
+    # 可选的 OIDC workspace 和 actor 身份映射列表。
     oidc_memberships: list[tuple[UUID, UUID]] = Field(default_factory=list, max_length=32)
-    # Opt-in local account authentication mode.
+    # 需显式启用的本地账号认证模式。
     local_auth_enabled: bool = False
-    # Signing secret required when local account authentication is enabled.
+    # 启用本地账号认证时必需的签名密钥。
     local_auth_secret: SecretStr | None = None
-    # Local-only HTTP exception for local authentication. Rejected in production.
+    # 仅供本地认证使用的 HTTP 例外，生产环境会拒绝。
     local_auth_allow_insecure_loopback: bool = False
-    # Opt-in loopback-only research routes for development.
+    # 需显式启用的本地开发研究路由，仅允许 loopback 访问。
     local_research_api_enabled: bool = False
-    # Opt-in diagnostic API routes.
+    # 需显式启用的诊断 API 路由。
     diagnostic_api_enabled: bool = False
-    # Opt-in memory API routes; they use the configured database connection.
+    # 需显式启用的记忆 API 路由，使用已配置的数据库连接。
     memory_api_enabled: bool = False
-    # Workspace/actor identity used only by the local research mode.
+    # 本地研究模式使用的 workspace UUID。
     research_workspace_id: str | None = None
+    # 本地研究模式使用的 actor UUID。
     research_actor_id: str | None = None
-    # Container path of a protected model-policy JSON file, when configured.
+    # 已配置时，受保护模型策略 JSON 文件在容器中的路径。
     preparation_model_policy_file: str | None = None
-    # Encryption key for stored per-user chat-model API credentials.
+    # 加密保存用户 Chat 模型 API 凭据所用的密钥。
     model_credential_key: SecretStr | None = None
-    # Only this registry provider may admit new preparation plans; see model_providers.
+    # 只有该注册服务商可以接收新的准备计划请求，详见 model_providers。
     chat_model_provider: str = Field(default="qiniu", min_length=1, max_length=32)
-    # Maximum role-parse requests per sliding window for each workspace and actor.
+    # 每个 workspace 和 actor 在一个滑动窗口内允许的岗位解析请求上限。
     role_parse_rate_limit: int = Field(default=10, ge=1, le=1000)
-    # Duration of the role-parse sliding window in seconds.
+    # 岗位解析请求限流滑动窗口时长，单位为秒。
     role_parse_rate_window_seconds: int = Field(default=60, ge=1, le=3600)
-    # SMTP server hostname for verified contact-email change messages.
+    # 发送已验证联系邮箱变更通知的 SMTP 服务器主机名。
     smtp_host: str = ""
-    # SMTP server port.
+    # SMTP 服务器端口。
     smtp_port: int = Field(default=587, ge=1, le=65535)
-    # Optional SMTP login name.
+    # 可选的 SMTP 登录用户名。
     smtp_username: str = ""
-    # Optional SMTP login password.
+    # 可选的 SMTP 登录密码，属于敏感配置。
     smtp_password: SecretStr | None = None
-    # Sender address supplied to the SMTP service.
+    # 提交给 SMTP 服务的发件人地址。
     smtp_from: str = ""
-    # Upgrade SMTP connections using STARTTLS.
+    # 使用 STARTTLS 升级 SMTP 连接。
     smtp_starttls: bool = True
-    # Use implicit TLS from connection start.
+    # 从建立连接开始即使用隐式 TLS。
     smtp_ssl: bool = False
 
 

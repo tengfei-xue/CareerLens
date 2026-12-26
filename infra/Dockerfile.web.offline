@@ -1,9 +1,9 @@
-# Offline variant. Its local image tag is verified through infra/images.lock.json.
+# 离线构建版本。本地镜像标签依据 infra/images.lock.json 核验。
 FROM node:24.21.0-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json .npmrc ./
-# npm dependencies must exist in the supplied local cache.
+# npm 依赖必须已存在于提供的本地缓存中。
 COPY npm-cache /npm-cache
 RUN npm ci --offline --cache /npm-cache
 COPY . .
@@ -11,12 +11,12 @@ ARG NEXT_PUBLIC_API_ORIGIN
 ARG NEXT_PUBLIC_CR_AUTH_MODE
 RUN npm run build
 
-# Runtime stage uses the standalone Next.js server output.
+# 运行阶段使用 Next.js standalone 服务端产物。
 FROM node:24.21.0-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-# Run the Web server without root privileges.
+# 使用非 root 用户运行 Web 服务。
 USER node
 CMD ["node", "server.js"]

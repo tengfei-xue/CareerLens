@@ -1,12 +1,12 @@
-# Use only with verified images built from this checkout and exported with docker save.
-# docker load does not retain registry RepoDigests; tags here refer to verified local image IDs.
+# 仅与当前检出版本构建并通过 docker save 导出的已核验镜像配合使用。
+# docker load 不会保留仓库摘要，此处标签对应已核验的本地镜像 ID。
 services:
   postgres:
-    # Use the previously verified local image tag without registry pulls.
+    # 使用之前核验过的本地镜像标签，不从镜像仓库拉取。
     image: pgvector/pgvector:0.8.2-pg16
     pull_policy: never
   redis:
-    # Use the previously verified local image tag without registry pulls.
+    # 使用之前核验过的本地镜像标签，不从镜像仓库拉取。
     image: redis:7.4.2-alpine
     pull_policy: never
   api:

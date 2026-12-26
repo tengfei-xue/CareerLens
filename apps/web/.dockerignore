@@ -1,4 +1,4 @@
-# Keep local credentials and generated frontend artifacts outside the Web build context.
+# 将本地凭据和前端生成产物排除在 Web 构建上下文之外。
 node_modules
 .next
 .env*

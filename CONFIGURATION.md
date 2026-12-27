@@ -4,25 +4,25 @@
 
 ## 本地配置入口
 
-- .env.example 是可公开模板，在非自解释变量旁说明用途、默认值或填写条件。
-- 根目录 .env 是本机实际配置文件，包含凭据时不要提交。脚本会在 Docker Compose 中显式加载它。
+- .env.example 是可公开模板，所有值均留空，在非自解释变量旁说明用途或填写条件。
+- 根目录 .env 是本机实际配置文件，包含凭据时不要提交。脚本会在 Docker Compose 中显式加载它。仓库不提供自动生成 .env 的命令，请从模板复制后逐项填写。
 - packages/core/src/cr_core/config.py 定义 API 和 Worker 共用的环境变量、默认值和校验范围。
 - infra/compose*.yaml 决定每个变量是否传入容器。仅仅写入 .env 不代表变量会自动进入容器。
-- apps/web/.env 配置由 Next.js 在 apps/web 目录读取；Compose 通过小写的 next_public_* 构建参数传入浏览器公开配置。
+- 浏览器公开配置通过 Compose 的 next_public_* 构建参数传入，无需另建 apps/web/.env；如使用 Next.js 本地开发，也可在 apps/web 目录单独放置 .env.local。
+- infra/compose.offline.yaml 仅约束应用镜像禁止联网拉取，PostgreSQL、Redis 与对象存储不在离线覆盖范围内，由外部环境提供。
 
 ## 需要你审查或补充
 
 | 配置事项 | 当前代码要求 | 需要你决定或提供 |
 | --- | --- | --- |
-| 对象存储 | Compose 启动 API、Worker 和 storage-init 都要求 S3 兼容服务、桶及受限凭据。代码没有启动 MinIO。 | 提供可达的主机端点和容器端点、专用桶名、受限 access key/secret key。实际值填本机 .env。 |
-| Dispatcher 身份 | dispatcher_identity 在启动时要求 workspace UUID 和 actor UUID；动态发现目标开启也不会跳过这项初始身份校验。 | 告知要用于后台任务的有效 workspace/actor UUID，或确定应如何调整启动逻辑。 |
-| 登录方式 | 代码支持 OIDC 与本地账号两种 Web 会话模式，不能同时开启。生产环境需安全的 HTTPS/OIDC 配置。 | 选择登录方式。若选 OIDC，需提供 issuer、client ID、authorization/token/JWKS 端点、准确回调 URL，以及服务商要求的 client secret。 |
-| Chat 模型 | 当前路由名为 qiniu、zhipu。每用户密钥使用 model_credential_key 加密，服务端 fallback key 可选。 | 选择 provider，决定是否提供服务端 fallback key，并生成一个稳定的 32-byte URL-safe base64 加密密钥。 |
-| Embedding | Jina 远程模式需要 Jina API key；本地模式要求本地 ONNX 模型文件。改变模型或维度会登记新模型并要求重新发布来源。 | 选择远程或本地模式。若要在 Compose 中用本地模式，需要确定主机模型目录并补充只读卷挂载，当前 Compose 没有该挂载。 |
-| Chat 模型策略文件 | 使用 infra/compose.chat-model.yaml 时，要求一个宿主机策略 JSON 文件，并以只读方式挂入容器。 | 确定是否使用该 overlay，以及策略文件所在路径和文件内容。 |
-| SMTP | host/from 为空时，功能返回显式的邮件服务未配置结果。 | 若需要验证邮箱变更通知，补齐 SMTP host、端口、账号、密码、发件地址和 TLS 模式。 |
-| 网络子网 | infra/compose.yaml 固定 Docker 网络为 192.168.203.0/24。 | 核对它是否与本机、VPN、公司网络路由冲突。 |
-| 本地功能开关 | Memory API、诊断 API 和 loopback research API 默认关闭。 | 决定本地是否启用。local research 身份还需要 workspace/actor UUID。 |
+| 对象存储 | Compose 启动的 API、Worker 与 storage-init 都需要对象存储，当前使用 MinIO（兼容 S3 协议），配置项统一为 minio_ 前缀：端点、access key、secret key、存储桶与区域。 | 提供可访问的对象存储端点与专用桶，并填入受限的 access key/secret key，实际值写在 .env，不要提交。 |
+| Dispatcher 身份 | dispatcher_identity 在启动时要求 workspace UUID 和 actor UUID；投递目标始终从数据库动态发现，不再提供开关。 | 告知要用于后台任务的有效 workspace/actor UUID。 |
+| 登录方式 | 系统使用后端自身实现的本地账号登录（注册、登录、找回密码、会话）。启用需 `local_auth_enabled=true`、至少 32 字节的 `local_auth_secret` 与准确的 `web_origin`。 | 生成一个稳定的 `local_auth_secret`，并填写浏览器可访问的 `web_origin`。生产环境不要开启仅供本机回环的 `local_auth_allow_insecure_loopback`。 |
+| Chat 模型 | 平台侧由 chat_provider 选择模型路由表中已审核的一条（deepseek、zhipu、qiniu），服务端密钥统一读 chat_api_key；每用户自带密钥使用 model_credential_key 加密。 | 选择 provider，决定是否提供 chat_api_key 作为服务端密钥，并生成一个稳定的 32-byte URL-safe base64 加密密钥。 |
+| Embedding | embedding_provider 取 openai（任意 OpenAI 兼容服务，需 embedding_base_url 与 embedding_api_key）或 local（本地 ONNX，需 research_model_dir）；模型与维度可用 embedding_model、embedding_dimension 覆盖。 | 选择远程或本地模式，本地模式需确认模型文件目录，远程模式需确认出网与凭据。 |
+| Chat 模型策略文件 | 通过 python scripts/dev.py up --chat-model 叠加 infra/compose.chat-model.yaml 时，会把仓库内的模型策略 JSON 只读挂入 API 容器；代码按固定容器路径读取，不作为 .env 配置项。 | 确认是否需要该覆盖；需要时维护仓库内模型策略文件的内容。 |
+| 网络可达性 | 应用容器通过 extra_hosts 解析 host.docker.internal，数据库、Redis 与对象存储均连接 .env 中填写的外部地址。 | 确认容器能访问这些外部地址，必要时调整 Docker 网络或代理设置。 |
+| 附加功能 | Memory API、诊断 API 与本地研究接口不再使用开关，启动即挂载；本地研究与诊断接口需要 workspace/actor UUID，缺失时按未配置处理。 | 确认是否需要本地研究与诊断能力，需要时提供 workspace/actor UUID。 |
 
 这些值没有从现有仓库或运行环境中确认，不能替你填写。密钥、密码不要发到聊天中。
 

@@ -556,8 +556,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         local_auth_enabled and settings.local_auth_allow_insecure_loopback
     ):
         raise ValueError("Insecure loopback authentication is only available outside production")
-    if local_auth_enabled and settings.local_research_api_enabled:
-        raise ValueError("Local authentication disables the controlled local identity")
     local_auth_secret = b""
     if local_auth_enabled:
         if not settings.web_origin:
@@ -568,11 +566,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if len(local_auth_secret) < 32:
             raise ValueError("local_auth_secret must contain at least 32 bytes")
     engine = create_db_engine(settings)
-    memory_engine = (
-        create_db_engine(settings, pool_size=1, max_overflow=0)
-        if settings.memory_api_enabled
-        else None
-    )
+    memory_engine = create_db_engine(settings, pool_size=1, max_overflow=0)
     app_redis = AsyncRedis.from_url(
         settings.redis_url.get_secret_value(),
         socket_connect_timeout=2,
@@ -676,8 +670,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if identity is None:
                 raise HTTPException(status_code=401, detail="Login required")
             return identity
-        if not (settings.local_research_api_enabled or settings.diagnostic_api_enabled):
-            raise HTTPException(status_code=404, detail="Not found")
         try:
             return WorkspaceContext(
                 UUID(settings.research_workspace_id or ""),
@@ -806,9 +798,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     # Wrap request_context so CORS handles preflight and decorates auth errors.
-    if session_auth_enabled or (
-        (settings.local_research_api_enabled or settings.diagnostic_api_enabled) and identity_ready
-    ):
+    if session_auth_enabled or identity_ready:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=[settings.web_origin if session_auth_enabled else LOCAL_WEB_ORIGIN],
@@ -1255,7 +1245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def require_memory(request: Request) -> None:
         require_local_host(request)
-        if not settings.memory_api_enabled or memory_engine is None:
+        if memory_engine is None:
             raise HTTPException(status_code=404, detail="Not found")
 
     memory_routes = APIRouter()
@@ -1367,7 +1357,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         payload: CreateFact, request: Request, origin: Annotated[str | None, Header()] = None
     ):
         require_local_write_origin(request, origin)
-        if not settings.memory_api_enabled or memory_engine is None:
+        if memory_engine is None:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
@@ -1389,7 +1379,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        if not settings.memory_api_enabled or memory_engine is None:
+        if memory_engine is None:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
@@ -1414,7 +1404,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        if not settings.memory_api_enabled or memory_engine is None:
+        if memory_engine is None:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
@@ -1436,7 +1426,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         origin: Annotated[str | None, Header()] = None,
     ):
         require_local_write_origin(request, origin)
-        if not settings.memory_api_enabled or memory_engine is None:
+        if memory_engine is None:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
@@ -1460,7 +1450,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         payload: Selection, request: Request, origin: Annotated[str | None, Header()] = None
     ):
         require_local_write_origin(request, origin)
-        if not settings.memory_api_enabled or memory_engine is None:
+        if memory_engine is None:
             raise HTTPException(status_code=404, detail="Not found")
         try:
             return await run_in_threadpool(
@@ -1477,8 +1467,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "Memory is unavailable; enter profile facts manually",
             )
 
-    if settings.memory_api_enabled:
-        app.include_router(memory_routes)
+    app.include_router(memory_routes)
 
     @app.get("/v1/preparation-schedule")
     async def read_preparation_schedule(request: Request):
@@ -2430,7 +2419,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 result = publish_candidate_document(
                     engine,
                     identity,
-                    SnapshotObjects(client, settings.s3_bucket),
+                    SnapshotObjects(client, settings.minio_bucket),
                     payload.repository,
                 )
             finally:
@@ -2492,7 +2481,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 result = publish_candidate_document(
                     engine,
                     identity,
-                    SnapshotObjects(client, settings.s3_bucket),
+                    SnapshotObjects(client, settings.minio_bucket),
                     repository,
                 )
             finally:
@@ -3194,7 +3183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 client = storage_client(settings)
                 try:
                     publish_learning_document(
-                        engine, identity, SnapshotObjects(client, settings.s3_bucket), topic
+                        engine, identity, SnapshotObjects(client, settings.minio_bucket), topic
                     )
                 finally:
                     client.close()
@@ -3865,15 +3854,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return error(request, 404, "REPORT_NOT_FOUND", "Research report not found")
             raise
 
-    if settings.diagnostic_api_enabled:
-        app.include_router(
-            create_diagnostic_router(
-                engine,
-                controlled_identity,
-                require_local_host,
-                require_local_write_origin,
-            )
+    app.include_router(
+        create_diagnostic_router(
+            engine,
+            controlled_identity,
+            require_local_host,
+            require_local_write_origin,
         )
+    )
 
     @app.get("/v1/research-tasks/{task_id}/citations/{chunk_id}/source")
     async def research_citation_source(task_id: UUID, chunk_id: UUID, request: Request):
@@ -3884,7 +3872,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 read_citation_source,
                 engine,
                 identity,
-                SnapshotObjects(storage_client(settings), settings.s3_bucket),
+                SnapshotObjects(storage_client(settings), settings.minio_bucket),
                 task_id,
                 chunk_id,
             )

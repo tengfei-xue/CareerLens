@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,15 +23,15 @@ class Settings(BaseSettings):
     database_connect_timeout_seconds: int = Field(default=3, ge=1, le=30)
     # Redis
     redis_url: SecretStr
-    # S3 地址
-    s3_endpoint: str
-    # S3 凭据
-    s3_access_key: SecretStr
-    s3_secret_key: SecretStr
-    # S3 存储桶
-    s3_bucket: str = Field(default="career-lens-local", pattern=r"^[a-z0-9][a-z0-9-]{2,62}$")
-    # S3 区域
-    s3_region: str = "us-east-1"
+    # 对象存储（MinIO，兼容 S3 协议）地址
+    minio_endpoint: str
+    # 对象存储凭据
+    minio_access_key: SecretStr
+    minio_secret_key: SecretStr
+    # 对象存储桶
+    minio_bucket: str = Field(default="career-lens-local", pattern=r"^[a-z0-9][a-z0-9-]{2,62}$")
+    # 对象存储区域
+    minio_region: str = "us-east-1"
     # 运行环境
     environment: Literal["local", "production"] = "local"
     # API 允许的浏览器来源
@@ -42,40 +42,34 @@ class Settings(BaseSettings):
     local_auth_secret: SecretStr | None = None
     # 本地认证回环 HTTP 例外
     local_auth_allow_insecure_loopback: bool = False
-    # 本地研究 API（仅回环）
-    local_research_api_enabled: bool = False
-    # 诊断 API
-    diagnostic_api_enabled: bool = False
-    # 记忆 API
-    memory_api_enabled: bool = False
     # 本地研究 workspace UUID
     research_workspace_id: str | None = None
     # 本地研究 actor UUID
     research_actor_id: str | None = None
-    # 模型策略文件路径
-    preparation_model_policy_file: str | None = None
     # 模型凭据加密密钥
     model_credential_key: SecretStr | None = None
-    # Chat 模型服务商
-    chat_model_provider: str = Field(default="qiniu", min_length=1, max_length=32)
+    # Chat 模型：平台侧服务商与密钥。服务商必须是模型路由表中已审核的一条，
+    # 默认值与 research/model_providers.py 的路由表保持一致。
+    chat_provider: str = Field(default="qiniu", min_length=1, max_length=32)
+    chat_api_key: SecretStr | None = None
     # 岗位解析限流
     role_parse_rate_limit: int = Field(default=10, ge=1, le=1000)
     # 限流窗口（秒）
     role_parse_rate_window_seconds: int = Field(default=60, ge=1, le=3600)
-    # SMTP 主机（留空停用邮件）
-    smtp_host: str = ""
-    # SMTP 端口
-    smtp_port: int = Field(default=587, ge=1, le=65535)
-    # SMTP 用户名
-    smtp_username: str = ""
-    # SMTP 密码
-    smtp_password: SecretStr | None = None
-    # SMTP 发件人
-    smtp_from: str = ""
-    # SMTP STARTTLS
-    smtp_starttls: bool = True
-    # SMTP SSL（勿与 STARTTLS 同时启用）
-    smtp_ssl: bool = False
+
+    @model_validator(mode="after")
+    def _blank_secrets_count_as_unset(self):
+        # .env 模板中留空的密钥按“未配置”处理，避免空串被当作有效凭据。
+        for name in (
+            "migration_database_url",
+            "local_auth_secret",
+            "chat_api_key",
+            "model_credential_key",
+        ):
+            value = getattr(self, name)
+            if value is not None and not value.get_secret_value():
+                setattr(self, name, None)
+        return self
 
 
 @lru_cache

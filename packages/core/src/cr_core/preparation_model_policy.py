@@ -62,12 +62,14 @@ class PreparationModelRegistry(BaseModel):
 _POLICY_FILE = TypeAdapter(PreparationModelPolicy | PreparationModelRegistry)
 _MAX_SINGLE_POLICY_BYTES = 65536
 _MAX_REGISTRY_BYTES = 1024 * 1024
+# 管理员审核的模型策略文件在容器内的固定路径（由部署挂载，不作为配置项暴露）。
+PREPARATION_MODEL_POLICY_FILE = "/run/secrets/cr-preparation-model-policy.json"
 # Mirrors cr_model_config_v3_valid: a consented preparation plan admits exactly one request.
 PREPARATION_MAX_REQUESTS = 1
 
 
 def _validate_policy(policy: PreparationModelPolicy, settings: Settings) -> None:
-    active = active_route(settings.chat_model_provider)
+    active = active_route(settings.chat_provider)
     if (policy.config.provider, policy.config.model) != (active.provider, active.model):
         raise ValueError("policy_provider_retired")
     if policy.config.max_requests != PREPARATION_MAX_REQUESTS:
@@ -99,10 +101,11 @@ def _bounded_policy(policy: PreparationModelPolicy) -> PreparationModelPolicy:
 
 
 def _read_policy_document(settings: Settings):
-    if settings.preparation_model_policy_file is None:
+    try:
+        with Path(PREPARATION_MODEL_POLICY_FILE).open("rb") as source:
+            content = source.read(_MAX_REGISTRY_BYTES + 1)
+    except OSError:
         return None
-    with Path(settings.preparation_model_policy_file).open("rb") as source:
-        content = source.read(_MAX_REGISTRY_BYTES + 1)
     if len(content) > _MAX_REGISTRY_BYTES:
         raise ValueError("policy_too_large")
     return _POLICY_FILE.validate_json(content)
@@ -130,7 +133,7 @@ def load_preparation_model_policy(
             if policy is None:
                 return None
         else:
-            if Path(settings.preparation_model_policy_file).stat().st_size > (
+            if Path(PREPARATION_MODEL_POLICY_FILE).stat().st_size > (
                 _MAX_SINGLE_POLICY_BYTES
             ):
                 raise ValueError("policy_too_large")

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from typing import Literal
 
@@ -100,9 +99,12 @@ def _stored_key(
         raise ModelProviderError(exc.code) from None
 
 
-def _environment_key(provider: Provider) -> str | None:
-    route = route_for_provider(provider)
-    return os.environ.get(route.key_env) if route is not None and route.key_env else None
+def _environment_key(settings: Settings, provider: Provider) -> str | None:
+    """Platform-side credential for a reviewed route; BYOK keeps its own key."""
+    if provider == "custom" or route_for_provider(provider) is None:
+        return None
+    configured = settings.chat_api_key
+    return configured.get_secret_value() if configured is not None else None
 
 
 def _provider_view(
@@ -113,7 +115,7 @@ def _provider_view(
     row: dict | None,
 ) -> dict:
     stored_key = _stored_key(engine, identity, settings, provider)
-    environment_key = _environment_key(provider) if provider != "custom" else None
+    environment_key = _environment_key(settings, provider)
     credential_source = "user" if stored_key else "environment" if environment_key else "missing"
     masked = model_api_key_masked(stored_key or environment_key)
     default_base_url = PROVIDER_DEFAULTS[provider]["base_url"]

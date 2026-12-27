@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
             reference = EvidenceReference.model_validate_json(json.dumps(fields))
             client = storage_client(settings)
             quote = read_evidence(
-                engine, identity, SnapshotObjects(client, settings.s3_bucket), reference
+                engine, identity, SnapshotObjects(client, settings.minio_bucket), reference
             )
             result = {
                 "verified": True,

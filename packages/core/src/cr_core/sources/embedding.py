@@ -1,8 +1,10 @@
 """Embedding backends with lossless bounded input windows.
 
-The local ONNX backend remains offline and hash-pinned. The remote provider (Jina) uses
-one OpenAI-compatible client whose model, dimension, endpoint, proxy and credentials
-come from configuration; callers choose a backend through a single factory.
+The local ONNX backend remains offline and hash-pinned. The remote backend is one
+OpenAI-compatible client whose base URL, model, dimension and credential come from
+configuration; callers choose a backend through a single factory. Named presets
+exist for providers that need extra wire parameters, and any OpenAI-compatible
+service can be reached through the ``openai`` provider.
 """
 
 import json
@@ -41,7 +43,6 @@ class RemoteEmbeddingPreset:
     max_tokens: int
     batch_size: int
     adapter_version: str
-    key_env: str
     wire_params: dict = field(default_factory=dict)
     passage_params: dict = field(default_factory=dict)
     query_params: dict = field(default_factory=dict)
@@ -58,13 +59,22 @@ REMOTE_PRESETS: dict[str, RemoteEmbeddingPreset] = {
         max_tokens=8192,
         batch_size=8,
         adapter_version="jina-embeddings-v1",
-        key_env="jina_api_key",
         wire_params={"embedding_type": "float"},
         passage_params={"task": "retrieval.passage", "normalized": True, "truncate": False},
         query_params={"task": "retrieval.query", "normalized": True, "truncate": False},
         send_dimensions=True,
         max_attempts=4,
         retry_delays=(2.0, 10.0, 30.0),
+    ),
+    "openai": RemoteEmbeddingPreset(
+        endpoint="https://api.openai.com/v1/embeddings",
+        model="text-embedding-3-small",
+        dimension=1536,
+        max_tokens=8192,
+        batch_size=32,
+        adapter_version="openai-compatible-v1",
+        max_attempts=3,
+        retry_delays=(1.0, 2.0),
     ),
 }
 
@@ -199,11 +209,7 @@ class RemoteEmbedding:
         preset = REMOTE_PRESETS.get(provider)
         if preset is None:
             raise SourceError("embedding_provider_invalid")
-        key = (
-            api_key
-            if api_key is not None
-            else os.environ.get("embedding_api_key") or os.environ.get(preset.key_env)
-        )
+        key = api_key if api_key is not None else os.environ.get("embedding_api_key")
         if not key or not key.isascii() or not key.isprintable() or len(key) > 4096:
             raise SourceError("embedding_credentials_missing")
         endpoint = endpoint or preset.endpoint
@@ -481,8 +487,7 @@ def remote_embedding_from_env(provider: str) -> RemoteEmbedding:
         provider,
         model=_optional_env("embedding_model"),
         dimension=int(dimension) if dimension is not None else None,
-        endpoint=_optional_env("embedding_endpoint"),
-        proxy=_optional_env("embedding_proxy"),
+        endpoint=_optional_env("embedding_base_url"),
     )
 
 
@@ -501,8 +506,7 @@ def create_embedding_backend(
     if configured in REMOTE_PRESETS:
         return remote_embedding_from_env(configured)
     if not configured and model_dir is None:
-        preset = REMOTE_PRESETS[DEFAULT_PROVIDER]
-        if _optional_env("embedding_api_key") or _optional_env(preset.key_env):
+        if _optional_env("embedding_api_key"):
             return remote_embedding_from_env(DEFAULT_PROVIDER)
     local_dir = model_dir or (
         Path(os.environ["research_model_dir"])

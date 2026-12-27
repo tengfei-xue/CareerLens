@@ -7,9 +7,7 @@ import hmac
 import io
 import re
 import secrets
-import smtplib
 from datetime import datetime, timedelta, timezone
-from email.message import EmailMessage
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -322,7 +320,8 @@ def delete_account_avatar(engine: Engine, identity: WorkspaceContext) -> dict:
 
 
 def email_service_configured(settings: Settings) -> bool:
-    return bool(settings.smtp_host.strip() and settings.smtp_from.strip())
+    # SMTP 邮件投递已移除，邮箱验证码功能停用。
+    return False
 
 
 def account_settings_capabilities(
@@ -336,45 +335,6 @@ def account_settings_capabilities(
         "password_change_mode": password_change_mode,
         "password_change_available": password_change_mode == "local",
     }
-
-
-def _send_email_code(settings: Settings, recipient: str, code: str) -> None:
-    message = EmailMessage()
-    message["Subject"] = "CareerLens 邮箱验证码"
-    message["From"] = settings.smtp_from
-    message["To"] = recipient
-    message.set_content(
-        f"你的邮箱验证码是 {code}，10 分钟内有效。若不是你本人操作，请忽略本邮件。"
-    )
-    try:
-        if settings.smtp_ssl:
-            with smtplib.SMTP_SSL(
-                settings.smtp_host, settings.smtp_port, timeout=8
-            ) as client:
-                if settings.smtp_username:
-                    client.login(
-                        settings.smtp_username,
-                        settings.smtp_password.get_secret_value()
-                        if settings.smtp_password
-                        else "",
-                    )
-                client.send_message(message)
-        else:
-            with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=8) as client:
-                client.ehlo()
-                if settings.smtp_starttls:
-                    client.starttls()
-                    client.ehlo()
-                if settings.smtp_username:
-                    client.login(
-                        settings.smtp_username,
-                        settings.smtp_password.get_secret_value()
-                        if settings.smtp_password
-                        else "",
-                    )
-                client.send_message(message)
-    except (OSError, smtplib.SMTPException):
-        raise AccountSettingsError("email_delivery_failed") from None
 
 
 def _email_code_digest(identity: WorkspaceContext, email: str, code: str) -> str:
@@ -432,28 +392,6 @@ def request_email_change(
                     "expires": expires_at,
                 },
             )
-    try:
-        _send_email_code(settings, email, code)
-    except AccountSettingsError:
-        with workspace_session(engine, identity) as session:
-            session.execute(
-                text(
-                    """
-                    UPDATE user_account_settings
-                    SET pending_email=NULL,email_code_sha256=NULL,email_code_expires_at=NULL,
-                        revision=revision+1,updated_at=now()
-                    WHERE workspace_id=:workspace AND owner_id=:actor
-                      AND pending_email=:email AND email_code_sha256=:digest
-                    """
-                ),
-                {
-                    "workspace": identity.workspace_id,
-                    "actor": identity.actor_id,
-                    "email": email,
-                    "digest": digest,
-                },
-            )
-        raise
     return {
         **get_account_settings(engine, identity),
         "message": "验证码已发送，请查收邮件",

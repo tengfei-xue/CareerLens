@@ -28,7 +28,7 @@ class ModelCredentialError(ValueError):
 
 def _provider(settings: Settings, requested: str | None = None) -> str:
     try:
-        provider = active_route(settings.chat_model_provider).provider
+        provider = active_route(settings.chat_provider).provider
     except ValueError:
         raise ModelCredentialError("model_provider_unavailable") from None
     if requested is not None and requested != provider:
@@ -116,8 +116,10 @@ def model_credential_status(engine: Engine, identity: WorkspaceContext, settings
     if row is not None:
         _decrypt(settings, identity, provider, row["ciphertext"])
         return _status(provider, source="user", updated_at=row["updated_at"])
-    route = route_for_provider(provider)
-    if route is not None and route.key_env and os.environ.get(route.key_env):
+    if route_for_provider(provider) is None:
+        return _status(provider, source="missing")
+    configured = settings.chat_api_key
+    if configured is not None and configured.get_secret_value():
         return _status(provider, source="environment")
     return _status(provider, source="missing")
 

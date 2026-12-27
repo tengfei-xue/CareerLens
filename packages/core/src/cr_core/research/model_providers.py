@@ -1,16 +1,16 @@
 """Single source of truth for chat-model provider routes.
 
 Each route binds a provider/model pair to its stable endpoint id (the value the
-durable ledger records), its fixed HTTPS URL, the reasoning mode the consent
-contract pins, and the environment variable that holds its credential.
-Everything else (consent Literals, transport URL, key lookup, provisioning
-templates and the active-provider check) is derived from this table, so adding
-or switching a provider is a one-entry change here plus a reviewed migration
-that widens the database allowlist.
+durable ledger records), its fixed HTTPS URL, and the reasoning mode the consent
+contract pins. Everything else (consent Literals, transport URL, key lookup,
+provisioning templates and the active-provider check) is derived from this table,
+so adding or switching a provider is a one-entry change here plus a reviewed
+migration that widens the database allowlist.
 
-A route with ``key_env=None`` is historical: rows remain auditable but the
-runtime never reads a credential for it, so it cannot start a new request.
-Importing this module performs no network access and reads no credential.
+Credentials are deliberately not part of the table: the platform-side key comes
+from the generic ``chat_api_key`` setting, while BYOK requests carry their own
+encrypted key. Importing this module performs no network access and reads no
+credential.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ class ChatModelRoute:
     endpoint_id: str
     url: str
     thinking: Thinking
-    key_env: str | None
     # Conservative output budget accepted together with a full preparation
     # payload. Provider model metadata can overstate the usable gateway limit.
     max_output_tokens: int
@@ -47,7 +46,6 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         endpoint_id="deepseek-beta-chat-completions",
         url="https://api.deepseek.com/beta/chat/completions",
         thinking="disabled",
-        key_env=None,
         max_output_tokens=8192,
         preparation_only=False,
     ),
@@ -57,7 +55,6 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         endpoint_id="zhipu-paas-chat-completions",
         url="https://open.bigmodel.cn/api/paas/v4/chat/completions",
         thinking="medium",
-        key_env="zhipu_api_key",
         max_output_tokens=65536,
     ),
     ChatModelRoute(
@@ -66,7 +63,6 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         endpoint_id="qiniu-openai-chat-completions",
         url="https://api.qnaigc.com/v1/chat/completions",
         thinking="disabled",
-        key_env="qiniu_api_key",
         max_output_tokens=16384,
     ),
     # The ledger records this reviewed route. The user's selected provider,
@@ -77,12 +73,12 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         endpoint_id="byok-openai-compatible-chat-completions",
         url="https://byok.invalid/v1/chat/completions",
         thinking="disabled",
-        key_env=None,
         max_output_tokens=65536,
     ),
 )
 
-# New plans are admitted only for this provider unless chat_model_provider says otherwise.
+# Fallback used when no provider is configured. Every route above is a reviewed
+# endpoint, and chat_provider selects which one new plans are admitted for.
 DEFAULT_CHAT_PROVIDER = "qiniu"
 
 _BY_PAIR = {(route.provider, route.model): route for route in CHAT_MODEL_ROUTES}
@@ -111,6 +107,6 @@ def route_for_provider(provider: str) -> ChatModelRoute | None:
 def active_route(provider: str | None) -> ChatModelRoute:
     """The configured provider, which must exist and be able to authorize requests."""
     route = route_for_provider(provider or DEFAULT_CHAT_PROVIDER)
-    if route is None or route.key_env is None:
+    if route is None:
         raise ValueError("chat_model_provider_invalid")
     return route

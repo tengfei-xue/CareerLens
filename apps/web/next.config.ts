@@ -13,7 +13,5 @@ const nextConfig: NextConfig = {
     next_public_auth_mode: process.env.next_public_auth_mode ?? "",
     next_public_allow_insecure_loopback: process.env.next_public_allow_insecure_loopback ?? "",
   },
-  // 可选的独立构建目录
-  ...(process.env.next_dist_dir ? { distDir: process.env.next_dist_dir } : {}),
 };
 export default nextConfig;

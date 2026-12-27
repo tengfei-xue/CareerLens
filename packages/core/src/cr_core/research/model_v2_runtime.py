@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import os
 import time
 from dataclasses import dataclass
 from typing import Any, Callable, Protocol
@@ -115,14 +114,16 @@ def _snapshot(lease: RunLease) -> ModelPlanSnapshot:
 
 
 def _model_api_key(provider: str) -> SecretStr | None:
-    # Historical bindings remain readable, but cannot authorize a new request.
-    route = route_for_provider(provider)
-    if route is None or route.key_env is None:
+    """Platform-side credential, read from the generic chat_api_key setting.
+
+    Only a provider with a reviewed route can authorize a request this way;
+    BYOK providers resolve through their stored, encrypted credential instead.
+    """
+    if route_for_provider(provider) is None:
         return None
-    value = os.environ.get(route.key_env)
-    if not value:
-        return None
-    return SecretStr(value)
+    from cr_core.config import get_settings
+
+    return get_settings().chat_api_key
 
 
 def _identity_model_api_key(

@@ -338,7 +338,7 @@ def _execute_model_v2_claimed_run(
     if projection is not None:
         return projection
     client = storage_client(settings)
-    objects = SnapshotObjects(client, settings.s3_bucket)
+    objects = SnapshotObjects(client, settings.minio_bucket)
     started = time.monotonic()
     try:
         with checkpoint_for(settings, identity, lease) as saver:
@@ -641,7 +641,7 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 )
         backend = None if preparation else create_embedding_backend()
         client = storage_client(settings)
-        objects = SnapshotObjects(client, settings.s3_bucket)
+        objects = SnapshotObjects(client, settings.minio_bucket)
         source_version_ids = []
         permanent_unavailable = 0
         first_permanent_error = None

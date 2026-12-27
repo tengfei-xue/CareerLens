@@ -1,21 +1,15 @@
-# Chat 模型配置（API 与 Worker 共用凭据解密密钥）
+# 模型策略文件覆盖（可选）。
+# 作用：把仓库内经管理员审核的模型策略 JSON 只读挂入 API 容器。代码按固定容器
+# 路径读取该文件，不再通过 .env 配置。Chat 模型凭据由根目录 .env 统一提供，
+# Compose 的 env_file 已注入，无需在此重复声明。
+# 需要该覆盖时再叠加，例如：
+#   python scripts/dev.py up --chat-model
 services:
   api:
-    environment:
-      chat_model_provider: ${chat_model_provider:-qiniu}
-      model_credential_key: ${model_credential_key:?set model_credential_key}
-      preparation_model_policy_file: /run/secrets/cr-preparation-model-policy.json
     volumes:
       - type: bind
-        source: ${preparation_model_policy_host_path:?set the protected chat model policy path}
+        source: ../.local/model-policy.json
         target: /run/secrets/cr-preparation-model-policy.json
         read_only: true
         bind:
           create_host_path: false
-
-  worker:
-    environment:
-      chat_model_provider: ${chat_model_provider:-qiniu}
-      model_credential_key: ${model_credential_key:?set model_credential_key}
-      qiniu_api_key: ${qiniu_api_key:-}
-      zhipu_api_key: ${zhipu_api_key:-}

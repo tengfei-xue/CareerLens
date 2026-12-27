@@ -21,9 +21,9 @@ def initialize_storage(settings):
 
 def check_storage(settings):
     client = storage_client(settings)
-    client.head_bucket(Bucket=settings.s3_bucket)
+    client.head_bucket(Bucket=settings.minio_bucket)
     try:
-        client.get_bucket_policy(Bucket=settings.s3_bucket)
+        client.get_bucket_policy(Bucket=settings.minio_bucket)
     except ClientError as exc:
         if exc.response["Error"]["Code"] != "NoSuchBucketPolicy":
             raise
@@ -41,7 +41,7 @@ def check_health(settings):
         result = database_health(engine)
         if not redis.ping():
             raise RuntimeError("Redis PING was not acknowledged")
-        storage_client(settings).head_bucket(Bucket=settings.s3_bucket)
+        storage_client(settings).head_bucket(Bucket=settings.minio_bucket)
         from cr_worker.app import app
 
         if not app.control.ping(timeout=5):
@@ -94,14 +94,14 @@ def verify(settings):
         key = f"infrastructure-checks/{uuid4()}.txt"
         try:
             client.put_object(
-                Bucket=settings.s3_bucket, Key=key, Body=b"CR synthetic storage check"
+                Bucket=settings.minio_bucket, Key=key, Body=b"CR synthetic storage check"
             )
-            response = client.get_object(Bucket=settings.s3_bucket, Key=key)
+            response = client.get_object(Bucket=settings.minio_bucket, Key=key)
             with response["Body"] as body:
                 assert body.read() == b"CR synthetic storage check"
             result["storage_roundtrip"] = "passed"
         finally:
-            client.delete_object(Bucket=settings.s3_bucket, Key=key)
+            client.delete_object(Bucket=settings.minio_bucket, Key=key)
     finally:
         engine.dispose()
     return result

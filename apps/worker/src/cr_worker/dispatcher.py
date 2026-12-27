@@ -31,17 +31,8 @@ POLL_INTERVAL_SECONDS = 0.5
 ERROR_RETRY_SECONDS = 5
 RECOVERY_SCAN_INTERVAL_SECONDS = 15
 RECOVERY_SCAN_LIMIT = 20
-RECOVERY_ENABLED_ENV = "research_delivery_recovery_enabled"
-DYNAMIC_TARGETS_ENV = "dispatcher_dynamic_targets"
 TARGET_REFRESH_SECONDS = 1
 TARGET_LIMIT = 200
-
-
-def recovery_enabled() -> bool:
-    value = os.getenv(RECOVERY_ENABLED_ENV, "false").strip().lower()
-    if value not in {"true", "false"}:
-        raise RuntimeError(f"{RECOVERY_ENABLED_ENV} must be true or false")
-    return value == "true"
 
 
 def dispatcher_identity() -> WorkspaceContext:
@@ -69,13 +60,6 @@ def dispatcher_identities() -> tuple[WorkspaceContext, ...]:
     if not targets or len(set(targets)) != len(targets):
         raise RuntimeError("dispatcher_targets must contain unique targets")
     return tuple(targets)
-
-
-def dynamic_targets_enabled() -> bool:
-    value = os.getenv(DYNAMIC_TARGETS_ENV, "true").strip().lower()
-    if value not in {"true", "false"}:
-        raise RuntimeError(f"{DYNAMIC_TARGETS_ENV} must be true or false")
-    return value == "true"
 
 
 def discover_targets(engine, limit: int = TARGET_LIMIT) -> tuple[WorkspaceContext, ...]:
@@ -239,7 +223,10 @@ def main() -> None:
         )
 
     owner = f"{socket.gethostname()}:{uuid4()}"
-    refresh_targets = (lambda: discover_targets(engine)) if dynamic_targets_enabled() else None
+
+    def refresh_targets():
+        return discover_targets(engine)
+
     try:
         run_dispatch_loop(
             engine,
@@ -250,7 +237,7 @@ def main() -> None:
             poll_interval=POLL_INTERVAL_SECONDS,
             send_discovery=send_discovery,
             send_learning=send_learning,
-            enable_recovery=recovery_enabled(),
+            enable_recovery=True,
             refresh_targets=refresh_targets,
         )
     finally:

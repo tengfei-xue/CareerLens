@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
             args.run_dir,
             engine,
             identity,
-            SnapshotObjects(client, settings.s3_bucket),
+            SnapshotObjects(client, settings.minio_bucket),
             embedding=None
             if args.keyword_only
             else create_embedding_backend(model_dir=args.embedding_model_dir),

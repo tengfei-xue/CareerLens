@@ -1,6 +1,6 @@
 // The controlled loopback API uses non-credentialed CORS. Session-based deployments opt in at build time.
 const authMode = process.env.next_public_auth_mode;
-const sessionAuth = authMode === "oidc" || authMode === "local";
+const sessionAuth = authMode === "local";
 const configured = process.env.next_public_api_origin?.trim();
 const allowInsecureLoopback = process.env.next_public_allow_insecure_loopback === "1";
 

@@ -8,15 +8,15 @@ import { subscribeSessionExpired } from "../../lib/session-fetch";
 import { confirmWorkspaceAccess, readWorkspaceAccess, resetWorkspaceAccess } from "../../lib/workspace-access";
 import { Button } from "../ui/shadcn";
 
-const oidc = API_CREDENTIALS === "include";
+const sessionAuth = API_CREDENTIALS === "include";
 export type GateState = "checking" | "signed_in" | "signed_out" | "error";
 
 /* 登录状态确认期间页面不能是空白的：用户至少要能看到自己在哪个产品里、
    导航里有哪些入口。闸门只在内容区生效，外壳照常渲染。 */
 export function useWorkspaceGate(): [GateState, () => void] {
-  const [state, setState] = useState<GateState>(oidc ? "checking" : "signed_in");
+  const [state, setState] = useState<GateState>(sessionAuth ? "checking" : "signed_in");
   const check = useCallback(() => {
-    if (!oidc) return;
+    if (!sessionAuth) return;
     // 上次确认过登录状态就直接把页面画出来，同时在后台重新确认；
     // 从没确认过才让内容区等一下。
     const known = readWorkspaceAccess() !== null;
@@ -63,7 +63,7 @@ export function GateErrorPanel({ onRetry }: { onRetry: () => void }) {
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [state, check] = useWorkspaceGate();
-  if (!oidc || state === "signed_in") return <>{children}</>;
+  if (!sessionAuth || state === "signed_in") return <>{children}</>;
 
   return <main className="grid min-h-screen place-items-center bg-canvas px-6 py-16">
     <div className="w-full max-w-[520px]">

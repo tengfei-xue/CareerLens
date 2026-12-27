@@ -15,7 +15,6 @@ from redis.asyncio import Redis
 from cr_api.rate_limit import RateLimitExceeded, enforce_sliding_window, hashed_key
 
 LOGIN_TTL_SECONDS = 600
-SESSION_TTL_SECONDS = 3 * 24 * 60 * 60
 LOCAL_SESSION_TTL_SECONDS = 24 * 60 * 60
 REMEMBER_ME_TTL_SECONDS = 30 * 24 * 60 * 60
 LOGIN_RATE_LIMIT = 20
@@ -50,21 +49,17 @@ class LoginRateLimitExceeded(RateLimitExceeded):
 @dataclass(frozen=True)
 class AuthSession:
     identity: WorkspaceContext
-    kind: Literal["oidc", "local"] = "oidc"
+    kind: str = "local"
     remember_me: bool = False
     auth_version: int | None = None
     username: str | None = None
 
     @property
     def ttl_seconds(self) -> int:
-        if self.kind == "oidc":
-            return SESSION_TTL_SECONDS
         return REMEMBER_ME_TTL_SECONDS if self.remember_me else LOCAL_SESSION_TTL_SECONDS
 
     @property
     def cookie_max_age(self) -> int | None:
-        if self.kind == "oidc":
-            return SESSION_TTL_SECONDS
         return REMEMBER_ME_TTL_SECONDS if self.remember_me else None
 
 
@@ -109,7 +104,7 @@ class AuthSessions:
         self,
         identity: WorkspaceContext,
         *,
-        kind: Literal["oidc", "local"] = "oidc",
+        kind: Literal["local"] = "local",
         remember_me: bool = False,
         auth_version: int | None = None,
         username: str | None = None,
@@ -125,13 +120,7 @@ class AuthSessions:
             "auth_version": auth_version,
             "username": username,
         }
-        ttl = (
-            SESSION_TTL_SECONDS
-            if kind == "oidc"
-            else REMEMBER_ME_TTL_SECONDS
-            if remember_me
-            else LOCAL_SESSION_TTL_SECONDS
-        )
+        ttl = REMEMBER_ME_TTL_SECONDS if remember_me else LOCAL_SESSION_TTL_SECONDS
         stored = await self.redis.set(
             _key("session", token),
             json.dumps(record),
@@ -150,30 +139,21 @@ class AuthSessions:
         if value is None:
             return None
         decoded = json.loads(value)
-        if isinstance(decoded, list) and len(decoded) == 2:
-            session = AuthSession(
-                WorkspaceContext(UUID(decoded[0]), UUID(decoded[1])),
-                kind="oidc",
-            )
-        elif isinstance(decoded, dict):
-            kind = decoded.get("kind", "oidc")
-            if kind not in {"oidc", "local"}:
-                return None
-            auth_version = decoded.get("auth_version")
-            if kind == "local" and (not isinstance(auth_version, int) or auth_version < 1):
-                return None
-            session = AuthSession(
-                WorkspaceContext(
-                    UUID(str(decoded["workspace_id"])),
-                    UUID(str(decoded["actor_id"])),
-                ),
-                kind=kind,
-                remember_me=bool(decoded.get("remember_me", False)),
-                auth_version=auth_version,
-                username=decoded.get("username"),
-            )
-        else:
+        if not isinstance(decoded, dict) or decoded.get("kind") != "local":
             return None
+        auth_version = decoded.get("auth_version")
+        if not isinstance(auth_version, int) or auth_version < 1:
+            return None
+        session = AuthSession(
+            WorkspaceContext(
+                UUID(str(decoded["workspace_id"])),
+                UUID(str(decoded["actor_id"])),
+            ),
+            kind="local",
+            remember_me=bool(decoded.get("remember_me", False)),
+            auth_version=auth_version,
+            username=decoded.get("username"),
+        )
         await self.redis.expire(key, session.ttl_seconds)
         return session
 

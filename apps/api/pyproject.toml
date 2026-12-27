@@ -10,8 +10,6 @@ dependencies = [
     "fastapi==0.146.0",
     # HTTP 客户端
     "httpx==0.28.1",
-    # JWT 与密码学
-    "pyjwt[crypto]==2.12.1",
     # 表单上传解析
     "python-multipart==0.0.20",
     # ASGI 服务器

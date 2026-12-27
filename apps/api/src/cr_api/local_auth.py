@@ -11,6 +11,7 @@ import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from PIL import Image, ImageDraw, ImageFont
 from redis.asyncio import Redis
@@ -38,6 +39,38 @@ local count = redis.call('INCR', KEYS[1])
 redis.call('EXPIRE', KEYS[1], ARGV[1])
 return count
 """
+
+
+# 浏览器会话鉴权的共享工具：本地登录与受控本机身份共用。
+AUTH_HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+
+SESSION_COOKIE = "__Host-cr-session"
+LOCAL_SESSION_COOKIE = "cr-session"
+COOKIE_OPTIONS = {"secure": True, "httponly": True, "samesite": "lax", "path": "/"}
+LOCAL_COOKIE_OPTIONS = {"secure": False, "httponly": True, "samesite": "lax", "path": "/"}
+
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def trusted_url(value: str, *, allow_insecure_loopback: bool):
+    """Parse a URL, allowing plain HTTP only for explicit local loopback use."""
+    url = urlsplit(value)
+    secure = url.scheme == "https" and bool(url.hostname)
+    loopback = (
+        allow_insecure_loopback
+        and url.scheme == "http"
+        and (url.hostname or "").lower() in _LOOPBACK_HOSTS
+    )
+    if url.username is not None or url.fragment or not (secure or loopback):
+        raise ValueError("Authentication requires a trusted HTTPS URL")
+    return url
+
+
+def auth_cookie_config(allow_insecure_loopback: bool) -> tuple[str, dict]:
+    """Use host-locked secure cookies except for explicitly allowed loopback HTTP."""
+    if allow_insecure_loopback:
+        return LOCAL_SESSION_COOKIE, LOCAL_COOKIE_OPTIONS
+    return SESSION_COOKIE, COOKIE_OPTIONS
 
 
 class CaptchaStore(Protocol):

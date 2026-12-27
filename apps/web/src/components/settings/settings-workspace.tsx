@@ -934,7 +934,7 @@ function AccountSettingsPanel() {
   const exportRequest = useRef<AbortController | null>(null);
   const accountBusy = useRef(false);
   const preferenceBusy = useRef(false);
-  const oidc = account?.auth_method === "oidc";
+  const sessionAuth = account?.auth_method === "local";
 
   const loadAccount = useCallback(async () => {
     if (accountBusy.current) return;
@@ -1065,7 +1065,7 @@ function AccountSettingsPanel() {
   }
 
   async function signOut() {
-    if (signingOut || !oidc) return;
+    if (signingOut || !sessionAuth) return;
     if (!(await confirm({
       title: "退出登录？",
       description: "退出后需要重新登录才能查看报告与准备记录。",
@@ -1180,7 +1180,7 @@ function AccountSettingsPanel() {
                   </div>
                 </div>
                 {/* 本机身份没有可退出的会话：直接隐藏按钮，不留一行占位解释。 */}
-                {oidc ? (
+                {sessionAuth ? (
                   <button type="button" onClick={() => void signOut()} disabled={signingOut} className={cn(BTN_SECONDARY, "h-9 px-4")}>
                     {signingOut ? "正在退出…" : "退出登录"}
                   </button>

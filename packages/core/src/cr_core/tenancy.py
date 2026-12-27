@@ -1,7 +1,8 @@
 """Short, explicit tenant transactions shared by API and worker.
 
 Caller supplies an authenticated actor (never a model-generated identity). This does
-not authenticate HTTP requests. A future identity layer must verify the OIDC subject.
+not authenticate HTTP requests. The API layer resolves the authenticated actor from
+a verified local login session before calling into these transactions.
 """
 
 from collections.abc import Iterator

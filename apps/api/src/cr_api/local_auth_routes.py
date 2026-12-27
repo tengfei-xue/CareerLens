@@ -17,20 +17,21 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
-from cr_api.auth_routes import AUTH_HEADERS, auth_cookie_config
 from cr_api.auth_sessions import REMEMBER_ME_TTL_SECONDS, AuthSessions
 from cr_api.local_auth import (
+    AUTH_HEADERS,
     CAPTCHA_TTL_SECONDS,
     CaptchaStore,
+    auth_cookie_config,
     generate_recovery_code,
     hash_password,
     hash_recovery_code,
     normalize_recovery_code,
     normalize_username,
     password_problem,
+    trusted_url,
     verify_password,
 )
-from cr_api.oidc import trusted_url
 
 _DUMMY_PASSWORD_HASH = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$" + "0" * 64
 
@@ -117,7 +118,7 @@ def local_auth_router(
     if web_origin != f"{web.scheme}://{web.netloc}":
         raise ValueError("Invalid local authentication web origin")
     router = APIRouter()
-    session_cookie, _, cookie_options = auth_cookie_config(allow_insecure_loopback)
+    session_cookie, cookie_options = auth_cookie_config(allow_insecure_loopback)
 
     def set_session_cookie(response: Response, token: str, *, remember_me: bool) -> None:
         if remember_me:

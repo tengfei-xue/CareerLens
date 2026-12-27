@@ -1,6 +1,5 @@
 from functools import lru_cache
 from typing import Literal
-from uuid import UUID
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -35,26 +34,8 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
     # 运行环境
     environment: Literal["local", "production"] = "local"
-    # OIDC issuer
-    oidc_issuer: str = ""
-    # OIDC client ID
-    oidc_client_id: str = ""
-    # OIDC client secret
-    oidc_client_secret: SecretStr = SecretStr("")
-    # OIDC 授权端点
-    oidc_authorization_endpoint: str = ""
-    # OIDC 令牌端点
-    oidc_token_endpoint: str = ""
-    # OIDC JWKS 地址
-    oidc_jwks_uri: str = ""
-    # OIDC 回调地址
-    oidc_redirect_uri: str = ""
-    # 本地 OIDC 回环 HTTP 例外
-    oidc_allow_insecure_loopback: bool = False
     # API 允许的浏览器来源
     web_origin: str = ""
-    # OIDC 身份映射
-    oidc_memberships: list[tuple[UUID, UUID]] = Field(default_factory=list, max_length=32)
     # 本地账号认证
     local_auth_enabled: bool = False
     # 本地认证签名密钥

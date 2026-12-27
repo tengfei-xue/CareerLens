@@ -2,9 +2,9 @@ import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import { readFetch } from "./read-retry.ts";
 import { sessionFetch } from "./session-fetch.ts";
 
-export type AuthMethod = "oidc" | "local" | "controlled_local";
+export type AuthMethod = "local" | "controlled_local";
 
-export type PasswordChangeMode = "oidc_managed" | "not_configured" | "local";
+export type PasswordChangeMode = "not_configured" | "local";
 
 /* 后端对读、昵称、头像各接口都回传同一份视图：auth_method 由部署决定，
    password_change_available 由服务端给出。 */
@@ -75,7 +75,7 @@ async function send(path: string, init: RequestInit, timeoutMs = 20000): Promise
 function parseAccount(value: unknown): AccountSettings {
   if (!object(value) || typeof value.display_name !== "string" ||
       typeof value.has_avatar !== "boolean" || !Number.isSafeInteger(value.revision) ||
-      (value.auth_method !== "oidc" && value.auth_method !== "local" && value.auth_method !== "controlled_local")) {
+      (value.auth_method !== "local" && value.auth_method !== "controlled_local")) {
     throw new AccountSettingsApiError(0, "INVALID_ACCOUNT", "账户设置数据格式无法识别");
   }
   return {
@@ -87,8 +87,7 @@ function parseAccount(value: unknown): AccountSettings {
     revision: value.revision as number,
     updated_at: typeof value.updated_at === "string" ? value.updated_at : null,
     auth_method: value.auth_method,
-    ...(value.password_change_mode === "oidc_managed" || value.password_change_mode === "not_configured" ||
-        value.password_change_mode === "local"
+    ...(value.password_change_mode === "not_configured" || value.password_change_mode === "local"
       ? { password_change_mode: value.password_change_mode }
       : {}),
     password_change_available: value.password_change_available === true,

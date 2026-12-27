@@ -12,7 +12,6 @@ from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
-import httpx
 from cr_core.access_audit import list_access_events, record_access_decision
 from cr_core.account_settings import (
     MAX_AVATAR_BYTES,
@@ -234,7 +233,6 @@ from cr_core.storage import storage_client
 from cr_core.tenancy import (
     WorkspaceContext,
     personal_data_operation,
-    workspace_session,
 )
 from cr_core.worker_presence import read_worker_presence
 from fastapi import APIRouter, FastAPI, File, Header, Path, Query, Request, UploadFile
@@ -261,21 +259,19 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
-from cr_api.auth_identity import (
-    provision_workspace_identity,
-    resolve_workspace_identity,
-)
-from cr_api.auth_routes import auth_cookie_config, auth_router
 from cr_api.auth_sessions import AuthSessions
 from cr_api.diagnostic_routes import (
     DiagnosticPersistenceError,
     create_diagnostic_router,
     diagnostic_error_status,
 )
-from cr_api.local_auth import LocalAuthStore, hash_password, verify_password
+from cr_api.local_auth import (
+    LocalAuthStore,
+    auth_cookie_config,
+    hash_password,
+    verify_password,
+)
 from cr_api.local_auth_routes import local_auth_router
-from cr_api.model_provisioning import ensure_local_model_authorization
-from cr_api.oidc import OIDCProvider
 from cr_api.rate_limit import RateLimitExceeded, enforce_sliding_window, hashed_key
 
 logger = logging.getLogger("cr.api")
@@ -346,7 +342,7 @@ class OperationsAccess(BaseModel):
     scope: Literal["current_workspace"]
     workspace_name: str
     role: Literal["owner", "admin", "member"]
-    identity_mode: Literal["oidc", "local", "controlled_local"]
+    identity_mode: Literal["local", "controlled_local"]
 
 
 class SaveModelCredential(BaseModel):
@@ -549,23 +545,17 @@ def redis_reachable(settings: Settings) -> bool:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    oidc_enabled = bool(settings.oidc_issuer)
     local_auth_enabled = bool(settings.local_auth_enabled)
-    session_auth_enabled = oidc_enabled or local_auth_enabled
-    if oidc_enabled and local_auth_enabled:
-        raise ValueError("OIDC and local authentication are mutually exclusive")
+    session_auth_enabled = local_auth_enabled
     if settings.environment == "production" and not session_auth_enabled:
         raise RuntimeError(
-            "Production API requires OIDC authentication, or explicitly enabled local "
-            "authentication, which is not configured"
+            "Production API requires explicitly enabled local authentication, "
+            "which is not configured"
         )
     if settings.environment == "production" and (
-        settings.oidc_allow_insecure_loopback
-        or (local_auth_enabled and settings.local_auth_allow_insecure_loopback)
+        local_auth_enabled and settings.local_auth_allow_insecure_loopback
     ):
         raise ValueError("Insecure loopback authentication is only available outside production")
-    if oidc_enabled and settings.local_research_api_enabled:
-        raise ValueError("OIDC requires provisioned identities and disables local identity")
     if local_auth_enabled and settings.local_research_api_enabled:
         raise ValueError("Local authentication disables the controlled local identity")
     local_auth_secret = b""
@@ -596,8 +586,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             await app_redis.aclose()
-            if oidc_enabled:
-                await oidc_client.aclose()
             engine.dispose()
             if memory_engine is not None:
                 memory_engine.dispose()
@@ -607,49 +595,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     session_cookie = ""
     cookie_options: dict[str, object] = {}
     if session_auth_enabled:
-        allow_insecure_loopback = (
-            settings.oidc_allow_insecure_loopback
-            if oidc_enabled
-            else settings.local_auth_allow_insecure_loopback
-        )
-        session_cookie, _, cookie_options = auth_cookie_config(allow_insecure_loopback)
-    candidates: tuple[WorkspaceContext, ...] = ()
-    if oidc_enabled:
-        provider = OIDCProvider(
-            settings.oidc_issuer,
-            settings.oidc_client_id,
-            settings.oidc_client_secret.get_secret_value(),
-            settings.oidc_token_endpoint,
-            settings.oidc_jwks_uri,
-            settings.oidc_redirect_uri,
-            settings.oidc_allow_insecure_loopback,
-        )
-        candidates = tuple(WorkspaceContext(*pair) for pair in settings.oidc_memberships)
-        if len(set(candidates)) != len(candidates):
-            raise ValueError("OIDC memberships must be unique")
-        oidc_client = httpx.AsyncClient(trust_env=False)
-
-        async def resolve_identity(subject):
-            if candidates:
-                identity = await run_in_threadpool(
-                    resolve_workspace_identity, engine, subject, candidates
-                )
-            else:
-                identity = await run_in_threadpool(provision_workspace_identity, engine, subject)
-            if identity is not None:
-                await run_in_threadpool(ensure_local_model_authorization, settings, identity)
-            return identity
-
-        app.include_router(
-            auth_router(
-                provider,
-                settings.oidc_authorization_endpoint,
-                settings.web_origin,
-                sessions,
-                oidc_client,
-                resolve_identity,
-                allow_insecure_loopback=settings.oidc_allow_insecure_loopback,
-            )
+        session_cookie, cookie_options = auth_cookie_config(
+            settings.local_auth_allow_insecure_loopback
         )
 
     if local_auth_enabled:
@@ -667,10 +614,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if session_auth_enabled:
 
-        def verify_membership(identity: WorkspaceContext) -> None:
-            with workspace_session(engine, identity, read_only=True):
-                pass
-
         def verify_local_session(identity: WorkspaceContext, expected_version: int) -> bool:
             return local_auth_version(engine, identity) == expected_version
 
@@ -682,19 +625,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     if auth_session is None:
                         return None
                     identity = auth_session.identity
-                    if oidc_enabled:
-                        if auth_session.kind != "oidc":
-                            return None
-                        if candidates and identity not in candidates:
-                            return None
-                        await run_in_threadpool(verify_membership, identity)
-                    else:
-                        if auth_session.kind != "local" or auth_session.auth_version is None:
-                            return None
-                        if not await run_in_threadpool(
-                            verify_local_session, identity, auth_session.auth_version
-                        ):
-                            return None
+                    if auth_session.kind != "local" or auth_session.auth_version is None:
+                        return None
+                    if not await run_in_threadpool(
+                        verify_local_session, identity, auth_session.auth_version
+                    ):
+                        return None
                     return auth_session
                 except (RedisError, SQLAlchemyError):
                     if attempt + 1 >= AUTHENTICATION_READ_ATTEMPTS:
@@ -732,9 +668,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def mark_learning_search(identity: WorkspaceContext, seconds: float) -> None:
         learning_search_cooldowns[(str(identity.workspace_id), str(identity.actor_id))] = time.monotonic() + seconds
-    identity_mode = (
-        "oidc" if oidc_enabled else "local" if local_auth_enabled else "controlled_local"
-    )
+    identity_mode = "local" if local_auth_enabled else "controlled_local"
 
     def controlled_identity(request: Request) -> WorkspaceContext:
         if session_auth_enabled:
@@ -1966,11 +1900,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             **value,
             "auth_method": identity_mode,
-            **account_settings_capabilities(
-                settings,
-                oidc_enabled=oidc_enabled,
-                local_auth_enabled=local_auth_enabled,
-            ),
+            **account_settings_capabilities(settings, local_auth_enabled=local_auth_enabled),
         }
 
     @app.get("/v1/settings/account")
@@ -2165,18 +2095,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 response.set_cookie(session_cookie, token, **cookie_options)
             return response
         controlled_identity(request)
-        code = (
-            "PASSWORD_MANAGED_BY_IDENTITY_PROVIDER"
-            if oidc_enabled
-            else "PASSWORD_LOGIN_NOT_CONFIGURED"
-        )
         return error(
             request,
             409,
-            code,
-            "当前登录密码由组织身份服务管理，请在该服务中修改"
-            if oidc_enabled
-            else "当前部署使用受控本机身份，没有独立的登录密码",
+            "PASSWORD_LOGIN_NOT_CONFIGURED",
+            "当前部署使用受控本机身份，没有独立的登录密码",
         )
 
     @app.post("/v1/settings/privacy/clear-history")

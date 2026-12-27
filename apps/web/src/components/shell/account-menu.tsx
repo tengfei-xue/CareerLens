@@ -12,7 +12,7 @@ import Icon from "../ui/icon";
 import { cn } from "../ui/lib/utils";
 import { Button } from "../ui/shadcn";
 
-const oidc = API_CREDENTIALS === "include";
+const sessionAuth = API_CREDENTIALS === "include";
 
 export default function AccountMenu({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<"checking" | "allowed" | "denied" | "signed_out" | "unassigned" | "error">("checking");
@@ -50,21 +50,21 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
     void confirmWorkspaceAccess().then((access) => {
       setState(access.allowed ? "allowed" : "denied");
     }).catch((error: unknown) => {
-      if (oidc && error instanceof OperationsApiError && error.status === 401) setState("signed_out");
-      else if (oidc && error instanceof OperationsApiError && error.status === 403) setState("unassigned");
+      if (sessionAuth && error instanceof OperationsApiError && error.status === 401) setState("signed_out");
+      else if (sessionAuth && error instanceof OperationsApiError && error.status === 403) setState("unassigned");
       else setState("error");
     });
   }, []);
   useEffect(() => {
-    if (oidc) check();
+    if (sessionAuth) check();
   }, [check]);
   /* 设置页改完昵称或头像后重新确认权限，并真实拉取一次账户信息刷新侧栏显示。 */
   useEffect(() => subscribeAccountChanged(() => {
     check();
-    if (oidc) loadAccount();
+    if (sessionAuth) loadAccount();
   }), [check, loadAccount]);
   useEffect(() => {
-    if (oidc) loadAccount();
+    if (sessionAuth) loadAccount();
   }, [loadAccount]);
   async function logout() {
     if (logoutActive.current) return;
@@ -85,7 +85,7 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
       <a href="/auth">登录</a>
     </Button>
   );
-  const canLogout = oidc && (state === "allowed" || state === "denied" || state === "unassigned");
+  const canLogout = sessionAuth && (state === "allowed" || state === "denied" || state === "unassigned");
   const name = displayName || "账户";
   const initial = name.trim().slice(0, 1).toUpperCase();
   const itemClass = "flex min-h-(--control-h) items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-slate-700 no-underline hover:bg-slate-900/[0.04]";
@@ -116,13 +116,13 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
         <UserRound size={16} className="flex-none text-slate-500" aria-hidden="true" />
         <span>账户与隐私</span>
       </Link>
-      {state === "checking" ? <p className="mx-3 mb-2 mt-1 text-12 text-slate-500" role="status">{oidc ? "正在检查登录状态…" : "正在检查管理权限…"}</p> : null}
+      {state === "checking" ? <p className="mx-3 mb-2 mt-1 text-12 text-slate-500" role="status">{sessionAuth ? "正在检查登录状态…" : "正在检查管理权限…"}</p> : null}
       {state === "allowed" ? <Link className={itemClass} href="/admin/operations">
         <Shield size={16} className="flex-none text-slate-500" aria-hidden="true" />
         <span>管理员控制台</span>
       </Link> : null}
       {state === "unassigned" ? <p className="mx-2 mb-2 mt-1 text-12 text-ink-muted" role="status">当前账户没有可用的工作区</p> : null}
-      {state === "error" ? <div className="border-t border-line-quiet p-2"><p className="m-0" role="status">{oidc ? "暂时无法检查登录状态" : "暂时无法检查管理权限"}</p><Button type="button" variant="link" className="mt-1 text-12" onClick={check}>{oidc ? "重新检查登录状态" : "重新检查管理权限"}</Button></div> : null}
+      {state === "error" ? <div className="border-t border-line-quiet p-2"><p className="m-0" role="status">{sessionAuth ? "暂时无法检查登录状态" : "暂时无法检查管理权限"}</p><Button type="button" variant="link" className="mt-1 text-12" onClick={check}>{sessionAuth ? "重新检查登录状态" : "重新检查管理权限"}</Button></div> : null}
       {canLogout ? <div className={cn("mt-1 border-t border-slate-900/[0.06] p-1.5")}>
         <button type="button" disabled={signingOut} onClick={() => void logout()} className="flex min-h-(--control-h) w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-slate-600 no-underline hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-60">
           <LogOut size={16} className="flex-none" aria-hidden="true" />

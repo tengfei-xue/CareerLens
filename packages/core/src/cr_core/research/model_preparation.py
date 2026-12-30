@@ -29,8 +29,8 @@ from cr_core.research.preparation_report import (
     PreparationOverview,
     PreparationReport,
     PreparationSection,
-    canonical_action,
     SuggestedAction,
+    canonical_action,
 )
 from cr_core.research.report import ReportDraft
 from cr_core.sources.keywords import tokenize

@@ -1,5 +1,0 @@
-# 启用过期投递恢复
-services:
-  dispatcher:
-    environment:
-      research_delivery_recovery_enabled: "true"

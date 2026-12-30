@@ -57,7 +57,6 @@ class DiagnosticDigestRequest(BaseModel):
 def create_diagnostic_router(
     engine: Engine,
     identity_for: Callable[[Request], WorkspaceContext],
-    require_host: Callable[[Request], None],
     require_write: Callable[[Request, str | None], None],
 ) -> APIRouter:
     router = APIRouter()
@@ -81,14 +80,12 @@ def create_diagnostic_router(
     ):
         from cr_core.diagnostic_persistence import list_diagnostic_sessions
 
-        require_host(request)
         return await run_in_threadpool(
             list_diagnostic_sessions, engine, identity_for(request), limit=limit, offset=offset
         )
 
     @router.get("/v1/diagnostics/snapshots")
     async def read_diagnostic_snapshots(request: Request):
-        require_host(request)
         return await run_in_threadpool(list_snapshots, engine, identity_for(request))
 
     @router.post("/v1/diagnostics/snapshots", status_code=201)
@@ -102,7 +99,6 @@ def create_diagnostic_router(
 
     @router.get("/v1/diagnostics/{session_id}")
     async def read_diagnostic(session_id: UUID, request: Request):
-        require_host(request)
         return await run_in_threadpool(inspect_review, engine, identity_for(request), session_id)
 
     @router.patch("/v1/diagnostics/{session_id}/review")
@@ -176,7 +172,6 @@ def create_diagnostic_router(
 
     @router.get("/v1/diagnostics/{session_id}/result")
     async def read_diagnostic_result(session_id: UUID, request: Request):
-        require_host(request)
         return await run_in_threadpool(read_result, engine, identity_for(request), session_id)
 
     return router

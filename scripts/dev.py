@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import secrets
 import shutil
 import subprocess
 import sys
@@ -31,42 +30,11 @@ def run(args, cwd=ROOT):
     subprocess.run([executable, *args[1:]], cwd=cwd, check=True)
 
 
-def initialize():
-    # 保留已有配置
-    target = ROOT / ".env"
-    if target.exists():
-        print("Existing .env preserved.")
-        return
-    # 生成本地随机数据库和 Redis 凭据
-    db, app_db, redis = (secrets.token_hex(24) for _ in range(3))
-    values = {
-        "postgres_password": db,
-        "app_database_password": app_db,
-        "redis_password": redis,
-        "database_url": f"postgresql://cr_app:{app_db}@127.0.0.1:55433/cr_local",
-        "migration_database_url": f"postgresql://cr_local:{db}@127.0.0.1:55433/cr_local",
-        "redis_url": f"redis://:{redis}@127.0.0.1:56379/0",
-        "s3_endpoint": "",
-        "s3_endpoint_internal": "",
-        "s3_access_key": "",
-        "s3_secret_key": "",
-        "s3_bucket": "career-lens-local",
-        "s3_region": "us-east-1",
-    }
-    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
-        out.write("".join(f"{key}={value}\n" for key, value in values.items()))
-    print(
-        "Created ignored .env; configure existing server MinIO endpoints and restricted credentials."
-    )
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",
         choices=[
-            "init",
             "install",
             "up",
             "down",
@@ -79,34 +47,15 @@ def main():
             "build",
         ],
     )
-    parser.add_argument(
-        "--offline", action="store_true", help="Use verified, prebuilt local images"
-    )
-    parser.add_argument(
-        "--external-storage",
-        action="store_true",
-        help="Compatibility flag; existing server MinIO is always used",
-    )
     args = parser.parse_args()
     compose = list(COMPOSE)
-    # 按需追加 Compose overlay
-    if args.offline:
-        compose += ["-f", str(ROOT / "infra/compose.offline.yaml")]
-    if args.external_storage:
-        compose += ["-f", str(ROOT / "infra/compose.external-storage.yaml")]
     os.chdir(ROOT)
     os.environ.setdefault("NEXT_TELEMETRY_DISABLED", "1")
-    if args.action == "init":
-        initialize()
-    elif args.action == "install":
+    if args.action == "install":
         run(["uv", "sync", "--locked"])
         run(["npm", "ci"], ROOT / "apps/web")
     elif args.action == "up":
-        initialize()
-        if args.offline:
-            run([sys.executable, "scripts/verify_images.py"])
-        build_flags = ["--no-build", "--pull", "never"] if args.offline else ["--build"]
-        run([*compose, "up", *build_flags, "--detach", "--wait", "--wait-timeout", "180"])
+        run([*compose, "up", "--build", "--detach", "--wait", "--wait-timeout", "180"])
         run([*compose, "exec", "-T", "api", "python", "scripts/runtime_checks.py", "verify"])
     elif args.action == "down":
         run([*compose, "down"])

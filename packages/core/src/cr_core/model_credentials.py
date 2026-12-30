@@ -6,6 +6,7 @@ import base64
 import os
 import re
 from datetime import datetime
+from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -38,17 +39,50 @@ def _provider(settings: Settings, requested: str | None = None) -> str:
 
 def _master_key(settings: Settings) -> bytes:
     configured = settings.model_credential_key
-    if configured is None or not configured.get_secret_value():
-        raise ModelCredentialError("model_credential_key_unavailable")
+    # An explicit operator key always wins. When none is configured, BYOK stays
+    # enabled: a master key is loaded from (or generated into) a local,
+    # gitignored file so API and Worker share it across restarts with no setup.
+    if configured is not None and configured.get_secret_value():
+        return _decode_master_key(configured.get_secret_value())
+    return _auto_master_key()
+
+
+def _key_file_path() -> Path:
+    return Path.cwd() / ".local" / "model-credential.key"
+
+
+def _decode_master_key(encoded: str) -> bytes:
     try:
-        encoded = configured.get_secret_value().encode("ascii")
-        encoded += b"=" * (-len(encoded) % 4)
-        key = base64.b64decode(encoded, altchars=b"-_", validate=True)
+        raw = encoded.encode("ascii")
+        raw += b"=" * (-len(raw) % 4)
+        key = base64.b64decode(raw, altchars=b"-_", validate=True)
     except (ValueError, UnicodeEncodeError):
         raise ModelCredentialError("model_credential_key_invalid") from None
     if len(key) != 32:
         raise ModelCredentialError("model_credential_key_invalid")
     return key
+
+
+def _auto_master_key() -> bytes:
+    """Load the auto-managed master key, generating and persisting it on first use."""
+    path = _key_file_path()
+    if path.exists():
+        try:
+            encoded = path.read_text(encoding="ascii").strip()
+        except (OSError, UnicodeDecodeError):
+            raise ModelCredentialError("model_credential_key_invalid") from None
+        return _decode_master_key(encoded)
+    encoded = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(path, "x", encoding="ascii") as handle:
+            handle.write(encoded)
+        path.chmod(0o600)
+    except FileExistsError:
+        # Another instance created the file first; use the key already on disk.
+        with open(path, encoding="ascii") as handle:
+            encoded = handle.read().strip()
+    return _decode_master_key(encoded)
 
 
 def _aad(identity: WorkspaceContext, provider: str) -> bytes:

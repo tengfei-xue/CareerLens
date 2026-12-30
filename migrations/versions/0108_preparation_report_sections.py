@@ -5,7 +5,6 @@ import re
 from alembic import op
 from sqlalchemy import text
 
-
 revision = "0108_preparation_report_sections"
 down_revision = "0107_platform_model_authorizer"
 branch_labels = None

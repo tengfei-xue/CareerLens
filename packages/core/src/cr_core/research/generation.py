@@ -72,7 +72,7 @@ class GenerationConfig(Contract):
         if route.provider == "custom":
             if self.allow_network and (self.route_model is None or self.endpoint_url is None):
                 raise ValueError("model_config_invalid")
-        elif self.route_model is not None or self.endpoint_url is not None:
+        elif self.route_model is not None and route_for_model(self.route_model) is None:
             raise ValueError("model_config_invalid")
         return self
 

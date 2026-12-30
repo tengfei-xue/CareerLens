@@ -22,14 +22,15 @@ from cr_api.local_auth import (
     AUTH_HEADERS,
     CAPTCHA_TTL_SECONDS,
     CaptchaStore,
-    auth_cookie_config,
     generate_recovery_code,
     hash_password,
     hash_recovery_code,
+    is_trusted_origin,
     normalize_recovery_code,
     normalize_username,
     password_problem,
-    trusted_url,
+    read_session_cookie,
+    request_cookie_config,
     verify_password,
 )
 
@@ -83,8 +84,8 @@ def _auth_error(
     return JSONResponse(status_code=status, content=content, headers=AUTH_HEADERS)
 
 
-def _origin_error(request: Request, web_origin: str) -> JSONResponse | None:
-    if request.headers.get("origin") != web_origin:
+def _origin_error(request: Request) -> JSONResponse | None:
+    if not is_trusted_origin(request.headers.get("origin"), str(request.url)):
         return _auth_error(request, 403, "ORIGIN_REJECTED", "请求来源不被允许")
     return None
 
@@ -110,17 +111,16 @@ def local_auth_router(
     engine: Engine,
     store: CaptchaStore,
     sessions: AuthSessions,
-    web_origin: str,
     secret: bytes,
-    allow_insecure_loopback: bool = False,
 ) -> APIRouter:
-    web = trusted_url(web_origin, allow_insecure_loopback=allow_insecure_loopback)
-    if web_origin != f"{web.scheme}://{web.netloc}":
-        raise ValueError("Invalid local authentication web origin")
     router = APIRouter()
-    session_cookie, cookie_options = auth_cookie_config(allow_insecure_loopback)
 
-    def set_session_cookie(response: Response, token: str, *, remember_me: bool) -> None:
+    def set_session_cookie(
+        response: Response, request: Request, token: str, *, remember_me: bool
+    ) -> None:
+        session_cookie, cookie_options = request_cookie_config(
+            request.url.scheme, request.url.hostname or ""
+        )
         if remember_me:
             response.set_cookie(
                 session_cookie,
@@ -149,7 +149,7 @@ def local_auth_router(
 
     @router.post("/v1/auth/register", status_code=201)
     async def register(payload: RegisterRequest, request: Request):
-        rejected = _origin_error(request, web_origin)
+        rejected = _origin_error(request)
         if rejected is not None:
             return rejected
         username = normalize_username(payload.username)
@@ -215,12 +215,12 @@ def local_auth_router(
             },
             headers=AUTH_HEADERS,
         )
-        set_session_cookie(response, token, remember_me=False)
+        set_session_cookie(response, request, token, remember_me=False)
         return response
 
     @router.post("/v1/auth/login")
     async def login(payload: LoginRequest, request: Request):
-        rejected = _origin_error(request, web_origin)
+        rejected = _origin_error(request)
         if rejected is not None:
             return rejected
         username = normalize_username(payload.username)
@@ -279,12 +279,12 @@ def local_auth_router(
             },
             headers=AUTH_HEADERS,
         )
-        set_session_cookie(response, token, remember_me=payload.remember_me)
+        set_session_cookie(response, request, token, remember_me=payload.remember_me)
         return response
 
     @router.post("/v1/auth/recover-password")
     async def recover_password(payload: RecoverPasswordRequest, request: Request):
-        rejected = _origin_error(request, web_origin)
+        rejected = _origin_error(request)
         if rejected is not None:
             return rejected
         username = normalize_username(payload.username)
@@ -344,13 +344,16 @@ def local_auth_router(
     @router.post("/v1/auth/logout")
     @router.post("/auth/logout")
     async def logout(request: Request):
-        rejected = _origin_error(request, web_origin)
+        rejected = _origin_error(request)
         if rejected is not None:
             return rejected
         try:
-            await sessions.revoke_session(request.cookies.get(session_cookie, ""))
+            await sessions.revoke_session(read_session_cookie(request.cookies))
         except RedisError:
             return _auth_error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
+        session_cookie, cookie_options = request_cookie_config(
+            request.url.scheme, request.url.hostname or ""
+        )
         response = Response(status_code=204, headers=AUTH_HEADERS)
         response.delete_cookie(session_cookie, **cookie_options)
         return response

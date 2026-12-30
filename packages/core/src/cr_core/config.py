@@ -1,12 +1,10 @@
 from functools import lru_cache
-from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # 本地配置：小写名称、区分大小写
     model_config = SettingsConfigDict(
         env_prefix="",
         env_file=".env",
@@ -17,7 +15,7 @@ class Settings(BaseSettings):
 
     # 应用数据库
     database_url: SecretStr
-    # 迁移专用数据库
+    # 迁移专用数据库；留空时复用应用连接串
     migration_database_url: SecretStr | None = None
     # 数据库连接超时（秒）
     database_connect_timeout_seconds: int = Field(default=3, ge=1, le=30)
@@ -30,27 +28,14 @@ class Settings(BaseSettings):
     minio_secret_key: SecretStr
     # 对象存储桶
     minio_bucket: str = Field(default="career-lens-local", pattern=r"^[a-z0-9][a-z0-9-]{2,62}$")
-    # 对象存储区域
-    minio_region: str = "us-east-1"
-    # 运行环境
-    environment: Literal["local", "production"] = "local"
-    # API 允许的浏览器来源
-    web_origin: str = ""
-    # 本地账号认证
-    local_auth_enabled: bool = False
-    # 本地认证签名密钥
-    local_auth_secret: SecretStr | None = None
-    # 本地认证回环 HTTP 例外
-    local_auth_allow_insecure_loopback: bool = False
-    # 本地研究 workspace UUID
-    research_workspace_id: str | None = None
-    # 本地研究 actor UUID
-    research_actor_id: str | None = None
-    # 模型凭据加密密钥
+    # 用户自带模型密钥（BYOK）的加密主密钥；留空时系统自动生成并持久化，BYOK 默认开启。
+    # 仅在需要显式固定密钥时填写（32 字节 URL-safe base64）。
     model_credential_key: SecretStr | None = None
-    # Chat 模型：平台侧服务商与密钥。服务商必须是模型路由表中已审核的一条，
-    # 默认值与 research/model_providers.py 的路由表保持一致。
+    # 平台默认 Chat 模型服务：服务商、模型与地址
     chat_provider: str = Field(default="qiniu", min_length=1, max_length=32)
+    chat_model: str | None = Field(default=None, max_length=200)
+    chat_base_url: str | None = Field(default=None, max_length=2048)
+    # 平台默认 Chat 模型服务的 API Key
     chat_api_key: SecretStr | None = None
     # 岗位解析限流
     role_parse_rate_limit: int = Field(default=10, ge=1, le=1000)
@@ -62,14 +47,25 @@ class Settings(BaseSettings):
         # .env 模板中留空的密钥按“未配置”处理，避免空串被当作有效凭据。
         for name in (
             "migration_database_url",
-            "local_auth_secret",
             "chat_api_key",
             "model_credential_key",
         ):
             value = getattr(self, name)
             if value is not None and not value.get_secret_value():
                 setattr(self, name, None)
+        for name in ("chat_model", "chat_base_url"):
+            value = getattr(self, name)
+            if value is not None and not value.strip():
+                setattr(self, name, None)
         return self
+
+    @field_validator("chat_model", "chat_base_url", mode="before")
+    @classmethod
+    def _blank_chat_values_count_as_unset(cls, value):
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text or None
 
 
 @lru_cache

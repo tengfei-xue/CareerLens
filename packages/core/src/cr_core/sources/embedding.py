@@ -230,6 +230,11 @@ class RemoteEmbedding:
             raise SourceError("embedding_retry_config_invalid")
         self.provider = provider
         self.model = model
+        # When no explicit dimension is configured, resolve the model's actual
+        # output dimension from the first response instead of trusting the
+        # preset (which may not match a custom model/endpoint override).
+        self._dimension_explicit = dimension is not None
+        self._dimension_resolved = self._dimension_explicit
         self.dimension = validate_dimension(preset.dimension if dimension is None else dimension)
         self.max_tokens = preset.max_tokens
         self.batch_size = preset.batch_size
@@ -319,6 +324,7 @@ class RemoteEmbedding:
                         document = response.json()
                     except ValueError:
                         raise SourceError("embedding_api_invalid_response") from None
+                    self._maybe_resolve_dimension(document)
                     return self._parse(document, len(inputs))
                 if status == 429:
                     last_error = SourceError("embedding_rate_limited")
@@ -329,6 +335,23 @@ class RemoteEmbedding:
             if attempt + 1 < self._max_attempts:
                 self._sleep(self._retry_delays[attempt])
         raise last_error or SourceError("embedding_api_unavailable") from None
+
+    def _maybe_resolve_dimension(self, document) -> None:
+        """Read the model's actual output dimension from a response when unset.
+
+        Lets provider/model/endpoint be combined freely: the first response
+        corrects ``self.dimension`` to the vector length the model really
+        returns, so a custom model never has to declare its dimension up front.
+        """
+        if self._dimension_resolved:
+            return
+        try:
+            embedding = document["data"][0]["embedding"]
+            if isinstance(embedding, list) and embedding:
+                self.dimension = validate_dimension(len(embedding))
+        except (KeyError, TypeError, IndexError, SourceError):
+            pass
+        self._dimension_resolved = True
 
     def _parse(self, document, expected: int) -> list[list[float]]:
         try:

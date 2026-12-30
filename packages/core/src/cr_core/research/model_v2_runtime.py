@@ -15,6 +15,7 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
+from cr_core.config import get_settings
 from cr_core.research.generation import GenerationBudget, GenerationConfig, GenerationError
 from cr_core.research.ledger_coordinator import (
     PreparedOperation,
@@ -28,7 +29,7 @@ from cr_core.research.ledger_coordinator import (
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_inspection import existing_unknown_operation
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, model_plan_digest
-from cr_core.research.model_providers import route_for_provider
+from cr_core.research.model_providers import active_route, route_for_provider
 from cr_core.research.model_v2 import (
     ADAPTER_VERSION as PROFILE_ADAPTER,
 )
@@ -167,26 +168,49 @@ def _generation_config(
     # opted in; the transport independently re-checks allow_network and the key.
     allow_network = config["allow_network"] is True
     endpoint_url = None
-    if runtime_target is not None and allow_network:
-        from cr_core.model_provider_probe import (
-            ModelProviderProbeError,
-            validate_provider_base_url,
-        )
+    settings = get_settings()
+    route = active_route(config["provider"])
+    if runtime_target is not None:
+        model = runtime_target["model"]
+        route_model = config["model"]
+        if allow_network:
+            from cr_core.model_provider_probe import (
+                ModelProviderProbeError,
+                validate_provider_base_url,
+            )
 
-        try:
-            base_url = validate_provider_base_url(runtime_target["base_url"])
-        except ModelProviderProbeError:
-            raise GenerationError("model_provider_unavailable", outcome="not_sent") from None
-        endpoint_url = (
-            base_url
-            if base_url.endswith("/chat/completions")
-            else base_url.rstrip("/") + "/chat/completions"
-        )
+            try:
+                base_url = validate_provider_base_url(runtime_target["base_url"])
+            except ModelProviderProbeError:
+                raise GenerationError("model_provider_unavailable", outcome="not_sent") from None
+            endpoint_url = (
+                base_url
+                if base_url.endswith("/chat/completions")
+                else base_url.rstrip("/") + "/chat/completions"
+            )
+    else:
+        model = settings.chat_model or config["model"]
+        route_model = route.model
+        if allow_network and settings.chat_base_url:
+            from cr_core.model_provider_probe import (
+                ModelProviderProbeError,
+                validate_provider_base_url,
+            )
+
+            try:
+                base_url = validate_provider_base_url(settings.chat_base_url)
+            except ModelProviderProbeError:
+                raise GenerationError("model_provider_unavailable", outcome="not_sent") from None
+            endpoint_url = (
+                base_url
+                if base_url.endswith("/chat/completions")
+                else base_url.rstrip("/") + "/chat/completions"
+            )
     return GenerationConfig(
         allow_network=allow_network,
         api_key=(api_key or _model_api_key(config["provider"])) if allow_network else None,
-        model=runtime_target["model"] if runtime_target is not None else config["model"],
-        route_model=config["model"] if runtime_target is not None else None,
+        model=model,
+        route_model=route_model,
         endpoint_url=endpoint_url,
         max_tokens=config["max_tokens"],
         max_request_bytes=config["max_request_bytes"],

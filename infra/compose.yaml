@@ -1,110 +1,34 @@
-# Compose 应用栈
-name: cr-s1
+# CareerLens 应用容器编排（单文件）
+# PostgreSQL、Redis 和对象存储由部署环境提供，Compose 只启动应用服务。
+# 后端镜像由 infra/Dockerfile 构建，前端镜像由 apps/web/Dockerfile 构建。
 
-# API、Worker 和迁移共用配置
 x-python: &python
-  image: cr-s1-python:local
+  image: careerlens-python:local
   build:
-    context: ..
-    dockerfile: infra/Dockerfile.python
-  environment: &app-env
-    # 共享应用配置（来自根目录 .env）
-    database_url: postgresql://cr_app:${app_database_password:?configure dedicated app credentials}@postgres:5432/cr_local
-    redis_url: redis://:${redis_password:?run dev.py init}@redis:6379/0
-    s3_endpoint: ${s3_endpoint_internal:?configure existing server MinIO endpoint}
-    s3_access_key: ${s3_access_key:?configure dedicated storage credentials}
-    s3_secret_key: ${s3_secret_key:?configure dedicated storage credentials}
-    s3_bucket: ${s3_bucket:?configure existing CR bucket}
-    s3_region: ${s3_region:-us-east-1}
-    database_connect_timeout_seconds: ${database_connect_timeout_seconds:-3}
-    source_proxy: ${source_proxy:-}
-    role_parse_rate_limit: ${role_parse_rate_limit:-10}
-    role_parse_rate_window_seconds: ${role_parse_rate_window_seconds:-60}
-  # 转发容器信号
+    context: .. # 构建上下文为仓库根目录
+    dockerfile: infra/Dockerfile # 后端 Dockerfile
+  env_file:
+    - ../.env # 环境变量文件（含数据库、Redis、对象存储等连接信息）
   init: true
   extra_hosts: ["host.docker.internal:host-gateway"]
+  # 共享自动生成的 BYOK 主密钥文件（命名卷，容器用户可读写，保证 API 与 Worker 使用同一密钥）
+  volumes:
+    - careerlens-local:/app/.local
 
 services:
-  # PostgreSQL + pgvector
-  postgres:
-    image: pgvector/pgvector:0.8.2-pg16@sha256:00ba258a66dac104fd5171074a0084462a64a1369d8513f3d0a634e2f24d15bc
-    environment:
-      # PostgreSQL 镜像专用变量（大写）
-      POSTGRES_USER: cr_local
-      POSTGRES_DB: cr_local
-      POSTGRES_PASSWORD: ${postgres_password:?run dev.py init}
-      # SCRAM 身份验证
-      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
-    ports: ["127.0.0.1:55433:5432"]
-    volumes: ["../.local/volumes/postgres:/var/lib/postgresql/data"]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cr_local -d cr_local"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
-  redis:
-    # Redis（Celery Broker）
-    image: redis:7.4.2-alpine@sha256:02419de7eddf55aa5bcf49efb74e88fa8d931b4d77c07eff8a6b2144472b6952
-    environment:
-      redis_password: ${redis_password:?run dev.py init}
-      # 健康检查认证密码
-      REDISCLI_AUTH: ${redis_password:?run dev.py init}
-    command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$redis_password"']
-    ports: ["127.0.0.1:56379:6379"]
-    volumes: ["../.local/volumes/redis:/data"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
+  # 数据库迁移与初始化（一次性任务，成功后退出）
   migrate:
-    # 启动前数据库迁移
     <<: *python
-    environment:
-      <<: *app-env
-      # 迁移专用连接
-      migration_database_url: postgresql://cr_local:${postgres_password:?run dev.py init}@postgres:5432/cr_local
     command: ["python", "scripts/bootstrap_database.py"]
-    depends_on:
-      postgres: {condition: service_healthy}
 
+  # 对象存储桶校验（一次性任务，要求桶已提前创建且为私有）
   storage-init:
-    # 启动前存储检查
     <<: *python
     command: ["python", "scripts/runtime_checks.py", "check-storage"]
 
+  # 后端 API 服务
   api:
     <<: *python
-    environment:
-      <<: *app-env
-      environment: ${environment:-local}
-      local_research_api_enabled: ${local_research_api_enabled:-false}
-      diagnostic_api_enabled: ${diagnostic_api_enabled:-false}
-      memory_api_enabled: ${memory_api_enabled:-false}
-      research_workspace_id: ${research_workspace_id:-}
-      research_actor_id: ${research_actor_id:-}
-      oidc_issuer: ${oidc_issuer:-}
-      oidc_client_id: ${oidc_client_id:-}
-      oidc_client_secret: ${oidc_client_secret:-}
-      oidc_authorization_endpoint: ${oidc_authorization_endpoint:-}
-      oidc_token_endpoint: ${oidc_token_endpoint:-}
-      oidc_jwks_uri: ${oidc_jwks_uri:-}
-      oidc_redirect_uri: ${oidc_redirect_uri:-}
-      oidc_allow_insecure_loopback: ${oidc_allow_insecure_loopback:-false}
-      web_origin: ${web_origin:-}
-      oidc_memberships: ${oidc_memberships:-[]}
-      local_auth_enabled: ${local_auth_enabled:-false}
-      local_auth_secret: ${local_auth_secret:-}
-      local_auth_allow_insecure_loopback: ${local_auth_allow_insecure_loopback:-false}
-      smtp_host: ${smtp_host:-}
-      smtp_port: ${smtp_port:-587}
-      smtp_username: ${smtp_username:-}
-      smtp_password: ${smtp_password:-}
-      smtp_from: ${smtp_from:-}
-      smtp_starttls: ${smtp_starttls:-true}
-      smtp_ssl: ${smtp_ssl:-false}
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -115,58 +39,48 @@ services:
       timeout: 6s
       retries: 20
 
+  # 通用后台任务 Worker
   worker:
-    # 通用研究队列
     <<: *python
-    command: ["celery", "-A", "cr_worker.app:app", "worker", "--loglevel=WARNING", "--concurrency=4", "--hostname=cr-worker@%h", "--without-gossip", "--without-mingle"]
+    command: ["celery", "-A", "cr_worker.app:app", "worker", "--loglevel=WARNING", "--concurrency=4", "--hostname=careerlens-worker@%h", "--without-gossip", "--without-mingle"]
     depends_on:
       migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
     healthcheck:
-      test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination cr-worker@$$HOSTNAME --timeout 5"]
+      test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination careerlens-worker@$$HOSTNAME --timeout 5"]
       interval: 15s
       timeout: 10s
       retries: 10
 
+  # 牛客岗位发现专用队列 Worker（与常规任务队列隔离）
   job-discovery-worker:
-    # 岗位发现专用队列
     <<: *python
-    command: ["celery", "-A", "cr_worker.app:app", "worker", "--queues=cr-job-discovery", "--loglevel=WARNING", "--pool=threads", "--concurrency=4", "--hostname=cr-job-discovery@%h", "--without-gossip", "--without-mingle"]
+    command: ["celery", "-A", "cr_worker.app:app", "worker", "--queues=cr-job-discovery", "--loglevel=WARNING", "--pool=threads", "--concurrency=4", "--hostname=careerlens-job-discovery@%h", "--without-gossip", "--without-mingle"]
     depends_on:
       migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
     healthcheck:
-      test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination=cr-job-discovery@$$HOSTNAME --timeout 5"]
+      test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination=careerlens-job-discovery@$$HOSTNAME --timeout 5"]
       interval: 15s
       timeout: 10s
       retries: 10
 
+  # 后台投递任务调度器（需要 .env 提供 dispatcher_targets，或 dispatcher_workspace_id/dispatcher_actor_id）
   dispatcher:
-    # Outbox 到 Celery 的调度器
     <<: *python
-    environment:
-      <<: *app-env
-      dispatcher_workspace_id: ${dispatcher_workspace_id:-}
-      dispatcher_actor_id: ${dispatcher_actor_id:-}
-      dispatcher_targets: ${dispatcher_targets:-}
-      dispatcher_dynamic_targets: ${dispatcher_dynamic_targets:-true}
-      research_delivery_recovery_enabled: ${research_delivery_recovery_enabled:-false}
     command: ["python", "-m", "cr_worker.dispatcher"]
     depends_on:
       migrate: {condition: service_completed_successfully}
-      redis: {condition: service_healthy}
 
+  # Web 前端
   web:
-    # Web 前端
-    image: cr-s1-web:local
+    image: careerlens-web:local
     build:
-      context: ../apps/web
+      context: ../apps/web # 前端构建上下文
+      dockerfile: Dockerfile # apps/web/Dockerfile
+      # 浏览器侧访问后端的地址；远程部署需在 .env 中改为可公开访问的 API 地址
       args:
-        # 浏览器公开变量（构建时写入）
-        next_public_api_origin: ${next_public_api_origin:-}
-        next_public_auth_mode: ${next_public_auth_mode:-}
-        next_public_allow_insecure_loopback: ${next_public_allow_insecure_loopback:-}
+        next_public_api_origin: ${next_public_api_origin:-http://127.0.0.1:8000}
     environment:
+      # 容器内访问 API 服务名的地址，用于前端健康检查
       api_origin: http://api:8000
     ports: ["127.0.0.1:3000:3000"]
     depends_on:
@@ -177,10 +91,6 @@ services:
       timeout: 5s
       retries: 20
 
-networks:
-  # 固定本地子网，需避开主机或 VPN 路由
-  default:
-    ipam:
-      config:
-        - subnet: 192.168.203.0/24
-          gateway: 192.168.203.1
+# BYOK 主密钥共享卷（供 API 与 Worker 共享自动生成的密钥文件）
+volumes:
+  careerlens-local:

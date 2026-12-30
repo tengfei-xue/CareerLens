@@ -325,15 +325,12 @@ def email_service_configured(settings: Settings) -> bool:
 
 
 def account_settings_capabilities(
-    settings: Settings, *, local_auth_enabled: bool = False
+    settings: Settings,
 ) -> dict[str, bool | str]:
-    password_change_mode = (
-        "local" if local_auth_enabled else "not_configured"
-    )
     return {
         "email_verification_available": email_service_configured(settings),
-        "password_change_mode": password_change_mode,
-        "password_change_available": password_change_mode == "local",
+        "password_change_mode": "local",
+        "password_change_available": True,
     }
 
 

@@ -119,6 +119,9 @@ def _provider_view(
     credential_source = "user" if stored_key else "environment" if environment_key else "missing"
     masked = model_api_key_masked(stored_key or environment_key)
     default_base_url = PROVIDER_DEFAULTS[provider]["base_url"]
+    platform_base_url = getattr(settings, "chat_base_url", None)
+    if provider == "platform" and platform_base_url:
+        default_base_url = platform_base_url
     base_url = row["base_url"] if row is not None else default_base_url
     models = list(row["models"]) if row is not None else []
     active_model = row["active_model"] if row is not None else None

@@ -10,8 +10,6 @@ const nextConfig: NextConfig = {
   // 将小写本地配置映射为浏览器构建变量
   env: {
     next_public_api_origin: process.env.next_public_api_origin ?? "",
-    next_public_auth_mode: process.env.next_public_auth_mode ?? "",
-    next_public_allow_insecure_loopback: process.env.next_public_allow_insecure_loopback ?? "",
   },
 };
 export default nextConfig;

@@ -145,7 +145,7 @@ API 服务默认在本地 `http://127.0.0.1:8000` 提供服务。FastAPI 文档�
 
 ## Docker
 
-本地多服务配置位于 [infra/compose.yaml](infra/compose.yaml)。服务镜像由 Compose 使用 [infra/Dockerfile.python](infra/Dockerfile.python) 与 [apps/web/Dockerfile](apps/web/Dockerfile) 构建。对象存储由外部提供。
+本地多服务配置位于 [infra/compose.yaml](infra/compose.yaml)。后端镜像由 Compose 使用 [infra/Dockerfile](infra/Dockerfile) 构建，前端镜像使用 [apps/web/Dockerfile](apps/web/Dockerfile) 构建。对象存储由外部提供。
 
 ## License
 

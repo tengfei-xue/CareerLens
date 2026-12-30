@@ -14,7 +14,9 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 from PIL import Image, ImageDraw, ImageFont
+from redis import Redis as SyncRedis
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from cr_api.rate_limit import hashed_key
 
@@ -71,6 +73,48 @@ def auth_cookie_config(allow_insecure_loopback: bool) -> tuple[str, dict]:
     if allow_insecure_loopback:
         return LOCAL_SESSION_COOKIE, LOCAL_COOKIE_OPTIONS
     return SESSION_COOKIE, COOKIE_OPTIONS
+
+
+def is_trusted_origin(origin: str | None, request_url: str) -> bool:
+    """Accept loopback origins and the API's own origin; no fixed web_origin needed."""
+    if not origin:
+        return False
+    parsed = urlsplit(origin)
+    if parsed.username is not None or parsed.fragment or parsed.scheme not in {"http", "https"}:
+        return False
+    if (parsed.hostname or "").lower() in _LOOPBACK_HOSTS:
+        return True
+    request = urlsplit(request_url)
+    return parsed.netloc.lower() == request.netloc.lower()
+
+
+def request_cookie_config(scheme: str, hostname: str) -> tuple[str, dict]:
+    """Secure host-locked cookies over HTTPS; plain cookies only for loopback HTTP."""
+    if scheme == "https" or (hostname or "").lower() not in _LOOPBACK_HOSTS:
+        return SESSION_COOKIE, COOKIE_OPTIONS
+    return LOCAL_SESSION_COOKIE, LOCAL_COOKIE_OPTIONS
+
+
+def read_session_cookie(cookies) -> str:
+    return cookies.get(SESSION_COOKIE, "") or cookies.get(LOCAL_SESSION_COOKIE, "")
+
+
+def load_or_create_local_auth_secret(redis_url: str) -> bytes:
+    """Persist the auth signing secret in Redis so no .env entry is required."""
+    key = "cr:local-auth:secret"
+    try:
+        client = SyncRedis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2)
+        try:
+            value = client.get(key)
+            if value is None:
+                value = secrets.token_urlsafe(32).encode("ascii")
+                if not client.set(key, value, nx=True):
+                    value = client.get(key) or value
+            return value
+        finally:
+            client.close()
+    except RedisError:
+        return secrets.token_urlsafe(32).encode("ascii")
 
 
 class CaptchaStore(Protocol):

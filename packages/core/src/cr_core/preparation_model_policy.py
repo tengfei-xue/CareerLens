@@ -11,7 +11,7 @@ from cr_core.config import Settings
 from cr_core.model_provider_settings import active_model_provider
 from cr_core.research.model_planning import ConsentConfig, ModelQuota
 from cr_core.research.model_plans import ModelPlanError
-from cr_core.research.model_providers import active_route, route_for
+from cr_core.research.model_providers import active_route, route_for, route_for_provider
 from cr_core.research.preparation_adapter import ADAPTER_VERSION, preparation_artifact_hashes
 from cr_core.research.preparation_answer_adapter import ADAPTER_VERSION as ANSWER_ADAPTER_VERSION
 from cr_core.research.preparation_answer_adapter import answer_artifact_hashes
@@ -70,7 +70,8 @@ PREPARATION_MAX_REQUESTS = 1
 
 def _validate_policy(policy: PreparationModelPolicy, settings: Settings) -> None:
     active = active_route(settings.chat_provider)
-    if (policy.config.provider, policy.config.model) != (active.provider, active.model):
+    configured_model = settings.chat_model or active.model
+    if (policy.config.provider, policy.config.model) != (active.provider, configured_model):
         raise ValueError("policy_provider_retired")
     if policy.config.max_requests != PREPARATION_MAX_REQUESTS:
         raise ValueError("policy_requests_invalid")
@@ -88,7 +89,7 @@ def _validate_policy(policy: PreparationModelPolicy, settings: Settings) -> None
 
 
 def _bounded_policy(policy: PreparationModelPolicy) -> PreparationModelPolicy:
-    route = route_for(policy.config.provider, policy.config.model)
+    route = route_for_provider(policy.config.provider)
     if route is None or policy.config.max_tokens <= route.max_output_tokens:
         return policy
     config = policy.config.model_copy(

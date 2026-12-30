@@ -62,6 +62,13 @@ class WorkspaceContext:
 
 
 def require_application_role(connection) -> None:
+    """Assert the connection uses the restricted application login.
+
+    Every table enables FORCE ROW LEVEL SECURITY with policies granted to
+    ``cr_app``. A superuser (for example ``postgres``) bypasses row level
+    security entirely, so connecting as one would silently disable tenant
+    isolation. This guard fails fast instead of serving cross-tenant rows.
+    """
     valid = connection.execute(
         text("""
         SELECT current_user='cr_app' AND NOT rolsuper AND NOT rolbypassrls

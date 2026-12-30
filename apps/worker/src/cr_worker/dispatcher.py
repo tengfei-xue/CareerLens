@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import logging
-import os
 import signal
 import socket
 import threading
 import time
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
@@ -33,33 +32,6 @@ RECOVERY_SCAN_INTERVAL_SECONDS = 15
 RECOVERY_SCAN_LIMIT = 20
 TARGET_REFRESH_SECONDS = 1
 TARGET_LIMIT = 200
-
-
-def dispatcher_identity() -> WorkspaceContext:
-    try:
-        return WorkspaceContext(
-            UUID(os.environ["dispatcher_workspace_id"]),
-            UUID(os.environ["dispatcher_actor_id"]),
-        )
-    except (KeyError, ValueError):
-        raise RuntimeError("Dispatcher workspace and actor configuration is required") from None
-
-
-def dispatcher_identities() -> tuple[WorkspaceContext, ...]:
-    """Parse the server-owned owner targets used for dispatch and recovery."""
-    raw = os.getenv("dispatcher_targets", "").strip()
-    if not raw:
-        return (dispatcher_identity(),)
-    targets = []
-    try:
-        for value in raw.split(","):
-            workspace, actor = value.strip().split(":", 1)
-            targets.append(WorkspaceContext(UUID(workspace), UUID(actor)))
-    except (ValueError, TypeError):
-        raise RuntimeError("dispatcher_targets must contain workspace:actor pairs") from None
-    if not targets or len(set(targets)) != len(targets):
-        raise RuntimeError("dispatcher_targets must contain unique targets")
-    return tuple(targets)
 
 
 def discover_targets(engine, limit: int = TARGET_LIMIT) -> tuple[WorkspaceContext, ...]:
@@ -88,8 +60,6 @@ def run_dispatch_loop(
 ):
     if isinstance(identities, WorkspaceContext):
         identities = (identities,)
-    if not identities:
-        raise RuntimeError("At least one dispatcher target is required")
     configured_identities = tuple(identities)
     next_recovery_scan = {identity: 0.0 for identity in identities}
     next_reconciling_scan = {identity: 0.0 for identity in identities}
@@ -99,12 +69,14 @@ def run_dispatch_loop(
     while not stop_event.is_set():
         dispatched = False
         failed = False
+        refresh_failed = False
         now = time.monotonic()
         if refresh_targets is not None and now >= next_target_scan:
             next_target_scan = now + target_refresh_seconds
             try:
                 discovered = refresh_targets()
             except Exception:
+                refresh_failed = True
                 logger.exception("dispatch_target_discovery_failed")
             else:
                 # Discovered targets are the currently pending owners, not a
@@ -115,10 +87,18 @@ def run_dispatch_loop(
                     identities = merged
                     if target_index >= len(identities):
                         target_index = 0
-                    for item in identities:
-                        next_recovery_scan.setdefault(item, 0.0)
-                        next_reconciling_scan.setdefault(item, 0.0)
-                        next_learning_scan.setdefault(item, 0.0)
+                    next_recovery_scan = {
+                        item: next_recovery_scan.get(item, 0.0) for item in identities
+                    }
+                    next_reconciling_scan = {
+                        item: next_reconciling_scan.get(item, 0.0) for item in identities
+                    }
+                    next_learning_scan = {
+                        item: next_learning_scan.get(item, 0.0) for item in identities
+                    }
+        if not identities:
+            stop_event.wait(ERROR_RETRY_SECONDS if refresh_failed else poll_interval)
+            continue
         identity = identities[target_index]
         target_index = (target_index + 1) % len(identities)
         try:
@@ -187,7 +167,6 @@ def main() -> None:
     from cr_worker.app import app as celery_app
 
     settings = get_settings()
-    identities = dispatcher_identities()
     engine = create_db_engine(settings)
     stop_event = threading.Event()
 
@@ -230,7 +209,7 @@ def main() -> None:
     try:
         run_dispatch_loop(
             engine,
-            identities,
+            (),
             owner,
             send,
             stop_event,

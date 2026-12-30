@@ -63,7 +63,7 @@ services:
       timeout: 10s
       retries: 10
 
-  # 后台投递任务调度器（需要 .env 提供 dispatcher_targets，或 dispatcher_workspace_id/dispatcher_actor_id）
+  # 后台任务与异常恢复调度器（处理对象由数据库自动发现）
   dispatcher:
     <<: *python
     command: ["python", "-m", "cr_worker.dispatcher"]

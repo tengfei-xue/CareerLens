@@ -13,7 +13,12 @@ POLL_INTERVALS_MS = {
 }
 
 
-def task_lifecycle(status: str, *, retry_available: bool) -> dict[str, object]:
+def task_lifecycle(
+    status: str,
+    *,
+    retry_available: bool,
+    resume_available: bool,
+) -> dict[str, object]:
     """Return additive presentation and interaction capabilities for a task."""
     actions: list[str] = []
     requires_user_action = False
@@ -23,8 +28,10 @@ def task_lifecycle(status: str, *, retry_available: bool) -> dict[str, object]:
     elif status in {"queued", "running"}:
         actions.extend(("pause", "cancel"))
     elif status == "paused":
-        actions.extend(("resume", "cancel"))
-        requires_user_action = True
+        if resume_available:
+            actions.append("resume")
+            requires_user_action = True
+        actions.append("cancel")
     elif status == "retry_wait":
         actions.append("open_recovery")
         requires_user_action = True

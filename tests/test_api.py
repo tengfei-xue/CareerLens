@@ -1344,6 +1344,22 @@ def test_health_and_database_failure_contract(settings, caplog, monkeypatch):
         assert "503" in schema["paths"]["/health/ready"]["get"]["responses"]
 
 
+def test_readiness_rejects_unprepared_recovery_keys(settings, monkeypatch):
+    from cr_api import operations_routes
+    from cr_api.recovery_keys import LocalRecoveryKeys
+
+    monkeypatch.setattr(operations_routes, "database_health", lambda _: {"ok": True})
+    monkeypatch.setattr(
+        LocalRecoveryKeys,
+        "ensure_ready",
+        lambda self: (_ for _ in ()).throw(RuntimeError("synthetic key outage")),
+    )
+    with TestClient(create_app(settings)) as client:
+        response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "RECOVERY_KEY_NOT_READY"
+
+
 def test_research_routes_require_authenticated_identity(settings):
     with TestClient(create_app(settings)) as client:
         response = client.get(f"/v1/research-tasks/{uuid4()}", headers={"Host": "127.0.0.1:8000"})

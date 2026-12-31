@@ -19,6 +19,7 @@ def test_legacy_recovery_key_is_imported_once_and_survives_without_redis(tmp_pat
     store = LocalRecoveryKeys(object(), path, lambda: calls.append(True) or legacy)
     store._referenced_key_ids = lambda: frozenset({LEGACY_KEY_ID})
 
+    store.ensure_ready()
     first = store.active_key()
     rebuilt = LocalRecoveryKeys(
         object(), path, lambda: pytest.fail("existing keyring must not depend on Redis")
@@ -35,6 +36,17 @@ def test_legacy_recovery_key_is_imported_once_and_survives_without_redis(tmp_pat
     assert calls == [True]
     if os.name == "posix":
         assert path.stat().st_mode & 0o077 == 0
+
+
+def test_readiness_rejects_a_keyring_missing_an_account_key_identifier(tmp_path):
+    path = tmp_path / "recovery-keys.json"
+    store = LocalRecoveryKeys(object(), path, lambda: b"unexpected" * 4)
+    store._referenced_key_ids = lambda: frozenset()
+    store.ensure_ready()
+
+    store._referenced_key_ids = lambda: frozenset({LEGACY_KEY_ID})
+    with pytest.raises(RecoveryKeyUnavailable, match="key material is missing"):
+        store.ensure_ready()
 
 
 def test_missing_durable_key_is_never_silently_regenerated(tmp_path):

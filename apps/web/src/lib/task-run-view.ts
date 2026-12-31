@@ -7,11 +7,16 @@ import { failureLabel } from "./task-notice.ts";
 export type TaskView = "plan" | "running" | "paused" | "recovery" | "failed" | "completed";
 
 export function taskView(status: ResearchStatus | null, plan: ProfilePlan | ModelPlan | null): TaskView {
-  if (plan?.snapshot.plan.status === "pending_confirmation") return "plan";
   if (status?.status === "succeeded" || status?.status === "partial") return "completed";
   if (status?.status === "paused") return "paused";
   if (status?.status === "retry_wait") return "recovery";
   if (["failed", "cancelled", "reconciling"].includes(status?.status ?? "")) return "failed";
+  if (
+    status?.status === "waiting_user"
+    && plan?.task_id === status.id
+    && plan.run_id === status.current_run_id
+    && plan.snapshot.plan.status === "pending_confirmation"
+  ) return "plan";
   return "running";
 }
 

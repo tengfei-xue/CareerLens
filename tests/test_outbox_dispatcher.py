@@ -268,6 +268,205 @@ def test_dispatch_loop_drops_discovered_targets_that_no_longer_have_work(monkeyp
     }
 
 
+def test_dispatch_loop_recovers_after_discovery_page_failure(monkeypatch):
+    first = WorkspaceContext(uuid4(), uuid4())
+    second = WorkspaceContext(uuid4(), uuid4())
+    seen = []
+    waits = []
+    refreshes = 0
+
+    def refresh():
+        nonlocal refreshes
+        refreshes += 1
+        if refreshes == 2:
+            raise TimeoutError("synthetic next page timeout")
+        return (first,) if refreshes == 1 else (second,)
+
+    def dispatch(_engine, identity, _send, **_kwargs):
+        seen.append(identity)
+        return identity == first
+
+    class StopAfterTwoTargets:
+        def is_set(self):
+            return len(seen) >= 2
+
+        def wait(self, timeout):
+            waits.append(timeout)
+
+    monkeypatch.setattr(dispatcher, "dispatch_one", dispatch)
+    monkeypatch.setattr(dispatcher, "dispatch_one_discovery", lambda *a, **k: False)
+    monkeypatch.setattr(dispatcher, "close_abandoned_reconciling_tasks", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "classify_abandoned_started_operations", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "close_orphaned_initial_outbox", lambda *a, **k: 0)
+    dispatcher.run_dispatch_loop(
+        object(),
+        (),
+        "dispatcher",
+        lambda _: None,
+        StopAfterTwoTargets(),
+        refresh_targets=refresh,
+    )
+
+    assert seen == [first, second]
+    assert refreshes == 3
+    assert waits == [dispatcher.ERROR_RETRY_SECONDS]
+
+
+def test_dispatch_loop_recovers_after_initial_discovery_failure(monkeypatch):
+    target = WorkspaceContext(uuid4(), uuid4())
+    seen = []
+    waits = []
+    refreshes = 0
+
+    def refresh():
+        nonlocal refreshes
+        refreshes += 1
+        if refreshes == 1:
+            raise ConnectionError("synthetic initial page failure")
+        return (target,)
+
+    class StopAfterTarget:
+        def is_set(self):
+            return bool(seen)
+
+        def wait(self, timeout):
+            waits.append(timeout)
+
+    monkeypatch.setattr(
+        dispatcher,
+        "dispatch_one",
+        lambda _engine, identity, _send, **_kwargs: seen.append(identity) or True,
+    )
+    monkeypatch.setattr(dispatcher, "dispatch_one_discovery", lambda *a, **k: False)
+    monkeypatch.setattr(dispatcher, "close_abandoned_reconciling_tasks", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "classify_abandoned_started_operations", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "close_orphaned_initial_outbox", lambda *a, **k: 0)
+    dispatcher.run_dispatch_loop(
+        object(),
+        (),
+        "dispatcher",
+        lambda _: None,
+        StopAfterTarget(),
+        refresh_targets=refresh,
+    )
+
+    assert seen == [target]
+    assert refreshes == 2
+    assert waits == [dispatcher.ERROR_RETRY_SECONDS]
+
+
+def test_dispatch_loop_honors_stop_during_discovery_failure_backoff(monkeypatch):
+    refresh_calls = 0
+    waits = []
+
+    def refresh():
+        nonlocal refresh_calls
+        refresh_calls += 1
+        raise TimeoutError("synthetic persistent outage")
+
+    class StopDuringWait:
+        def __init__(self):
+            self.stopped = False
+
+        def is_set(self):
+            return self.stopped
+
+        def wait(self, timeout):
+            waits.append(timeout)
+            self.stopped = True
+
+    dispatcher.run_dispatch_loop(
+        object(),
+        (),
+        "dispatcher",
+        lambda _: None,
+        StopDuringWait(),
+        refresh_targets=refresh,
+    )
+
+    assert refresh_calls == 1
+    assert waits == [dispatcher.ERROR_RETRY_SECONDS]
+
+
+def test_dispatch_loop_does_not_wait_between_targets_in_one_page(monkeypatch):
+    targets = tuple(WorkspaceContext(uuid4(), uuid4()) for _ in range(620))
+    seen = []
+    waits = []
+
+    class StopAfterEntirePage:
+        def is_set(self):
+            return len(seen) >= len(targets)
+
+        def wait(self, timeout):
+            waits.append(timeout)
+
+    monkeypatch.setattr(
+        dispatcher,
+        "dispatch_one",
+        lambda _engine, identity, _send, **_kwargs: seen.append(identity) or False,
+    )
+    monkeypatch.setattr(dispatcher, "dispatch_one_discovery", lambda *a, **k: False)
+    monkeypatch.setattr(dispatcher, "close_abandoned_reconciling_tasks", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "classify_abandoned_started_operations", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "close_orphaned_initial_outbox", lambda *a, **k: 0)
+
+    dispatcher.run_dispatch_loop(
+        object(),
+        targets,
+        "dispatcher",
+        lambda _: None,
+        StopAfterEntirePage(),
+    )
+
+    assert seen == list(targets)
+    assert waits == []
+
+
+def test_scan_schedules_survive_cross_page_discovery(monkeypatch):
+    first = WorkspaceContext(uuid4(), uuid4())
+    second = WorkspaceContext(uuid4(), uuid4())
+    pages = iter(((first,), (second,), (first,)))
+    times = iter((100.0, 100.1, 100.2))
+    dispatched = []
+    recovery_scans = []
+    monkeypatch.setattr(dispatcher.time, "monotonic", lambda: next(times))
+    monkeypatch.setattr(
+        dispatcher,
+        "dispatch_one",
+        lambda _engine, identity, _send, **_kwargs: dispatched.append(identity) or True,
+    )
+    monkeypatch.setattr(
+        dispatcher,
+        "schedule_expired_research_deliveries",
+        lambda _engine, identity, **_kwargs: recovery_scans.append(identity) or 0,
+    )
+    monkeypatch.setattr(dispatcher, "dispatch_one_discovery", lambda *a, **k: False)
+    monkeypatch.setattr(dispatcher, "converge_expired_controlled_runs", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "close_abandoned_reconciling_tasks", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "classify_abandoned_started_operations", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "close_orphaned_initial_outbox", lambda *a, **k: 0)
+
+    class StopAfterThreeTargets:
+        def is_set(self):
+            return len(dispatched) >= 3
+
+        def wait(self, timeout):
+            pass
+
+    dispatcher.run_dispatch_loop(
+        object(),
+        (),
+        "dispatcher",
+        lambda _: None,
+        StopAfterThreeTargets(),
+        enable_recovery=True,
+        refresh_targets=lambda: next(pages),
+    )
+
+    assert dispatched == [first, second, first]
+    assert recovery_scans == [first, second]
+
+
 def test_job_discovery_scan_has_an_independent_cadence(monkeypatch):
     first = WorkspaceContext(uuid4(), uuid4())
     second = WorkspaceContext(uuid4(), uuid4())
@@ -425,12 +624,10 @@ def test_dispatch_loop_round_robins_and_recovers_each_target(monkeypatch):
 
     class Stop:
         def __init__(self):
-            self.checks = 0
             self.waits = []
 
         def is_set(self):
-            self.checks += 1
-            return self.checks > 3
+            return len(calls) >= 3
 
         def wait(self, seconds):
             self.waits.append(seconds)
@@ -452,7 +649,7 @@ def test_dispatch_loop_round_robins_and_recovers_each_target(monkeypatch):
     assert [identity for identity, _ in calls] == [first, second, first]
     assert {owner for _, owner in calls} == {"same-process"}
     assert [identity for identity, _ in scans] == [first, second]
-    assert stop.waits == [dispatcher.ERROR_RETRY_SECONDS, dispatcher.POLL_INTERVAL_SECONDS]
+    assert stop.waits == [dispatcher.ERROR_RETRY_SECONDS]
 
 
 def test_dispatcher_main_always_enables_delivery_recovery(monkeypatch):

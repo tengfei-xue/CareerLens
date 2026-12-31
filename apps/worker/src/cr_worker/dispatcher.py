@@ -68,60 +68,75 @@ def run_dispatch_loop(
     next_learning_scan = dict.fromkeys(identities, 0.0)
     next_discovery_scan = dict.fromkeys(identities, 0.0)
     target_index = 0
+    page_dispatched = False
+    page_failed = False
+
+    def wait(timeout):
+        stop_event.wait(timeout)
+        return stop_event.is_set()
+
     while not stop_event.is_set():
-        dispatched = False
-        failed = False
-        refresh_failed = False
-        now = time.monotonic()
         if refresh_targets is not None and (not identities or target_index >= len(identities)):
+            if identities and (not page_dispatched or page_failed):
+                if wait(ERROR_RETRY_SECONDS if page_failed else poll_interval):
+                    break
+            page_dispatched = False
+            page_failed = False
             try:
                 discovered = refresh_targets()
             except Exception:
-                refresh_failed = True
                 logger.exception("dispatch_target_discovery_failed")
+                identities = ()
+                target_index = 0
+                if wait(ERROR_RETRY_SECONDS):
+                    break
+                continue
             else:
                 # A page is processed to completion before the persistent
                 # database cursor advances again. Refreshing every tick used to
                 # discard most of each page and starve its later identities.
                 identities = tuple(dict.fromkeys(discovered)) or configured_identities
                 target_index = 0
-                next_recovery_scan = {
-                    item: next_recovery_scan.get(item, 0.0) for item in identities
-                }
-                next_reconciling_scan = {
-                    item: next_reconciling_scan.get(item, 0.0) for item in identities
-                }
-                next_learning_scan = {
-                    item: next_learning_scan.get(item, 0.0) for item in identities
-                }
-                next_discovery_scan = {
-                    item: next_discovery_scan.get(item, 0.0) for item in identities
-                }
+                for item in identities:
+                    next_recovery_scan.setdefault(item, 0.0)
+                    next_reconciling_scan.setdefault(item, 0.0)
+                    next_learning_scan.setdefault(item, 0.0)
+                    next_discovery_scan.setdefault(item, 0.0)
         elif refresh_targets is None and target_index >= len(identities):
+            if identities and (not page_dispatched or page_failed):
+                if wait(ERROR_RETRY_SECONDS if page_failed else poll_interval):
+                    break
             target_index = 0
+            page_dispatched = False
+            page_failed = False
         if not identities:
-            stop_event.wait(ERROR_RETRY_SECONDS if refresh_failed else poll_interval)
+            if wait(poll_interval):
+                break
             continue
         identity = identities[target_index]
         target_index += 1
+        now = time.monotonic()
 
         def attempt(name, operation, *, default=False):
-            nonlocal failed
+            nonlocal page_failed
             try:
                 return operation()
             except Exception:
-                failed = True
+                page_failed = True
                 logger.exception("outbox_dispatch_failed operation=%s", name)
                 return default
 
         if enable_recovery and now >= next_recovery_scan[identity]:
             next_recovery_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
-            attempt(
+            scheduled = attempt(
                 "expired_delivery",
                 lambda: schedule_expired_research_deliveries(
                     engine, identity, limit=RECOVERY_SCAN_LIMIT
                 ),
+                default=0,
             )
+            if scheduled:
+                page_dispatched = True
         if now >= next_reconciling_scan[identity]:
             next_reconciling_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
             settled_controls = attempt(
@@ -132,6 +147,7 @@ def run_dispatch_loop(
                 default=0,
             )
             if settled_controls:
+                page_dispatched = True
                 logger.info(
                     "research_controls_converged workspace=%s count=%s",
                     identity.workspace_id,
@@ -140,12 +156,15 @@ def run_dispatch_loop(
             # Older builds could fail a task before its STARTED operation was
             # classified, leaving a hold no worker can settle. Converge those
             # rows to UNKNOWN with the same restricted writer.
-            attempt(
+            classified = attempt(
                 "started_operation_classification",
                 lambda: classify_abandoned_started_operations(
                     engine, identity, limit=RECOVERY_SCAN_LIMIT
                 ),
+                default=0,
             )
+            if classified:
+                page_dispatched = True
             # A reconciling run whose model result is UNKNOWN and which has
             # no publication can never produce a report. This bounded terminal
             # transition does not depend on delivery replay.
@@ -157,6 +176,7 @@ def run_dispatch_loop(
                 default=0,
             )
             if closed:
+                page_dispatched = True
                 logger.info(
                     "reconciling_tasks_closed workspace=%s count=%s",
                     identity.workspace_id,
@@ -168,6 +188,7 @@ def run_dispatch_loop(
                 default=0,
             )
             if retired:
+                page_dispatched = True
                 logger.info(
                     "orphaned_initial_outbox_retired workspace=%s count=%s",
                     identity.workspace_id,
@@ -178,6 +199,8 @@ def run_dispatch_loop(
             lambda: dispatch_one(engine, identity, send, owner=owner),
             default=False,
         )
+        if dispatched:
+            page_dispatched = True
         if now >= next_discovery_scan[identity]:
             next_discovery_scan[identity] = now + DISCOVERY_SCAN_INTERVAL_SECONDS
             if attempt(
@@ -190,7 +213,7 @@ def run_dispatch_loop(
                 ),
                 default=False,
             ):
-                dispatched = True
+                page_dispatched = True
         if send_learning and now >= next_learning_scan[identity]:
             next_learning_scan[identity] = now + SCAN_INTERVAL.total_seconds()
             refreshed = attempt(
@@ -199,17 +222,20 @@ def run_dispatch_loop(
                 default=False,
             )
             if refreshed:
-                attempt(
+                delivered = attempt(
                     "learning_delivery",
-                    lambda: send_learning(
-                        {
-                            "workspace_id": str(identity.workspace_id),
-                            "actor_id": str(identity.actor_id),
-                        }
+                    lambda: (
+                        send_learning(
+                            {
+                                "workspace_id": str(identity.workspace_id),
+                                "actor_id": str(identity.actor_id),
+                            }
+                        )
+                        or True
                     ),
                 )
-        if not dispatched or failed:
-            stop_event.wait(ERROR_RETRY_SECONDS if failed else poll_interval)
+                if delivered:
+                    page_dispatched = True
 
 
 def main() -> None:

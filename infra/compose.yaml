@@ -67,6 +67,7 @@ services:
   dispatcher:
     <<: *python
     command: ["python", "-m", "cr_worker.dispatcher"]
+    restart: unless-stopped
     depends_on:
       migrate: {condition: service_completed_successfully}
 

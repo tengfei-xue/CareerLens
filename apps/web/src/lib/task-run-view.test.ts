@@ -37,7 +37,24 @@ test("missing draft or background context never claims a stale background", () =
   assert.equal(backgroundIsStale(null, null), false);
 });
 
-test("a pending plan stays pending even when its task was cancelled", () => {
-  const plan = { snapshot: { plan: { status: "pending_confirmation" } } } as Parameters<typeof taskView>[1];
-  assert.equal(taskView(status("cancelled"), plan), "plan");
+function pendingPlan(runId = "run", taskId = "task") {
+  return {
+    task_id: taskId,
+    run_id: runId,
+    snapshot: { plan: { status: "pending_confirmation" } },
+  } as Parameters<typeof taskView>[1];
+}
+
+test("latest task state outranks a stale pending plan", () => {
+  const plan = pendingPlan();
+  assert.equal(taskView(status("waiting_user"), plan), "plan");
+  assert.equal(taskView(status("running"), plan), "running");
+  assert.equal(taskView(status("succeeded"), plan), "completed");
+  assert.equal(taskView(status("failed"), plan), "failed");
+  assert.equal(taskView(status("cancelled"), plan), "failed");
+});
+
+test("pending plan must belong to the current task run", () => {
+  assert.equal(taskView(status("waiting_user"), pendingPlan("older-run")), "running");
+  assert.equal(taskView(status("waiting_user"), pendingPlan("run", "older-task")), "running");
 });

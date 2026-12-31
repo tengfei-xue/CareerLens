@@ -2038,6 +2038,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             error_response_model=ErrorResponse,
             identity_mode=identity_mode,
             operations_slots=operations_slots,
+            ensure_recovery_keys=recovery_keys.ensure_ready,
         )
     )
 

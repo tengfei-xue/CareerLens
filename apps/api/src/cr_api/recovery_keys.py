@@ -41,6 +41,9 @@ class StaticRecoveryKeys:
     def __init__(self, key: RecoveryKey):
         self._key = key
 
+    def ensure_ready(self) -> None:
+        return None
+
     def active_key(self) -> RecoveryKey:
         return self._key
 
@@ -73,6 +76,13 @@ class LocalRecoveryKeys:
             return keyring[key_id]
         except KeyError:
             raise RecoveryKeyUnavailable("Recovery key is not available") from None
+
+    def ensure_ready(self) -> None:
+        """Persist bootstrapped keys and verify every identifier used by accounts."""
+        keyring, _ = self._load()
+        referenced = self._referenced_key_ids()
+        if not referenced.issubset(keyring):
+            raise RecoveryKeyUnavailable("Persistent recovery key material is missing")
 
     def _load(self) -> tuple[dict[str, RecoveryKey], str]:
         document = self._read()

@@ -11,7 +11,11 @@ def test_task_status_contract_matches_shared_fixture():
         )
     )
     for case in cases:
-        actual = task_lifecycle(case["status"], retry_available=case["retry_available"])
+        actual = task_lifecycle(
+            case["status"],
+            retry_available=case["retry_available"],
+            resume_available=case.get("resume_available", True),
+        )
         expected = {
             key: case[key]
             for key in (

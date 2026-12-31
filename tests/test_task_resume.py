@@ -124,7 +124,7 @@ def test_resume_reuses_run_and_fences_old_delivery_once(
 
 
 @pytest.mark.integration
-def test_versioned_resume_rejects_unpaused_and_model_tasks_without_mutation(db):
+def test_versioned_resume_rejects_unpaused_and_accepts_paused_model_task(db):
     from test_model_graph_adapter import confirmed_run
 
     task = create_task(db.app, db.a.context, "synthetic unpaused")
@@ -136,6 +136,9 @@ def test_versioned_resume_rejects_unpaused_and_model_tasks_without_mutation(db):
     request_pause(db.app, db.a.context, model.task_id)
     mark_run_finished(db.app, db.a.context, model.lease, "paused")
     before = get_task(db.app, db.a.context, model.task_id)
-    with pytest.raises(ResearchTaskError, match="model_recovery_required"):
-        resume_task(db.app, db.a.context, model.task_id, expected_version=before["version"])
-    assert get_task(db.app, db.a.context, model.task_id) == before
+    assert "resume" in before["available_actions"]
+    resume_task(db.app, db.a.context, model.task_id, expected_version=before["version"])
+    after = get_task(db.app, db.a.context, model.task_id)
+    assert after["status"] == after["run_status"] == "queued"
+    assert after["version"] == before["version"] + 1
+    assert "resume" not in after["available_actions"]

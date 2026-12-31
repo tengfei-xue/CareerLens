@@ -328,7 +328,11 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                           AND e.payload=jsonb_build_object('event_id',o.id,'delivery_no',o.delivery_no))) AS recovery_last_attempt_at,
                    EXISTS (SELECT 1 FROM research_outbox_events o
                           WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
-                            AND o.event_type='research.run.delivery' AND o.published_at IS NULL) AS recovery_pending
+                            AND o.event_type='research.run.delivery' AND o.published_at IS NULL) AS recovery_pending,
+                   EXISTS (SELECT 1 FROM tool_operations operation
+                           WHERE operation.workspace_id=t.workspace_id
+                             AND operation.run_id=r.id
+                             AND operation.status IN ('STARTED','UNKNOWN')) AS resume_operation_blocked
             FROM research_tasks t LEFT JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task
@@ -369,6 +373,7 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
             "recovery_attempts",
             "recovery_last_attempt_at",
             "recovery_pending",
+            "resume_operation_blocked",
         }
     }
     attempts = row["recovery_attempts"]
@@ -422,7 +427,20 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
         and row["retry_count"] < MAX_MANUAL_RETRIES
         and _confirmed_profile_plan(row["retry_input_snapshot"])
     )
-    result.update(task_lifecycle(row["status"], retry_available=result["retry_available"]))
+    resume_available = bool(
+        row["status"] == "paused"
+        and row["current_run_id"] is not None
+        and not row["retry_answers_pending"]
+        and not row["resume_operation_blocked"]
+        and _resume_plan_ready(row["retry_input_snapshot"])
+    )
+    result.update(
+        task_lifecycle(
+            row["status"],
+            retry_available=result["retry_available"],
+            resume_available=resume_available,
+        )
+    )
     result["failure"] = task_failure_contract(row["status"], row["error_code"])
     return result
 
@@ -731,6 +749,16 @@ def _confirmed_profile_plan(snapshot: dict) -> bool:
         return execution_plan(snapshot) is not None
     except ValueError:
         return False
+
+
+def _resume_plan_ready(snapshot: dict) -> bool:
+    if snapshot.get("schema_version") == "profile-plan-v2":
+        return snapshot.get("plan", {}).get("status") == "confirmed"
+    try:
+        execution_plan(snapshot)
+    except ValueError:
+        return False
+    return True
 
 
 def _guard_profile_owner(session, identity, task_id, *, expected_version: int | None = None):
@@ -1196,16 +1224,8 @@ def resume_task(
         current = _guard_profile_owner(
             session, identity, task_id, expected_version=expected_version
         )
-        if expected_version is not None:
-            if (
-                current.input_snapshot.get("schema_version") == "profile-plan-v2"
-                or current.graph_version != "research-v1"
-                or current.task_model
-                or current.run_model
-            ):
-                raise ResearchTaskError("model_recovery_required")
-            if current.status != "paused":
-                raise ResearchTaskError("task_not_resumable")
+        if expected_version is not None and current.status != "paused":
+            raise ResearchTaskError("task_not_resumable")
         row = session.execute(
             text("""
             SELECT t.current_run_id,t.owner_id,r.input_snapshot,t.model_ledger_required task_model,

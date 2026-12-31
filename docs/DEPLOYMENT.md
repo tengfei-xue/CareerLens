@@ -50,7 +50,7 @@ Compose 只构建并启动 API、Dispatcher、两个 Worker 和 Web。部署环�
   并原子替换文件，最后把 `active_key_id` 指向新条目。旧条目必须一直保留到所有仍
   引用它的账号完成恢复码更新。不要在轮换时重置所有用户恢复码。
 - `legacy-redis-v1` 仅用于从旧部署兼容导入历史密钥；新账号仅使用
-  `recovery-v1`。升级前仍须保留旧 Redis 中的 `cr:local-auth-recovery-secret`，
+  `recovery-v1`。升级前仍须保留旧 Redis 中的 `cr:local-auth:secret`，
   直到密钥环已经生成并完成备份。
 
 BYOK 主密钥文件使用相同共享卷要求，但它与恢复密钥用途不同，不能互相替代。
@@ -64,9 +64,14 @@ BYOK 主密钥文件使用相同共享卷要求，但它与恢复密钥用途不
 2. 运行 `python scripts/bootstrap_database.py`。它使用管理连接执行 Alembic，
    创建应用角色并核对应用连接权限；应用服务继续使用受限账号。
 3. 只有迁移成功后才启动 API 和 Worker。
-4. 检查 `/health/ready` 返回 200。版本不一致时 API 必须保持 503，不能绕过检查。
+4. 迁移成功后先启动 API，检查 `/health/ready` 返回 200。该检查会导入仍被历史账号
+   引用的旧 Redis 恢复密钥、核对密钥环覆盖全部账号密钥标识并完成持久化。若返回
+   `DATABASE_NOT_READY` 或 `RECOVERY_KEY_NOT_READY`，不得开始接收业务流量，也不得
+   清理或重建旧 Redis。
+5. 备份新生成的密钥环后，才可移除旧 Redis 中的 `cr:local-auth:secret`。版本不一致
+   或恢复密钥尚未持久化时 API 必须保持 503，不能绕过检查。
 
-从旧版本升级与空库初始化都必须走同一迁移链。已验证路径包括 `0111 → 0114`
+从旧版本升级与空库初始化都必须走同一迁移链。已验证路径包括 `0111 → 0115`
 以及全量空库迁移；后续新增迁移必须同时补充两条路径的测试。
 
 ## 后台服务

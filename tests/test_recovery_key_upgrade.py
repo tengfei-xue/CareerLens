@@ -4,6 +4,7 @@ import os
 from uuid import uuid4
 
 import pytest
+from cr_api.recovery_keys import LEGACY_KEY_ID, LocalRecoveryKeys
 from cr_core.database import BASELINE_REVISION, database_health
 from cr_core.local_auth import read_local_auth
 from sqlalchemy import create_engine, text
@@ -14,7 +15,7 @@ from test_database import migration
 pytestmark = pytest.mark.integration
 
 
-def test_0111_accounts_keep_legacy_recovery_key_after_forward_upgrade(db):
+def test_0111_accounts_keep_legacy_recovery_key_after_forward_upgrade(db, tmp_path):
     admin_url = make_url(os.environ["db_test_admin_url"]).set(drivername="postgresql+psycopg")
     database = "cr_recovery_upgrade_" + uuid4().hex[:12]
     admin = create_engine(admin_url, isolation_level="AUTOCOMMIT", hide_parameters=True)
@@ -87,6 +88,15 @@ def test_0111_accounts_keep_legacy_recovery_key_after_forward_upgrade(db):
                 == 1
             )
             assert connection.scalar(text("SELECT cr_model_consent_ready()")) is True
+        legacy = b"synthetic-legacy-recovery-key-0001"
+        keyring = LocalRecoveryKeys(app, tmp_path / "recovery-keys.json", lambda: legacy)
+        keyring.ensure_ready()
+        restarted = LocalRecoveryKeys(
+            app,
+            tmp_path / "recovery-keys.json",
+            lambda: pytest.fail("persisted legacy key must survive Redis loss"),
+        )
+        assert restarted.key(LEGACY_KEY_ID).secret == legacy
         assert read_local_auth(app, "legacyuser").recovery_key_id == "legacy-redis-v1"
         assert database_health(app)["migration"] == BASELINE_REVISION
     finally:

@@ -48,6 +48,15 @@
     "poll_after_ms": 15000
   },
   {
+    "status": "paused",
+    "retry_available": false,
+    "resume_available": false,
+    "is_terminal": false,
+    "requires_user_action": false,
+    "available_actions": ["cancel"],
+    "poll_after_ms": 15000
+  },
+  {
     "status": "succeeded",
     "retry_available": false,
     "is_terminal": true,

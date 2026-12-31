@@ -1680,6 +1680,85 @@ def test_activation_tombstone_deadlock_is_rolled_back_and_surfaced(db, isolation
         participants.dispose()
 
 
+def test_dispatcher_retires_terminal_orphaned_initial_outbox(db):
+    from cr_core.research.tasks import create_task
+    from cr_worker.dispatcher import discover_targets, run_dispatch_loop
+
+    workspace, actor = UUID(int=1), UUID(int=2)
+    identity = WorkspaceContext(workspace, actor)
+    with db.owner.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users(id,issuer,external_subject) "
+                "VALUES (:actor,'synthetic','orphan-dispatcher-user')"
+            ),
+            {"actor": actor},
+        )
+        conn.execute(
+            text("INSERT INTO workspaces(id,name) VALUES (:workspace,'orphan dispatcher')"),
+            {"workspace": workspace},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO memberships(id,workspace_id,user_id,role) "
+                "VALUES (:id,:workspace,:actor,'owner')"
+            ),
+            {"id": uuid4(), "workspace": workspace, "actor": actor},
+        )
+        conn.execute(
+            text(
+                "UPDATE dispatcher_work_cursor SET workspace_id=NULL,actor_id=NULL WHERE singleton"
+            )
+        )
+    task = create_task(db.app, identity, "synthetic terminal orphan")
+    with db.owner.begin() as conn:
+        conn.execute(
+            text("UPDATE research_tasks SET status='failed' WHERE id=:task"),
+            {"task": task.task_id},
+        )
+        conn.execute(
+            text("UPDATE research_runs SET status='failed' WHERE id=:run"),
+            {"run": task.run_id},
+        )
+
+    assert discover_targets(db.app, limit=1) == (identity,)
+
+    class StopAfterRetirement:
+        def is_set(self):
+            with db.owner.connect() as conn:
+                return bool(
+                    conn.scalar(
+                        text(
+                            "SELECT published_at IS NOT NULL FROM research_outbox_events "
+                            "WHERE run_id=:run"
+                        ),
+                        {"run": task.run_id},
+                    )
+                )
+
+        def wait(self, timeout):
+            pytest.fail(f"orphan cleanup did not complete during dispatch: {timeout}")
+
+    run_dispatch_loop(
+        db.app,
+        (),
+        "synthetic-dispatcher",
+        lambda _: None,
+        StopAfterRetirement(),
+        enable_recovery=True,
+        refresh_targets=lambda: discover_targets(db.app, limit=1),
+    )
+
+    with db.owner.connect() as conn:
+        assert (
+            conn.scalar(
+                text("SELECT published_at FROM research_outbox_events WHERE run_id=:run"),
+                {"run": task.run_id},
+            )
+            is not None
+        )
+
+
 def test_dispatch_cursor_pages_cover_more_than_six_hundred_targets(db):
     from cr_core.research.tasks import create_task
     from cr_worker.dispatcher import discover_targets

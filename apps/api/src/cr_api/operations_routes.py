@@ -66,6 +66,7 @@ def create_operations_router(
     error_response_model: type[BaseModel],
     identity_mode: str,
     operations_slots: asyncio.Semaphore,
+    ensure_recovery_keys: Callable[[], None] | None = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -179,6 +180,17 @@ def create_operations_router(
         except Exception:
             logger.warning("database_not_ready request_id=%s", request.state.request_id)
             return error(request, 503, "DATABASE_NOT_READY", "Database or migration unavailable")
+        if ensure_recovery_keys is not None:
+            try:
+                await run_in_threadpool(ensure_recovery_keys)
+            except Exception:
+                logger.warning("recovery_keys_not_ready request_id=%s", request.state.request_id)
+                return error(
+                    request,
+                    503,
+                    "RECOVERY_KEY_NOT_READY",
+                    "Persistent account recovery keys are unavailable",
+                )
         return Health(status="ready")
 
     return router

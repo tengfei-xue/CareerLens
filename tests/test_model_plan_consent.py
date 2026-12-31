@@ -984,7 +984,9 @@ def test_confirmed_v2_control_owner_guard_and_resume(db):
     request_pause(db.app, db.a.context, task_id)
     assert get_model_plan(db.app, db.a.context, task_id)["task_status"] == "paused"
     resume_task(db.app, db.a.context, task_id)
-    lease = claim_run(db.app, db.a.context, UUID(draft["run_id"]), "synthetic")
+    lease = claim_run(
+        db.app, db.a.context, UUID(draft["run_id"]), "synthetic", expected_delivery_no=1
+    )
     mark_run_finished(db.app, db.a.context, lease, "failed", "synthetic_stop")
 
 

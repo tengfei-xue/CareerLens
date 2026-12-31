@@ -407,7 +407,13 @@ def test_v2_control_between_finish_and_publish_keeps_succeeded_result(db, contro
         return
 
     resume_task(db.app, db.a.context, run.task_id)
-    resumed = claim_run(db.app, db.a.context, run.run_id, "v2-adapter-worker")
+    resumed = claim_run(
+        db.app,
+        db.a.context,
+        run.run_id,
+        "v2-adapter-worker",
+        expected_delivery_no=1,
+    )
     retry = StaticTransport("unreachable")
     recovered = asyncio.run(run_v2_once(db.app, db.a.context, resumed, retry))
     assert recovered.status == "succeeded"

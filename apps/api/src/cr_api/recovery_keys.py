@@ -95,7 +95,7 @@ class LocalRecoveryKeys:
         try:
             with self._engine.connect() as connection:
                 rows = connection.execute(
-                    text("SELECT key_id FROM public.local_auth_recovery_key_usage")
+                    text("SELECT DISTINCT recovery_key_id FROM public.local_auth_credentials")
                 ).scalars()
                 return frozenset(str(row) for row in rows)
         except Exception as exc:

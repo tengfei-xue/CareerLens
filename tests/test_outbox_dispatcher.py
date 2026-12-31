@@ -234,6 +234,13 @@ def test_dispatch_loop_drops_discovered_targets_that_no_longer_have_work(monkeyp
         seen.append((refreshes, identity))
         return False
 
+    clock = [100.0]
+
+    def tick():
+        clock[0] += 6.0
+        return clock[0]
+
+    monkeypatch.setattr(dispatcher.time, "monotonic", tick)
     monkeypatch.setattr(dispatcher, "dispatch_one", lambda *a, **k: False)
     monkeypatch.setattr(
         dispatcher,
@@ -690,3 +697,70 @@ def test_job_discovery_has_its_own_celery_queue():
 
     assert TASK_ROUTES["cr.jobs.discover"] == {"queue": JOB_DISCOVERY_QUEUE}
     assert JOB_DISCOVERY_QUEUE == "cr-job-discovery"
+
+
+def test_target_cache_prunes_only_stale_unprotected_entries():
+    stale = WorkspaceContext(uuid4(), uuid4())
+    fresh = WorkspaceContext(uuid4(), uuid4())
+    current = WorkspaceContext(uuid4(), uuid4())
+    protected = WorkspaceContext(uuid4(), uuid4())
+    last_seen = {stale: 0.0, fresh: 3900.0, current: 0.0, protected: 0.0}
+    caches = [{stale: 1, fresh: 2, current: 3, protected: 4} for _ in range(4)]
+
+    removed = dispatcher._prune_target_caches(
+        last_seen,
+        {current},
+        {protected},
+        caches,
+        now=4000.0,
+        ttl=3600.0,
+    )
+
+    assert removed == 1
+    assert set(last_seen) == {fresh, current, protected}
+    assert all(set(cache) == {fresh, current, protected} for cache in caches)
+
+
+def test_dispatch_loop_throttles_target_cache_pruning(monkeypatch):
+    targets = [WorkspaceContext(uuid4(), uuid4()) for _ in range(3)]
+    pages = iter(((target,) for target in targets))
+    clock = iter((300.0, 301.0, 302.0))
+    pruned = []
+    monkeypatch.setattr(dispatcher.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(
+        dispatcher,
+        "_prune_target_caches",
+        lambda *args, **kwargs: pruned.append(kwargs["now"]) or 0,
+    )
+    monkeypatch.setattr(dispatcher, "dispatch_one_discovery", lambda *args, **kwargs: False)
+    monkeypatch.setattr(dispatcher, "schedule_expired_research_deliveries", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "close_abandoned_reconciling_tasks", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "classify_abandoned_started_operations", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "close_orphaned_initial_outbox", lambda *a, **k: 0)
+
+    class StopAfterThree:
+        def __init__(self):
+            self.count = 0
+
+        def is_set(self):
+            return len(pruned) >= 1 and self.count >= 3
+
+        def wait(self, timeout):
+            pass
+
+    stop = StopAfterThree()
+
+    def count_dispatch(*args, **kwargs):
+        stop.count += 1
+        return True
+
+    monkeypatch.setattr(dispatcher, "dispatch_one", count_dispatch)
+    dispatcher.run_dispatch_loop(
+        object(),
+        (),
+        "dispatcher",
+        lambda _: None,
+        stop,
+        refresh_targets=lambda: next(pages),
+    )
+    assert pruned == [300.0]

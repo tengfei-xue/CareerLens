@@ -1,14 +1,20 @@
 """Historical 0111 accounts retain their legacy recovery-key identifier."""
 
+import json
 import os
 from uuid import uuid4
 
 import pytest
-from cr_api.recovery_keys import LEGACY_KEY_ID, LocalRecoveryKeys
+from cr_api.recovery_keys import (
+    LEGACY_KEY_ID,
+    RECOVERY_KEY_ID,
+    LocalRecoveryKeys,
+)
 from cr_core.database import BASELINE_REVISION, database_health
 from cr_core.local_auth import read_local_auth
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError
 from test_database import db as db
 from test_database import migration
 
@@ -89,15 +95,60 @@ def test_0111_accounts_keep_legacy_recovery_key_after_forward_upgrade(db, tmp_pa
             )
             assert connection.scalar(text("SELECT cr_model_consent_ready()")) is True
         legacy = b"synthetic-legacy-recovery-key-0001"
-        keyring = LocalRecoveryKeys(app, tmp_path / "recovery-keys.json", lambda: legacy)
+        path = tmp_path / "recovery-keys.json"
+        keyring = LocalRecoveryKeys(app, path, lambda: legacy)
         keyring.ensure_ready()
         restarted = LocalRecoveryKeys(
             app,
-            tmp_path / "recovery-keys.json",
+            path,
             lambda: pytest.fail("persisted legacy key must survive Redis loss"),
         )
         assert restarted.key(LEGACY_KEY_ID).secret == legacy
         assert read_local_auth(app, "legacyuser").recovery_key_id == "legacy-redis-v1"
+        assert keyring._referenced_key_ids() == frozenset({"legacy-redis-v1"})
+        with owner.connect() as connection:
+            assert (
+                connection.scalar(
+                    text(
+                        "SELECT count(*) FROM local_auth_recovery_key_usage "
+                        "WHERE key_id='legacy-redis-v1'"
+                    )
+                )
+                == 1
+            )
+        with pytest.raises(DBAPIError) as caught:
+            with app.connect() as connection:
+                connection.execute(text("SELECT recovery_code_hash FROM local_auth_credentials"))
+        assert caught.value.orig.sqlstate == "42501"
+
+        with owner.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE local_auth_credentials SET recovery_key_id=:key "
+                    "WHERE username='legacyuser'"
+                ),
+                {"key": RECOVERY_KEY_ID},
+            )
+        assert keyring._referenced_key_ids() == frozenset({RECOVERY_KEY_ID})
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["keys"].pop(LEGACY_KEY_ID)
+        path.write_text(
+            json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
+        rotated = LocalRecoveryKeys(
+            app,
+            path,
+            lambda: pytest.fail("rotated keyring must not require Redis"),
+        )
+        rotated.ensure_ready()
+        assert rotated.active_key().key_id == RECOVERY_KEY_ID
+
+        with owner.begin() as connection:
+            connection.execute(
+                text("DELETE FROM local_auth_credentials WHERE username='legacyuser'")
+            )
+        assert rotated._referenced_key_ids() == frozenset()
         assert database_health(app)["migration"] == BASELINE_REVISION
     finally:
         app.dispose()

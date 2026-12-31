@@ -449,21 +449,43 @@ def test_application_readiness_accepts_migrated_database(db, tmp_path):
     assert response.json() == {"status": "ready", "service": "cr-api"}
 
 
-def test_application_process_becomes_ready_with_migrated_database(db, tmp_path):
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        port = listener.getsockname()[1]
+def _probe_health(port, path):
+    try:
+        with urlopen(f"http://127.0.0.1:{port}{path}", timeout=2) as response:
+            return response.status, response.read().decode("utf-8")
+    except HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8", errors="replace")
+    except (URLError, TimeoutError, OSError) as exc:
+        return None, str(exc)
+
+
+def _await_health(process, port, path, deadline):
+    last = "no request"
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise AssertionError(f"API exited with code {process.returncode} before {path}")
+        status, body = _probe_health(port, path)
+        if status == 200:
+            return body
+        last = f"HTTP {status}: {body[:200]}" if status is not None else body
+        time.sleep(0.1)
+    raise AssertionError(f"{path} did not become ready: {last}")
+
+
+def _start_api_process(db, directory, port):
+    log_path = directory / "uvicorn.log"
     environment = os.environ.copy()
     environment.update(
         {
             "database_url": db.app.url.render_as_string(hide_password=False),
             "redis_url": os.getenv("CR_REDIS_URL", "redis://127.0.0.1:1"),
-            "recovery_key_file": str(tmp_path / "recovery-keys.json"),
+            "recovery_key_file": str(directory / "recovery-keys.json"),
             "minio_endpoint": "http://127.0.0.1:1",
             "minio_access_key": "synthetic",
             "minio_secret_key": "synthetic",
         }
     )
+    log = log_path.open("wb")
     process = subprocess.Popen(
         [
             sys.executable,
@@ -479,36 +501,14 @@ def test_application_process_becomes_ready_with_migrated_database(db, tmp_path):
             "warning",
         ],
         env=environment,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stdout=log,
+        stderr=subprocess.STDOUT,
     )
+    return process, log, log_path
+
+
+def _stop_api_process(process, log):
     try:
-        deadline = time.monotonic() + 30
-        last_error = None
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                break
-            try:
-                with urlopen(f"http://127.0.0.1:{port}/health/ready", timeout=1) as response:
-                    assert response.status == 200
-                    assert response.headers["Content-Type"].startswith("application/json")
-                    assert (
-                        response.read().decode("utf-8") == '{"status":"ready","service":"cr-api"}'
-                    )
-                    break
-            except (HTTPError, URLError, TimeoutError) as exc:
-                last_error = exc
-                time.sleep(0.2)
-        else:
-            pytest.fail(f"API process did not become ready: {last_error}")
-        if process.poll() is not None:
-            stdout, stderr = process.communicate(timeout=5)
-            pytest.fail(
-                "API process exited before readiness "
-                f"({process.returncode}): {stdout.decode(errors='replace')} "
-                f"{stderr.decode(errors='replace')}"
-            )
-    finally:
         if process.poll() is None:
             process.terminate()
             try:
@@ -516,10 +516,42 @@ def test_application_process_becomes_ready_with_migrated_database(db, tmp_path):
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=5)
-        if process.stdout is not None:
-            process.stdout.close()
-        if process.stderr is not None:
-            process.stderr.close()
+    finally:
+        log.close()
+
+
+def test_application_process_becomes_ready_with_migrated_database(db, tmp_path):
+    password = db.app.url.password or ""
+    for attempt in range(3):
+        directory = tmp_path / f"cold-start-{attempt}"
+        directory.mkdir()
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        started = time.monotonic()
+        process, log, log_path = _start_api_process(db, directory, port)
+        failure = None
+        phases = []
+        try:
+            live = _await_health(process, port, "/health/live", started + 30)
+            phases.append(f"live={time.monotonic() - started:.2f}s")
+            assert live == '{"status":"ok","service":"cr-api"}'
+            ready = _await_health(process, port, "/health/ready", started + 30)
+            phases.append(f"ready={time.monotonic() - started:.2f}s")
+            assert ready == '{"status":"ready","service":"cr-api"}'
+        except AssertionError as exc:
+            failure = exc
+        finally:
+            _stop_api_process(process, log)
+        if failure is not None:
+            tail = log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
+            if password:
+                tail = tail.replace(password, "***")
+            pytest.fail(
+                f"cold start {attempt + 1} failed after "
+                f"{time.monotonic() - started:.2f}s ({', '.join(phases) or 'no phase'}): "
+                f"{failure}\nuvicorn log:\n{tail}"
+            )
 
 
 def test_dispatch_targets_include_pending_workspace(db):

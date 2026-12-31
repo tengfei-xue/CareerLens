@@ -3,6 +3,7 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -107,7 +108,6 @@ def test_stopped_run_cannot_use_paused_to_resume_and_claim_old_message(db, clear
         assert len(resume_rows(db, run)) == 1
     assert caught.value.orig.sqlstate == "42501"
     assert (state(db, run), preserved(db, run)) == before
-    assert len(resume_rows(db, run)) == 1
     assert resume(db, run, uuid4().hex)["resume_no"] == 1
     with pytest.raises(FencedRunError):
         claim_run(db.app, db.a.context, run.run_id, "old-message-after-authorized-resume")
@@ -158,8 +158,22 @@ def test_normal_v2_paused_run_still_resumes_without_key(db):
     run, _, _ = succeeded_unpublished_run(db)
     mark_run_finished(db.app, db.a.context, run.lease, "paused", "task_paused")
     resume_task(db.app, db.a.context, run.task_id)
-    assert claim_run(db.app, db.a.context, run.run_id, "normal-paused").run_id == run.run_id
-    assert len(resume_rows(db, run)) == 1
+    assert (
+        claim_run(db.app, db.a.context, run.run_id, "normal-paused", expected_delivery_no=1).run_id
+        == run.run_id
+    )
+    with db.owner.connect() as connection:
+        events = connection.execute(
+            text(
+                "SELECT event_type,resume_no,delivery_no FROM research_outbox_events "
+                "WHERE run_id=:run ORDER BY created_at,id"
+            ),
+            {"run": run.run_id},
+        ).all()
+    assert [tuple(event) for event in events] == [
+        ("research.run", 0, 0),
+        ("research.run.delivery", 0, 1),
+    ]
     assert state(db, run)[1]["resume_no"] == 0
 
 
@@ -866,6 +880,86 @@ def test_lost_confirmed_message_is_redispatched_after_timeout(db, monkeypatch):
         assert claim_outbox(db.app, db.a.context, "recovery-dispatcher") is None
 
 
+def test_redispatched_model_message_keeps_first_publish_and_backs_off(db, monkeypatch):
+    run = confirmed_run(db)
+    queued_unleased_confirmed_run(db, run)
+    first = initial_event(db, run)
+    monkeypatch.setattr("cr_core.research.outbox.LOST_MODEL_MESSAGE_AFTER_SECONDS", 0)
+    sent = []
+
+    with isolated_pending_outbox(db, run):
+        assert dispatch_one(db.app, db.a.context, sent.append, owner="recovery-dispatcher")
+        assert len(sent) == 1
+        with db.owner.connect() as connection:
+            after_first = (
+                connection.execute(
+                    text(
+                        "SELECT published_at,next_attempt_at,attempts "
+                        "FROM research_outbox_events WHERE id=:id"
+                    ),
+                    {"id": first.id},
+                )
+                .mappings()
+                .one()
+            )
+        assert after_first["published_at"] == first["published_at"]
+        assert after_first["attempts"] == 2
+        assert after_first["next_attempt_at"] > after_first["published_at"]
+
+        assert not dispatch_one(
+            db.app, db.a.context, sent.append, owner="immediate-recovery-dispatcher"
+        )
+        assert len(sent) == 1
+
+        with db.owner.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE research_outbox_events "
+                    "SET next_attempt_at=now()-interval '1 second' WHERE id=:id"
+                ),
+                {"id": first.id},
+            )
+        assert dispatch_one(db.app, db.a.context, sent.append, owner="second-recovery-dispatcher")
+        assert len(sent) == 2
+        with db.owner.connect() as connection:
+            second = (
+                connection.execute(
+                    text("SELECT next_attempt_at FROM research_outbox_events WHERE id=:id"),
+                    {"id": first.id},
+                )
+                .mappings()
+                .one()
+            )
+        assert second["next_attempt_at"] > after_first["next_attempt_at"] + timedelta(seconds=60)
+
+
+def test_concurrent_redispatchers_send_the_model_message_once(db, monkeypatch):
+    run = confirmed_run(db)
+    queued_unleased_confirmed_run(db, run)
+    monkeypatch.setattr("cr_core.research.outbox.LOST_MODEL_MESSAGE_AFTER_SECONDS", 0)
+    sent = []
+    engines = [
+        create_engine(db.app.url, hide_parameters=True, pool_size=1, max_overflow=0)
+        for _ in range(2)
+    ]
+
+    def dispatch(args):
+        engine, owner = args
+        return dispatch_one(engine, db.a.context, sent.append, owner=owner)
+
+    try:
+        with isolated_pending_outbox(db, run):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(
+                    pool.map(dispatch, [(engines[0], "recovery-one"), (engines[1], "recovery-two")])
+                )
+    finally:
+        for engine in engines:
+            engine.dispose()
+    assert sorted(results) == [False, True]
+    assert len(sent) == 1
+
+
 def test_leased_confirmed_run_is_not_redispatched(db, monkeypatch):
     run = confirmed_run(db)
     queued_unleased_confirmed_run(db, run)
@@ -908,14 +1002,14 @@ def isolated_pending_outbox(db, run):
         rows = conn.execute(
             text(
                 "SELECT id,next_attempt_at FROM research_outbox_events "
-                "WHERE published_at IS NULL AND run_id<>:run FOR UPDATE"
+                "WHERE run_id<>:run FOR UPDATE"
             ),
             {"run": run.run_id},
         ).all()
         conn.execute(
             text(
                 "UPDATE research_outbox_events SET next_attempt_at=now()+interval '1 day' "
-                "WHERE published_at IS NULL AND run_id<>:run"
+                "WHERE run_id<>:run"
             ),
             {"run": run.run_id},
         )
@@ -925,10 +1019,7 @@ def isolated_pending_outbox(db, run):
         with db.owner.begin() as conn:
             for row in rows:
                 conn.execute(
-                    text(
-                        "UPDATE research_outbox_events SET next_attempt_at=:next "
-                        "WHERE id=:id AND published_at IS NULL"
-                    ),
+                    text("UPDATE research_outbox_events SET next_attempt_at=:next WHERE id=:id"),
                     {"id": row.id, "next": row.next_attempt_at},
                 )
 

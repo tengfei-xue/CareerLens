@@ -8,6 +8,7 @@ from cr_core.research.tasks import (
     ResearchTaskError,
     claim_run,
     create_task,
+    dispatch_one,
     get_task,
     mark_run_finished,
     request_pause,
@@ -142,3 +143,118 @@ def test_versioned_resume_rejects_unpaused_and_accepts_paused_model_task(db):
     assert after["status"] == after["run_status"] == "queued"
     assert after["version"] == before["version"] + 1
     assert "resume" not in after["available_actions"]
+
+
+@pytest.mark.integration
+def test_versioned_model_resume_emits_claimable_delivery(db, monkeypatch):
+    from test_model_graph_adapter import confirmed_run
+    from test_model_v2_resume_dispatch import isolated_pending_outbox, worker_entry
+
+    model = confirmed_run(db)
+    request_pause(db.app, db.a.context, model.task_id)
+    mark_run_finished(db.app, db.a.context, model.lease, "paused")
+    before = get_task(db.app, db.a.context, model.task_id)
+    resume_task(db.app, db.a.context, model.task_id, expected_version=before["version"])
+    after = get_task(db.app, db.a.context, model.task_id)
+    assert after["status"] == after["run_status"] == "queued"
+    with db.owner.connect() as connection:
+        row = (
+            connection.execute(
+                text(
+                    "SELECT delivery_no,resume_no,payload,published_at "
+                    "FROM research_outbox_events WHERE run_id=:run "
+                    "AND event_type='research.run.delivery' "
+                    "ORDER BY delivery_no DESC LIMIT 1"
+                ),
+                {"run": model.run_id},
+            )
+            .mappings()
+            .one()
+        )
+    assert row["delivery_no"] == 1
+    assert row["resume_no"] == 0
+    assert row["payload"]["delivery_no"] == 1
+    assert "resume_no" not in row["payload"]
+    assert row["published_at"] is None
+
+    sent = []
+    with isolated_pending_outbox(db, model):
+        assert dispatch_one(db.app, db.a.context, sent.append, owner="resume-dispatcher")
+    assert len(sent) == 1
+    assert sent[0]["delivery_no"] == 1
+    claimed = worker_entry(db, monkeypatch)(sent[0])
+    assert claimed.run_id == model.run_id
+
+
+@pytest.mark.integration
+def test_versioned_model_resume_after_publish_recovery_keeps_generation(db, monkeypatch):
+    from test_model_v2_resume_dispatch import (
+        isolated_pending_outbox,
+        stopped_run,
+        worker_entry,
+    )
+    from test_model_v2_resume_dispatch import (
+        resume as resume_publish,
+    )
+
+    run, _, _ = stopped_run(db)
+    resume_publish(db, run, uuid4().hex)
+    lease = claim_run(
+        db.app,
+        db.a.context,
+        run.run_id,
+        "publish-resume-worker",
+        expected_resume_no=1,
+    )
+    request_pause(db.app, db.a.context, run.task_id)
+    mark_run_finished(db.app, db.a.context, lease, "paused")
+    before = get_task(db.app, db.a.context, run.task_id)
+    assert "resume" in before["available_actions"]
+    resume_task(db.app, db.a.context, run.task_id, expected_version=before["version"])
+
+    with db.owner.connect() as connection:
+        row = (
+            connection.execute(
+                text(
+                    "SELECT delivery_no,payload FROM research_outbox_events "
+                    "WHERE run_id=:run AND event_type='research.run.delivery' "
+                    "ORDER BY delivery_no DESC LIMIT 1"
+                ),
+                {"run": run.run_id},
+            )
+            .mappings()
+            .one()
+        )
+    assert row["delivery_no"] == 1
+    assert row["payload"]["resume_no"] == 1
+    assert row["payload"]["delivery_no"] == 1
+
+    sent = []
+    with isolated_pending_outbox(db, run):
+        assert dispatch_one(db.app, db.a.context, sent.append, owner="publish-resume-dispatcher")
+    assert len(sent) == 1
+    assert sent[0]["resume_no"] == 1
+    assert sent[0]["delivery_no"] == 1
+    claimed = worker_entry(db, monkeypatch)(sent[0])
+    assert claimed.run_id == run.run_id
+
+
+@pytest.mark.integration
+def test_model_resume_delivery_redispatch_is_backed_off(db, monkeypatch):
+    from test_model_graph_adapter import confirmed_run
+    from test_model_v2_resume_dispatch import isolated_pending_outbox
+
+    model = confirmed_run(db)
+    request_pause(db.app, db.a.context, model.task_id)
+    mark_run_finished(db.app, db.a.context, model.lease, "paused")
+    before = get_task(db.app, db.a.context, model.task_id)
+    resume_task(db.app, db.a.context, model.task_id, expected_version=before["version"])
+    monkeypatch.setattr("cr_core.research.outbox.LOST_MODEL_MESSAGE_AFTER_SECONDS", 0)
+
+    sent = []
+    with isolated_pending_outbox(db, model):
+        assert dispatch_one(db.app, db.a.context, sent.append, owner="resume-dispatcher")
+        assert dispatch_one(db.app, db.a.context, sent.append, owner="resume-redispatcher")
+        assert not dispatch_one(db.app, db.a.context, sent.append, owner="immediate-redispatcher")
+    assert len(sent) == 2
+    assert all(payload["delivery_no"] == 1 for payload in sent)

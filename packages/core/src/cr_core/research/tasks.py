@@ -1229,7 +1229,7 @@ def resume_task(
         row = session.execute(
             text("""
             SELECT t.current_run_id,t.owner_id,r.input_snapshot,t.model_ledger_required task_model,
-                r.model_ledger_required run_model,r.graph_version,r.generation
+                r.model_ledger_required run_model,r.graph_version,r.generation,r.resume_no
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.id=:task
@@ -1287,12 +1287,16 @@ def resume_task(
             """),
             {"workspace": identity.workspace_id, "task": task_id},
         )
-        resumed_payload = {}
-        if row.input_snapshot.get("schema_version") != "profile-plan-v2":
-            event_id, delivery_no = _append_research_delivery(
-                session, identity, task_id, row.current_run_id, row.generation
-            )
-            resumed_payload = {"event_id": str(event_id), "delivery_no": delivery_no}
+        model_v2 = row.input_snapshot.get("schema_version") == "profile-plan-v2"
+        event_id, delivery_no = _append_research_delivery(
+            session,
+            identity,
+            task_id,
+            row.current_run_id,
+            row.generation,
+            resume_no=row.resume_no if model_v2 else 0,
+        )
+        resumed_payload = {"event_id": str(event_id), "delivery_no": delivery_no}
         session.execute(
             text("""
             INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
@@ -1724,7 +1728,13 @@ def schedule_expired_research_deliveries(
 
 
 def _append_research_delivery(
-    session: Session, identity: WorkspaceContext, task_id: UUID, run_id: UUID, generation: int
+    session: Session,
+    identity: WorkspaceContext,
+    task_id: UUID,
+    run_id: UUID,
+    generation: int,
+    *,
+    resume_no: int = 0,
 ) -> tuple[UUID, int]:
     """Caller holds task/run locks; paired audit and Outbox commit together."""
     delivery_no = session.execute(
@@ -1764,7 +1774,11 @@ def _append_research_delivery(
             VALUES (:event,:workspace,:task,:run,'research.run.delivery',
                 jsonb_build_object('workspace_id',:workspace,'actor_id',:actor,
                     'task_id',:task,'run_id',:run,'generation',:generation,
-                    'delivery_no',:delivery),:delivery)
+                    'delivery_no',:delivery)
+                || CASE WHEN CAST(:resume_no AS integer)>0
+                    THEN jsonb_build_object('resume_no',CAST(:resume_no AS integer))
+                    ELSE '{}'::jsonb END,
+                :delivery)
             """
         ),
         {
@@ -1775,6 +1789,7 @@ def _append_research_delivery(
             "run": run_id,
             "generation": generation,
             "delivery": delivery_no,
+            "resume_no": resume_no,
         },
     )
     return event_id, delivery_no

@@ -1,0 +1,90 @@
+[
+  {
+    "status": "waiting_user",
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": true,
+    "available_actions": ["answer_questions"],
+    "poll_after_ms": 2500
+  },
+  {
+    "status": "queued",
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": false,
+    "available_actions": ["pause", "cancel"],
+    "poll_after_ms": 2500
+  },
+  {
+    "status": "running",
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": false,
+    "available_actions": ["pause", "cancel"],
+    "poll_after_ms": 2500
+  },
+  {
+    "status": "retry_wait",
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": true,
+    "available_actions": ["open_recovery"],
+    "poll_after_ms": 30000
+  },
+  {
+    "status": "reconciling",
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": false,
+    "available_actions": ["close", "open_recovery"],
+    "poll_after_ms": 10000
+  },
+  {
+    "status": "paused",
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": true,
+    "available_actions": ["resume", "cancel"],
+    "poll_after_ms": 15000
+  },
+  {
+    "status": "succeeded",
+    "retry_available": false,
+    "is_terminal": true,
+    "requires_user_action": false,
+    "available_actions": ["view_report"],
+    "poll_after_ms": null
+  },
+  {
+    "status": "partial",
+    "retry_available": false,
+    "is_terminal": true,
+    "requires_user_action": false,
+    "available_actions": ["view_report"],
+    "poll_after_ms": null
+  },
+  {
+    "status": "failed",
+    "retry_available": false,
+    "is_terminal": true,
+    "requires_user_action": false,
+    "available_actions": ["open_recovery"],
+    "poll_after_ms": null
+  },
+  {
+    "status": "failed",
+    "retry_available": true,
+    "is_terminal": true,
+    "requires_user_action": true,
+    "available_actions": ["retry", "open_recovery"],
+    "poll_after_ms": null
+  },
+  {
+    "status": "cancelled",
+    "retry_available": false,
+    "is_terminal": true,
+    "requires_user_action": false,
+    "available_actions": [],
+    "poll_after_ms": null
+  }
+]

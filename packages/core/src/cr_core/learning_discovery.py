@@ -343,10 +343,7 @@ def search_learning_repositories(topic: str) -> dict:
             or type(document.get("incomplete_results")) is not bool
             or (
                 document.get("total_count") is not None
-                and (
-                    type(document["total_count"]) is not int
-                    or document["total_count"] < 0
-                )
+                and (type(document["total_count"]) is not int or document["total_count"] < 0)
             )
         ):
             raise ValueError()

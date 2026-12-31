@@ -532,9 +532,7 @@ def create_embedding_backend(
         if _optional_env("embedding_api_key"):
             return remote_embedding_from_env(DEFAULT_PROVIDER)
     local_dir = model_dir or (
-        Path(os.environ["research_model_dir"])
-        if os.environ.get("research_model_dir")
-        else None
+        Path(os.environ["research_model_dir"]) if os.environ.get("research_model_dir") else None
     )
     if local_dir is not None:
         return LocalEmbedding(local_dir)

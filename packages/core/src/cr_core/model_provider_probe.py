@@ -103,7 +103,9 @@ def validate_provider_base_url(value: str, *, resolve_dns: bool = True) -> str:
                 type=socket.SOCK_STREAM,
             )
         except OSError:
-            raise ModelProviderProbeError("model_provider_network_error", "无法解析服务商域名") from None
+            raise ModelProviderProbeError(
+                "model_provider_network_error", "无法解析服务商域名"
+            ) from None
         if not resolved:
             raise ModelProviderProbeError("model_provider_network_error", "无法解析服务商域名")
         if any(_blocked_address(item[4][0]) for item in resolved):
@@ -143,7 +145,11 @@ def _saved_provider(
             .mappings()
             .one_or_none()
         )
-    base_url = payload.base_url or (row["base_url"] if row else None) or PROVIDER_DEFAULTS[provider]["base_url"]
+    base_url = (
+        payload.base_url
+        or (row["base_url"] if row else None)
+        or PROVIDER_DEFAULTS[provider]["base_url"]
+    )
     if not base_url:
         raise ModelProviderError("model_provider_base_url_required")
     supplied_key = payload.api_key.get_secret_value().strip() if payload.api_key else ""
@@ -185,29 +191,77 @@ def _probe_models(base_url: str, api_key: str) -> ProbeOutcome:
             with client.stream("GET", endpoint) as response:
                 status = response.status_code
                 if status in {401, 403}:
-                    return ProbeOutcome(False, "model_provider_unauthorized", "密钥无效或已过期", upstream_status=status)
+                    return ProbeOutcome(
+                        False,
+                        "model_provider_unauthorized",
+                        "密钥无效或已过期",
+                        upstream_status=status,
+                    )
                 if status == 404:
-                    return ProbeOutcome(False, "model_provider_endpoint_not_found", "API 地址或模型路径错误", upstream_status=status)
+                    return ProbeOutcome(
+                        False,
+                        "model_provider_endpoint_not_found",
+                        "API 地址或模型路径错误",
+                        upstream_status=status,
+                    )
                 if 300 <= status < 400:
-                    return ProbeOutcome(False, "model_provider_redirect_rejected", "服务商返回了不允许的地址跳转", upstream_status=status)
+                    return ProbeOutcome(
+                        False,
+                        "model_provider_redirect_rejected",
+                        "服务商返回了不允许的地址跳转",
+                        upstream_status=status,
+                    )
                 if status == 429:
-                    return ProbeOutcome(False, "model_provider_rate_limited", "服务商请求过于频繁，请稍后重试", upstream_status=status)
+                    return ProbeOutcome(
+                        False,
+                        "model_provider_rate_limited",
+                        "服务商请求过于频繁，请稍后重试",
+                        upstream_status=status,
+                    )
                 if status >= 500:
-                    return ProbeOutcome(False, "model_provider_upstream_error", "服务商暂时不可用", upstream_status=status)
+                    return ProbeOutcome(
+                        False,
+                        "model_provider_upstream_error",
+                        "服务商暂时不可用",
+                        upstream_status=status,
+                    )
                 if status != 200:
-                    return ProbeOutcome(False, "model_provider_request_rejected", "服务商拒绝了请求，请检查 API 地址与模型配置", upstream_status=status)
+                    return ProbeOutcome(
+                        False,
+                        "model_provider_request_rejected",
+                        "服务商拒绝了请求，请检查 API 地址与模型配置",
+                        upstream_status=status,
+                    )
                 length = response.headers.get("Content-Length")
-                if length and (not length.isascii() or not length.isdecimal() or int(length) > MAX_RESPONSE_BYTES):
-                    return ProbeOutcome(False, "model_provider_response_too_large", "服务商返回内容过大", upstream_status=status)
+                if length and (
+                    not length.isascii()
+                    or not length.isdecimal()
+                    or int(length) > MAX_RESPONSE_BYTES
+                ):
+                    return ProbeOutcome(
+                        False,
+                        "model_provider_response_too_large",
+                        "服务商返回内容过大",
+                        upstream_status=status,
+                    )
                 body = bytearray()
                 for chunk in response.iter_raw(4096):
                     body.extend(chunk)
                     if len(body) > MAX_RESPONSE_BYTES:
-                        return ProbeOutcome(False, "model_provider_response_too_large", "服务商返回内容过大", upstream_status=status)
+                        return ProbeOutcome(
+                            False,
+                            "model_provider_response_too_large",
+                            "服务商返回内容过大",
+                            upstream_status=status,
+                        )
     except httpx.TimeoutException:
-        return ProbeOutcome(False, "model_provider_timeout", "连接服务商超时，请检查网络或 API 地址")
+        return ProbeOutcome(
+            False, "model_provider_timeout", "连接服务商超时，请检查网络或 API 地址"
+        )
     except (httpx.HTTPError, OSError):
-        return ProbeOutcome(False, "model_provider_network_error", "无法连接到服务商，请检查网络或 API 地址")
+        return ProbeOutcome(
+            False, "model_provider_network_error", "无法连接到服务商，请检查网络或 API 地址"
+        )
     try:
         import json
 
@@ -225,9 +279,16 @@ def _probe_models(base_url: str, api_key: str) -> ProbeOutcome:
             )
         )
     except (TypeError, ValueError, UnicodeError):
-        return ProbeOutcome(False, "model_provider_invalid_response", "服务商返回的模型列表格式无效", upstream_status=200)
+        return ProbeOutcome(
+            False,
+            "model_provider_invalid_response",
+            "服务商返回的模型列表格式无效",
+            upstream_status=200,
+        )
     if not models:
-        return ProbeOutcome(False, "model_provider_empty_models", "服务商没有返回可用模型", upstream_status=200)
+        return ProbeOutcome(
+            False, "model_provider_empty_models", "服务商没有返回可用模型", upstream_status=200
+        )
     return ProbeOutcome(True, "model_provider_ok", "连接成功", models=models, upstream_status=200)
 
 

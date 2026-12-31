@@ -7,6 +7,7 @@ membership on every call; it is not HTTP authentication or a global system role.
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
+from cr_core.database import BASELINE_REVISION
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -105,6 +106,174 @@ def get_operations_snapshot(engine: Engine, identity: WorkspaceContext) -> dict:
             .mappings()
             .one()
         )
+        outbox["oldest_pending_wait_seconds"] = max(
+            0.0,
+            float(
+                session.scalar(
+                    text("""
+                    SELECT coalesce(
+                      extract(epoch FROM (:checked_at-min(created_at)))::double precision, 0
+                    )
+                    FROM research_outbox_events
+                    WHERE workspace_id=:workspace AND published_at IS NULL
+                    """),
+                    params,
+                )
+                or 0
+            ),
+        )
+        queues = {}
+        for row in session.execute(
+            text("""
+            SELECT event_type, count(*) AS pending,
+              coalesce(max(greatest(
+                0, extract(epoch FROM (:checked_at-created_at))
+              )::double precision), 0) AS oldest_wait_seconds
+            FROM research_outbox_events
+            WHERE workspace_id=:workspace AND published_at IS NULL
+            GROUP BY event_type
+            """),
+            params,
+        ).mappings():
+            queues[f"research:{row['event_type']}"] = {
+                "pending": row["pending"],
+                "oldest_wait_seconds": row["oldest_wait_seconds"],
+            }
+        queues["job_discovery"] = dict(
+            session.execute(
+                text("""
+                SELECT count(*) FILTER (WHERE status='queued') AS pending,
+                  coalesce(max(greatest(
+                    0, extract(epoch FROM (:checked_at-created_at))
+                  )::double precision) FILTER (WHERE status='queued'), 0)
+                    AS oldest_wait_seconds
+                FROM job_discovery_runs
+                WHERE workspace_id=:workspace
+                """),
+                params,
+            )
+            .mappings()
+            .one()
+        )
+        queues["learning_refresh"] = dict(
+            session.execute(
+                text("""
+                SELECT count(*) FILTER (WHERE next_due_at<=:checked_at) AS pending,
+                  coalesce(max(greatest(
+                    0, extract(epoch FROM (:checked_at-next_due_at))
+                  )::double precision) FILTER (WHERE next_due_at<=:checked_at), 0)
+                    AS oldest_wait_seconds
+                FROM learning_refreshes
+                WHERE workspace_id=:workspace
+                """),
+                params,
+            )
+            .mappings()
+            .one()
+        )
+        controls = dict(
+            session.execute(
+                text("""
+                SELECT
+                  count(*) FILTER (WHERE t.cancel_requested) AS cancel_pending,
+                  count(*) FILTER (WHERE t.pause_requested) AS pause_pending,
+                  coalesce(max(greatest(
+                    0, extract(epoch FROM (:checked_at-control.requested_at))
+                  )::double precision) FILTER (WHERE t.cancel_requested), 0)
+                    AS cancel_oldest_wait_seconds,
+                  coalesce(max(greatest(
+                    0, extract(epoch FROM (:checked_at-control.requested_at))
+                  )::double precision) FILTER (WHERE t.pause_requested), 0)
+                    AS pause_oldest_wait_seconds
+                FROM research_tasks t
+                CROSS JOIN LATERAL (
+                  SELECT coalesce(
+                    (SELECT max(e.created_at) FROM research_task_events e
+                     WHERE e.workspace_id=t.workspace_id AND e.task_id=t.id
+                       AND e.event_type=CASE WHEN t.cancel_requested
+                         THEN 'cancel_requested' ELSE 'pause_requested' END),
+                    t.updated_at
+                  ) AS requested_at
+                ) control
+                WHERE t.workspace_id=:workspace
+                  AND (t.cancel_requested OR t.pause_requested)
+                """),
+                params,
+            )
+            .mappings()
+            .one()
+        )
+        reconciling = dict(
+            session.execute(
+                text("""
+                SELECT count(*) AS count,
+                  coalesce(max(greatest(
+                    0, extract(epoch FROM (:checked_at-coalesce(r.started_at,r.created_at)))
+                  )::double precision), 0) AS oldest_age_seconds
+                FROM research_runs r JOIN research_tasks t
+                  ON t.workspace_id=r.workspace_id AND t.id=r.task_id
+                WHERE r.workspace_id=:workspace
+                  AND t.current_run_id=r.id AND r.status='reconciling'
+                """),
+                params,
+            )
+            .mappings()
+            .one()
+        )
+        model_calls = dict(
+            session.execute(
+                text("""
+                SELECT count(*) FILTER (WHERE status='SUCCEEDED') AS succeeded,
+                  count(*) FILTER (WHERE status='FAILED') AS failed,
+                  count(*) FILTER (WHERE status='UNKNOWN') AS unknown,
+                  count(*) FILTER (WHERE status='STARTED') AS in_flight,
+                  coalesce((avg(extract(epoch FROM (ended_at-started_at)))
+                    FILTER (WHERE ended_at IS NOT NULL))::double precision, 0) AS average_seconds,
+                  coalesce((max(extract(epoch FROM (ended_at-started_at)))
+                    FILTER (WHERE ended_at IS NOT NULL))::double precision, 0) AS max_seconds
+                FROM tool_attempts
+                WHERE workspace_id=:workspace
+                  AND started_at>=:checked_at-interval '24 hours'
+                """),
+                params,
+            )
+            .mappings()
+            .one()
+        )
+        completed_calls = int(model_calls["succeeded"]) + int(model_calls["failed"])
+        model_calls["success_rate"] = (
+            round(int(model_calls["succeeded"]) / completed_calls, 6) if completed_calls else None
+        )
+        reports = dict(
+            session.execute(
+                text("""
+                WITH recent_runs AS (
+                  SELECT id FROM research_runs
+                  WHERE workspace_id=:workspace
+                    AND finished_at>=:checked_at-interval '24 hours'
+                    AND status IN ('succeeded','partial')
+                )
+                SELECT
+                  (SELECT count(*) FROM recent_runs) AS eligible,
+                  (SELECT count(DISTINCT r.run_id) FROM research_reports r
+                   JOIN recent_runs c ON c.id=r.run_id
+                   WHERE r.workspace_id=:workspace) AS generated
+                """),
+                params,
+            )
+            .mappings()
+            .one()
+        )
+        eligible_reports = int(reports["eligible"])
+        reports["generation_rate"] = (
+            round(int(reports["generated"]) / eligible_reports, 6) if eligible_reports else None
+        )
+        current_revision = session.scalar(text("SELECT version_num FROM alembic_version"))
+        migration = {
+            "current": current_revision,
+            "expected": BASELINE_REVISION,
+            "consistent": current_revision == BASELINE_REVISION,
+        }
         ingestion = dict(
             session.execute(
                 text("""
@@ -128,5 +297,11 @@ def get_operations_snapshot(engine: Engine, identity: WorkspaceContext) -> dict:
             "tasks": {"total": sum(task_counts.values()), "counts": task_counts},
             "runs": runs,
             "outbox": outbox,
+            "queues": queues,
+            "controls": controls,
+            "reconciling": reconciling,
+            "model_calls": model_calls,
+            "reports": reports,
+            "migration": migration,
             "ingestion": ingestion,
         }

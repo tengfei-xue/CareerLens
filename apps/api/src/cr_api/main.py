@@ -1,39 +1,16 @@
 import asyncio
-import base64
-import hashlib
 import json
 import logging
 import math
 import re
 import time
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from datetime import datetime
 from typing import Annotated, Literal
-from urllib.parse import quote
 from uuid import UUID, uuid4
 
-from cr_core.access_audit import list_access_events, record_access_decision
-from cr_core.account_settings import (
-    MAX_AVATAR_BYTES,
-    AccountSettingsError,
-    ChangePassword,
-    RequestEmailChange,
-    SaveAccountProfile,
-    VerifyEmailChange,
-    account_settings_capabilities,
-    clear_research_history,
-    delete_account,
-    delete_account_avatar,
-    get_account_avatar,
-    get_account_settings,
-    request_email_change,
-    save_account_avatar,
-    save_account_profile,
-    verify_email_change,
-)
 from cr_core.config import Settings, get_settings
-from cr_core.database import create_db_engine, database_health
-from cr_core.job_intent import derive_job_intent
+from cr_core.database import create_db_engine
 from cr_core.learning_discovery import (
     LearningDiscoveryError,
     discovery_topic_reasons,
@@ -51,11 +28,7 @@ from cr_core.learning_refresh import (
     visible_learning_items,
 )
 from cr_core.learning_results import latest_learning_results, save_learning_result
-from cr_core.local_auth import (
-    change_local_password,
-    local_auth_version,
-    read_local_auth,
-)
+from cr_core.local_auth import local_auth_version
 from cr_core.memory.service import (
     CorrectFact,
     CreateFact,
@@ -69,38 +42,8 @@ from cr_core.memory.service import (
     select_facts,
 )
 from cr_core.memory.suggestions import accept_suggestion, dismiss_suggestion, list_suggestions
-from cr_core.model_credentials import (
-    ModelCredentialError,
-    delete_model_credential,
-    model_credential_status,
-    save_model_credential,
-)
-from cr_core.model_provider_probe import (
-    ModelProviderProbeError,
-    ProbeModelProvider,
-    list_model_provider_models,
-    probe_model_provider,
-)
-from cr_core.model_provider_settings import (
-    ModelProviderError,
-    SaveModelProvider,
-    get_model_providers,
-    remove_model_provider_key,
-    save_model_provider,
-)
-from cr_core.operations import get_operations_access, get_operations_snapshot
-from cr_core.personal_authorizations import (
-    AuthorizationError,
-    list_model_authorizations,
-    withdraw_model_authorization,
-)
-from cr_core.personal_deletion import (
-    PersonalDeletionError,
-    erase_personal_data,
-    personal_deletion_scope_binding,
-    preview_personal_deletion,
-)
-from cr_core.personal_export import PersonalExportError, export_personal_data
+from cr_core.personal_deletion import PersonalDeletionError
+from cr_core.personal_export import PersonalExportError
 from cr_core.preferences import (
     PreferenceConflict,
     SaveMemoryReuse,
@@ -130,92 +73,33 @@ from cr_core.preparation_plans import (
     list_preparation_drafts,
 )
 from cr_core.preparation_schedule_service import (
-    AddManual,
-    ApplyPreview,
-    ChangeItem,
-    ImportReport,
-    ImportReportItem,
-    PreviewRequest,
-    RequirementItem,
     ScheduleError,
-    add_manual_item,
-    add_requirement_item,
-    apply_plan_preview,
-    change_schedule_item,
-    get_schedule,
-    import_report_actions,
-    import_report_item,
-    preview_plan,
 )
-from cr_core.profile import (
-    ProfileError,
-    ReplaceProfile,
-    get_profile,
-    list_profile_changes,
-    replace_profile,
-)
+from cr_core.profile import ProfileError
 from cr_core.requirement_decisions import (
     RequirementDecisionError,
     SaveRequirementDecision,
     save_requirement_decision,
 )
-from cr_core.research.activity import MAX_SEQUENCE, list_task_activity
-from cr_core.research.catalog import list_task_catalog, task_overview
-from cr_core.research.citation_summary import MAX_SUMMARY_REPORTS, summarize_report_citations
 from cr_core.research.model_plans import ModelPlanError, decide_model_plan, get_model_plan
-from cr_core.research.model_resume import get_model_publish_recovery, resume_model_publish
 from cr_core.research.plan_reader import get_research_plan
 from cr_core.research.plan_writer import decide_research_plan, revise_research_plan
 from cr_core.research.planning import PlanContent, ProfileInput
 from cr_core.research.plans import create_plan
 from cr_core.research.reminders import list_task_reminders
-from cr_core.research.report import (
-    ReportError,
-    load_interview_expressions,
-    load_task_report,
-    read_citation_source,
-)
 from cr_core.research.tasks import (
     ResearchTaskError,
-    close_unrecoverable_task,
-    create_task,
-    get_task,
-    remove_failed_task,
-    request_cancel,
-    request_pause,
-    resume_task,
-    retry_failed_task,
 )
-from cr_core.research.user_interaction import (
-    SaveTaskAnswers,
-    SubmitTaskAnswers,
-    get_task_interaction,
-    save_task_answers,
-)
-from cr_core.resume_import import MAX_FILE_BYTES, ResumeImportError, parse_resume
-from cr_core.resume_profile import ConfirmResume, confirm_resume
+from cr_core.resume_import import ResumeImportError
 from cr_core.role_diagnostics import role_diagnostic_aggregate
 from cr_core.role_import import RoleImportError, parse_role_url
 from cr_core.roles import RoleError, SaveUserRole, get_role, list_roles, save_role
 from cr_core.saved_resources import (
-    MAX_RESOURCE_FILE_BYTES,
     SavedResourceError,
-    SaveResource,
     active_saved_urls,
-    attach_saved_file,
     bind_saved_source,
-    create_saved_resource,
-    delete_saved_file,
-    delete_saved_resources,
-    get_saved_file,
     get_saved_resource,
-    list_saved_resources,
-    remove_resource,
-    save_resource,
-    validate_resource_file,
 )
-from cr_core.sources.acquire import normalize_public_markdown_urls
-from cr_core.sources.jobs.automation import ensure_profile_discovery
 from cr_core.sources.jobs.storage import (
     JobDiscoveryError,
     JobDismissal,
@@ -226,7 +110,7 @@ from cr_core.sources.jobs.storage import (
     save_nowcoder_role,
     set_job_dismissal,
 )
-from cr_core.sources.library import SourceLibraryError, list_sources
+from cr_core.sources.library import SourceLibraryError
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.snapshot import SourceError
 from cr_core.storage import storage_client
@@ -234,8 +118,7 @@ from cr_core.tenancy import (
     WorkspaceContext,
     personal_data_operation,
 )
-from cr_core.worker_presence import read_worker_presence
-from fastapi import APIRouter, FastAPI, File, Header, Path, Query, Request, UploadFile
+from fastapi import APIRouter, FastAPI, Header, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import (
@@ -243,13 +126,10 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    SecretStr,
     StrictInt,
     StrictStr,
-    ValidationError,
     field_validator,
 )
-from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
@@ -259,6 +139,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
+from cr_api.account_routes import create_account_router
 from cr_api.auth_sessions import AuthSessions
 from cr_api.diagnostic_routes import (
     DiagnosticPersistenceError,
@@ -267,26 +148,24 @@ from cr_api.diagnostic_routes import (
 )
 from cr_api.local_auth import (
     LocalAuthStore,
-    hash_password,
     is_trusted_origin,
     load_or_create_local_auth_secret,
+    read_legacy_recovery_secret,
     read_session_cookie,
     request_cookie_config,
-    verify_password,
 )
 from cr_api.local_auth_routes import local_auth_router
+from cr_api.model_settings_routes import create_model_settings_router
+from cr_api.operations_routes import create_operations_router
+from cr_api.preparation_schedule_routes import create_preparation_schedule_router
+from cr_api.privacy_routes import create_privacy_router
+from cr_api.profile_routes import create_profile_router
 from cr_api.rate_limit import RateLimitExceeded, enforce_sliding_window, hashed_key
+from cr_api.recovery_keys import LocalRecoveryKeys
+from cr_api.research_routes import create_research_router
+from cr_api.saved_resource_routes import create_saved_resource_router
 
 logger = logging.getLogger("cr.api")
-
-
-def schedule_profile_discovery(engine, identity: WorkspaceContext, profile: dict) -> None:
-    try:
-        ensure_profile_discovery(engine, identity, profile)
-    except Exception:
-        # A search can be retried from the roles page. It must never turn a
-        # successfully saved profile into a failed save.
-        logger.exception("profile_job_discovery_schedule_failed")
 
 
 class CreateJobDiscovery(BaseModel):
@@ -311,53 +190,6 @@ class SaveNowcoderRole(BaseModel):
     fetched_at: AwareDatetime = Field(strict=False)
 
 
-class PersonalDeletionRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    request_id: UUID = Field(strict=False)
-    scope_binding: str = Field(pattern=r"^[0-9a-f]{64}$")
-
-
-class SavedFileInput(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    file_format: Literal["pdf", "txt", "md"]
-    file_name: str = Field(min_length=1, max_length=160)
-    content_base64: str = Field(min_length=4, max_length=4 * ((MAX_RESOURCE_FILE_BYTES + 2) // 3))
-
-
-class SaveFileInput(SavedFileInput):
-    expected_revision: int = Field(ge=0, le=100000)
-    expected_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    title: str = Field(min_length=1, max_length=160)
-    category: str = Field(default="", max_length=48)
-    note: str = Field(default="", max_length=12000)
-    tags: list[str] = Field(default_factory=list, max_length=8)
-
-
-class Health(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    status: str
-    service: str = "cr-api"
-
-
-class OperationsAccess(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    allowed: bool
-    scope: Literal["current_workspace"]
-    workspace_name: str
-    role: Literal["owner", "admin", "member"]
-    identity_mode: Literal["local", "controlled_local"]
-
-
-class SaveModelCredential(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    api_key: SecretStr = Field(min_length=8, max_length=512)
-
-
-class ConfirmAccountDeletion(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    confirmation: Literal["DELETE"]
-
-
 class ParseRoleUrl(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     url: StrictStr = Field(min_length=1, max_length=2048)
@@ -374,21 +206,6 @@ class LearningDismissal(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     url: str = Field(max_length=220)
     dismissed: bool
-
-
-class CreateSavedResource(SaveResource):
-    resource_id: UUID = Field(strict=False)
-    file_name: StrictStr | None = Field(default=None, max_length=160)
-    file_content_type: StrictStr | None = Field(default=None, max_length=64)
-    file_content_base64: StrictStr | None = Field(
-        default=None, max_length=4 * ((MAX_RESOURCE_FILE_BYTES + 2) // 3) + 100_000
-    )
-
-
-class BatchDeleteSavedResources(BaseModel):
-    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
-    ids: list[UUID] = Field(min_length=1, max_length=100)
-    expected_revision: StrictInt = Field(ge=0, le=100000)
 
 
 class DiscoverLearningResources(BaseModel):
@@ -442,49 +259,6 @@ class RoleRequirementDecisionReceipt(BaseModel):
     created_at: datetime
 
 
-class ResearchBudget(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    max_rounds: StrictInt = Field(default=1, ge=1, le=1)
-    max_results: StrictInt = Field(default=10, ge=1, le=10)
-    timeout_seconds: StrictInt = Field(default=1200, ge=1, le=1200)
-
-
-class CreateResearchTask(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    task_id: UUID
-    goal: str = Field(min_length=1, max_length=4000)
-    source_urls: list[StrictStr] = Field(min_length=1, max_length=3)
-    budget: ResearchBudget = Field(default_factory=ResearchBudget)
-
-    @field_validator("goal")
-    @classmethod
-    def goal_must_contain_text(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("goal must contain non-whitespace characters")
-        return value
-
-    @field_validator("source_urls")
-    @classmethod
-    def source_urls_must_be_allowed(cls, value: list[str]) -> list[str]:
-        try:
-            return list(normalize_public_markdown_urls(value))
-        except SourceError:
-            raise ValueError("source URLs are not allowed") from None
-
-
-class ResearchTaskCreated(BaseModel):
-    task_id: UUID
-    run_id: UUID
-    generation: int
-
-
-class RetryFailedTask(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    expected_version: StrictInt = Field(ge=1, le=2147483647)
-    expected_run_id: UUID = Field(strict=False)
-    request_id: UUID = Field(strict=False)
-
-
 class CreateProfilePlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     task_id: UUID
@@ -504,54 +278,20 @@ class DecideProfilePlan(BaseModel):
     decision: Literal["confirmed", "rejected"]
 
 
-class ControlResearchTask(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    action: Literal["pause", "cancel"]
-    expected_version: StrictInt = Field(ge=1, le=2147483647)
-
-
-class ResumeResearchTask(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    expected_version: StrictInt = Field(ge=1, le=2147483647)
-
-
-class CloseResearchTask(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    expected_version: StrictInt = Field(ge=1, le=2147483647)
-
-
-class ResumeModelPublish(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    run_id: UUID = Field(strict=False)
-    request_id: UUID = Field(strict=False)
-    expected_resume_no: StrictInt = Field(ge=0, lt=2147483647)
-
-
 AUTHENTICATION_READ_ATTEMPTS = 2
 AUTHENTICATION_READ_RETRY_DELAY_SECONDS = 0.05
-
-
-def redis_reachable(settings: Settings) -> bool:
-    """One bounded connectivity check; no keys, credentials or broker payloads."""
-    try:
-        with Redis.from_url(
-            settings.redis_url.get_secret_value(),
-            socket_connect_timeout=1,
-            socket_timeout=1,
-            retry=Retry(NoBackoff(), 0),
-        ) as client:
-            return client.ping() is True
-    except (RedisError, ValueError):
-        return False
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     # 登录始终启用；会话存于 Redis，签名密钥由 Redis 生成或复用，无需配置项。
-    local_auth_secret = load_or_create_local_auth_secret(
-        settings.redis_url.get_secret_value()
-    )
+    local_auth_secret = load_or_create_local_auth_secret(settings.redis_url.get_secret_value())
     engine = create_db_engine(settings)
+    recovery_keys = LocalRecoveryKeys(
+        engine,
+        settings.recovery_key_file,
+        lambda: read_legacy_recovery_secret(settings.redis_url.get_secret_value()),
+    )
     memory_engine = create_db_engine(settings, pool_size=1, max_overflow=0)
     app_redis = AsyncRedis.from_url(
         settings.redis_url.get_secret_value(),
@@ -579,6 +319,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             store=local_store,
             sessions=sessions,
             secret=local_auth_secret,
+            recovery_keys=recovery_keys,
         )
     )
 
@@ -630,12 +371,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             learning_search_cooldowns.pop(key, None)
             return 0
         if len(learning_search_cooldowns) > 2048:
-            for stale in [item for item, until in learning_search_cooldowns.items() if until <= now]:
+            for stale in [
+                item for item, until in learning_search_cooldowns.items() if until <= now
+            ]:
                 learning_search_cooldowns.pop(stale, None)
         return max(1, math.ceil(remaining))
 
     def mark_learning_search(identity: WorkspaceContext, seconds: float) -> None:
-        learning_search_cooldowns[(str(identity.workspace_id), str(identity.actor_id))] = time.monotonic() + seconds
+        learning_search_cooldowns[(str(identity.workspace_id), str(identity.actor_id))] = (
+            time.monotonic() + seconds
+        )
+
     identity_mode = "local"
 
     def controlled_identity(request: Request) -> WorkspaceContext:
@@ -659,7 +405,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     async def authenticated_response(request: Request, call_next):
         if request.method not in {"GET", "HEAD", "OPTIONS"} and (
-            not is_trusted_origin(request.headers.get("origin"), str(request.url))
+            request.headers.get("sec-fetch-site") == "cross-site"
+            or not is_trusted_origin(request.headers.get("origin"), str(request.url))
         ):
             return error(request, 403, "ORIGIN_REJECTED", "Request origin rejected")
         try:
@@ -700,8 +447,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError:
             request.state.request_id = str(uuid4())
         protected = (
-            request.url.path.startswith("/v1/")
-            and request.url.path not in public_local_auth
+            request.url.path.startswith("/v1/") and request.url.path not in public_local_auth
         )
         try:
             with personal_data_operation():
@@ -1414,651 +1160,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(memory_routes)
 
-    @app.get("/v1/preparation-schedule")
-    async def read_preparation_schedule(request: Request):
-        return await run_in_threadpool(get_schedule, engine, controlled_identity(request))
-
-    @app.post("/v1/preparation-schedule/items")
-    async def create_schedule_item(
-        payload: AddManual, request: Request, origin: Annotated[str | None, Header()] = None
-    ):
-        require_local_write_origin(request, origin)
-        return await run_in_threadpool(
-            add_manual_item, engine, controlled_identity(request), payload
-        )
-
-    @app.patch("/v1/preparation-schedule/items/{item_id}")
-    async def patch_schedule_item(
-        item_id: UUID,
-        payload: ChangeItem,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        return await run_in_threadpool(
-            change_schedule_item, engine, controlled_identity(request), item_id, payload
-        )
-
-    @app.post("/v1/preparation-schedule/preview")
-    async def preview_preparation_schedule(
-        payload: PreviewRequest, request: Request, origin: Annotated[str | None, Header()] = None
-    ):
-        require_local_write_origin(request, origin)
-        return await run_in_threadpool(preview_plan, engine, controlled_identity(request), payload)
-
-    @app.post("/v1/preparation-schedule/import-report")
-    async def import_preparation_report(
-        payload: ImportReport, request: Request, origin: Annotated[str | None, Header()] = None
-    ):
-        require_local_write_origin(request, origin)
-        return await run_in_threadpool(
-            import_report_actions, engine, controlled_identity(request), payload
-        )
-
-    @app.post("/v1/preparation-schedule/import-report-item")
-    async def import_preparation_report_item(
-        payload: ImportReportItem,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        return await run_in_threadpool(
-            import_report_item, engine, controlled_identity(request), payload
-        )
-
-    @app.post("/v1/preparation-schedule/requirement-items")
-    async def create_requirement_schedule_item(
-        payload: RequirementItem,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        return await run_in_threadpool(
-            add_requirement_item, engine, controlled_identity(request), payload
-        )
-
-    @app.post("/v1/preparation-schedule/apply")
-    async def apply_preparation_schedule(
-        payload: ApplyPreview, request: Request, origin: Annotated[str | None, Header()] = None
-    ):
-        require_local_write_origin(request, origin)
-        return await run_in_threadpool(
-            apply_plan_preview, engine, controlled_identity(request), payload
-        )
-
-    @app.post("/v1/privacy/deletion/preview")
-    async def preview_personal_data_deletion(
-        request: Request, origin: Annotated[str | None, Header()] = None
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        if personal_deletion_preview_slots.locked():
-            response = error(
-                request, 429, "PERSONAL_DELETION_PREVIEW_BUSY", "An impact check is in progress"
-            )
-            response.headers["Retry-After"] = "3"
-            return response
-        async with personal_deletion_preview_slots:
-            return await run_in_threadpool(preview_personal_deletion, engine, identity)
-
-    @app.post("/v1/privacy/deletion")
-    async def delete_personal_data(
-        payload: PersonalDeletionRequest,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        if payload.scope_binding != personal_deletion_scope_binding(identity):
-            return error(
-                request, 409, "PERSONAL_DELETION_SCOPE_CHANGED", "Deletion scope has changed"
-            )
-        if personal_deletion_slots.locked():
-            response = error(
-                request, 429, "PERSONAL_DELETION_BUSY", "A deletion is already in progress"
-            )
-            response.headers["Retry-After"] = "3"
-            return response
-        async with personal_deletion_slots:
-            return await run_in_threadpool(
-                erase_personal_data, engine, identity, payload.request_id
-            )
-
-    @app.get("/v1/privacy/model-authorizations")
-    async def read_model_authorizations(
-        request: Request,
-        limit: Annotated[int, Query(ge=1, le=50)] = 20,
-        offset: Annotated[int, Query(ge=0, le=100000)] = 0,
-    ):
-        return await run_in_threadpool(
-            list_model_authorizations,
-            engine,
-            controlled_identity(request),
-            limit=limit,
-            offset=offset,
-        )
-
-    @app.post("/v1/privacy/model-authorizations/{run_id}/withdrawal")
-    async def withdraw_authorization(
-        run_id: UUID, request: Request, origin: Annotated[str | None, Header()] = None
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            return await run_in_threadpool(
-                withdraw_model_authorization, engine, controlled_identity(request), run_id
-            )
-        except AuthorizationError as exc:
-            code = str(exc)
-            status = 404 if code == "model_authorization_not_found" else 409
-            return error(request, status, code.upper(), "Authorization could not be withdrawn")
-
-    @app.post("/v1/privacy/export", response_class=Response)
-    async def download_personal_data(
-        request: Request, origin: Annotated[str | None, Header()] = None
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        # There are no client-selected identities, tables or export filters.
-        # Do not queue unbounded snapshots while a download is being prepared.
-        if personal_export_slots.locked():
-            response = error(request, 429, "PERSONAL_EXPORT_BUSY", "An export is being prepared")
-            response.headers["Retry-After"] = "3"
-            return response
-        async with personal_export_slots:
-            content = await run_in_threadpool(export_personal_data, engine, identity)
-        return Response(
-            content=content,
-            media_type="application/json",
-            headers={
-                "Content-Disposition": 'attachment; filename="cr-personal-data.json"',
-            },
-        )
-
     @app.get("/v1/preferences")
     async def read_preferences(request: Request):
         return await run_in_threadpool(get_preferences, engine, controlled_identity(request))
-
-    def model_credential_failure(request: Request, exc: ModelCredentialError):
-        statuses = {
-            "model_api_key_invalid": (
-                422,
-                "MODEL_CREDENTIAL_INVALID",
-                "Model key format is invalid",
-            ),
-            "model_provider_unavailable": (
-                503,
-                "MODEL_PROVIDER_UNAVAILABLE",
-                "Model provider is unavailable",
-            ),
-            "model_provider_mismatch": (
-                422,
-                "MODEL_PROVIDER_MISMATCH",
-                "Model provider does not match",
-            ),
-            "model_credential_key_unavailable": (
-                503,
-                "MODEL_CREDENTIAL_STORAGE_UNAVAILABLE",
-                "Model credential storage is unavailable",
-            ),
-            "model_credential_key_invalid": (
-                503,
-                "MODEL_CREDENTIAL_STORAGE_UNAVAILABLE",
-                "Model credential storage is unavailable",
-            ),
-            "model_credential_unreadable": (
-                503,
-                "MODEL_CREDENTIAL_UNREADABLE",
-                "Stored model credential cannot be unlocked",
-            ),
-        }
-        status, code, message = statuses.get(
-            exc.code,
-            (422, "MODEL_CREDENTIAL_INVALID", "Model credential is invalid"),
-        )
-        return error(request, status, code, message)
-
-    @app.get("/v1/settings/model-credential")
-    async def read_model_credential(request: Request):
-        try:
-            return await run_in_threadpool(
-                model_credential_status, engine, controlled_identity(request), settings
-            )
-        except ModelCredentialError as exc:
-            return model_credential_failure(request, exc)
-
-    @app.put("/v1/settings/model-credential")
-    async def put_model_credential(
-        payload: SaveModelCredential,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            return await run_in_threadpool(
-                save_model_credential,
-                engine,
-                controlled_identity(request),
-                settings,
-                payload.api_key.get_secret_value(),
-            )
-        except ModelCredentialError as exc:
-            return model_credential_failure(request, exc)
-
-    @app.delete("/v1/settings/model-credential")
-    async def remove_model_credential(
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            return await run_in_threadpool(
-                delete_model_credential, engine, controlled_identity(request), settings
-            )
-        except ModelCredentialError as exc:
-            return model_credential_failure(request, exc)
-
-    def model_provider_failure(request: Request, exc: ModelProviderError):
-        messages = {
-            "model_provider_unavailable": (404, "模型服务商不存在"),
-            "model_provider_revision_conflict": (409, "模型服务商配置已被其他位置更新"),
-            "model_api_key_invalid": (422, "API Key 格式无效"),
-            "model_provider_base_url_required": (422, "请填写服务商 API 地址"),
-            "model_provider_active_model_required": (422, "请先获取模型列表并选择当前模型"),
-            "model_provider_models_unavailable": (
-                422,
-                "暂时无法获取可用模型，请稍后重试或手动填写模型",
-            ),
-            "model_provider_key_required": (422, "请填写 API Key"),
-            "model_platform_key_not_supported": (422, "平台默认模型不接受自定义密钥"),
-            "model_platform_probe_not_supported": (422, "平台默认模型由部署环境管理"),
-            "model_base_url_invalid": (422, "API 地址格式无效"),
-            "model_base_url_blocked": (422, "API 地址不能指向内网或本机"),
-            "model_provider_network_error": (422, "无法解析服务商域名"),
-            "model_credential_key_unavailable": (503, "服务端尚未配置模型密钥加密密钥"),
-            "model_credential_key_invalid": (503, "服务端模型密钥加密配置无效"),
-            "model_credential_unreadable": (503, "已保存的模型密钥无法解密"),
-        }
-        status, message = messages.get(exc.code, (422, "模型服务商配置无效"))
-        if exc.message:
-            message = exc.message
-        return error(request, status, exc.code.upper(), message)
-
-    def model_provider_probe_failure(request: Request, exc: ModelProviderProbeError):
-        if exc.code in {"model_base_url_invalid", "model_base_url_blocked"}:
-            status = 422
-        elif exc.code == "model_provider_timeout":
-            status = 504
-        else:
-            status = 502
-        return error(request, status, exc.code.upper(), exc.message)
-
-    @app.get("/v1/settings/model-providers")
-    async def read_model_providers(request: Request):
-        try:
-            return await run_in_threadpool(
-                get_model_providers, engine, controlled_identity(request), settings
-            )
-        except ModelProviderError as exc:
-            return model_provider_failure(request, exc)
-
-    @app.put("/v1/settings/model-providers/{provider}")
-    async def put_model_provider(
-        provider: str,
-        payload: SaveModelProvider,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            return await run_in_threadpool(
-                save_model_provider,
-                engine,
-                controlled_identity(request),
-                settings,
-                provider,
-                payload,
-            )
-        except ModelProviderError as exc:
-            return model_provider_failure(request, exc)
-
-    @app.delete("/v1/settings/model-providers/{provider}/api-key")
-    async def delete_model_provider_key(
-        provider: str,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            return await run_in_threadpool(
-                remove_model_provider_key,
-                engine,
-                controlled_identity(request),
-                settings,
-                provider,
-            )
-        except ModelProviderError as exc:
-            return model_provider_failure(request, exc)
-
-    @app.post("/v1/settings/model-providers/{provider}/test")
-    async def test_model_provider(
-        provider: str,
-        request: Request,
-        payload: ProbeModelProvider | None = None,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            outcome = await run_in_threadpool(
-                probe_model_provider,
-                engine,
-                controlled_identity(request),
-                settings,
-                provider,
-                payload or ProbeModelProvider(),
-            )
-            return outcome.public()
-        except ModelProviderError as exc:
-            return model_provider_failure(request, exc)
-        except ModelProviderProbeError as exc:
-            return model_provider_probe_failure(request, exc)
-
-    async def read_or_refresh_provider_models(
-        provider: str,
-        request: Request,
-        payload: ProbeModelProvider,
-    ):
-        try:
-            models = await run_in_threadpool(
-                list_model_provider_models,
-                engine,
-                controlled_identity(request),
-                settings,
-                provider,
-                payload,
-            )
-            return {"provider": provider, "models": models}
-        except ModelProviderError as exc:
-            return model_provider_failure(request, exc)
-        except ModelProviderProbeError as exc:
-            return model_provider_probe_failure(request, exc)
-
-    @app.get("/v1/settings/model-providers/{provider}/models")
-    async def read_model_provider_models(provider: str, request: Request):
-        return await read_or_refresh_provider_models(
-            provider, request, ProbeModelProvider()
-        )
-
-    @app.post("/v1/settings/model-providers/{provider}/models")
-    async def refresh_model_provider_models(
-        provider: str,
-        request: Request,
-        payload: ProbeModelProvider | None = None,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        return await read_or_refresh_provider_models(
-            provider, request, payload or ProbeModelProvider()
-        )
-
-    def account_settings_failure(request: Request, exc: AccountSettingsError):
-        messages = {
-            "account_revision_conflict": (409, "账户设置已在其他位置更新"),
-            "avatar_size_invalid": (413, "头像文件过大，不能超过 5 MB"),
-            "avatar_type_invalid": (
-                422,
-                "无法识别为图片，请上传 JPG、PNG、WebP、BMP 或 GIF 图片",
-            ),
-            "email_service_not_configured": (503, "当前部署尚未配置发信服务，无法更换邮箱"),
-            "email_delivery_failed": (502, "验证码邮件发送失败，请稍后重试"),
-            "email_verification_invalid": (422, "邮箱验证码无效或已过期"),
-            "tasks_must_stop": (409, "仍有任务正在运行，请先停止或等待任务结束"),
-            "model_request_in_flight": (409, "仍有模型请求尚未结束，请稍后重试"),
-            "model_usage_requires_reconciliation": (409, "仍有模型用量等待核对，请稍后重试"),
-            "linked_sources_require_ownership_review": (409, "存在共享资料关联，需先解除关联"),
-            "background_work_must_finish": (409, "仍有后台任务尚未结束，请稍后重试"),
-            "linked_records_require_ownership_review": (409, "存在需要核对的关联记录"),
-            "account_operation_busy": (409, "数据正在被其他操作使用，请稍后重试"),
-            "account_operation_unavailable": (503, "账户数据操作暂不可用"),
-            "account_access_denied": (403, "当前账户无权执行该操作"),
-        }
-        status, message = messages.get(exc.code, (422, "账户设置操作未完成"))
-        return error(request, status, exc.code.upper(), message)
-
-    def account_settings_view(value: dict) -> dict:
-        return {
-            **value,
-            "auth_method": identity_mode,
-            **account_settings_capabilities(settings),
-        }
-
-    @app.get("/v1/settings/account")
-    async def read_account_settings(request: Request):
-        try:
-            value = await run_in_threadpool(
-                get_account_settings, engine, controlled_identity(request)
-            )
-            return account_settings_view(value)
-        except AccountSettingsError as exc:
-            return account_settings_failure(request, exc)
-
-    @app.put("/v1/settings/account")
-    async def put_account_settings(
-        payload: SaveAccountProfile,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            value = await run_in_threadpool(
-                save_account_profile, engine, controlled_identity(request), payload
-            )
-            return account_settings_view(value)
-        except AccountSettingsError as exc:
-            return account_settings_failure(request, exc)
-
-    @app.post("/v1/settings/account/avatar")
-    async def put_account_avatar(
-        request: Request,
-        file: UploadFile = File(...),
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        content = await file.read(MAX_AVATAR_BYTES + 1)
-        try:
-            value = await run_in_threadpool(
-                save_account_avatar,
-                engine,
-                controlled_identity(request),
-                content,
-            )
-            return account_settings_view(value)
-        except AccountSettingsError as exc:
-            return account_settings_failure(request, exc)
-
-    @app.get("/v1/settings/account/avatar")
-    async def read_account_avatar(request: Request):
-        avatar = await run_in_threadpool(
-            get_account_avatar, engine, controlled_identity(request)
-        )
-        if avatar is None:
-            return error(request, 404, "ACCOUNT_AVATAR_NOT_FOUND", "尚未上传头像")
-        return Response(
-            content=avatar["content"],
-            media_type=avatar["content_type"],
-            headers={
-                "Cache-Control": "private, no-store",
-                "ETag": f'"{avatar["sha256"]}"',
-                "X-Content-Type-Options": "nosniff",
-            },
-        )
-
-    @app.delete("/v1/settings/account/avatar")
-    async def remove_account_avatar(
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            value = await run_in_threadpool(
-                delete_account_avatar, engine, controlled_identity(request)
-            )
-            return account_settings_view(value)
-        except AccountSettingsError as exc:
-            return account_settings_failure(request, exc)
-
-    @app.post("/v1/settings/account/email/change")
-    async def start_email_change(
-        payload: RequestEmailChange,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            value = await run_in_threadpool(
-                request_email_change,
-                engine,
-                controlled_identity(request),
-                settings,
-                payload.email,
-            )
-            return account_settings_view(value)
-        except AccountSettingsError as exc:
-            return account_settings_failure(request, exc)
-
-    @app.post("/v1/settings/account/email/verify")
-    async def finish_email_change(
-        payload: VerifyEmailChange,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            value = await run_in_threadpool(
-                verify_email_change,
-                engine,
-                controlled_identity(request),
-                payload.email,
-                payload.code,
-            )
-            return account_settings_view(value)
-        except AccountSettingsError as exc:
-            return account_settings_failure(request, exc)
-
-    @app.post("/v1/settings/account/password")
-    async def change_account_password(
-        payload: ChangePassword,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        auth_session = getattr(request.state, "auth_session", None)
-        if (
-            auth_session is None
-            or auth_session.kind != "local"
-            or auth_session.username is None
-            or auth_session.auth_version is None
-        ):
-            return error(request, 401, "LOGIN_REQUIRED", "请先登录")
-        identity = controlled_identity(request)
-        try:
-            record = await run_in_threadpool(read_local_auth, engine, auth_session.username)
-        except SQLAlchemyError:
-            return error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
-        if (
-            record is None
-            or not record.active
-            or record.auth_version != auth_session.auth_version
-        ):
-            return error(request, 401, "LOGIN_REQUIRED", "登录状态已失效，请重新登录")
-        if not await run_in_threadpool(
-            verify_password, payload.current_password, record.password_hash
-        ):
-            return error(request, 400, "INVALID_CURRENT_PASSWORD", "当前密码不正确")
-        try:
-            new_password_hash = await run_in_threadpool(hash_password, payload.new_password)
-            outcome, new_version = await run_in_threadpool(
-                change_local_password,
-                engine,
-                auth_session.username,
-                identity,
-                record.auth_version,
-                new_password_hash,
-            )
-        except SQLAlchemyError:
-            return error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
-        if outcome == "conflict":
-            return error(
-                request,
-                409,
-                "PASSWORD_CHANGED_ELSEWHERE",
-                "密码已在其他位置修改，请重新登录",
-            )
-        if outcome != "updated" or new_version is None:
-            return error(request, 401, "LOGIN_REQUIRED", "登录状态已失效，请重新登录")
-        try:
-            await sessions.revoke_session(read_session_cookie(request.cookies))
-            token = await sessions.open_session(
-                identity,
-                kind="local",
-                remember_me=auth_session.remember_me,
-                auth_version=new_version,
-                username=auth_session.username,
-            )
-        except (RedisError, RuntimeError):
-            return error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
-        value = await run_in_threadpool(get_account_settings, engine, identity)
-        response = JSONResponse(content=account_settings_view(value))
-        session_cookie, cookie_options = request_cookie_config(
-            request.url.scheme, request.url.hostname or ""
-        )
-        max_age = auth_session.cookie_max_age
-        if max_age is not None:
-            response.set_cookie(
-                session_cookie,
-                token,
-                max_age=max_age,
-                **cookie_options,
-            )
-        else:
-            response.set_cookie(session_cookie, token, **cookie_options)
-        return response
-
-    @app.post("/v1/settings/privacy/clear-history")
-    async def clear_account_research_history(
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            return await run_in_threadpool(
-                clear_research_history, engine, controlled_identity(request)
-            )
-        except AccountSettingsError as exc:
-            return account_settings_failure(request, exc)
-
-    @app.delete("/v1/settings/account")
-    async def remove_account(
-        request: Request,
-        payload: ConfirmAccountDeletion | None = None,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        try:
-            result = await run_in_threadpool(delete_account, engine, identity)
-        except AccountSettingsError as exc:
-            return account_settings_failure(request, exc)
-        response = JSONResponse(content=result)
-        token = read_session_cookie(request.cookies)
-        try:
-            await sessions.revoke_session(token)
-        except RedisError:
-            logger.warning("account session token cleanup deferred to revoked membership")
-        session_cookie, cookie_options = request_cookie_config(
-            request.url.scheme, request.url.hostname or ""
-        )
-        response.delete_cookie(session_cookie, **cookie_options)
-        return response
 
     @app.get("/v1/task-reminders")
     async def read_task_reminders(request: Request):
@@ -2429,342 +1533,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise LearningDiscoveryError(exc.code) from None
             logger.warning("Saved resource publication failed: %s", exc.code)
             raise LearningDiscoveryError("learning_search_unavailable") from None
-
-    @app.get("/v1/sources")
-    async def read_sources(
-        request: Request,
-        q: Annotated[str, Query(max_length=160)] = "",
-        kind: Literal["jd", "personal_file", "web", "paper", "repository"] | None = None,
-        access_scope: Literal["all", "private", "workspace"] = "all",
-        status: Literal["active", "disabled", "all"] = "active",
-        sort: Literal["updated_desc", "name_asc", "name_desc"] = "updated_desc",
-        limit: Annotated[int, Query(ge=1, le=100)] = 25,
-        offset: Annotated[int, Query(ge=0, le=10000)] = 0,
-    ):
-        return await run_in_threadpool(
-            list_sources,
-            engine,
-            controlled_identity(request),
-            query=q,
-            kind=kind,
-            access_scope=access_scope,
-            status=status,
-            sort=sort,
-            limit=limit,
-            offset=offset,
-        )
-
-    @app.get("/v1/saved-resources")
-    async def read_saved_resources(
-        request: Request,
-        q: Annotated[str, Query(max_length=160)] = "",
-        category: Annotated[str | None, Query(max_length=48)] = None,
-        tag: Annotated[str | None, Query(max_length=32)] = None,
-        kind: Literal["link", "note", "file"] | None = None,
-        source: Literal["manual", "discover", "report"] | None = None,
-        sort: Literal["updated_desc", "title_asc", "title_desc"] = "updated_desc",
-        limit: Annotated[int, Query(ge=1, le=100)] = 25,
-        offset: Annotated[int, Query(ge=0, le=10000)] = 0,
-    ):
-        return await run_in_threadpool(
-            list_saved_resources,
-            engine,
-            controlled_identity(request),
-            query=q,
-            category=category,
-            tag=tag,
-            kind=kind,
-            source=source,
-            sort=sort,
-            limit=limit,
-            offset=offset,
-        )
-
-    @app.get("/v1/saved-resources/{resource_id}")
-    async def read_saved_resource(resource_id: UUID, request: Request):
-        resource = await run_in_threadpool(
-            get_saved_resource, engine, controlled_identity(request), resource_id
-        )
-        if resource is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        return resource
-
-    @app.put("/v1/saved-resources/{resource_id}")
-    async def put_saved_resource(
-        resource_id: UUID,
-        payload: SaveResource,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        return await run_in_threadpool(
-            save_resource, engine, controlled_identity(request), resource_id, payload
-        )
-
-    @app.post("/v1/saved-resources")
-    async def create_saved_resource_route(
-        payload: CreateSavedResource,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        file_name = payload.file_name
-        content_type = payload.file_content_type
-        content = None
-        if payload.file_content_base64 is not None:
-            try:
-                content = base64.b64decode(payload.file_content_base64, validate=True)
-            except (ValueError, TypeError):
-                raise SavedResourceError("saved_resource_file_invalid") from None
-        metadata = SaveResource(
-            expected_revision=payload.expected_revision,
-            title=payload.title,
-            url=payload.url,
-            category=payload.category,
-            note=payload.note,
-            tags=payload.tags,
-            source_id=payload.source_id,
-            source_version_id=payload.source_version_id,
-        )
-        return await run_in_threadpool(
-            create_saved_resource,
-            engine,
-            identity,
-            payload.resource_id,
-            metadata,
-            file_name=file_name,
-            content_type=content_type,
-            content=content,
-        )
-
-    async def collect_saved_file(request: Request, schema: type[SavedFileInput]):
-        if (
-            request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-            != "application/json"
-        ):
-            raise SavedResourceError("saved_resource_file_invalid")
-
-        async def collect():
-            value = bytearray()
-            async for chunk in request.stream():
-                if len(value) + len(chunk) > 4 * ((MAX_RESOURCE_FILE_BYTES + 2) // 3) + 100_000:
-                    raise SavedResourceError("saved_resource_file_invalid")
-                value.extend(chunk)
-            return bytes(value)
-
-        try:
-            body = await asyncio.wait_for(collect(), timeout=10)
-        except TimeoutError:
-            raise HTTPException(status_code=408, detail="File upload timed out") from None
-        try:
-            payload = schema.model_validate_json(body)
-            data = base64.b64decode(payload.content_base64, validate=True)
-        except (ValidationError, ValueError):
-            raise SavedResourceError("saved_resource_file_invalid") from None
-        content_type = {"pdf": "application/pdf", "txt": "text/plain", "md": "text/markdown"}[
-            payload.file_format
-        ]
-        await run_in_threadpool(validate_resource_file, payload.file_name, content_type, data)
-        try:
-            preview = await run_in_threadpool(parse_resume, data, payload.file_format)
-        except ResumeImportError:
-            raise SavedResourceError("saved_resource_file_invalid") from None
-        return payload, data, content_type, preview["text"]
-
-    @app.post("/v1/saved-resources/{resource_id}/file-preview")
-    async def preview_saved_resource_file(
-        resource_id: UUID,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        controlled_identity(request)
-        payload, data, _, preview = await collect_saved_file(request, SavedFileInput)
-        return {
-            "schema_version": "saved-resource-file-preview-v1",
-            "file_name": payload.file_name,
-            "file_size": len(data),
-            "file_sha256": hashlib.sha256(data).hexdigest(),
-            "preview_text": preview[:4000],
-            "preview_truncated": len(preview) > 4000,
-        }
-
-    @app.put("/v1/saved-resources/{resource_id}/file")
-    async def put_saved_resource_file(
-        resource_id: UUID,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        payload, data, content_type, _ = await collect_saved_file(request, SaveFileInput)
-        if hashlib.sha256(data).hexdigest() != payload.expected_sha256:
-            raise SavedResourceError("saved_resource_file_preview_stale")
-        return await run_in_threadpool(
-            attach_saved_file,
-            engine,
-            identity,
-            resource_id,
-            expected_revision=payload.expected_revision,
-            title=payload.title,
-            file_name=payload.file_name,
-            content_type=content_type,
-            content=data,
-            category=payload.category,
-            note=payload.note,
-            tags=payload.tags,
-        )
-
-    @app.get("/v1/saved-resources/{resource_id}/file")
-    async def read_saved_resource_file(resource_id: UUID, request: Request):
-        file = await run_in_threadpool(
-            get_saved_file, engine, controlled_identity(request), resource_id
-        )
-        if file is None:
-            raise HTTPException(status_code=404, detail="Not found")
-        return Response(
-            content=file["content"],
-            media_type="application/octet-stream",
-            headers={
-                "Cache-Control": "private, no-store",
-                "Content-Disposition": f"attachment; filename*=UTF-8''{quote(file['file_name'], safe='')}",
-                "X-Content-Type-Options": "nosniff",
-                "X-File-SHA256": file["sha256"],
-            },
-        )
-
-    @app.delete("/v1/saved-resources/{resource_id}/file", status_code=204)
-    async def delete_saved_resource_file(
-        resource_id: UUID,
-        request: Request,
-        revision: Annotated[int, Query(ge=1, le=100000)],
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        await run_in_threadpool(
-            delete_saved_file, engine, controlled_identity(request), resource_id, revision
-        )
-        return Response(status_code=204)
-
-    @app.delete("/v1/saved-resources/{resource_id}", status_code=204)
-    async def delete_saved_resource(
-        resource_id: UUID,
-        request: Request,
-        revision: Annotated[int, Query(ge=1, le=100000)],
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        await run_in_threadpool(
-            remove_resource, engine, controlled_identity(request), resource_id, revision
-        )
-        return Response(status_code=204)
-
-    @app.post("/v1/saved-resources/batch-delete", status_code=200)
-    async def batch_delete_saved_resources(
-        payload: BatchDeleteSavedResources,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        removed = await run_in_threadpool(
-            delete_saved_resources,
-            engine,
-            controlled_identity(request),
-            payload.ids,
-            payload.expected_revision,
-        )
-        return {"removed": removed}
-
-    @app.post("/v1/profile/parse-resume")
-    async def preview_resume(
-        request: Request,
-        file_format: Literal["pdf", "txt", "md"],
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        controlled_identity(request)
-        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
-        expected = "application/pdf" if file_format == "pdf" else "text/plain"
-        if content_type != expected:
-            raise ResumeImportError("resume_unsupported_format")
-
-        async def collect():
-            result = bytearray()
-            async for chunk in request.stream():
-                if len(result) + len(chunk) > MAX_FILE_BYTES:
-                    raise ResumeImportError("resume_file_too_large")
-                result.extend(chunk)
-            return bytes(result)
-
-        # reason=owned parser capacity; dependency=two slots; timeout=1s;
-        # poll=single acquire; critical_path=true; fallback=429 without reading file.
-        try:
-            await asyncio.wait_for(resume_slots.acquire(), timeout=1)
-        except TimeoutError:
-            return error(request, 429, "RESUME_BUSY", "Resume parser is busy; retry later")
-        try:
-            # reason=bounded upload; dependency=request body; timeout=10s;
-            # poll=stream; critical_path=true; fallback=408 without persistence.
-            try:
-                data = await asyncio.wait_for(collect(), timeout=10)
-            except TimeoutError:
-                return error(request, 408, "RESUME_UPLOAD_TIMEOUT", "Resume upload timed out")
-            preview = await run_in_threadpool(parse_resume, data, file_format)
-            return JSONResponse(preview, headers={"Cache-Control": "no-store"})
-        finally:
-            resume_slots.release()
-
-    @app.post("/v1/profile/import-resume")
-    async def save_reviewed_resume(
-        payload: ConfirmResume,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-
-        def persist():
-            saved = confirm_resume(engine, identity, payload)
-            schedule_profile_discovery(engine, identity, saved)
-            return saved
-
-        value = await run_in_threadpool(persist)
-        from fastapi.encoders import jsonable_encoder
-
-        return JSONResponse(jsonable_encoder(value), headers={"Cache-Control": "no-store"})
-
-    @app.get("/v1/profile")
-    async def read_profile(request: Request):
-        return await run_in_threadpool(get_profile, engine, controlled_identity(request))
-
-    @app.get("/v1/profile/job-intent")
-    async def read_profile_job_intent(request: Request):
-        profile = await run_in_threadpool(get_profile, engine, controlled_identity(request))
-        result = derive_job_intent(profile)
-        return JSONResponse(content=result, headers={"Cache-Control": "private, no-store"})
-
-    @app.get("/v1/profile/changes")
-    async def read_profile_changes(request: Request, limit: Annotated[int, Query(ge=1, le=20)] = 8):
-        return await run_in_threadpool(
-            list_profile_changes, engine, controlled_identity(request), limit=limit
-        )
-
-    @app.put("/v1/profile")
-    async def save_profile(
-        payload: ReplaceProfile,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-
-        def persist():
-            saved = replace_profile(engine, identity, payload)
-            schedule_profile_discovery(engine, identity, saved)
-            return saved
-
-        return await run_in_threadpool(persist)
 
     @app.get("/v1/roles")
     async def read_roles(request: Request, archived: bool = False):
@@ -3200,559 +1968,89 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             load_policy if payload.decision == "confirmed" else None,
         )
 
-    @app.get("/health/live", response_model=Health)
-    def live():
-        return Health(status="ok")
-
-    @app.get("/health", response_model=Health)
-    def health():
-        return Health(status="ok")
-
-    def require_admin_origin(request: Request) -> None:
-        if request.headers.get("sec-fetch-site") == "cross-site":
-            raise HTTPException(status_code=403, detail="Request origin rejected")
-        if request.headers.get("origin") is not None:
-            require_local_write_origin(request, request.headers.get("origin"))
-
-    @app.get("/v1/admin/access", response_model=OperationsAccess)
-    async def admin_access(request: Request):
-        require_admin_origin(request)
-        identity = controlled_identity(request)
-        try:
-            access = await run_in_threadpool(get_operations_access, engine, identity)
-        except SQLAlchemyError:
-            return error(request, 503, "OPERATIONS_UNAVAILABLE", "Access check unavailable")
-        return {**access, "identity_mode": identity_mode}
-
-    @app.get("/v1/admin/operations")
-    async def admin_operations(request: Request):
-        require_admin_origin(request)
-        identity = controlled_identity(request)
-        if operations_slots.locked():
-            response = error(request, 429, "OPERATIONS_BUSY", "Operations check is busy")
-            response.headers["Retry-After"] = "3"
-            return response
-        async with operations_slots:
-            try:
-                if not await run_in_threadpool(
-                    record_access_decision, engine, identity, "operations_view"
-                ):
-                    raise HTTPException(status_code=403, detail="Workspace administrator required")
-                snapshot = await run_in_threadpool(get_operations_snapshot, engine, identity)
-            except SQLAlchemyError:
-                return error(request, 503, "OPERATIONS_UNAVAILABLE", "Operations check unavailable")
-            # Permission is checked before probing infrastructure. Network I/O is
-            # outside the short workspace transaction and never inspects user data.
-            redis_ok = await run_in_threadpool(redis_reachable, settings)
-            worker_presence = (
-                await run_in_threadpool(read_worker_presence, settings.redis_url.get_secret_value())
-                if redis_ok
-                else "unavailable"
-            )
-        return {
-            **snapshot,
-            "identity_mode": identity_mode,
-            "services": {
-                "api": "ready",
-                "database": "ready",
-                "redis": "ready" if redis_ok else "unavailable",
-                "worker_heartbeat": worker_presence,
-            },
-            "connections": {
-                "recruitment": "nowcoder_public",
-                # Capability declaration, not a live provider health probe.
-                "learning_search": "github_public_repositories",
-            },
-            "access_audit": "ready",
-        }
-
-    @app.get("/v1/admin/access-audit")
-    async def admin_access_audit(
-        request: Request,
-        limit: Annotated[int, Query(ge=1, le=100)] = 25,
-        cursor: Annotated[str | None, Query(max_length=512)] = None,
-        decision: Literal["allowed", "denied"] | None = None,
-        action: Literal["operations_view", "audit_view"] | None = None,
-    ):
-        require_admin_origin(request)
-        identity = controlled_identity(request)
-        if operations_slots.locked():
-            response = error(request, 429, "OPERATIONS_BUSY", "Operations check is busy")
-            response.headers["Retry-After"] = "3"
-            return response
-        async with operations_slots:
-            try:
-                if not await run_in_threadpool(
-                    record_access_decision, engine, identity, "audit_view"
-                ):
-                    raise HTTPException(status_code=403, detail="Workspace administrator required")
-                result = await run_in_threadpool(
-                    list_access_events,
-                    engine,
-                    identity,
-                    limit=limit,
-                    cursor=cursor,
-                    decision=decision,
-                    action=action,
-                )
-            except SQLAlchemyError:
-                return error(request, 503, "OPERATIONS_UNAVAILABLE", "Access audit unavailable")
-            except ValueError:
-                return error(request, 422, "INVALID_AUDIT_QUERY", "Invalid access audit query")
-        return {**result, "identity_mode": identity_mode}
-
-    @app.get("/health/ready", response_model=Health, responses={503: {"model": ErrorResponse}})
-    async def ready(request: Request):
-        try:
-            await run_in_threadpool(database_health, engine)
-        except Exception:
-            logger.warning("database_not_ready request_id=%s", request.state.request_id)
-            return error(request, 503, "DATABASE_NOT_READY", "Database or migration unavailable")
-        return Health(status="ready")
-
-    @app.post(
-        "/v1/research-tasks",
-        response_model=ResearchTaskCreated,
-        status_code=201,
-        responses={409: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+    app.include_router(
+        create_account_router(
+            settings=settings,
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
+            error=error,
+            sessions=sessions,
+            identity_mode=identity_mode,
+        )
     )
-    async def submit_research_task(
-        payload: CreateResearchTask,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        try:
-            handle = await run_in_threadpool(
-                create_task,
-                engine,
-                identity,
-                payload.goal,
-                task_id=payload.task_id,
-                input_snapshot={"goal": payload.goal, "source_urls": payload.source_urls},
-                budget=payload.budget.model_dump(),
-            )
-        except ResearchTaskError as exc:
-            if exc.code == "task_id_conflict":
-                return error(
-                    request, 409, "TASK_ID_CONFLICT", "Task id conflicts with an existing request"
-                )
-            if exc.code == "invalid_goal":
-                return error(request, 422, "INVALID_GOAL", "Invalid goal")
-            if exc.code == "invalid_budget":
-                return error(request, 422, "INVALID_BUDGET", "Invalid budget")
-            raise
-        return ResearchTaskCreated(
-            task_id=handle.task_id, run_id=handle.run_id, generation=handle.generation
+
+    app.include_router(
+        create_privacy_router(
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
+            error=error,
+            preview_slots=personal_deletion_preview_slots,
+            deletion_slots=personal_deletion_slots,
+            export_slots=personal_export_slots,
         )
+    )
 
-    async def catalog_response(
-        request,
-        limit,
-        page,
-        page_size,
-        cursor,
-        query,
-        status,
-        role_id,
-        task_kind,
-        deliverable,
-        date_from,
-        date_to,
-        timezone_name,
-        *,
-        results_only=False,
-    ):
-        identity = controlled_identity(request)
-        try:
-            return await run_in_threadpool(
-                list_task_catalog,
-                engine,
-                identity,
-                limit=limit,
-                page=page,
-                page_size=page_size,
-                cursor=cursor,
-                query=query,
-                status=status,
-                role_id=role_id,
-                task_kind=task_kind,
-                deliverable=deliverable,
-                date_from=date_from,
-                date_to=date_to,
-                timezone_name=timezone_name,
-                results_only=results_only,
-            )
-        except ResearchTaskError as exc:
-            if exc.code.startswith("invalid_catalog_"):
-                return error(request, 422, "INVALID_CATALOG_QUERY", "Invalid catalog query")
-            raise
-
-    @app.get("/v1/research-tasks")
-    async def research_task_index(
-        request: Request,
-        limit: Annotated[int, Query(ge=1, le=100)] = 20,
-        page: Annotated[int, Query(ge=1, le=10000)] = 1,
-        page_size: Annotated[int, Query(ge=1, le=100)] = 20,
-        cursor: Annotated[str | None, Query(max_length=512)] = None,
-        query: Annotated[str, Query(max_length=200)] = "",
-        status: Annotated[str | None, Query(max_length=24)] = None,
-        role_id: UUID | None = None,
-        task_kind: Annotated[str | None, Query(max_length=32)] = None,
-        deliverable: Annotated[str | None, Query(max_length=32)] = None,
-        date_from: date | None = None,
-        date_to: date | None = None,
-        timezone: Annotated[str, Query(max_length=64)] = "Asia/Shanghai",
-    ):
-        return await catalog_response(
-            request,
-            limit,
-            page,
-            page_size,
-            cursor,
-            query,
-            status,
-            role_id,
-            task_kind,
-            deliverable,
-            date_from,
-            date_to,
-            timezone,
+    app.include_router(
+        create_model_settings_router(
+            settings=settings,
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
+            error=error,
         )
+    )
 
-    @app.get("/v1/research-results")
-    async def research_result_index(
-        request: Request,
-        limit: Annotated[int, Query(ge=1, le=100)] = 20,
-        page: Annotated[int, Query(ge=1, le=10000)] = 1,
-        page_size: Annotated[int, Query(ge=1, le=100)] = 20,
-        cursor: Annotated[str | None, Query(max_length=512)] = None,
-        query: Annotated[str, Query(max_length=200)] = "",
-        status: Annotated[str | None, Query(max_length=24)] = None,
-        role_id: UUID | None = None,
-        task_kind: Annotated[str | None, Query(max_length=32)] = None,
-        deliverable: Annotated[str | None, Query(max_length=32)] = None,
-        date_from: date | None = None,
-        date_to: date | None = None,
-        timezone: Annotated[str, Query(max_length=64)] = "Asia/Shanghai",
-    ):
-        return await catalog_response(
-            request,
-            limit,
-            page,
-            page_size,
-            cursor,
-            query,
-            status,
-            role_id,
-            task_kind,
-            deliverable,
-            date_from,
-            date_to,
-            timezone,
-            results_only=True,
+    app.include_router(
+        create_preparation_schedule_router(
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
         )
+    )
 
-    @app.get("/v1/research-results/citation-sources")
-    async def research_citation_sources(
-        request: Request,
-        role_id: UUID | None = None,
-        report_limit: Annotated[int, Query(ge=1, le=MAX_SUMMARY_REPORTS)] = MAX_SUMMARY_REPORTS,
-    ):
-        return await run_in_threadpool(
-            summarize_report_citations,
-            engine,
-            controlled_identity(request),
-            role_id=role_id,
-            report_limit=report_limit,
+    app.include_router(
+        create_profile_router(
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
+            error=error,
+            resume_slots=resume_slots,
         )
+    )
 
-    @app.get("/v1/research-tasks/overview")
-    async def research_task_overview(request: Request):
-        return await run_in_threadpool(task_overview, engine, controlled_identity(request))
-
-    @app.get("/v1/research-tasks/{task_id}")
-    async def research_task_status(task_id: UUID, request: Request):
-        identity = controlled_identity(request)
-        try:
-            return await run_in_threadpool(get_task, engine, identity, task_id)
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Research task not found")
-            raise
-
-    @app.post("/v1/research-tasks/{task_id}/control", status_code=204)
-    async def control_research_task(
-        task_id: UUID,
-        payload: ControlResearchTask,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        operation = request_pause if payload.action == "pause" else request_cancel
-        try:
-            await run_in_threadpool(
-                operation, engine, identity, task_id, expected_version=payload.expected_version
-            )
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
-            if exc.code in {
-                "task_version_conflict",
-                "task_not_pausable",
-                "task_not_cancellable",
-                "plan_decision_required",
-            }:
-                return error(request, 409, exc.code.upper(), "Task control requires a fresh status")
-            raise
-        return Response(status_code=204)
-
-    @app.post("/v1/research-tasks/{task_id}/close", status_code=204)
-    async def close_research_task(
-        task_id: UUID,
-        payload: CloseResearchTask,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            await run_in_threadpool(
-                close_unrecoverable_task,
-                engine,
-                controlled_identity(request),
-                task_id,
-                expected_version=payload.expected_version,
-            )
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
-            if exc.code in {"task_version_conflict", "task_not_closable"}:
-                return error(
-                    request, 409, exc.code.upper(), "Task cannot be closed from the current state"
-                )
-            raise
-        return Response(status_code=204)
-
-    @app.post("/v1/research-tasks/{task_id}/remove", status_code=204)
-    async def remove_research_task(
-        task_id: UUID,
-        payload: CloseResearchTask,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            await run_in_threadpool(
-                remove_failed_task,
-                engine,
-                controlled_identity(request),
-                task_id,
-                expected_version=payload.expected_version,
-            )
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
-            if exc.code in {"task_version_conflict", "task_not_removable", "invalid_task_version"}:
-                return error(
-                    request, 409, exc.code.upper(), "Task cannot be removed from the current state"
-                )
-            raise
-        return Response(status_code=204)
-
-    @app.post("/v1/research-tasks/{task_id}/retry", status_code=201)
-    async def retry_research_task(
-        task_id: UUID,
-        payload: RetryFailedTask,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        try:
-            return await run_in_threadpool(
-                retry_failed_task,
-                engine,
-                controlled_identity(request),
-                task_id,
-                expected_version=payload.expected_version,
-                expected_run_id=payload.expected_run_id,
-                request_id=payload.request_id,
-            )
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
-            if exc.code in {
-                "task_version_conflict",
-                "task_run_conflict",
-                "retry_request_conflict",
-                "task_retry_not_allowed",
-                "task_retry_limit",
-                "interaction_answers_required",
-                "interaction_questions_conflict",
-            }:
-                return error(
-                    request, 409, exc.code.upper(), "Task cannot be retried from the current state"
-                )
-            if exc.code in {"invalid_task_version", "invalid_retry_request"}:
-                return error(request, 422, "INVALID_RETRY_REQUEST", "Invalid retry request")
-            raise
-
-    @app.post("/v1/research-tasks/{task_id}/resume", status_code=204)
-    async def resume_research_task(
-        task_id: UUID,
-        payload: ResumeResearchTask,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        try:
-            await run_in_threadpool(
-                resume_task, engine, identity, task_id, expected_version=payload.expected_version
-            )
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
-            if exc.code in {
-                "task_version_conflict",
-                "task_not_resumable",
-                "model_recovery_required",
-                "plan_not_confirmed",
-                "model_result_unknown",
-                "resume_key_required",
-            }:
-                return error(
-                    request, 409, exc.code.upper(), "Task cannot be resumed through this operation"
-                )
-            raise
-        return Response(status_code=204)
-
-    @app.get("/v1/research-tasks/{task_id}/model-publish-recovery")
-    async def model_publish_recovery(task_id: UUID, request: Request):
-        identity = controlled_identity(request)
-        try:
-            return await run_in_threadpool(get_model_publish_recovery, engine, identity, task_id)
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
-            raise
-
-    @app.get("/v1/research-tasks/{task_id}/interaction")
-    async def task_interaction(task_id: UUID, request: Request):
-        return await run_in_threadpool(
-            get_task_interaction, engine, controlled_identity(request), task_id
+    app.include_router(
+        create_saved_resource_router(
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
         )
+    )
 
-    async def write_task_answers(task_id, payload, request, origin, *, submit):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        try:
-            model_policy = await run_in_threadpool(
-                load_effective_preparation_model_policy, engine, identity, settings
-            )
-        except ModelPlanError:
-            model_policy = None
-        try:
-            return await run_in_threadpool(
-                save_task_answers,
-                engine,
-                identity,
-                task_id,
-                payload,
-                submit=submit,
-                model_policy=model_policy,
-            )
-        except ResearchTaskError as exc:
-            status = 404 if exc.code in {"task_not_found", "interaction_not_found"} else 409
-            return error(request, status, exc.code.upper(), "Reload the current task questions")
-        except ValueError:
-            return error(request, 422, "INVALID_ANSWERS", "Check each answer before continuing")
+    app.include_router(
+        create_operations_router(
+            settings=settings,
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
+            error=error,
+            error_response_model=ErrorResponse,
+            identity_mode=identity_mode,
+            operations_slots=operations_slots,
+        )
+    )
 
-    @app.put("/v1/research-tasks/{task_id}/interaction/draft")
-    async def save_answers_draft(
-        task_id: UUID,
-        payload: SaveTaskAnswers,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        return await write_task_answers(task_id, payload, request, origin, submit=False)
-
-    @app.post("/v1/research-tasks/{task_id}/interaction/submit")
-    async def submit_answers(
-        task_id: UUID,
-        payload: SubmitTaskAnswers,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        return await write_task_answers(task_id, payload, request, origin, submit=True)
-
-    @app.post("/v1/research-tasks/{task_id}/model-publish-recovery")
-    async def recover_model_publish(
-        task_id: UUID,
-        payload: ResumeModelPublish,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        try:
-            return await run_in_threadpool(
-                resume_model_publish,
-                engine,
-                identity,
-                task_id,
-                payload.run_id,
-                str(payload.request_id),
-                expected_resume_no=payload.expected_resume_no,
-            )
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Task not found")
-            if exc.code in {
-                "resume_key_conflict",
-                "resume_generation_conflict",
-                "model_publish_not_eligible",
-                "task_cancelled",
-                "task_paused",
-            }:
-                return error(request, 409, exc.code.upper(), "Recovery requires a fresh status")
-            raise
-
-    @app.get("/v1/research-tasks/{task_id}/activity")
-    async def research_task_activity(
-        task_id: UUID,
-        request: Request,
-        limit: Annotated[int, Query(ge=1, le=100)] = 30,
-        before: Annotated[int | None, Query(ge=1, le=MAX_SEQUENCE)] = None,
-    ):
-        identity = controlled_identity(request)
-        try:
-            return await run_in_threadpool(
-                list_task_activity, engine, identity, task_id, limit=limit, before=before
-            )
-        except ResearchTaskError as exc:
-            if exc.code == "task_not_found":
-                return error(request, 404, "TASK_NOT_FOUND", "Research task not found")
-            if exc.code == "invalid_activity_query":
-                return error(request, 422, "INVALID_ACTIVITY_QUERY", "Invalid activity query")
-            raise
-
-    @app.get("/v1/research-tasks/{task_id}/report")
-    async def research_task_report(task_id: UUID, request: Request):
-        identity = controlled_identity(request)
-        try:
-
-            def read_report():
-                report = load_task_report(engine, identity, task_id)
-                expressions = load_interview_expressions(engine, identity, report)
-                return {**report, "interview_expressions": expressions} if expressions else report
-
-            return await run_in_threadpool(read_report)
-        except ReportError as exc:
-            if exc.code == "report_not_found":
-                return error(request, 404, "REPORT_NOT_FOUND", "Research report not found")
-            raise
+    app.include_router(
+        create_research_router(
+            settings=settings,
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
+            error=error,
+            error_response_model=ErrorResponse,
+        )
+    )
 
     app.include_router(
         create_diagnostic_router(
@@ -3761,33 +2059,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             require_local_write_origin,
         )
     )
-
-    @app.get("/v1/research-tasks/{task_id}/citations/{chunk_id}/source")
-    async def research_citation_source(task_id: UUID, chunk_id: UUID, request: Request):
-        identity = controlled_identity(request)
-        try:
-            source = await run_in_threadpool(
-                read_citation_source,
-                engine,
-                identity,
-                SnapshotObjects(storage_client(settings), settings.minio_bucket),
-                task_id,
-                chunk_id,
-            )
-            return Response(
-                source.text,
-                media_type="text/plain",
-                headers={
-                    "Cache-Control": "private, no-store",
-                    "X-Content-Type-Options": "nosniff",
-                },
-            )
-        except (ReportError, SourceError, PermissionError, ValueError):
-            return error(
-                request,
-                404,
-                "CITATION_SOURCE_NOT_FOUND",
-                "Citation source unavailable",
-            )
 
     return app

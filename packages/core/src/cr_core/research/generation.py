@@ -603,8 +603,7 @@ def decode_report(
         content_json = None
         tools = tool = arguments = None
         if message.get("content") not in (None, "") and not (
-            shape_tolerance
-            and choice.get("finish_reason") in {"tool_calls", "stop"}
+            shape_tolerance and choice.get("finish_reason") in {"tool_calls", "stop"}
         ):
             raise ValueError()
         failure_stage = "finish_reason"

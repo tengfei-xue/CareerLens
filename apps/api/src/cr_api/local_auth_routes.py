@@ -33,6 +33,13 @@ from cr_api.local_auth import (
     request_cookie_config,
     verify_password,
 )
+from cr_api.recovery_keys import (
+    LEGACY_KEY_ID,
+    RecoveryKey,
+    RecoveryKeySource,
+    RecoveryKeyUnavailable,
+    StaticRecoveryKeys,
+)
 
 _DUMMY_PASSWORD_HASH = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$" + "0" * 64
 
@@ -112,8 +119,10 @@ def local_auth_router(
     store: CaptchaStore,
     sessions: AuthSessions,
     secret: bytes,
+    recovery_keys: RecoveryKeySource | None = None,
 ) -> APIRouter:
     router = APIRouter()
+    recovery_keys = recovery_keys or StaticRecoveryKeys(RecoveryKey(LEGACY_KEY_ID, secret))
 
     def set_session_cookie(
         response: Response, request: Request, token: str, *, remember_me: bool
@@ -179,15 +188,28 @@ def local_auth_router(
 
         recovery_code = generate_recovery_code()
         try:
-            password_hash = await run_in_threadpool(hash_password, payload.password)
-            recovery_hash = hash_recovery_code(secret, recovery_code)
+
+            def create_credentials():
+                key = recovery_keys.active_key()
+                return (
+                    hash_password(payload.password),
+                    hash_recovery_code(key.secret, recovery_code),
+                    key.key_id,
+                )
+
+            password_hash, recovery_hash, recovery_key_id = await run_in_threadpool(
+                create_credentials
+            )
             outcome, identity = await run_in_threadpool(
                 register_local_account,
                 engine,
                 username,
                 password_hash,
                 recovery_hash,
+                recovery_key_id,
             )
+        except RecoveryKeyUnavailable:
+            return _auth_error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
         except SQLAlchemyError:
             return _auth_error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
         if outcome == "exists":
@@ -317,9 +339,30 @@ def local_auth_router(
 
         new_recovery_code = generate_recovery_code()
         try:
-            password_hash = await run_in_threadpool(hash_password, payload.new_password)
-            old_recovery_hash = hash_recovery_code(secret, recovery_code)
-            new_recovery_hash = hash_recovery_code(secret, new_recovery_code)
+
+            def reset_credentials():
+                record = read_local_auth(engine, username)
+                old_key = (
+                    recovery_keys.active_key()
+                    if record is None
+                    else recovery_keys.key(record.recovery_key_id)
+                )
+                new_key = recovery_keys.active_key()
+                return (
+                    hash_password(payload.new_password),
+                    hash_recovery_code(old_key.secret, recovery_code),
+                    hash_recovery_code(new_key.secret, new_recovery_code),
+                    old_key.key_id,
+                    new_key.key_id,
+                )
+
+            (
+                password_hash,
+                old_recovery_hash,
+                new_recovery_hash,
+                old_recovery_key_id,
+                new_recovery_key_id,
+            ) = await run_in_threadpool(reset_credentials)
             outcome, _ = await run_in_threadpool(
                 reset_local_password,
                 engine,
@@ -327,7 +370,11 @@ def local_auth_router(
                 old_recovery_hash,
                 password_hash,
                 new_recovery_hash,
+                old_recovery_key_id,
+                new_recovery_key_id,
             )
+        except RecoveryKeyUnavailable:
+            return _auth_error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
         except SQLAlchemyError:
             return _auth_error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
         if outcome != "updated":

@@ -75,9 +75,7 @@ def _function(connection, signature: str) -> str:
     return connection.scalar(text(f"SELECT pg_get_functiondef('{signature}'::regprocedure)"))
 
 
-def _rebuild_function(
-    connection, signature: str, anchor: str, addition: str, label: str
-) -> None:
+def _rebuild_function(connection, signature: str, anchor: str, addition: str, label: str) -> None:
     definition = _function(connection, signature)
     if definition.count(anchor) != 1:
         raise RuntimeError(f"Unexpected {label} definition")
@@ -91,9 +89,7 @@ def _rebuild_function(
     )
 
 
-def _widen_constraint(
-    connection, table: str, name: str, anchor: str, addition: str
-) -> None:
+def _widen_constraint(connection, table: str, name: str, anchor: str, addition: str) -> None:
     definition = connection.scalar(
         text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname=:name"),
         {"name": name},

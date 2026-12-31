@@ -14,22 +14,19 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
+from cr_core.research.errors import FencedRunError, ResearchTaskError
+from cr_core.research.outbox import (
+    OutboxClaim,
+    _delivery_send_allowed,
+    claim_outbox,
+    release_outbox,
+    submit_outbox,
+)
 from cr_core.research.planning import execution_plan
+from cr_core.research.status import task_lifecycle
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext, workspace_session
-
-
-class ResearchTaskError(Exception):
-    def __init__(self, code: str):
-        self.code = code
-        super().__init__(code)
-
-
-class FencedRunError(ResearchTaskError):
-    def __init__(self):
-        super().__init__("run_fenced")
-
 
 MAX_RECOVERY_DELIVERIES = 5
 MAX_MANUAL_RETRIES = 2
@@ -104,61 +101,11 @@ def task_failure_contract(status: str, error_code: str | None) -> dict | None:
     }
 
 
-LOST_MODEL_MESSAGE_AFTER_SECONDS = 300
 # A reconciling task whose model call ended UNKNOWN can never be resumed: the
 # provider result is lost and the budget is already blocked. Without a sweep it
 # stays in that state forever and the only exit is the manual close endpoint.
 # The grace period only prevents closing a run that is still settling.
 RECONCILING_AUTO_CLOSE_AFTER_SECONDS = 1800
-# The v2 outbox guard does not allow new delivery rows for model runs. Replaying
-# the original five-field message is therefore limited to runs that never
-# created a tool operation, or whose only operation is still PREPARED with no
-# attempt and no usage hold. Both prove the model call never left the process,
-# so a lost dispatch can be replayed without risking a duplicate request.
-LOST_MODEL_MESSAGE_PREDICATE = """
-published_at<=now()-make_interval(secs=>:lost_after)
-AND (claim_until IS NULL OR claim_until < now())
-AND event_type='research.run' AND delivery_no=0 AND resume_no=0
-AND EXISTS (SELECT 1 FROM research_tasks t JOIN research_runs r
-    ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id AND r.task_id=t.id
-    WHERE t.workspace_id=research_outbox_events.workspace_id
-      AND t.id=research_outbox_events.task_id
-      AND r.id=research_outbox_events.run_id AND t.owner_id=:actor
-      AND NOT t.pause_requested AND NOT t.cancel_requested
-      AND t.model_ledger_required AND r.model_ledger_required
-      AND r.resume_no=0 AND r.graph_version='research-model-v2'
-      AND r.input_snapshot->>'schema_version'='profile-plan-v2'
-      AND r.input_snapshot->'plan'->>'status'='confirmed'
-      AND (
-          (t.status='queued' AND r.status='queued'
-           AND r.lease_owner IS NULL AND r.lease_until IS NULL)
-          OR
-          (t.status='running' AND r.status='running'
-           AND r.lease_until<=now()-interval '30 seconds'
-           AND NOT EXISTS (SELECT 1 FROM tool_operations o
-               WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
-                 AND (o.status<>'PREPARED'
-                      OR EXISTS (SELECT 1 FROM tool_attempts a
-                          WHERE a.workspace_id=o.workspace_id
-                            AND a.operation_id=o.id)
-                      OR EXISTS (SELECT 1 FROM usage_ledger u
-                          WHERE u.workspace_id=o.workspace_id
-                            AND u.operation_id=o.id))))
-      )
-      AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
-          WHERE newer.workspace_id=research_outbox_events.workspace_id
-            AND newer.run_id=research_outbox_events.run_id
-            AND (newer.delivery_no>0 OR newer.resume_no>0)))
-"""
-# A resume supersedes the original five-field message even when its publication
-# never committed (a dispatcher crash between send and submit). Replaying it
-# after resume would fence every worker and delay the authorized resume message.
-SUPERSEDED_INITIAL_MESSAGE_PREDICATE = """
-NOT EXISTS (SELECT 1 FROM research_outbox_events newer
-    WHERE newer.workspace_id=research_outbox_events.workspace_id
-      AND newer.run_id=research_outbox_events.run_id
-      AND newer.resume_no>0)
-"""
 
 
 @dataclass(frozen=True)
@@ -178,16 +125,6 @@ class RunLease:
     input_snapshot: dict
     budget: dict
     owner: str
-
-
-@dataclass(frozen=True)
-class OutboxClaim:
-    event_id: UUID
-    run_id: UUID
-    task_id: UUID
-    payload: dict
-    resume_no: int = 0
-    delivery_no: int = 0
 
 
 def _is_model_v2(row) -> bool:
@@ -485,6 +422,7 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
         and row["retry_count"] < MAX_MANUAL_RETRIES
         and _confirmed_profile_plan(row["retry_input_snapshot"])
     )
+    result.update(task_lifecycle(row["status"], retry_available=result["retry_available"]))
     result["failure"] = task_failure_contract(row["status"], row["error_code"])
     return result
 
@@ -1401,6 +1339,7 @@ def fail_expired_run(
             ).scalar_one()
             if latest_delivery_no != expected_delivery_no:
                 return False
+        forced_status = None
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
             if row.operation_status == "STARTED":
                 if (
@@ -1422,17 +1361,32 @@ def fail_expired_run(
                     },
                 )
                 return True
-            # A completed operation is recoverable by the v2 executor. Keep its
-            # result and hold untouched; the next worker may publish it.
-            if row.operation_status in {"SUCCEEDED", "UNKNOWN", "FAILED"}:
+            if row.operation_status == "UNKNOWN":
+                # The restricted UNKNOWN writer already owns task/run convergence.
                 return False
-        status = (
+            if row.operation_status == "SUCCEEDED":
+                if row.cancel_requested:
+                    forced_status = "cancelled"
+                elif row.pause_requested:
+                    forced_status = "paused"
+                else:
+                    # A new worker may publish the completed result without
+                    # issuing another model request.
+                    return False
+            elif row.operation_status == "FAILED":
+                if row.cancel_requested:
+                    forced_status = "cancelled"
+                elif row.pause_requested:
+                    forced_status = "failed"
+                else:
+                    return False
+        status = forced_status or (
             "cancelled" if row.cancel_requested else ("paused" if row.pause_requested else "failed")
         )
         code = (
             "task_cancelled"
-            if row.cancel_requested
-            else ("task_paused" if row.pause_requested else "worker_lost")
+            if status == "cancelled"
+            else ("task_paused" if status == "paused" else "worker_lost")
         )
         session.execute(
             text("""
@@ -1566,108 +1520,39 @@ def assert_run_continues(
         raise FencedRunError()
 
 
-def claim_outbox(
-    engine: Engine, identity: WorkspaceContext, owner: str, *, lease_seconds: int = 30
-) -> OutboxClaim | None:
-    if not owner or len(owner) > 128:
-        raise ResearchTaskError("invalid_dispatcher")
-    with workspace_session(engine, identity) as session:
-        row = (
-            session.execute(
-                text(
-                    """
-            SELECT id,task_id,run_id,payload,resume_no,delivery_no FROM research_outbox_events
-            WHERE workspace_id=:workspace
-              AND EXISTS (SELECT 1 FROM research_tasks owner_task
-                  WHERE owner_task.workspace_id=research_outbox_events.workspace_id
-                    AND owner_task.id=research_outbox_events.task_id
-                    AND owner_task.owner_id=:actor
-                    AND (owner_task.status IN ('queued','running')
-                         OR (owner_task.status='retry_wait'
-                             AND research_outbox_events.event_type='research.run'
-                             AND owner_task.current_run_id=research_outbox_events.run_id
-                             AND EXISTS (SELECT 1 FROM research_runs retry_run
-                                 WHERE retry_run.workspace_id=research_outbox_events.workspace_id
-                                   AND retry_run.id=research_outbox_events.run_id
-                                   AND retry_run.status='retry_wait'
-                                   AND retry_run.graph_version='research-model-v2'
-                                   AND retry_run.input_snapshot->>'schema_version'='profile-plan-v2')))
-                    AND NOT owner_task.pause_requested
-                    AND NOT owner_task.cancel_requested)
-              AND ((published_at IS NULL
-                    AND (claim_until IS NULL OR claim_until < now())
-                    AND next_attempt_at <= now()
-                    AND (event_type<>'research.run' OR """
-                    + SUPERSEDED_INITIAL_MESSAGE_PREDICATE
-                    + """)
-                    AND (event_type<>'research.run.delivery' OR EXISTS (
-                  SELECT 1 FROM research_tasks t JOIN research_runs r
-                    ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
-                  WHERE t.workspace_id=research_outbox_events.workspace_id
-                    AND t.id=research_outbox_events.task_id AND r.id=research_outbox_events.run_id
-                    AND t.owner_id=:actor AND NOT t.pause_requested AND NOT t.cancel_requested
-                    AND t.status=r.status
-                    AND (r.status='queued' OR (r.status='running'
-                        AND r.lease_until<=now()-interval '30 seconds'))
-                    AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
-                        WHERE newer.workspace_id=r.workspace_id AND newer.run_id=r.id
-                          AND newer.delivery_no>research_outbox_events.delivery_no))))
-                OR ("""
-                    + LOST_MODEL_MESSAGE_PREDICATE
-                    + """))
-            ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
-            """
-                ),
-                {
-                    "workspace": identity.workspace_id,
-                    "actor": identity.actor_id,
-                    "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
-                },
-            )
-            .mappings()
-            .one_or_none()
-        )
-        if row is None:
-            return None
-        updated = (
-            session.execute(
-                text(
-                    """
-            UPDATE research_outbox_events
-            SET claim_owner=:owner,claim_until=now()+(:seconds * interval '1 second'),attempts=attempts+1
-            WHERE workspace_id=:workspace AND id=:event
-              AND (published_at IS NULL
-                   AND (claim_until IS NULL OR claim_until < now())
-                   AND next_attempt_at <= now()
-                   AND (event_type<>'research.run' OR """
-                    + SUPERSEDED_INITIAL_MESSAGE_PREDICATE
-                    + """)
-                   OR ("""
-                    + LOST_MODEL_MESSAGE_PREDICATE
-                    + """))
-            RETURNING id,task_id,run_id,payload,resume_no,delivery_no
-            """
-                ),
-                {
-                    "workspace": identity.workspace_id,
-                    "event": row["id"],
-                    "owner": owner,
-                    "seconds": lease_seconds,
-                    "actor": identity.actor_id,
-                    "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
-                },
-            )
-            .mappings()
-            .one()
-        )
-    return OutboxClaim(
-        updated["id"],
-        updated["run_id"],
-        updated["task_id"],
-        updated["payload"],
-        updated["resume_no"],
-        updated["delivery_no"],
-    )
+def converge_expired_controlled_runs(
+    engine: Engine, identity: WorkspaceContext, *, limit: int = 20
+) -> int:
+    """Converge expired pause/cancel requests without relying on Celery retries."""
+    if type(limit) is not int or not 1 <= limit <= 20:
+        raise ResearchTaskError("invalid_control_scan_limit")
+    with workspace_session(engine, identity, read_only=True) as session:
+        candidates = session.execute(
+            text(
+                """
+                SELECT t.id,t.current_run_id
+                FROM research_tasks t
+                JOIN research_runs r ON r.workspace_id=t.workspace_id
+                    AND r.id=t.current_run_id
+                WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+                  AND t.status='running' AND r.status='running'
+                  AND r.lease_until<=now()
+                  AND (t.pause_requested OR t.cancel_requested)
+                ORDER BY r.lease_until,t.id LIMIT :limit
+                """
+            ),
+            {"workspace": identity.workspace_id, "actor": identity.actor_id, "limit": limit},
+        ).all()
+    settled = 0
+    for task_id, run_id in candidates:
+        if fail_expired_run(
+            engine,
+            identity,
+            run_id,
+            expected_task_id=task_id,
+        ):
+            settled += 1
+    return settled
 
 
 def schedule_expired_research_deliveries(
@@ -1875,147 +1760,12 @@ def _append_research_delivery(
     return event_id, delivery_no
 
 
-def submit_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, owner: str) -> None:
-    with workspace_session(engine, identity) as session:
-        count = session.execute(
-            text("""
-            UPDATE research_outbox_events SET
-                published_at=coalesce(published_at,now()),
-                claim_owner=NULL,claim_until=NULL
-            WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner
-              AND (published_at IS NULL
-                   OR published_at<=now()-make_interval(secs=>:lost_after))
-            """),
-            {
-                "workspace": identity.workspace_id,
-                "event": event_id,
-                "owner": owner,
-                "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
-            },
-        ).rowcount
-    if count != 1:
-        raise ResearchTaskError("outbox_claim_lost")
-
-
-def release_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, owner: str) -> None:
-    with workspace_session(engine, identity) as session:
-        session.execute(
-            text("""
-            UPDATE research_outbox_events
-            SET claim_owner=NULL,claim_until=NULL,next_attempt_at=now()+interval '5 seconds'
-            WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner
-              AND (published_at IS NULL
-                   OR published_at<=now()-make_interval(secs=>:lost_after))
-            """),
-            {
-                "workspace": identity.workspace_id,
-                "event": event_id,
-                "owner": owner,
-                "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
-            },
-        )
-
-
-def _research_delivery_send_allowed(
-    engine: Engine, identity: WorkspaceContext, claim: OutboxClaim, owner: str
-) -> bool:
-    # A final authorization point, not an atomic DB/broker transaction. A control
-    # committed after this point is still enforced by the worker's claim/fence.
-    with workspace_session(engine, identity) as session:
-        params = {
-            "workspace": identity.workspace_id,
-            "actor": identity.actor_id,
-            "task": claim.task_id,
-            "run": claim.run_id,
-            "event": claim.event_id,
-            "owner": owner,
-        }
-        task = session.execute(
-            text(
-                "SELECT current_run_id,status,pause_requested,cancel_requested,"
-                "model_ledger_required FROM research_tasks WHERE workspace_id=:workspace "
-                "AND id=:task AND owner_id=:actor FOR UPDATE"
-            ),
-            params,
-        ).one_or_none()
-        if task is None or task.current_run_id != claim.run_id:
-            return False
-        run = session.execute(
-            text(
-                "SELECT status,generation,resume_no,input_snapshot,graph_version,"
-                "model_ledger_required,lease_until<=now()-interval '30 seconds' expired "
-                "FROM research_runs WHERE workspace_id=:workspace AND id=:run FOR UPDATE"
-            ),
-            params,
-        ).one_or_none()
-        outbox = session.execute(
-            text(
-                "SELECT payload,delivery_no,resume_no,published_at,claim_owner,"
-                "claim_until>now() valid FROM research_outbox_events "
-                "WHERE workspace_id=:workspace AND id=:event AND task_id=:task "
-                "AND run_id=:run AND event_type='research.run.delivery' FOR UPDATE"
-            ),
-            params,
-        ).one_or_none()
-        if (
-            run is None
-            or outbox is None
-            or task.pause_requested
-            or task.cancel_requested
-            or task.model_ledger_required
-            or run.model_ledger_required
-            or run.graph_version != "research-v1"
-            or run.resume_no != 0
-            or task.status != run.status
-            or not (run.status == "queued" or (run.status == "running" and run.expired))
-            or outbox.published_at is not None
-            or outbox.claim_owner != owner
-            or not outbox.valid
-        ):
-            return False
-        try:
-            execution_plan(run.input_snapshot)
-        except ValueError:
-            return False
-        expected = {
-            "workspace_id": str(identity.workspace_id),
-            "actor_id": str(identity.actor_id),
-            "task_id": str(claim.task_id),
-            "run_id": str(claim.run_id),
-            "generation": run.generation,
-            "delivery_no": outbox.delivery_no,
-        }
-        if (
-            outbox.payload != expected
-            or claim.payload != expected
-            or claim.delivery_no != outbox.delivery_no
-            or claim.resume_no != run.resume_no
-            or outbox.resume_no != run.resume_no
-        ):
-            return False
-        return session.execute(
-            text(
-                "SELECT NOT EXISTS (SELECT 1 FROM research_outbox_events "
-                "WHERE workspace_id=:workspace AND run_id=:run AND delivery_no>:delivery) "
-                "AND NOT EXISTS (SELECT 1 FROM tool_operations "
-                "WHERE workspace_id=:workspace AND run_id=:run) "
-                "AND EXISTS (SELECT 1 FROM research_task_events "
-                "WHERE workspace_id=:workspace AND task_id=:task AND run_id=:run "
-                "AND event_type IN ('research_delivery_scheduled','resumed') "
-                "AND payload=jsonb_build_object('event_id',:event,'delivery_no',:delivery))"
-            ),
-            {**params, "delivery": outbox.delivery_no},
-        ).scalar_one()
-
-
 def dispatch_one(engine: Engine, identity: WorkspaceContext, send, *, owner: str) -> bool:
-    claim = claim_outbox(engine, identity, owner)
+    claim: OutboxClaim | None = claim_outbox(engine, identity, owner)
     if claim is None:
         return False
     try:
-        if claim.delivery_no and not _research_delivery_send_allowed(
-            engine, identity, claim, owner
-        ):
+        if claim.delivery_no and not _delivery_send_allowed(engine, identity, claim, owner):
             release_outbox(engine, identity, claim.event_id, owner)
             return False
         send(claim.payload)

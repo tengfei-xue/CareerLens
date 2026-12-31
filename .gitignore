@@ -44,20 +44,23 @@ output/
 apps/web/output/
 
 # 本地开发资料
-/docs/
+/docs/*
+!/docs/*.md
+!/docs/execution_plan.json
+!/docs/adr/
 /design/
-/tests/
 /spikes/
 **/AGENTS.md
 **/CLAUDE.md
 /*FINAL-ACCEPTANCE*
-/.github/workflows/
-**/*.test.*
-**/*.spec.*
+!/apps/web/src/**/*.test.*
+!/apps/web/src/**/*.spec.*
 /apps/web/*acceptance*template*
 /apps/web/scripts/*
 !/apps/web/scripts/start.mjs
 /scripts/*
+!/scripts/*.py
+!/scripts/*.ps1
 !/scripts/bootstrap_database.py
 !/scripts/dev.py
 !/scripts/runtime_checks.py

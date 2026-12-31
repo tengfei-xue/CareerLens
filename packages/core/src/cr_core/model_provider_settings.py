@@ -219,9 +219,7 @@ def save_model_provider(
     if payload.expected_revision is not None and payload.expected_revision != revision:
         raise ModelProviderError("model_provider_revision_conflict")
 
-    supplied_key = (
-        payload.api_key.get_secret_value().strip() if payload.api_key is not None else ""
-    )
+    supplied_key = payload.api_key.get_secret_value().strip() if payload.api_key is not None else ""
     if payload.api_key is not None and not supplied_key:
         supplied_key = ""
     if supplied_key:

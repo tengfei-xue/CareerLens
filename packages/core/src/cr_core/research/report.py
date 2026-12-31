@@ -429,9 +429,7 @@ def load_task_report(engine: Engine, identity: WorkspaceContext, task_id: UUID) 
         report = load_published_report(engine, identity, task["current_run_id"])
     else:
         report = load_report(engine, identity, task_id)
-    return _with_task_context(
-        engine, identity, task_id, _reconcile_preparation_citations(report)
-    )
+    return _with_task_context(engine, identity, task_id, _reconcile_preparation_citations(report))
 
 
 def _reconcile_preparation_citations(report: dict) -> dict:
@@ -479,9 +477,7 @@ def _reconcile_preparation_citations(report: dict) -> dict:
         if not isinstance(ids, list):
             return
         kept = list(
-            dict.fromkeys(
-                item for item in ids if isinstance(item, str) and item in verified
-            )
+            dict.fromkeys(item for item in ids if isinstance(item, str) and item in verified)
         )
         if kept == ids:
             return

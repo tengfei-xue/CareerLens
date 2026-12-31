@@ -39,6 +39,14 @@ const DATA_TABLE = "w-full border-collapse text-left text-12 [&_td]:h-(--touch-m
 function time(value: string | null): string {
   return value ? new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date(value)) : "—";
 }
+function duration(value: number): string {
+  if (value < 60) return `${Math.round(value)} 秒`;
+  if (value < 3600) return `${Math.round(value / 60)} 分钟`;
+  return `${(value / 3600).toFixed(1)} 小时`;
+}
+function percentage(value: number | null): string {
+  return value === null ? "—" : `${Math.round(value * 1000) / 10}%`;
+}
 
 export default function OperationsWorkspace({ view }: { view: OperationsView }) {
   const [snapshot, setSnapshot] = useState<OperationsSnapshot | null>(null);
@@ -145,6 +153,31 @@ export default function OperationsWorkspace({ view }: { view: OperationsView }) 
             {snapshot.tasks.total ? Object.entries(snapshot.tasks.counts).map(([status, count]) => <div key={status} className="flex items-center gap-3"><dt><StatusLabel value={status} /></dt><dd className="m-0 tabular-nums">{count}</dd></div>) : <div className="flex items-center gap-2"><dt className="text-13 text-ink-secondary">当前工作区</dt><dd className="m-0">还没有任务</dd></div>}
           </dl>
           <p className="m-0 mt-4 max-w-[62ch] text-13 text-ink-secondary">最早待投递记录：{time(snapshot.outbox.oldest_pending_at)}。消息已投递不代表任务已完成。</p>
+        </Panel>
+      ) : null}
+      {view === "services" ? (
+        <Panel title="恢复与模型调用" bodyFull>
+          <dl className="m-0 grid w-full grid-cols-3 gap-5 max-md:grid-cols-2">
+            {[
+              ["最老待投递等待", duration(snapshot.outbox.oldest_pending_wait_seconds)],
+              ["研究投递队列", `${(snapshot.queues["research:research.run"]?.pending ?? 0) + (snapshot.queues["research:research.run.delivery"]?.pending ?? 0)} 个 · ${duration(Math.max(snapshot.queues["research:research.run"]?.oldest_wait_seconds ?? 0, snapshot.queues["research:research.run.delivery"]?.oldest_wait_seconds ?? 0))}`],
+              ["岗位发现队列", `${snapshot.queues.job_discovery.pending} 个 · ${duration(snapshot.queues.job_discovery.oldest_wait_seconds)}`],
+              ["资料刷新队列", `${snapshot.queues.learning_refresh.pending} 个 · ${duration(snapshot.queues.learning_refresh.oldest_wait_seconds)}`],
+              ["取消请求", `${snapshot.controls.cancel_pending} 个 · ${duration(snapshot.controls.cancel_oldest_wait_seconds)}`],
+              ["暂停请求", `${snapshot.controls.pause_pending} 个 · ${duration(snapshot.controls.pause_oldest_wait_seconds)}`],
+              ["结果核对", `${snapshot.reconciling.count} 个 · ${duration(snapshot.reconciling.oldest_age_seconds)}`],
+              ["模型调用成功率", percentage(snapshot.model_calls.success_rate)],
+              ["模型平均耗时", duration(snapshot.model_calls.average_seconds)],
+              ["研报生成率", percentage(snapshot.reports.generation_rate)],
+              ["最近 24 小时研报", `${snapshot.reports.generated}/${snapshot.reports.eligible}`],
+              ["数据库迁移", snapshot.migration.consistent ? "一致" : "不一致"],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-13 text-ink-secondary">{label}</dt>
+                <dd className="mt-1 mb-0 text-18 font-semibold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </Panel>
       ) : null}
       {view === "overview" || view === "connections" ? <Panel title="外部连接" bodyFull

@@ -31,6 +31,7 @@ dev = ["pytest==9.1.1", "httpx==0.28.1", "ruff==0.17.1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra"
 # 自定义测试标记
 markers = [

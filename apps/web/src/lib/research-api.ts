@@ -35,6 +35,10 @@ export type ResearchStatus = {
   retry_available?: boolean;
   run_status: string | null;
   error_code: string | null;
+  is_terminal?: boolean;
+  requires_user_action?: boolean;
+  available_actions?: string[];
+  poll_after_ms?: number | null;
 };
 
 export type RequestIdentity = { taskId: string; goal: string; sourceUrls: string[] };
@@ -216,8 +220,8 @@ export async function createResearchTask(taskId: string, goal: string, sourceUrl
   return { task_id: data.task_id, run_id: data.run_id, generation: data.generation };
 }
 
-export async function fetchResearchStatus(taskId: string): Promise<ResearchStatus> {
-  const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}`));
+export async function fetchResearchStatus(taskId: string, signal?: AbortSignal): Promise<ResearchStatus> {
+  const data = record(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}`, { signal }));
   const recovery = deliveryRecovery(data.delivery_recovery);
   if (data.id !== taskId || !string(data.goal) || !string(data.status) || !TASK_STATUSES.has(data.status) ||
       !(data.current_run_id === null || string(data.current_run_id)) ||
@@ -226,6 +230,11 @@ export async function fetchResearchStatus(taskId: string): Promise<ResearchStatu
       typeof data.cancel_requested !== "boolean" || typeof data.pause_requested !== "boolean" ||
       !(data.run_status === null || (string(data.run_status) && TASK_STATUSES.has(data.run_status))) ||
       !(data.error_code === null || string(data.error_code)) ||
+      !(data.is_terminal === undefined || typeof data.is_terminal === "boolean") ||
+      !(data.requires_user_action === undefined || typeof data.requires_user_action === "boolean") ||
+      !(data.available_actions === undefined || Array.isArray(data.available_actions) && data.available_actions.every(string)) ||
+      !(data.poll_after_ms === undefined || data.poll_after_ms === null ||
+        Number.isSafeInteger(data.poll_after_ms) && (data.poll_after_ms as number) >= 0) ||
       recovery === undefined) {
     throw new Error("Invalid response");
   }
@@ -243,13 +252,17 @@ export async function fetchResearchStatus(taskId: string): Promise<ResearchStatu
     run_status: string(data.run_status) ? data.run_status : null,
     error_code: string(data.error_code) ? data.error_code : null,
     delivery_recovery: recovery,
+    ...(data.is_terminal === undefined ? {} : { is_terminal: data.is_terminal }),
+    ...(data.requires_user_action === undefined ? {} : { requires_user_action: data.requires_user_action }),
+    ...(data.available_actions === undefined ? {} : { available_actions: data.available_actions as string[] }),
+    ...(data.poll_after_ms === undefined ? {} : { poll_after_ms: data.poll_after_ms as number | null }),
   };
 }
 
-export async function fetchTaskActivity(taskId: string, before?: number) {
+export async function fetchTaskActivity(taskId: string, before?: number, signal?: AbortSignal) {
   if (before !== undefined && (!Number.isSafeInteger(before) || before < 1)) throw new Error("Invalid activity cursor");
   const query = before === undefined ? "" : `&before=${before}`;
-  return parseTaskActivity(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/activity?limit=30${query}`), taskId, before);
+  return parseTaskActivity(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/activity?limit=30${query}`, { signal }), taskId, before);
 }
 
 export type CitationSourceGroup = {
@@ -864,8 +877,8 @@ export async function createProfilePlan(taskId: string, input: ProfileInput): Pr
 export async function fetchProfilePlan(taskId: string): Promise<ProfilePlan> {
   return profilePlan(await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`));
 }
-export async function fetchResearchPlan(taskId: string): Promise<ProfilePlan | ModelPlan> {
-  const raw = await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`);
+export async function fetchResearchPlan(taskId: string, signal?: AbortSignal): Promise<ProfilePlan | ModelPlan> {
+  const raw = await request(`/v1/research-tasks/${encodeURIComponent(taskId)}/plan`, { signal });
   const document = record(raw);
   return record(document.snapshot).schema_version === "profile-plan-v2" ? modelPlan(raw) : profilePlan(raw);
 }

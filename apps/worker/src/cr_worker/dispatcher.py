@@ -16,6 +16,7 @@ from cr_core.research.tasks import (
     classify_abandoned_started_operations,
     close_abandoned_reconciling_tasks,
     close_orphaned_initial_outbox,
+    converge_expired_controlled_runs,
     dispatch_one,
     schedule_expired_research_deliveries,
 )
@@ -30,13 +31,15 @@ POLL_INTERVAL_SECONDS = 0.5
 ERROR_RETRY_SECONDS = 5
 RECOVERY_SCAN_INTERVAL_SECONDS = 15
 RECOVERY_SCAN_LIMIT = 20
-TARGET_REFRESH_SECONDS = 1
+DISCOVERY_SCAN_INTERVAL_SECONDS = 10
 TARGET_LIMIT = 200
 
 
 def discover_targets(engine, limit: int = TARGET_LIMIT) -> tuple[WorkspaceContext, ...]:
     """Read the security-definer listing of workspaces with pending work."""
-    with engine.connect() as connection:
+    # The database function advances a durable cursor. A plain connect() would
+    # roll that update back when SQLAlchemy closes its implicit transaction.
+    with engine.begin() as connection:
         rows = connection.execute(
             text("SELECT workspace_id,actor_id FROM public.cr_dispatch_targets(:limit)"),
             {"limit": limit},
@@ -55,7 +58,6 @@ def run_dispatch_loop(
     send_learning=None,
     poll_interval=POLL_INTERVAL_SECONDS,
     enable_recovery=False,
-    target_refresh_seconds=TARGET_REFRESH_SECONDS,
     refresh_targets=None,
 ):
     if isinstance(identities, WorkspaceContext):
@@ -64,101 +66,148 @@ def run_dispatch_loop(
     next_recovery_scan = {identity: 0.0 for identity in identities}
     next_reconciling_scan = {identity: 0.0 for identity in identities}
     next_learning_scan = dict.fromkeys(identities, 0.0)
-    next_target_scan = 0.0
+    next_discovery_scan = dict.fromkeys(identities, 0.0)
     target_index = 0
     while not stop_event.is_set():
         dispatched = False
         failed = False
         refresh_failed = False
         now = time.monotonic()
-        if refresh_targets is not None and now >= next_target_scan:
-            next_target_scan = now + target_refresh_seconds
+        if refresh_targets is not None and (not identities or target_index >= len(identities)):
             try:
                 discovered = refresh_targets()
             except Exception:
                 refresh_failed = True
                 logger.exception("dispatch_target_discovery_failed")
             else:
-                # Discovered targets are the currently pending owners, not a
-                # permanent history. Keeping every old account here made each
-                # half-second poll grow with the whole user table.
-                merged = tuple(dict.fromkeys((*configured_identities, *discovered)))
-                if merged != identities:
-                    identities = merged
-                    if target_index >= len(identities):
-                        target_index = 0
-                    next_recovery_scan = {
-                        item: next_recovery_scan.get(item, 0.0) for item in identities
-                    }
-                    next_reconciling_scan = {
-                        item: next_reconciling_scan.get(item, 0.0) for item in identities
-                    }
-                    next_learning_scan = {
-                        item: next_learning_scan.get(item, 0.0) for item in identities
-                    }
+                # A page is processed to completion before the persistent
+                # database cursor advances again. Refreshing every tick used to
+                # discard most of each page and starve its later identities.
+                identities = tuple(dict.fromkeys(discovered)) or configured_identities
+                target_index = 0
+                next_recovery_scan = {
+                    item: next_recovery_scan.get(item, 0.0) for item in identities
+                }
+                next_reconciling_scan = {
+                    item: next_reconciling_scan.get(item, 0.0) for item in identities
+                }
+                next_learning_scan = {
+                    item: next_learning_scan.get(item, 0.0) for item in identities
+                }
+                next_discovery_scan = {
+                    item: next_discovery_scan.get(item, 0.0) for item in identities
+                }
+        elif refresh_targets is None and target_index >= len(identities):
+            target_index = 0
         if not identities:
             stop_event.wait(ERROR_RETRY_SECONDS if refresh_failed else poll_interval)
             continue
         identity = identities[target_index]
-        target_index = (target_index + 1) % len(identities)
-        try:
-            if enable_recovery and now >= next_recovery_scan[identity]:
-                next_recovery_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
-                schedule_expired_research_deliveries(engine, identity, limit=RECOVERY_SCAN_LIMIT)
-            if now >= next_reconciling_scan[identity]:
-                next_reconciling_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
-                # Older builds could fail a task before its STARTED operation was
-                # classified, leaving a hold no worker can settle. Converge those
-                # rows to UNKNOWN with the same restricted writer.
-                classify_abandoned_started_operations(engine, identity, limit=RECOVERY_SCAN_LIMIT)
-                # A reconciling run whose model result is UNKNOWN and which has
-                # no publication can never produce a report. Sweep it here so a
-                # failed model call ends the task instead of blocking the task
-                # list until someone opens the manual recovery page. This is a
-                # bounded terminal transition, not delivery replay, so it must
-                # not depend on the delivery-recovery switch.
-                closed = close_abandoned_reconciling_tasks(
+        target_index += 1
+
+        def attempt(name, operation, *, default=False):
+            nonlocal failed
+            try:
+                return operation()
+            except Exception:
+                failed = True
+                logger.exception("outbox_dispatch_failed operation=%s", name)
+                return default
+
+        if enable_recovery and now >= next_recovery_scan[identity]:
+            next_recovery_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
+            attempt(
+                "expired_delivery",
+                lambda: schedule_expired_research_deliveries(
                     engine, identity, limit=RECOVERY_SCAN_LIMIT
+                ),
+            )
+        if now >= next_reconciling_scan[identity]:
+            next_reconciling_scan[identity] = now + RECOVERY_SCAN_INTERVAL_SECONDS
+            settled_controls = attempt(
+                "control_convergence",
+                lambda: converge_expired_controlled_runs(
+                    engine, identity, limit=RECOVERY_SCAN_LIMIT
+                ),
+                default=0,
+            )
+            if settled_controls:
+                logger.info(
+                    "research_controls_converged workspace=%s count=%s",
+                    identity.workspace_id,
+                    settled_controls,
                 )
-                if closed:
-                    logger.info(
-                        "reconciling_tasks_closed workspace=%s count=%s",
-                        identity.workspace_id,
-                        closed,
-                    )
-                retired = close_orphaned_initial_outbox(engine, identity, limit=RECOVERY_SCAN_LIMIT)
-                if retired:
-                    logger.info(
-                        "orphaned_initial_outbox_retired workspace=%s count=%s",
-                        identity.workspace_id,
-                        retired,
-                    )
-            dispatched = dispatch_one(engine, identity, send, owner=owner)
-            # Job searches are short and independent per user. Sweep every
-            # pending owner each cycle instead of making later users wait a
-            # full round-robin turn behind everyone else.
-            for discovery_identity in identities:
-                if dispatch_one_discovery(
+            # Older builds could fail a task before its STARTED operation was
+            # classified, leaving a hold no worker can settle. Converge those
+            # rows to UNKNOWN with the same restricted writer.
+            attempt(
+                "started_operation_classification",
+                lambda: classify_abandoned_started_operations(
+                    engine, identity, limit=RECOVERY_SCAN_LIMIT
+                ),
+            )
+            # A reconciling run whose model result is UNKNOWN and which has
+            # no publication can never produce a report. This bounded terminal
+            # transition does not depend on delivery replay.
+            closed = attempt(
+                "reconciling_cleanup",
+                lambda: close_abandoned_reconciling_tasks(
+                    engine, identity, limit=RECOVERY_SCAN_LIMIT
+                ),
+                default=0,
+            )
+            if closed:
+                logger.info(
+                    "reconciling_tasks_closed workspace=%s count=%s",
+                    identity.workspace_id,
+                    closed,
+                )
+            retired = attempt(
+                "orphaned_outbox_cleanup",
+                lambda: close_orphaned_initial_outbox(engine, identity, limit=RECOVERY_SCAN_LIMIT),
+                default=0,
+            )
+            if retired:
+                logger.info(
+                    "orphaned_initial_outbox_retired workspace=%s count=%s",
+                    identity.workspace_id,
+                    retired,
+                )
+        dispatched = attempt(
+            "research_outbox",
+            lambda: dispatch_one(engine, identity, send, owner=owner),
+            default=False,
+        )
+        if now >= next_discovery_scan[identity]:
+            next_discovery_scan[identity] = now + DISCOVERY_SCAN_INTERVAL_SECONDS
+            if attempt(
+                "job_discovery",
+                lambda: dispatch_one_discovery(
                     engine,
-                    discovery_identity,
+                    identity,
                     send_discovery or send,
                     owner=owner,
-                ):
-                    dispatched = True
-            if send_learning and now >= next_learning_scan[identity]:
-                next_learning_scan[identity] = now + SCAN_INTERVAL.total_seconds()
-                if refresh_due(engine, identity):
-                    send_learning(
+                ),
+                default=False,
+            ):
+                dispatched = True
+        if send_learning and now >= next_learning_scan[identity]:
+            next_learning_scan[identity] = now + SCAN_INTERVAL.total_seconds()
+            refreshed = attempt(
+                "learning_refresh",
+                lambda: refresh_due(engine, identity),
+                default=False,
+            )
+            if refreshed:
+                attempt(
+                    "learning_delivery",
+                    lambda: send_learning(
                         {
                             "workspace_id": str(identity.workspace_id),
                             "actor_id": str(identity.actor_id),
                         }
-                    )
-        except Exception:
-            failed = True
-            # Keep the loop alive, but record the failing statement: a bare
-            # error type cannot distinguish a dead pool from a bad payload.
-            logger.exception("outbox_dispatch_failed")
+                    ),
+                )
         if not dispatched or failed:
             stop_event.wait(ERROR_RETRY_SECONDS if failed else poll_interval)
 

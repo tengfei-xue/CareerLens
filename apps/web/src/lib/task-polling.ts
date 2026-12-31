@@ -3,10 +3,28 @@ import {
   type ModelPlan, type ResearchReport, type ResearchStatus,
 } from "./research-api.ts";
 
-const TERMINAL_STATUSES = new Set(["succeeded", "partial", "failed", "cancelled", "paused", "reconciling"]);
+const TERMINAL_STATUSES = new Set(["succeeded", "partial", "failed", "cancelled"]);
+const FALLBACK_POLL_INTERVALS_MS: Record<string, number> = {
+  queued: 2500,
+  running: 2500,
+  waiting_user: 2500,
+  reconciling: 10000,
+  paused: 15000,
+  retry_wait: 30000,
+};
 
-export function isTerminalStatus(value: string): boolean {
-  return TERMINAL_STATUSES.has(value);
+export function isTerminalStatus(value: string | { status: string; is_terminal?: boolean }): boolean {
+  if (typeof value !== "string" && typeof value.is_terminal === "boolean") return value.is_terminal;
+  const status = typeof value === "string" ? value : value.status;
+  return TERMINAL_STATUSES.has(status);
+}
+
+export function taskPollAfterMs(
+  value: { status: string; is_terminal?: boolean; poll_after_ms?: number | null },
+): number | null {
+  if (value.poll_after_ms !== undefined) return value.poll_after_ms;
+  if (isTerminalStatus(value)) return null;
+  return FALLBACK_POLL_INTERVALS_MS[value.status] ?? null;
 }
 
 export function isCurrentGeneration(current: number, expected: number): boolean {
@@ -82,4 +100,53 @@ export async function loadReportForStatus(
 
 export function shouldResumePolling(pollingPaused: boolean, status: { status: string } | null): boolean {
   return pollingPaused && (!status || !isTerminalStatus(status.status));
+}
+
+type PollTimer = ReturnType<typeof setTimeout>;
+
+export type TaskPollingOptions = {
+  delayMs: number;
+  load: () => Promise<unknown>;
+  isHidden?: () => boolean;
+  schedule?: (callback: () => void, delayMs: number) => PollTimer;
+  clear?: (timer: PollTimer) => void;
+};
+
+export function startTaskPolling({
+  delayMs,
+  load,
+  isHidden = () => false,
+  schedule = (callback, delay) => setTimeout(callback, delay),
+  clear = clearTimeout,
+}: TaskPollingOptions): () => void {
+  let active = true;
+  let timer: PollTimer | null = null;
+  let loading = false;
+
+  const arm = () => {
+    if (!active || loading) return;
+    timer = schedule(() => {
+      timer = null;
+      void tick();
+    }, delayMs);
+  };
+  const tick = async () => {
+    if (!active || loading) return;
+    if (!isHidden()) {
+      loading = true;
+      try {
+        await load();
+      } finally {
+        loading = false;
+      }
+    }
+    arm();
+  };
+
+  arm();
+  return () => {
+    active = false;
+    if (timer !== null) clear(timer);
+    timer = null;
+  };
 }

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "slices": [
+    {
+      "id": "S4-0",
+      "kind": "MUTATION",
+      "dependencies": [],
+      "optional_dependencies": [],
+      "max_duration_seconds": 25200,
+      "resources": ["repository", "test-baseline"]
+    },
+    {
+      "id": "S4-4A",
+      "kind": "MUTATION",
+      "dependencies": ["S4-0"],
+      "optional_dependencies": [],
+      "max_duration_seconds": 10800,
+      "resources": ["repository", "github-workflow"]
+    },
+    {
+      "id": "S4-1",
+      "kind": "MUTATION",
+      "dependencies": ["S4-4A"],
+      "optional_dependencies": [],
+      "max_duration_seconds": 64800,
+      "resources": ["repository", "database-schema", "isolated-runtime", "git"]
+    },
+    {
+      "id": "S4-3",
+      "kind": "MUTATION",
+      "dependencies": ["S4-1"],
+      "optional_dependencies": [],
+      "max_duration_seconds": 57600,
+      "resources": ["repository", "database-schema", "isolated-runtime", "git"]
+    },
+    {
+      "id": "S4-4B",
+      "kind": "FINAL_ACCEPTANCE",
+      "dependencies": ["S4-1"],
+      "optional_dependencies": ["S4-3"],
+      "max_duration_seconds": 28800,
+      "resources": ["isolated-runtime", "deployment-acceptance"]
+    }
+  ]
+}

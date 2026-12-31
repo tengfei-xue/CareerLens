@@ -189,9 +189,7 @@ def _normalize_avatar(content: bytes) -> bytes:
             source.seek(0)
             source.load()
             image = ImageOps.exif_transpose(source)
-            if image.mode in {"RGBA", "LA"} or (
-                image.mode == "P" and "transparency" in image.info
-            ):
+            if image.mode in {"RGBA", "LA"} or (image.mode == "P" and "transparency" in image.info):
                 rgba = image.convert("RGBA")
                 background = Image.new("RGB", rgba.size, (255, 255, 255))
                 background.paste(rgba, mask=rgba.getchannel("A"))
@@ -214,9 +212,7 @@ def _normalize_avatar(content: bytes) -> bytes:
     return normalized
 
 
-def _validate_avatar(
-    content_type: str, content: bytes, *, filename: str | None = None
-) -> str:
+def _validate_avatar(content_type: str, content: bytes, *, filename: str | None = None) -> str:
     _normalize_avatar(content)
     return AVATAR_CONTENT_TYPE
 
@@ -458,7 +454,11 @@ def _run_privileged(engine: Engine, identity: WorkspaceContext, sql: str, timeou
             raise AccountSettingsError(message) from None
         if state == "42501":
             raise AccountSettingsError("account_access_denied") from None
-        code = "account_operation_busy" if state in {"55P03", "57014", "40001", "40P01"} else "account_operation_unavailable"
+        code = (
+            "account_operation_busy"
+            if state in {"55P03", "57014", "40001", "40P01"}
+            else "account_operation_unavailable"
+        )
         raise AccountSettingsError(code) from None
 
 

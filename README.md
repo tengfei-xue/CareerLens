@@ -67,6 +67,9 @@ CareerLens/
 
 ## 本地运行
 
+当前认证、Cookie/CORS、密钥备份、迁移和反向代理要求见
+[部署与运行](docs/DEPLOYMENT.md)。旧阶段文档中的 OIDC 和固定身份配置不再适用。
+
 ### 环境要求
 
 - Git

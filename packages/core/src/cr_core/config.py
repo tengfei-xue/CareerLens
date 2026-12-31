@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,6 +22,8 @@ class Settings(BaseSettings):
     database_connect_timeout_seconds: int = Field(default=3, ge=1, le=30)
     # Redis
     redis_url: SecretStr
+    # 本地账号恢复码的持久密鑰环；不能放在 Redis，API 实例必须共享并纳入备份。
+    recovery_key_file: Path = Path(".local/local-auth-recovery.keys.json")
     # 对象存储（MinIO，兼容 S3 协议）地址
     minio_endpoint: str
     # 对象存储凭据

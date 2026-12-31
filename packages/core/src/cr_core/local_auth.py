@@ -15,6 +15,7 @@ class LocalAuthRecord:
     password_hash: str
     auth_version: int
     status: str
+    recovery_key_id: str = "legacy-redis-v1"
 
     @property
     def identity(self) -> WorkspaceContext:
@@ -30,17 +31,20 @@ def register_local_account(
     username: str,
     password_hash: str,
     recovery_hash: str,
+    recovery_key_id: str,
 ) -> tuple[str, WorkspaceContext | None]:
     with engine.begin() as connection:
         row = connection.execute(
             text(
                 "SELECT outcome,user_id,workspace_id "
-                "FROM public.cr_local_auth_register(:username,:password_hash,:recovery_hash)"
+                "FROM public.cr_local_auth_register_keyed("
+                ":username,:password_hash,:recovery_hash,:recovery_key_id)"
             ),
             {
                 "username": username,
                 "password_hash": password_hash,
                 "recovery_hash": recovery_hash,
+                "recovery_key_id": recovery_key_id,
             },
         ).one_or_none()
     if row is None:
@@ -57,8 +61,9 @@ def read_local_auth(engine: Engine, username: str) -> LocalAuthRecord | None:
         row = (
             connection.execute(
                 text(
-                    "SELECT user_id,workspace_id,password_digest,auth_version,status "
-                    "FROM public.cr_local_auth_read(:username)"
+                    "SELECT user_id,workspace_id,password_digest,auth_version,status,"
+                    "recovery_key_id "
+                    "FROM public.cr_local_auth_read_keyed(:username)"
                 ),
                 {"username": username},
             )
@@ -73,6 +78,7 @@ def read_local_auth(engine: Engine, username: str) -> LocalAuthRecord | None:
         password_hash=row["password_digest"],
         auth_version=row["auth_version"],
         status=row["status"],
+        recovery_key_id=row["recovery_key_id"],
     )
 
 
@@ -82,19 +88,24 @@ def reset_local_password(
     recovery_hash: str,
     password_hash: str,
     new_recovery_hash: str,
+    old_recovery_key_id: str,
+    new_recovery_key_id: str,
 ) -> tuple[str, int | None]:
     with engine.begin() as connection:
         row = connection.execute(
             text(
                 "SELECT outcome,auth_version "
-                "FROM public.cr_local_auth_reset_password("
-                ":username,:recovery_hash,:password_hash,:new_recovery_hash)"
+                "FROM public.cr_local_auth_reset_password_keyed("
+                ":username,:recovery_hash,:password_hash,:new_recovery_hash,"
+                ":old_recovery_key_id,:new_recovery_key_id)"
             ),
             {
                 "username": username,
                 "recovery_hash": recovery_hash,
                 "password_hash": password_hash,
                 "new_recovery_hash": new_recovery_hash,
+                "old_recovery_key_id": old_recovery_key_id,
+                "new_recovery_key_id": new_recovery_key_id,
             },
         ).one_or_none()
     if row is None:

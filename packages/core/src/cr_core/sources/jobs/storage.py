@@ -906,9 +906,7 @@ def get_job_discovery_snapshot(engine: Engine, identity: WorkspaceContext) -> di
         )
         if visible_row is not None:
             run_postings = [
-                posting
-                for posting in postings
-                if posting["discovery_run_id"] == visible_row["id"]
+                posting for posting in postings if posting["discovery_run_id"] == visible_row["id"]
             ]
             has_run_batches = session.scalar(
                 text("""

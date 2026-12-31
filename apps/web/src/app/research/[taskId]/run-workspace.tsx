@@ -13,7 +13,7 @@ import { BTN_PRIMARY } from "../../../components/ui/saas-surface";
 import { cn } from "../../../components/ui/lib/utils";
 import { ApiError, fetchResearchPlan, fetchResearchStatus, fetchTaskActivity, isModelPlan, type ModelPlan, type ProfilePlan, type ResearchStatus } from "../../../lib/research-api";
 import { ACTIVITY_LABELS, type TaskActivityEvent } from "../../../lib/task-activity";
-import { isTerminalStatus } from "../../../lib/task-polling";
+import { isTerminalStatus, startTaskPolling, taskPollAfterMs } from "../../../lib/task-polling";
 import { normalizeTaskId, saveSessionTaskId } from "../../../lib/task-session";
 import { recordTask } from "../../../lib/task-ledger";
 import { taskPlanState } from "../../../lib/task-workspace";
@@ -22,7 +22,6 @@ import ModelPlanView from "../../../lib/model-plan-view";
 import type { PreparationPlanReceipt } from "../../../lib/roles-api";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
-const POLL_INTERVAL_MS = 2500;
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -37,6 +36,7 @@ const VIEW_META: Record<TaskView, { label: string; badge: string; dot: string }>
   plan: { label: "待确认方案", badge: "bg-slate-100 text-slate-700", dot: "bg-slate-400" },
   running: { label: "执行中", badge: "bg-blue-50 text-[#0058db]", dot: "bg-[#0066ff]" },
   paused: { label: "已暂停", badge: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
+  recovery: { label: "等待处理", badge: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
   failed: { label: "执行中断", badge: "bg-rose-50 text-rose-700", dot: "bg-rose-500" },
   completed: { label: "已完成", badge: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
 };
@@ -76,28 +76,58 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const [loading, setLoading] = useState(true);
   const [planOpen, setPlanOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
+  const [planError, setPlanError] = useState(false);
+  const [activityError, setActivityError] = useState(false);
   const [questionsKey, setQuestionsKey] = useState(0);
   const generation = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const planKey = useRef<string | null>(null);
 
   const load = useCallback(async (reset = false) => {
     if (!validId) return;
     const epoch = generation.current + 1;
     generation.current = epoch;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     if (reset) { setLoading(true); setError(null); }
     try {
-      const [nextStatus, nextPlan, activity] = await Promise.all([
-        fetchResearchStatus(validId), fetchResearchPlan(validId), fetchTaskActivity(validId),
-      ]);
+      const nextStatus = await fetchResearchStatus(validId, controller.signal);
       if (generation.current !== epoch) return;
       setStatus(nextStatus);
-      setPlan((current) => current !== null && current.digest === nextPlan.digest && current.task_status === nextPlan.task_status && current.run_id === nextPlan.run_id ? current : nextPlan);
-      setEvents(activity.items);
       setError(null);
+      setLoading(false);
+
+      const nextPlanKey = `${nextStatus.current_run_id ?? ""}:${nextStatus.version}`;
+      const shouldReadPlan = reset || planKey.current !== nextPlanKey;
+      const [planResult, activityResult] = await Promise.allSettled([
+        shouldReadPlan ? fetchResearchPlan(validId, controller.signal) : Promise.resolve(null),
+        fetchTaskActivity(validId, undefined, controller.signal),
+      ]);
+      if (generation.current !== epoch) return;
+      if (planResult.status === "fulfilled") {
+        const nextPlan = planResult.value;
+        if (nextPlan) {
+          planKey.current = nextPlanKey;
+          setPlan((current) => current !== null && current.digest === nextPlan.digest && current.task_status === nextPlan.task_status && current.run_id === nextPlan.run_id ? current : nextPlan);
+        }
+        setPlanError(false);
+      } else {
+        setPlanError(true);
+      }
+      if (activityResult.status === "fulfilled") {
+        setEvents(activityResult.value.items);
+        setActivityError(false);
+      } else {
+        setActivityError(true);
+      }
     } catch (cause) {
-      if (generation.current === epoch) setError(failureMessage(cause));
+      if (generation.current === epoch && !controller.signal.aborted) setError(failureMessage(cause));
     } finally {
-      if (generation.current === epoch) setLoading(false);
+      if (generation.current === epoch) {
+        setLoading(false);
+        if (request.current === controller) request.current = null;
+      }
     }
   }, [validId]);
 
@@ -106,26 +136,28 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     saveSessionTaskId(validId);
     recordTask({ taskId: validId, kind: "task", goal: null });
     void load(true);
-    return () => { generation.current += 1; if (timer.current) clearTimeout(timer.current); };
+    return () => {
+      generation.current += 1;
+      request.current?.abort();
+      request.current = null;
+    };
   }, [load, validId]);
 
   useEffect(() => {
-    if (!status || isTerminalStatus(status.status) || !validId) return;
-    const schedule = () => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(async () => {
-        if (!document.hidden) await load();
-        schedule();
-      }, POLL_INTERVAL_MS);
-    };
-    schedule();
-    return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [load, status?.status, status?.version, validId]);
+    if (!status || isTerminalStatus(status) || !validId) return;
+    const delayMs = taskPollAfterMs(status);
+    if (delayMs === null) return;
+    return startTaskPolling({
+      delayMs,
+      load: () => load(),
+      isHidden: () => document.hidden,
+    });
+  }, [load, status?.is_terminal, status?.poll_after_ms, status?.status, validId]);
 
   const onDraftLoaded = useCallback((value: PreparationPlanReceipt | null, backgroundStale: boolean) => {
     setDraft(value); setStale(backgroundStale);
   }, []);
-  const onChanged = useCallback(() => { void load(); }, [load]);
+  const onChanged = useCallback(() => { void load(true); }, [load]);
   const onAnswersSaved = useCallback(() => { setQuestionsKey((value) => value + 1); void load(); }, [load]);
 
   if (!validId) return <ErrorNotice title="这个任务链接打不开">{error}</ErrorNotice>;
@@ -136,8 +168,9 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const preparation = plan?.snapshot.preparation;
   const title = plan?.snapshot.request.job.title || status?.goal || "准备任务";
   const company = draft?.snapshot.role.company;
-  const reportAvailable = status?.status === "succeeded" || status?.status === "partial";
-  const recoveryVisible = Boolean(status && ["failed", "reconciling", "retry_wait"].includes(status.status));
+  const actions = status?.available_actions;
+  const reportAvailable = actions ? actions.includes("view_report") : status?.status === "succeeded" || status?.status === "partial";
+  const recoveryVisible = actions ? actions.includes("open_recovery") : Boolean(status && ["failed", "reconciling", "retry_wait"].includes(status.status));
   const resumeAvailable = Boolean(status && plan && plan.task_id === status.id && plan.run_id === status.current_run_id && taskPlanState(validId, plan, null) === "confirmed");
   const currentEvent = events.find((event) => event.run_id === status?.current_run_id && ["paused", "failed", "cancelled", "succeeded", "partial"].includes(event.event_type));
   const elapsed = elapsedLabel(events, status?.current_run_id ?? null);
@@ -173,12 +206,13 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
             <button type="button" aria-expanded={planOpen} onClick={() => setPlanOpen((value) => !value)} className={cn("inline-flex cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 hover:text-slate-900", FOCUS_RING)}>{planOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}查看原方案</button>
             <button type="button" aria-expanded={activityOpen} onClick={() => setActivityOpen((value) => !value)} className={cn("inline-flex cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 hover:text-slate-900", FOCUS_RING)}>{activityOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}查看详细动态</button>
           </div>
+          {planOpen && !plan && planError ? <p className="m-0 text-[12px] text-rose-600" role="status">方案暂时无法读取，任务状态仍会继续更新。</p> : null}
           {planOpen && plan ? <div className="rounded-xl border border-slate-900/[0.06] bg-[#fafbfc] p-3.5 text-[12.5px] leading-[1.65] text-slate-600">
             {preparation && draft ? <ul className="m-0 grid list-disc gap-2 pl-5">{draft.snapshot.deliverables.map((item) => <li key={item}>{item === "gap_report" ? "核心岗位要求逐项对照" : item === "skill_recommendations" ? "学习重点与资料建议" : "可加入每日安排的练习清单"}</li>)}</ul> : null}
             {draft?.snapshot.followup_answers?.length ? <div className={preparation ? "mt-3 border-t border-slate-900/[0.06] pt-3" : ""}><strong className="font-medium text-slate-800">已提交的补充说明</strong><ol className="m-0 mt-2 grid gap-2 pl-5">{draft.snapshot.followup_answers.map((answer) => <li key={answer.line}>{answer.answer}</li>)}</ol></div> : null}
             <details className="mt-3"><summary className="cursor-pointer text-slate-500">查看研究问题</summary><ul className="mb-0 mt-2 grid list-disc gap-1.5 pl-5">{plan.snapshot.plan.content.research_questions.map((question) => <li key={question}>{question}</li>)}</ul></details>
           </div> : null}
-          {activityOpen ? <div className="rounded-xl border border-slate-900/[0.06] bg-[#fafbfc] p-3.5">{events.length ? <ol className="m-0 grid list-none gap-1.5 p-0 text-[12px] tabular-nums text-slate-500">{[...events].reverse().map((event) => <li key={event.seq}>{timeLabel(event.created_at)} · {ACTIVITY_LABELS[event.event_type]}</li>)}</ol> : <p className="m-0 text-[12px] text-slate-500">暂无执行动态。</p>}</div> : null}
+          {activityOpen ? <div className="rounded-xl border border-slate-900/[0.06] bg-[#fafbfc] p-3.5">{activityError ? <p className="m-0 text-[12px] text-rose-600" role="status">执行动态暂时无法读取，任务状态仍会继续更新。</p> : events.length ? <ol className="m-0 grid list-none gap-1.5 p-0 text-[12px] tabular-nums text-slate-500">{[...events].reverse().map((event) => <li key={event.seq}>{timeLabel(event.created_at)} · {ACTIVITY_LABELS[event.event_type]}</li>)}</ol> : <p className="m-0 text-[12px] text-slate-500">暂无执行动态。</p>}</div> : null}
           {recoveryVisible ? <div className="border-t border-slate-900/[0.06] pt-1 text-[12.5px] leading-[1.65] text-slate-600 [&_h3]:text-[13.5px] [&_section]:mb-0"><ModelPublicationRecovery taskId={status.id} version={status.version} runId={status.current_run_id} unavailable={false} onRefresh={onChanged} /></div> : null}
         </div>
         <div className="flex flex-col justify-between gap-3 border-t border-slate-900/[0.06] bg-[#fafbfc] px-6 py-4 sm:flex-row sm:items-center sm:px-7">

@@ -4,13 +4,14 @@ import type { RolePreparationContext } from "./roles-api.ts";
 import type { TaskActivityEvent } from "./task-activity.ts";
 import { failureLabel } from "./task-notice.ts";
 
-export type TaskView = "plan" | "running" | "paused" | "failed" | "completed";
+export type TaskView = "plan" | "running" | "paused" | "recovery" | "failed" | "completed";
 
 export function taskView(status: ResearchStatus | null, plan: ProfilePlan | ModelPlan | null): TaskView {
   if (plan?.snapshot.plan.status === "pending_confirmation") return "plan";
   if (status?.status === "succeeded" || status?.status === "partial") return "completed";
   if (status?.status === "paused") return "paused";
-  if (["failed", "cancelled", "reconciling", "retry_wait"].includes(status?.status ?? "")) return "failed";
+  if (status?.status === "retry_wait") return "recovery";
+  if (["failed", "cancelled", "reconciling"].includes(status?.status ?? "")) return "failed";
   return "running";
 }
 
@@ -40,7 +41,7 @@ export function milestones(view: TaskView): Milestone[] {
     { title: "整理面试重点与高频追问", detail: "本次没有完成", state: "failed" },
     { title: "汇总生成准备报告", detail: "等待前面的步骤完成", state: "todo" },
   ];
-  if (view === "paused") return [
+  if (view === "paused" || view === "recovery") return [
       { title: "核对岗位要求与个人背景", detail: "方案与已保存内容仍会保留", state: "paused" },
     { title: "整理面试重点与高频追问", detail: "已暂停，等待继续", state: "paused" },
     { title: "汇总生成准备报告", detail: "尚未开始", state: "todo" },

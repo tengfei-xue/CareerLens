@@ -134,9 +134,7 @@ def load_preparation_model_policy(
             if policy is None:
                 return None
         else:
-            if Path(PREPARATION_MODEL_POLICY_FILE).stat().st_size > (
-                _MAX_SINGLE_POLICY_BYTES
-            ):
+            if Path(PREPARATION_MODEL_POLICY_FILE).stat().st_size > (_MAX_SINGLE_POLICY_BYTES):
                 raise ValueError("policy_too_large")
             policy = loaded
         _validate_policy(policy, settings)

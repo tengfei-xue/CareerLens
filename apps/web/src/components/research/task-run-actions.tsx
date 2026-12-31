@@ -22,11 +22,13 @@ export default function TaskRunActions({ status, resumeAvailable, onRefresh }: {
   const [message, setMessage] = useState<string | null>(null);
   const submitting = useRef(false);
   const retryIdentity = useRef<{ version: number; runId: string; requestId: string } | null>(null);
-  const canPause = ["queued", "running"].includes(status.status);
-  const canCancel = ["queued", "running", "paused"].includes(status.status);
-  const canResume = status.status === "paused" && resumeAvailable;
-  const canClose = status.status === "reconciling";
-  const canRetry = status.status === "failed" && status.retry_available === true && Boolean(status.current_run_id);
+  const actions = status.available_actions;
+  const offers = (action: string, legacy: boolean) => actions ? actions.includes(action) : legacy;
+  const canPause = offers("pause", ["queued", "running"].includes(status.status));
+  const canCancel = offers("cancel", ["queued", "running", "paused"].includes(status.status));
+  const canResume = offers("resume", status.status === "paused") && resumeAvailable;
+  const canClose = offers("close", status.status === "reconciling");
+  const canRetry = offers("retry", status.status === "failed" && status.retry_available === true) && Boolean(status.current_run_id);
   const pending = (status.pause_requested && status.status !== "paused") || status.cancel_requested;
 
   function open(next: NonNullable<typeof choice>) {

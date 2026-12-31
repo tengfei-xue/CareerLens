@@ -100,8 +100,8 @@ def read_session_cookie(cookies) -> str:
 
 
 def load_or_create_local_auth_secret(redis_url: str) -> bytes:
-    """Persist the auth signing secret in Redis so no .env entry is required."""
-    key = "cr:local-auth:secret"
+    """Load the disposable captcha-signing secret; losing it only invalidates captchas."""
+    key = "cr:local-auth:captcha-secret"
     try:
         client = SyncRedis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2)
         try:
@@ -115,6 +115,22 @@ def load_or_create_local_auth_secret(redis_url: str) -> bytes:
             client.close()
     except RedisError:
         return secrets.token_urlsafe(32).encode("ascii")
+
+
+def read_legacy_recovery_secret(redis_url: str) -> bytes:
+    """Read, but never replace, the pre-0112 Redis key used by existing recovery hashes."""
+    key = "cr:local-auth:secret"
+    try:
+        client = SyncRedis.from_url(redis_url, socket_connect_timeout=2, socket_timeout=2)
+        try:
+            value = client.get(key)
+        finally:
+            client.close()
+    except (RedisError, ValueError) as exc:
+        raise RuntimeError("Legacy recovery key is unavailable") from exc
+    if not isinstance(value, bytes) or len(value) < 32:
+        raise RuntimeError("Legacy recovery key is unavailable")
+    return value
 
 
 class CaptchaStore(Protocol):

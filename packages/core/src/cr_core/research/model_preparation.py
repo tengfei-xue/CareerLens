@@ -490,15 +490,10 @@ def preparation_report_draft(
         stage = "preparation_focus_points"
         focus_keys: set[str] = set()
         for point in result.focus_points:
-            if point.key in focus_keys or len(set(point.evidence_ids)) != len(
-                point.evidence_ids
-            ):
+            if point.key in focus_keys or len(set(point.evidence_ids)) != len(point.evidence_ids):
                 raise ValueError()
             focus_keys.add(point.key)
-            if any(
-                line not in focus_by_line
-                for line in point.requirement_lines
-            ):
+            if any(line not in focus_by_line for line in point.requirement_lines):
                 raise ValueError()
             for key in point.evidence_ids:
                 ref = allowed.get(key)
@@ -508,11 +503,7 @@ def preparation_report_draft(
         seen_action_titles: set[str] = set()
         for action in result.suggested_actions:
             title = action.title.strip().casefold()
-            if (
-                not title
-                or title in seen_action_titles
-                or action.focus_key not in focus_keys
-            ):
+            if not title or title in seen_action_titles or action.focus_key not in focus_keys:
                 raise ValueError()
             seen_action_titles.add(title)
         # Relevance is server-owned. The provider may only choose among the
@@ -600,9 +591,7 @@ def preparation_report_draft(
         # Preparation references point at report material a reader can verify.
         # A focus point may cite a sealed excerpt the model selected, but that
         # excerpt is only published when it survived the report claim gates.
-        published_chunks = {
-            ref.chunk_id for claim in draft.claims for ref in claim.citations
-        }
+        published_chunks = {ref.chunk_id for claim in draft.claims for ref in claim.citations}
         sections = []
         for section in result.sections:
             items = []

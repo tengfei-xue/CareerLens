@@ -553,6 +553,12 @@ class JobPosting(Base):
         ),
         CheckConstraint("status IN ('active','expired','unknown')", name="ck_job_postings_status"),
         Index("ix_job_postings_owner_fetched", "workspace_id", "owner_id", "fetched_at", "id"),
+        Index(
+            "ix_job_postings_owner_discovery_run",
+            "workspace_id",
+            "owner_id",
+            "discovery_run_id",
+        ),
     )
 
 
@@ -901,7 +907,9 @@ class UserModelProviderSetting(Base):
             "provider IN ('platform','deepseek','openai','qwen','zhipu','custom')",
             name="ck_model_provider_settings_provider",
         ),
-        CheckConstraint("revision BETWEEN 1 AND 1000000000", name="ck_model_provider_settings_revision"),
+        CheckConstraint(
+            "revision BETWEEN 1 AND 1000000000", name="ck_model_provider_settings_revision"
+        ),
         Index(
             "uq_model_provider_settings_enabled",
             "workspace_id",
@@ -919,6 +927,7 @@ class LocalAuthCredential(Base):
     username: Mapped[str] = mapped_column(Text)
     password_hash: Mapped[str] = mapped_column(Text)
     recovery_code_hash: Mapped[str] = mapped_column(String(64))
+    recovery_key_id: Mapped[str] = mapped_column(String(64), server_default="legacy-redis-v1")
     auth_version: Mapped[int] = mapped_column(Integer, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -936,10 +945,22 @@ class LocalAuthCredential(Base):
             r"password_hash ~ '^scrypt\$16384\$8\$1\$[A-Za-z0-9_-]{22}\$[0-9a-f]{64}$'",
             name="ck_local_auth_password_hash",
         ),
-        CheckConstraint("recovery_code_hash ~ '^[0-9a-f]{64}$'", name="ck_local_auth_recovery_hash"),
+        CheckConstraint(
+            "recovery_code_hash ~ '^[0-9a-f]{64}$'", name="ck_local_auth_recovery_hash"
+        ),
+        CheckConstraint(
+            "recovery_key_id ~ '^[a-z0-9][a-z0-9_.-]{0,63}$'",
+            name="ck_local_auth_recovery_key_id",
+        ),
         CheckConstraint("auth_version BETWEEN 1 AND 1000000000", name="ck_local_auth_version"),
         Index("uq_local_auth_username", "username", unique=True),
     )
+
+
+class LocalAuthRecoveryKeyUsage(Base):
+    __tablename__ = "local_auth_recovery_key_usage"
+    key_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class UserAccountSetting(Base):
@@ -963,7 +984,9 @@ class UserAccountSetting(Base):
             ["memberships.workspace_id", "memberships.user_id"],
             name="fk_user_account_settings_owner",
         ),
-        CheckConstraint("revision BETWEEN 1 AND 1000000000", name="ck_user_account_settings_revision"),
+        CheckConstraint(
+            "revision BETWEEN 1 AND 1000000000", name="ck_user_account_settings_revision"
+        ),
     )
 
 
@@ -1441,6 +1464,24 @@ class ResearchOutboxEvent(Base):
         ),
         CheckConstraint("jsonb_typeof(payload)='object'", name="ck_research_outbox_payload"),
         Index("ix_research_outbox_pending", "published_at", "next_attempt_at"),
+    )
+
+
+class DispatcherWorkCursor(Base):
+    __tablename__ = "dispatcher_work_cursor"
+    singleton: Mapped[bool] = mapped_column(primary_key=True, server_default=text("true"))
+    workspace_id: Mapped[UUID | None]
+    actor_id: Mapped[UUID | None]
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        CheckConstraint(
+            "singleton",
+            name="dispatcher_work_cursor_singleton_check",
+        ),
+        CheckConstraint(
+            "(workspace_id IS NULL)=(actor_id IS NULL)",
+            name="dispatcher_work_cursor_check",
+        ),
     )
 
 

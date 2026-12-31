@@ -59,9 +59,7 @@ def upgrade():
         "GRANT SELECT (workspace_id,id,owner_id,status) "
         "ON public.research_tasks TO cr_dispatch_reader"
     )
-    op.execute(
-        "GRANT SELECT (id) ON public.research_runs TO cr_dispatch_reader"
-    )
+    op.execute("GRANT SELECT (id) ON public.research_runs TO cr_dispatch_reader")
     op.execute(
         """
         CREATE OR REPLACE FUNCTION public.cr_dispatch_targets(max_targets integer DEFAULT 200)

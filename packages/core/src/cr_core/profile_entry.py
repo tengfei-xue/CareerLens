@@ -571,7 +571,5 @@ def normalize_profile_content(content: dict, *, strict: bool = True) -> dict:
     normalized = dict(content)
     for key in ("work", "projects", "learning"):
         if key in content:
-            normalized[key] = [
-                normalize_entry(entry, key, strict=strict) for entry in content[key]
-            ]
+            normalized[key] = [normalize_entry(entry, key, strict=strict) for entry in content[key]]
     return normalized

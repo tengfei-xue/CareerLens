@@ -8,7 +8,13 @@ export type OperationsSnapshot = {
   checked_at: string; window_hours: 24;
   tasks: { total: number; counts: Record<string, number> };
   runs: { active_leases: number; expired_leases: number; failed_24h: number; reconciling: number; retry_wait: number };
-  outbox: { pending: number; claimed: number; expired_claims: number; retry_wait: number; ready: number; oldest_pending_at: string | null };
+  outbox: { pending: number; claimed: number; expired_claims: number; retry_wait: number; ready: number; oldest_pending_at: string | null; oldest_pending_wait_seconds: number };
+  queues: Record<string, { pending: number; oldest_wait_seconds: number }>;
+  controls: { cancel_pending: number; pause_pending: number; cancel_oldest_wait_seconds: number; pause_oldest_wait_seconds: number };
+  reconciling: { count: number; oldest_age_seconds: number };
+  model_calls: { succeeded: number; failed: number; unknown: number; in_flight: number; average_seconds: number; max_seconds: number; success_rate: number | null };
+  reports: { eligible: number; generated: number; generation_rate: number | null };
+  migration: { current: string; expected: string; consistent: boolean };
   ingestion: { sources: number; versions: number; indexing: number; failed: number };
   services: { api: "ready"; database: "ready"; redis: "ready" | "unavailable"; worker_heartbeat: "ready" | "offline" | "unavailable" };
   connections: { recruitment: "not_configured" | "nowcoder_public" | "jobicy_public_engineering" | "jobicy_and_nowcoder_public"; learning_search: "not_configured" | "github_public_repositories" };
@@ -25,6 +31,8 @@ function identityMode(value: unknown): value is IdentityMode {
   return value === "controlled_local" || value === "local";
 }
 function count(value: unknown): value is number { return Number.isSafeInteger(value) && Number(value) >= 0; }
+function seconds(value: unknown): value is number { return typeof value === "number" && Number.isFinite(value) && value >= 0; }
+function rate(value: unknown): value is number | null { return value === null || (seconds(value) && value <= 1); }
 function date(value: unknown): value is string {
   return typeof value === "string" && /(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
 }
@@ -58,7 +66,25 @@ export async function fetchOperations(signal?: AbortSignal): Promise<OperationsS
   const outbox = body.outbox as Record<string, unknown>;
   if ((outbox.oldest_pending_at !== null && !date(outbox.oldest_pending_at)) ||
       (outbox.pending === 0) !== (outbox.oldest_pending_at === null) ||
+      !seconds(outbox.oldest_pending_wait_seconds) ||
       Number(outbox.claimed) + Number(outbox.expired_claims) + Number(outbox.retry_wait) + Number(outbox.ready) !== outbox.pending) throw invalid();
+  const queues = body.queues;
+  if (!object(queues) || !["job_discovery", "learning_refresh"].every((key) => key in queues) ||
+      !Object.entries(queues).every(([key, value]) => /^research:research\.run(?:\.delivery)?$/.test(key) || key === "job_discovery" || key === "learning_refresh") ||
+      !Object.values(queues).every((value) => object(value) && count(value.pending) && seconds(value.oldest_wait_seconds))) throw invalid();
+  const controls = body.controls;
+  if (!object(controls) || !["cancel_pending", "pause_pending"].every((key) => count(controls[key])) ||
+      !["cancel_oldest_wait_seconds", "pause_oldest_wait_seconds"].every((key) => seconds(controls[key]))) throw invalid();
+  const reconciling = body.reconciling;
+  if (!object(reconciling) || !count(reconciling.count) || !seconds(reconciling.oldest_age_seconds)) throw invalid();
+  const modelCalls = body.model_calls;
+  if (!object(modelCalls) || !["succeeded", "failed", "unknown", "in_flight"].every((key) => count(modelCalls[key])) ||
+      !seconds(modelCalls.average_seconds) || !seconds(modelCalls.max_seconds) || !rate(modelCalls.success_rate)) throw invalid();
+  const reports = body.reports;
+  if (!object(reports) || !count(reports.eligible) || !count(reports.generated) || !rate(reports.generation_rate)) throw invalid();
+  const migration = body.migration;
+  if (!object(migration) || typeof migration.current !== "string" || typeof migration.expected !== "string" ||
+      typeof migration.consistent !== "boolean" || migration.consistent !== (migration.current === migration.expected)) throw invalid();
   if (!object(body.services) || body.services.api !== "ready" || body.services.database !== "ready" ||
       !["ready", "unavailable"].includes(String(body.services.redis)) || !["ready", "offline", "unavailable"].includes(String(body.services.worker_heartbeat)) ||
       (body.services.redis === "unavailable" && body.services.worker_heartbeat !== "unavailable") ||

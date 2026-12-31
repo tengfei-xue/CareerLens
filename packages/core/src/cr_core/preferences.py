@@ -218,7 +218,13 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
             if row
             else 600
         )
-        timezone = payload.timezone if payload.timezone is not None else row.timezone if row else "Asia/Shanghai"
+        timezone = (
+            payload.timezone
+            if payload.timezone is not None
+            else row.timezone
+            if row
+            else "Asia/Shanghai"
+        )
         reminders = payload.reminders.model_dump() if payload.reminders else _reminders(row)
         current_learning = _learning_updates(row)
         learning = (
@@ -247,9 +253,7 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
         current_privacy = _privacy(row)
         privacy = {
             key: (
-                getattr(payload, key)
-                if getattr(payload, key) is not None
-                else current_privacy[key]
+                getattr(payload, key) if getattr(payload, key) is not None else current_privacy[key]
             )
             for key in current_privacy
         }

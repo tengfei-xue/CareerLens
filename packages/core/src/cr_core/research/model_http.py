@@ -30,8 +30,7 @@ def _http_error_category(body: bytes) -> str:
             safe_fields = {
                 key: (
                     value[:64]
-                    if isinstance(value, str)
-                    and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,64}", value)
+                    if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.:/-]{1,64}", value)
                     else None
                 )
                 for key in ("code", "type", "param")
@@ -53,7 +52,9 @@ def _http_error_category(body: bytes) -> str:
         return "account"
     if any(term in diagnostic for term in ("content filter", "content_filter", "safety")):
         return "content_filter"
-    if any(term in diagnostic for term in ("model not found", "model_not_found", "unsupported model")):
+    if any(
+        term in diagnostic for term in ("model not found", "model_not_found", "unsupported model")
+    ):
         return "model"
     if any(term in diagnostic for term in ("invalid", "parameter", "request")):
         return "invalid_request"

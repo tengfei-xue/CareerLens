@@ -380,8 +380,7 @@ def _job_metadata(detail: dict, requirements: str, duties: str) -> dict:
         "education": structured_education or _first_match(normalized, _EDUCATION_RULES),
         "industry": structured_industry
         or (industry_match.group(1).strip() if industry_match else None),
-        "company_size": structured_size
-        or _first_match(normalized, _COMPANY_SIZE_RULES),
+        "company_size": structured_size or _first_match(normalized, _COMPANY_SIZE_RULES),
         "summary": _job_summary(duties),
     }
 
@@ -818,9 +817,7 @@ class NowcoderJobAdapter:
     ) -> DiscoveryBatch:
         groups = _search_variants(query)
         recruit_type = _recruit_type(query)
-        city_parts = [
-            part.strip() for part in _CITY_SPLIT_RE.split(city or "") if part.strip()
-        ]
+        city_parts = [part.strip() for part in _CITY_SPLIT_RE.split(city or "") if part.strip()]
         request_city = city_parts[0] if len(city_parts) == 1 else ""
         target_per_group = max(1, (limit + len(groups) - 1) // len(groups))
         # Each explicit refresh is a bounded page, not the whole matching pool.
@@ -877,11 +874,8 @@ class NowcoderJobAdapter:
                         continue
                     evaluated.add(job_id)
                     scanned += 1
-                    if (
-                        record.status is JobStatus.EXPIRED
-                        or not matches_job_search(
-                            record.title, record.career, record.city, query, city
-                        )
+                    if record.status is JobStatus.EXPIRED or not matches_job_search(
+                        record.title, record.career, record.city, query, city
                     ):
                         skipped += 1
                     elif len(bucket) < target_per_group:

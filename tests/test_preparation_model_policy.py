@@ -36,6 +36,7 @@ from test_api import research_settings
 from test_database import db as db
 from test_model_plan_consent import PRICE, quota
 from test_preparation_model_conversion import answer_config, config, synthetic_config
+from test_source_publication import artifact as artifact
 
 
 def policy_file(tmp_path, model_config=config):
@@ -502,3 +503,74 @@ def test_effective_policy_does_not_revive_a_blocked_byok_account(db, tmp_path, m
             {"w": identity.workspace_id, "a": identity.actor_id},
         ).scalar_one()
     assert count == 1
+
+
+@pytest.mark.integration
+def test_byok_destination_bound_to_each_plan_revision(db, tmp_path, monkeypatch, artifact):
+    from cr_core.preparation_execution import convert_preparation_plan
+    from cr_core.research import model_v2_runtime
+    from cr_core.research.generation import GenerationError
+    from cr_core.research.model_plans import decide_model_plan, revise_model_plan
+    from cr_core.research.planning import PlanContent
+    from test_preparation_execution import preparation, source
+
+    identity, draft = preparation(db, identity=_new_identity(db))
+    source(db, identity, artifact)
+    settings = research_settings(
+        model_credential_key=base64.b64encode(os.urandom(32)).decode("ascii")
+    )
+    monkeypatch.setattr(model_v2_runtime, "get_settings", lambda: settings)
+    _enable_custom_provider(db, settings, identity)
+    account = _insert_template_account(
+        db,
+        identity.workspace_id,
+        identity.actor_id,
+        provider="custom",
+        model="byok-openai-compatible",
+    )
+    custom = route_config(config, active_route("custom"))
+    plan = convert_preparation_plan(
+        db.app,
+        identity,
+        UUID(draft["id"]),
+        draft["digest"],
+        model_account_id=account,
+        model_config=custom,
+        model_quota=quota(),
+    )
+    task = UUID(plan["task_id"])
+    content = PlanContent.model_validate(plan["snapshot"]["plan"]["content"])
+    _enable_custom_provider(db, settings, identity)
+    with pytest.raises(ModelPlanError, match="model_consent_invalid"):
+        decide_model_plan(db.app, identity, task, 1, plan["digest"], "confirmed", custom)
+    revised = revise_model_plan(db.app, identity, task, 1, content, account, custom, quota())
+    assert revised["revision"] == 2
+    confirmed = decide_model_plan(db.app, identity, task, 2, revised["digest"], "confirmed", custom)
+    assert confirmed["task_status"] == "queued"
+
+    def resolve():
+        return model_v2_runtime._byok_target(
+            db.app, identity, custom.model_dump(), task, revised["digest"]
+        )
+
+    assert resolve()["model"] == "gpt-test"
+    with workspace_session(db.app, identity) as session:
+        payloads = session.scalars(
+            text("""
+            SELECT payload FROM research_task_events WHERE workspace_id=:w AND task_id=:t
+            AND event_type='byok_route_bound'
+        """),
+            {"w": identity.workspace_id, "t": task},
+        ).all()
+        assert len(payloads) == 2
+        assert all(set(item) == {"plan_digest", "route_digest"} for item in payloads)
+        session.execute(
+            text("""
+            UPDATE user_model_provider_settings SET base_url='https://other.example.com/v1'
+            WHERE workspace_id=:w AND owner_id=:a AND enabled
+        """),
+            {"w": identity.workspace_id, "a": identity.actor_id},
+        )
+    with pytest.raises(GenerationError, match="model_provider_changed") as caught:
+        resolve()
+    assert caught.value.outcome == "not_sent"

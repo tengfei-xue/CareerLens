@@ -8,6 +8,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
+from cr_core.research.errors import ResearchTaskError
+from cr_core.research.events import append_task_event
 from cr_core.research.planning import (
     PlanContent,
     PlanRevision,
@@ -16,7 +18,6 @@ from cr_core.research.planning import (
     generate_plan,
     plan_digest,
 )
-from cr_core.research.tasks import ResearchTaskError
 from cr_core.tenancy import workspace_session
 
 
@@ -47,19 +48,13 @@ def _row(session, identity, task_id, *, lock=False):
 
 
 def _event(session, identity, task_id, run_id, snapshot):
-    session.execute(
-        text("""
-        INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-        SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:event,CAST(:payload AS jsonb)
-        FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
-        """),
-        {
-            "workspace": identity.workspace_id,
-            "task": task_id,
-            "run": run_id,
-            "event": "plan_" + snapshot.plan.status,
-            "payload": snapshot.model_dump_json(),
-        },
+    append_task_event(
+        session,
+        identity,
+        task_id,
+        run_id,
+        "plan_" + snapshot.plan.status,
+        snapshot.model_dump(mode="json"),
     )
 
 

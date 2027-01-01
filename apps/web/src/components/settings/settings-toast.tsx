@@ -1,7 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { CheckCircle2 } from "lucide-react";
+
+/* 三个面板共用一条保存反馈通道：Toast 挂在壳上，滚到哪里都看得见。 */
+export const SettingsToastContext = createContext<(message: string) => void>(() => {});
+export function useSettingsToast() { return useContext(SettingsToastContext); }
 
 export type SettingsToastState = { key: number; message: string };
 

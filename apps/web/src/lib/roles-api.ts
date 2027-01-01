@@ -471,15 +471,32 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
     throw new Error("面试准备草案回执格式无法识别");
   }
   const hideBackground = snapshot.privacy?.use_personal_background === false;
+  const answered = new Set<number>();
+  if (hideBackground && Array.isArray(snapshot.followup_answers)) {
+    for (const raw of snapshot.followup_answers) {
+      const answer = record(raw);
+      if (typeof answer.line === "number" && typeof answer.answer === "string" && answer.answer.trim()) {
+        answered.add(answer.line);
+      }
+    }
+  }
   snapshot.preparation_focus.forEach((raw, index) => {
     const item = record(raw);
     // Earlier private drafts cleared the links but retained their old match status.
-    if (hideBackground && item.status === "related_background" && Array.isArray(item.related_background) && !item.related_background.length) {
-      item.status = "not_mentioned";
+    if (hideBackground) {
+      if (item.status === "related_background" && Array.isArray(item.related_background) && !item.related_background.length) {
+        item.status = "not_mentioned";
+      }
+      delete item.self_report_status;
+      delete item.skip_background_question;
+      if (answered.has(index + 1)) {
+        item.self_report_status = "has_experience";
+        item.skip_background_question = true;
+      }
     }
     if (item.line !== index + 1 || !nonempty(item.role_requirement, 12000) ||
         !["related_background", "not_mentioned"].includes(String(item.status)) ||
-        (item.self_report_status !== undefined && (snapshot.schema_version !== "interview-preparation-plan-v2" ||
+        (item.self_report_status !== undefined && ((snapshot.schema_version !== "interview-preparation-plan-v2" && !answered.has(index + 1)) ||
           typeof item.self_report_status !== "string" || !REQUIREMENT_DECISION_STATUSES.includes(item.self_report_status))) ||
         !Array.isArray(item.related_background) ||
         (hideBackground && item.related_background.length > 0) ||

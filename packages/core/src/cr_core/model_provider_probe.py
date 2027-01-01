@@ -9,20 +9,22 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine
 
 from cr_core.config import Settings
 from cr_core.model_credentials import (
     ModelCredentialError,
-    load_provider_credential,
     validate_model_api_key,
 )
-from cr_core.model_provider_settings import (
+from cr_core.model_provider_store import (
     PROVIDER_DEFAULTS,
     ModelProviderError,
-    _require_provider,
+    Provider,
+    provider_rows,
+    require_provider,
+    stored_key,
 )
-from cr_core.tenancy import WorkspaceContext, workspace_session
+from cr_core.tenancy import WorkspaceContext
 
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 CONNECT_TIMEOUT_SECONDS = 4.0
@@ -111,7 +113,9 @@ def validate_provider_base_url(value: str, *, resolve_dns: bool = True) -> str:
         if any(_blocked_address(item[4][0]) for item in resolved):
             raise ModelProviderProbeError("model_base_url_blocked", "API 地址不能指向内网或本机")
     normalized_host = hostname.lower()
-    netloc = normalized_host
+    netloc = (
+        f"[{normalized_host}]" if isinstance(literal, ipaddress.IPv6Address) else normalized_host
+    )
     if port is not None:
         netloc = f"{netloc}:{port}"
     path = parsed.path.rstrip("/")
@@ -124,27 +128,10 @@ def _saved_provider(
     engine: Engine,
     identity: WorkspaceContext,
     settings: Settings,
-    provider: str,
+    provider: Provider,
     payload: ProbeModelProvider,
 ) -> tuple[str, str]:
-    with workspace_session(engine, identity, read_only=True) as session:
-        row = (
-            session.execute(
-                text(
-                    """
-                    SELECT base_url FROM user_model_provider_settings
-                    WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider
-                    """
-                ),
-                {
-                    "workspace": identity.workspace_id,
-                    "actor": identity.actor_id,
-                    "provider": provider,
-                },
-            )
-            .mappings()
-            .one_or_none()
-        )
+    row = provider_rows(engine, identity, (provider,)).get(provider)
     base_url = (
         payload.base_url
         or (row["base_url"] if row else None)
@@ -159,10 +146,7 @@ def _saved_provider(
         except ModelCredentialError:
             raise ModelProviderError("model_api_key_invalid") from None
     else:
-        try:
-            api_key = load_provider_credential(engine, identity, settings, provider) or ""
-        except ModelCredentialError as exc:
-            raise ModelProviderError(exc.code) from None
+        api_key = stored_key(identity, settings, row) or ""
     if not api_key:
         raise ModelProviderError("model_provider_key_required")
     return validate_provider_base_url(base_url), api_key
@@ -299,7 +283,7 @@ def probe_model_provider(
     provider: str,
     payload: ProbeModelProvider,
 ) -> ProbeOutcome:
-    selected = _require_provider(provider)
+    selected = require_provider(provider)
     if selected == "platform":
         raise ModelProviderError("model_platform_probe_not_supported")
     base_url, api_key = _saved_provider(engine, identity, settings, selected, payload)

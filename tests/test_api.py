@@ -152,7 +152,7 @@ def test_profile_plan_routes_use_server_identity_and_revision(monkeypatch, local
 
 
 def test_memory_suggestions_use_authenticated_server_identity(monkeypatch, local_headers):
-    from cr_api import main
+    from cr_api import memory_routes
 
     path = "/v1/memory/suggestions"
     calls = []
@@ -161,7 +161,7 @@ def test_memory_suggestions_use_authenticated_server_identity(monkeypatch, local
         calls.append((actor, include_task_answers))
         return {"profile_revision": 1, "suggestions": []}
 
-    monkeypatch.setattr(main, "list_suggestions", read)
+    monkeypatch.setattr(memory_routes, "list_suggestions", read)
     with TestClient(create_app(research_settings()), base_url="http://127.0.0.1") as client:
         assert client.get(path).status_code == 401
         result = client.get(path, headers=local_headers)
@@ -182,7 +182,7 @@ def test_memory_suggestions_use_authenticated_server_identity(monkeypatch, local
 def test_memory_suggestion_accept_requires_origin_and_validated_profile_revision(
     monkeypatch, local_headers
 ):
-    from cr_api import main
+    from cr_api import memory_routes
 
     candidate = uuid4()
     path = f"/v1/memory/suggestions/{candidate}/acceptance"
@@ -190,9 +190,9 @@ def test_memory_suggestion_accept_requires_origin_and_validated_profile_revision
 
     def accept(_engine, identity, suggestion_id, revision):
         calls.append((identity, suggestion_id, revision))
-        raise main.MemoryError("memory_suggestion_stale")
+        raise memory_routes.MemoryError("memory_suggestion_stale")
 
-    monkeypatch.setattr(main, "accept_suggestion", accept)
+    monkeypatch.setattr(memory_routes, "accept_suggestion", accept)
     with TestClient(create_app(research_settings(memory_api_enabled=True))) as client:
         assert (
             client.post(
@@ -216,12 +216,12 @@ def test_memory_suggestion_accept_requires_origin_and_validated_profile_revision
 
 
 def test_memory_suggestion_dismissal_requires_origin_and_revision(monkeypatch, local_headers):
-    from cr_api import main
+    from cr_api import memory_routes
 
     candidate = uuid4()
     path = f"/v1/memory/suggestions/{candidate}/dismissal"
     calls = []
-    monkeypatch.setattr(main, "dismiss_suggestion", lambda _, *args: calls.append(args))
+    monkeypatch.setattr(memory_routes, "dismiss_suggestion", lambda _, *args: calls.append(args))
     with TestClient(create_app(research_settings(memory_api_enabled=True))) as client:
         assert (
             client.post(
@@ -243,13 +243,39 @@ def test_memory_suggestion_dismissal_requires_origin_and_revision(monkeypatch, l
     assert calls == [(WorkspaceContext(UUID(int=1), UUID(int=2)), candidate, 1)]
 
 
+def test_memory_failures_keep_domain_errors_separate_from_unavailable_storage(
+    monkeypatch, local_headers
+):
+    from cr_api import memory_routes
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("private-connection-detail")
+
+    monkeypatch.setattr(memory_routes, "list_facts", unavailable)
+    monkeypatch.setattr(memory_routes, "dismiss_suggestion", unavailable)
+    with TestClient(create_app(research_settings())) as client:
+        facts = client.get("/v1/memory/facts", headers=local_headers)
+        dismissed = client.post(
+            f"/v1/memory/suggestions/{uuid4()}/dismissal",
+            json={"profile_revision": 1},
+            headers=local_headers,
+        )
+        for response, code in (
+            (facts, "MEMORY_UNAVAILABLE"),
+            (dismissed, "MEMORY_SUGGESTIONS_UNAVAILABLE"),
+        ):
+            assert response.status_code == 503
+            assert response.json()["error"]["code"] == code
+            assert "private-connection-detail" not in response.text
+
+
 def test_memory_reuse_requires_authentication_and_trusted_write(monkeypatch, local_headers):
-    from cr_api import main
+    from cr_api import memory_routes
 
     path = "/v1/memory/reuse"
     calls = []
     monkeypatch.setattr(
-        main,
+        memory_routes,
         "get_memory_reuse",
         lambda _engine, _identity: {
             "enabled": False,
@@ -261,7 +287,7 @@ def test_memory_reuse_requires_authentication_and_trusted_write(monkeypatch, loc
         calls.append((identity, payload.enabled, payload.expected_revision))
         return {"enabled": True, "revision": 1}
 
-    monkeypatch.setattr(main, "save_memory_reuse", save)
+    monkeypatch.setattr(memory_routes, "save_memory_reuse", save)
     with TestClient(create_app(research_settings())) as client:
         assert client.get(path).status_code == 401
         assert client.get(path, headers=local_headers).json() == {"enabled": False, "revision": 0}

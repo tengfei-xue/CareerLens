@@ -12,9 +12,17 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
-from sqlalchemy.orm import Session
 
+from cr_core.research.delivery import (
+    MAX_RECOVERY_DELIVERIES,
+    append_research_delivery,
+    current_delivery_no,
+)
+from cr_core.research.delivery import (
+    schedule_expired_research_deliveries as schedule_expired_research_deliveries,
+)
 from cr_core.research.errors import FencedRunError, ResearchTaskError
+from cr_core.research.events import append_task_event
 from cr_core.research.outbox import (
     OutboxClaim,
     _delivery_send_allowed,
@@ -28,7 +36,6 @@ from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
-MAX_RECOVERY_DELIVERIES = 5
 MAX_MANUAL_RETRIES = 2
 
 
@@ -65,6 +72,11 @@ _TASK_FAILURE_MESSAGES = {
         "需要配置模型密钥",
         "这次准备没有发送到模型，因为当前还没有可用的模型密钥。",
         "打开模型设置，填写你的 API Key，然后重新发起这次准备。",
+    ),
+    "model_provider_changed": (
+        "模型设置已变化",
+        "本次授权的模型设置已变化，任务已停止。",
+        "请按同一岗位重新准备并确认当前模型设置。",
     ),
     "model_key_invalid": (
         "模型密钥不可用",
@@ -660,17 +672,7 @@ def retry_failed_task(
             "expected_version": expected_version,
             "parent_run_id": str(expected_run_id),
         }
-        session.execute(
-            text("""INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-                SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'retry_scheduled',CAST(:payload AS jsonb)
-                FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task"""),
-            {
-                "workspace": identity.workspace_id,
-                "task": task_id,
-                "run": run_id,
-                "payload": json.dumps(payload, ensure_ascii=False),
-            },
-        )
+        append_task_event(session, identity, task_id, run_id, "retry_scheduled", payload)
         session.execute(
             text("""INSERT INTO research_outbox_events(id,workspace_id,task_id,run_id,event_type,payload)
                 VALUES(:event,:workspace,:task,:run,'research.run',jsonb_build_object(
@@ -810,38 +812,30 @@ def request_cancel(
             in {"profile-plan-v1", "profile-plan-v2"}
         ):
             raise ResearchTaskError("plan_decision_required")
-        count = session.execute(
+        row = session.execute(
             text("""
             UPDATE research_tasks SET cancel_requested=true,
                 status=CASE WHEN status IN ('queued','paused') THEN 'cancelled' ELSE status END,
                 updated_at=now(),version=version+1
             WHERE workspace_id=:workspace AND id=:task
               AND status NOT IN ('succeeded','partial','failed','cancelled')
+            RETURNING current_run_id
             """),
             {"workspace": identity.workspace_id, "task": task_id},
-        ).rowcount
-        if count == 1:
+        ).one_or_none()
+        if row is not None:
             session.execute(
                 text("""
                 UPDATE research_runs SET status='cancelled',finished_at=now(),error_code='task_cancelled'
                 WHERE workspace_id=:workspace AND task_id=:task AND status IN ('queued','paused')
-                  AND id=(SELECT current_run_id FROM research_tasks
-                      WHERE workspace_id=:workspace AND id=:task)
+                  AND id=:run
                 """),
-                {"workspace": identity.workspace_id, "task": task_id},
+                {"workspace": identity.workspace_id, "task": task_id, "run": row.current_run_id},
             )
-            session.execute(
-                text("""
-                INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-                SELECT :workspace,:task,coalesce(max(seq),0)+1,current_run_id,'cancel_requested','{}'::jsonb
-                FROM research_task_events e JOIN research_tasks t
-                  ON t.workspace_id=e.workspace_id AND t.id=e.task_id
-                WHERE e.workspace_id=:workspace AND e.task_id=:task
-                GROUP BY current_run_id
-                """),
-                {"workspace": identity.workspace_id, "task": task_id},
+            append_task_event(
+                session, identity, task_id, row.current_run_id, "cancel_requested", {}
             )
-    if count != 1:
+    if row is None:
         raise ResearchTaskError("task_not_cancellable")
 
 
@@ -883,14 +877,7 @@ def request_pause(
                     """),
                     {"workspace": identity.workspace_id, "run": row.current_run_id},
                 )
-            session.execute(
-                text("""
-                INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-                SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'pause_requested','{}'::jsonb
-                FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
-                """),
-                {"workspace": identity.workspace_id, "task": task_id, "run": row.current_run_id},
-            )
+            append_task_event(session, identity, task_id, row.current_run_id, "pause_requested", {})
     if row is None:
         raise ResearchTaskError("task_not_pausable")
 
@@ -950,17 +937,13 @@ def close_unrecoverable_task(
                 WHERE workspace_id=:workspace AND id=:run AND status='reconciling'"""),
             {"workspace": identity.workspace_id, "run": run.id},
         )
-        session.execute(
-            text("""INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-                SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'model_run_closed',
-                    jsonb_build_object('task_id',:task,'run_id',:run,'operation_id',:operation)
-                FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task"""),
-            {
-                "workspace": identity.workspace_id,
-                "task": task_id,
-                "run": run.id,
-                "operation": run.operation_id,
-            },
+        append_task_event(
+            session,
+            identity,
+            task_id,
+            run.id,
+            "model_run_closed",
+            {"task_id": str(task_id), "run_id": str(run.id), "operation_id": str(run.operation_id)},
         )
 
 
@@ -995,12 +978,8 @@ def remove_failed_task(
         ).one_or_none()
         if removed is None:
             raise ResearchTaskError("task_version_conflict")
-        session.execute(
-            text("""INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-                SELECT :workspace,:task,coalesce(max(seq),0)+1,NULL,'task_removed',
-                    jsonb_build_object('task_id',:task)
-                FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task"""),
-            {"workspace": identity.workspace_id, "task": task_id},
+        append_task_event(
+            session, identity, task_id, None, "task_removed", {"task_id": str(task_id)}
         )
 
 
@@ -1288,7 +1267,7 @@ def resume_task(
             {"workspace": identity.workspace_id, "task": task_id},
         )
         model_v2 = row.input_snapshot.get("schema_version") == "profile-plan-v2"
-        event_id, delivery_no = _append_research_delivery(
+        event_id, delivery_no = append_research_delivery(
             session,
             identity,
             task_id,
@@ -1297,18 +1276,8 @@ def resume_task(
             resume_no=row.resume_no if model_v2 else 0,
         )
         resumed_payload = {"event_id": str(event_id), "delivery_no": delivery_no}
-        session.execute(
-            text("""
-            INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'resumed',CAST(:payload AS jsonb)
-            FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
-            """),
-            {
-                "workspace": identity.workspace_id,
-                "task": task_id,
-                "run": row.current_run_id,
-                "payload": json.dumps(resumed_payload),
-            },
+        append_task_event(
+            session, identity, task_id, row.current_run_id, "resumed", resumed_payload
         )
 
 
@@ -1353,14 +1322,7 @@ def fail_expired_run(
         ):
             return False
         if expected_delivery_no is not None:
-            latest_delivery_no = session.execute(
-                text(
-                    "SELECT coalesce(max(delivery_no),0) FROM cr_current_research_outbox "
-                    "WHERE workspace_id=:workspace AND run_id=:run "
-                    "AND event_type='research.run.delivery'"
-                ),
-                {"workspace": identity.workspace_id, "run": run_id},
-            ).scalar_one()
+            latest_delivery_no = current_delivery_no(session, identity, run_id)
             if latest_delivery_no != expected_delivery_no:
                 return False
         forced_status = None
@@ -1427,21 +1389,7 @@ def fail_expired_run(
             """),
             {"workspace": identity.workspace_id, "task": row.id, "run": run_id, "status": status},
         )
-        session.execute(
-            text("""
-            INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:status,
-                   jsonb_build_object('error_code',CAST(:error AS text))
-            FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
-            """),
-            {
-                "workspace": identity.workspace_id,
-                "task": row.id,
-                "run": run_id,
-                "status": status,
-                "error": code,
-            },
-        )
+        append_task_event(session, identity, row.id, run_id, status, {"error_code": code})
     return True
 
 
@@ -1579,222 +1527,6 @@ def converge_expired_controlled_runs(
     return settled
 
 
-def schedule_expired_research_deliveries(
-    engine: Engine, identity: WorkspaceContext, *, limit: int = 20
-) -> int:
-    """Append recovery messages for expired, non-model research-v1 runs."""
-    if type(limit) is not int or not 1 <= limit <= 20:
-        raise ResearchTaskError("invalid_delivery_scan_limit")
-    scheduled = 0
-    eligible = """
-                SELECT t.id task_id,t.current_run_id run_id,t.owner_id,r.generation,r.status run_status,
-                    (SELECT count(*)
-                     FROM research_outbox_events o
-                     WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
-                       AND o.event_type='research.run.delivery'
-                       AND NOT EXISTS (SELECT 1 FROM research_task_events e
-                           WHERE e.workspace_id=o.workspace_id AND e.task_id=o.task_id
-                             AND e.run_id=o.run_id AND e.event_type='resumed'
-                             AND e.payload=jsonb_build_object(
-                                 'event_id',o.id,'delivery_no',o.delivery_no))) automatic_deliveries
-                FROM research_tasks t JOIN research_runs r
-                  ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
-                WHERE t.workspace_id=:workspace AND t.owner_id=:actor
-                  AND ((t.status='running' AND r.status='running'
-                        AND r.lease_until<=now()-interval '30 seconds')
-                    OR (t.status='queued' AND r.status='queued'))
-                  AND NOT t.pause_requested AND NOT t.cancel_requested
-                  AND NOT t.model_ledger_required AND NOT r.model_ledger_required
-                  AND r.graph_version='research-v1' AND r.resume_no=0
-                  AND r.input_snapshot->>'schema_version' IS DISTINCT FROM 'profile-plan-v2'
-                  AND (r.input_snapshot->>'schema_version' IS DISTINCT FROM 'profile-plan-v1'
-                    OR r.input_snapshot->'plan'->>'status'='confirmed')
-                  AND NOT EXISTS (SELECT 1 FROM public.tool_operations o
-                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id)
-                  AND (SELECT CASE WHEN o.task_id=t.id AND o.resume_no=r.resume_no
-                        AND o.payload=(jsonb_build_object('workspace_id',t.workspace_id,
-                            'actor_id',t.owner_id,'task_id',t.id,'run_id',r.id,
-                            'generation',r.generation) || CASE
-                            WHEN o.event_type='research.run.delivery'
-                            THEN jsonb_build_object('delivery_no',o.delivery_no)
-                            ELSE '{}'::jsonb END) THEN o.published_at END
-                      FROM public.research_outbox_events o
-                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
-                        AND o.event_type IN ('research.run','research.run.delivery')
-                      ORDER BY o.delivery_no DESC LIMIT 1)<=now()-interval '5 minutes'
-                  AND NOT EXISTS (SELECT 1 FROM public.cr_current_research_outbox o
-                      WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
-                        AND o.event_type='research.run.delivery' AND o.published_at IS NULL)
-                  AND NOT EXISTS (SELECT 1 FROM public.research_task_events e
-                      WHERE e.workspace_id=t.workspace_id AND e.task_id=t.id
-                        AND e.run_id=r.id AND e.event_type='research_delivery_scheduled'
-                        AND e.created_at>now()-interval '5 minutes')
-                """
-    params = {"workspace": identity.workspace_id, "actor": identity.actor_id, "limit": limit}
-    # Discovery never retains batch-long locks; each candidate is rechecked below.
-    with workspace_session(engine, identity, read_only=True) as session:
-        candidates = (
-            session.execute(text(eligible + " ORDER BY r.lease_until,t.id LIMIT :limit"), params)
-            .mappings()
-            .all()
-        )
-    for candidate in candidates:
-        with workspace_session(engine, identity) as session:
-            params.update(task=candidate["task_id"], run=candidate["run_id"])
-            task = session.execute(
-                text(
-                    "SELECT current_run_id FROM research_tasks WHERE workspace_id=:workspace "
-                    "AND id=:task AND owner_id=:actor FOR UPDATE SKIP LOCKED"
-                ),
-                params,
-            ).one_or_none()
-            if task is None or task.current_run_id != candidate["run_id"]:
-                continue
-            run = session.execute(
-                text(
-                    "SELECT id FROM research_runs WHERE workspace_id=:workspace AND id=:run "
-                    "FOR UPDATE SKIP LOCKED"
-                ),
-                params,
-            ).one_or_none()
-            if run is None:
-                continue
-            latest = session.execute(
-                text(
-                    "SELECT id FROM research_outbox_events WHERE workspace_id=:workspace "
-                    "AND id=(SELECT id FROM research_outbox_events WHERE workspace_id=:workspace "
-                    "AND run_id=:run AND event_type IN ('research.run','research.run.delivery') "
-                    "ORDER BY delivery_no DESC LIMIT 1) FOR UPDATE SKIP LOCKED"
-                ),
-                params,
-            ).one_or_none()
-            if latest is None:
-                continue
-            row = (
-                session.execute(text(eligible + " AND t.id=:task AND r.id=:run"), params)
-                .mappings()
-                .one_or_none()
-            )
-            if row is None:
-                continue
-            if row["automatic_deliveries"] >= MAX_RECOVERY_DELIVERIES:
-                closed = session.execute(
-                    text(
-                        "UPDATE research_runs SET status='failed',lease_owner=NULL,lease_until=NULL,"
-                        "finished_at=now(),error_code='worker_lost' WHERE workspace_id=:workspace "
-                        "AND id=:run AND status=:status "
-                        "AND (:status='queued' OR lease_until<=now())"
-                    ),
-                    {
-                        "workspace": identity.workspace_id,
-                        "run": row["run_id"],
-                        "status": row["run_status"],
-                    },
-                ).rowcount
-                if closed != 1:
-                    continue
-                session.execute(
-                    text(
-                        "UPDATE research_tasks SET status='failed',updated_at=now(),version=version+1 "
-                        "WHERE workspace_id=:workspace AND id=:task AND current_run_id=:run"
-                    ),
-                    {
-                        "workspace": identity.workspace_id,
-                        "task": row["task_id"],
-                        "run": row["run_id"],
-                    },
-                )
-                session.execute(
-                    text(
-                        "INSERT INTO research_task_events"
-                        "(workspace_id,task_id,seq,run_id,event_type,payload) "
-                        "SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'failed',"
-                        "jsonb_build_object('error_code','worker_lost') "
-                        "FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task"
-                    ),
-                    {
-                        "workspace": identity.workspace_id,
-                        "task": row["task_id"],
-                        "run": row["run_id"],
-                    },
-                )
-                scheduled += 1
-                continue
-            _append_research_delivery(
-                session, identity, row["task_id"], row["run_id"], row["generation"]
-            )
-            scheduled += 1
-    return scheduled
-
-
-def _append_research_delivery(
-    session: Session,
-    identity: WorkspaceContext,
-    task_id: UUID,
-    run_id: UUID,
-    generation: int,
-    *,
-    resume_no: int = 0,
-) -> tuple[UUID, int]:
-    """Caller holds task/run locks; paired audit and Outbox commit together."""
-    delivery_no = session.execute(
-        text(
-            "SELECT coalesce(max(delivery_no),0)+1 FROM research_outbox_events "
-            "WHERE workspace_id=:workspace AND run_id=:run "
-            "AND event_type='research.run.delivery'"
-        ),
-        {"workspace": identity.workspace_id, "run": run_id},
-    ).scalar_one()
-    event_id = uuid4()
-    session.execute(
-        text(
-            """
-            INSERT INTO research_task_events
-                (workspace_id,task_id,seq,run_id,event_type,payload)
-            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,
-                'research_delivery_scheduled',
-                jsonb_build_object('event_id',:event,'delivery_no',:delivery)
-            FROM research_task_events
-            WHERE workspace_id=:workspace AND task_id=:task
-            """
-        ),
-        {
-            "workspace": identity.workspace_id,
-            "task": task_id,
-            "run": run_id,
-            "event": event_id,
-            "delivery": delivery_no,
-        },
-    )
-    session.execute(
-        text(
-            """
-            INSERT INTO research_outbox_events
-                (id,workspace_id,task_id,run_id,event_type,payload,delivery_no)
-            VALUES (:event,:workspace,:task,:run,'research.run.delivery',
-                jsonb_build_object('workspace_id',:workspace,'actor_id',:actor,
-                    'task_id',:task,'run_id',:run,'generation',:generation,
-                    'delivery_no',:delivery)
-                || CASE WHEN CAST(:resume_no AS integer)>0
-                    THEN jsonb_build_object('resume_no',CAST(:resume_no AS integer))
-                    ELSE '{}'::jsonb END,
-                :delivery)
-            """
-        ),
-        {
-            "event": event_id,
-            "workspace": identity.workspace_id,
-            "actor": identity.actor_id,
-            "task": task_id,
-            "run": run_id,
-            "generation": generation,
-            "delivery": delivery_no,
-            "resume_no": resume_no,
-        },
-    )
-    return event_id, delivery_no
-
-
 def dispatch_one(engine: Engine, identity: WorkspaceContext, send, *, owner: str) -> bool:
     claim: OutboxClaim | None = claim_outbox(engine, identity, owner)
     if claim is None:
@@ -1878,14 +1610,7 @@ def claim_run(
             or task.run_status in TERMINAL_STATUSES
         ):
             raise FencedRunError(retryable=False)
-        latest_delivery_no = session.execute(
-            text(
-                "SELECT coalesce(max(delivery_no),0) FROM cr_current_research_outbox "
-                "WHERE workspace_id=:workspace AND run_id=:run "
-                "AND event_type='research.run.delivery'"
-            ),
-            {"workspace": identity.workspace_id, "run": run_id},
-        ).scalar_one()
+        latest_delivery_no = current_delivery_no(session, identity, run_id)
         if latest_delivery_no != expected_delivery_no:
             raise FencedRunError(retryable=False)
         if task.input_snapshot.get("schema_version") == "profile-plan-v2":
@@ -1936,20 +1661,7 @@ def claim_run(
                 execution_plan(row["input_snapshot"])
             except ValueError:
                 raise ResearchTaskError("plan_not_confirmed") from None
-        session.execute(
-            text("""
-            INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,'running',
-                   jsonb_build_object('owner',CAST(:owner AS text))
-            FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
-            """),
-            {
-                "workspace": identity.workspace_id,
-                "task": row["task_id"],
-                "run": run_id,
-                "owner": owner,
-            },
-        )
+        append_task_event(session, identity, row["task_id"], run_id, "running", {"owner": owner})
         session.execute(
             text("""
             UPDATE research_tasks SET status='running',updated_at=now(),version=version+1
@@ -2109,24 +1821,13 @@ def mark_run_finished(
                 "status": status,
             },
         )
-        session.execute(
-            text("""
-            INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-            SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:status,
-                   jsonb_build_object('error_code',CAST(:error AS text))
-                   || coalesce(CAST(:failure_detail AS jsonb),'{}'::jsonb)
-            FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
-            """),
-            {
-                "workspace": identity.workspace_id,
-                "task": lease.task_id,
-                "run": lease.run_id,
-                "status": status,
-                "error": error_code,
-                "failure_detail": (
-                    json.dumps(failure_detail, separators=(",", ":")) if failure_detail else None
-                ),
-            },
+        append_task_event(
+            session,
+            identity,
+            lease.task_id,
+            lease.run_id,
+            status,
+            {"error_code": error_code, **(failure_detail or {})},
         )
     # Return the outcome chosen under the same task lock as the committed state.
     return error_code

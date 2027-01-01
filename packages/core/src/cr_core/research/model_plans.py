@@ -14,6 +14,10 @@ from uuid import UUID, uuid4
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
+from cr_core.model_provider_store import active_provider_route
+from cr_core.research.byok import byok_route_matches, route_digest
+from cr_core.research.errors import ResearchTaskError
+from cr_core.research.events import append_task_event
 from cr_core.research.model_planning import (
     ConsentConfig,
     ModelPlanRevision,
@@ -25,7 +29,6 @@ from cr_core.research.model_planning import (
     model_plan_digest,
 )
 from cr_core.research.planning import PlanContent, PreparationBinding, ProfileInput, generate_plan
-from cr_core.research.tasks import ResearchTaskError
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -252,31 +255,40 @@ def _view_with_coverage(session, identity, row, snapshot: ModelPlanSnapshot) -> 
     return view
 
 
-def _event(session, identity, task_id, run_id, revision, digest, status) -> None:
-    session.execute(
-        text("""
-        INSERT INTO research_task_events(workspace_id,task_id,seq,run_id,event_type,payload)
-        SELECT :workspace,:task,coalesce(max(seq),0)+1,:run,:event,CAST(:payload AS jsonb)
-        FROM research_task_events WHERE workspace_id=:workspace AND task_id=:task
-        """),
+def record_pending_plan(
+    session, identity: WorkspaceContext, task_id: UUID, run_id: UUID, snapshot: ModelPlanSnapshot
+) -> str:
+    digest = model_plan_digest(snapshot)
+    append_task_event(
+        session,
+        identity,
+        task_id,
+        run_id,
+        "plan_pending_confirmation",
         {
-            "workspace": identity.workspace_id,
-            "task": task_id,
-            "run": run_id,
-            "event": "plan_" + status,
-            "payload": json.dumps(
-                {
-                    "task_id": str(task_id),
-                    "run_id": str(run_id),
-                    "plan_revision": revision,
-                    "plan_digest": digest,
-                    "status": status,
-                },
-                ensure_ascii=False,
-                separators=(",", ":"),
-            ),
+            "task_id": str(task_id),
+            "run_id": str(run_id),
+            "plan_revision": snapshot.plan.revision,
+            "plan_digest": digest,
+            "status": "pending_confirmation",
         },
     )
+    if snapshot.plan.model_consent.processing.provider == "custom":
+        route = active_provider_route(session, identity)
+        if route is None:
+            _fail("preparation_model_unavailable")
+        append_task_event(
+            session,
+            identity,
+            task_id,
+            run_id,
+            "byok_route_bound",
+            {
+                "plan_digest": digest,
+                "route_digest": route_digest(route),
+            },
+        )
+    return digest
 
 
 def _create_model_plan_in_session(
@@ -322,7 +334,6 @@ def _create_model_plan_in_session(
     account = _account(session, identity, account_id)
     content = generate_plan(request)
     snapshot = _snapshot(request, content, 1, account, config, quota, preparation)
-    digest = model_plan_digest(snapshot)
     session.execute(
         text("""
         INSERT INTO research_tasks(workspace_id,id,owner_id,goal,status)
@@ -357,7 +368,7 @@ def _create_model_plan_in_session(
         """),
         {"workspace": identity.workspace_id, "task": task_id, "run": run_id},
     )
-    _event(session, identity, task_id, run_id, 1, digest, "pending_confirmation")
+    record_pending_plan(session, identity, task_id, run_id, snapshot)
     from cr_core.research.user_interaction import seed_model_preparation_questions
 
     seed_model_preparation_questions(session, identity, task_id, run_id, snapshot)
@@ -491,6 +502,16 @@ def revise_model_plan(
         if (
             current.plan.content == content
             and current.plan.model_consent == candidate.plan.model_consent
+            and (
+                config.provider != "custom"
+                or byok_route_matches(
+                    session,
+                    identity,
+                    task_id,
+                    model_plan_digest(current),
+                    active_provider_route(session, identity),
+                )
+            )
         ):
             return _view_with_coverage(session, identity, {**row, "task_id": task_id}, current)
         if revision >= 20:
@@ -506,7 +527,6 @@ def revise_model_plan(
             current.answer_round,
             current.answer_batches,
         )
-        digest = model_plan_digest(revised)
         session.execute(
             text("""
             UPDATE research_runs SET input_snapshot=CAST(:snapshot AS jsonb),
@@ -527,15 +547,7 @@ def revise_model_plan(
             """),
             {"workspace": identity.workspace_id, "task": task_id},
         )
-        _event(
-            session,
-            identity,
-            task_id,
-            row["run_id"],
-            revised.plan.revision,
-            digest,
-            "pending_confirmation",
-        )
+        record_pending_plan(session, identity, task_id, row["run_id"], revised)
         return _view_with_coverage(
             session,
             identity,
@@ -576,6 +588,12 @@ def decide_model_plan(
     try:
         with workspace_session(engine, identity) as session:
             _require_ready(session)
+            if decision == "confirmed" and config.provider == "custom":
+                current = _row(session, identity, task_id)["input_snapshot"]
+                if current["plan"]["status"] == "pending_confirmation" and not byok_route_matches(
+                    session, identity, task_id, digest, active_provider_route(session, identity)
+                ):
+                    _fail("model_consent_invalid")
             session.execute(
                 text("""
                 SELECT cr_model_confirm_plan(

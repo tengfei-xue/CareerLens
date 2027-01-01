@@ -1,3 +1,4 @@
+import { SettingsApiError } from "./settings-api-error.ts";
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import { readFetch } from "./read-retry.ts";
 import { sessionFetch } from "./session-fetch.ts";
@@ -59,14 +60,10 @@ export type ProbeOutcome = {
   models_count: number;
 };
 
-export class ModelProviderApiError extends Error {
-  readonly status: number;
-  readonly code: string;
+export class ModelProviderApiError extends SettingsApiError {
   constructor(status: number, code = "", message = "模型服务商请求未完成") {
-    super(message);
+    super(status, code, message);
     this.name = "ModelProviderApiError";
-    this.status = status;
-    this.code = code;
   }
 }
 
@@ -141,6 +138,20 @@ export async function fetchModelProviders(): Promise<ModelProvidersView> {
     providers,
     active_provider: isProviderId(data.active_provider) ? data.active_provider : "platform",
     fallback_provider: isProviderId(data.fallback_provider) ? data.fallback_provider : "platform",
+  };
+}
+
+// A completed save is authoritative even if the following list refresh fails.
+export function applyProviderSave(view: ModelProvidersView, saved: ModelProvider): ModelProvidersView {
+  const active = saved.enabled ? saved.provider
+    : view.active_provider === saved.provider ? view.fallback_provider : view.active_provider;
+  return {
+    ...view,
+    active_provider: active,
+    providers: view.providers.map((item) => ({
+      ...(item.provider === saved.provider ? saved : item),
+      enabled: item.provider === active,
+    })),
   };
 }
 

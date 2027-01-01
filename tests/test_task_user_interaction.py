@@ -180,7 +180,7 @@ def test_failed_delivery_rolls_back_answers_and_task(db, artifact, monkeypatch):
     def fail(*args):
         raise RuntimeError("synthetic delivery failure")
 
-    monkeypatch.setattr(user_interaction, "_append_research_delivery", fail)
+    monkeypatch.setattr(user_interaction, "append_research_delivery", fail)
     with pytest.raises(RuntimeError, match="synthetic delivery failure"):
         save_task_answers(
             db.app,

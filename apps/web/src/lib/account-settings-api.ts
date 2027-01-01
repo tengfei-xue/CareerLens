@@ -1,3 +1,4 @@
+import { SettingsApiError } from "./settings-api-error.ts";
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import { readFetch } from "./read-retry.ts";
 import { sessionFetch } from "./session-fetch.ts";
@@ -35,14 +36,10 @@ export type DeleteAccountResult = {
   workspaces_erased: number;
 };
 
-export class AccountSettingsApiError extends Error {
-  readonly status: number;
-  readonly code: string;
+export class AccountSettingsApiError extends SettingsApiError {
   constructor(status: number, code = "", message = "账户设置请求未完成") {
-    super(message);
+    super(status, code, message);
     this.name = "AccountSettingsApiError";
-    this.status = status;
-    this.code = code;
   }
 }
 

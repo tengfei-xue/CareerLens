@@ -86,9 +86,17 @@ test("private historical drafts with cleared links keep no background matches", 
   globalThis.fetch = async () => Response.json(value);
   try {
     await assert.rejects(fetchPreparationPlan(id(1)));
-    value.snapshot.preparation_focus[0]!.related_background = [];
+    Object.assign(value.snapshot, { schema_version: "interview-preparation-plan-v2", decisions_sha256: digest });
+    Object.assign(value.snapshot.preparation_focus[0]!, {
+      related_background: [], self_report_status: "no_experience", skip_background_question: true,
+    });
     const result = await fetchPreparationPlan(id(1));
     assert.equal(result.snapshot.preparation_focus[0]?.status, "not_mentioned");
+    assert.equal(result.snapshot.preparation_focus[0]?.self_report_status, undefined);
+    assert.ok(!("skip_background_question" in result.snapshot.preparation_focus[0]!));
+    Object.assign(value.snapshot, { followup_answers: [{ line: 1, answer: "本次明确补充的项目" }] });
+    const followup = await fetchPreparationPlan(id(1));
+    assert.equal(followup.snapshot.preparation_focus[0]?.self_report_status, "has_experience");
     assert.deepEqual(result.snapshot.privacy, privacy);
     assert.equal(result.digest, digest);
   } finally { globalThis.fetch = originalFetch; }

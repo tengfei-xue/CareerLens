@@ -8,6 +8,7 @@ import TaskNotice, { failureLabel, statusLabel } from "./task-notice.ts";
 test("recovery details never print a raw error code to the user", () => {
   // 「处理详情」原本直接展示 status.error_code；未知码必须同样落到有界的可读文案。
   assert.equal(failureLabel("model_key_required"), "未配置模型密钥");
+  assert.match(failureLabel("model_provider_changed"), /重新确认方案/);
   assert.equal(failureLabel("read_failure"), "来源文档读取失败");
   assert.equal(failureLabel(null), "无");
   assert.equal(failureLabel(""), "无");

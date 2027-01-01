@@ -522,6 +522,8 @@ def test_draft_catalog_excludes_legacy_and_model_current_runs(db, artifact):
             )
         )
     assert schemas == {"profile-plan-v1", "profile-plan-v2"}
+    with pytest.raises(PreparationPlanError, match="preparation_plan_conflict"):
+        convert(db, identity, model_draft)
     assert list_preparation_drafts(db.app, identity) == []
 
 

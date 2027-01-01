@@ -8,6 +8,7 @@ from cr_core.preparation_plans import (
     _digest,
     _snapshot,
     _view,
+    preparation_focus,
 )
 from pydantic import ValidationError
 
@@ -131,3 +132,31 @@ def test_preparation_plan_accepts_a_bound_self_report_digest():
     assert CreatePreparationPlan.model_validate(payload).decisions_sha256 == "c" * 64
     with pytest.raises(ValidationError):
         CreatePreparationPlan.model_validate({**payload, "decisions_sha256": "bad"})
+
+
+def test_private_v2_draft_only_reuses_explicit_followup_answers():
+    from cr_core.research.preparation_report import PreparationFocus
+    from cr_core.research.user_questions import questions_for_focus
+
+    snapshot = {
+        "schema_version": "interview-preparation-plan-v2",
+        "privacy": {"use_personal_background": False},
+        "preparation_focus": [
+            {
+                "line": line,
+                "role_requirement": f"技术要求 {line}",
+                "status": "related_background",
+                "related_background": [],
+                "self_report_status": "no_experience",
+                "skip_background_question": True,
+            }
+            for line in (1, 2)
+        ],
+        "followup_answers": [{"line": 2, "answer": "本次明确提供的经历"}],
+    }
+    digest = _digest(snapshot)
+    focus = [PreparationFocus.model_validate(item) for item in preparation_focus(snapshot)]
+    assert focus[0].self_report_action() is None
+    assert [q.requirement_line for q in questions_for_focus(focus)] == [1]
+    assert focus[1].self_report_status == "has_experience"
+    assert _digest(snapshot) == digest

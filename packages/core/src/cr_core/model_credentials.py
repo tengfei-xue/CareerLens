@@ -11,6 +11,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 
 from cr_core.config import Settings
 from cr_core.research.model_providers import active_route, route_for_provider
@@ -103,7 +104,9 @@ def _encrypt(settings: Settings, identity: WorkspaceContext, provider: str, api_
     return base64.urlsafe_b64encode(nonce + ciphertext).decode("ascii")
 
 
-def _decrypt(settings: Settings, identity: WorkspaceContext, provider: str, token: str) -> str:
+def decrypt_provider_credential(
+    settings: Settings, identity: WorkspaceContext, provider: str, token: str
+) -> str:
     key = _master_key(settings)
     try:
         raw = base64.b64decode(token.encode("ascii"), altchars=b"-_", validate=True)
@@ -148,7 +151,7 @@ def model_credential_status(engine: Engine, identity: WorkspaceContext, settings
             .one_or_none()
         )
     if row is not None:
-        _decrypt(settings, identity, provider, row["ciphertext"])
+        decrypt_provider_credential(settings, identity, provider, row["ciphertext"])
         return _status(provider, source="user", updated_at=row["updated_at"])
     if route_for_provider(provider) is None:
         return _status(provider, source="missing")
@@ -175,37 +178,47 @@ def save_provider_credential(
     provider: str,
     api_key: str,
 ) -> dict:
+    with workspace_session(engine, identity) as session:
+        return save_provider_credential_in_session(session, identity, settings, provider, api_key)
+
+
+def save_provider_credential_in_session(
+    session: Session,
+    identity: WorkspaceContext,
+    settings: Settings,
+    provider: str,
+    api_key: str,
+) -> dict:
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", provider):
         raise ModelCredentialError("model_provider_unavailable")
     validated = validate_model_api_key(api_key)
     ciphertext = _encrypt(settings, identity, provider, validated)
-    with workspace_session(engine, identity) as session:
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"{identity.workspace_id}:{identity.actor_id}:model-credential:{provider}"},
+    )
+    row = (
         session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"{identity.workspace_id}:{identity.actor_id}:model-credential:{provider}"},
+            text(
+                """
+                INSERT INTO user_model_credentials(
+                    workspace_id,owner_id,provider,ciphertext,created_at,updated_at
+                ) VALUES (:workspace,:actor,:provider,:ciphertext,now(),now())
+                ON CONFLICT(workspace_id,owner_id,provider) DO UPDATE
+                SET ciphertext=EXCLUDED.ciphertext,updated_at=now()
+                RETURNING updated_at
+                """
+            ),
+            {
+                "workspace": identity.workspace_id,
+                "actor": identity.actor_id,
+                "provider": provider,
+                "ciphertext": ciphertext,
+            },
         )
-        row = (
-            session.execute(
-                text(
-                    """
-                    INSERT INTO user_model_credentials(
-                        workspace_id,owner_id,provider,ciphertext,created_at,updated_at
-                    ) VALUES (:workspace,:actor,:provider,:ciphertext,now(),now())
-                    ON CONFLICT(workspace_id,owner_id,provider) DO UPDATE
-                    SET ciphertext=EXCLUDED.ciphertext,updated_at=now()
-                    RETURNING updated_at
-                    """
-                ),
-                {
-                    "workspace": identity.workspace_id,
-                    "actor": identity.actor_id,
-                    "provider": provider,
-                    "ciphertext": ciphertext,
-                },
-            )
-            .mappings()
-            .one()
-        )
+        .mappings()
+        .one()
+    )
     return _status(provider, source="user", updated_at=row["updated_at"])
 
 
@@ -221,17 +234,25 @@ def delete_provider_credential(
     provider: str,
 ) -> None:
     with workspace_session(engine, identity) as session:
-        session.execute(
-            text(
-                """DELETE FROM user_model_credentials
-                WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider"""
-            ),
-            {
-                "workspace": identity.workspace_id,
-                "actor": identity.actor_id,
-                "provider": provider,
-            },
-        )
+        delete_provider_credential_in_session(session, identity, provider)
+
+
+def delete_provider_credential_in_session(
+    session: Session,
+    identity: WorkspaceContext,
+    provider: str,
+) -> None:
+    session.execute(
+        text(
+            """DELETE FROM user_model_credentials
+            WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider"""
+        ),
+        {
+            "workspace": identity.workspace_id,
+            "actor": identity.actor_id,
+            "provider": provider,
+        },
+    )
 
 
 def load_model_credential(
@@ -255,7 +276,7 @@ def load_model_credential(
         )
     if row is None:
         return None
-    return _decrypt(settings, identity, provider, row["ciphertext"])
+    return decrypt_provider_credential(settings, identity, provider, row["ciphertext"])
 
 
 def load_provider_credential(
@@ -277,13 +298,16 @@ def model_api_key_masked(api_key: str | None) -> str | None:
 
 __all__ = [
     "ModelCredentialError",
+    "decrypt_provider_credential",
     "delete_model_credential",
     "delete_provider_credential",
+    "delete_provider_credential_in_session",
     "load_model_credential",
     "load_provider_credential",
     "model_api_key_masked",
     "model_credential_status",
     "save_model_credential",
     "save_provider_credential",
+    "save_provider_credential_in_session",
     "validate_model_api_key",
 ]

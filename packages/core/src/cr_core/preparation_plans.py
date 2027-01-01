@@ -174,20 +174,35 @@ def _snapshot(
         "use_personal_background": True,
         "use_saved_sources": True,
     }
-    if snapshot["privacy"]["use_personal_background"] is False:
-        for item in preparation_focus_items:
-            item["status"] = "not_mentioned"
-            item["related_background"] = []
-
     if decisions is not None:
         snapshot["schema_version"] = "interview-preparation-plan-v2"
         snapshot["decisions_sha256"] = decisions["sha256"]
         for item, decision in zip(preparation_focus_items, decisions["items"], strict=True):
-            if snapshot["privacy"]["use_personal_background"] and decision["is_current"]:
+            if decision["is_current"]:
                 item["self_report_status"] = decision["status"]
                 if decision["status"] in {"has_experience", "no_experience"}:
                     item["skip_background_question"] = True
+    snapshot["preparation_focus"] = preparation_focus(snapshot)
     return snapshot
+
+
+def preparation_focus(snapshot: dict) -> list[dict]:
+    """Apply draft privacy without modifying historical data covered by its digest."""
+    items = snapshot["preparation_focus"]
+    if snapshot.get("privacy", {}).get("use_personal_background") is not False:
+        return items
+    # Old v2 drafts retained decisions even after clearing profile links. Only
+    # answers explicitly supplied for this draft can suppress new questions.
+    answered = {answer["line"] for answer in snapshot.get("followup_answers", [])}
+    visible = []
+    for item in items:
+        entry = dict(item, status="not_mentioned", related_background=[])
+        entry.pop("self_report_status", None)
+        entry.pop("skip_background_question", None)
+        if entry["line"] in answered:
+            entry.update(self_report_status="has_experience", skip_background_question=True)
+        visible.append(entry)
+    return visible
 
 
 def _view(row, snapshot: dict) -> dict:

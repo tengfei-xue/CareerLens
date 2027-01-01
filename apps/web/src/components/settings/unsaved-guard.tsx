@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/sha
 
 export type UnsavedState = {
   dirty: boolean;
+  saving: boolean;
   /* 返回 true 表示已落库、可以继续切换；false 表示保存失败，改动必须留在当前页。 */
   save: () => Promise<boolean>;
   revert: () => void;
@@ -68,8 +69,9 @@ export function useUnsavedGuardHost(rootRef: RefObject<HTMLElement | null>) {
   }, []);
 
   const request = useCallback((proceed: () => void) => {
-    if (!read()?.dirty) { proceed(); return; }
-    busy.current = false;
+    const state = read();
+    if (busy.current || state?.saving) return;
+    if (!state?.dirty) { proceed(); return; }
     setSaving(false); setFailed(false);
     setPending(() => proceed);
   }, [read]);

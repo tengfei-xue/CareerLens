@@ -16,6 +16,8 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
 from cr_core.config import get_settings
+from cr_core.model_provider_store import active_model_provider
+from cr_core.research.byok import byok_route_matches
 from cr_core.research.generation import GenerationBudget, GenerationConfig, GenerationError
 from cr_core.research.ledger_coordinator import (
     PreparedOperation,
@@ -141,12 +143,10 @@ def _identity_model_api_key(
 
 
 def _byok_target(
-    engine: Engine, identity: WorkspaceContext, config: dict[str, Any]
+    engine: Engine, identity: WorkspaceContext, config: dict[str, Any], task_id: UUID, digest: str
 ) -> dict[str, Any] | None:
     if config.get("provider") != "custom":
         return None
-    from cr_core.config import get_settings
-    from cr_core.model_provider_settings import active_model_provider
 
     try:
         target = active_model_provider(engine, identity, get_settings())
@@ -154,6 +154,9 @@ def _byok_target(
         target = None
     if target is None:
         raise GenerationError("model_provider_unavailable", outcome="not_sent")
+    with workspace_session(engine, identity, read_only=True) as session:
+        if not byok_route_matches(session, identity, task_id, digest, target):
+            raise GenerationError("model_provider_changed", outcome="not_sent")
     return target
 
 
@@ -173,39 +176,23 @@ def _generation_config(
     if runtime_target is not None:
         model = runtime_target["model"]
         route_model = config["model"]
-        if allow_network:
-            from cr_core.model_provider_probe import (
-                ModelProviderProbeError,
-                validate_provider_base_url,
-            )
-
-            try:
-                base_url = validate_provider_base_url(runtime_target["base_url"])
-            except ModelProviderProbeError:
-                raise GenerationError("model_provider_unavailable", outcome="not_sent") from None
-            endpoint_url = (
-                base_url
-                if base_url.endswith("/chat/completions")
-                else base_url.rstrip("/") + "/chat/completions"
-            )
+        base_url = runtime_target["base_url"]
     else:
         model = settings.chat_model or config["model"]
         route_model = route.model
-        if allow_network and settings.chat_base_url:
-            from cr_core.model_provider_probe import (
-                ModelProviderProbeError,
-                validate_provider_base_url,
-            )
+        base_url = settings.chat_base_url
+    if allow_network and (runtime_target is not None or base_url):
+        from cr_core.model_provider_probe import ModelProviderProbeError, validate_provider_base_url
 
-            try:
-                base_url = validate_provider_base_url(settings.chat_base_url)
-            except ModelProviderProbeError:
-                raise GenerationError("model_provider_unavailable", outcome="not_sent") from None
-            endpoint_url = (
-                base_url
-                if base_url.endswith("/chat/completions")
-                else base_url.rstrip("/") + "/chat/completions"
-            )
+        try:
+            base_url = validate_provider_base_url(base_url)
+        except ModelProviderProbeError:
+            raise GenerationError("model_provider_unavailable", outcome="not_sent") from None
+        endpoint_url = (
+            base_url
+            if base_url.endswith("/chat/completions")
+            else base_url.rstrip("/") + "/chat/completions"
+        )
     return GenerationConfig(
         allow_network=allow_network,
         api_key=(api_key or _model_api_key(config["provider"])) if allow_network else None,
@@ -504,7 +491,9 @@ def _prepare(
     runtime_target = None
     api_key = None
     if config.get("allow_network") is True:
-        runtime_target = _byok_target(engine, identity, config)
+        runtime_target = _byok_target(
+            engine, identity, config, lease.task_id, model_plan_digest(snapshot)
+        )
         api_key = (
             SecretStr(runtime_target["api_key"])
             if runtime_target is not None

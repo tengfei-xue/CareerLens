@@ -106,6 +106,7 @@ def test_byok_generation_uses_the_selected_model_and_endpoint_behind_the_reviewe
 
 def test_platform_provider_is_enabled_when_it_is_the_active_fallback(monkeypatch):
     import cr_core.model_provider_settings as module
+    import cr_core.model_provider_store as store
 
     class EmptyRows:
         def mappings(self):
@@ -123,7 +124,7 @@ def test_platform_provider_is_enabled_when_it_is_the_active_fallback(monkeypatch
         yield EmptySession()
 
     monkeypatch.setattr(module, "workspace_session", fake_session)
-    monkeypatch.setattr(module, "_stored_key", lambda *_args: None)
+    monkeypatch.setattr(store, "workspace_session", fake_session)
     monkeypatch.setattr(module, "_environment_key", lambda *_args: None)
 
     view = module.get_model_providers(object(), WorkspaceContext(uuid4(), uuid4()), object())
@@ -156,6 +157,7 @@ def test_saving_an_enabled_custom_provider_without_a_selected_model_discovers_mo
 ):
     import cr_core.model_provider_probe as probe_module
     import cr_core.model_provider_settings as module
+    import cr_core.model_provider_store as store
 
     class Result:
         def __init__(self, row=None):
@@ -163,6 +165,9 @@ def test_saving_an_enabled_custom_provider_without_a_selected_model_discovers_mo
 
         def mappings(self):
             return self
+
+        def all(self):
+            return []
 
         def one_or_none(self):
             return self.row
@@ -173,7 +178,7 @@ def test_saving_an_enabled_custom_provider_without_a_selected_model_discovers_mo
     class Session:
         def execute(self, statement, params=None):
             sql = str(statement)
-            if "SELECT provider,enabled" in sql:
+            if "FULL JOIN user_model_credentials" in sql:
                 return Result()
             if "SELECT revision" in sql:
                 return Result()
@@ -196,8 +201,8 @@ def test_saving_an_enabled_custom_provider_without_a_selected_model_discovers_mo
         yield Session()
 
     monkeypatch.setattr(module, "workspace_session", fake_session)
-    monkeypatch.setattr(module, "_stored_key", lambda *_args: None)
-    monkeypatch.setattr(module, "save_provider_credential", lambda *_args: None)
+    monkeypatch.setattr(store, "workspace_session", fake_session)
+    monkeypatch.setattr(module, "save_provider_credential_in_session", lambda *_args: None)
     monkeypatch.setattr(
         probe_module,
         "list_model_provider_models",
@@ -220,3 +225,8 @@ def test_saving_an_enabled_custom_provider_without_a_selected_model_discovers_mo
     assert saved["models"] == ["model-a", "model-b"]
     assert saved["active_model"] == "model-a"
     assert saved["enabled"] is True
+
+
+def test_provider_url_preserves_public_ipv6_host_and_port():
+    url = "https://[2606:4700:4700::1111]:8443/v1"
+    assert validate_provider_base_url(url, resolve_dns=False) == url

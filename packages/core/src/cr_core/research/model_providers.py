@@ -65,8 +65,8 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
         thinking="disabled",
         max_output_tokens=16384,
     ),
-    # The ledger records this reviewed route. The user's selected provider,
-    # model, base URL, and encrypted key are resolved only at execution time.
+    # The ledger records this route. Each pending plan separately binds the
+    # user's provider, model, URL and settings revision without storing a key.
     ChatModelRoute(
         provider="custom",
         model="byok-openai-compatible",

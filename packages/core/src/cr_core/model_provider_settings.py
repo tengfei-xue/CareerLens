@@ -3,48 +3,35 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 
+from cr_core import model_provider_probe
 from cr_core.config import Settings
 from cr_core.model_credentials import (
     ModelCredentialError,
-    delete_provider_credential,
-    load_provider_credential,
+    delete_provider_credential_in_session,
     model_api_key_masked,
-    save_provider_credential,
+    save_provider_credential_in_session,
     validate_model_api_key,
+)
+from cr_core.model_provider_store import (
+    PROVIDER_DEFAULTS,
+    PROVIDERS,
+    ModelProviderError,
+    Provider,
+    active_model_provider,
+    active_provider_route,
+    provider_rows,
+    require_provider,
+    stored_key,
 )
 from cr_core.research.model_providers import route_for_provider
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
-Provider = Literal["platform", "deepseek", "openai", "qwen", "zhipu", "custom"]
-PROVIDERS: tuple[Provider, ...] = (
-    "platform",
-    "deepseek",
-    "openai",
-    "qwen",
-    "zhipu",
-    "custom",
-)
-PROVIDER_DEFAULTS: dict[Provider, dict[str, str | None]] = {
-    "platform": {"label": "平台默认", "base_url": None},
-    "deepseek": {"label": "DeepSeek", "base_url": "https://api.deepseek.com/v1"},
-    "openai": {"label": "OpenAI", "base_url": "https://api.openai.com/v1"},
-    "qwen": {"label": "通义千问", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1"},
-    "zhipu": {"label": "智谱", "base_url": "https://open.bigmodel.cn/api/paas/v4"},
-    "custom": {"label": "自定义服务", "base_url": None},
-}
 _MODEL = re.compile(r"^[\x21-\x7e]{1,200}$")
-
-
-class ModelProviderError(ValueError):
-    def __init__(self, code: str, message: str | None = None):
-        self.code = code
-        self.message = message
-        super().__init__(code)
 
 
 class SaveModelProvider(BaseModel):
@@ -81,24 +68,6 @@ class SaveModelProvider(BaseModel):
         return self
 
 
-def _require_provider(provider: str) -> Provider:
-    if provider not in PROVIDERS:
-        raise ModelProviderError("model_provider_unavailable")
-    return provider  # type: ignore[return-value]
-
-
-def _stored_key(
-    engine: Engine,
-    identity: WorkspaceContext,
-    settings: Settings,
-    provider: Provider,
-) -> str | None:
-    try:
-        return load_provider_credential(engine, identity, settings, provider)
-    except ModelCredentialError as exc:
-        raise ModelProviderError(exc.code) from None
-
-
 def _environment_key(settings: Settings, provider: Provider) -> str | None:
     """Platform-side credential for a reviewed route; BYOK keeps its own key."""
     if provider == "custom" or route_for_provider(provider) is None:
@@ -108,13 +77,10 @@ def _environment_key(settings: Settings, provider: Provider) -> str | None:
 
 
 def _provider_view(
-    engine: Engine,
-    identity: WorkspaceContext,
-    settings: Settings,
-    provider: Provider,
-    row: dict | None,
+    settings: Settings, provider: Provider, row: dict | None, stored_key: str | None
 ) -> dict:
-    stored_key = _stored_key(engine, identity, settings, provider)
+    if row is not None and row["revision"] is None:
+        row = None
     environment_key = _environment_key(settings, provider)
     credential_source = "user" if stored_key else "environment" if environment_key else "missing"
     masked = model_api_key_masked(stored_key or environment_key)
@@ -145,28 +111,18 @@ def get_model_providers(
     identity: WorkspaceContext,
     settings: Settings,
 ) -> dict:
-    with workspace_session(engine, identity, read_only=True) as session:
-        rows = {
-            row["provider"]: dict(row)
-            for row in session.execute(
-                text(
-                    """
-                    SELECT provider,enabled,base_url,models,active_model,revision,updated_at
-                    FROM user_model_provider_settings
-                    WHERE workspace_id=:workspace AND owner_id=:actor
-                    """
-                ),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id},
-            )
-            .mappings()
-            .all()
-        }
+    rows = provider_rows(engine, identity, PROVIDERS)
     active = next(
         (provider for provider in PROVIDERS if rows.get(provider, {}).get("enabled")),
         "platform",
     )
     providers = [
-        _provider_view(engine, identity, settings, provider, rows.get(provider))
+        _provider_view(
+            settings,
+            provider,
+            rows.get(provider),
+            stored_key(identity, settings, rows.get(provider)),
+        )
         for provider in PROVIDERS
     ]
     for item in providers:
@@ -179,6 +135,13 @@ def get_model_providers(
     }
 
 
+def _lock_provider_settings(session: Session, identity: WorkspaceContext) -> None:
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"{identity.workspace_id}:{identity.actor_id}:model-provider-settings"},
+    )
+
+
 def save_model_provider(
     engine: Engine,
     identity: WorkspaceContext,
@@ -186,49 +149,22 @@ def save_model_provider(
     provider: str,
     payload: SaveModelProvider,
 ) -> dict:
-    selected = _require_provider(provider)
+    selected = require_provider(provider)
     if selected == "platform" and payload.api_key is not None:
         raise ModelProviderError("model_platform_key_not_supported")
-    from cr_core.model_provider_probe import (
-        ModelProviderProbeError,
-        ProbeModelProvider,
-        list_model_provider_models,
-        validate_provider_base_url,
-    )
-
-    with workspace_session(engine, identity, read_only=True) as session:
-        current = (
-            session.execute(
-                text(
-                    """
-                    SELECT provider,enabled,base_url,models,active_model,revision,updated_at
-                    FROM user_model_provider_settings
-                    WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider
-                    """
-                ),
-                {
-                    "workspace": identity.workspace_id,
-                    "actor": identity.actor_id,
-                    "provider": selected,
-                },
-            )
-            .mappings()
-            .one_or_none()
-        )
-    revision = current["revision"] if current is not None else 0
+    current = provider_rows(engine, identity, (selected,)).get(selected)
+    revision = (current or {}).get("revision") or 0
     if payload.expected_revision is not None and payload.expected_revision != revision:
         raise ModelProviderError("model_provider_revision_conflict")
 
     supplied_key = payload.api_key.get_secret_value().strip() if payload.api_key is not None else ""
-    if payload.api_key is not None and not supplied_key:
-        supplied_key = ""
     if supplied_key:
         try:
             validate_model_api_key(supplied_key)
         except ModelCredentialError:
             raise ModelProviderError("model_api_key_invalid") from None
 
-    existing_key = _stored_key(engine, identity, settings, selected)
+    existing_key = stored_key(identity, settings, current) if not supplied_key else None
     base_url = payload.base_url
     if base_url is None and current is not None:
         base_url = current["base_url"]
@@ -236,8 +172,8 @@ def save_model_provider(
         base_url = PROVIDER_DEFAULTS[selected]["base_url"]
     if base_url is not None:
         try:
-            base_url = validate_provider_base_url(base_url)
-        except ModelProviderProbeError as exc:
+            base_url = model_provider_probe.validate_provider_base_url(base_url)
+        except model_provider_probe.ModelProviderProbeError as exc:
             raise ModelProviderError(exc.code) from None
     models = list(payload.models)
     active_model = payload.active_model
@@ -251,17 +187,17 @@ def save_model_provider(
                 active_model = models[0]
             else:
                 try:
-                    models = list_model_provider_models(
+                    models = model_provider_probe.list_model_provider_models(
                         engine,
                         identity,
                         settings,
                         selected,
-                        ProbeModelProvider(
+                        model_provider_probe.ProbeModelProvider(
                             base_url=base_url,
                             api_key=SecretStr(supplied_key or existing_key or ""),
                         ),
                     )
-                except ModelProviderProbeError as exc:
+                except model_provider_probe.ModelProviderProbeError as exc:
                     raise ModelProviderError(
                         "model_provider_models_unavailable", exc.message
                     ) from None
@@ -270,17 +206,9 @@ def save_model_provider(
                 active_model = models[0]
         if active_model and not models:
             models = [active_model]
-        if active_model is None and selected == "platform":
-            active_model = None
-
-    if supplied_key:
-        save_provider_credential(engine, identity, settings, selected, supplied_key)
 
     with workspace_session(engine, identity) as session:
-        session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"{identity.workspace_id}:{identity.actor_id}:model-provider-settings"},
-        )
+        _lock_provider_settings(session, identity)
         latest = (
             session.execute(
                 text(
@@ -299,8 +227,10 @@ def save_model_provider(
             .one_or_none()
         )
         latest_revision = latest["revision"] if latest is not None else 0
-        if payload.expected_revision is not None and payload.expected_revision != latest_revision:
+        if revision != latest_revision:
             raise ModelProviderError("model_provider_revision_conflict")
+        if supplied_key:
+            save_provider_credential_in_session(session, identity, settings, selected, supplied_key)
         if payload.enabled:
             session.execute(
                 text(
@@ -350,7 +280,7 @@ def save_model_provider(
             .mappings()
             .one()
         )
-    return _provider_view(engine, identity, settings, selected, dict(row))
+    return _provider_view(settings, selected, dict(row), supplied_key or existing_key)
 
 
 def remove_model_provider_key(
@@ -359,35 +289,19 @@ def remove_model_provider_key(
     settings: Settings,
     provider: str,
 ) -> dict:
-    selected = _require_provider(provider)
+    selected = require_provider(provider)
     if selected == "platform":
         raise ModelProviderError("model_platform_key_not_supported")
     with workspace_session(engine, identity) as session:
-        session.execute(
-            text(
-                """
+        _lock_provider_settings(session, identity)
+        row = (
+            session.execute(
+                text("""
                 UPDATE user_model_provider_settings
                 SET enabled=false,revision=revision+1,updated_at=now()
                 WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider
-                """
-            ),
-            {
-                "workspace": identity.workspace_id,
-                "actor": identity.actor_id,
-                "provider": selected,
-            },
-        )
-    delete_provider_credential(engine, identity, selected)
-    with workspace_session(engine, identity, read_only=True) as session:
-        row = (
-            session.execute(
-                text(
-                    """
-                    SELECT provider,enabled,base_url,models,active_model,revision,updated_at
-                    FROM user_model_provider_settings
-                    WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider
-                    """
-                ),
+                RETURNING provider,enabled,base_url,models,active_model,revision,updated_at
+            """),
                 {
                     "workspace": identity.workspace_id,
                     "actor": identity.actor_id,
@@ -397,42 +311,8 @@ def remove_model_provider_key(
             .mappings()
             .one_or_none()
         )
-    return _provider_view(engine, identity, settings, selected, dict(row) if row else None)
-
-
-def active_model_provider(
-    engine: Engine,
-    identity: WorkspaceContext,
-    settings: Settings,
-) -> dict | None:
-    """Resolve the user's enabled provider for new work; platform remains the fallback."""
-    with workspace_session(engine, identity, read_only=True) as session:
-        row = (
-            session.execute(
-                text(
-                    """
-                    SELECT provider,base_url,active_model,revision
-                    FROM user_model_provider_settings
-                    WHERE workspace_id=:workspace AND owner_id=:actor AND enabled
-                    """
-                ),
-                {"workspace": identity.workspace_id, "actor": identity.actor_id},
-            )
-            .mappings()
-            .one_or_none()
-        )
-    if row is None or row["provider"] == "platform":
-        return None
-    api_key = _stored_key(engine, identity, settings, row["provider"])
-    if not row["base_url"] or not row["active_model"] or not api_key:
-        return None
-    return {
-        "provider": row["provider"],
-        "base_url": row["base_url"],
-        "model": row["active_model"],
-        "api_key": api_key,
-        "revision": row["revision"],
-    }
+        delete_provider_credential_in_session(session, identity, selected)
+    return _provider_view(settings, selected, dict(row) if row else None, None)
 
 
 def _json(value: object) -> str:
@@ -447,6 +327,7 @@ __all__ = [
     "PROVIDER_DEFAULTS",
     "SaveModelProvider",
     "active_model_provider",
+    "active_provider_route",
     "get_model_providers",
     "remove_model_provider_key",
     "save_model_provider",

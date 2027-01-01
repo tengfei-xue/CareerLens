@@ -18,7 +18,7 @@ from cr_core.research.generation import GenerationError
 from cr_core.research.model_v2_runtime import _generation_config, _identity_model_api_key
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import text
+from sqlalchemy import event, text
 from test_database import db as db
 from test_roles import new_identity
 
@@ -210,3 +210,54 @@ def test_runtime_prefers_the_users_encrypted_key_and_rejects_an_unreadable_one(d
     with pytest.raises(GenerationError, match="model_key_invalid") as error:
         _identity_model_api_key(db.app, owner, "qiniu")
     assert error.value.outcome == "not_sent"
+
+
+def test_provider_settings_and_secret_commit_and_rollback_together(db):
+    from cr_core.model_credentials import save_provider_credential
+    from cr_core.model_provider_settings import (
+        SaveModelProvider,
+        active_model_provider,
+        get_model_providers,
+        remove_model_provider_key,
+        save_model_provider,
+    )
+
+    owner = new_identity(db)
+    settings = _settings(db)
+    save_provider_credential(db.app, owner, settings, "custom", _SYNTHETIC_KEY)
+    view = get_model_providers(db.app, owner, settings)
+    custom = next(item for item in view["providers"] if item["provider"] == "custom")
+    assert custom["revision"] == 0 and custom["has_api_key"]
+    assert _SYNTHETIC_KEY not in str(view)
+    payload = SaveModelProvider(
+        enabled=True, base_url="https://8.8.8.8/v1", models=["model-a"], expected_revision=0
+    )
+    saved = save_model_provider(db.app, owner, settings, "custom", payload)
+    assert saved["revision"] == 1
+    original = active_model_provider(db.app, owner, settings)
+    assert original["api_key"] == _SYNTHETIC_KEY
+    assert active_model_provider(db.app, new_identity(db), settings) is None
+
+    def interrupt_write(conn, cursor, statement, parameters, context, executemany):
+        if (
+            "INSERT INTO user_model_provider_settings" in statement
+            or "DELETE FROM user_model_credentials" in statement
+        ):
+            raise RuntimeError("interrupted provider change")
+
+    event.listen(db.app, "before_cursor_execute", interrupt_write)
+    try:
+        replacement = payload.model_copy(
+            update={"api_key": SecretStr("synthetic-rotated-key"), "expected_revision": 1}
+        )
+        with pytest.raises(RuntimeError, match="interrupted provider change"):
+            save_model_provider(db.app, owner, settings, "custom", replacement)
+        assert active_model_provider(db.app, owner, settings) == original
+        with pytest.raises(RuntimeError, match="interrupted provider change"):
+            remove_model_provider_key(db.app, owner, settings, "custom")
+        assert active_model_provider(db.app, owner, settings) == original
+    finally:
+        event.remove(db.app, "before_cursor_execute", interrupt_write)
+    removed = remove_model_provider_key(db.app, owner, settings, "custom")
+    assert removed["revision"] == 2 and not removed["enabled"] and not removed["has_api_key"]
+    assert load_model_credential(db.app, owner, settings, "custom") is None

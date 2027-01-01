@@ -755,22 +755,28 @@ def test_legacy_resume_denies_non_owner_before_any_write(db):
     assert snapshot() == before
 
 
+def is_delivery_insert(statement, parameters):
+    return (
+        statement.lstrip().startswith("INSERT INTO research_task_events")
+        and parameters.get("kind") == "research_delivery_scheduled"
+    )
+
+
+def historical_event(conn, cursor, statement, parameters, context, executemany):
+    # Inject the test clock at insert time to preserve audit immutability.
+    if is_delivery_insert(statement, parameters):
+        statement = statement.replace(
+            "event_type,payload)", "event_type,payload,created_at)", 1
+        ).replace(
+            "FROM research_task_events",
+            ",now()-interval '6 minutes' FROM research_task_events",
+            1,
+        )
+    return statement, parameters
+
+
 def test_manual_resumes_do_not_consume_automatic_recovery_budget(db):
     task = create_task(db.app, db.a.context, "synthetic repeated manual resume")
-
-    def historical_event(conn, cursor, statement, parameters, context, executemany):
-        if (
-            statement.lstrip().startswith("INSERT INTO research_task_events")
-            and "'research_delivery_scheduled'" in statement
-        ):
-            statement = statement.replace(
-                "event_type,payload)", "event_type,payload,created_at)", 1
-            ).replace(
-                "FROM research_task_events",
-                ",now()-interval '6 minutes' FROM research_task_events",
-                1,
-            )
-        return statement, parameters
 
     event.listen(db.app, "before_cursor_execute", historical_event, retval=True)
     try:
@@ -945,7 +951,7 @@ def test_recovery_scan_releases_other_candidate_locks_between_transactions(db):
     observed = []
 
     def inspect_first_append(conn, cursor, statement, parameters, context, executemany):
-        if "'research_delivery_scheduled'" in statement and statement.lstrip().startswith("INSERT"):
+        if is_delivery_insert(statement, parameters):
             if not observed:
                 with db.owner.begin() as other:
                     other.execute(
@@ -1062,20 +1068,6 @@ def test_recovery_scan_does_not_fall_back_when_latest_delivery_is_locked(db):
             {"run": task.run_id},
         )
 
-    def historical_event(conn, cursor, statement, parameters, context, executemany):
-        if (
-            statement.lstrip().startswith("INSERT INTO research_task_events")
-            and "'research_delivery_scheduled'" in statement
-        ):
-            statement = statement.replace(
-                "event_type,payload)", "event_type,payload,created_at)", 1
-            ).replace(
-                "FROM research_task_events",
-                ",now()-interval '6 minutes' FROM research_task_events",
-                1,
-            )
-        return statement, parameters
-
     event.listen(db.app, "before_cursor_execute", historical_event, retval=True)
     try:
         assert schedule_expired_research_deliveries(db.app, db.a.context) == 1
@@ -1111,20 +1103,6 @@ def test_recovery_cooldown_starts_at_latest_delivery_publication(db):
             ),
             {"run": task.run_id},
         )
-
-    def historical_event(conn, cursor, statement, parameters, context, executemany):
-        if (
-            statement.lstrip().startswith("INSERT INTO research_task_events")
-            and "'research_delivery_scheduled'" in statement
-        ):
-            statement = statement.replace(
-                "event_type,payload)", "event_type,payload,created_at)", 1
-            ).replace(
-                "FROM research_task_events",
-                ",now()-interval '6 minutes' FROM research_task_events",
-                1,
-            )
-        return statement, parameters
 
     event.listen(db.app, "before_cursor_execute", historical_event, retval=True)
     try:
@@ -1448,26 +1426,11 @@ def test_expired_delivery_scan_closes_run_after_recovery_delivery_limit(db):
             {"run": task.run_id},
         ).one()
 
-    def insert_historical_event(conn, cursor, statement, parameters, context, executemany):
-        # Test clock at INSERT time only: immutable audit rows remain immutable.
-        if (
-            statement.lstrip().startswith("INSERT INTO research_task_events")
-            and "'research_delivery_scheduled'" in statement
-        ):
-            statement = statement.replace(
-                "event_type,payload)", "event_type,payload,created_at)", 1
-            ).replace(
-                "FROM research_task_events",
-                ",now()-interval '6 minutes' FROM research_task_events",
-                1,
-            )
-        return statement, parameters
-
-    event.listen(db.app, "before_cursor_execute", insert_historical_event, retval=True)
+    event.listen(db.app, "before_cursor_execute", historical_event, retval=True)
     try:
         _exercise_recovery_delivery_bound(db, task)
     finally:
-        event.remove(db.app, "before_cursor_execute", insert_historical_event)
+        event.remove(db.app, "before_cursor_execute", historical_event)
     assert schedule_expired_research_deliveries(db.app, db.a.context) == 1
     assert get_task(db.app, db.a.context, task.task_id)["status"] == "failed"
     recovery = get_task(db.app, db.a.context, task.task_id)["delivery_recovery"]

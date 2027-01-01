@@ -13,11 +13,14 @@ from cr_core.research.answer_batches import (
     freeze_answer_batch,
 )
 from cr_core.research.answer_round import freeze_answer_round
+from cr_core.research.delivery import append_research_delivery
+from cr_core.research.errors import FencedRunError, ResearchTaskError
+from cr_core.research.events import append_task_event
 from cr_core.research.ledger_json import canonical_sha256
-from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
+from cr_core.research.model_planning import ModelPlanSnapshot
+from cr_core.research.model_plans import record_pending_plan, refresh_model_consent
 from cr_core.research.planning import execution_plan
 from cr_core.research.preparation_context import load_preparation_context
-from cr_core.research.tasks import FencedRunError, ResearchTaskError, _append_research_delivery
 from cr_core.research.user_questions import (
     UserAnswer,
     UserQuestion,
@@ -144,7 +147,6 @@ def _rebind_consent(session, identity, model_plan, model_policy):
     """Re-bind a revised pending plan to the current policy account."""
     if model_policy is None:
         raise ResearchTaskError("preparation_model_unavailable")
-    from cr_core.research.model_plans import refresh_model_consent
 
     return refresh_model_consent(
         session,
@@ -180,28 +182,15 @@ def seed_model_preparation_questions(session, identity, task_id, run_id, snapsho
             "questions": json.dumps([q.model_dump() for q in questions], ensure_ascii=False),
         },
     )
-    _event(session, identity, task_id, run_id, "questions_pending", {"count": len(questions)})
+    append_task_event(
+        session, identity, task_id, run_id, "questions_pending", {"count": len(questions)}
+    )
 
 
 def get_task_interaction(engine, identity, task_id):
     with workspace_session(engine, identity, read_only=True) as session:
         task = _task(session, identity, task_id)
         return _interaction_projection(session, identity, task_id, task, _model_preparation(task))
-
-
-def _event(session, identity, task_id, run_id, kind, payload):
-    session.execute(
-        text("""INSERT INTO research_task_events(workspace_id,task_id,run_id,seq,event_type,payload)
-            SELECT :w,:t,:r,coalesce(max(seq),0)+1,:kind,CAST(:payload AS jsonb)
-            FROM research_task_events WHERE workspace_id=:w AND task_id=:t"""),
-        {
-            "w": identity.workspace_id,
-            "t": task_id,
-            "r": run_id,
-            "kind": kind,
-            "payload": json.dumps(payload),
-        },
-    )
 
 
 def wait_for_preparation_answers(engine, identity, lease):
@@ -262,7 +251,7 @@ def wait_for_preparation_answers(engine, identity, lease):
             updated_at=now() WHERE workspace_id=:w AND id=:t"""),
             params,
         )
-        _event(
+        append_task_event(
             session,
             identity,
             lease.task_id,
@@ -418,7 +407,7 @@ def save_task_answers(
                     "continuation": "answer_questions",
                     "next_batch_no": follow_up_no,
                 }
-                _event(
+                append_task_event(
                     session,
                     identity,
                     task_id,
@@ -426,7 +415,7 @@ def save_task_answers(
                     "answers_submitted",
                     receipt,
                 )
-                _event(
+                append_task_event(
                     session,
                     identity,
                     task_id,
@@ -449,50 +438,12 @@ def save_task_answers(
             ) + (frozen,)
             model_plan.answer_batches = list(frozen_batches)
             answers_for_focus_batches(context.focus, tuple(frozen_batches))
-            model_plan = _rebind_consent(session, identity, model_plan, model_policy)
-            model_plan.plan.revision += 1
-            digest = model_plan_digest(model_plan)
-            session.execute(
-                text("""UPDATE research_runs SET input_snapshot=CAST(:snapshot AS jsonb)
-                WHERE workspace_id=:w AND id=:r"""),
-                {**params, "snapshot": model_plan.model_dump_json()},
-            )
-            session.execute(
-                text("""UPDATE research_tasks SET version=version+1,updated_at=now()
-                WHERE workspace_id=:w AND id=:t"""),
-                params,
-            )
-            from cr_core.research.model_plans import _event as plan_event
-
-            plan_event(
-                session,
-                identity,
-                task_id,
-                request.run_id,
-                model_plan.plan.revision,
-                digest,
-                "pending_confirmation",
-            )
-            receipt = {
-                "task_id": str(task_id),
-                "run_id": str(request.run_id),
-                "request_id": str(request.request_id),
-                "revision": stored["revision"] + 1,
-                "expected_version": request.expected_version,
-                "task_version": task.version + 1,
-                "continuation": "review_plan",
-                "plan_revision": model_plan.plan.revision,
-                "plan_digest": digest,
-            }
-            _event(session, identity, task_id, request.run_id, "answers_submitted", receipt)
-            return receipt
-        if model_plan is not None:
-            from cr_core.research.model_plans import _event as plan_event
-
+        elif model_plan is not None:
             model_plan.answer_round = frozen
+
+        if model_plan is not None:
             model_plan = _rebind_consent(session, identity, model_plan, model_policy)
             model_plan.plan.revision += 1
-            digest = model_plan_digest(model_plan)
             session.execute(
                 text("""UPDATE research_runs SET input_snapshot=CAST(:snapshot AS jsonb)
                 WHERE workspace_id=:w AND id=:r"""),
@@ -506,15 +457,7 @@ def save_task_answers(
                 WHERE workspace_id=:w AND id=:t"""),
                 params,
             )
-            plan_event(
-                session,
-                identity,
-                task_id,
-                request.run_id,
-                model_plan.plan.revision,
-                digest,
-                "pending_confirmation",
-            )
+            digest = record_pending_plan(session, identity, task_id, request.run_id, model_plan)
             receipt = {
                 "task_id": str(task_id),
                 "run_id": str(request.run_id),
@@ -526,7 +469,9 @@ def save_task_answers(
                 "plan_revision": model_plan.plan.revision,
                 "plan_digest": digest,
             }
-            _event(session, identity, task_id, request.run_id, "answers_submitted", receipt)
+            append_task_event(
+                session, identity, task_id, request.run_id, "answers_submitted", receipt
+            )
             return receipt
         session.execute(
             text("""UPDATE research_runs SET status='queued',finished_at=NULL,error_code=NULL
@@ -538,7 +483,7 @@ def save_task_answers(
             WHERE workspace_id=:w AND id=:t"""),
             params,
         )
-        event_id, delivery_no = _append_research_delivery(
+        event_id, delivery_no = append_research_delivery(
             session, identity, task_id, request.run_id, task.generation
         )
         receipt = {
@@ -551,5 +496,5 @@ def save_task_answers(
             "event_id": str(event_id),
             "delivery_no": delivery_no,
         }
-        _event(session, identity, task_id, request.run_id, "answers_submitted", receipt)
+        append_task_event(session, identity, task_id, request.run_id, "answers_submitted", receipt)
         return receipt

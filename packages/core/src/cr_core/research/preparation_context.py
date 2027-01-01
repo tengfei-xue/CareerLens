@@ -8,10 +8,10 @@ from datetime import date
 
 from sqlalchemy import text
 
-from cr_core.preparation_plans import _digest
+from cr_core.preparation_plans import _digest, preparation_focus
+from cr_core.research.errors import ResearchTaskError
 from cr_core.research.planning import PlanSnapshot, PreparationBinding
 from cr_core.research.preparation_report import PreparationFocus, build_preparation_report
-from cr_core.research.tasks import ResearchTaskError
 from cr_core.research.user_questions import (
     UserAnswer,
     UserQuestion,
@@ -68,11 +68,7 @@ def load_preparation_context(session, identity, plan: PlanSnapshot) -> Preparati
             and saved["role"]["description"].replace("\r\n", "\n").replace("\r", "\n").strip()
             == plan.request.job.text
         )
-        items = saved["preparation_focus"]
-        if saved.get("privacy", {}).get("use_personal_background") is False:
-            # Older drafts cleared the links but kept the match from the original comparison.
-            items = [dict(item, status="not_mentioned", related_background=[]) for item in items]
-        focus = tuple(PreparationFocus.model_validate(item) for item in items)
+        focus = tuple(PreparationFocus.model_validate(item) for item in preparation_focus(saved))
         focus_note = saved.get("focus")
         interview_date = saved.get("interview_date")
         if focus_note is not None and (

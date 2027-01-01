@@ -351,7 +351,8 @@ def convert_preparation_plan(
                 else PlanSnapshot.model_validate(current["input_snapshot"])
             )
             if (
-                snapshot.preparation is None
+                (is_model and not model_requested)
+                or snapshot.preparation is None
                 or snapshot.preparation.draft_id != plan_id
                 or snapshot.preparation.draft_digest != digest
             ):

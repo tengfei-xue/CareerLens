@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from cr_core.research.answer_batches import freeze_answer_batch
 from cr_core.research.model_planning import ModelPlanSnapshot, model_plan_digest
-from cr_core.research.model_plans import decide_model_plan
+from cr_core.research.model_plans import decide_model_plan, record_pending_plan
 from cr_core.research.plans import decide_plan
 from cr_core.research.tasks import claim_run, get_task, mark_run_finished
 from cr_core.research.user_questions import UserAnswer, follow_up_questions
@@ -264,7 +264,6 @@ def test_retry_replays_submitted_answers_on_the_new_run(db, artifact):
 
 
 def test_retry_replays_v5_answer_batches_that_the_run_snapshot_references(db, artifact):
-    from cr_core.research.model_plans import _event
     from cr_core.research.tasks import retry_failed_task
     from test_preparation_answer_schema import batch_config, pending_model
 
@@ -334,14 +333,11 @@ def test_retry_replays_v5_answer_batches_that_the_run_snapshot_references(db, ar
             text("UPDATE research_tasks SET version=version+1 WHERE workspace_id=:w AND id=:t"),
             {"w": identity.workspace_id, "t": task["task_id"]},
         )
-        _event(
-            session,
-            identity,
-            UUID(task["task_id"]),
-            UUID(task["run_id"]),
-            snapshot.plan.revision,
-            digest,
-            "pending_confirmation",
+        assert (
+            record_pending_plan(
+                session, identity, UUID(task["task_id"]), UUID(task["run_id"]), snapshot
+            )
+            == digest
         )
     decide_model_plan(
         db.app,

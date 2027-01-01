@@ -10,7 +10,12 @@ from cr_core.requirement_decisions import SaveRequirementDecision, save_requirem
 from cr_core.research.answer_batches import freeze_answer_batch
 from cr_core.research.answer_round import freeze_answer_round
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, model_plan_digest
-from cr_core.research.model_plans import ModelPlanError, create_model_plan, decide_model_plan
+from cr_core.research.model_plans import (
+    ModelPlanError,
+    create_model_plan,
+    decide_model_plan,
+    record_pending_plan,
+)
 from cr_core.research.planning import PreparationBinding, ProfileInput
 from cr_core.research.preparation_answer_adapter import (
     ADAPTER_VERSION,
@@ -214,7 +219,6 @@ def test_python_sql_digest_agree_and_snapshot_cannot_invent_unstored_answers(db,
 
 
 def test_v5_batch_snapshot_is_valid_and_digest_matches_python(db, artifact):
-    from cr_core.research.model_plans import _event
 
     identity, task, trusted, questions = pending_model(
         db, artifact, model_config_factory=batch_config
@@ -282,14 +286,11 @@ def test_v5_batch_snapshot_is_valid_and_digest_matches_python(db, artifact):
             text("UPDATE research_tasks SET version=version+1 WHERE workspace_id=:w AND id=:t"),
             {"w": identity.workspace_id, "t": task["task_id"]},
         )
-        _event(
-            session,
-            identity,
-            UUID(task["task_id"]),
-            UUID(task["run_id"]),
-            snapshot.plan.revision,
-            digest,
-            "pending_confirmation",
+        assert (
+            record_pending_plan(
+                session, identity, UUID(task["task_id"]), UUID(task["run_id"]), snapshot
+            )
+            == digest
         )
     with workspace_session(db.app, identity, read_only=True) as session:
         assert (
@@ -436,7 +437,6 @@ def test_completed_round_can_be_reviewed_then_confirmed_exactly_once(db, artifac
     snapshot.answer_round = frozen
     snapshot.plan.revision += 1
     digest = model_plan_digest(snapshot)
-    from cr_core.research.model_plans import _event
 
     with workspace_session(db.app, identity) as session:
         params = {
@@ -466,14 +466,11 @@ def test_completed_round_can_be_reviewed_then_confirmed_exactly_once(db, artifac
             text("UPDATE research_tasks SET version=version+1 WHERE workspace_id=:w AND id=:t"),
             params,
         )
-        _event(
-            session,
-            identity,
-            UUID(task["task_id"]),
-            UUID(task["run_id"]),
-            2,
-            digest,
-            "pending_confirmation",
+        assert (
+            record_pending_plan(
+                session, identity, UUID(task["task_id"]), UUID(task["run_id"]), snapshot
+            )
+            == digest
         )
     for _ in range(2):
         confirmed = decide_model_plan(

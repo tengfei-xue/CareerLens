@@ -1,6 +1,7 @@
 from uuid import UUID, uuid4
 
-from cr_api import main
+from cr_api import job_discovery_routes, main
+from cr_core.sources.jobs.storage import JobDiscoveryError
 from cr_core.tenancy import WorkspaceContext
 from fastapi.testclient import TestClient
 from test_api import local_headers as local_headers
@@ -21,7 +22,7 @@ def test_nowcoder_comparison_uses_current_identity_and_requires_version(monkeypa
         calls.append((identity, job_id, version.isoformat()))
         return {"job_id": job_id, "requirements": []}
 
-    monkeypatch.setattr(main, "get_nowcoder_comparison", compare, raising=False)
+    monkeypatch.setattr(job_discovery_routes, "get_nowcoder_comparison", compare, raising=False)
     with TestClient(main.create_app(settings)) as client:
         path = "/v1/jobs/nowcoder/475531/comparison"
         assert client.get(path, headers=local_headers).status_code == 422
@@ -54,7 +55,7 @@ def test_nowcoder_save_uses_server_identity_and_snapshot_version(monkeypatch, lo
         calls.append((identity, job_id, version.isoformat(), retry_id))
         return {"id": str(uuid4()), "source_kind": "platform"}
 
-    monkeypatch.setattr(main, "save_nowcoder_role", save)
+    monkeypatch.setattr(job_discovery_routes, "save_nowcoder_role", save)
     path = "/v1/jobs/nowcoder/475531/save"
     body = {"request_id": str(request_id), "fetched_at": fetched_at}
     with TestClient(main.create_app(settings)) as client:
@@ -111,16 +112,16 @@ def test_discovery_api_validates_workspace_and_creates_durable_request(monkeypat
             "updated_at": "2026-11-23T00:00:00+00:00",
         }
 
-    monkeypatch.setattr(main, "create_discovery_run", create)
+    monkeypatch.setattr(job_discovery_routes, "create_discovery_run", create)
     monkeypatch.setattr(
-        main,
+        job_discovery_routes,
         "get_job_discovery_snapshot",
         lambda _engine, identity: {
             "schema_version": "job-discovery-snapshot-v1",
             "owner": identity.actor_id,
         },
     )
-    monkeypatch.setattr(main, "get_discovery_run", lambda *_: None)
+    monkeypatch.setattr(job_discovery_routes, "get_discovery_run", lambda *_: None)
     path = f"/v1/workspaces/{workspace}/jobs/discover"
     request_id = uuid4()
     body = {"request_id": str(request_id), "query": "测试开发", "city": "重庆", "limit": 7}
@@ -165,7 +166,7 @@ def test_job_dismissal_api_uses_server_identity_and_requires_write_origin(
     def dismiss(_engine, identity, payload):
         calls.append((identity, payload.model_dump()))
 
-    monkeypatch.setattr(main, "set_job_dismissal", dismiss)
+    monkeypatch.setattr(job_discovery_routes, "set_job_dismissal", dismiss)
     body = {"platform": "nowcoder", "platform_job_id": 475531, "dismissed": True}
     with TestClient(main.create_app(settings)) as client:
         invalid = client.post(
@@ -226,11 +227,9 @@ def test_discovery_api_returns_conflict_when_another_run_is_active(monkeypatch, 
     settings = research_settings()
     workspace = UUID(int=1)
     monkeypatch.setattr(
-        main,
+        job_discovery_routes,
         "create_discovery_run",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            main.JobDiscoveryError("discovery_in_progress")
-        ),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(JobDiscoveryError("discovery_in_progress")),
     )
     body = {"request_id": str(uuid4()), "query": "测试开发", "city": "重庆", "limit": 5}
     with TestClient(main.create_app(settings)) as client:
@@ -251,7 +250,7 @@ def test_current_identity_job_discovery_routes(monkeypatch, local_headers):
     calls = []
     run_id = uuid4()
     monkeypatch.setattr(
-        main,
+        job_discovery_routes,
         "create_discovery_run",
         lambda _engine, identity, request_id, **values: (
             calls.append((identity, request_id, values))
@@ -259,7 +258,7 @@ def test_current_identity_job_discovery_routes(monkeypatch, local_headers):
         ),
     )
     monkeypatch.setattr(
-        main,
+        job_discovery_routes,
         "get_job_discovery_snapshot",
         lambda _engine, identity: {
             "schema_version": "job-discovery-snapshot-v1",
@@ -267,7 +266,7 @@ def test_current_identity_job_discovery_routes(monkeypatch, local_headers):
         },
     )
     monkeypatch.setattr(
-        main,
+        job_discovery_routes,
         "get_discovery_run",
         lambda _engine, identity, requested: {
             "id": str(requested),

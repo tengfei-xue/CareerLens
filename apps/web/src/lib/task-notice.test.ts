@@ -96,8 +96,13 @@ test("preserves storage, local retrieval model, budget and worker uncertainty ex
   assert.match(database, /避免直接重复写入/);
   assert.doesNotMatch(database, /已回滚|重新提交|重试/);
   const model = render("failed", "model_unavailable");
-  assert.match(model, /本地检索模型尚未配置/);
-  assert.match(model, /配置并验证本地检索模型/);
+  assert.match(model, /执行进程未读取到检索模型配置/);
+  assert.match(model, /Worker 启动环境/);
+  assert.match(render("failed", "embedding_api_rejected"), /密钥权限/);
+  assert.match(render("failed", "embedding_proxy_invalid"), /代理设置/);
+  assert.equal(failureLabel("embedding_endpoint_invalid"), "检索地址无效");
+  assert.match(render("failed", "embedding_rate_limited"), /服务限额/);
+  assert.match(render("failed", "embedding_configuration_mismatch"), /向量维度/);
   assert.doesNotMatch(model, /付费|LLM|大语言模型/);
   const budget = render("failed", "task_timeout");
   assert.match(budget, /时间预算/);

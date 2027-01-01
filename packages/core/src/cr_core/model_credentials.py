@@ -14,6 +14,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
 from cr_core.config import Settings
+from cr_core.key_files import publish_key_file
 from cr_core.research.model_providers import active_route, route_for_provider
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
@@ -67,22 +68,14 @@ def _decode_master_key(encoded: str) -> bytes:
 def _auto_master_key() -> bytes:
     """Load the auto-managed master key, generating and persisting it on first use."""
     path = _key_file_path()
-    if path.exists():
-        try:
-            encoded = path.read_text(encoding="ascii").strip()
-        except (OSError, UnicodeDecodeError):
-            raise ModelCredentialError("model_credential_key_invalid") from None
-        return _decode_master_key(encoded)
-    encoded = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
-    path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with open(path, "x", encoding="ascii") as handle:
-            handle.write(encoded)
-        path.chmod(0o600)
-    except FileExistsError:
-        # Another instance created the file first; use the key already on disk.
-        with open(path, encoding="ascii") as handle:
-            encoded = handle.read().strip()
+        if not path.exists():
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            candidate = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+            publish_key_file(path, candidate)
+        encoded = path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        raise ModelCredentialError("model_credential_key_invalid") from None
     return _decode_master_key(encoded)
 
 

@@ -14,8 +14,22 @@ expose_database_test_environment(os.environ)
 # Tests must not inherit a developer's .env chat model or endpoint choices via
 # modules that bound get_settings at import time. An explicit process
 # environment variable still wins because setdefault never overwrites it.
+os.environ.setdefault("chat_provider", "qiniu")
 os.environ.setdefault("chat_model", "")
 os.environ.setdefault("chat_base_url", "")
+os.environ.setdefault("chat_api_key", "")
+# Live tests supply their own explicit credentials. A missing process variable
+# would let an offline test (or a child worker) fall back to the developer .env.
+for name in (
+    "embedding_provider",
+    "embedding_base_url",
+    "embedding_model",
+    "embedding_dimension",
+    "embedding_api_key",
+    "embedding_proxy",
+    "research_model_dir",
+):
+    os.environ.setdefault(name, "")
 
 
 @pytest.fixture(autouse=True)

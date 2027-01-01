@@ -1,12 +1,16 @@
 """Database-only vector publication helpers; inference and objects stay outside."""
 
+import json
+
 import numpy as np
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from cr_core.models import Chunk, ChunkEmbedding, EmbeddingModel
 from cr_core.sources.embedding import (
     EmbeddedChunk,
+    EmbeddingBackend,
+    RemoteEmbedding,
     model_config_id,
     validate_dimension,
     validate_vector,
@@ -22,6 +26,30 @@ def config_dimension(config: dict) -> int:
         return validate_dimension(config.get("dimension"))
     except (AttributeError, SourceError):
         raise SourceError("embedding_configuration_mismatch") from None
+
+
+def resolve_index_config(session, workspace_id, backend: EmbeddingBackend) -> dict:
+    """Reuse a previously measured remote dimension before duplicate checks or queries."""
+    if not isinstance(backend, RemoteEmbedding) or not backend.needs_dimension:
+        return backend.config
+    # Match the complete model identity except for the three dimension fields.
+    # Ambiguous registries require an explicit dimension, never an arbitrary match.
+    candidates = session.scalars(
+        select(EmbeddingModel.dimension)
+        .where(
+            EmbeddingModel.workspace_id == workspace_id,
+            text("""config_json - 'dimension' #- '{passage_params,dimensions}' #- '{query_params,dimensions}'
+                 = CAST(:config AS jsonb) - 'dimension' #- '{passage_params,dimensions}' #- '{query_params,dimensions}'"""),
+        )
+        .distinct()
+        .limit(2),
+        {"config": json.dumps(backend.config)},
+    ).all()
+    if len(candidates) > 1:
+        raise SourceError("embedding_configuration_mismatch")
+    if candidates:
+        backend.bind_dimension(candidates[0])
+    return backend.config
 
 
 def register_model(session, workspace_id, config: dict) -> str:

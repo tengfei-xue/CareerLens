@@ -12,11 +12,11 @@
 
 | 修改位置 | 需要配置的内容 |
 | --- | --- |
-| 当前 checkout 根目录的忽略文件 .env | CR_DATABASE_URL 使用受限 cr_app 账号，CR_MIGRATION_DATABASE_URL 使用同一测试库的管理员账号，仅供迁移使用。CR_REDIS_URL 指向专用测试队列。 |
-| 同一 .env | CR_S3_ENDPOINT、CR_S3_BUCKET、CR_S3_ACCESS_KEY、CR_S3_SECRET_KEY、CR_S3_REGION。容器使用 CR_S3_ENDPOINT_INTERNAL 时，需验证容器视角同样可达。 |
+| 当前 checkout 根目录的忽略文件 `.env` | `database_url` 使用受限 cr_app 账号，`migration_database_url` 使用同一测试库的管理员账号，仅供迁移使用。`redis_url` 指向专用测试队列。 |
+| 同一 `.env` | `minio_endpoint`、`minio_bucket`、`minio_access_key`、`minio_secret_key`。请确认 Worker 能访问配置的端点。 |
 | 浏览器身份 | 注册后通过本地账号接口登录。API 始终要求 Redis 会话 Cookie，不再读取固定 workspace/actor 环境变量。开发地址为 `http://127.0.0.1:3000` 与 `http://127.0.0.1:8000`。 |
-| Next.js 终端环境或 apps/web/.env.local | 使用 `NEXT_PUBLIC_API_ORIGIN=http://127.0.0.1:8000`。修改后重启或重新构建 Web。 |
-| 模型环境和密钥 | 从受保护环境读取 `CR_CHAT_MODEL_PROVIDER`（默认 `qiniu`）和 `CR_MODEL_CREDENTIAL_KEY`；API 与 Worker 必须共用同一个主密钥才能保存和解开用户自己的模型 Key。没有个人 Key 时，Worker 回退读取所选路由的环境密钥（七牛云为 `QINIU_API_KEY`）。受保护策略文件固定挂载到 `/run/secrets/cr-preparation-model-policy.json`，不通过环境变量覆盖路径。默认模型为七牛云 `deepseek/deepseek-v4.1-flash-1017`，路由与密钥管理见 [准备模型配置](preparation-model-configuration.md)。修改适配器、提示词或载荷构建代码后，先运行 `python scripts/update_model_policy_hashes.py <策略文件>` 重签策略哈希，否则真实任务会以 `preparation_model_unavailable` 失败关闭。 |
+| Next.js 终端环境或 apps/web/.env.local | 使用 `next_public_api_origin=http://127.0.0.1:8000`。修改后重启或重新构建 Web。 |
+| 模型环境和密钥 | `chat_provider`、`chat_model`、`chat_base_url` 和 `chat_api_key` 选择平台对话模型，`preparation_model_policy_file` 指向授权文件。API 与 Worker 共享用户模型主密钥。详见[准备模型配置](preparation-model-configuration.md)和[检索模型配置](DEPLOYMENT.md#普通研究的检索模型)。修改适配器、提示词或载荷构建代码后，先运行 `python scripts/update_model_policy_hashes.py <策略文件>` 重签策略哈希，否则真实任务会以 `preparation_model_unavailable` 失败关闭。 |
 | 登录与正式环境 | 使用同源 HTTPS 发布，保持 Host/Origin 一致；恢复密钥与数据库同时备份。详见 [部署与运行](DEPLOYMENT.md)。 |
 
 根目录的 [.env.example](../.env.example) 列出配置字段。Git 跟踪示例文件。实际配置由使用者保存在本机的忽略文件和系统环境变量中。

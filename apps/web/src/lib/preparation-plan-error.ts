@@ -3,7 +3,7 @@ import { ApiError } from "./research-api.ts";
 export function preparationPlanErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") {
-      return "模型服务暂未就绪，方案已保留，请稍后重试。";
+      return "模型授权暂未就绪，方案已保留。请在模型配置中核对面试模型策略。";
     }
     if (error.code === "PLAN_AUTHORIZATION_DENIED") {
       return "当前模型授权已暂停，无法确认本版方案。方案与回答已保留，请联系维护者核对授权状态。";

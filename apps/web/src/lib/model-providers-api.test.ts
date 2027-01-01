@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyProviderSave, ModelProviderApiError, type ModelProvider } from "./model-providers-api.ts";
+import { applyProviderSave, fetchModelProviders, PROVIDER_IDS, ModelProviderApiError, type ModelProvider } from "./model-providers-api.ts";
 import { AccountSettingsApiError } from "./account-settings-api.ts";
 import { settingsErrorMessage } from "./settings-api-error.ts";
 
@@ -35,4 +35,23 @@ test("account and model settings share safe error messages", () => {
     assert.equal(settingsErrorMessage(new ApiError(422, "INVALID_REQUEST", "internal"), "重试"), "重试");
   }
   assert.equal(settingsErrorMessage(new Error("internal"), "重试"), "重试");
+});
+
+test("model settings retain the platform status across saves and reject ambiguous snapshots", async (t) => {
+  const providers = PROVIDER_IDS.map((id) => provider(id, id === "platform"));
+  const embedding = { status: "configured", model: "jina-embeddings-v5-text-small" };
+  const data = { providers, embedding, preparation_policy: "missing" };
+  let body: unknown = data;
+  t.mock.method(globalThis, "fetch", async () => Response.json(body));
+  const view = await fetchModelProviders();
+  const saved = applyProviderSave(view, provider("custom", true));
+  assert.deepEqual(saved.embedding, embedding);
+  assert.equal(saved.preparation_policy, "missing");
+  for (body of [
+    { ...data, providers: providers.map(() => providers[0]) },
+    { ...data, embedding: { ...embedding, status: "ok" } },
+    { ...data, preparation_policy: false },
+  ]) await assert.rejects(fetchModelProviders(), ModelProviderApiError);
+  body = { providers };
+  assert.equal((await fetchModelProviders()).embedding, undefined);
 });

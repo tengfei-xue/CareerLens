@@ -125,9 +125,16 @@ def test_platform_provider_is_enabled_when_it_is_the_active_fallback(monkeypatch
 
     monkeypatch.setattr(module, "workspace_session", fake_session)
     monkeypatch.setattr(store, "workspace_session", fake_session)
-    monkeypatch.setattr(module, "_environment_key", lambda *_args: None)
 
-    view = module.get_model_providers(object(), WorkspaceContext(uuid4(), uuid4()), object())
+    settings = research_settings(
+        embedding_provider="openai",
+        embedding_model="vector-1024",
+        embedding_api_key="synthetic-key",
+    )
+    view = module.get_model_providers(object(), WorkspaceContext(uuid4(), uuid4()), settings)
+    assert view["embedding"] == {"status": "configured", "model": "vector-1024"}
+    assert view["preparation_policy"] == "missing"
+    assert "synthetic-key" not in json.dumps(view)
     platform = next(item for item in view["providers"] if item["provider"] == "platform")
     assert view["active_provider"] == "platform"
     assert platform["enabled"] is True
@@ -180,8 +187,8 @@ def test_saving_an_enabled_custom_provider_without_a_selected_model_discovers_mo
             sql = str(statement)
             if "FULL JOIN user_model_credentials" in sql:
                 return Result()
-            if "SELECT revision" in sql:
-                return Result()
+            if "max(revision)" in sql:
+                return Result((0, "platform"))
             if "INSERT INTO user_model_provider_settings" in sql:
                 return Result(
                     {
@@ -230,3 +237,78 @@ def test_saving_an_enabled_custom_provider_without_a_selected_model_discovers_mo
 def test_provider_url_preserves_public_ipv6_host_and_port():
     url = "https://[2606:4700:4700::1111]:8443/v1"
     assert validate_provider_base_url(url, resolve_dns=False) == url
+
+
+def test_only_platform_displays_the_configured_model_and_environment_credential():
+    from cr_core.model_provider_settings import PROVIDERS, _provider_view
+
+    settings = research_settings(
+        chat_provider="qiniu",
+        chat_model="deepseek/deepseek-v4.1-flash-1214",
+        chat_api_key="synthetic-platform-key",
+        chat_base_url="https://operator.example.com/v1",
+    )
+    for provider in PROVIDERS:
+        view = _provider_view(settings, provider, None, None)
+        assert view["has_api_key"] == (provider == "platform")
+        assert view["api_key_masked"] is None
+        assert "synthetic-platform-key" not in json.dumps(view)
+        if provider == "platform":
+            assert view["base_url"] is None
+            assert view["active_model"] == settings.chat_model
+            assert view["models"] == [settings.chat_model]
+            assert view["credential_source"] == "environment"
+
+
+def test_concurrent_first_use_reads_one_complete_credential_file(monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from cr_core import model_credentials
+    from cr_core.key_files import publish_key_file
+
+    path = tmp_path / "model-credential.key"
+    monkeypatch.setattr(model_credentials, "_key_file_path", lambda: path)
+    ready = Barrier(4, timeout=10)
+
+    def concurrent_publish(destination, content):
+        ready.wait()
+        publish_key_file(destination, content)
+
+    monkeypatch.setattr(model_credentials, "publish_key_file", concurrent_publish)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(model_credentials._auto_master_key) for _ in range(4)]
+        values = [future.result(timeout=15) for future in futures]
+    assert len(set(values)) == 1 and len(values[0]) == 32
+    assert list(tmp_path.iterdir()) == [path]
+    assert model_credentials._auto_master_key() == values[0]
+
+
+def test_interrupted_key_publication_leaves_no_partial_file(monkeypatch, tmp_path):
+    from cr_core import key_files, model_credentials
+
+    path = tmp_path / "model-credential.key"
+    monkeypatch.setattr(model_credentials, "_key_file_path", lambda: path)
+
+    def interrupted(_descriptor):
+        raise OSError("write failed")
+
+    monkeypatch.setattr(key_files.os, "fsync", interrupted)
+    with pytest.raises(
+        model_credentials.ModelCredentialError, match="model_credential_key_invalid"
+    ):
+        model_credentials._auto_master_key()
+    assert not list(tmp_path.iterdir())
+
+
+def test_blank_legacy_template_uses_defaults_without_placeholder_credentials():
+    settings = research_settings(
+        chat_provider=" ",
+        chat_api_key=" ",
+        chat_model="",
+        chat_base_url="",
+        preparation_model_policy_file="",
+    )
+    assert settings.chat_provider == "qiniu"
+    assert settings.chat_api_key is settings.chat_model is settings.chat_base_url is None
+    assert settings.preparation_model_policy_file is None

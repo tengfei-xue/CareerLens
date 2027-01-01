@@ -31,7 +31,11 @@ export type ModelProvider = {
   updated_at: string | null;
 };
 
+type ConfigurationStatus = "configured" | "missing" | "invalid";
+
 export type ModelProvidersView = {
+  embedding?: { status: ConfigurationStatus; model: string | null };
+  preparation_policy?: ConfigurationStatus | "offline";
   providers: ModelProvider[];
   active_provider: ProviderId;
   fallback_provider: ProviderId;
@@ -45,6 +49,7 @@ export type SaveModelProviderInput = {
   models?: string[];
   active_model?: string | null;
   expected_revision?: number;
+  expected_active_provider?: ProviderId;
 };
 
 export type ProbeInput = {
@@ -121,6 +126,10 @@ async function send(path: string, init: RequestInit): Promise<Response> {
   return response;
 }
 
+function isConfigurationStatus(value: unknown): value is ConfigurationStatus {
+  return value === "configured" || value === "missing" || value === "invalid";
+}
+
 export async function fetchModelProviders(): Promise<ModelProvidersView> {
   const response = await readFetch(ORIGIN + "/v1/settings/model-providers", {
     cache: "no-store", credentials: API_CREDENTIALS,
@@ -131,11 +140,24 @@ export async function fetchModelProviders(): Promise<ModelProvidersView> {
     throw new ModelProviderApiError(0, "INVALID_PROVIDERS", "模型服务商数据格式无法识别");
   }
   const providers = data.providers.map(parseProvider);
-  if (providers.length !== PROVIDER_IDS.length) {
+  const { embedding, preparation_policy } = data;
+  if (providers.length !== PROVIDER_IDS.length ||
+      new Set(providers.map((item) => item.provider)).size !== PROVIDER_IDS.length ||
+      (preparation_policy !== undefined && preparation_policy !== "offline" && !isConfigurationStatus(preparation_policy))) {
     throw new ModelProviderApiError(0, "INVALID_PROVIDERS", "模型服务商数据格式无法识别");
+  }
+  let retrieval: ModelProvidersView["embedding"];
+  if (embedding !== undefined) {
+    if (!object(embedding) || !isConfigurationStatus(embedding.status) ||
+        (embedding.model !== null && typeof embedding.model !== "string")) {
+      throw new ModelProviderApiError(0, "INVALID_PROVIDERS", "检索模型数据格式无法识别");
+    }
+    retrieval = { status: embedding.status, model: embedding.model };
   }
   return {
     providers,
+    embedding: retrieval,
+    preparation_policy,
     active_provider: isProviderId(data.active_provider) ? data.active_provider : "platform",
     fallback_provider: isProviderId(data.fallback_provider) ? data.fallback_provider : "platform",
   };

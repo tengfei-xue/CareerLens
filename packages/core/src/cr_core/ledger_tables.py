@@ -126,7 +126,7 @@ def ledger_tables(metadata):
             "((provider='deepseek' AND model='deepseek-flash') OR "
             "(provider='siliconflow' AND model='deepseek-ai/DeepSeek-V4.1-Flash') OR "
             "(provider='zhipu' AND model='glm-5.3-flash') OR "
-            "(provider='qiniu' AND model='deepseek/deepseek-v4.1-flash-1017')) AND currency='CNY' "
+            "(provider='qiniu' AND model IN ('deepseek/deepseek-v4.1-flash-1017','deepseek/deepseek-v4.1-flash-1214'))) AND currency='CNY' "
             "AND btrim(authorization_version)<>'' AND btrim(pricing_version)<>'' "
             "AND expires_at>valid_from AND authorized_at<=expires_at",
             "ck_model_account_identity",
@@ -230,7 +230,7 @@ def ledger_tables(metadata):
             "(provider='zhipu' AND model='glm-5.3-flash' "
             "AND adapter_version IN ('deepseek-strict-preparation-report-v3',"
             "'deepseek-strict-preparation-report-v4','deepseek-strict-preparation-report-v5')) OR "
-            "(provider='qiniu' AND model='deepseek/deepseek-v4.1-flash-1017' "
+            "(provider='qiniu' AND model IN ('deepseek/deepseek-v4.1-flash-1017','deepseek/deepseek-v4.1-flash-1214') "
             "AND adapter_version IN ('deepseek-strict-preparation-report-v3',"
             "'deepseek-strict-preparation-report-v4','deepseek-strict-preparation-report-v5'))) "
             "AND report_schema='research-report-v1' "

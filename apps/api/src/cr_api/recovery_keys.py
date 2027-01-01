@@ -7,12 +7,12 @@ import json
 import os
 import re
 import stat
-import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from cr_core.key_files import publish_key_file
 from sqlalchemy import Engine, text
 
 SCHEMA_VERSION = 1
@@ -154,28 +154,7 @@ class LocalRecoveryKeys:
             parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             self._check_parent_permissions()
             encoded = json.dumps(document, sort_keys=True, separators=(",", ":")) + "\n"
-            descriptor, temporary = tempfile.mkstemp(prefix=".recovery-keys-", dir=parent)
-            try:
-                os.chmod(temporary, 0o600)
-                with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-                    handle.write(encoded)
-                    handle.flush()
-                    os.fsync(handle.fileno())
-                try:
-                    os.link(temporary, self._path)
-                except FileExistsError:
-                    return
-            finally:
-                try:
-                    os.unlink(temporary)
-                except FileNotFoundError:
-                    pass
-            if os.name == "posix":
-                directory = os.open(parent, os.O_RDONLY)
-                try:
-                    os.fsync(directory)
-                finally:
-                    os.close(directory)
+            publish_key_file(self._path, encoded)
         except OSError as exc:
             raise RecoveryKeyUnavailable("Recovery key file could not be persisted") from exc
 

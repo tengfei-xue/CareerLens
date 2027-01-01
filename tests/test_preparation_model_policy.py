@@ -12,6 +12,7 @@ from cr_core.model_credentials import save_provider_credential
 from cr_core.preparation_model_policy import (
     load_effective_preparation_model_policy,
     load_preparation_model_policy,
+    preparation_policy_status,
 )
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_planning import ConsentConfig
@@ -99,12 +100,12 @@ def test_active_policy_selects_only_the_active_provider_key(tmp_path, monkeypatc
     path.write_text(json.dumps(value), encoding="utf-8")
     settings = research_settings()
     config = load_preparation_model_policy(settings).config
-    monkeypatch.setattr("cr_core.config.get_settings", lambda: settings)
+    monkeypatch.setattr("cr_core.research.model_v2_runtime.get_settings", lambda: settings)
     assert _generation_config(config.model_dump()).api_key is None
     keyed = settings.model_copy(
         update={"chat_api_key": SecretStr("synthetic-siliconflow-test-key")}
     )
-    monkeypatch.setattr("cr_core.config.get_settings", lambda: keyed)
+    monkeypatch.setattr("cr_core.research.model_v2_runtime.get_settings", lambda: keyed)
     generation = _generation_config(config.model_dump())
     key = generation.api_key
     assert key is not None and key.get_secret_value() == "synthetic-siliconflow-test-key"
@@ -316,8 +317,9 @@ def _insert_template_account(db, workspace, actor, *, provider, model, blocked=F
     return account_id
 
 
-def _byok_settings(db, tmp_path, template_account, monkeypatch):
+def _byok_settings(db, tmp_path, template_account, monkeypatch, *, model=ACTIVE.model):
     template_config = active_config(batch_config).model_dump()
+    template_config["model"] = model
     registry = {
         "schema_version": "preparation-model-registry-v1",
         "entries": [
@@ -336,7 +338,7 @@ def _byok_settings(db, tmp_path, template_account, monkeypatch):
     path.write_text(json.dumps(registry), encoding="utf-8")
     install_policy(monkeypatch, path)
     credential_key = base64.b64encode(os.urandom(32)).decode("ascii")
-    return research_settings(model_credential_key=credential_key)
+    return research_settings(model_credential_key=credential_key, chat_model=model)
 
 
 def _enable_custom_provider(db, settings, identity):
@@ -440,17 +442,18 @@ def test_effective_policy_provisions_and_reuses_byok_account(
 
 
 @pytest.mark.integration
-def test_effective_policy_provisions_platform_default_for_unlisted_user(db, tmp_path, monkeypatch):
-    template_account = _insert_template_account(
-        db, db.b.w, db.b.u, provider="qiniu", model="deepseek/deepseek-v4.1-flash-1017"
-    )
+@pytest.mark.parametrize("model", [ACTIVE.model, "deepseek/deepseek-v4.1-flash-1214"])
+def test_effective_policy_provisions_platform_default_for_unlisted_user(
+    db, tmp_path, monkeypatch, model
+):
+    template_account = _insert_template_account(db, db.b.w, db.b.u, provider="qiniu", model=model)
     identity = _new_identity(db)
-    settings = _byok_settings(db, tmp_path, template_account, monkeypatch)
+    settings = _byok_settings(db, tmp_path, template_account, monkeypatch, model=model)
 
     policy = load_effective_preparation_model_policy(db.app, identity, settings)
     assert policy is not None
     assert policy.config.provider == "qiniu"
-    assert policy.config.model == "deepseek/deepseek-v4.1-flash-1017"
+    assert policy.config.model == model
     assert policy.account_id != template_account
     assert load_effective_preparation_model_policy(db.app, identity, settings).account_id == (
         policy.account_id
@@ -470,6 +473,7 @@ def test_effective_policy_provisions_platform_default_for_unlisted_user(db, tmp_
     assert row["workspace_id"] == identity.workspace_id
     assert row["owner_actor_id"] == identity.actor_id
     assert row["provider"] == "qiniu"
+    assert row["model"] == model
 
 
 @pytest.mark.integration
@@ -574,3 +578,31 @@ def test_byok_destination_bound_to_each_plan_revision(db, tmp_path, monkeypatch,
     with pytest.raises(GenerationError, match="model_provider_changed") as caught:
         resolve()
     assert caught.value.outcome == "not_sent"
+
+
+def test_confirmed_qiniu_model_revision_cannot_change_at_dispatch(monkeypatch):
+    from cr_core.research.generation import GenerationError
+
+    model = "deepseek/deepseek-v4.1-flash-1214"
+    settings = research_settings(chat_model=model)
+    monkeypatch.setattr("cr_core.research.model_v2_runtime.get_settings", lambda: settings)
+    config = active_config(batch_config).model_dump() | {"allow_network": True, "model": model}
+    generated = _generation_config(config)
+    assert generated.model == generated.route_model == model
+    with pytest.raises(GenerationError, match="model_provider_changed") as error:
+        _generation_config(config | {"model": ACTIVE.model})
+    assert error.value.outcome == "not_sent"
+
+
+def test_policy_status_distinguishes_missing_offline_and_stale_policy(tmp_path):
+    identity = WorkspaceContext(uuid4(), uuid4())
+    path, value = policy_file(tmp_path, active_config)
+    settings = research_settings(preparation_model_policy_file=path)
+    assert preparation_policy_status(settings, identity) == "offline"
+    value["config"]["allow_network"] = True
+    path.write_text(json.dumps(value), encoding="utf-8")
+    assert preparation_policy_status(settings, identity) == "configured"
+    settings.chat_model = "deepseek/deepseek-v4.1-flash-1214"
+    assert preparation_policy_status(settings, identity) == "invalid"
+    path.unlink()
+    assert preparation_policy_status(settings, identity) == "missing"

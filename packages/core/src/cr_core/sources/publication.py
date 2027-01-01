@@ -40,6 +40,7 @@ from cr_core.sources.vector_index import (
     check_model,
     check_vectors,
     register_model,
+    resolve_index_config,
     write_vectors,
 )
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -527,23 +528,27 @@ def publish_snapshot(
     # Tokenization can initialize a dictionary; do that before any DB transaction.
     tokenized = {chunk.ordinal: index_text(chunk.text) for chunk in _stored_chunks(bundle)}
     uri = _canonical_uri(snapshot)
-    embedding_config = embedding.config if embedding is not None else None
-    if embedding_config is not None:
-        try:
-            validate_dimension(embedding_config.get("dimension"))
-        except SourceError:
-            raise PublicationError("embedding_configuration_mismatch") from None
-    config_id = _config_id(
-        snapshot,
-        bundle,
-        embedding_config=embedding_config,
-        storage_format=INTEGRITY_FORMAT,
-    )
     # First check role, membership and duplicates in a short read transaction. No S3
     # call occurs before authorization, even if metadata claimed another workspace.
     with workspace_session(engine, identity) as session:
         if session.scalar(text("SELECT version_num FROM alembic_version")) != BASELINE_REVISION:
             raise PublicationError("database_revision_mismatch")
+        embedding_config = (
+            resolve_index_config(session, identity.workspace_id, embedding)
+            if embedding is not None
+            else None
+        )
+        if embedding_config is not None:
+            try:
+                validate_dimension(embedding_config.get("dimension"))
+            except SourceError:
+                raise PublicationError("embedding_configuration_mismatch") from None
+        config_id = _config_id(
+            snapshot,
+            bundle,
+            embedding_config=embedding_config,
+            storage_format=INTEGRITY_FORMAT,
+        )
         source = _source(session, identity, uri)
         version = (
             _existing(session, identity.workspace_id, source.id, snapshot, bundle, config_id)
@@ -562,6 +567,13 @@ def publish_snapshot(
         return existing
 
     embedded = embed_bundle(snapshot, bundle, embedding) if embedding is not None else None
+    if embedding is not None and embedding.config != embedding_config:
+        # First use of a compatible endpoint can reveal a non-preset dimension.
+        # Bind both the object manifest and database row to the validated response.
+        embedding_config = embedding.config
+        config_id = _config_id(
+            snapshot, bundle, embedding_config=embedding_config, storage_format=INTEGRITY_FORMAT
+        )
     staged = objects.stage(identity, snapshot, bundle, embedding_config)
     key = staged.object_key
     try:

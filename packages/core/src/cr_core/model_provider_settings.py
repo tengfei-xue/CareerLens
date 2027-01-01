@@ -28,7 +28,9 @@ from cr_core.model_provider_store import (
     require_provider,
     stored_key,
 )
+from cr_core.preparation_model_policy import preparation_policy_status
 from cr_core.research.model_providers import route_for_provider
+from cr_core.sources.embedding import embedding_summary
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 _MODEL = re.compile(r"^[\x21-\x7e]{1,200}$")
@@ -44,6 +46,7 @@ class SaveModelProvider(BaseModel):
     api_key: SecretStr | None = Field(default=None, max_length=512)
     models: list[str] = Field(default_factory=list, max_length=100)
     active_model: str | None = Field(default=None, min_length=1, max_length=200)
+    expected_active_provider: Provider | None = None
     expected_revision: int | None = Field(default=None, ge=0, le=1_000_000_000)
 
     @field_validator("models")
@@ -68,29 +71,24 @@ class SaveModelProvider(BaseModel):
         return self
 
 
-def _environment_key(settings: Settings, provider: Provider) -> str | None:
-    """Platform-side credential for a reviewed route; BYOK keeps its own key."""
-    if provider == "custom" or route_for_provider(provider) is None:
-        return None
-    configured = settings.chat_api_key
-    return configured.get_secret_value() if configured is not None else None
-
-
 def _provider_view(
     settings: Settings, provider: Provider, row: dict | None, stored_key: str | None
 ) -> dict:
     if row is not None and row["revision"] is None:
         row = None
-    environment_key = _environment_key(settings, provider)
-    credential_source = "user" if stored_key else "environment" if environment_key else "missing"
-    masked = model_api_key_masked(stored_key or environment_key)
+    credential_source = "user" if stored_key else "missing"
+    masked = model_api_key_masked(stored_key)
     default_base_url = PROVIDER_DEFAULTS[provider]["base_url"]
-    platform_base_url = getattr(settings, "chat_base_url", None)
-    if provider == "platform" and platform_base_url:
-        default_base_url = platform_base_url
     base_url = row["base_url"] if row is not None else default_base_url
     models = list(row["models"]) if row is not None else []
     active_model = row["active_model"] if row is not None else None
+    if provider == "platform":
+        route = route_for_provider(settings.chat_provider)
+        if route and settings.chat_api_key:
+            credential_source = "environment"
+        active_model = settings.chat_model or (route.model if route else None)
+        models = [active_model] if active_model else []
+        base_url = None
     return {
         "provider": provider,
         "label": PROVIDER_DEFAULTS[provider]["label"],
@@ -132,6 +130,8 @@ def get_model_providers(
         "providers": providers,
         "active_provider": active,
         "fallback_provider": "platform",
+        "preparation_policy": preparation_policy_status(settings, identity),
+        "embedding": embedding_summary(settings),
     }
 
 
@@ -170,13 +170,15 @@ def save_model_provider(
         base_url = current["base_url"]
     if base_url is None:
         base_url = PROVIDER_DEFAULTS[selected]["base_url"]
+    if selected == "platform":
+        base_url = None
     if base_url is not None:
         try:
             base_url = model_provider_probe.validate_provider_base_url(base_url)
         except model_provider_probe.ModelProviderProbeError as exc:
             raise ModelProviderError(exc.code) from None
-    models = list(payload.models)
-    active_model = payload.active_model
+    models = list(payload.models) if selected != "platform" else []
+    active_model = payload.active_model if selected != "platform" else None
     if payload.enabled:
         if selected != "platform" and not base_url:
             raise ModelProviderError("model_provider_base_url_required")
@@ -209,25 +211,20 @@ def save_model_provider(
 
     with workspace_session(engine, identity) as session:
         _lock_provider_settings(session, identity)
-        latest = (
-            session.execute(
-                text(
-                    """
-                    SELECT revision FROM user_model_provider_settings
-                    WHERE workspace_id=:workspace AND owner_id=:actor AND provider=:provider
-                    """
-                ),
-                {
-                    "workspace": identity.workspace_id,
-                    "actor": identity.actor_id,
-                    "provider": selected,
-                },
-            )
-            .mappings()
-            .one_or_none()
-        )
-        latest_revision = latest["revision"] if latest is not None else 0
-        if revision != latest_revision:
+        # Two tabs can enable different providers while both edited rows are
+        # still at revision zero. Check the active selection under the same lock.
+        latest_revision, active = session.execute(
+            text("""
+                SELECT coalesce(max(revision) FILTER (WHERE provider=:provider), 0),
+                       coalesce(max(provider) FILTER (WHERE enabled), 'platform')
+                FROM user_model_provider_settings
+                WHERE workspace_id=:workspace AND owner_id=:actor
+            """),
+            {"workspace": identity.workspace_id, "actor": identity.actor_id, "provider": selected},
+        ).one()
+        if revision != latest_revision or (
+            payload.enabled and payload.expected_active_provider not in (None, active)
+        ):
             raise ModelProviderError("model_provider_revision_conflict")
         if supplied_key:
             save_provider_credential_in_session(session, identity, settings, selected, supplied_key)
@@ -235,7 +232,7 @@ def save_model_provider(
             session.execute(
                 text(
                     """
-                    UPDATE user_model_provider_settings SET enabled=false,updated_at=now()
+                    UPDATE user_model_provider_settings SET enabled=false,revision=revision+1,updated_at=now()
                     WHERE workspace_id=:workspace AND owner_id=:actor
                       AND provider<>:provider AND enabled
                     """

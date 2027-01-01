@@ -1011,11 +1011,11 @@ def test_confirmed_v2_fails_closed_without_model_before_report(db, monkeypatch):
         minio_secret_key="synthetic",
     )
     monkeypatch.setattr("cr_core.config.get_settings", lambda: settings)
-    monkeypatch.delenv("research_model_dir", raising=False)
+    monkeypatch.setenv("research_model_dir", "")
     # This case asserts the no-model path. A developer machine with the real
     # model key exported would otherwise take the network route first.
-    monkeypatch.delenv("chat_api_key", raising=False)
-    monkeypatch.delenv("embedding_provider", raising=False)
+    monkeypatch.setenv("chat_api_key", "")
+    monkeypatch.setenv("embedding_provider", "")
     result = execute_claimed_run(db.app, db.a.context, lease)
     assert result["error"] == "model_unavailable"
     assert get_model_plan(db.app, db.a.context, task_id)["task_status"] == "failed"

@@ -183,7 +183,7 @@ def test_runtime_prefers_the_users_encrypted_key_and_rejects_an_unreadable_one(d
     owner = new_identity(db)
     settings = _settings(db)
     save_model_credential(db.app, owner, settings, _SYNTHETIC_KEY)
-    monkeypatch.setattr("cr_core.config.get_settings", lambda: settings)
+    monkeypatch.setattr("cr_core.research.model_v2_runtime.get_settings", lambda: settings)
 
     loaded = _identity_model_api_key(db.app, owner, "qiniu")
     assert loaded.get_secret_value() == _SYNTHETIC_KEY
@@ -206,7 +206,7 @@ def test_runtime_prefers_the_users_encrypted_key_and_rejects_an_unreadable_one(d
     assert _generation_config(config, api_key=loaded).api_key.get_secret_value() == _SYNTHETIC_KEY
 
     wrong = _settings(db, master_key=_OTHER_MASTER_KEY)
-    monkeypatch.setattr("cr_core.config.get_settings", lambda: wrong)
+    monkeypatch.setattr("cr_core.research.model_v2_runtime.get_settings", lambda: wrong)
     with pytest.raises(GenerationError, match="model_key_invalid") as error:
         _identity_model_api_key(db.app, owner, "qiniu")
     assert error.value.outcome == "not_sent"
@@ -261,3 +261,46 @@ def test_provider_settings_and_secret_commit_and_rollback_together(db):
     removed = remove_model_provider_key(db.app, owner, settings, "custom")
     assert removed["revision"] == 2 and not removed["enabled"] and not removed["has_api_key"]
     assert load_model_credential(db.app, owner, settings, "custom") is None
+
+
+def test_stale_provider_switch_cannot_override_a_new_default(db):
+    from cr_core.model_provider_settings import (
+        ModelProviderError,
+        SaveModelProvider,
+        get_model_providers,
+        save_model_provider,
+    )
+
+    owner = new_identity(db)
+    settings = _settings(db)
+    change = SaveModelProvider(
+        enabled=True,
+        base_url="https://8.8.8.8/v1",
+        models=["synthetic-model"],
+        api_key=SecretStr(_SYNTHETIC_KEY),
+        expected_revision=0,
+        expected_active_provider="platform",
+    )
+    save_model_provider(db.app, owner, settings, "custom", change)
+    with pytest.raises(ModelProviderError, match="model_provider_revision_conflict"):
+        save_model_provider(db.app, owner, settings, "openai", change)
+    view = get_model_providers(db.app, owner, settings)
+    assert view["active_provider"] == "custom"
+    assert not next(item for item in view["providers"] if item["provider"] == "openai")[
+        "has_api_key"
+    ]
+    save_model_provider(
+        db.app,
+        owner,
+        settings,
+        "openai",
+        change.model_copy(update={"expected_active_provider": "custom"}),
+    )
+    view = get_model_providers(db.app, owner, settings)
+    assert view["active_provider"] == "openai"
+    custom = next(item for item in view["providers"] if item["provider"] == "custom")
+    assert not custom["enabled"] and custom["revision"] == 2
+    with pytest.raises(ModelProviderError, match="model_provider_revision_conflict"):
+        save_model_provider(
+            db.app, owner, settings, "custom", SaveModelProvider(enabled=False, expected_revision=1)
+        )

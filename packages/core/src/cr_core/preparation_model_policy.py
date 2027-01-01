@@ -9,10 +9,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from cr_core.config import Settings
-from cr_core.model_provider_settings import active_model_provider
+from cr_core.model_provider_store import active_model_provider
 from cr_core.research.model_planning import ConsentConfig, ModelQuota
 from cr_core.research.model_plans import ModelPlanError
-from cr_core.research.model_providers import active_route, route_for, route_for_provider
+from cr_core.research.model_providers import active_route, route_for
 from cr_core.research.preparation_adapter import ADAPTER_VERSION, preparation_artifact_hashes
 from cr_core.research.preparation_answer_adapter import ADAPTER_VERSION as ANSWER_ADAPTER_VERSION
 from cr_core.research.preparation_answer_adapter import answer_artifact_hashes
@@ -90,7 +90,7 @@ def _validate_policy(policy: PreparationModelPolicy, settings: Settings) -> None
 
 
 def _bounded_policy(policy: PreparationModelPolicy) -> PreparationModelPolicy:
-    route = route_for_provider(policy.config.provider)
+    route = route_for(policy.config.provider, policy.config.model)
     if route is None or policy.config.max_tokens <= route.max_output_tokens:
         return policy
     config = policy.config.model_copy(
@@ -138,6 +138,21 @@ def _owner_policy(
         return None
     _validate_policy(loaded, settings)
     return _bounded_policy(loaded)
+
+
+def preparation_policy_status(settings: Settings, identity: WorkspaceContext) -> str:
+    """Read-only settings projection. Never provision an account on settings GET."""
+    try:
+        loaded = _read_policy_document(settings)
+        policy = _owner_policy(loaded, settings, identity)
+        if policy is None and isinstance(loaded, PreparationModelRegistry) and loaded.entries:
+            policy = loaded.entries[0].policy
+            _validate_policy(policy, settings)
+        if policy is None:
+            return "missing"
+        return "configured" if policy.config.allow_network else "offline"
+    except (OSError, ValueError):
+        return "invalid"
 
 
 def load_preparation_model_policy(

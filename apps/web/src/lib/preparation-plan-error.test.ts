@@ -10,7 +10,7 @@ test("authorization denial is not reported as a connection failure", () => {
 });
 
 test("other plan failures keep their actionable meanings", () => {
-  assert.match(preparationPlanErrorMessage(new ApiError(503, "PREPARATION_MODEL_UNAVAILABLE")), /暂未就绪/);
+  assert.match(preparationPlanErrorMessage(new ApiError(503, "PREPARATION_MODEL_UNAVAILABLE")), /暂未就绪.*面试模型策略/);
   assert.match(preparationPlanErrorMessage(new ApiError(409, "PLAN_VERSION_CONFLICT")), /版本或状态已变化/);
   assert.match(preparationPlanErrorMessage(new ApiError(404, "PLAN_NOT_FOUND")), /已不可用/);
   assert.match(preparationPlanErrorMessage(new ApiError(403, null)), /没有执行这项操作的权限/);

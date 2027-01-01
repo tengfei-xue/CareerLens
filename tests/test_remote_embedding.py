@@ -22,6 +22,7 @@ PROVIDERS = sorted(REMOTE_PRESETS)
 ENV_NAMES = (
     "embedding_provider",
     "embedding_api_key",
+    "embedding_proxy",
     "embedding_model",
     "embedding_dimension",
     "embedding_base_url",
@@ -32,7 +33,7 @@ ENV_NAMES = (
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
     for name in ENV_NAMES:
-        monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv(name, "")
 
 
 def unit(dimension, index=0):
@@ -122,7 +123,7 @@ def test_environment_overrides_model_dimension_and_base_url(monkeypatch):
     calls = capture(monkeypatch, 512)
     assert len(backend.embed("x")) == 512
     url, kwargs = calls[0]
-    assert url == "https://embeddings.example.invalid/v1"
+    assert url == "https://embeddings.example.invalid/v1/embeddings"
     assert kwargs["json"]["model"] == "jina-embeddings-v3"
     assert kwargs["json"]["dimensions"] == 512
     assert backend.config["dimension"] == 512
@@ -272,7 +273,7 @@ def test_provider_selection(monkeypatch, tmp_path):
     # An explicit local model directory wins over the default remote provider.
     with pytest.raises(SourceError, match="^embedding_model_missing$"):
         create_embedding_backend(model_dir=tmp_path)
-    monkeypatch.delenv("embedding_api_key")
+    monkeypatch.setenv("embedding_api_key", "")
     monkeypatch.setenv("research_model_dir", str(tmp_path))
     with pytest.raises(SourceError, match="^embedding_model_missing$"):
         create_embedding_backend()
@@ -281,7 +282,7 @@ def test_provider_selection(monkeypatch, tmp_path):
             create_embedding_backend(removed)
     with pytest.raises(SourceError, match="^embedding_model_missing$"):
         create_embedding_backend("local", model_dir=tmp_path)
-    monkeypatch.delenv("research_model_dir")
+    monkeypatch.setenv("research_model_dir", "")
     with pytest.raises(SourceError, match="^embedding_model_missing$"):
         create_embedding_backend("local")
     monkeypatch.setenv("embedding_provider", "jina")
@@ -329,3 +330,94 @@ def test_live_provider_round_trip():
     scores = [sum(q * p for q, p in zip(query, passage, strict=True)) for passage in passages]
     assert all(len(vector) == backend.dimension for vector in [*passages, query])
     assert scores[0] > scores[1]
+
+
+@pytest.mark.parametrize("suffix", ["/v1", "/v1/", "/v1/embeddings"])
+def test_worker_reads_dotenv_without_export_or_endpoint_duplication(monkeypatch, tmp_path, suffix):
+    from cr_core.config import EmbeddingSettings
+
+    monkeypatch.chdir(tmp_path)
+    for name in ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / ".env").write_text(
+        f"embedding_provider=openai\nembedding_base_url=https://api.jina.ai{suffix}\n"
+        f"embedding_api_key={KEY}\nembedding_model=jina-embeddings-v5-text-small\n",
+        encoding="utf-8",
+    )
+    assert KEY not in repr(EmbeddingSettings())
+    backend = create_embedding_backend()
+    calls = capture(monkeypatch, 1024)
+    assert len(backend.embed("sample")) == 1024
+    url, kwargs = calls[0]
+    assert url == "https://api.jina.ai/v1/embeddings"
+    assert kwargs["headers"]["Authorization"] == "Bearer " + KEY
+    assert kwargs["json"]["model"] == "jina-embeddings-v5-text-small"
+    assert "embedding_api_key" not in os.environ
+    monkeypatch.setenv("embedding_model", "override")
+    assert create_embedding_backend().model == "override"
+    monkeypatch.setenv("embedding_api_key", "")
+    with pytest.raises(SourceError, match="embedding_credentials_missing"):
+        create_embedding_backend()
+    with pytest.raises(SourceError, match="embedding_model_missing"):
+        create_embedding_backend(model_dir=tmp_path)
+
+
+def test_invalid_first_response_does_not_bind_dimension(monkeypatch):
+    backend = RemoteEmbedding("openai", KEY)
+    monkeypatch.setattr(
+        "cr_core.sources.embedding.httpx.post", lambda *a, **k: response(1, 3, vectors=[[0, 0, 0]])
+    )
+    with pytest.raises(SourceError, match="embedding_api_invalid_response"):
+        backend.embed("first")
+    assert backend.needs_dimension
+    capture(monkeypatch, 6)
+    assert len(backend.embed("second")) == backend.dimension == 6
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://user:secret@example.test/v1",
+        "https://example.test/v1?token=bad",
+        "https://example.test:bad/v1",
+    ],
+)
+def test_embedding_configuration_does_not_store_credentials_in_endpoint(monkeypatch, url):
+    monkeypatch.setenv("embedding_base_url", url)
+    monkeypatch.setenv("embedding_api_key", KEY)
+    with pytest.raises(SourceError, match="^embedding_endpoint_invalid$"):
+        create_embedding_backend()
+
+
+@pytest.mark.parametrize(
+    ("provider", "key", "expected"),
+    [("openai", "", "missing"), ("unsupported", KEY, "invalid"), ("local", "", "missing")],
+)
+def test_retrieval_status_uses_worker_validation_and_omits_credentials(provider, key, expected):
+    from cr_core.config import EmbeddingSettings
+    from cr_core.sources.embedding import embedding_summary
+
+    settings = EmbeddingSettings(_env_file=None, embedding_provider=provider, embedding_api_key=key)
+    assert embedding_summary(settings) == {"status": expected, "model": None}
+
+
+@pytest.mark.parametrize("proxy", ["", "system", "http://127.0.0.1:9001"])
+def test_embedding_proxy_only_changes_transport(monkeypatch, proxy):
+    monkeypatch.setenv("embedding_provider", "openai")
+    monkeypatch.setenv("embedding_api_key", KEY)
+    monkeypatch.setenv("embedding_proxy", proxy)
+    calls = capture(monkeypatch, 256)
+    backend = create_embedding_backend()
+    backend.embed("fixture")
+    _, request = calls[0]
+    assert request["trust_env"] is (proxy == "system")
+    assert request["proxy"] == (proxy if proxy.startswith("http") else None)
+    assert backend.config == RemoteEmbedding("openai", KEY, dimension=256).config
+
+
+@pytest.mark.parametrize("proxy", ["http://", "system-wide", "https://localhost:invalid"])
+def test_invalid_embedding_proxy_fails_before_sending(monkeypatch, proxy):
+    monkeypatch.setenv("embedding_api_key", KEY)
+    monkeypatch.setenv("embedding_proxy", proxy)
+    with pytest.raises(SourceError, match="^embedding_proxy_invalid$"):
+        create_embedding_backend()

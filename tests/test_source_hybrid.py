@@ -494,3 +494,49 @@ def test_real_local_semantic_recall_and_cli(
         "hybrid_semantic_fixture",
         "SYNTHETIC Chinese kitten sentence / English query; NOT quality evaluation",
     )
+
+
+@pytest.mark.parametrize("provider", ["openai", "jina"])
+def test_remote_dimension_is_bound_across_import_duplicate_and_fresh_query(
+    db, artifact, store, monkeypatch, provider
+):
+    from cr_core.sources.embedding import RemoteEmbedding
+    from test_remote_embedding import KEY, capture
+
+    calls = capture(monkeypatch, 256)
+    run, _, _ = artifact("alpha vector passage", max_chars=100)
+    backend = RemoteEmbedding(provider, KEY)
+    published = publish_bundle(run, db.app, db.a.context, store, embedding=backend)
+    assert backend.dimension == 256
+    count = len(calls)
+    duplicate = publish_bundle(
+        run, db.app, db.a.context, store, embedding=RemoteEmbedding(provider, KEY)
+    )
+    assert duplicate.source_version_id == published.source_version_id and len(calls) == count
+    fresh = RemoteEmbedding(provider, KEY)
+    hits = search_hybrid(db.app, db.a.context, "alpha", fresh)
+    assert fresh.dimension == 256 and hits[0].source_version_id == published.source_version_id
+    assert len(calls) == count + 1
+    with pytest.raises(SourceError, match="embedding_configuration_unavailable"):
+        search_hybrid(db.app, db.a.context, "alpha", RemoteEmbedding(provider, KEY, dimension=128))
+    assert len(calls) == count + 1
+
+
+def test_multiple_registered_dimensions_require_an_explicit_selection(db, monkeypatch):
+    from cr_core.sources.embedding import RemoteEmbedding
+    from cr_core.sources.vector_index import register_model
+    from test_remote_embedding import KEY, capture
+
+    with workspace_session(db.app, db.a.context) as session:
+        for dimension in (256, 512):
+            register_model(
+                session, db.a.w, RemoteEmbedding("openai", KEY, dimension=dimension).config
+            )
+    calls = capture(monkeypatch, 512)
+    with pytest.raises(SourceError, match="embedding_configuration_mismatch"):
+        search_hybrid(db.app, db.a.context, "alpha", RemoteEmbedding("openai", KEY))
+    assert not calls
+    assert not search_hybrid(
+        db.app, db.a.context, "alpha", RemoteEmbedding("openai", KEY, dimension=512)
+    )
+    assert len(calls) == 1

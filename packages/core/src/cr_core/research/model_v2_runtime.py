@@ -31,7 +31,7 @@ from cr_core.research.ledger_coordinator import (
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_inspection import existing_unknown_operation
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, model_plan_digest
-from cr_core.research.model_providers import active_route, route_for_provider
+from cr_core.research.model_providers import route_for
 from cr_core.research.model_v2 import (
     ADAPTER_VERSION as PROFILE_ADAPTER,
 )
@@ -116,23 +116,9 @@ def _snapshot(lease: RunLease) -> ModelPlanSnapshot:
     return ModelPlanSnapshot.model_validate(lease.input_snapshot)
 
 
-def _model_api_key(provider: str) -> SecretStr | None:
-    """Platform-side credential, read from the generic chat_api_key setting.
-
-    Only a provider with a reviewed route can authorize a request this way;
-    BYOK providers resolve through their stored, encrypted credential instead.
-    """
-    if route_for_provider(provider) is None:
-        return None
-    from cr_core.config import get_settings
-
-    return get_settings().chat_api_key
-
-
 def _identity_model_api_key(
     engine: Engine, identity: WorkspaceContext, provider: str
 ) -> SecretStr | None:
-    from cr_core.config import get_settings
     from cr_core.model_credentials import ModelCredentialError, load_model_credential
 
     try:
@@ -171,16 +157,27 @@ def _generation_config(
     # opted in; the transport independently re-checks allow_network and the key.
     allow_network = config["allow_network"] is True
     endpoint_url = None
-    settings = get_settings()
-    route = active_route(config["provider"])
+    route = route_for(config["provider"], config["model"])
+    if route is None:
+        raise GenerationError("model_config_mismatch", outcome="not_sent")
     if runtime_target is not None:
         model = runtime_target["model"]
         route_model = config["model"]
         base_url = runtime_target["base_url"]
     else:
-        model = settings.chat_model or config["model"]
-        route_model = route.model
-        base_url = settings.chat_base_url
+        # A queued run must use the exact model its owner approved. A later
+        # platform change must never silently reroute it to another model.
+        model = route_model = route.model
+        base_url = None
+        if allow_network:
+            settings = get_settings()
+            if settings.chat_provider == route.provider:
+                if settings.chat_model and settings.chat_model != model:
+                    raise GenerationError("model_provider_changed", outcome="not_sent")
+                base_url = settings.chat_base_url
+                api_key = api_key or settings.chat_api_key
+            elif api_key is None and settings.chat_api_key:
+                raise GenerationError("model_provider_changed", outcome="not_sent")
     if allow_network and (runtime_target is not None or base_url):
         from cr_core.model_provider_probe import ModelProviderProbeError, validate_provider_base_url
 
@@ -195,7 +192,7 @@ def _generation_config(
         )
     return GenerationConfig(
         allow_network=allow_network,
-        api_key=(api_key or _model_api_key(config["provider"])) if allow_network else None,
+        api_key=api_key if allow_network else None,
         model=model,
         route_model=route_model,
         endpoint_url=endpoint_url,

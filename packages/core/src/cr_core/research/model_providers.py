@@ -15,7 +15,7 @@ credential.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 Thinking = Literal["disabled", "medium"]
@@ -39,7 +39,7 @@ class ChatModelRoute:
         return {"type": "disabled" if self.thinking == "disabled" else "enabled"}
 
 
-CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
+_DEFAULT_ROUTES: tuple[ChatModelRoute, ...] = (
     ChatModelRoute(
         provider="deepseek",
         model="deepseek-flash",
@@ -81,15 +81,21 @@ CHAT_MODEL_ROUTES: tuple[ChatModelRoute, ...] = (
 # endpoint, and chat_provider selects which one new plans are admitted for.
 DEFAULT_CHAT_PROVIDER = "qiniu"
 
+_BY_PROVIDER = {route.provider: route for route in _DEFAULT_ROUTES}
+# A provider can serve multiple reviewed model revisions at the same endpoint.
+# Keep the default stable for installations without an explicit chat_model.
+CHAT_MODEL_ROUTES = (
+    *_DEFAULT_ROUTES,
+    replace(_BY_PROVIDER["qiniu"], model="deepseek/deepseek-v4.1-flash-1214"),
+)
 _BY_PAIR = {(route.provider, route.model): route for route in CHAT_MODEL_ROUTES}
 _BY_MODEL = {route.model: route for route in CHAT_MODEL_ROUTES}
-_BY_PROVIDER = {route.provider: route for route in CHAT_MODEL_ROUTES}
-if not len(_BY_PAIR) == len(_BY_MODEL) == len(_BY_PROVIDER) == len(CHAT_MODEL_ROUTES):
-    raise RuntimeError("chat model routes must be unique by provider and by model")
+if len(_BY_PROVIDER) != len(_DEFAULT_ROUTES) or len(_BY_MODEL) != len(CHAT_MODEL_ROUTES):
+    raise RuntimeError("chat model names and provider defaults must be unique")
 
-PROVIDERS: tuple[str, ...] = tuple(route.provider for route in CHAT_MODEL_ROUTES)
-MODELS: tuple[str, ...] = tuple(route.model for route in CHAT_MODEL_ROUTES)
-ENDPOINT_IDS: tuple[str, ...] = tuple(route.endpoint_id for route in CHAT_MODEL_ROUTES)
+PROVIDERS: tuple[str, ...] = tuple(_BY_PROVIDER)
+MODELS: tuple[str, ...] = tuple(_BY_MODEL)
+ENDPOINT_IDS: tuple[str, ...] = tuple(route.endpoint_id for route in _DEFAULT_ROUTES)
 
 
 def route_for(provider: str, model: str) -> ChatModelRoute | None:

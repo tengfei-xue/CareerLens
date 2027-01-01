@@ -6,6 +6,7 @@ import { cn } from "../ui/lib/utils";
 import { useGuardRequest, useUnsavedGuard } from "./unsaved-guard";
 import {
   fetchModelProviders,
+  ModelProviderApiError,
   fetchProviderModels,
   saveModelProvider,
   testModelProvider,
@@ -94,6 +95,8 @@ export default function ModelSettings() {
         <ProviderEditor
           key={current.provider + ":" + current.revision}
           current={current}
+          view={view}
+          onReload={() => guardRequest(() => void load())}
           onSaved={(saved, refreshed) => setView(refreshed ?? applyProviderSave(view, saved))}
         />
       </div>
@@ -101,7 +104,12 @@ export default function ModelSettings() {
   );
 }
 
-function ProviderEditor({ current, onSaved }: {
+const configurationText = { configured: "已配置", missing: "未配置", invalid: "配置无效" };
+const policyText = { ...configurationText, missing: "未配置，可用基础方案", offline: "离线模式" };
+
+function ProviderEditor({ current, view, onSaved, onReload }: {
+  onReload: () => void;
+  view: ModelProvidersView;
   current: ModelProvider;
   onSaved: (saved: ModelProvider, refreshed: ModelProvidersView | null) => void;
 }) {
@@ -123,6 +131,7 @@ function ProviderEditor({ current, onSaved }: {
   const [modelsError, setModelsError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const showToast = useSettingsToast();
 
   /* 检测、获取模型、保存共用一条反馈通道：任何一次操作开始前都清掉上一条，
@@ -131,12 +140,13 @@ function ProviderEditor({ current, onSaved }: {
   function clearFeedback() {
     lookup.current += 1;
     setProbing(false); setFetchingModels(false);
+    setConflict(false);
     setProbe(null); setProbeError(null); setModelsError(null); setSaveError(null);
   }
 
   /* 改动草稿后不能再挂着保存失败，否则和未保存改动自相矛盾。 */
   function markEdited() {
-    setSaveError(null);
+    if (!conflict) setSaveError(null);
   }
 
   const isPlatform = selected === "platform";
@@ -228,6 +238,7 @@ function ProviderEditor({ current, onSaved }: {
         models: draftModels,
         active_model: draftActive,
         expected_revision: current.revision,
+        expected_active_provider: view.active_provider,
       });
       /* 启用一家会自动停用其他家，左侧状态点必须以后端为准，所以保存后重新读一次列表。 */
       let refreshed: ModelProvidersView | null = null;
@@ -238,6 +249,7 @@ function ProviderEditor({ current, onSaved }: {
       showToast(successToast);
       return true;
     } catch (cause) {
+      setConflict(cause instanceof ModelProviderApiError && cause.status === 409);
       setSaveError(settingsErrorMessage(cause, "保存未完成，请检查服务连接后重试。"));
       return false;
     } finally { setSaving(false); }
@@ -252,7 +264,9 @@ function ProviderEditor({ current, onSaved }: {
   function toggleDefault(next: boolean) {
     if (saving) return;
     setDraftEnabled(next); markEdited();
-    void persist(next, next ? `已将「${current.label}」设为默认服务商` : `已停用「${current.label}」，回退到平台默认`);
+    void persist(next, next ? `已将「${current.label}」设为默认服务商` : `已停用「${current.label}」，回退到平台默认`).then((saved) => {
+      if (!saved) setDraftEnabled(current.enabled);
+    });
   }
 
   useUnsavedGuard({ dirty, saving, save, revert });
@@ -265,7 +279,7 @@ function ProviderEditor({ current, onSaved }: {
             <h2 className="m-0 text-[16px] font-semibold text-slate-900">{current.label}</h2>
             <p className={cn(HINT, "mt-0.5")}>
               {isPlatform
-                ? "免配置开箱即用，由系统自动选择稳定模型。"
+                ? current.has_api_key ? "平台密钥已配置" : "平台密钥未配置"
                 : current.provider === "custom"
                   ? "支持任意 OpenAI 兼容接口地址。"
                   : "使用你自己的 API Key，生成报告时优先调用。"}
@@ -276,16 +290,32 @@ function ProviderEditor({ current, onSaved }: {
             <Toggle
               checked={draftEnabled}
               onChange={toggleDefault}
-              disabled={saving}
+              disabled={saving || conflict || (isPlatform && current.enabled)}
               label={`把${current.label}设为默认服务商`}
             />
           </div>
         </div>
 
         {isPlatform ? (
-          <div className={cn("rounded-xl border bg-[#fafbfc] p-4 text-[13px] leading-[1.7] text-slate-600", HAIRLINE)}>
-            系统会为岗位匹配、方案与报告生成自动分配稳定的默认模型。如果你有自己的 API Key，可以在左侧选择对应服务商启用。
-          </div>
+          <dl className={cn("m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 rounded-xl border bg-[#fafbfc] p-4 text-[13px] text-slate-600", HAIRLINE)}>
+            <dt>对话模型</dt>
+            <dd className="m-0 break-all text-slate-900">{current.active_model ?? "未指定"}</dd>
+            {view.embedding && (
+              <>
+                <dt>检索模型</dt>
+                <dd className="m-0 break-all text-slate-900">
+                  {view.embedding.model === "local" ? "本地模型" : view.embedding.model}
+                  {view.embedding.model ? " · " : ""}{configurationText[view.embedding.status]}
+                </dd>
+              </>
+            )}
+            {view.preparation_policy && (
+              <>
+                <dt>面试模型策略</dt>
+                <dd className="m-0 text-slate-900">{policyText[view.preparation_policy]}</dd>
+              </>
+            )}
+          </dl>
         ) : (
           <>
             <div className={cn("space-y-1.5 border-t pt-1", HAIRLINE)}>
@@ -474,10 +504,12 @@ function ProviderEditor({ current, onSaved }: {
           <span className="text-[12px] text-slate-400">更换服务商后，使用原配置的方案需重新确认。</span>
         )}
         <div className="flex shrink-0 items-center gap-2">
-          {dirty ? (
+          {conflict ? (
+            <button type="button" onClick={onReload} className={cn(BTN_SECONDARY, "h-9 px-4 text-[13px]")}>重新读取</button>
+          ) : dirty ? (
             <button type="button" onClick={revert} disabled={saving} className={cn(BTN_SECONDARY, "h-9 px-4 text-[13px]")}>还原</button>
           ) : null}
-          <SaveButton idle={!dirty} busy={saving} onClick={() => void save()} />
+          {!conflict && <SaveButton idle={!dirty} busy={saving} onClick={() => void save()} />}
         </div>
       </div>
     </div>

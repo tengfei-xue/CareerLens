@@ -15,12 +15,12 @@ from dataclasses import dataclass, field
 from importlib.metadata import version
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlsplit
 
 import httpx
 import numpy as np
-import onnxruntime as ort
-from tokenizers import Tokenizer
 
+from cr_core.config import EmbeddingSettings
 from cr_core.sources.markdown import ChunkBundle, MarkdownChunk, MarkdownLocator, verify_bundle
 from cr_core.sources.snapshot import Snapshot, SourceError, sha256
 
@@ -147,6 +147,9 @@ class LocalEmbedding:
         ):
             raise SourceError("embedding_runtime_mismatch")
         try:
+            import onnxruntime as ort
+            from tokenizers import Tokenizer
+
             self.tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
             self.tokenizer.no_truncation()
             self.tokenizer.no_padding()
@@ -218,10 +221,14 @@ class RemoteEmbedding:
         model = model or preset.model
         if not model.isascii() or not model.isprintable() or len(model) > 200:
             raise SourceError("embedding_model_invalid")
-        if proxy is not None and (
-            not proxy.startswith(("http://", "https://")) or "\n" in proxy or "\r" in proxy
-        ):
-            raise SourceError("embedding_proxy_invalid")
+        if proxy not in (None, "system"):
+            try:
+                address = httpx.URL(proxy)
+                if address.scheme not in {"http", "https"} or not address.host:
+                    raise ValueError
+                httpx.Proxy(address)
+            except (ValueError, httpx.InvalidURL):
+                raise SourceError("embedding_proxy_invalid") from None
         max_attempts = preset.max_attempts if max_attempts is None else max_attempts
         retry_delays = preset.retry_delays if retry_delays is None else retry_delays
         if type(max_attempts) is not int or not 1 <= max_attempts <= 5:
@@ -233,15 +240,15 @@ class RemoteEmbedding:
         # When no explicit dimension is configured, resolve the model's actual
         # output dimension from the first response instead of trusting the
         # preset (which may not match a custom model/endpoint override).
-        self._dimension_explicit = dimension is not None
-        self._dimension_resolved = self._dimension_explicit
+        self._dimension_resolved = dimension is not None
         self.dimension = validate_dimension(preset.dimension if dimension is None else dimension)
         self.max_tokens = preset.max_tokens
         self.batch_size = preset.batch_size
         self._preset = preset
         self._api_key = key
         self._endpoint = endpoint
-        self._proxy = proxy
+        self._trust_env = proxy == "system"
+        self._proxy = None if self._trust_env else proxy
         self._timeout = timeout
         self._max_attempts = max_attempts
         self._retry_delays = retry_delays
@@ -312,7 +319,7 @@ class RemoteEmbedding:
                     headers=headers,
                     timeout=self._timeout,
                     follow_redirects=False,
-                    trust_env=False,
+                    trust_env=self._trust_env,
                     proxy=self._proxy,
                 )
             except (httpx.TimeoutException, httpx.HTTPError, OSError):
@@ -324,7 +331,6 @@ class RemoteEmbedding:
                         document = response.json()
                     except ValueError:
                         raise SourceError("embedding_api_invalid_response") from None
-                    self._maybe_resolve_dimension(document)
                     return self._parse(document, len(inputs))
                 if status == 429:
                     last_error = SourceError("embedding_rate_limited")
@@ -336,21 +342,14 @@ class RemoteEmbedding:
                 self._sleep(self._retry_delays[attempt])
         raise last_error or SourceError("embedding_api_unavailable") from None
 
-    def _maybe_resolve_dimension(self, document) -> None:
-        """Read the model's actual output dimension from a response when unset.
+    @property
+    def needs_dimension(self) -> bool:
+        return not self._dimension_resolved
 
-        Lets provider/model/endpoint be combined freely: the first response
-        corrects ``self.dimension`` to the vector length the model really
-        returns, so a custom model never has to declare its dimension up front.
-        """
-        if self._dimension_resolved:
-            return
-        try:
-            embedding = document["data"][0]["embedding"]
-            if isinstance(embedding, list) and embedding:
-                self.dimension = validate_dimension(len(embedding))
-        except (KeyError, TypeError, IndexError, SourceError):
-            pass
+    def bind_dimension(self, dimension: int) -> None:
+        if self._dimension_resolved and dimension != self.dimension:
+            raise SourceError("embedding_configuration_mismatch")
+        self.dimension = validate_dimension(dimension)
         self._dimension_resolved = True
 
     def _parse(self, document, expected: int) -> list[list[float]]:
@@ -366,18 +365,25 @@ class RemoteEmbedding:
                 )
             ):
                 raise ValueError
+            # A malformed first batch must not pin a bogus dimension for retries.
+            dimension = (
+                self.dimension
+                if self._dimension_resolved
+                else validate_dimension(len(data[0]["embedding"]))
+            )
             vectors = []
             for item in data:
                 embedding = item.get("embedding")
                 if (
                     not isinstance(embedding, list)
-                    or len(embedding) != self.dimension
+                    or len(embedding) != dimension
                     or any(type(value) not in {int, float} for value in embedding)
                 ):
                     raise ValueError
-                vectors.append(list(validate_vector(embedding, self.dimension)))
+                vectors.append(list(validate_vector(embedding, dimension)))
+            self.bind_dimension(dimension)
             return vectors
-        except (KeyError, TypeError, ValueError, OverflowError, SourceError):
+        except (IndexError, KeyError, TypeError, ValueError, OverflowError, SourceError):
             raise SourceError("embedding_api_invalid_response") from None
 
     def embed(self, text: str) -> tuple[float, ...]:
@@ -462,7 +468,6 @@ def embed_bundle(
     snapshot: Snapshot, bundle: ChunkBundle, backend: EmbeddingBackend
 ) -> tuple[EmbeddedChunk, ...]:
     verify_bundle(snapshot, bundle)
-    dimension = getattr(backend, "dimension", DIMENSION)
     embedded, total = [], 0
     for chunk in bundle.chunks:
         if not chunk.text or chunk.text.isspace():
@@ -476,6 +481,7 @@ def embed_bundle(
         raw_vectors = (
             embed_many(texts) if embed_many is not None else [backend.embed(text) for text in texts]
         )
+        dimension = getattr(backend, "dimension", DIMENSION)
         vectors = [validate_vector(vector, dimension) for vector in raw_vectors]
         # Every original character contributes exactly once, including CRLF/emoji.
         vector = validate_vector(
@@ -496,46 +502,80 @@ def embed_query(query: str, backend: EmbeddingBackend) -> tuple[float, ...]:
     return validate_vector(embed(query), getattr(backend, "dimension", DIMENSION))
 
 
-def _optional_env(name: str) -> str | None:
-    value = os.environ.get(name, "").strip()
-    return value or None
+def _embedding_endpoint(base_url: str | None) -> str | None:
+    if not base_url:
+        return None
+    try:
+        parsed = urlsplit(base_url)
+        port = parsed.port
+    except ValueError:
+        raise SourceError("embedding_endpoint_invalid") from None
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.query
+        or parsed.fragment
+        or port == 0
+        or any(c.isspace() for c in base_url)
+    ):
+        raise SourceError("embedding_endpoint_invalid")
+    path = parsed.path.rstrip("/")
+    if not path or path.endswith("/v1"):
+        return base_url.rstrip("/") + "/embeddings"
+    return base_url
 
 
-def remote_embedding_from_env(provider: str) -> RemoteEmbedding:
-    """Remote backend for `provider`; EMBEDDING_* variables override its preset."""
-    dimension = _optional_env("embedding_dimension")
-    if dimension is not None and not dimension.isdigit():
+def remote_embedding_from_env(
+    provider: str, settings: EmbeddingSettings | None = None
+) -> RemoteEmbedding:
+    settings = settings or EmbeddingSettings()
+    dimension = settings.embedding_dimension
+    if dimension and (not dimension.isascii() or not dimension.isdigit() or len(dimension) > 5):
         raise SourceError("embedding_dimension_invalid")
     return RemoteEmbedding(
         provider,
-        model=_optional_env("embedding_model"),
-        dimension=int(dimension) if dimension is not None else None,
-        endpoint=_optional_env("embedding_base_url"),
+        api_key=settings.embedding_api_key.get_secret_value() if settings.embedding_api_key else "",
+        model=settings.embedding_model,
+        dimension=int(dimension) if dimension else None,
+        endpoint=_embedding_endpoint(settings.embedding_base_url),
+        proxy=settings.embedding_proxy.get_secret_value() if settings.embedding_proxy else None,
     )
+
+
+def _embedding_target(
+    settings: EmbeddingSettings, provider: str | None = None, model_dir: Path | None = None
+) -> RemoteEmbedding | Path:
+    if model_dir is not None and provider is None:
+        return model_dir
+    configured = (provider or settings.embedding_provider or "").strip().lower()
+    if configured and configured != LOCAL_PROVIDER and configured not in REMOTE_PRESETS:
+        raise SourceError("embedding_provider_invalid")
+    if configured in REMOTE_PRESETS or (not configured and settings.embedding_api_key):
+        return remote_embedding_from_env(configured or DEFAULT_PROVIDER, settings)
+    local_dir = model_dir or settings.research_model_dir
+    if local_dir is not None:
+        return local_dir
+    if configured == LOCAL_PROVIDER:
+        raise SourceError("embedding_model_missing")
+    raise SourceError("model_unavailable")
+
+
+def embedding_summary(settings: EmbeddingSettings) -> dict:
+    """Describe configuration only, without loading ONNX, resolving DNS or making requests."""
+    try:
+        target = _embedding_target(settings)
+    except SourceError as exc:
+        missing = {"model_unavailable", "embedding_credentials_missing", "embedding_model_missing"}
+        return {"status": "missing" if exc.code in missing else "invalid", "model": None}
+    if isinstance(target, Path):
+        return {"status": "configured", "model": "local"}
+    return {"status": "configured", "model": target.model}
 
 
 def create_embedding_backend(
     provider: str | None = None, model_dir: Path | None = None
 ) -> EmbeddingBackend:
-    """Single provider selection used by research and both operator CLIs.
-
-    An explicit provider is used as-is. Without one, an explicit `model_dir` means the
-    local model; otherwise the default remote provider is used when its key is set,
-    then `research_model_dir`, and finally `model_unavailable`.
-    """
-    configured = (provider or _optional_env("embedding_provider") or "").strip().lower()
-    if configured and configured != LOCAL_PROVIDER and configured not in REMOTE_PRESETS:
-        raise SourceError("embedding_provider_invalid")
-    if configured in REMOTE_PRESETS:
-        return remote_embedding_from_env(configured)
-    if not configured and model_dir is None:
-        if _optional_env("embedding_api_key"):
-            return remote_embedding_from_env(DEFAULT_PROVIDER)
-    local_dir = model_dir or (
-        Path(os.environ["research_model_dir"]) if os.environ.get("research_model_dir") else None
-    )
-    if local_dir is not None:
-        return LocalEmbedding(local_dir)
-    if configured == LOCAL_PROVIDER:
-        raise SourceError("embedding_model_missing")
-    raise SourceError("model_unavailable")
+    """Explicit arguments override process settings, which override the project .env."""
+    target = _embedding_target(EmbeddingSettings(), provider, model_dir)
+    return LocalEmbedding(target) if isinstance(target, Path) else target

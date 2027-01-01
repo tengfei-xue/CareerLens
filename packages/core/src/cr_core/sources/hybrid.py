@@ -10,7 +10,7 @@ from cr_core.sources.keywords import query_expression
 from cr_core.sources.response import serialize_response
 from cr_core.sources.retrieval import EvidenceReference
 from cr_core.sources.snapshot import SourceError
-from cr_core.sources.vector_index import HYBRID_VERSION, check_model
+from cr_core.sources.vector_index import HYBRID_VERSION, check_model, resolve_index_config
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -82,9 +82,9 @@ def search_hybrid(
     ):
         raise SourceError("invalid_source_filter")
     expression = query_expression(query)
-    config = backend.config
     # Check actor and exact registered model config before any model inference.
     with workspace_session(engine, identity) as session:
+        config = resolve_index_config(session, identity.workspace_id, backend)
         check_model(session, identity.workspace_id, config)
     vector = embed_query(query, backend)  # No DB connection checked out here.
     try:

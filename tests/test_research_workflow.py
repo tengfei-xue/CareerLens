@@ -65,9 +65,9 @@ def test_confirmed_profile_plan_enters_real_run_and_records_failure_without_mode
         minio_secret_key="synthetic",
     )
     monkeypatch.setattr("cr_core.config.get_settings", lambda: settings)
-    monkeypatch.delenv("research_model_dir", raising=False)
-    monkeypatch.delenv("chat_api_key", raising=False)
-    monkeypatch.delenv("embedding_provider", raising=False)
+    monkeypatch.setenv("research_model_dir", "")
+    monkeypatch.setenv("chat_api_key", "")
+    monkeypatch.setenv("embedding_provider", "")
     monkeypatch.setattr(
         "cr_core.research.workflow.storage_client",
         lambda _: pytest.fail("No storage access without model"),

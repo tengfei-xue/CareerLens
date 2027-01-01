@@ -5,7 +5,9 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
+class EmbeddingSettings(BaseSettings):
+    """Shared by the worker and embedding tools that need no other service credentials."""
+
     model_config = SettingsConfigDict(
         env_prefix="",
         env_file=".env",
@@ -14,6 +16,30 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
+    embedding_provider: str | None = None
+    embedding_base_url: str | None = None
+    embedding_api_key: SecretStr | None = None
+    embedding_proxy: SecretStr | None = None
+    embedding_model: str | None = None
+    embedding_dimension: str | None = None
+    research_model_dir: Path | None = None
+
+    @field_validator(
+        "embedding_provider",
+        "embedding_base_url",
+        "embedding_api_key",
+        "embedding_proxy",
+        "embedding_model",
+        "embedding_dimension",
+        "research_model_dir",
+        mode="before",
+    )
+    @classmethod
+    def _optional_embedding_value(cls, value):
+        return (value.strip() or None) if isinstance(value, str) else value
+
+
+class Settings(EmbeddingSettings):
     # 应用数据库
     database_url: SecretStr
     # 迁移专用数据库；留空时复用应用连接串
@@ -55,15 +81,19 @@ class Settings(BaseSettings):
             "model_credential_key",
         ):
             value = getattr(self, name)
-            if value is not None and not value.get_secret_value():
-                setattr(self, name, None)
-        for name in ("chat_model", "chat_base_url"):
-            value = getattr(self, name)
-            if value is not None and not value.strip():
+            if value is not None and not value.get_secret_value().strip():
                 setattr(self, name, None)
         return self
 
-    @field_validator("chat_model", "chat_base_url", mode="before")
+    @field_validator("chat_provider", mode="before")
+    @classmethod
+    def _default_blank_provider(cls, value):
+        # Older configuration templates left the provider blank.
+        if isinstance(value, str):
+            return value.strip() or cls.model_fields["chat_provider"].default
+        return value
+
+    @field_validator("chat_model", "chat_base_url", "preparation_model_policy_file", mode="before")
     @classmethod
     def _blank_chat_values_count_as_unset(cls, value):
         if value is None:

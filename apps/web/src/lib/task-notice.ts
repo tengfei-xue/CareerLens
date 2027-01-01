@@ -13,48 +13,49 @@ export function statusLabel(value: string): string {
   return labels.get(value) ?? "状态不可识别";
 }
 
+const failureLabels = new Map([
+  ["read_failure", "来源文档读取失败"],
+  ["network_timeout", "网络超时"],
+  ["body_timeout", "读取正文超时"],
+  ["dns_failure", "域名解析失败"],
+  ["tls_failure", "安全连接校验失败"],
+  ["source_not_allowed", "来源不在允许范围"],
+  ["address_not_allowed", "来源地址未通过安全检查"],
+  ["redirect_denied", "来源发生跳转"],
+  ["invalid_sources", "来源列表未通过校验"],
+  ["sources_required", "缺少来源"],
+  ["object_stage_failed", "来源保存未完成"],
+  ["database_publication_failed", "发布结果未确认"],
+  ["task_timeout", "超出时间预算"],
+  ["worker_lost", "执行进程中断"],
+  ["model_key_required", "未配置模型密钥"],
+  ["model_provider_changed", "模型设置已变化，请重新确认方案"],
+  ["model_key_invalid", "模型密钥未通过校验"],
+  ["model_network_disabled", "未开启联网授权"],
+  ["model_config_invalid", "模型配置已不在支持范围"],
+  ["model_config_mismatch", "模型配置与方案不一致"],
+  ["model_result_unknown", "模型结果未返回"],
+  ["model_output_rejected", "模型输出未通过校验"],
+  ["model_http_error", "模型服务返回异常"],
+  ["model_connect_timeout", "连接模型服务超时"],
+  ["model_input_too_large", "请求内容超出上限"],
+  ["model_budget_exceeded", "超出已确认的额度"],
+  ["model_evidence_missing", "没有可引用的资料"],
+  ["model_response_too_large", "模型返回内容超出上限"],
+  ["model_result_invalid", "模型结果未通过校验"],
+  ["model_call_consumed", "本次授权已用完"],
+  ["model_permit_consumed", "发送许可已用完"],
+  ["model_permit_expired", "发送许可已过期"],
+  ["model_plan_required", "缺少已确认的方案"],
+
+]);
+
 /* 恢复页「处理详情」原本直接把 status.error_code 印给用户（如
    model_key_required）。正文已经解释过原因，原始错误码对用户没有意义，
    只会让人以为自己看不懂。这里只给出可读的名字，未知的一律不展示。 */
 export function failureLabel(code: string | null): string {
   if (!code) return "无";
-  const labels = new Map([
-    ["read_failure", "来源文档读取失败"],
-    ["network_timeout", "网络超时"],
-    ["body_timeout", "读取正文超时"],
-    ["dns_failure", "域名解析失败"],
-    ["tls_failure", "安全连接校验失败"],
-    ["source_not_allowed", "来源不在允许范围"],
-    ["address_not_allowed", "来源地址未通过安全检查"],
-    ["redirect_denied", "来源发生跳转"],
-    ["invalid_sources", "来源列表未通过校验"],
-    ["sources_required", "缺少来源"],
-    ["object_stage_failed", "来源保存未完成"],
-    ["database_publication_failed", "发布结果未确认"],
-    ["model_unavailable", "检索模型未配置"],
-    ["task_timeout", "超出时间预算"],
-    ["worker_lost", "执行进程中断"],
-    ["model_key_required", "未配置模型密钥"],
-    ["model_provider_changed", "模型设置已变化，请重新确认方案"],
-    ["model_key_invalid", "模型密钥未通过校验"],
-    ["model_network_disabled", "未开启联网授权"],
-    ["model_config_invalid", "模型配置已不在支持范围"],
-    ["model_config_mismatch", "模型配置与方案不一致"],
-    ["model_result_unknown", "模型结果未返回"],
-    ["model_output_rejected", "模型输出未通过校验"],
-    ["model_http_error", "模型服务返回异常"],
-    ["model_connect_timeout", "连接模型服务超时"],
-    ["model_input_too_large", "请求内容超出上限"],
-    ["model_budget_exceeded", "超出已确认的额度"],
-    ["model_evidence_missing", "没有可引用的资料"],
-    ["model_response_too_large", "模型返回内容超出上限"],
-    ["model_result_invalid", "模型结果未通过校验"],
-    ["model_call_consumed", "本次授权已用完"],
-    ["model_permit_consumed", "发送许可已用完"],
-    ["model_permit_expired", "发送许可已过期"],
-    ["model_plan_required", "缺少已确认的方案"],
-  ]);
-  return labels.get(code) ?? "未归类的中断原因";
+  return failureLabels.get(code) ?? "未归类的中断原因";
 }
 
 // Trusted display constants only. Exact Map lookup also rejects inherited property names.
@@ -71,7 +72,6 @@ const explanations = new Map<string, Explanation>([
   ["sources_required", ["研究任务缺少公开来源。", "请检查资料或研究计划中的公开来源列表。"]],
   ["object_stage_failed", ["来源对象保存或回读验证失败，可能留有部分对象。", "请保留这条任务的编号，由维护者核对存储状态与已有对象后再决定后续操作。"]],
   ["database_publication_failed", ["来源发布未能确认完成，数据库提交结果可能未知。", "请先检查当前任务与发布记录，由维护者核对已有数据，避免直接重复写入。"]],
-  ["model_unavailable", ["本地检索模型尚未配置，研究无法继续。", "请联系维护者配置并验证本地检索模型后，再决定是否重新研究。"]],
   ["task_timeout", ["研究已达到本次设置的时间预算。", "请检查任务记录与现有结果，缩小研究范围或审阅时间预算后再决定后续操作。"]],
   ["worker_lost", ["执行进程失去有效租约，本次运行被标记为失败；这不代表后台进程已完全停止。", "请先核对运行状态和已有记录；符合条件时可在下方创建一次新的运行。"]],
   ["model_output_rejected", ["模型返回的内容没有通过结构校验，本次未写入报告。", "这通常是模型单次输出不稳定所致。已确认的计划和回答会保留；可在上方“失败与恢复”查看是否符合重新执行条件。"]],
@@ -110,6 +110,27 @@ const explanations = new Map<string, Explanation>([
   ["model_permit_consumed", ["这次准备的发送许可已经用掉，系统没有再发出请求。", "请按相同岗位重新准备，系统会生成一版新的方案和授权。"]],
   ["model_permit_expired", ["这次准备的发送许可已过期，请求没有发出。", "请按相同岗位重新准备，系统会生成一版新的方案和授权。"]],
 ]);
+// 检索错误在运行页与恢复详情共享原因及处理方式。
+for (const [code, label, explanation] of [
+  ["model_unavailable", "检索配置未加载", ["执行进程未读取到检索模型配置。", "请核对模型设置中的检索配置及 Worker 启动环境。"]],
+  ["embedding_credentials_missing", "检索密钥未配置", ["检索服务缺少密钥。", "请联系维护者核对检索服务的密钥配置。"]],
+  ["embedding_api_unavailable", "检索服务不可用", ["检索服务暂时无法连接。", "请稍后重试，若持续失败请核对服务地址和网络。"]],
+  ["embedding_api_rejected", "检索请求被拒绝", ["检索服务拒绝了请求。", "请核对检索模型、接口地址和密钥权限。"]],
+  ["embedding_api_invalid_response", "检索响应无效", ["检索服务返回的数据格式异常。", "请联系维护者核对接口格式和向量维度。"]],
+  ["embedding_rate_limited", "检索请求受限", ["检索请求超过服务限额。", "请稍后重试或核对服务额度。"]],
+  ["embedding_configuration_mismatch", "检索维度不匹配", ["当前模型与已存的向量维度不匹配。", "请联系维护者确认索引对应的模型和维度。"]],
+  ["embedding_configuration_unavailable", "检索索引不可用", ["当前检索模型没有可用索引。", "请联系维护者核对资料入库时使用的模型和维度。"]],
+  ["embedding_proxy_invalid", "检索代理无效", ["检索代理地址无法使用。", "请核对检索代理设置，确认执行进程可访问代理服务。"]],
+  ["embedding_endpoint_invalid", "检索地址无效", ["检索接口地址无法使用。", "请核对检索服务的 HTTPS 地址。"]],
+  ["embedding_provider_invalid", "检索服务商无效", ["当前检索服务商不受支持。", "请核对检索模型的服务商配置。"]],
+  ["embedding_dimension_invalid", "检索维度无效", ["配置的向量维度无效。", "请核对检索模型支持的向量维度。"]],
+  ["embedding_model_invalid", "检索模型无效", ["检索模型名称无效。", "请核对检索服务中的模型名称。"]],
+  ["embedding_model_missing", "本地检索模型缺失", ["执行进程无法读取本地检索模型。", "请核对模型目录、文件和读取权限。"]],
+] as const) {
+  failureLabels.set(code, label);
+  explanations.set(code, explanation);
+}
+
 const unknown: Explanation = [
   "这次准备没有完成，系统也没能判断出具体原因。",
   "已确认的方案和回答都保留着，可以按相同岗位重新准备。如果连续出现，请保留这条任务的编号，交给维护者核对运行记录。",

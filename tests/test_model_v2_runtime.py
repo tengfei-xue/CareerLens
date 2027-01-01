@@ -439,7 +439,12 @@ def test_generation_config_opt_in_without_a_key_fails_closed(monkeypatch):
 
     from cr_core.research.model_v2_runtime import _generation_config
 
-    monkeypatch.setattr("cr_core.config.get_settings", lambda: SimpleNamespace(chat_api_key=None))
+    monkeypatch.setattr(
+        "cr_core.research.model_v2_runtime.get_settings",
+        lambda: SimpleNamespace(
+            chat_provider="zhipu", chat_model=None, chat_base_url=None, chat_api_key=None
+        ),
+    )
     config = synthetic_config().model_dump(mode="json")
     config.update(provider="zhipu", model="glm-5.3-flash", allow_network=True)
     built = _generation_config(config)
@@ -454,8 +459,13 @@ def test_generation_config_reads_the_generic_platform_key(monkeypatch):
     from pydantic import SecretStr
 
     monkeypatch.setattr(
-        "cr_core.config.get_settings",
-        lambda: SimpleNamespace(chat_api_key=SecretStr("synthetic-platform-key")),
+        "cr_core.research.model_v2_runtime.get_settings",
+        lambda: SimpleNamespace(
+            chat_provider="zhipu",
+            chat_model=None,
+            chat_base_url=None,
+            chat_api_key=SecretStr("synthetic-platform-key"),
+        ),
     )
     config = synthetic_config().model_dump(mode="json")
     config["allow_network"] = True
@@ -472,3 +482,20 @@ def test_generation_config_ignores_non_boolean_consent_values():
     for value in (1, "true", None, [], {"allow": True}):
         config["allow_network"] = value
         assert _generation_config(config).allow_network is False
+
+
+def test_platform_key_cannot_follow_a_previous_provider(monkeypatch):
+    from types import SimpleNamespace
+
+    from cr_core.research.model_v2_runtime import _generation_config
+    from pydantic import SecretStr
+
+    settings = SimpleNamespace(
+        chat_provider="qiniu", chat_api_key=SecretStr("synthetic-platform-key")
+    )
+    monkeypatch.setattr("cr_core.research.model_v2_runtime.get_settings", lambda: settings)
+    config = synthetic_config().model_dump(mode="json")
+    config.update(provider="zhipu", model="glm-5.3-flash", allow_network=True)
+    with pytest.raises(GenerationError, match="model_provider_changed") as error:
+        _generation_config(config)
+    assert error.value.outcome == "not_sent"

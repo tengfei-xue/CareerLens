@@ -42,7 +42,7 @@ function requestMessage(error: unknown): string {
   // showing the connection fallback for them sent people looking at the wrong thing.
   if (error instanceof PreparationPlanError) return error.message;
   if (error instanceof RoleApiError || error instanceof ApiError) {
-    if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，草案已保存。";
+    if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "草案已保存。请在模型配置中核对面试模型策略，或使用已有资料。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。草案已保存，可前往资料库补充后重试。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
     if (error.code === "MEMORY_SELECTION_STALE") return "已保存的经历版本发生变化，请重新打开当前岗位后再试。";

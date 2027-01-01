@@ -52,6 +52,26 @@ def test_presence_validates_marker_and_redis_expiration(monkeypatch, result, exp
     client.__exit__.assert_called_once()
 
 
+def test_named_worker_uses_same_namespace_for_read_and_write(monkeypatch):
+    client = MagicMock()
+    client.set.return_value = True
+    client.__enter__.return_value = client
+    pipe = client.pipeline.return_value.__enter__.return_value
+    pipe.get.return_value.pttl.return_value.execute.return_value = [b"1", 12000]
+    monkeypatch.setattr(presence, "presence_client", lambda url: client)
+    assert presence.publish_presence(client, key_prefix="isolated:", worker_name="jobs")
+    marker = client.set.call_args.args[0]
+    assert marker.startswith("isolated:cr:operations:consumer:")
+    assert (
+        presence.read_worker_presence(
+            "redis://synthetic", key_prefix="isolated:", worker_name="jobs"
+        )
+        == "ready"
+    )
+    pipe.get.assert_called_once_with(marker)
+    pipe.get.return_value.pttl.assert_called_once_with(marker)
+
+
 def test_presence_connection_failure_is_unavailable(monkeypatch):
     def fail(url):
         raise ConnectionError("private credentials")

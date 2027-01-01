@@ -20,7 +20,13 @@ from cr_core.research.model_v2_runtime import (
     run_v2_once,
     sealed_evidence_id,
 )
-from cr_core.research.tasks import FencedRunError, ResearchTaskError, claim_run, fail_expired_run
+from cr_core.research.tasks import (
+    FencedRunError,
+    ResearchTaskError,
+    claim_run,
+    fail_expired_run,
+    renew_lease,
+)
 from cr_core.tenancy import workspace_session
 from pg_commit_ack_loss_proxy import PgCommitAckLossProxy
 from sqlalchemy import text
@@ -668,7 +674,11 @@ def test_natural_lease_expiry_after_start_classifies_unknown(db):
     # One consent record feeds the runtime timeouts and the durable config digest.
     assert config.total_timeout == 1.0
     assert config.total_timeout * 1000 == prepared.config["total_timeout_ms"]
+    # Match the production pre-send renewal. Setup time is not part of the
+    # network deadline. The renewed lease must still expire naturally.
     assert lease_seconds_left(db, run.run_id) > 0
+    renew_lease(db.app, db.a.context, run.lease, lease_seconds=8)
+    assert lease_seconds_left(db, run.run_id) >= config.total_timeout + 5
     start_operation(db.app, db.a.context, run.lease, prepared.operation_id, prepared=prepared)
     started = ledger_state(db, run)
     assert started[0] == started[1] == "STARTED"

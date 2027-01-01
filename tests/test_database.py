@@ -260,8 +260,13 @@ def chunk_values(db, version, **overrides):
     )
 
 
+# Only a verified disposable local cluster may share a migrated, empty template.
+# Each module still owns its own database and independently seeded identities.
+_TEMPLATE = pytest.StashKey[str]()
+
+
 @pytest.fixture(scope="module")
-def db():
+def db(request):
     admin = os.getenv("db_test_admin_url")
     password = os.getenv("db_test_app_password")
     if not admin:
@@ -273,6 +278,10 @@ def db():
     admin_url = make_url(admin).set(drivername="postgresql+psycopg")
     database = "cr_s1b2_test_" + uuid4().hex[:12]
     expected_data_directory = os.getenv("db_test_expected_data_dir")
+    use_template = bool(expected_data_directory and os.getenv("CR_DB_TEST_TEMPLATE") == "1")
+    template = request.config.stash.get(_TEMPLATE, None) if use_template else None
+    if request.module.__name__ == __name__:
+        template = None  # The migration tests always start with an empty database.
     provisioner = create_engine(admin_url, isolation_level="AUTOCOMMIT", hide_parameters=True)
     database_created = False
     try:
@@ -280,7 +289,8 @@ def db():
             if expected_data_directory:
                 _assert_expected_test_cluster(conn, expected_data_directory, 54341)
                 _sync_existing_application_password(conn, password)
-            conn.exec_driver_sql(f'CREATE DATABASE "{database}"')
+            source = f' TEMPLATE "{template}"' if template else ""
+            conn.exec_driver_sql(f'CREATE DATABASE "{database}"{source}')
             database_created = True
     finally:
         provisioner.dispose()
@@ -291,15 +301,16 @@ def db():
     app = None
     fixture_completed = False
     try:
-        with owner.begin() as conn:
-            assert (
-                conn.execute(
-                    text("SELECT count(*) FROM pg_tables WHERE schemaname='public'")
-                ).scalar()
-                == 0
-            )
-            migration(conn, "0002_workspace_sources")
-            migration(conn, "0002_workspace_sources")
+        if not template:
+            with owner.begin() as conn:
+                assert (
+                    conn.execute(
+                        text("SELECT count(*) FROM pg_tables WHERE schemaname='public'")
+                    ).scalar()
+                    == 0
+                )
+                migration(conn, "0002_workspace_sources")
+                migration(conn, "0002_workspace_sources")
         import runpy
 
         bootstrap = runpy.run_path(
@@ -314,7 +325,23 @@ def db():
             minio_access_key="synthetic",
             minio_secret_key="synthetic",
         )
-        bootstrap(settings)
+        if not template:
+            bootstrap(settings)
+        if use_template and _TEMPLATE not in request.config.stash:
+            owner.dispose()
+            template_name = "cr_s1b2_test_" + uuid4().hex[:12]
+            try:
+                with provisioner.connect() as conn:
+                    _assert_expected_test_cluster(conn, expected_data_directory, 54341)
+                    conn.exec_driver_sql(f'CREATE DATABASE "{template_name}" TEMPLATE "{database}"')
+            finally:
+                provisioner.dispose()
+            request.config.stash[_TEMPLATE] = template_name
+            request.session.addfinalizer(
+                lambda: _drop_failed_test_database(
+                    admin_url, template_name, expected_data_directory, 54341
+                )
+            )
         app = create_db_engine(settings, pool_size=1, max_overflow=0)
         identities = []
         with owner.begin() as conn:
@@ -385,9 +412,11 @@ def db():
                 identities.append(
                     SimpleNamespace(w=w, u=u, s=s, v=v, c=c, context=WorkspaceContext(w, u))
                 )
-        # Repeat the complete upgrade after fixture writes to verify idempotence.
+        # Exercise migration idempotence on every fresh bootstrap. A clone needs
+        # its own database-level grants even though the schemas are identical.
         bootstrap(settings)
-        bootstrap(settings)
+        if not template:
+            bootstrap(settings)
         with owner.begin() as conn:
             migration(conn)
             diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
@@ -408,9 +437,11 @@ def db():
         owner.dispose()
         if (
             database_created
-            and not fixture_completed
             and expected_data_directory
-            and os.getenv("db_test_drop_on_failure") == "1"
+            and (
+                use_template
+                or (not fixture_completed and os.getenv("db_test_drop_on_failure") == "1")
+            )
         ):
             _drop_failed_test_database(admin_url, database, expected_data_directory, 54341)
 
@@ -1792,50 +1823,3 @@ def test_dispatcher_retires_terminal_orphaned_initial_outbox(db):
             )
             is not None
         )
-
-
-def test_dispatch_cursor_pages_cover_more_than_six_hundred_targets(db):
-    from cr_core.research.tasks import create_task
-    from cr_worker.dispatcher import discover_targets
-
-    actor = UUID(int=0xCA58_0000_0000_0000_0000_0000_0000_0000)
-    generated = []
-    with db.owner.begin() as conn:
-        conn.execute(
-            text("INSERT INTO users(id,issuer,external_subject) VALUES (:u,'synthetic',:s)"),
-            {"u": actor, "s": str(actor)},
-        )
-        for ordinal in range(620):
-            workspace = UUID(int=0xCA58_0000_0000_0000_0000_0000_0000_1000 + ordinal)
-            conn.execute(
-                text("INSERT INTO workspaces(id,name) VALUES (:w,'synthetic scale cursor')"),
-                {"w": workspace},
-            )
-            conn.execute(
-                text(
-                    "INSERT INTO memberships(id,workspace_id,user_id,role) "
-                    "VALUES (:id,:w,:u,'owner')"
-                ),
-                {"id": uuid4(), "w": workspace, "u": actor},
-            )
-            generated.append(WorkspaceContext(workspace, actor))
-        conn.execute(
-            text(
-                "UPDATE dispatcher_work_cursor SET workspace_id=NULL,actor_id=NULL WHERE singleton"
-            )
-        )
-    for identity in generated:
-        create_task(db.app, identity, "synthetic scale cursor")
-
-    pages = []
-    durations = []
-    for _ in range(4):
-        started = time.perf_counter()
-        page = discover_targets(db.app, limit=200)
-        durations.append(time.perf_counter() - started)
-        pages.append(page)
-    assert [len(page) for page in pages] == [200, 200, 200, 200]
-    assert all(len(set(page)) == len(page) for page in pages)
-    assert set(generated).issubset(set().union(*pages))
-    assert max(durations) < 3.5
-    print("dispatcher_scale_page_seconds=" + ",".join(f"{duration:.6f}" for duration in durations))

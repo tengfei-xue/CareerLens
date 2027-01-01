@@ -73,14 +73,23 @@ BYOK 主密钥文件使用相同共享卷要求，但它与恢复密钥用途不
 5. 备份新生成的密钥环后，才可移除旧 Redis 中的 `cr:local-auth:secret`。版本不一致
    或恢复密钥尚未持久化时 API 必须保持 503，不能绕过检查。
 
-从旧版本升级与空库初始化都必须走同一迁移链。已验证路径包括 `0111 → 0119`
+从旧版本升级与空库初始化都必须走同一迁移链。已验证路径包括 `0111 → 0121`
 以及全量空库迁移；后续新增迁移必须同时补充两条路径的测试。
+
+迁移 `0120` 扩展七牛模型版本，`0121` 恢复个人数据清除事务对任务投递记录的删除权限。只有授权事务中的专用清除角色可使用该路径。应用就绪检查要求数据库版本与代码基线完全一致。
 
 ## 普通研究的检索模型
 
-普通来源研究由 Worker 读取进程环境中的检索配置。使用本地模型时填写 `embedding_provider=local` 和 `research_model_dir`，目录必须能由 Worker 读取。使用远程检索时按已启用的供应商配置 `embedding_provider` 和 `embedding_api_key`。仅配置对话模型无法启用检索。缺少检索配置时，普通研究可能以 `model_unavailable` 结束。基于已发布资料生成基础面试报告的路径可以独立运行。
+API 与 Worker 从启动目录的 `.env` 读取小写配置，进程环境同名变量优先，显式空值会清除文件中的对应设置。请从仓库根目录启动，或向每个进程注入相同的配置。更新后重启 API 和 Worker。设置页展示 API 读取到的配置状态，实际请求由 Worker 发出。
+
+- OpenAI 兼容接口使用 `embedding_provider=openai`，配置 `embedding_api_key`、`embedding_model` 和 HTTPS 的 `embedding_base_url`。以 Jina 为例，`https://api.jina.ai/v1` 和 `https://api.jina.ai/v1/embeddings` 指向同一请求地址。选用 `embedding_provider=jina` 会额外发送查询和文档任务参数，两种适配器使用独立索引。
+- `embedding_proxy` 留空时直连，填写 `system` 使用 HTTPX 识别的系统或进程代理，也可指定 HTTP(S) 代理地址。代理仅影响检索请求，不参与索引标识。容器中的系统代理取决于容器内环境。
+- 远程向量首次入库按有效响应记录维度。新进程按工作区和完整模型配置复用已登记维度。若同一配置存在多种维度，请明确填写 `embedding_dimension`。
+- 本地模型使用 `embedding_provider=local` 和 Worker 可读取的 `research_model_dir`。基础面试方案可以直接使用已发布资料。
 
 ## 准备方案的模型策略
+
+七牛平台支持 `deepseek/deepseek-v4.1-flash-1017` 和 `deepseek/deepseek-v4.1-flash-1214`。切换版本时同步更新 `chat_model`、策略和预算账户。执行中的授权绑定到已确认的模型版本。
 
 API 从服务端配置 `preparation_model_policy_file` 读取已审核的策略，默认路径为
 `/run/secrets/cr-preparation-model-policy.json`。模型名称和提供商须与授权一致，
@@ -133,6 +142,8 @@ uv run pytest -m "not integration"
 python scripts/dev.py up
 python scripts/dev.py health
 ```
+
+隔离集成测试可在专用临时 PostgreSQL 集群上设置 `CR_DB_TEST_TEMPLATE=1`。设置 `CR_DB_TEST_ADMIN_URL`、`CR_DB_TEST_APP_PASSWORD` 和 `CR_DB_TEST_EXPECTED_DATA_DIR` 后，测试会核对回环地址、54341 端口与数据目录。各模块从迁移后的空模板创建独立数据库，结束时清理。数据库迁移套件始终从空库执行。
 
 Docker、真实 PostgreSQL/Redis、真实外部对象存储和真实模型调用取决于部署环境是否
 提供对应依赖。未实际运行的检查不得记为通过。

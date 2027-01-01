@@ -40,11 +40,13 @@ def publish_presence(
         return False
 
 
-def read_worker_presence(url: str, *, worker_name: str | None = None) -> WorkerPresence:
+def read_worker_presence(
+    url: str, *, key_prefix: str = "", worker_name: str | None = None
+) -> WorkerPresence:
     """No key scanning, worker names, task payloads, retries or control broadcast."""
     try:
         with presence_client(url) as client, client.pipeline(transaction=True) as pipe:
-            key = _marker(worker_name)
+            key = key_prefix + _marker(worker_name)
             value, ttl = pipe.get(key).pttl(key).execute()
         if value is None and ttl == -2:
             return "offline"

@@ -41,10 +41,19 @@ def test_erase_history_owner_isolation_and_idempotent_new_data(db):
     task = create_task(db.app, owner, "合成任务")
     lease = claim_run(db.app, owner, task.run_id, "synthetic-erasure")
     mark_run_finished(db.app, owner, lease, "failed", "synthetic_stop")
+    outbox_count = text("SELECT count(*) FROM research_outbox_events WHERE run_id=:run")
+    with db.owner.connect() as conn:
+        assert conn.scalar(outbox_count, {"run": task.run_id}) == 1
+    with pytest.raises(DBAPIError), workspace_session(db.app, owner) as session:
+        session.execute(
+            text("DELETE FROM research_outbox_events WHERE run_id=:run"), {"run": task.run_id}
+        )
     request = uuid4()
     receipt = erase_personal_data(db.app, owner, request)
     assert receipt["request_id"] == str(request) and receipt["state"] == "completed"
     assert receipt["requested_at"] and receipt["completed_at"]
+    with db.owner.connect() as conn:
+        assert conn.scalar(outbox_count, {"run": task.run_id}) == 0
     counts = preview_personal_deletion(db.app, owner)["counts"]
     assert all(value == 0 for value in counts.values())
     assert get_profile(db.app, other)["content"]["basics"]["summary"] == "其他用户保留"
